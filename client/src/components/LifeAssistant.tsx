@@ -18,6 +18,7 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
+import { askOffline, deviceWhere, isNetworkError, isOffline, offlineFirst } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
@@ -149,11 +150,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const deleteChat = (id: string) => setChats((all) => { const next = all.filter((c) => c.id !== id); try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* */ } if (id === chatId) { setTurns([]); setChatId(uid()); } return next; });
   // Opened from elsewhere: the menu bar's Arise Intelligence button, the iPhone widget (?ai=1), a "Ask Arise Intelligence about this".
   useEffect(() => {
-    const show = (d: Partial<AiAsk> | null | undefined) => { void gate().then((ok) => { if (ok) showNow(d); }); };
+    // Arise Offline AI's Try it stays on the device: nothing goes to the cloud AI, so it doesn't ask about sharing.
+    const show = (d: Partial<AiAsk> | null | undefined) => { if (d?.offline) { showNow(d); return; } void gate().then((ok) => { if (ok) showNow(d); }); };
     const showNow = (d: Partial<AiAsk> | null | undefined) => {
       setOpen(true); setSettings(false); setShowChats(false);
       // Siri: "ask Arise Intelligence …" sends it now (and reads the answer aloud); talk mode starts listening.
-      if (d?.send && d.text?.trim()) { window.setTimeout(() => void sendRef.current(d.text!, { voice: !!d.voice }), 250); return; }
+      if (d?.send && d.text?.trim()) { window.setTimeout(() => void sendRef.current(d.text!, { voice: !!d.voice, offline: !!d.offline }), 250); return; }
       if (d?.talk) { window.setTimeout(() => talkRef.current.start(), 300); return; }
       // A check-in notification: Arise Intelligence asks its question first, and they answer.
       if (d?.opener) { setTurns((t) => (t.at(-1)?.content === d.opener ? t : [...t, { role: "assistant", content: d.opener! }])); window.setTimeout(() => box.current?.focus(), 250); return; }
@@ -216,7 +218,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
 
   /** Sends a message. `base` is the chat before it (for an edited or re-asked message); while an answer is coming,
    * sending again stops it and sends the new message now. */
-  async function send(text: string, opts: { base?: Turn[]; files?: Att[]; voice?: boolean } = {}) {
+  async function send(text: string, opts: { base?: Turn[]; files?: Att[]; voice?: boolean; /** Arise Offline AI answers (its plugin's Try it). */ offline?: boolean } = {}) {
     const sent = opts.files ?? files;
     const content = text.trim() || (sent.length ? (sent.every((f) => f.type.startsWith("image/")) ? "What's in this?" : "Read this and tell me what matters.") : "");
     if (!content) return;
@@ -280,8 +282,16 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // own model is asked at the same time, and its answer is used if it's ready first and good: the fastest
       // good answer wins, so nobody waits on the slower one.
       let onPhone: false | "iphone" | "computer" = false;
+      // Arise Offline AI (shared/offlineAi): with no internet, when they chose "Answer on this device first", or from its
+      // plugin's Try it, the device answers itself, if it understood. Otherwise the cloud AI answers as always.
+      const noNet = isOffline();
+      const off = !sent.length && (opts.offline || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now) : null;
+      const useOff = !!off && (off.confident || noNet || !!opts.offline);
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
+      let body: any = null;
+      if (useOff && off) { body = { reply: off.reply, actions: off.actions }; onPhone = deviceWhere(); }
+      else {
       const cloud = (async () => {
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
@@ -309,10 +319,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         return a && localAnswerOk(a, content, base.filter((t) => t.role === "assistant").slice(-4).map((t) => t.content)) ? { body: { reply: a.reply, actions: [] }, where: here.where ?? "iphone" } : null;
       })().catch(() => null);
       cloud.catch(() => null); // handled below
-      let body: any = null;
       const first = await Promise.race([cloud.then((b) => ({ from: "cloud" as const, b }), (e) => ({ from: "cloud" as const, e })), phone.then((p) => ({ from: "phone" as const, p }))]);
       if (first.from === "phone" && first.p) { body = first.p.body; onPhone = first.p.where as "iphone" | "computer"; cloudCtl.abort(); }
-      else body = await cloud;
+      else {
+        try { body = await cloud; }
+        catch (err) {
+          // The internet dropped: the offline AI answers instead of an error.
+          if (ctl.signal.aborted || sent.length || !isNetworkError(err)) throw err;
+          const fb = off ?? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now);
+          if (!fb) throw err;
+          body = { reply: fb.reply, actions: fb.actions }; onPhone = deviceWhere();
+        }
+      }
+      }
       if (ctl.signal.aborted) return;
       let actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
       // Only what their message asked for: every change is checked against what they said (shared/lifeAssistant.ts

@@ -5,6 +5,7 @@ import { registerVersionRoute, versionInfo } from "./version";
 import { registerReleaseRoutes } from "./releases";
 import { registerSiteEditRoutes } from "./siteEdits";
 import { registerTextFixRoutes } from "./textFixes";
+import { registerOfflineAiRoutes } from "./offlineAi";
 import { registerGoalQuizRoutes } from "./goalQuiz";
 import { registerIepAiRoutes } from "./iepAi";
 import { registerParentEmailAiRoutes } from "./parentEmailAi";
@@ -1326,6 +1327,7 @@ export async function registerRoutes(
   // The website editor (server/siteEdits.ts): admins change the landing pages on the page itself, with ?edit.
   registerSiteEditRoutes(app, authMiddleware);
   // Text fixes (server/textFixes.ts): words the admin corrects right in the app, applied by every copy of it.
+  registerOfflineAiRoutes(app, authMiddleware, { getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now() });
   registerTextFixRoutes(app, authMiddleware, { getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now() });
   // One admin-managed changelog drives both public A.R.I.S.E. domains.
   registerWhatsNewRoutes(app, authMiddleware);
