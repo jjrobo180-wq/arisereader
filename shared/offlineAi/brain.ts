@@ -9,9 +9,15 @@ import { findPlugin, quickCommand, type Action, type AppInfo, type Picture } fro
 import { guideFor, guideTopics } from "../ariKnowledge";
 import { addDays, dayKey, niceClock, niceDay, numberOf, parseClock, parseWhen } from "./dates";
 import { computeAnswer } from "./compute";
-import { factAnswer, type Fact } from "./facts";
+import { factAnswer, knownWord, type Fact } from "./facts";
 import { placeAnswer } from "./places";
 import { findFood } from "./foods";
+import { fixTyping } from "./fuzzy";
+import { expense, removeFood, feeling, manyTasks, potty } from "./more";
+import { moreMath, calorieAnswer } from "./math2";
+import { peopleAnswer } from "./people";
+import { worldAnswer } from "./world";
+import { wordAnswer } from "./words";
 
 export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[] };
 export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" };
@@ -419,9 +425,9 @@ export function clauses(q: string): string[] {
 }
 
 const COMMANDS = (q: string, ctx: OfflineContext, all: Row[]): Out =>
-  appCommand(q, ctx.app) ?? memory(q, all) ?? addNote(q) ?? addGoal(q, ctx.now) ?? habits(q, all) ?? groceries(q) ?? checkGrocery(q, all)
+  appCommand(q, ctx.app) ?? expense(q, ctx.pic, ctx.now) ?? potty(q, ctx.app, ctx.pic) ?? removeFood(q, all) ?? memory(q, all) ?? addNote(q) ?? addGoal(q, ctx.now) ?? habits(q, all) ?? groceries(q) ?? checkGrocery(q, all)
   ?? updateTask(q, all, ctx.now) ?? reopenTask(q, all) ?? removeThing(q, all) ?? completeTask(q, all)
-  ?? water(q) ?? weight(q, ctx.pic) ?? sleep(q, ctx.now) ?? workout(q) ?? food(q, ctx.now) ?? day(q, ctx.now)
+  ?? water(q) ?? weight(q, ctx.pic) ?? sleep(q, ctx.now) ?? workout(q) ?? food(q, ctx.now) ?? day(q, ctx.now) ?? feeling(q, ctx.now)
   ?? addEvent(q, ctx.now) ?? addTask(q, ctx.now) ?? datedTask(q, ctx.now);
 
 /** "call the bank tomorrow", "urgent: pay the electric bill friday": something to do with a when is a to-do. */
@@ -436,28 +442,39 @@ function datedTask(q: string, now: Date): Out {
 
 /** Arise Offline AI's answer: changes to make and/or what to say. `confident` is false when it isn't sure (then the
  *  cloud AI should answer when there's internet). */
+/** Every kind of knowledge, in the order that gives the most specific answer. */
+const know = (q: string, ctx: OfflineContext) => computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? peopleAnswer(q) ?? worldAnswer(q)
+  ?? placeAnswer(q) ?? wordAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
+
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
-  const q = question.replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please)\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
+  const q = fixTyping(question, knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please)\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
   if (/^(hi|hello|hey|yo|good (morning|afternoon|evening))[!.]?$/i.test(q)) return { reply: "Hi! I'm working offline on this device. Tell me what to add, check off or look up. Say \"help\" for ideas.", actions: [], confident: true, kind: "help" };
   if (/^(thanks|thank you|thx|ty)[!.]?$/i.test(q)) return { reply: "You're welcome!", actions: [], confident: true, kind: "help" };
   const all = rows(ctx.pic);
   // Knowledge and their own things first for questions; commands first for everything else.
-  const isQ = /\?\s*$/.test(q) || /^(what|what'?s|whats|who|when|where|why|how|which|is|are|was|were|does|do|did|can|define|tell me|convert|calculate)\b/i.test(q);
+  const isQ = /\?\s*$/.test(q) || /^(what|what'?s|whats|who|who'?s|when|where|why|how|which|is|are|was|were|does|do|did|can|define|tell me|convert|calculate|spell|meaning|name|list|give me)\b/i.test(q);
   if (isQ) {
-    const known = dataAnswer(q, ctx) ?? computeAnswer(q, ctx.now) ?? placeAnswer(q) ?? factAnswer(q, ctx.facts ?? []);
+    // "how many calories in a banana" is about food, not their diary.
+    const known = (/\b(calories|cals|kcal|protein|carbs|fat|macros|nutrition)\b.*\b(in|of)\b/i.test(q) && !/\b(i|my|me|today|eaten|ate|had)\b/i.test(q) ? calorieAnswer(q) : null) ?? dataAnswer(q, ctx) ?? know(q, ctx);
     if (known) return { reply: known, actions: [], confident: true, kind: /^(Today|Tomorrow|Your|Overdue|Due|Next|Here's|Nothing|No )/.test(known) ? "data" : "answer" };
     const guide = guideFor(q, 1)[0] ?? guideByTitle(q);
     if (guide && /\b(arise|plugin|app|hub|ari|todo super app|reader|plan|unlimited|premium)\b/i.test(q)) return { reply: guide.text.slice(0, 700), actions: [], confident: true, kind: "answer" };
   }
   const actions: Action[] = []; const notes: string[] = [];
+  // Math said without a question word ("3/4 as a decimal", "5!", "average of 3, 4 and 8").
+  const sum = moreMath(q, ctx.now);
+  if (sum) return { reply: sum, actions: [], confident: true, kind: "answer" };
+  // A list of to-dos said at once is one command, before it's split into parts.
+  const list = manyTasks(q, ctx.now);
+  if (list) return { reply: "", actions: list.actions, confident: true, kind: "action" };
   for (const c of clauses(q)) {
     const r = COMMANDS(c, ctx, all);
     if (r) { actions.push(...r.actions); if (r.reply) notes.push(r.reply); }
   }
   if (actions.length || notes.length) return { reply: notes.join(" "), actions, confident: actions.length > 0, kind: "action" };
   // A sum or conversion said without a question word ("12*7", "5 miles in km").
-  const calc = computeAnswer(q, ctx.now) ?? placeAnswer(q) ?? factAnswer(q, ctx.facts ?? []);
+  const calc = know(q, ctx);
   if (calc) return { reply: calc, actions: [], confident: true, kind: "answer" };
   return { reply: `I can't do that offline yet. Here's what I can do:\n${OFFLINE_HELP.split("\n").slice(1).join("\n")}`, actions: [], confident: false, kind: "help" };
 }

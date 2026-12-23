@@ -1,6 +1,8 @@
 // Arise Offline AI: countries (capital, continent, currency), US states (capital, abbreviation), the planets and the
 // chemical elements, stable facts that work with no internet. Written Dec 22, 2026.
 
+import { findEntity } from "./fuzzy";
+
 // Country | capital | continent | currency | other names
 const COUNTRIES = `
 Afghanistan|Kabul|Asia|Afghan afghani
@@ -286,7 +288,8 @@ const norm = (s: string) => ` ${s.toLowerCase().normalize("NFD").replace(/[\u030
 function findIn<T>(list: T[], keys: (x: T) => string[], q: string): T | null {
   const t = norm(q); let best: T | null = null, len = 0;
   for (const x of list) for (const k of keys(x)) { const n = norm(k); if (t.includes(n) && n.length > len) { best = x; len = n.length; } }
-  return best;
+  // Misspelled ("austrailia", "phillipines"): a letter or two off, for names of 5 letters or more.
+  return best ?? findEntity(q, list, (x) => keys(x).filter((k) => k.length >= 5));
 }
 
 const THE = new Set(["United Kingdom", "United States", "United Arab Emirates", "Netherlands", "Philippines", "Bahamas", "Gambia", "Democratic Republic of the Congo", "Republic of the Congo", "Central African Republic", "Dominican Republic", "Marshall Islands", "Solomon Islands", "Maldives", "Comoros", "Seychelles", "Vatican City"]);

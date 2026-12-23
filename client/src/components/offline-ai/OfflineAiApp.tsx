@@ -13,12 +13,12 @@ const OPEN_AI = "arise-ai-open";
 const askAri = (text: string) => window.dispatchEvent(new CustomEvent(OPEN_AI, { detail: { text, send: true, offline: true } }));
 
 const EXAMPLES: { group: string; items: string[] }[] = [
-  { group: "Do things", items: ["Remind me to call mom tomorrow at 3", "Add eggs, milk and bread to my grocery list", "Dentist Friday at 2:30", "I had 2 eggs and toast for breakfast", "Drank 16 oz of water", "Ran 3 miles", "Night mode"] },
+  { group: "Do things", items: ["Remind me to call mom tomorrow at 3", "Add eggs, milk and bread to my grocery list", "Dentist Friday at 2:30", "I had 2 eggs and toast for breakfast", "Spent $12 on lunch", "To-dos: laundry, dishes, vacuum", "I'm feeling great", "Night mode"] },
   { group: "Your things", items: ["What's on my calendar tomorrow?", "What's overdue?", "How many calories do I have left?"] },
-  { group: "Ask anything common", items: ["What's the capital of Peru?", "350 F to C", "20% tip on 45", "How many days until Christmas?", "What temp should chicken be cooked to?", "How far is Mars from the sun?"] },
+  { group: "Ask anything common", items: ["What's the capitol of Austrailia?", "Who won the World Series?", "Who invented the telephone?", "How do you spell neccessary?", "What does rizz mean?", "How many calories in a banana?", "2026 in Roman numerals", "How do I screenshot on iPhone?", "350 F to C", "20% tip on 45"] },
 ];
 
-type Stats = { countries: number; states: number; elements: number; foods: number; facts: number };
+type Stats = { total: number; facts: number; places: number; foods: number; people: number; words: number; elements: number };
 type Taught = { id: string; k: string; a: string; at: string };
 
 export default function OfflineAiApp() {
@@ -31,7 +31,7 @@ export default function OfflineAiApp() {
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState(""), [saving, setSaving] = useState(false), [note, setNote] = useState("");
 
   useEffect(() => {
-    void loadOfflineAi().then((m) => setStats({ countries: m.COUNTRY_LIST.length, states: m.STATE_LIST.length, elements: m.ELEMENT_LIST.length, foods: m.OFFLINE_FOODS.length, facts: m.FACTS.length }));
+    void loadOfflineAi().then((m) => setStats(m.knowledgeCount()));
     void refreshFacts().then(() => setTaught(taughtFacts().facts));
     const on = () => setOffline(isOffline());
     window.addEventListener("online", on); window.addEventListener("offline", on);
@@ -98,13 +98,14 @@ export default function OfflineAiApp() {
     <section className={card}>
       <h2 className="font-extrabold">What it can do and knows</h2>
       <ul className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-        {["To-dos: add, check off, move, rename, delete", "Calendar: add, move, cancel", "Groceries, notes, goals, habits, memories", "Food (with calories), water, workouts, weight, sleep", "The app: plugins, themes, night mode, opening apps", "Your day: calendar, overdue, groceries, calories left"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{x}</li>)}
+        {["To-dos: add, check off, move, rename, delete", "Calendar: add, move, cancel", "Groceries, notes, goals, habits, memories", "Food (with calories), water, workouts, weight, sleep", "The app: plugins, themes, night mode, opening apps", "Your day: calendar, overdue, groceries, calories left", "Spending into your Budget", "How you feel, several to-dos at once, Potty Training", "Understands typos and shortcuts (tmrw, appt, pls)"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{x}</li>)}
       </ul>
-      <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5" data-testid="offline-ai-knows">
-        {stats ? [[stats.countries, "countries & places"], [stats.states, "US states"], [stats.elements, "elements"], [stats.foods, "foods"], [stats.facts + taught.length, "facts"]].map(([n, l]) => <div key={String(l)} className="rounded-xl bg-slate-50 px-2 py-3"><p className="text-xl font-black text-[#4f46e5]">{n}</p><p className="text-[12px] font-semibold text-slate-500">{l}</p></div>)
+      {stats && <p className="mt-4 text-center text-sm font-bold text-slate-700" data-testid="offline-ai-total"><span className="text-2xl font-black text-[#4f46e5]">{(stats.total + taught.length).toLocaleString()}</span> answers on this device</p>}
+      <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3" data-testid="offline-ai-knows">
+        {stats ? [[stats.facts + taught.length, "facts & how-tos"], [stats.places, "places"], [stats.foods, "food nutrition"], [stats.words, "words & spelling"], [stats.people, "people & presidents"], [stats.elements, "elements"]].map(([n, l]) => <div key={String(l)} className="rounded-xl bg-slate-50 px-2 py-3"><p className="text-xl font-black text-[#4f46e5]">{Number(n).toLocaleString()}</p><p className="text-[12px] font-semibold text-slate-500">{l}</p></div>)
           : <p className="col-span-full flex items-center justify-center gap-2 py-3 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading</p>}
       </div>
-      <p className="mt-3 text-[13px] leading-5 text-slate-500">Plus a calculator, tips and percents, unit conversions, dates and holidays, world clocks, cooking and food safety, first-aid basics, and what every Arise plugin does. New facts arrive once a day when you're online.</p>
+      <p className="mt-3 text-[13px] leading-5 text-slate-500">Plus a calculator (tips, percents, fractions, Roman numerals, primes), unit conversions, dates and holidays, world clocks, history, inventions, books, animals, science, how-tos, and what every Arise plugin does. Current facts (leaders, champions) were checked in December 2026; new facts arrive once a day when you're online.</p>
     </section>
 
     {user?.isAdmin && <section className={card} data-testid="offline-ai-teach">
