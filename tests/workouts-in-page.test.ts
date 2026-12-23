@@ -49,8 +49,8 @@ test("every part opens from the week: Train's parts scroll into view; tools open
 });
 
 test("the Home heading hides while an app is open, in every hub", () => {
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\{shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title">Home<\/h2>\}/);
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{tab === "overview" && !kitOpen && !store && <h2 className="quiet-title">Home<\/h2>\}/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\{shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
 });
 
 test("no plan yet: the week asks to pick one, three to open and See all plans, and Not now quiets it for a week", () => {

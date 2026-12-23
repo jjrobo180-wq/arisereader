@@ -6,7 +6,8 @@
 // - add parts and plugins back from the tray. Done (or Escape) finishes.
 // The gliding is framer-motion's layout animation. The order, sizes and what is hidden are kept in the workspace
 // layout (shared/hubLayout.ts), the same one Customize sets.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { AlarmClock, Bell, CalendarDays, Check, CheckSquare, Image as ImageIcon, LayoutGrid, ListChecks, Pencil, Plus, Puzzle, School, Sun, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { HubModal } from "./HubModal";
@@ -201,6 +202,9 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const drag = useRef<Drag | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
+  // The big "Home" title's row, when the hub shows one (AriseTodo.tsx, TeacherHub.tsx): the top Edit button goes there.
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { const el = document.querySelector<HTMLElement>("[data-home-title-slot]"); if (el !== titleSlot) setTitleSlot(el); });
   const press = useRef<{ timer: number; x: number; y: number; id: string | null } | null>(null);
   const scrollLoop = useRef(0);
 
@@ -361,17 +365,18 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const ref = (id: string) => (el: HTMLDivElement | null) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 
   // ─── Not editing: Home as usual, each part at its size ─────────────────────
+  const editTop = <button type="button" onClick={() => setEditing(true)} aria-label="Edit Home: move, add or remove things" title="Move, add or remove things on Home"
+    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 font-sans text-xs font-semibold leading-none tracking-normal text-slate-600 shadow-sm transition hover:bg-slate-50 active:scale-95" data-testid="home-edit-top"><LayoutGrid className="h-3.5 w-3.5" /> Edit</button>;
   if (!editing) {
     const shown = shownIds();
     return (
       <>
         {/* A small Edit button at the top of Home (the owner, Dec 12, 2026: "a small widget edit button on the top of the
             home page to make it easier for users to move and add and delete things"), as well as the one at the bottom. */}
-        {/* Its own row above Home's first card (Dec 13, 2026: it was pulled up under the banner and hidden behind it). */}
-        <div className="relative z-10 flex justify-end">
-          <button type="button" onClick={() => setEditing(true)} aria-label="Edit Home: move, add or remove things" title="Move, add or remove things on Home"
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 active:scale-95" data-testid="home-edit-top"><LayoutGrid className="h-3.5 w-3.5" /> Edit</button>
-        </div>
+        {/* Its own row above Home's first card (Dec 13, 2026: it was pulled up under the banner and hidden behind it).
+            Where Home has its big "Home" title (the quiet and phone looks), it sits on the title's row instead, so there's
+            no empty row of space between the title and the first card (Dec 23, 2026: "fix this plain gap extra space"). */}
+        {titleSlot ? createPortal(editTop, titleSlot) : <div className="relative z-10 flex justify-end">{editTop}</div>}
         {frame(<div className={gridClass} data-testid="home-grid">
           {leads.map((t) => tileBtn(t, t.size ?? "large"))}
           {shown.map((id) => (
