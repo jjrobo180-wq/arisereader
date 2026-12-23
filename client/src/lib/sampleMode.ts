@@ -105,6 +105,13 @@ function workspaceRoute(kind: "todo" | "work", method: string, url: URL, body: s
   return json(200, { workspace: kind === "todo" ? sampleTodo() : {}, updatedAt: null, seats: null });
 }
 
+/** The sample's name: "Sample", or the one this tab gave it (the App Store pictures, script/storeRawShots.mjs, show
+ *  "Jordan"). Only this tab's sample space can hold one, so it never touches anyone's account. */
+export function sampleName(): string {
+  try { const v = (sessionStorage.getItem(`${PREFIX}display-name`) || "").trim(); if (/^[\p{L} .'-]{1,40}$/u.test(v)) return v; } catch { /* the default */ }
+  return SAMPLE_USER.displayName;
+}
+
 /** Called first thing (main.tsx imports lib/sampleBoot.ts before anything else). */
 export function installSampleMode(): void {
   if (!isSampleMode()) return;
@@ -122,7 +129,7 @@ export function installSampleMode(): void {
     const body = typeof init?.body === "string" ? init.body : null;
     if (url.pathname === "/api/arise-todo/workspace") return workspaceRoute("todo", method, url, body);
     if (url.pathname === "/api/teacher-hub/workspace") return workspaceRoute("work", method, url, body);
-    if (url.pathname === "/api/me") return json(200, SAMPLE_USER);
+    if (url.pathname === "/api/me") return json(200, { ...SAMPLE_USER, displayName: sampleName() });
     // Spoken lines: the real AI voice (nothing about anyone is sent, only the words on screen).
     if (url.pathname === "/api/voice/say") return network(input, init);
     // Anything else needs a real account: a quiet "not here" instead of a call to the server.

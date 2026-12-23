@@ -122,7 +122,8 @@ const WORK = {
   notes: [{ id: "wn1", title: "Q1 goals", body: "Launch the new onboarding\nHire two designers\nCut support replies to 2 hours", createdAt: now, updatedAt: now }],
 };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
-/** Runs in every page and frame before the app: the account above, and the website-only "Get the app" card put away. */
+/** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
+ *  the website-only "Get the app" card put away. */
 const seed = ({ ws, work, me, at }) => {
   try {
     const k = "arise-sample:workspace:todo";
@@ -130,20 +131,8 @@ const seed = ({ ws, work, me, at }) => {
     const w = "arise-sample:workspace:work";
     if (!sessionStorage.getItem(w)) sessionStorage.setItem(w, JSON.stringify({ workspace: work, updatedAt: at }));
     sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1");
+    sessionStorage.setItem("arise-sample:display-name", me.displayName);
   } catch { /* not this frame */ }
-  // The sample answers /api/me itself; the shown name is Jordan's (the sample wraps fetch after this runs).
-  // The sample's own wrapper (set after this) calls the fetch it found for anything not /api/: that goes straight to
-  // the network here, never back through the wrapper.
-  const native = window.fetch.bind(window);
-  let inner = null, depth = 0;
-  const outer = (input, init) => {
-    const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (new URL(href, location.href).pathname === "/api/me") return Promise.resolve(new Response(JSON.stringify(me), { status: 200, headers: { "Content-Type": "application/json" } }));
-    if (!inner || depth) return native(input, init);
-    depth++;
-    try { return inner(input, init); } finally { depth--; }
-  };
-  try { Object.defineProperty(window, "fetch", { configurable: true, get: () => outer, set: (f) => { inner = f; } }); } catch { /* fine */ }
 };
 const newCtx = async (options) => {
   const ctx = await browser.newContext({ timezoneId: "America/Chicago", locale: "en-US", ...options });
