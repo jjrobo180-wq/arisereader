@@ -169,6 +169,8 @@ const SHOTS = [
   ["road-mix", (p) => open(p, "/pro?app=game-road-mix")],
   ["road-mix-play", async (p) => { await open(p, "/pro?app=game-road-mix"); await p.frameLocator("#f").locator(".rt-go").click({ timeout: 8000 }); await wait(p, 9000); }],
   ["roadside", (p) => open(p, "/pro?app=game-road-roadside")],
+  ["maker", (p) => open(p, "/pro?app=plugin-maker")],
+  ["maker-sell", (p) => open(p, "/lifehub?go=store")],
   ["workhub", (p) => open(p, "/hub")],
   ["split", (p) => open(p, "/duo")],
   ["you", (p) => open(p, "/lifehub?go=you")],
