@@ -22,6 +22,135 @@ await mkdir("shots", { recursive: true });
 const browser = await chromium.launch();
 const log = [];
 
+// The account shown: a family's real-looking week (the sample profile's own storage, lib/sampleMode.ts), on a fixed
+// Monday morning at 9:41, the time Apple's own screenshots show. Nothing here reaches a server.
+const DAY0 = "2027-01-11";
+const d = (n) => { const x = new Date(`${DAY0}T12:00:00`); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const now = `${DAY0}T15:41:00.000Z`;
+const T = (id, title, listId, due, extra = {}) => ({ id, title, notes: "", listId, assignee: "", due, time: "", priority: "normal", repeat: "none", done: false, createdAt: now, ...extra });
+const E = (id, title, date, time, endTime, calendarId, memberIds = [], location = "") => ({ id, title, date, time, endTime, calendarId, memberIds, location, notes: "", repeat: "none" });
+const WORKSPACE = {
+  version: 2,
+  lists: [
+    { id: "personal", name: "Personal", color: "#7566e8" },
+    { id: "work", name: "Work", color: "#f59e72" },
+    { id: "family", name: "Family", color: "#36b6a5" },
+    { id: "home", name: "Home", color: "#3b82f6" },
+  ],
+  tasks: [
+    T("t1", "Send the Q1 plan to the team", "work", d(0), { time: "10:30", priority: "high" }),
+    T("t2", "Pick up Maya from piano", "family", d(0), { time: "16:45" }),
+    T("t3", "Order Eli's birthday cake", "family", d(0), { time: "12:00", priority: "high" }),
+    T("t4", "Pay the electric bill", "home", d(0), { time: "18:00" }),
+    T("t5", "30-minute run", "personal", d(0), { time: "06:30", done: true, completedAt: now }),
+    T("t6", "Review the budget for February", "home", d(1)),
+    T("t7", "Book flights for spring break", "family", d(2), { priority: "high" }),
+    T("t8", "Prep slides for Thursday's client call", "work", d(3), { time: "09:00" }),
+    T("t9", "Schedule the car's oil change", "home", d(4)),
+    T("t10", "Call Grandma", "personal", d(5), { time: "17:00" }),
+    T("t11", "Renew library books", "family", d(-1), { done: true, completedAt: now }),
+    T("t12", "Answer the school's field trip email", "family", d(0), { done: true, completedAt: now }),
+  ],
+  family: {
+    members: [
+      { id: "me", name: "Jordan", emoji: "🙂", color: "#6d5ce8", kind: "adult" },
+      { id: "sam", name: "Sam", emoji: "😎", color: "#0ea5e9", kind: "adult" },
+      { id: "maya", name: "Maya", emoji: "🎹", color: "#ec4899", kind: "kid" },
+      { id: "eli", name: "Eli", emoji: "⚽", color: "#22c55e", kind: "kid" },
+    ],
+    calendars: [
+      { id: "family", name: "Family", color: "#36b6a5", show: true },
+      { id: "work", name: "Work", color: "#f59e72", show: true },
+      { id: "school", name: "School", color: "#6d5ce8", show: true },
+    ],
+    events: [
+      E("e1", "Team stand-up", d(0), "10:00", "10:15", "work", ["me"]),
+      E("e2", "Lunch with Priya", d(0), "12:30", "13:30", "work", ["me"], "Green Table Café"),
+      E("e3", "Maya's piano lesson", d(0), "16:00", "16:45", "school", ["maya"], "Harmony Music School"),
+      E("e4", "Family dinner: tacos", d(0), "18:30", "19:30", "family", ["me", "sam", "maya", "eli"]),
+      E("e5", "Eli's soccer practice", d(1), "17:00", "18:00", "school", ["eli"], "Riverside Park"),
+      E("e6", "Dentist: Maya", d(2), "08:30", "09:15", "family", ["maya"]),
+      E("e7", "Client call", d(3), "09:30", "10:30", "work", ["me"]),
+      E("e8", "Parent-teacher night", d(3), "18:00", "19:00", "school", ["me", "sam"]),
+      E("e9", "Eli's birthday party", d(5), "14:00", "16:00", "family", ["me", "sam", "maya", "eli"], "Home"),
+      E("e10", "Date night", d(4), "19:00", "21:00", "family", ["me", "sam"]),
+      E("e11", "Swim lessons", d(6), "10:00", "11:00", "school", ["maya", "eli"]),
+      E("e12", "Book club", d(8), "19:00", "20:30", "family", ["me"]),
+      E("e13", "Quarterly review", d(9), "13:00", "14:00", "work", ["me"]),
+      E("e14", "Science fair", d(11), "18:00", "19:30", "school", ["maya"]),
+      E("e15", "Road trip to the lake", d(12), "08:00", "", "family", ["me", "sam", "maya", "eli"]),
+      E("e16", "Grocery run", d(-2), "10:00", "11:00", "family", ["sam"]),
+      E("e17", "Yoga", d(-4), "07:00", "08:00", "family", ["me"]),
+      E("e18", "Haircuts", d(15), "11:00", "12:00", "family", ["maya", "eli"]),
+    ],
+    notes: [
+      { id: "n1", title: "Spring break ideas", body: "Lake house in May\nGrand Canyon road trip\nBeach week with the Carters", color: "blue", pinned: true, updatedAt: now },
+      { id: "n2", title: "Wi-Fi for guests", body: "Network: Robinson-Home", color: "yellow", pinned: false, updatedAt: now },
+    ],
+    groceries: [
+      { id: "g1", name: "Tortillas", qty: "2 packs", aisle: "Bakery", checked: false },
+      { id: "g2", name: "Avocados", qty: "4", aisle: "Produce", checked: false },
+      { id: "g3", name: "Strawberries", qty: "1 lb", aisle: "Produce", checked: true },
+      { id: "g4", name: "Greek yogurt", qty: "2", aisle: "Dairy", checked: false },
+      { id: "g5", name: "Birthday candles", qty: "1 box", aisle: "Party", checked: false },
+    ],
+    countdowns: [
+      { id: "c1", title: "Eli's birthday", date: d(5), emoji: "🎂", color: "#22c55e" },
+      { id: "c2", title: "Spring break", date: "2027-03-15", emoji: "🏖️", color: "#0ea5e9" },
+    ],
+  },
+};
+const W = (id, title, dueDate, extra = {}) => ({ id, title, dueDate, recurring: "none", done: false, ...extra });
+const HE = (id, title, date, start, end, location = "") => ({ id, title, date, start, end, location, notes: "" });
+const WORK = {
+  tasks: [
+    W("w1", "Finish the Q1 plan", d(0), { dueTime: "10:30", priority: "high" }),
+    W("w2", "Reply to Dana about the budget", d(0), { dueTime: "13:00" }),
+    W("w3", "Sign the vendor contract", d(0), { priority: "high" }),
+    W("w4", "Prep slides for the client call", d(3), { dueTime: "09:00" }),
+    W("w5", "Book the team offsite", d(4)),
+    W("w6", "Expense report for December", d(-1), { done: true, doneAt: now }),
+  ],
+  events: [
+    HE("we1", "Team stand-up", d(0), "10:00", "10:15", "Zoom"),
+    HE("we2", "Lunch with Priya", d(0), "12:30", "13:30", "Green Table Café"),
+    HE("we3", "Design review", d(0), "15:00", "16:00", "Room 4B"),
+    HE("we4", "Client call", d(3), "09:30", "10:30", "Zoom"),
+    HE("we5", "Quarterly review", d(9), "13:00", "14:00", "Board room"),
+  ],
+  notes: [{ id: "wn1", title: "Q1 goals", body: "Launch the new onboarding\nHire two designers\nCut support replies to 2 hours", createdAt: now, updatedAt: now }],
+};
+const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
+/** Runs in every page and frame before the app: the account above, and the website-only "Get the app" card put away. */
+const seed = ({ ws, work, me, at }) => {
+  try {
+    const k = "arise-sample:workspace:todo";
+    if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, JSON.stringify({ workspace: ws, updatedAt: at }));
+    const w = "arise-sample:workspace:work";
+    if (!sessionStorage.getItem(w)) sessionStorage.setItem(w, JSON.stringify({ workspace: work, updatedAt: at }));
+    sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1");
+  } catch { /* not this frame */ }
+  // The sample answers /api/me itself; the shown name is Jordan's (the sample wraps fetch after this runs).
+  // The sample's own wrapper (set after this) calls the fetch it found for anything not /api/: that goes straight to
+  // the network here, never back through the wrapper.
+  const native = window.fetch.bind(window);
+  let inner = null, depth = 0;
+  const outer = (input, init) => {
+    const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (new URL(href, location.href).pathname === "/api/me") return Promise.resolve(new Response(JSON.stringify(me), { status: 200, headers: { "Content-Type": "application/json" } }));
+    if (!inner || depth) return native(input, init);
+    depth++;
+    try { return inner(input, init); } finally { depth--; }
+  };
+  try { Object.defineProperty(window, "fetch", { configurable: true, get: () => outer, set: (f) => { inner = f; } }); } catch { /* fine */ }
+};
+const newCtx = async (options) => {
+  const ctx = await browser.newContext({ timezoneId: "America/Chicago", locale: "en-US", ...options });
+  await ctx.addInitScript(seed, { ws: WORKSPACE, work: WORK, me: ME, at: now });
+  await ctx.clock.setFixedTime(new Date(now));
+  return ctx;
+};
+
 const open = async (page, hash, { dark = false } = {}) => {
   await page.goto(`${A}/duo-preview.html?sample=1`, { waitUntil: "domcontentloaded", timeout: 45000 });
   if (dark) await page.emulateMedia({ colorScheme: "dark" });
@@ -41,29 +170,23 @@ const SHOTS = [
   ["tasks", (p) => open(p, "/lifehub?pane=tasks")],
   ["calendar", (p) => open(p, "/lifehub?go=calendar")],
   ["store", (p) => open(p, "/lifehub?go=store")],
-  ["store-fitness", async (p) => { await open(p, "/lifehub?go=store&plugin=life-fitness"); }],
   ["apps", async (p) => { await open(p, "/lifehub?pane=tasks"); await click(p, "life-tab-apps"); }],
-  ["menu", async (p) => { await open(p, "/lifehub?pane=home"); await p.frameLocator("#f").getByRole("button", { name: /menu/i }).first().click({ timeout: 8000 }); await wait(p, 1500); }],
-  ["fit", (p) => open(p, "/lifehub?go=fit")],
+  ["search", (p) => open(p, "/lifehub?go=search")],
+  ["grocery", (p) => open(p, "/lifehub?go=grocery")],
+  ["countdowns", (p) => open(p, "/lifehub?go=countdowns")],
+  ["notes", (p) => open(p, "/lifehub?go=notes")],
   ["arcade", (p) => open(p, "/pro?app=arcade")],
   ["road-mix", (p) => open(p, "/pro?app=game-road-mix")],
+  ["road-mix-play", async (p) => { await open(p, "/pro?app=game-road-mix"); await p.frameLocator("#f").locator(".rt-go").click({ timeout: 8000 }); await wait(p, 9000); }],
   ["roadside", (p) => open(p, "/pro?app=game-road-roadside")],
-  ["mail", (p) => open(p, "/pro?app=mail")],
-  ["docs", (p) => open(p, "/pro?app=essentials-doc")],
-  ["sheets", (p) => open(p, "/pro?app=essentials-sheet")],
-  ["slides", (p) => open(p, "/pro?app=essentials-slides")],
-  ["local", (p) => open(p, "/pro?app=local")],
   ["workhub", (p) => open(p, "/hub")],
-  ["family", (p) => open(p, "/familyhub?pane=home")],
   ["split", (p) => open(p, "/duo")],
-  ["home-dark", (p) => open(p, "/lifehub?pane=home", { dark: true })],
-  ["search", (p) => open(p, "/lifehub?go=search")],
   ["you", (p) => open(p, "/lifehub?go=you")],
 ];
 let n = 0;
 for (const [name, go] of SHOTS) {
   n++;
-  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const ctx = await newCtx({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
   let note = "ok";
