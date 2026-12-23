@@ -9,7 +9,7 @@ import { setAccount } from "@/lib/accountStorage";
 import { isHubAccount } from "@/lib/hubs";
 import { clearSessionBackup, keepStorage, readSessionBackup, saveSessionBackup } from "@/lib/sessionBackup";
 import { keepNativeSession } from "@/lib/nativeSession";
-import { SAMPLE_TOKEN, SAMPLE_USER, isSampleMode, resetSample } from "@/lib/sampleMode";
+import { SAMPLE_TOKEN, SAMPLE_USER, isSampleMode, resetSample, sampleName } from "@/lib/sampleMode";
 import { setEyeGazeUser } from "@/lib/gazeDefaults";
 import { isHubSwitch, wasInAppBack } from "@/lib/inAppBack";
 
@@ -127,7 +127,7 @@ function appSession(): Shared | null {
 const msgOrigin = () => { try { const o = window.location.origin; return o && o !== "null" ? o : "*"; } catch { return "*"; } };
 function loadSessionCookie(): { user: AuthUser | null; token: string | null } {
   // Inside the sample Duo viewer: the made-up sample profile, never the visitor's own sign-in.
-  if (isSampleMode()) return { user: SAMPLE_USER as AuthUser, token: SAMPLE_TOKEN };
+  if (isSampleMode()) return { user: { ...SAMPLE_USER, displayName: sampleName() } as AuthUser, token: SAMPLE_TOKEN };
   try {
     // The cookie first; if the phone dropped it, the copy kept in storage (and the cookie is put back).
     // A split-screen side uses the sign-in the app around it keeps (the stored copy, which it keeps up to date). In the

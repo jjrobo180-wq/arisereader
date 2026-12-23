@@ -15,6 +15,7 @@ test("the sample is called Sample unless its tab names it, with a plain name onl
   for (const bad of ["<b>x</b>", "a".repeat(41), "   ", "Jo{dan}"]) { store.set("arise-sample:display-name", bad); assert.equal(sampleName(), SAMPLE_USER.displayName, bad); }
   store.delete("arise-sample:display-name");
   assert.match(readFileSync(new URL("../client/src/lib/sampleMode.ts", import.meta.url), "utf8"), /if \(url\.pathname === "\/api\/me"\) return json\(200, \{ \.\.\.SAMPLE_USER, displayName: sampleName\(\) \}\);/);
+  assert.match(readFileSync(new URL("../client/src/context/AuthContext.tsx", import.meta.url), "utf8"), /if \(isSampleMode\(\)\) return \{ user: \{ \.\.\.SAMPLE_USER, displayName: sampleName\(\) \} as AuthUser, token: SAMPLE_TOKEN \};/);
   const script = readFileSync(new URL("../script/storeRawShots.mjs", import.meta.url), "utf8");
   assert.match(script, /sessionStorage\.setItem\("arise-sample:display-name", me\.displayName\)/);
   assert.doesNotMatch(script, /defineProperty\(window, "fetch"/, "the pictures' job leaves the app's own fetch alone");
