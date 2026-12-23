@@ -27,7 +27,7 @@ test("the home page is the white super-app page (Dec 22, 2026), and still has ev
   const style = (h: string) => h.slice(h.indexOf("<style>"), h.indexOf("</style>"));
   assert.equal(style(read("script/industry-home.html")), style(duo), "the Duo page keeps the previous look");
   const at = (id: string) => home.indexOf(`id="${id}"`);
-  const order = ["reading-gift", "hero", "story", "savings", "get-done", "plugins", "download", "app-showcase", "creators", "founder", "pricing", "faq", "whats-new"];
+  const order = ["reading-gift", "hero", "story", "savings", "get-done", "plugins", "stats", "creators", "founder", "pricing", "faq", "whats-new"];
   for (const id of order) assert.ok(at(id) > 0, id);
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} before ${order[i]}`);
   // App links and the Home Screen app still go into the app.
@@ -68,26 +68,23 @@ test("the home page's Marketplace section: a wall of file types the store really
   assert.ok(sec.includes('<a class="btn" href="/app#/signin?create">Start selling</a>'));
   assert.ok(!/coming soon/i.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
   assert.ok(!/★|@[a-z]/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<img[^>]*>/g, "")), "no stars, ratings or handles in the words");
-  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 600+ plugins section");
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="stats"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the numbers");
 });
 
-// Dec 22, 2026, the owner: "i only want 1 line of phones". The 600+ plugins section is one row of real iPhones.
-test("600+ plugins. Your style.: one row of real iPhone renders, with a way into the Plugin Store", () => {
+// Dec 23, 2026, the owner: the 600+ plugins. Your style. row is deleted, and the numbers (600+, 26, 84%, $10) take its place.
+test("the numbers sit where the 600+ plugins row was", () => {
   const html = read("client/public/educator.html");
-  const sec = html.slice(html.indexOf('id="app-showcase"'), html.indexOf('id="creators"'));
-  assert.match(sec, /<p class="kick" data-r>Build your own space<\/p>/);
-  assert.match(sec, /600\+ plugins\. Your style\./);
-  assert.match(sec, /href="\/plugin-store\/">Browse the Plugin Store →<\/a>/);
-  assert.equal((sec.match(/class="gtrack"/g) || []).length, 1, "one row");
-  const figs = [...sec.matchAll(/<figure( aria-hidden="true")?><img src="\/home-v2\/r\/i-([a-z-]+)\.webp"/g)];
-  assert.ok(figs.length >= 40, "the row repeats so it scrolls without a gap");
-  assert.equal(figs.filter((f) => !f[1]).length * 2, figs.length, "the copy is hidden from screen readers");
+  assert.ok(!html.includes('id="app-showcase"') && !html.includes("600+ plugins. Your style.") && !html.includes('class="gtrack"'));
+  const sec = html.slice(html.indexOf('id="stats"'), html.indexOf("</section>", html.indexOf('id="stats"')));
+  for (const n of ["600", "26", "84", "10"]) assert.ok(sec.includes(`data-count="${n}"`), n);
+  assert.ok(html.indexOf('id="plugins"') < html.indexOf('id="stats"') && html.indexOf('id="stats"') < html.indexOf('id="creators"'));
+  assert.equal((html.match(/class="stats"/g) || []).length, 1, "only once");
 });
 
 // Dec 8, 2026: Arise Docs comes right after Meal tracking, so the first two differ (food, then work).
 test("the plugin chapters go Meal tracking, then Arise Docs", () => {
   const html = read("client/public/educator.html");
-  const sec = html.slice(html.indexOf('id="plugins"'), html.indexOf('id="download"'));
+  const sec = html.slice(html.indexOf('id="plugins"'), html.indexOf('id="stats"'));
   const order = [...sec.matchAll(/<img src="\/home-v2\/r\/i-ph-[a-z]+\.webp"[^>]*alt="([^"]+) on iPhone"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["Meal tracking", "Arise Docs", "Workouts", "Arise Bank", "Sheets", "Slides", "Mail", "Messenger"]);
 });
@@ -119,4 +116,15 @@ test("the savings calculator has 26 apps Arise has plugins for, folded on phones
   assert.equal(chips.filter((c) => c[1]).length, 16, "phones show 10, then Show 16 more apps");
   assert.match(sec, /id="more">Show 16 more apps</);
   assert.match(html, /@media\(max-width:700px\)\{\.apps\.fold button\.x\{display:none\}/);
+});
+
+// Dec 23, 2026, the owner picked prototype 4: a dark section with a switch for each app, by kind, and a bar with the totals.
+test("Stop paying is dark, with switches in three groups and a sticky totals bar", () => {
+  const html = read("client/public/educator.html");
+  const sec = html.slice(html.indexOf('id="savings"'), html.indexOf("</section>", html.indexOf('id="savings"')));
+  assert.match(html, /<section class="band save4" id="savings">/);
+  assert.deepEqual([...sec.matchAll(/<div class="cat"><h3>([^<]+)<\/h3>/g)].map((m) => m[1]), ["Health &amp; food", "Work", "Money &amp; home"]);
+  assert.match(html, /\.save4 \.tot\{position:sticky;bottom:16px/);
+  assert.match(sec, /<span id="cost">\$92<\/span>[^]*<span id="keep">\$984<\/span>[^]*<a class="btn" href="\/app#\/signin\?create">Start free →<\/a>/);
+  assert.ok(!html.includes("mThem") && !html.includes("mUs"), "the old meter is gone");
 });

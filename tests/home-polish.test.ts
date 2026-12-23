@@ -12,7 +12,7 @@ const css = [...home.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[
 test("every device is a real product render, not one drawn in CSS", () => {
   assert.doesNotMatch(home, /class="phone"|class="pb"|class="bz"|class="isl"/, "the CSS phones are gone");
   const imgs = [...home.matchAll(/src="(\/home-v2\/[^"]+)"/g)].map((m) => m[1]);
-  assert.ok(imgs.length > 60);
+  assert.ok(imgs.length > 20);
   for (const src of new Set(imgs)) {
     const f = new URL(`../client/public${src}`, import.meta.url);
     assert.ok(existsSync(f), `${src} is in the repository`);
@@ -28,12 +28,12 @@ test("the tour shows the iPhone Duo as one foldable, open like a book, and frame
   assert.match(tour, /<div class="dv dDuo" id="dDuo"><div class="stk sw"><img src="\/home-v2\/r\/duo-1\.webp"[^>]*alt="Todo Super App on an iPhone Duo: lists on the left, chores on the right"/);
   assert.ok(!tour.includes("duoL") && !tour.includes("hinge"), "not two phones and a hinge");
   for (const id of ["dMac", "dIpad", "dDuo", "dWatch", "dTv", "dVis", "dPhA"]) assert.ok(tour.includes(`id="${id}"`), id);
-  assert.match(home, /K = SHOTS\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\)\]; \}\)/, "each shot is sized to the screen");
+  assert.match(home, /K = sh\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\)\]; \}\)/, "each shot is sized to the screen");
   for (const cap of ["Built for iPhone Duo.", "Today, on your wrist.", "Your LifeHub apps, on a bigger screen.", "The family plan, on the big screen.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
 });
 
 test("the plugin showcase phone floats on the page, with no box behind it", () => {
-  const sec = home.slice(home.indexOf('id="plugins"'), home.indexOf('id="download"'));
+  const sec = home.slice(home.indexOf('id="plugins"'), home.indexOf('id="stats"'));
   assert.match(sec, /<div class="float3" data-r="right">/);
   assert.doesNotMatch(sec, /class="screen"/, "no background box");
   assert.match(css, /\.float3 \.stk\{width:min\(360px,74%\);animation:bob 7s ease-in-out infinite/);
@@ -111,9 +111,10 @@ test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterpri
   assert.match(co, /href="mailto:support@arisetodo\.com\?subject=Arise%20To%20Do%20Enterprise">Talk to us<\/a>/);
 });
 
-test("the App Store band lists every Apple device, with HomeView coming soon (Dec 13, 2026)", () => {
-  assert.match(home, /free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV, and on the web at arisetodo\.com\./);
-  assert.match(home, /<ul class="plats" data-r aria-label="Where Todo Super App runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
+// Dec 23, 2026, the owner: the "One download." band is deleted; the tour's last step says the same.
+test("the One download band is gone from the homepage", () => {
+  assert.ok(!home.includes('id="download"') && !home.includes('class="plats"'));
+  assert.match(home, /<b>One download\. Every device\.<\/b>/, "the tour still ends on it");
 });
 
 test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", () => {
