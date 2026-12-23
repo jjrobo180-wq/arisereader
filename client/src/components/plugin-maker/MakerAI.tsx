@@ -394,6 +394,7 @@ function ColorChoices({ b, onLook, done }: { b: Block; onLook: (p: Partial<PlugL
 function PlugSettings({ b, spec, set, remove, askAbout, dupe, move }: { b: Block; spec: MakerSpec; set: (b: Block) => void; remove: () => void; askAbout: () => void; dupe: () => void; move: (by: number) => void }) {
   const look = b.look ?? {};
   const setLook = (patch: Partial<PlugLook>) => { const next = { ...look, ...patch }; for (const k of Object.keys(next) as (keyof PlugLook)[]) if (next[k] === undefined) delete next[k]; set({ ...b, look: Object.keys(next).length ? next : undefined }); };
+  const setBox = (patch: { w?: number; h?: number }) => { const next = { ...(b.box ?? {}), ...patch }; for (const k of Object.keys(next) as ("w" | "h")[]) if (next[k] === undefined) delete next[k]; const { box: _b, ...rest } = b; set((Object.keys(next).length ? { ...rest, box: next } : rest) as Block); };
   const I = kitIcon(BLOCK_INFO[b.type].icon);
   const chip = (on: boolean) => `h-8 rounded-[6px] px-2.5 text-[13px] ${on ? "bg-[#37352f] text-white" : "text-[#55534e] hover:bg-[#37352f0f]"}`;
   const dot = (on: boolean) => `h-7 w-7 rounded-[6px] border ${on ? "ring-2 ring-[#37352f] ring-offset-1" : "border-[#e9e9e7]"}`;
@@ -416,7 +417,13 @@ function PlugSettings({ b, spec, set, remove, askAbout, dupe, move }: { b: Block
       <div><span className={lbl}>Size</span><div className="flex flex-wrap gap-1">{(Object.keys(PLUG_SIZES) as (keyof typeof PLUG_SIZES)[]).map((z) => <button key={z} type="button" className={chip((look.size ?? "m") === z)} onClick={() => setLook({ size: z === "m" ? undefined : z })}>{PLUG_SIZES[z]}</button>)}</div></div>
       <div><span className={lbl}>Corners</span><div className="flex flex-wrap gap-1"><button type="button" className={chip(!look.corners)} onClick={() => setLook({ corners: undefined })}>Default</button>{(["square", "soft", "round"] as const).map((c) => <button key={c} type="button" className={chip(look.corners === c)} onClick={() => setLook({ corners: c })}>{c[0].toUpperCase() + c.slice(1)}</button>)}
         <button type="button" className={chip(look.border === false)} onClick={() => setLook({ border: look.border === false ? undefined : false })}>No border</button></div></div>
-      <p className="text-[12px] leading-5 text-[#a5a29a]">To make it wider or narrower on a computer, drag it beside another plug, then drag the space between them.</p>
+      <div data-testid="plug-size-settings"><span className={lbl}>How wide</span><div className="flex flex-wrap items-center gap-1">
+        {([[undefined, "Full"], [75, "3/4"], [66, "2/3"], [50, "Half"], [33, "1/3"]] as [number | undefined, string][]).map(([w, l]) => <button key={l} type="button" className={chip(b.box?.w === w)} onClick={() => setBox({ w })}>{l}</button>)}</div>
+        <input type="range" min={20} max={100} value={b.box?.w ?? 100} onChange={(e) => setBox({ w: Number(e.target.value) >= 99 ? undefined : Number(e.target.value) })} aria-label="How wide, in percent" className="mt-2 w-full accent-[#37352f]" /></div>
+      <div><span className={lbl}>How tall</span><div className="flex flex-wrap items-center gap-1">
+        {([[undefined, "Fits"], [200, "Short"], [360, "Medium"], [520, "Tall"], [760, "Very tall"]] as [number | undefined, string][]).map(([h, l]) => <button key={l} type="button" className={chip(b.box?.h === h)} onClick={() => setBox({ h })}>{l}</button>)}</div>
+        <input type="range" min={40} max={1200} step={8} value={b.box?.h ?? 40} onChange={(e) => setBox({ h: Number(e.target.value) <= 40 ? undefined : Number(e.target.value) })} aria-label="How tall, in pixels" className="mt-2 w-full accent-[#37352f]" /></div>
+      <p className="text-[12px] leading-5 text-[#a5a29a]">On a computer you can also pick the plug and drag its blue edges, or drag it beside another plug and drag the space between them.</p>
       <div className="border-t border-[#e9e9e7] pt-4"><span className={lbl}>What's in it</span><BlockSettings b={b} spec={spec} set={set} move={move} remove={remove} dupe={dupe} /></div>
     </div>
   </div>;

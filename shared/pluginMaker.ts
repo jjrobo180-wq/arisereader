@@ -179,6 +179,9 @@ export type Block = {
   pos?: PlugPos;
   /** On a page, in a row of columns: how wide it is next to the others (1 is an even share; dragged between columns). */
   grow?: number;
+  /** On a page: its own size, dragged from its edges or set in its settings: w is how wide (20 to 100 percent of its
+   *  place), h how tall at least (40 to 1600 pixels). Missing means it fits what's in it. */
+  box?: { w?: number; h?: number };
   /** Its own look: color, background, words' color, type, size and corners (over the plugin's theme). */
   look?: PlugLook;
   /** clock: a place's time zone (IANA, like "Asia/Tokyo"), and how it shows */
@@ -414,6 +417,8 @@ export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.t
   if (pos) b.pos = pos;
   const grow = Number(raw?.grow);
   if (Number.isFinite(grow) && grow > 0 && Math.abs(grow - 1) > 0.01) b.grow = Math.round(Math.min(4, Math.max(0.25, grow)) * 100) / 100;
+  const box = cleanBox(raw?.box);
+  if (box) b.box = box;
   const look = cleanLook(raw?.look);
   if (look) b.look = look;
   return b;
@@ -425,6 +430,15 @@ export function cleanPos(v: any): PlugPos | null {
   const n = (x: unknown, lo: number, hi: number, d: number) => { const k = Math.round(Number(x)); return Number.isFinite(k) ? Math.min(hi, Math.max(lo, k)) : d; };
   const x = n(v.x, 0, GRID_COLS - 1, 0);
   return { x, y: n(v.y, 0, 600, 0), w: n(v.w, 1, GRID_COLS - x, Math.min(6, GRID_COLS - x)), h: n(v.h, 2, 80, 8) };
+}
+/** A block's own size on a page: whole numbers in range, or nothing. */
+export function cleanBox(v: any): { w?: number; h?: number } | null {
+  if (!v || typeof v !== "object") return null;
+  const out: { w?: number; h?: number } = {};
+  const w = Math.round(Number(v.w)), h = Math.round(Number(v.h));
+  if (Number.isFinite(w) && w >= 20 && w < 100) out.w = w;
+  if (Number.isFinite(h) && h >= 40) out.h = Math.min(1600, h);
+  return Object.keys(out).length ? out : null;
 }
 /** A plug's own look: only real colors and the choices offered. */
 export function cleanLook(v: any): PlugLook | null {
@@ -482,7 +496,7 @@ export function cleanSpec(raw: any): MakerSpec {
   const page = raw?.layout === "page";
   const free = raw?.layout === "free";
   const blocks = cleanBlockList(raw?.blocks, page ? PAGE_LIMITS.top : free ? 60 : 24, newCtx(PAGE_LIMITS.total));
-  if (!page) for (const b of blocks) { delete b.beside; delete b.grow; }
+  if (!page) for (const b of blocks) { delete b.beside; delete b.grow; delete b.box; }
   if (!free) for (const b of blocks) delete b.pos;
   // On the free layout every plug has a place; one without gets the first free spot.
   if (free) { const placed: Block[] = []; for (const b of blocks) { if (b.blocks) delete b.blocks; if (!b.pos) { const d = defaultSize(b.type); b.pos = placePlug(placed, d.w, d.h); } placed.push(b); } }

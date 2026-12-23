@@ -146,3 +146,18 @@ test("every plug added is shown and can be undone; a picked block can be deleted
   assert.ok(ai.includes('localStorage.getItem("maker-full") !== "0"'), "full screen unless turned off");
   assert.ok(!/move=\{\(\) => \{\}\}/.test(ai) && !/dupe=\{\(\) => \{\}\}/.test(ai), "a plug's settings move and copy for real");
 });
+
+test("a block's handle stays while the pointer travels to it, and a plug can be sized from its edges (Dec 23, 2026)", async () => {
+  const page = read("client/src/components/plugin-maker/PageView.tsx");
+  assert.ok(/absolute -left-\[52px\] top-0 hidden w-\[52px\] sm:block/.test(page), "a bridge over the left margin keeps the block hovered");
+  assert.ok(page.includes("invisible opacity-0 delay-500"), "the handle lingers a moment instead of vanishing");
+  assert.ok(!page.includes("pointer-events-none opacity-0 group-hover/blk:pointer-events-auto"), "no more handle that can't be reached");
+  for (const id of ["plug-size-w", "plug-size-h", "plug-size-wh", "plug-size-badge"]) assert.ok(page.includes(id), id);
+  assert.ok(read("client/src/components/plugin-maker/MakerAI.tsx").includes("plug-size-settings"), "sizes in a plug's settings too (phones)");
+  const { cleanBox, cleanBlock, cleanSpec } = await import("../shared/pluginMaker");
+  assert.deepEqual(cleanBox({ w: 50.4, h: 333 }), { w: 50, h: 333 });
+  assert.equal(cleanBox({ w: 100, h: 10 }), null, "full width and too short mean fitting");
+  assert.deepEqual(cleanBox({ w: 5, h: 99999 }), { h: 1600 });
+  assert.deepEqual(cleanBlock({ type: "notes", box: { w: 60, h: 400 } })!.box, { w: 60, h: 400 });
+  assert.equal(cleanSpec({ layout: "stack", blocks: [{ type: "notes", box: { w: 60 } }] }).blocks[0].box, undefined, "only on a page");
+});

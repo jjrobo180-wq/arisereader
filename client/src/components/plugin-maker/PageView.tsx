@@ -322,6 +322,35 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   };
 
+  // A plug's own size, dragged from its edges: how wide (a share of its place) and how tall (at least).
+  const [resizing, setResizing] = useState<{ id: string; box: { w?: number; h?: number } } | null>(null);
+  const fitBox = (b: Block, k: "w" | "h") => setList?.((l) => l.map((x) => { if (x.id !== b.id) return x; const nb = { ...(x.box ?? {}) }; delete nb[k]; const { box: _b, ...rest } = x; return (Object.keys(nb).length ? { ...rest, box: nb } : rest) as Block; }));
+  const startSize = (b: Block, how: "w" | "h" | "wh") => (e: ReactPointerEvent) => {
+    if (!edit) return;
+    e.preventDefault(); e.stopPropagation();
+    const el = root.current?.querySelector<HTMLElement>(`[data-page-block="${b.id}"]`);
+    const inner = el?.querySelector<HTMLElement>(":scope > div.relative");
+    if (!el || !inner) return;
+    const place = el.getBoundingClientRect().width, r = inner.getBoundingClientRect();
+    const x0 = e.clientX, y0 = e.clientY;
+    let out: { w?: number; h?: number } = { ...(b.box ?? {}) };
+    setResizing({ id: b.id, box: out });
+    const move = (ev: PointerEvent) => {
+      document.body.style.userSelect = "none"; document.body.style.cursor = how === "w" ? "ew-resize" : how === "h" ? "ns-resize" : "nwse-resize";
+      const next: { w?: number; h?: number } = { ...out };
+      if (how !== "h") { const w = Math.round(Math.min(100, Math.max(20, ((r.width + ev.clientX - x0) / place) * 100))); if (w >= 99) delete next.w; else next.w = w; }
+      if (how !== "w") next.h = Math.round(Math.min(1600, Math.max(40, r.height + ev.clientY - y0)) / 4) * 4;
+      out = next; setResizing({ id: b.id, box: next });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      document.body.style.userSelect = ""; document.body.style.cursor = "";
+      setResizing(null);
+      edit.setBlocks((l) => l.map((x) => { if (x.id !== b.id) return x; const { box: _b, ...rest } = x; return (Object.keys(out).length ? { ...rest, box: out } : rest) as Block; }));
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  };
+
   // The + beside a line: a new line under it with the menu open, as in Notion.
   const addBelow = (b: Block | null, menuOpen = false) => {
     const next = newText("p", menuOpen ? "/" : "");
@@ -340,20 +369,38 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
       renderPlugin={renderPlugin} saveBlock={saveBlock} set={set} patch={(p, c) => patch(b.id, p, c)}
       textProps={b.type === "text" ? { setRef: (el) => { boxes.current[b.id] = el; }, onChange: (v) => typed(b, v), onKeyDown: keys(b), onFocus: () => { setLit(null); setMenu(null); edit?.onSelect(b.id); }, hint: blocks.length === 1 } : undefined} />;
     const grow = live[b.id] ?? b.grow ?? 1;
+    const box = (resizing?.id === b.id ? resizing.box : b.box) ?? {};
     return <div key={b.id} data-page-block={b.id} data-testid={`page-block-${b.type}`} style={{ "--g": grow } as CSSProperties}
       onDoubleClick={edit && plugin ? () => edit.onOpen?.(b.id) : undefined}
       className={`group/blk relative min-w-0 sm:[flex:var(--g)_1_0%] ${edit ? "flex items-start gap-0.5 sm:block" : ""} ${drag?.id === b.id ? "opacity-30" : ""}`}>
       {mark === "left" && <i className="pointer-events-none absolute -left-[5px] bottom-0 top-0 z-10 w-[3px] rounded" style={{ background: LINE }} />}
       {mark === "beside" && <i className="pointer-events-none absolute -right-[5px] bottom-0 top-0 z-10 w-[3px] rounded" style={{ background: LINE }} />}
-      {edit && <span data-maker-keep className={`z-20 flex shrink-0 items-center pt-[3px] transition-opacity sm:absolute sm:-left-[46px] sm:top-0 sm:pt-[2px] ${picked || menu === b.id ? "opacity-100" : "pointer-events-none opacity-0 group-hover/blk:pointer-events-auto group-hover/blk:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-50"}`}>
+      {/* A bridge over the left margin, so the pointer can travel from the block to its handle without the handle
+          going away (Dec 23, 2026: "when i try to bring my cursor to that area… it goes away"). Full height for the
+          first block of a row; for a column, only its top line, so the space between columns can still be dragged. */}
+      {edit && <span aria-hidden className={`absolute -left-[52px] top-0 hidden w-[52px] sm:block ${b.beside ? "h-8" : "bottom-0"}`} />}
+      {/* The handle stays a moment after the pointer leaves, and can still be clicked then. */}
+      {edit && <span data-maker-keep className={`z-20 flex shrink-0 items-center pt-[3px] transition-[opacity,visibility] sm:absolute sm:-left-[46px] sm:top-0 sm:pt-[2px] ${picked || menu === b.id || resizing?.id === b.id ? "visible opacity-100" : "invisible opacity-0 delay-500 duration-200 group-hover/blk:visible group-hover/blk:opacity-100 group-hover/blk:delay-0 [@media(hover:none)]:visible [@media(hover:none)]:opacity-50"}`}>
         <button type="button" onClick={() => addBelow(b, true)} aria-label="Add a plug below" title="Add below" className="hidden h-6 w-[22px] place-items-center sm:grid rounded text-[#a5a29a] hover:bg-[#37352f14] hover:text-[#55534e]" data-testid="page-add-below"><Plus className="h-[18px] w-[18px]" /></button>
         <button type="button" onPointerDown={startDrag(b.id)} aria-label={`Move or open ${BLOCK_INFO[b.type].name}`} aria-haspopup="menu" aria-expanded={menu === b.id} title="Drag to move. Click for options."
           className="grid h-6 w-[18px] cursor-grab touch-none place-items-center rounded text-[#a5a29a] hover:bg-[#37352f14] hover:text-[#55534e] active:cursor-grabbing" data-testid="page-grip"><GripVertical className="h-4 w-4" /></button>
       </span>}
-      <div className={`relative min-w-0 flex-1 rounded-[4px]`} style={!plugin && look ? { color: look.ink, background: look.bg, padding: look.bg ? "2px 6px" : undefined } : undefined}
+      <div className={`relative min-w-0 rounded-[4px] ${box.w ? "flex-none" : "flex-1"}`} style={{ ...(!plugin && look ? { color: look.ink, background: look.bg, padding: look.bg ? "2px 6px" : undefined } : {}), ...(box.w ? { width: `${box.w}%` } : {}) }}
         onClickCapture={edit && !editingText ? (e) => { if (!picked) { e.preventDefault(); e.stopPropagation(); pickBlock(b.id); setMenu(null); } } : undefined}>
-        {plugin ? <div style={lookStyle(look)}>{body}</div> : body}
+        {plugin ? <div style={{ ...lookStyle(look), ...(box.h ? { minHeight: box.h } : {}) }} className={box.h ? "flex flex-col [&>*]:flex [&>*]:flex-1 [&>*]:flex-col [&>*>*:first-child]:flex-1" : undefined}>{body}</div> : body}
         {picked && <i className="pointer-events-none absolute -inset-[3px] rounded-[5px]" style={{ background: "#2383e21f" }} data-testid="page-picked" />}
+        {/* A picked plug's size handles: its right edge (how wide), its bottom (how tall), its corner (both). A
+            double click on one puts it back to fitting what's in it. */}
+        {edit && plugin && picked && <>
+          <span role="separator" aria-label="Drag to make it wider or narrower" onPointerDown={startSize(b, "w")} onDoubleClick={() => fitBox(b, "w")}
+            className="absolute -right-[7px] top-1/2 z-20 hidden h-10 w-[7px] -translate-y-1/2 cursor-ew-resize touch-none rounded-full border-2 border-white bg-[#2383e2] shadow sm:block" data-testid="plug-size-w" />
+          <span role="separator" aria-label="Drag to make it taller or shorter" onPointerDown={startSize(b, "h")} onDoubleClick={() => fitBox(b, "h")}
+            className="absolute -bottom-[7px] left-1/2 z-20 hidden h-[7px] w-10 -translate-x-1/2 cursor-ns-resize touch-none rounded-full border-2 border-white bg-[#2383e2] shadow sm:block" data-testid="plug-size-h" />
+          <span role="separator" aria-label="Drag to size it" onPointerDown={startSize(b, "wh")} onDoubleClick={() => { fitBox(b, "w"); fitBox(b, "h"); }}
+            className="absolute -bottom-[7px] -right-[7px] z-20 hidden h-3.5 w-3.5 cursor-nwse-resize touch-none rounded-[3px] border-2 border-white bg-[#2383e2] shadow sm:block" data-testid="plug-size-wh" />
+          {resizing?.id === b.id && <span className="pointer-events-none absolute -top-7 right-0 z-30 rounded bg-[#37352f] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white" data-testid="plug-size-badge">
+            {box.w ? `${box.w}%` : "Full width"} × {box.h ? `${box.h}px` : "Fits"}</span>}
+        </>}
         {slash?.id === b.id && <SlashMenu rows={matches} query={slash.q} cat={slash.cat} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} onBack={() => setSlash({ ...slash, cat: null, i: 0 })} />}
       </div>
       {menu === b.id && edit && <BlockMenu b={b} close={() => setMenu(null)} canUp={rows[0]?.every((x) => x.id !== b.id)} canDown={rows[rows.length - 1]?.every((x) => x.id !== b.id)}
