@@ -251,6 +251,8 @@ const SHOTS = [
   ["bank", (p) => open(p, "/pro?app=bank")],
   ["essentials", (p) => open(p, "/pro?app=essentials")],
   ["mail", (p) => open(p, "/pro?app=mail")],
+  ["video-wide", (p) => open(p, "/lifehub?go=video-editor"), { width: 733, height: 627, scale: 1.5 }],
+  ["video-search", async (p) => { await open(p, "/lifehub?go=search"); await p.frameLocator("#f").getByRole("textbox").first().fill("Video Editor"); await wait(p, 1200); await p.frameLocator("#f").getByText("Arise Video Editor").first().click({ timeout: 8000 }); await wait(p, 3000); }, { width: 733, height: 627, scale: 1.5 }],
   ["video", async (p) => {
     await open(p, "/lifehub?go=store&plugin=life-video-editor");
     const f = p.frameLocator("#f");
@@ -265,10 +267,10 @@ const SHOTS = [
 ];
 let n = 0;
 const only = (process.env.ONLY || "").split(",").filter(Boolean);
-for (const [name, go] of SHOTS) {
+for (const [name, go, size] of SHOTS) {
   n++;
   if (only.length && !only.includes(name)) continue;
-  const ctx = await newCtx({ viewport: { width: 440, height: 868 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const ctx = await newCtx(size ? { viewport: { width: size.width, height: size.height }, deviceScaleFactor: size.scale, hasTouch: true } : { viewport: { width: 440, height: 868 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
   if (process.env.DEBUG) page.on("console", (m) => log.push(`  [${name}] ${m.type()}: ${m.text().slice(0, 300)}`));
