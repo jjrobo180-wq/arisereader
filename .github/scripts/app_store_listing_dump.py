@@ -45,7 +45,7 @@ for info in q(f"apps/{app['id']}/appInfos")["data"]:
     for l in q(f"appInfos/{info['id']}/appInfoLocalizations")["data"]:
         a = l["attributes"]
         lines.append(f"\n== App info ({st}) [{a['locale']}]\nname: {a.get('name')}\nsubtitle: {a.get('subtitle')}")
-versions = q(f"apps/{app['id']}/appStoreVersions", limit=3)["data"]
+versions = q(f"apps/{app['id']}/appStoreVersions", limit=3, **{"filter[platform]": "IOS"})["data"]
 for v in versions[:2]:
     va = v["attributes"]
     tag = f"{va['versionString']}-{va['appStoreState']}"
@@ -65,8 +65,9 @@ for v in versions[:2]:
                 if kind.startswith("APP_IPHONE"):
                     fetch(fa.get("imageAsset"), f"{OUT}/{tag}-{a['locale']}-{kind}-{i:02d}.png")
 # The newest build's icon.
-b = q("builds", **{"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 1})["data"]
+b = q("builds", **{"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 1, "filter[preReleaseVersion.platform]": "IOS"})["data"]
 if b:
+    lines.append(f"\nicon token: {b[0]['attributes'].get('iconAssetToken')}")
     fetch(b[0]["attributes"].get("iconAssetToken"), f"{OUT}/icon.png", 1024, 1024)
 open(f"{OUT}/listing.txt", "w", encoding="utf-8").write("\n".join(lines) + "\n")
 print("\n".join(lines))
