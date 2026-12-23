@@ -149,7 +149,21 @@ const BANK = {
     { key: "planet-fitness", name: "Planet Fitness", amount: 39, frequency: "monthly", last: d(-10), next: d(21), count: 8, dueDay: 1, category: "PERSONAL_CARE", accountId: "a3" },
   ],
 };
-const DEMO_API = { "/api/bank": BANK };
+// Plugin Maker with a plugin being made: the Chore Chart, set up for this family (shared/pluginMaker.ts's template).
+const CHORES = {
+  v: 1, id: "m-chores2027", name: "Chore Chart", tagline: "Who does what, and when it's done", icon: "House", category: "Family",
+  theme: { id: "gold", accent: "#a16207", font: "sans", corners: "soft", surface: "white", banner: false }, layout: "stack",
+  blocks: [
+    { id: "daily", type: "checklist", title: "Every day", items: ["Make beds", "Dishes", "Feed the dog", "Tidy up"] },
+    { id: "board", type: "board", title: "This week's chores", fields: [{ key: "f0", label: "Chore", type: "text" }, { key: "f1", label: "Who", type: "choice", options: ["Jordan", "Sam", "Maya", "Eli"] }], statuses: ["To do", "Doing", "Done"] },
+    { id: "points", type: "counter", title: "Points", unit: "points", step: 1, counters: ["Maya", "Eli"] },
+  ],
+  actions: [{ label: "New day", icon: "RotateCcw", kind: "reset", block: "daily" }, { label: "Add a chore", icon: "Plus", kind: "add", block: "board" }],
+  from: "chore-chart", createdAt: 1799700000000, updatedAt: 1799700000000,
+};
+const card = (id, chore, who, status) => ({ id, b: "board", v: { f0: chore, f1: who, status }, at: 1799700000000 });
+const MAKER = { plugins: [CHORES], listed: {}, records: { [CHORES.id]: [card("r1", "Vacuum the living room", "Maya", "To do"), card("r2", "Take out recycling", "Eli", "Doing"), card("r3", "Wash the car", "Sam", "To do"), card("r4", "Fold laundry", "Maya", "Done")] } };
+const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now } };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
 /** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
  *  the website-only "Get the app" card put away. */
@@ -162,6 +176,7 @@ const seed = ({ ws, work, me, at, demo }) => {
     sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1");
     sessionStorage.setItem("arise-sample:display-name", me.displayName);
     sessionStorage.setItem("arise-sample:demo-api", JSON.stringify(demo));
+    sessionStorage.setItem("arise-sample:maker-current", "m-chores2027");
   } catch { /* not this frame */ }
 };
 const newCtx = async (options) => {
