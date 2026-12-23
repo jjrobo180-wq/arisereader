@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, WifiOff, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES } from "@shared/todoPlan";
@@ -656,6 +656,20 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     {!chats.length && <p className="ari-group" style={{ fontWeight: 400 }}>No saved chats yet. Chats are kept on this device.</p>}
     {chats.length > 0 && !groups.length && <p className="ari-group" style={{ fontWeight: 400 }}>No chats match.</p>}
   </nav>;
+  /** Online | Offline, always in sight at the top of Ari (Dec 23, 2026, the owner: "the wifi logo isn't obvious enough").
+   *  Offline: every answer comes from this device. With no service, Online waits until service is back. */
+  const modeSwitch = (compact: boolean) => <div role="radiogroup" aria-label="Ari's mode" data-testid="ai-offline-toggle" style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: 3, borderRadius: 999, background: "var(--a-sunk)", border: "1px solid var(--a-line)", flexShrink: 0 }}>
+    {([["online", "Online", Wifi], ["offline", "Offline", WifiOff]] as const).map(([k, label, Icon]) => {
+      const on = (k === "offline") === offlineMode;
+      const blocked = k === "online" && noService;
+      return <button key={k} type="button" role="radio" aria-checked={on} disabled={blocked && !on} data-testid={`ai-mode-${k}`}
+        title={blocked ? "No service right now: Ari goes back online by itself when it's back" : k === "offline" ? "Answer on this device, no internet needed" : "Use the full AI"}
+        onClick={() => { if (!on && !blocked && (k === "offline") !== offlineOn) toggleOffline(); }}
+        style={{ display: "inline-flex", alignItems: "center", gap: 5, minHeight: compact ? 30 : 28, padding: compact ? "0 11px" : "0 10px", borderRadius: 999, fontSize: 13, fontWeight: 650, lineHeight: 1,
+          ...(on ? { background: k === "offline" ? "#d97706" : "var(--a-ink)", color: k === "offline" ? "#ffffff" : "var(--a-ink-text)", boxShadow: "0 1px 2px rgb(0 0 0 / .12)" } : { background: "transparent", color: "var(--a-muted)", opacity: blocked ? 0.5 : 1 }) }}>
+        <Icon style={{ width: 14, height: 14 }} aria-hidden />{label}</button>;
+    })}
+  </div>;
   const askBox = (placeholder: string) => <form onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(e.dataTransfer.files); } }} className="pb-[max(0.75rem,var(--sab-live))] kb-pad-anim">
     {files.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attached">{files.map((f, k) => <span key={k} className="relative inline-flex items-center">
       {f.thumb ? <img src={f.thumb} alt={f.name} className="h-14 w-14 rounded-lg object-cover" /> : <span className="ari-file"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>}
@@ -791,9 +805,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         <header className="ari-bar" data-testid="ari-phone-bar">
           {phoneChats || settings
             ? <button type="button" onClick={() => { setShowChats(false); setSettings(false); }} aria-label={settings ? "Back to the chat" : "Close chats"} className="ari-ib is-big"><X className="h-5 w-5" /></button>
-            : <span style={{ display: "flex" }}><button type="button" onClick={() => setShowChats(true)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className="ari-ib is-big"><MessageCircle className="h-5 w-5" /></button><button type="button" onClick={toggleOffline} aria-label={offlineOn ? "Turn off offline mode" : "Switch to offline mode"} aria-pressed={offlineMode} title={offlineMode ? "Offline mode is on" : "Offline mode"} data-testid="ai-offline-toggle" className={`ari-ib${offlineMode ? " is-ink" : ""} is-big`}><WifiOff className="h-5 w-5" /></button></span>}
+            : <span style={{ display: "flex" }}><button type="button" onClick={() => setShowChats(true)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className="ari-ib is-big"><MessageCircle className="h-5 w-5" /></button></span>}
           <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-            {!phoneChats && !settings && avatar(22)}<h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--a-strong)" }}>{phoneChats ? "Chats" : settings ? "What Ari knows" : "Ari"}</h1></div>
+            {!phoneChats && !settings && avatar(22)}{phoneChats || settings ? <h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--a-strong)" }}>{phoneChats ? "Chats" : "What Ari knows"}</h1>
+              : <><h1 className="sr-only">Ari</h1>{modeSwitch(true)}</>}</div>
           {phoneChats ? <button type="button" onClick={() => { setShowChats(false); setSettings(true); }} aria-label="What Ari knows" className="ari-ib is-big"><Settings2 className="h-5 w-5" /></button>
             : !settings ? <span style={{ display: "flex" }}><button type="button" onClick={newChat} aria-label="New chat" className="ari-ib is-big"><Plus className="h-5 w-5" /></button>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="ari-ib is-big"><ChevronDown className="h-5 w-5" /></button></span> : <span style={{ width: 44 }} />}
@@ -802,7 +817,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           {chatsList(true)}
           <main className="ari-main">
             <div className="ari-corner">
-              <button type="button" onClick={toggleOffline} aria-label={offlineOn ? "Turn off offline mode" : "Switch to offline mode"} aria-pressed={offlineMode} title={offlineMode ? "Offline mode is on" : "Offline mode"} data-testid="ai-offline-toggle" className={`ari-ib${offlineMode ? " is-ink" : ""}`}><WifiOff className="h-4 w-4" /></button>
+              {!settings && modeSwitch(false)}
+              
               <button type="button" onClick={() => setSettings((v) => !v)} aria-label="What Ari knows" aria-pressed={settings} className="ari-ib"><Settings2 className="h-4 w-4" /></button>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="ari-ib"><X className="h-4 w-4" /></button>
             </div>

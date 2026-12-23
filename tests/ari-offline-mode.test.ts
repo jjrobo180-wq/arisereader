@@ -6,9 +6,14 @@ import { readFileSync } from "node:fs";
 
 const ari = readFileSync(new URL("../client/src/components/LifeAssistant.tsx", import.meta.url), "utf8");
 
-test("a button in Ari's header switches offline mode, on the phone and the computer, and is kept on this device", () => {
-  assert.equal((ari.match(/data-testid="ai-offline-toggle"/g) || []).length, 2, "phone bar and computer corner");
-  assert.match(ari, /aria-label=\{offlineOn \? "Turn off offline mode" : "Switch to offline mode"\} aria-pressed=\{offlineMode\}/);
+test("an Online | Offline switch at the top of Ari, on the phone and the computer, kept on this device", () => {
+  // Dec 23, 2026, the owner: "the wifi logo isn't obvious enough": both words, always in sight, the one in use filled.
+  assert.match(ari, /const modeSwitch = \(compact: boolean\) => <div role="radiogroup" aria-label="Ari's mode" data-testid="ai-offline-toggle"/);
+  assert.match(ari, /\(\[\["online", "Online", Wifi\], \["offline", "Offline", WifiOff\]\] as const\)/);
+  assert.match(ari, /role="radio" aria-checked=\{on\} disabled=\{blocked && !on\}/, "with no service, Online waits for it");
+  assert.match(ari, /<h1 className="sr-only">Ari<\/h1>\{modeSwitch\(true\)\}/, "the phone's bar");
+  assert.match(ari, /\{!settings && modeSwitch\(false\)\}/, "the computer's corner");
+  assert.doesNotMatch(ari, /<WifiOff className="h-5 w-5" \/><\/button>/, "no lone wifi icon");
   assert.match(ari, /const OFFLINE_MODE_KEY = "arise-ari-offline-mode";/);
   assert.match(ari, /localStorage\.getItem\(OFFLINE_MODE_KEY\) === "1"/);
 });
