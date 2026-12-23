@@ -2191,7 +2191,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {family.widgets.chat && !aiOff && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
-    {linksOpen && <HubModal title="Google & Apple Reminders" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="life-google-apple-settings">
+    {linksOpen && <HubModal title="Connected accounts" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="life-google-apple-settings">
       <AppleRemindersCard token={token} check={async () => { await pullReminders(true); return 0; }} />
       <GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} />
       <GoogleRecentDocs token={token} status={google.status} />

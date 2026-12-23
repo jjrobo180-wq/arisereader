@@ -15,7 +15,7 @@ export const CATEGORIES: { id: CategoryId; name: string; emoji: string; blurb: s
 
 export type GameInfo = {
   id: string;
-  /** The familiar name (Connect Four, Checkers…), shown small under the title and used in search. */
+  /** The familiar name (Four in a Row, Checkers…), shown small under the title and used in search. */
   name: string;
   /** The game's cover title. */
   title: string;
@@ -34,7 +34,7 @@ export type GameInfo = {
 
 export const GAMES: GameInfo[] = [
   // Board Classics
-  { id: "four", name: "Connect Four", title: "Fourfall", tagline: "Drop. Stack. Conquer.", emoji: "🔴", category: "board", color: "#2563eb", minutes: 4,
+  { id: "four", name: "Four in a Row", title: "Fourfall", tagline: "Drop. Stack. Conquer.", emoji: "🔴", category: "board", color: "#2563eb", minutes: 4,
     blurb: "Drop discs and line up four.", how: ["Drop a disc into any column.", "Get four in a row across, down, or diagonally.", "Block your opponent's lines!"] },
   { id: "checkers", name: "Checkers", title: "Kingmaker", tagline: "Jump, capture and claim the crown.", emoji: "⚫", category: "board", color: "#dc2626", minutes: 10, isNew: true,
     blurb: "Jump pieces and crown your kings.", how: ["Move diagonally forward one square.", "Jump over an opponent's piece to capture it. Jumps are required!", "Reach the far side to become a king that moves both ways.", "Capture or block every piece to win."] },
@@ -50,7 +50,7 @@ export const GAMES: GameInfo[] = [
   // Quick & Fun
   { id: "tictactoe", name: "Tic-Tac-Toe", title: "Crossfire", tagline: "X against O. Three in a row wins.", emoji: "❌", category: "quick", color: "#f97316", minutes: 1, isNew: true,
     blurb: "The classic three in a row.", how: ["Take turns marking a square.", "Three in a row wins.", "Full board with no line is a tie."] },
-  { id: "gobble", name: "Gobble Tac Toe", title: "Colossus", tagline: "Big pieces swallow small ones.", emoji: "🥚", category: "quick", color: "#ec4899", minutes: 3, isNew: true,
+  { id: "gobble", name: "Stack Tac Toe", title: "Colossus", tagline: "Big pieces swallow small ones.", emoji: "🥚", category: "quick", color: "#ec4899", minutes: 3, isNew: true,
     blurb: "Big pieces gobble small ones.", how: ["You have small, medium, and large pieces.", "Place a piece, or cover a smaller piece with a bigger one.", "You can also move one of your pieces that is on top.", "Three of your pieces showing in a row wins."] },
   { id: "rps", name: "Rock Paper Scissors", title: "Showdown", tagline: "Rock, paper, scissors. First to three.", emoji: "✊", category: "quick", color: "#8b5cf6", minutes: 1, isNew: true,
     blurb: "First to three wins.", how: ["Both players pick at the same time.", "Rock beats scissors, scissors beats paper, paper beats rock.", "First to 3 round wins takes the match."] },

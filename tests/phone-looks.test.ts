@@ -214,9 +214,9 @@ test("Google and Apple Reminders live in Settings, not on Tasks or Home", () => 
   const hub = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
   assert.ok(!/<\/WithDaily><AppleRemindersCard/.test(hub), "not under Tasks");
   assert.ok(!/tab === "overview" && <GoogleRecentDocs/.test(hub), "not on Home");
-  assert.match(hub, /\{linksOpen && <HubModal title="Google & Apple Reminders"/);
+  assert.match(hub, /\{linksOpen && <HubModal title="Connected accounts"/);
   assert.match(hub, /googleApple: \(\) => setLinksOpen\(true\),/);
-  assert.match(readFileSync("client/src/components/HubMoreMenu.tsx", "utf8"), /id: "google-apple", label: "Google & Apple Reminders"/);
+  assert.match(readFileSync("client/src/components/HubMoreMenu.tsx", "utf8"), /id: "google-apple", label: "Connected accounts"/);
 });
 
 // Night-mode fixes (the owner, Dec 5, 2026).

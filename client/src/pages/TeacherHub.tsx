@@ -2564,7 +2564,7 @@ function TeacherHubPage() {
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}
       {classesOpen && <HubModal title="Classes, subjects & teachers" size="lg" closeOnBackdrop onClose={() => setClassesOpen(false)}><HubClassesCard workspace={workspace} setWorkspace={setWorkspace} makeId={id} /></HubModal>}
-      {linksOpen && <HubModal title="Google & Apple Reminders" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="google-apple-settings">
+      {linksOpen && <HubModal title="Connected accounts" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="google-apple-settings">
         <AppleRemindersCard token={token} check={checkApple} />
         <GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} />
         <GoogleRecentDocs token={token} status={google.status} />

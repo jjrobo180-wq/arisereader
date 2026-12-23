@@ -87,7 +87,7 @@ function Library({ data, setData, today, say, open, newSet: startNew }: { data: 
           {SET_FILTERS.map(([id, label]) => <button key={id} type="button" role="tab" className="st-filter" aria-selected={filter === id} onClick={() => setFilter(id)}>{label}</button>)}
         </div>
       </div>
-      {data.sets.length === 0 ? <div className="st-box"><p className="st-empty">No sets yet. Make one, paste a list from Quizlet or a spreadsheet, or <button type="button" className="st-link" style={{ display: "inline", padding: 0, textDecoration: "underline" }} onClick={addSample}>try a sample set</button>.</p></div>
+      {data.sets.length === 0 ? <div className="st-box"><p className="st-empty">No sets yet. Make one, paste a list from a spreadsheet or your notes, or <button type="button" className="st-link" style={{ display: "inline", padding: 0, textDecoration: "underline" }} onClick={addSample}>try a sample set</button>.</p></div>
         : sets.length === 0 ? <div className="st-box"><p className="st-empty">No sets here.</p></div>
         : <div className="st-sets" data-testid="study-sets">
           {sets.map((s) => {
@@ -396,7 +396,7 @@ function EditSet({ set, today, say, onSave, onCancel, onDelete }: { set?: StudyS
       <div className="st-sec">
         <div className="st-sec-head"><h2>Terms</h2><span className="st-num">{draft.cards.length} / {MAX_CARDS}</span></div>
         {pasting ? <div className="st-panel">
-          <label className="st-field">Paste a list: one term per line, with a tab, “ - ” or “: ” before its definition (as Quizlet and spreadsheets copy them)
+          <label className="st-field">Paste a list: one term per line, with a tab, “ - ” or “: ” before its definition (as study apps and spreadsheets copy them)
             <textarea className="st-input" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"Mitochondria - Makes the cell's energy\nRibosome - Builds proteins"} autoFocus /></label>
           <div className="st-add" style={{ justifyContent: "flex-end" }}><button type="button" className="st-b is-soft" onClick={() => setPasting(false)}>Cancel</button><button type="button" className="st-b is-ink" onClick={importPaste} disabled={!paste.trim()}>Add {parseTerms(paste).length || ""} terms</button></div>
         </div> : <button type="button" className="st-link" onClick={() => setPasting(true)}>Paste a list of terms</button>}

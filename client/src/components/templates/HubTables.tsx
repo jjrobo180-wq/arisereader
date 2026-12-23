@@ -93,7 +93,7 @@ export default function HubTables({ hub, tables: raw, setTables, openId, setOpen
   return <div className="space-y-6" data-testid="hub-tables">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 className="text-[28px] font-extrabold leading-tight tracking-tight text-slate-900">Tables</h2>
-        <p className="mt-0.5 max-w-xl text-[15px] text-slate-600">Tables with formulas, like Notion and Excel: budgets, trackers, planners. Start from a template and make it yours.</p></div>
+        <p className="mt-0.5 max-w-xl text-[15px] text-slate-600">Tables with formulas: budgets, trackers, planners. Start from a template and make it yours.</p></div>
       <div className="flex gap-2">
         <button type="button" onClick={() => add(blankTable())} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-white px-4 text-[15px] font-semibold text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="tables-blank"><Plus className="h-4 w-4" />Blank</button>
         <button type="button" onClick={() => setPicking((v) => !v)} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-violet-700 px-4 text-[15px] font-semibold text-white hover:bg-violet-800" data-testid="tables-from-template">{picking ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{picking ? "Close" : "From a template"}</button>

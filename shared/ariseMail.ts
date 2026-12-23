@@ -30,7 +30,7 @@ export type MailFolder = "inbox" | "sent" | "drafts" | "scheduled" | "archive" |
 export const MAIL_FOLDERS: readonly MailFolder[] = ["inbox", "sent", "drafts", "scheduled", "archive", "spam", "trash"];
 export const FOLDER_NAME: Record<MailFolder, string> = { inbox: "Inbox", sent: "Sent", drafts: "Drafts", scheduled: "Scheduled", archive: "Archive", spam: "Spam", trash: "Trash" };
 export type MailCategory = "primary" | "updates" | "promotions";
-export const CATEGORY_NAME: Record<MailCategory, string> = { primary: "Primary", updates: "Updates", promotions: "Promotions" };
+export const CATEGORY_NAME: Record<MailCategory, string> = { primary: "Main", updates: "Updates", promotions: "Deals" };
 
 export type MailPerson = { name: string; email: string };
 export type MailFile = { id: string; name: string; type: string; size: number; inline?: boolean; /** Shown inside the email ("cid:" pictures). */ cid?: string };

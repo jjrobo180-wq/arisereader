@@ -209,12 +209,10 @@ const matches = (m: Macro, { goal, lim, meal }: Filter) => {
   }
 };
 
-/** A restaurant's real logo (from its website), or its first letter while that loads or if it can't. */
-function BrandLogo({ domain, name, size = 40 }: { domain?: string; name: string; size?: number }) {
-  const [bad, setBad] = useState(false);
+/** A restaurant's first letter in a plain badge. No restaurant logos: the app shows only its own artwork (App Store guideline 4.1). */
+function BrandLogo({ name, size = 40 }: { domain?: string; name: string; size?: number }) {
   const box = { width: size, height: size };
-  if (!domain || bad) return <span className="grid shrink-0 place-items-center rounded-[10px] text-[17px] font-bold" style={{ ...box, background: C.card2, color: C.dim }} aria-hidden>{name.slice(0, 1).toUpperCase()}</span>;
-  return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`} alt="" loading="lazy" onError={() => setBad(true)} className="shrink-0 rounded-[10px] bg-white object-contain p-1" style={box} />;
+  return <span className="grid shrink-0 place-items-center rounded-[10px] text-[17px] font-bold" style={{ ...box, background: C.card2, color: C.dim }} aria-hidden>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 function EatFilters({ goal, setGoal, lim, setLim }: { goal: Goal; setGoal: (g: Goal) => void; lim: Limits; setLim: (l: Limits) => void }) {

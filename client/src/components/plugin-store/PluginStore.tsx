@@ -1298,7 +1298,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         {/* The chips scroll sideways; they start on the same edge as the title. */}
         {sidebarOn || quietStore ? null : connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
         : arcOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Games for a break, each its own plugin: add the ones you like and they go under {GAMES_GROUP} in your menu. Play the computer or challenge someone you know in Arise.</p>
-        : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
+        : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden lg:order-[7] lg:py-0" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
@@ -1374,7 +1374,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             {onUseTemplate && <section className="space-y-3" aria-label="Templates" data-testid="plugin-tier-templates">
               <div className="flex items-end justify-between gap-3"><div className="min-w-0">
                 <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)] lg:text-[21px]">Templates<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{tplCatalog.length}</span></h2>
-                <p className="mt-0.5 text-sm text-[var(--s-sub)]">Tables with formulas, like Notion: budgets, trackers and planners that do the math.</p></div>
+                <p className="mt-0.5 text-sm text-[var(--s-sub)]">Tables with formulas: budgets, trackers and planners that do the math.</p></div>
                 <button type="button" onClick={() => { setTplOn(true); setCategory(null); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button></div>
               <TemplateCards hub={tplHub} tone="store" limit={4} onUse={onUseTemplate} />
             </section>}

@@ -796,7 +796,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
   const theme = wb.theme ? THEMES[wb.theme] : null;
   const filterHeader = sheet.filter ? sheet.filter.r1 : -1;
   const refBoxes = useMemo(() => (edit ? formulaRefs(edit.text).filter((x) => !x.sheet || x.sheet.toLowerCase() === sheet.name.toLowerCase()) : []), [edit, sheet.name]);
-  const REF_COLORS = ["#1a73e8", "#e8710a", "#9334e6", "#188038", "#d93025", "#12b5cb"];
+  const REF_COLORS = ["#6d5dfc", "#f97316", "#db2777", "#0d9488", "#dc2626", "#0ea5e9"];
 
   const renderCell = (r: number, c: number, ox: number, oy: number, quadCols: number[]): ReactNode => {
     const m = mergeAt(sheet, r, c);
@@ -842,7 +842,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
     const bd = st.bd;
     return <div key={`${r}:${c}`} style={box} title={cell?.n ? cell.n : err ? errHelp((v as { err: string }).err) : undefined}>
       {cs?.bar !== undefined && <div style={{ position: "absolute", left: 1, top: 3, bottom: 3, width: `${Math.round(cs.bar * 100)}%`, background: `linear-gradient(90deg, ${cs.barColor}, ${cs.barColor}55)`, borderRadius: 2 }} />}
-      {check ? <span data-check={`${r}:${c}`} role="checkbox" aria-checked={v === true} className="relative inline-flex cursor-pointer items-center justify-center rounded-[3px] border-2" style={{ width: 14 * z, height: 14 * z, borderColor: v === true ? st.c || "#1a73e8" : "#5f6368", background: v === true ? st.c || "#1a73e8" : "#fff" }}>{v === true && <svg viewBox="0 0 12 12" width={10 * z} height={10 * z}><path d="M2 6.5 5 9l5-6" stroke="#fff" strokeWidth="2" fill="none" /></svg>}</span>
+      {check ? <span data-check={`${r}:${c}`} role="checkbox" aria-checked={v === true} className="relative inline-flex cursor-pointer items-center justify-center rounded-[3px] border-2" style={{ width: 14 * z, height: 14 * z, borderColor: v === true ? st.c || "#0d9488" : "#5f6368", background: v === true ? st.c || "#0d9488" : "#fff" }}>{v === true && <svg viewBox="0 0 12 12" width={10 * z} height={10 * z}><path d="M2 6.5 5 9l5-6" stroke="#fff" strokeWidth="2" fill="none" /></svg>}</span>
         : <span className="relative" style={st.rot ? { display: "inline-block", transform: `rotate(${-st.rot}deg)` } : undefined}>{shown}</span>}
       {bd && <div className="pointer-events-none absolute inset-0" style={{ borderTop: bd.t ? `1px solid ${bd.t}` : undefined, borderRight: bd.r ? `1px solid ${bd.r}` : undefined, borderBottom: bd.b ? `1px solid ${bd.b}` : undefined, borderLeft: bd.l ? `1px solid ${bd.l}` : undefined, marginTop: bd.t ? -1 : 0, marginLeft: bd.l ? -1 : 0 }} />}
       {cell?.n && <span className="pointer-events-none absolute right-0 top-0 h-0 w-0 border-l-[6px] border-t-[6px] border-l-transparent border-t-amber-500" />}
@@ -882,12 +882,12 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
       {grid}
       {items}
       {refBoxes.map((rb, i) => <div key={`ref${i}`} className="pointer-events-none" style={{ ...rectOf(rb, ox, oy), zIndex: 4, border: `2px dashed ${REF_COLORS[i % REF_COLORS.length]}`, background: `${REF_COLORS[i % REF_COLORS.length]}14` }} />)}
-      {multi && <div className="pointer-events-none" style={{ ...selBox, zIndex: 3, background: "rgba(26,115,232,0.10)", border: "1px solid #1a73e8" }} />}
-      {!edit && <div className="pointer-events-none" style={{ ...rectOf(act, ox, oy), zIndex: 5, border: `2px solid ${paint ? "#16a34a" : "#1a73e8"}`, marginLeft: -1, marginTop: -1, width: (rectOf(act, ox, oy).width as number) + 1, height: (rectOf(act, ox, oy).height as number) + 1 }} />}
-      {clipBox && <div className="pointer-events-none" style={{ ...clipBox, zIndex: 5, border: "2px dashed #1a73e8" }} />}
+      {multi && <div className="pointer-events-none" style={{ ...selBox, zIndex: 3, background: "rgba(26,115,232,0.10)", border: "1px solid #0d9488" }} />}
+      {!edit && <div className="pointer-events-none" style={{ ...rectOf(act, ox, oy), zIndex: 5, border: `2px solid ${paint ? "#16a34a" : "#0d9488"}`, marginLeft: -1, marginTop: -1, width: (rectOf(act, ox, oy).width as number) + 1, height: (rectOf(act, ox, oy).height as number) + 1 }} />}
+      {clipBox && <div className="pointer-events-none" style={{ ...clipBox, zIndex: 5, border: "2px dashed #0d9488" }} />}
       {hit && <div className="pointer-events-none" style={{ ...hit, zIndex: 5, background: "rgba(250,204,21,0.35)", border: "2px solid #eab308" }} />}
       {fillBox && <div className="pointer-events-none" style={{ ...fillBox, zIndex: 5, border: "1px dashed #334155" }} />}
-      {showFill && <span data-fill="" className="absolute rounded-sm border border-white bg-[#1a73e8]" style={{ left: colX[sel.c2 + 1] - ox - 4, top: rowY[sel.r2 + 1] - oy - 4, width: 7, height: 7, zIndex: 7, cursor: "crosshair", touchAction: "none", transform: "scale(1.15)" }} />}
+      {showFill && <span data-fill="" className="absolute rounded-sm border border-white bg-[#0d9488]" style={{ left: colX[sel.c2 + 1] - ox - 4, top: rowY[sel.r2 + 1] - oy - 4, width: 7, height: 7, zIndex: 7, cursor: "crosshair", touchAction: "none", transform: "scale(1.15)" }} />}
       {lastRow && <div data-no-grid="" className="absolute flex items-center gap-2 px-3 py-3 text-xs text-slate-600" style={{ left: 0, top: rowY[sheet.rows] - oy }}>
         <button type="button" onClick={() => change((w) => updateSheet(w, si, (s) => ({ ...s, rows: Math.min(MAX_ROWS, s.rows + 1000) })))} className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-50">Add 1,000 more rows</button>
         {sheet.rows >= MAX_ROWS && <span>That's the most rows a sheet can have.</span>}
@@ -919,7 +919,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
       {cols.map((c) => {
         const on = c >= sel.c1 && c <= sel.c2;
         const full = wholeCols && on;
-        return <div key={c} className={`absolute flex select-none items-center justify-center border-b border-r text-[11px] ${full ? "bg-[#1a73e8] font-bold text-white" : on ? "bg-[#d3e3fd] font-bold text-slate-800" : "bg-slate-50 text-slate-500"} border-slate-200`} style={{ left: colX[c] - ox, width: colX[c + 1] - colX[c], height: HEAD_H }}>
+        return <div key={c} className={`absolute flex select-none items-center justify-center border-b border-r text-[11px] ${full ? "bg-[#0d9488] font-bold text-white" : on ? "bg-[#d3e3fd] font-bold text-slate-800" : "bg-slate-50 text-slate-500"} border-slate-200`} style={{ left: colX[c] - ox, width: colX[c + 1] - colX[c], height: HEAD_H }}>
           {colName(c)}
           {(hiddenCols.has(c + 1)) && <span title="Hidden columns" className="absolute right-0 top-1 text-[9px] text-slate-400">◂▸</span>}
           <span data-resize={`col:${c}`} className="absolute right-[-3px] top-0 z-10 h-full w-[7px] cursor-col-resize hover:bg-sky-400/60" style={{ touchAction: "none" }} />
@@ -935,7 +935,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
       {rows.map((r) => {
         const on = r >= sel.r1 && r <= sel.r2;
         const full = wholeRows && on;
-        return <div key={r} className={`absolute flex select-none items-center justify-center border-b border-r text-[11px] ${full ? "bg-[#1a73e8] font-bold text-white" : on ? "bg-[#d3e3fd] font-bold text-slate-800" : "bg-slate-50 text-slate-500"} border-slate-200`} style={{ top: rowY[r] - oy, height: rowY[r + 1] - rowY[r], width: HEAD_W }}>
+        return <div key={r} className={`absolute flex select-none items-center justify-center border-b border-r text-[11px] ${full ? "bg-[#0d9488] font-bold text-white" : on ? "bg-[#d3e3fd] font-bold text-slate-800" : "bg-slate-50 text-slate-500"} border-slate-200`} style={{ top: rowY[r] - oy, height: rowY[r + 1] - rowY[r], width: HEAD_W }}>
           {r + 1}
           <span data-resize={`row:${r}`} className="absolute bottom-[-3px] left-0 z-10 h-[7px] w-full cursor-row-resize hover:bg-sky-400/60" style={{ touchAction: "none" }} />
         </div>;
@@ -1141,7 +1141,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
   const tabItems = (i: number): MenuItem[] => [
     { label: "Rename", onClick: () => setRenaming(i) }, { label: "Duplicate", onClick: () => commit((w) => duplicateSheet(w, i)) },
     { label: "Delete", danger: true, disabled: wb.sheets.length <= 1, onClick: () => { if (window.confirm(`Delete "${wb.sheets[i].name}"? You can undo this.`)) commit((w) => deleteSheet(w, i)); } },
-    { label: "Change colour", sub: [{ label: "None", onClick: () => commit((w) => updateSheet(w, i, (s) => ({ ...s, color: undefined }))) }, ...["#ea4335", "#fbbc04", "#34a853", "#4285f4", "#9334e6", "#ff6d01", "#46bdc6", "#5f6368"].map((c): MenuItem => ({ label: c, icon: <span className="inline-block h-3 w-3 rounded-full" style={{ background: c }} />, onClick: () => commit((w) => updateSheet(w, i, (s) => ({ ...s, color: c }))) }))] },
+    { label: "Change colour", sub: [{ label: "None", onClick: () => commit((w) => updateSheet(w, i, (s) => ({ ...s, color: undefined }))) }, ...["#dc2626", "#f59e0b", "#16a34a", "#2563eb", "#9334e6", "#ff6d01", "#46bdc6", "#5f6368"].map((c): MenuItem => ({ label: c, icon: <span className="inline-block h-3 w-3 rounded-full" style={{ background: c }} />, onClick: () => commit((w) => updateSheet(w, i, (s) => ({ ...s, color: c }))) }))] },
     { label: wb.sheets[i].locked ? "Unprotect sheet" : "Protect sheet", icon: <Lock size={13} />, onClick: () => commit((w) => updateSheet(w, i, (s) => ({ ...s, locked: !s.locked }))) },
     { sep: true }, { label: "Move left", disabled: i === 0, onClick: () => commit((w) => moveSheet(w, i, -1)) }, { label: "Move right", disabled: i === wb.sheets.length - 1, onClick: () => commit((w) => moveSheet(w, i, 1)) },
   ];
@@ -1229,7 +1229,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
               onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart)}
               onFocus={() => { if (edit.where !== "cell") setEdit({ ...edit, where: "cell" }); }}
               onKeyDown={onEditorKey}
-              className="absolute z-[30] resize-none overflow-hidden border-2 border-[#1a73e8] bg-white px-[3px] py-0.5 shadow-lg outline-none"
+              className="absolute z-[30] resize-none overflow-hidden border-2 border-[#0d9488] bg-white px-[3px] py-0.5 shadow-lg outline-none"
               style={{ left: editorBox.x, top: editorBox.y, width: editorBox.w, height: editorBox.h, fontSize: editorBox.fontPx, fontFamily: editorBox.st.f ? `'${editorBox.st.f}', Arial` : "Arial, sans-serif", fontWeight: editorBox.st.b ? 700 : 400, fontStyle: editorBox.st.i ? "italic" : undefined, color: editorBox.st.c || "#111827", lineHeight: 1.3, textAlign: editorBox.st.h === "right" ? "right" : editorBox.st.h === "center" ? "center" : "left", whiteSpace: "pre" }} />
             {edit.where === "cell" && (suggestions.length > 0 || fnHelp) && <Suggest items={suggestions} active={suggest} help={fnHelp} onPick={acceptSuggestion} style={{ left: editorBox.x, top: editorBox.y + editorBox.h + 2, zIndex: 31 }} />}
           </>}

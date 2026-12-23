@@ -48,7 +48,7 @@ export function hubMoreGroups(o: {
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
       // The Plugin Store isn't in this menu: it has its own button at the top of the page (PluginStoreButton, the owner, Dec 8, 2026).
       ...(o.connections ? [{ id: "connections", label: "Connections", detail: "Google, calendars, email, iPhone", icon: <Plug />, onClick: o.connections }] : []),
-      ...(o.googleApple ? [{ id: "google-apple", label: "Google & Apple Reminders", detail: "Classroom, Docs, Calendar and Reminders", icon: <Plug />, onClick: o.googleApple }] : []),
+      ...(o.googleApple ? [{ id: "google-apple", label: "Connected accounts", detail: "Classroom, Docs, Calendar and Reminders", icon: <Plug />, onClick: o.googleApple }] : []),
       ...(o.extra ?? []),
     ] },
     { title: "Help & account", items: [

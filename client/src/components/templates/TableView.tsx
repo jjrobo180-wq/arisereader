@@ -392,7 +392,7 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
         {col.type === "formula" && <div className="space-y-3">
           <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Formula</span>
             <textarea className={`${field} font-mono text-[14px]`} rows={3} value={col.formula ?? ""} onChange={(e) => setCol({ ...col, formula: e.target.value.slice(0, 500) })} placeholder="=[Price]*[Qty]" data-testid="tpl-formula" /></label>
-          <p className="text-[13px] leading-snug text-slate-500">Name other columns in [brackets]. Works like Excel: =IF([Score]&gt;=90,"A","B"), =ROUND([Total]*0.08,2), =[Due]-TODAY().</p>
+          <p className="text-[13px] leading-snug text-slate-500">Name other columns in [brackets]. Spreadsheet formulas work: =IF([Score]&gt;=90,"A","B"), =ROUND([Total]*0.08,2), =[Due]-TODAY().</p>
           <p className="flex flex-wrap gap-1.5">{t.columns.filter((c) => c.id !== col.id).map((c) => <button key={c.id} type="button" onClick={() => setCol({ ...col, formula: `${col.formula || "="}[${c.name}]` })} className="rounded-md bg-slate-100 px-2 py-1 text-[12.5px] font-semibold text-slate-700">[{c.name}]</button>)}</p>
           <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Show the answer as</span>
             <select className={field} value={col.format ?? "number"} onChange={(e) => setCol({ ...col, format: e.target.value as FormulaFormat })}>{FORMATS.map((x) => <option key={x.f} value={x.f}>{x.label}</option>)}</select></label>

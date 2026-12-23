@@ -19,9 +19,9 @@ const features = [
   {
     icon: Zap,
     tag: "LIVE GAMES",
-    title: "Kahoot-style games, built into your reading program",
+    title: "Live quiz games, built into your reading program",
     pitch: "Type what you're teaching — \"Chapters 1–3 of The Giver\" or \"7th grade ratios\" — and AI writes the questions. Students join with a short code and the leaderboard updates every round.",
-    points: ["Quiz Blitz, Jeopardy, Millionaire, Spin the Wheel, Flash Match and more", "Ready-made sets you can launch in a few clicks", "Save your games and replay them any period"],
+    points: ["Quiz Blitz, Quiz Board, Prize Ladder, Spin the Wheel, Flash Match and more", "Ready-made sets you can launch in a few clicks", "Save your games and replay them any period"],
     win: "Review day becomes the day they ask for.",
     accent: "from-orange-500/25 to-rose-500/10",
     iconColor: "text-orange-300",

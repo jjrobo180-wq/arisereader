@@ -1046,7 +1046,7 @@ function CleanUp({ list, settings, api, change, removeForever, saveSettings, say
   const live = list.filter((s) => s.folder !== "trash" && s.folder !== "spam");
   const day = 864e5, now = Date.now();
   const quick: { id: string; label: string; ids: string[]; forever?: boolean }[] = [
-    { id: "promotions", label: "Every email in Promotions", ids: live.filter((s) => s.folder === "inbox" && s.category === "promotions").map((s) => s.id) },
+    { id: "promotions", label: "Every email in Deals", ids: live.filter((s) => s.folder === "inbox" && s.category === "promotions").map((s) => s.id) },
     { id: "updates30", label: "Updates older than 30 days", ids: live.filter((s) => s.category === "updates" && Date.parse(s.at) < now - 30 * day && (s.folder === "inbox" || s.folder === "archive")).map((s) => s.id) },
     { id: "read1y", label: "Read emails older than a year", ids: live.filter((s) => s.read && !s.starred && (s.folder === "inbox" || s.folder === "archive") && Date.parse(s.at) < now - 365 * day).map((s) => s.id) },
     { id: "lists", label: "Every mailing-list email", ids: live.filter((s) => s.unsub && (s.folder === "inbox" || s.folder === "archive")).map((s) => s.id) },
@@ -1257,7 +1257,7 @@ function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: M
     </div>
     <div className="am-set-group">
       <h3>Inbox</h3>
-      <label className="am-check-row"><input type="checkbox" checked={draft.tabs} onChange={(e) => set({ tabs: e.target.checked })} />Split the inbox into Primary, Updates and Promotions</label>
+      <label className="am-check-row"><input type="checkbox" checked={draft.tabs} onChange={(e) => set({ tabs: e.target.checked })} />Split the inbox into Main, Updates and Deals</label>
       <label className="am-check-row"><input type="checkbox" checked={draft.hidePictures} onChange={(e) => set({ hidePictures: e.target.checked })} />Hide pictures until I ask (stops senders seeing that you opened their email)</label>
       <label className="am-set"><span>Undo send</span><select className="am-input" value={draft.undoSeconds} onChange={(e) => set({ undoSeconds: Number(e.target.value) })}>{[0, 5, 10, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n} seconds` : "Off"}</option>)}</select></label>
     </div>

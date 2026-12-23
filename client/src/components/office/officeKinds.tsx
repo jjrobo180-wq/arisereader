@@ -18,7 +18,7 @@ import { downloadBlob } from "./officeUi";
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export const SHEETS: OfficeKind = {
-  kind: "sheet", title: "Sheets", noun: "spreadsheet", color: "#0f9d58", icon: OfficeIcons.sheet,
+  kind: "sheet", title: "Sheets", noun: "spreadsheet", color: "#0d9488", icon: OfficeIcons.sheet,
   blank: blankWorkbook, templates: SHEET_TEMPLATES,
   importAccept: ".xlsx,.xlsm,.csv,.tsv,.txt",
   importFile: async (f) => {
@@ -46,7 +46,7 @@ export function legacySheets(list: Spreadsheet[], remove: (id: string) => void):
 // ─── Docs and Slides ───
 
 export const DOCS: OfficeKind = {
-  kind: "doc", title: "Docs", noun: "document", color: "#2563eb", icon: OfficeIcons.doc,
+  kind: "doc", title: "Docs", noun: "document", color: "#6d5dfc", icon: OfficeIcons.doc,
   blank: () => blankDoc(), templates: DOC_TEMPLATES,
   importAccept: ".docx,.html,.htm,.txt,.md",
   importFile: async (f) => { const { importDocFile } = await import("./DocsEditor"); return { name: f.name.replace(/\.[^.]+$/, "").slice(0, 120), content: await importDocFile(f) }; },
@@ -58,7 +58,7 @@ export const DOCS: OfficeKind = {
 };
 
 export const SLIDES: OfficeKind = {
-  kind: "slides", title: "Slides", noun: "presentation", color: "#f59e0b", icon: OfficeIcons.slides,
+  kind: "slides", title: "Slides", noun: "presentation", color: "#db2777", icon: OfficeIcons.slides,
   blank: () => blankDeck(), templates: SLIDE_TEMPLATES,
   importAccept: ".pptx",
   importFile: async (f) => {

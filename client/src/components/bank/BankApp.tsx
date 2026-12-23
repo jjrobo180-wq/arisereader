@@ -128,7 +128,7 @@ export default function BankApp() {
         <h3>Connect your bank</h3>
         <p>See every balance, all your spending, the subscriptions you pay for{bridge ? ", and fill Budget & bills with real spending automatically" : ""}. It's read-only: nothing can move money.</p>
         <button type="button" className="ab-btn ab-primary" onClick={() => void connect()} disabled={busy === "connect"}><Plus size={15} />Connect a bank</button>
-        <p className="ab-faint">Connected securely through Plaid, which banking apps like Venmo use. Arise never sees your bank password.</p>
+        <p className="ab-faint">Connected securely through Plaid. Arise never sees your bank password.</p>
       </div>
       : <>
         <div className="ab-tabs" role="tablist">

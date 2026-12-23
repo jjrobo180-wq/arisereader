@@ -46,11 +46,11 @@ const MODES: Record<GameType, {
   name: string; description: string; icon: any; emoji: string; accent: string; glow: string; panel: string;
 }> = {
   quiz: { name: "Quiz Blitz", description: "Fast, colorful classroom competition.", icon: Zap, emoji: "⚡", accent: "text-orange-300", glow: "from-orange-500/30 via-rose-500/15 to-transparent", panel: "border-orange-300/25 bg-orange-500/10" },
-  flash: { name: "Flash Match", description: "Quizlet-style terms, meanings, and quick recall.", icon: BookOpen, emoji: "🧠", accent: "text-cyan-300", glow: "from-cyan-500/30 via-blue-500/15 to-transparent", panel: "border-cyan-300/25 bg-cyan-500/10" },
+  flash: { name: "Flash Match", description: "Terms, meanings, and quick recall.", icon: BookOpen, emoji: "🧠", accent: "text-cyan-300", glow: "from-cyan-500/30 via-blue-500/15 to-transparent", panel: "border-cyan-300/25 bg-cyan-500/10" },
   wheel: { name: "Spin the Wheel", description: "A category wheel turns every question into a reveal.", icon: RefreshCcw, emoji: "🎡", accent: "text-fuchsia-300", glow: "from-fuchsia-500/30 via-violet-500/15 to-transparent", panel: "border-fuchsia-300/25 bg-fuchsia-500/10" },
-  jeopardy: { name: "Classroom Jeopardy", description: "Category-and-value review with a game-board feel.", icon: Grid3X3, emoji: "🟦", accent: "text-blue-200", glow: "from-blue-600/35 via-indigo-500/15 to-transparent", panel: "border-blue-300/25 bg-blue-600/10" },
+  jeopardy: { name: "Quiz Board", description: "Category-and-value review with a game-board feel.", icon: Grid3X3, emoji: "🟦", accent: "text-blue-200", glow: "from-blue-600/35 via-indigo-500/15 to-transparent", panel: "border-blue-300/25 bg-blue-600/10" },
   fifth: { name: "5th Grade Challenge", description: "Climb through school subjects and grade-level questions.", icon: GraduationCap, emoji: "🎓", accent: "text-emerald-300", glow: "from-emerald-500/30 via-teal-500/15 to-transparent", panel: "border-emerald-300/25 bg-emerald-500/10" },
-  millionaire: { name: "Millionaire Challenge", description: "A dramatic difficulty ladder with a 50:50 lifeline.", icon: Gem, emoji: "💎", accent: "text-amber-300", glow: "from-amber-500/30 via-violet-500/15 to-transparent", panel: "border-amber-300/25 bg-amber-500/10" },
+  millionaire: { name: "Prize Ladder", description: "A dramatic difficulty ladder with a 50:50 lifeline.", icon: Gem, emoji: "💎", accent: "text-amber-300", glow: "from-amber-500/30 via-violet-500/15 to-transparent", panel: "border-amber-300/25 bg-amber-500/10" },
   party: { name: "Class Party", description: "School-safe party rounds with a Jackbox-like energy.", icon: PartyPopper, emoji: "🎉", accent: "text-pink-300", glow: "from-pink-500/30 via-purple-500/20 to-transparent", panel: "border-pink-300/25 bg-pink-500/10" },
 };
 

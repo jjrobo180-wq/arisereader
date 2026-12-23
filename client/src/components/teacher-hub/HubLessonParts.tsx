@@ -271,7 +271,7 @@ export function MaterialSlots({ token, files, onChange, makeId, drive, lessonTit
 
   const slots: { kind: MaterialKind; hint: string }[] = [
     { kind: "worksheet", hint: "Practice pages, quizzes, exit tickets" },
-    { kind: "slides", hint: "PowerPoint, Google Slides, Canva" },
+    { kind: "slides", hint: "A slide deck from any app" },
     { kind: "answerKey", hint: "Answers for grading" },
     { kind: "other", hint: "Anything else: readings, rubrics, videos" },
   ];

@@ -1,5 +1,5 @@
 // Charts drawn as SVG: column, bar, line, area, pie, doughnut and scatter. Used by Sheets and Slides.
-export const CHART_COLORS = ["#4285f4", "#ea4335", "#fbbc04", "#34a853", "#ff6d01", "#46bdc6", "#7baaf7", "#f07b72", "#fcd04f", "#71c287", "#9e69af", "#c2185b"];
+export const CHART_COLORS = ["#6d5dfc", "#0d9488", "#f97316", "#db2777", "#0ea5e9", "#84cc16", "#a78bfa", "#2dd4bf", "#fb923c", "#f472b6", "#38bdf8", "#a3a3a3"];
 export type ChartKindName = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "scatter";
 
 const nice = (max: number) => {
