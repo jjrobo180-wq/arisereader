@@ -3,6 +3,15 @@ name: Todo Super App screens for the App Store
 # The pictures are on the store-raw-shots branch and in the run's "store-raw-shots" artifact.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "Only these screens (names, comma-separated); empty for all"
+        required: false
+        default: ""
+      debug:
+        description: "Log the page's messages"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -21,7 +30,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
-          timeout 1800 node script/storeRawShots.mjs
+          ONLY="${{ inputs.only }}" DEBUG="${{ inputs.debug }}" timeout 1800 node script/storeRawShots.mjs
       - name: Keep them on the store-raw-shots branch
         working-directory: shots
         run: |

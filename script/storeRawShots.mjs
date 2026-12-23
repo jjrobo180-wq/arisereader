@@ -185,13 +185,24 @@ const SHOTS = [
   ["you", (p) => open(p, "/lifehub?go=you")],
 ];
 let n = 0;
+const only = (process.env.ONLY || "").split(",").filter(Boolean);
 for (const [name, go] of SHOTS) {
   n++;
+  if (only.length && !only.includes(name)) continue;
   const ctx = await newCtx({ viewport: { width: 440, height: 868 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
+  if (process.env.DEBUG) page.on("console", (m) => log.push(`  [${name}] ${m.type()}: ${m.text().slice(0, 300)}`));
+  if (process.env.DEBUG) page.on("pageerror", (e) => log.push(`  [${name}] error: ${String(e).slice(0, 300)}`));
   let note = "ok";
   try { await Promise.race([go(page), new Promise((_, no) => setTimeout(() => no(new Error("timed out after 90s")), 90000))]); } catch (e) { note = `FAIL ${e?.message || e}`.split("\n")[0]; }
+  if (process.env.DEBUG) {
+    const probe = await page.frames()[1]?.evaluate(async () => {
+      const r = await fetch("/api/arise-todo/workspace", { cache: "no-store" }); const t = await r.text();
+      return { status: r.status, head: t.slice(0, 300), ss: Object.keys(sessionStorage), now: new Date().toString() };
+    }).catch((e) => ({ err: String(e) }));
+    log.push(`  [${name}] probe: ${JSON.stringify(probe)}`);
+  }
   await page.screenshot({ path: `shots/${String(n).padStart(2, "0")}-${name}.png` });
   log.push(`${name}: ${note}`); console.log(`${name}: ${note}`);
   await ctx.close();
