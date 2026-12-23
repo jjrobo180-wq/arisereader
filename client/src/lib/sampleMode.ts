@@ -112,6 +112,15 @@ export function sampleName(): string {
   return SAMPLE_USER.displayName;
 }
 
+/** A demo answer this tab holds for a path (sessionStorage "arise-sample:demo-api", { "/api/bank": {...} }), if any. */
+export function sampleDemo(path: string): unknown {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(`${PREFIX}demo-api`) || "null");
+    if (all && typeof all === "object" && !Array.isArray(all) && Object.prototype.hasOwnProperty.call(all, path)) return all[path];
+  } catch { /* none */ }
+  return undefined;
+}
+
 /** Called first thing (main.tsx imports lib/sampleBoot.ts before anything else). */
 export function installSampleMode(): void {
   if (!isSampleMode()) return;
@@ -132,6 +141,10 @@ export function installSampleMode(): void {
     if (url.pathname === "/api/me") return json(200, { ...SAMPLE_USER, displayName: sampleName() });
     // Spoken lines: the real AI voice (nothing about anyone is sent, only the words on screen).
     if (url.pathname === "/api/voice/say") return network(input, init);
+    // Demo answers this tab was given for screens that need an account, like Arise Bank in the App Store pictures
+    // (script/storeRawShots.mjs): reading only, by exact path, kept in this tab and never sent anywhere.
+    const demo = method === "GET" ? sampleDemo(url.pathname) : undefined;
+    if (demo !== undefined) return json(200, demo);
     // Anything else needs a real account: a quiet "not here" instead of a call to the server.
     return json(method === "GET" ? 404 : 403, { message: "This is a sample — create a free account to use this." });
   };

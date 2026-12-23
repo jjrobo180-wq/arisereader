@@ -121,10 +121,39 @@ const WORK = {
   ],
   notes: [{ id: "wn1", title: "Q1 goals", body: "Launch the new onboarding\nHire two designers\nCut support replies to 2 hours", createdAt: now, updatedAt: now }],
 };
+// Arise Bank (Plaid) as a family's accounts look on that Monday: what /api/bank answers (components/bank/BankApp.tsx).
+const acct = (id, itemId, name, mask, type, subtype, current, available, limit = null) => ({ id, itemId, name, mask, type, subtype, current, available, limit, currency: "USD" });
+const tx = (id, accountId, amount, date, name, category, detailed) => ({ id, accountId, amount, date, name, merchant: name, category, detailed, pending: false, currency: "USD" });
+const BANK = {
+  ready: true, sandbox: false, admin: false, waiting: false, syncing: false, feedHubs: ["life"],
+  items: [
+    { id: "i1", institution: "Chase", added: d(-40), lastSync: now, accounts: [acct("a1", "i1", "Total Checking", "4821", "depository", "checking", 4286.42, 4186.42), acct("a2", "i1", "Savings", "1907", "depository", "savings", 12540.18, 12540.18)] },
+    { id: "i2", institution: "American Express", added: d(-40), lastSync: now, accounts: [acct("a3", "i2", "Blue Cash Everyday", "1004", "credit", "credit card", 612.37, 6387.63, 7000)] },
+  ],
+  tx: [
+    tx("x1", "a3", 86.42, d(0), "Whole Foods Market", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
+    tx("x2", "a1", 48.1, d(0), "Shell", "TRANSPORTATION", "TRANSPORTATION_GAS"),
+    tx("x3", "a3", 6.25, d(0), "Starbucks", "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE"),
+    tx("x4", "a1", -2450, d(-1), "Payroll: Northwind Co.", "INCOME", "INCOME_WAGES"),
+    tx("x5", "a3", 34.99, d(-1), "Target", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES"),
+    tx("x6", "a3", 15.49, d(-2), "Netflix", "ENTERTAINMENT", "ENTERTAINMENT_TV_AND_MOVIES"),
+    tx("x7", "a1", 142.6, d(-3), "City Electric", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY"),
+    tx("x8", "a3", 58.3, d(-3), "Chipotle", "FOOD_AND_DRINK", "FOOD_AND_DRINK_FAST_FOOD"),
+    tx("x9", "a3", 11.99, d(-5), "Spotify", "ENTERTAINMENT", "ENTERTAINMENT_MUSIC_AND_AUDIO"),
+    tx("x10", "a1", 1850, d(-10), "Maple Court Apartments", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_RENT"),
+    tx("x11", "a3", 39, d(-10), "Planet Fitness", "PERSONAL_CARE", "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS"),
+  ],
+  subscriptions: [
+    { key: "netflix", name: "Netflix", amount: 15.49, frequency: "monthly", last: d(-2), next: d(29), count: 12, dueDay: 9, category: "ENTERTAINMENT", accountId: "a3" },
+    { key: "spotify", name: "Spotify", amount: 11.99, frequency: "monthly", last: d(-5), next: d(26), count: 12, dueDay: 6, category: "ENTERTAINMENT", accountId: "a3" },
+    { key: "planet-fitness", name: "Planet Fitness", amount: 39, frequency: "monthly", last: d(-10), next: d(21), count: 8, dueDay: 1, category: "PERSONAL_CARE", accountId: "a3" },
+  ],
+};
+const DEMO_API = { "/api/bank": BANK };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
 /** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
  *  the website-only "Get the app" card put away. */
-const seed = ({ ws, work, me, at }) => {
+const seed = ({ ws, work, me, at, demo }) => {
   try {
     const k = "arise-sample:workspace:todo";
     if (!sessionStorage.getItem(k)) sessionStorage.setItem(k, JSON.stringify({ workspace: ws, updatedAt: at }));
@@ -132,11 +161,12 @@ const seed = ({ ws, work, me, at }) => {
     if (!sessionStorage.getItem(w)) sessionStorage.setItem(w, JSON.stringify({ workspace: work, updatedAt: at }));
     sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1");
     sessionStorage.setItem("arise-sample:display-name", me.displayName);
+    sessionStorage.setItem("arise-sample:demo-api", JSON.stringify(demo));
   } catch { /* not this frame */ }
 };
 const newCtx = async (options) => {
   const ctx = await browser.newContext({ timezoneId: "America/Chicago", locale: "en-US", ...options });
-  await ctx.addInitScript(seed, { ws: WORKSPACE, work: WORK, me: ME, at: now });
+  await ctx.addInitScript(seed, { ws: WORKSPACE, work: WORK, me: ME, at: now, demo: DEMO_API });
   await ctx.clock.setFixedTime(new Date(now));
   return ctx;
 };
@@ -173,6 +203,8 @@ const SHOTS = [
   ["maker-plugs", async (p) => { await open(p, "/pro?app=plugin-maker"); await text(p, "Add a plug"); }],
   ["ai", async (p) => { await open(p, "/lifehub?pane=home"); await p.frameLocator("#f").getByRole("button", { name: "Arise Intelligence" }).first().click({ timeout: 8000 }); await wait(p, 2500); }],
   ["offline-ai", (p) => open(p, "/pro?app=offline-ai")],
+  ["bank", (p) => open(p, "/pro?app=bank")],
+  ["money", (p) => open(p, "/lifehub?go=money")],
   ["workhub", (p) => open(p, "/hub")],
   ["split", (p) => open(p, "/duo")],
   ["you", (p) => open(p, "/lifehub?go=you")],
