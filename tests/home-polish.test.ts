@@ -33,7 +33,7 @@ test("the tour shows the iPhone Duo as one foldable, open like a book, and frame
 });
 
 test("the plugin showcase phone floats on the page, with no box behind it", () => {
-  const sec = home.slice(home.indexOf('id="plugins"'), home.indexOf('id="stats"'));
+  const sec = home.slice(home.indexOf('id="plugins"'), home.indexOf('id="app-showcase"'));
   assert.match(sec, /<div class="float3" data-r="right">/);
   assert.doesNotMatch(sec, /class="screen"/, "no background box");
   assert.match(css, /\.float3 \.stk\{width:min\(360px,74%\);animation:bob 7s ease-in-out infinite/);
