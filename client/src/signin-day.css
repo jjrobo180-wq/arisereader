@@ -1,0 +1,47 @@
+/* arisetodo.com's sign-in page in the homepage's look: white, #5b3df5 purple and Inter, a centered card over
+   the faint wall of job names (the owner picked version 2 of five, Dec 23, 2026). Only on arisetodo.com:
+   SignIn.tsx adds .signin-day there. Arise Reader's sign-in keeps its own look. */
+.signin-day { --sd-accent: #5b3df5; --sd-ink: #1d1d1f; --sd-soft: #424245; --sd-dim: #6e6e73; --sd-line: #e5e5ea; color: var(--sd-ink) !important; -webkit-font-smoothing: antialiased; }
+
+/* The wall of job names, like the homepage's */
+.signin-day .signin-wall { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; overflow: hidden; pointer-events: none; user-select: none; font: 700 clamp(44px, 5vw, 72px)/1.05 Inter, system-ui, sans-serif; letter-spacing: -.03em; color: #eeebfb; }
+.signin-day .signin-wall > div { display: flex; gap: .66em; white-space: nowrap; }
+
+/* Headings */
+.signin-day h1, .signin-day h2 { color: var(--sd-ink); font-weight: 700 !important; }
+.signin-day [class~="font-black"] { font-weight: 700 !important; }
+.signin-day [class~="text-[#5b53df]"],
+.signin-day [class~="text-[#695ede]"] { color: var(--sd-accent) !important; }
+
+/* The card */
+.signin-day [class~="rounded-[28px]"] { border-color: var(--sd-line) !important; box-shadow: 0 30px 70px -30px rgba(30, 20, 80, .25) !important; }
+@media (min-width: 640px) { .signin-day [class~="rounded-[28px]"] { padding: 36px 40px !important; } }
+
+/* Text */
+.signin-day [class~="text-[#19203b]"],
+.signin-day [class~="text-[#17213b]"],
+.signin-day [class~="text-[#2e3653]"] { color: var(--sd-ink) !important; }
+.signin-day [class~="text-[#3a4162]"] { color: var(--sd-soft) !important; }
+.signin-day [class~="text-[#737b94]"],
+.signin-day [class~="text-[#7d839d]"],
+.signin-day [class~="text-[#848ba4]"],
+.signin-day [class~="text-[#6b7290]"],
+.signin-day [class~="text-[#8b91a5]"],
+.signin-day [class~="text-[#6d668c]"],
+.signin-day [class~="text-[#788098]"] { color: var(--sd-dim) !important; }
+
+/* Fields */
+.signin-day input { background: #fff !important; border: 1.5px solid #d6d6db !important; border-radius: 14px !important; }
+.signin-day input::placeholder { color: #8e8e93; }
+.signin-day input:focus { border-color: var(--sd-accent) !important; box-shadow: 0 0 0 4px rgba(91, 61, 245, .15) !important; }
+
+/* Buttons: purple, and the light lilac "Create a free account" */
+.signin-day [class~="bg-[#5b53df]"] { background: var(--sd-accent) !important; border-radius: 14px; box-shadow: none !important; }
+.signin-day [class~="bg-[#5b53df]"]:hover:not(:disabled) { background: #4527d8 !important; }
+.signin-day [class~="bg-[#f5f3ff]"] { background: #efebff !important; border-color: transparent !important; border-radius: 14px; color: var(--sd-accent) !important; }
+.signin-day [class~="bg-[#f5f3ff]"]:hover { background: #e4ddff !important; }
+.signin-day [class~="bg-[#e5e7f4]"] { background: var(--sd-line) !important; }
+.signin-day [class~="border-[#e8eafb]"],
+.signin-day [class~="border-[#e2e5f3]"],
+.signin-day [class~="border-[#e3e5f6]"],
+.signin-day [class~="border-[#e5e7f4]"] { border-color: var(--sd-line) !important; }

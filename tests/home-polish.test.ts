@@ -68,15 +68,21 @@ test("the Try it live phone keeps its night look, and the homepage no longer emb
   assert.ok(!duoPage.includes("theme=night"), "the iPhone Duo page keeps its own look");
 });
 
-test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader's keeps its own", () => {
+// The owner (Dec 23, 2026) picked version 2 of five sign-in prototypes "that match the theme color and look of the
+// mainpage": white and purple, a centered card over the wall of job names, and the three hubs underneath.
+test("arisetodo.com's sign-in page is in the homepage's look; Arise Reader's keeps its own", () => {
   const signIn = readFileSync(new URL("../client/src/pages/SignIn.tsx", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../client/src/signin-night.css", import.meta.url), "utf8");
-  assert.match(signIn, /import "\.\.\/signin-night\.css";/);
-  assert.match(signIn, /\$\{onTodo \? " signin-night" : ""\}/, "only on arisetodo.com");
-  assert.match(signIn, /data-testid="todo-signin-name"/, "the plain Todo Super App name, no icon, on arisetodo.com");
-  assert.match(signIn, /<ForgotSignIn dark=\{onTodo\} \/>/);
-  assert.match(css, /\.signin-night \{ background: #0b0b0d/);
-  assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: #f59e0b/, "the purple buttons are amber");
+  const css = readFileSync(new URL("../client/src/signin-day.css", import.meta.url), "utf8");
+  assert.match(signIn, /import "\.\.\/signin-day\.css";/);
+  assert.doesNotMatch(signIn, /signin-night/, "the dark and amber look is gone");
+  assert.match(signIn, /if \(onTodo\) return \(\n\s*<div className="signin-day /, "only on arisetodo.com");
+  assert.match(signIn, /data-testid="todo-signin-name"[\s\S]{0,120}app-icon\.png/, "the homepage's icon and name");
+  assert.match(signIn, /data-testid="signin-wall"/, "the wall of job names");
+  assert.match(signIn, /\["WorkHub", Briefcase\], \["LifeHub", Heart\], \["FamilyHub", Users\]/, "the three hubs");
+  assert.match(signIn, /Welcome back\. <span className="text-\[#5b53df\]">Your hub is ready\.<\/span>/);
+  assert.match(signIn, /<ForgotSignIn \/>/);
+  assert.match(css, /--sd-accent: #5b3df5/, "the homepage's purple");
+  assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: var\(--sd-accent\)/);
 });
 
 // The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site".
