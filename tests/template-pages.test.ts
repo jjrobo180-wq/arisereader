@@ -170,3 +170,17 @@ test("step 3: every hub gives pages its to-dos, ticking and calendar", async () 
   }
   assert.match(readFileSync("client/src/components/plugin-maker/PageView.tsx", "utf8"), /useHubTasks\(\)/);
 });
+
+test("Arise Pages is its own app in every hub (Plugin Maker stays for plugins)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { PLUGINS, pluginsFor } = await import("../shared/pluginStore");
+  for (const hub of ["life", "work"] as const) {
+    const p = PLUGINS.find((x) => x.id === `${hub}-pages`)!;
+    assert.ok(p, `${hub}-pages`); assert.equal(p.target.kind, "officeApp"); assert.equal((p.target as any).href, "#/pro?app=pages");
+    assert.ok(pluginsFor(hub, { teacher: true, arise: true }).some((x) => x.id === `${hub}-pages`), `${hub} shows it`);
+  }
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /id === "pages"\) return <Suspense[^\n]*<PagesApp \/>/);
+  const app = readFileSync("client/src/components/plugin-maker/PagesApp.tsx", "utf8");
+  assert.match(app, /useAppData<MakerStore>\(PAGES_APP_DATA/); assert.match(app, /PAGES_APP_DATA = "arise-pages"/);
+  assert.match(app, /<Home pagesOnly /);
+});
