@@ -128,3 +128,17 @@ test("Stop paying is dark, with switches in three groups and a sticky totals bar
   assert.match(sec, /<span id="cost">\$92<\/span>[^]*<span id="keep">\$984<\/span>[^]*<a class="btn" href="\/app#\/signin\?create">Start free →<\/a>/);
   assert.ok(!html.includes("mThem") && !html.includes("mUs"), "the old meter is gone");
 });
+
+// Dec 23, 2026, the owner picked pricing prototype 7: a chip for each plan, and the picked plan as one small panel.
+test("pricing: plan chips, one small panel at a time, with what's included a tap away", () => {
+  const html = read("client/public/educator.html");
+  const sec = html.slice(html.indexOf('id="pricing"'), html.indexOf("</section>", html.indexOf('id="pricing"')));
+  const tabs = [...sec.matchAll(/<button type="button" role="tab" id="tab-(\w+)" aria-controls="plan-\1" aria-selected="(true|false)"/g)];
+  assert.deepEqual(tabs.map((t) => t[1]), ["free", "all", "school", "district", "team", "ent"]);
+  assert.deepEqual(tabs.filter((t) => t[2] === "true").map((t) => t[1]), ["all"], "All Access shows first");
+  for (const t of tabs) assert.match(sec, new RegExp(`<article class="plan[^"]*" id="plan-${t[1]}" role="tabpanel" aria-labelledby="tab-${t[1]}">`));
+  assert.match(sec, /<article class="plan ft on" id="plan-all"/);
+  assert.equal((sec.match(/<button type="button" class="inc" aria-expanded="false"/g) || []).length, 6);
+  assert.match(html, /#pricing \.plan\{display:none;width:min\(720px,100%\)/);
+  assert.match(html, /#pricing \.plan:not\(\.open\) ul,#pricing \.plan:not\(\.open\) \.lock/);
+});
