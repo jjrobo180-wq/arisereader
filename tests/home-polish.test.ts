@@ -146,3 +146,9 @@ test("the phone renders are whole iPhone screens, tall and narrow like a real iP
     assert.ok(+m![2] / +m![1] > 1.6 && +m![2] / +m![1] < 1.9, `${n} keeps the phone's shape`);
   }
 });
+
+// Dec 23, 2026, the owner: "make this section always move- it stops moving when a cursor is on it".
+test("the 600+ plugins row of phones keeps scrolling with the cursor on it", () => {
+  assert.match(css, /\.gtrack\{[^}]*animation:mq /);
+  assert.doesNotMatch(css, /\.gal:hover \.gtrack\{animation-play-state:paused\}/);
+});
