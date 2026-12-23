@@ -26,6 +26,7 @@ const RoadTripGame = lazy(() => import("@/components/road-trip/RoadTripGame"));
 const RoadsideHistory = lazy(() => import("@/components/road-trip/RoadsideHistory"));
 // Arise Sites (Dec 11, 2026): your own website, link-in-bio page and Book now / Order, built in the hub.
 const SitesApp = lazy(() => import("@/components/sites/SitesApp"));
+const OfflineAiApp = lazy(() => import("@/components/offline-ai/OfflineAiApp"));
 const NotetakerApp = lazy(() => import("@/components/notetaker/NotetakerApp"));
 const MemoriesApp = lazy(() => import("@/components/memories/MemoriesApp"));
 // Family Photos (Dec 14, 2026): the family's photo feed, with a share link guests can add photos from.
@@ -132,6 +133,7 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
   if (id === "plugin-maker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Plugin Maker…</p>}><MakerApp /></Suspense>;
   if (id === "reader") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Reader…</p>}><ReaderPlugin /></Suspense>;
+  if (id === "offline-ai") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Offline AI…</p>}><OfflineAiApp /></Suspense>;
   if (id === "classroom") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Classroom…</p>}><ClassroomApp /></Suspense>;
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
