@@ -738,7 +738,7 @@ const spots = [[.555,.62,ipad],[.625,.69,duo],[.695,.76,wch],[.765,.83,tv],[.835
 const all = [mac, phA, ipad, vis, tv, wch, duo];
 const caps = [...story.querySelectorAll('.cap')];
 const macImgs = [...mac.querySelectorAll('.stk img')];
-let macI = -1;
+let macI = -1, macT = 0;
 const macShow = i => { if (i === macI) return; macI = i; macImgs.forEach((im, j) => im.classList.toggle('on', j === i));
   [phA, phB].forEach(ph => ph.querySelectorAll('.stk img').forEach((im, j) => im.classList.toggle('on', j === i))); };
 const swap = (el, on) => { const ims = el.querySelectorAll('.stk img'); clearInterval(el._t); if (ims.length < 2 || !on) return; let k = 0; el._t = setInterval(() => { k = (k + 1) % ims.length; ims.forEach((im, j) => im.classList.toggle('on', j === k)); }, 2400); };
@@ -756,7 +756,8 @@ const paint = q => { const p = P0 + q * (1 - P0);
   const k = combo ? 1 : seg(p, .07, .17), out = seg(p, .37, .45);
   phA.style.transform = `translate(${((1 - k) * -620).toFixed(1)}px, ${((1 - k) * 200).toFixed(1)}px) rotate(${((1 - k) * -14).toFixed(2)}deg)`; phA.style.opacity = k.toFixed(3);
   phB.style.transform = `translate(${((1 - k) * 620 + out * 560).toFixed(1)}px, ${((1 - k) * 240 + out * 120).toFixed(1)}px) rotate(${((1 - k) * 14 + out * 12).toFixed(2)}deg)`; phB.style.opacity = (k * (1 - out)).toFixed(3);
-  macShow(p < .29 ? 0 : p < .32 ? 1 : 2);
+  // on the first step the laptop and phones flip through their screens by themselves, so it never looks frozen
+  if (p < .36) { if (!macT) { macShow(0); macT = setInterval(() => macShow((macI + 1) % 3), 2200); } } else { clearInterval(macT); macT = 0; macShow(2); }
   // notes pop on and off while the Mac is in view
   const nIn = seg(p, .11, .15), nOut = seg(p, .33, .37), n = nIn * (1 - nOut);
   ['noteA', 'noteB'].forEach(id => { const el = $(id); el.style.opacity = n.toFixed(3); el.style.transform = `translateY(${((1 - nIn) * 40 - nOut * 30).toFixed(1)}px) scale(${(.8 + .2 * nIn).toFixed(3)})`; });
@@ -780,10 +781,10 @@ const range = () => Math.max(0, story.offsetHeight - stick.offsetHeight);
 const startY = () => story.getBoundingClientRect().top + scrollY - pinTop();
 const measure = () => { const R = range(); target = R > 0 ? cl((scrollY - startY()) / R) : 0; };
 // wide screens: each scroll plays one whole step, however fast the wheel turns, and the page waits until the tour is done
-const STEPS = [.26, .305, .345, .5, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
+const STEPS = [.26, .5, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
 let step = -1, tw = null, quiet = 0, lastAbs = 0, doneAt = 0;
 const nearest = q => STEPS.reduce((b, v, i) => Math.abs(v - q) < Math.abs(STEPS[b] - q) ? i : b, 0);
-const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 700 + Math.min(1, Math.abs(to - curP) * 5) * 500 };
+const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 1600 + Math.min(1, Math.abs(to - curP) * 3) * 1200 };
   scrollTo({ top: Math.round(startY() + to * range()), behavior: 'instant' }); };
 const pinned = () => { const y = scrollY, S = startY(); return y >= S - 2 && y <= S + range() + 2; };
 const stepBy = (dir, e, fresh) => { if (!combo || auto || !pinned()) return; if (step < 0) step = nearest(curP);
@@ -798,9 +799,9 @@ addEventListener('keydown', e => { touched = true; if (e.target.closest && e.tar
   const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (dir) stepBy(dir, e, !e.repeat || !tw); });
 ['touchstart', 'pointerdown'].forEach(t => addEventListener(t, () => touched = true, { passive: true }));
 // anywhere else (touch, the scroll bar), the tour follows the page but never faster than its transitions can play
-const VMAX = .01;
+const VMAX = .006;
 const loop = () => { if (live || auto || tw) {
-    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * eio(t); if (t >= 1) { tw = null; doneAt = performance.now(); } }
+    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (.5 - Math.cos(Math.PI * t) / 2); /* a gentle ease, so the middle of a step is not a blur */ if (t >= 1) { tw = null; doneAt = performance.now(); } }
     else if (!auto) { measure(); const d = target - curP;
       // a page that opens part way down (a reload) starts there, without racing through the steps it skipped
       if (!touched && performance.now() - born < 1500) curP = target; else { curP += Math.max(-VMAX, Math.min(VMAX, d * .12)); if (Math.abs(target - curP) < .0004) curP = target; }

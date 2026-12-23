@@ -28,10 +28,15 @@ test("the tour starts at the laptop's week with one caption that sums up the fir
 });
 
 test("each scroll plays one whole step of the tour, however fast, and a reload does not race through it", () => {
-  assert.match(html, /const STEPS = \[\.26, \.305, \.345, \.5, \.585, \.65, \.725, \.795, \.865, 1\]/);
+  assert.match(html, /const STEPS = \[\.26, \.5, \.585, \.65, \.725, \.795, \.865, 1\]/);
   assert.match(html, /addEventListener\('wheel', [\s\S]*?\{ passive: false \}\)/);
   assert.match(html, /if \(tw \|\| !fresh\) \{ e\.preventDefault\(\); return; \}/, "wheel turns during a step wait for it to finish");
   assert.match(html, /if \(nx < 0 \|\| nx >= STEPS\.length\) \{ step = -1; return; \}/, "past the last step the page scrolls on");
-  assert.match(html, /const VMAX = \.01;/);
+  assert.match(html, /const VMAX = \.006;/);
   assert.match(html, /if \(!touched && performance\.now\(\) - born < 1500\) curP = target;/);
+});
+
+test("tour steps play slowly, and the first step's laptop flips its screens by itself", () => {
+  assert.match(html, /d: 1600 \+ Math\.min\(1, Math\.abs\(to - curP\) \* 3\) \* 1200 \}/);
+  assert.match(html, /macT = setInterval\(\(\) => macShow\(\(macI \+ 1\) % 3\), 2200\)/);
 });
