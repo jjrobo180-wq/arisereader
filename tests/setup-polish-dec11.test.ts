@@ -55,10 +55,10 @@ test("setup, sign-in, the walkthrough and the Unlimited card can be felt, and se
     assert.match(read(f), /onClickCapture=\{\(e\) => tapFeel\(e\.target\)\}/, `${f} has no tap haptics`);
   const setup = read("client/src/components/DuoSetup.tsx");
   assert.match(setup, /data-haptic=\{i >= STEPS\.length - 1 \? "success" : "medium"\}/);
-  assert.match(setup, /className="duo-page /);
+  assert.match(setup, /className=\{`duo-page\$\{dir < 0 \? " duo-back" : ""\} /);
   assert.match(setup, /@keyframes duo-page-in/);
   assert.match(setup, /prefers-reduced-motion: reduce\) \{ \.duo-page/);
-  assert.match(read("client/src/components/AppWalkthrough.tsx"), /if \(dx < -60\) \{ haptic\(last \? "success" : "medium"\); next\(\); \}/);
+  assert.match(read("client/src/components/AppWalkthrough.tsx"), /if \(raw < -60\) \{ haptic\(last \? "success" : "medium"\); go\(1\); \}/);
   assert.match(read("client/src/lib/haptics.ts"), /export function tapFeel/);
 });
 

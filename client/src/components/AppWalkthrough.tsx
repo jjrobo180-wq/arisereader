@@ -5,7 +5,7 @@
 //     Plugins, ⋯) with a short card at the thumb. Swipe or tap to move on. ⋯ → "How to use Todo Super App" starts it again.
 //  2. Tips as you go (GuideTips, shared/guideTips.ts): the first time someone opens WorkHub or FamilyHub, the Plugin
 //     Gallery, or any plugin, a small card says what it is and what to try first. "Turn off tips" stops them.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { Bell, CalendarDays, Check, Columns2, HeartPulse, LayoutGrid, ListChecks, MoreHorizontal, Plus, Search, Sparkles, Users, X } from "lucide-react";
 import { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
@@ -27,6 +27,10 @@ import { aiOffNow } from "@/lib/aiOff";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginCount";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
+/** The phone layout is showing (its tab bar, with You): settings live under You there, under ⋯ on a computer. */
+export const phoneLayout = (): boolean => { try { return Array.from(document.querySelectorAll<HTMLElement>('[data-testid$="tab-you"]')).some((e) => e.getBoundingClientRect().width > 0); } catch { return false; } };
+/** Where the settings menu is, in words: "You" on a phone, "⋯" on a computer. */
+export const moreName = (): string => (phoneLayout() ? "You" : "⋯");
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
 export const walkthroughDone = (id: number | string): boolean => { try { return localStorage.getItem(DONE_KEY(id)) === "1"; } catch { return true; } };
 type Step = { id: string; icon: ReactNode; tint: string; title: string; body: ReactNode; action?: { label: string; run: () => void | Promise<void> } };
@@ -88,37 +92,43 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
   const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); localStorage.setItem(START_KEY(userId), here); } catch { /* shown again next time */ } markSeen("walkthrough"); };
   if (!open) return <GuideTips userId={userId} space={here} place={place} />;
 
-  // One short line each: the real thing is lit up on screen, and the picture (TourArt.tsx) shows the idea.
+  // One short line each: the real thing is lit up on screen, and the picture (TourArt.tsx) shows the idea. Phones and
+  // computers are told what they actually see (the owner, Dec 23, 2026: "make it accurate to the changes I made"):
+  // on a phone the hubs are under the hub's name at the top, the bar has Quick add, and ⋯'s settings live under You.
   const native = isNativeApp();
+  const phone = phoneLayout();
+  const more = phone ? "You" : "⋯";
   const steps: Step[] = [
     { id: "welcome", icon: <Sparkles />, tint: "#6e5ae0", title: "Three hubs, one app",
-      body: <><b>LifeHub</b> is yours, <b>FamilyHub</b> is shared with your family, and <b>WorkHub</b> is for work. Switch with these icons any time.</> },
-    { id: "tabs", icon: <LayoutGrid />, tint: "#4f46e5", title: "Getting around",
-      body: <>Home, Tasks, <b>+</b>, Plugins, AI and You live in the bar at the bottom.</> },
-    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Add anything with +",
-      body: <>Just type it: “dentist tomorrow 3pm” sets the day and time for you.</> },
-    { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Arise Intelligence",
-      body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”, “make a packing list”. It knows your day. Try it free {"5"} times; after that it comes with Todo Super App Unlimited.</> },
+      body: <><b>LifeHub</b> is yours, <b>FamilyHub</b> is shared with your family, and <b>WorkHub</b> is for work. {phone ? <>Tap the hub’s name at the top to switch.</> : <>Switch between them under <b>Hubs</b> in the menu.</>}</> },
+    ...(phone ? [{ id: "tabs", icon: <LayoutGrid />, tint: "#4f46e5", title: "Everything, one tap away",
+      body: <>Home, Tasks, <b>Quick add</b>, Plugins, AI and You live in the bar at the bottom.</> }] : []),
+    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Quick add anything",
+      body: <>Just type it: “dentist tomorrow 3pm” lands on the right day, at the right time.</> },
+    { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Ari, your AI",
+      body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”. It knows your day. No signal? Switch Ari to <b>Offline</b> and it keeps working, right on your device. Free has {"5"} tries; Unlimited has no limit.</> },
     { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
-      body: <>{PLUGIN_COUNT_LABEL} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
+      body: <>{PLUGIN_COUNT_LABEL} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, Docs, Email and more. Free includes 3; Unlimited unlocks every one, premium too.</>,
       action: { label: "Open the Plugin Store", run: () => { close(); onGallery(); } } },
+    { id: "share", icon: <Users />, tint: "#0891b2", title: "Share with anyone",
+      body: <>Share a to-do list, note, calendar or Kanban board with people, or a whole team from Chat. Comment with @mentions and see who changed what.</> },
     { id: "customize", icon: <MoreHorizontal />, tint: "#db2777", title: "Make it yours",
-      body: <>Hold anything on Home to move it. <b>⋯ → Customize</b> changes your look and the menu.</>,
+      body: <>Tap <b>Edit</b> on Home to move things around. <b>{more} → Customize</b> changes your look, menu and Home.</>,
       action: { label: "Open Customize", run: () => { close(); onCustomize("layout"); } } },
     { id: "connect", icon: <CalendarDays />, tint: "#0284c7", title: "Bring in your iPhone",
-      body: <>Apple Health, your iPhone Calendar and Apple Reminders can show up right here: turn them on any time in <b>⋯ → iPhone connections</b>.</> },
+      body: <>Apple Health, your iPhone Calendar and Apple Reminders can show up right here: turn them on any time in <b>{more} → iPhone connections</b>.</> },
     { id: "notify", icon: <Bell />, tint: "#e11d48", title: "Reminders on your phone",
       body: <>A morning summary and a heads-up before anything's due.</>,
       action: native && nativeRemindersAvailable()
-        ? { label: nativeRemindersOn(hub) ? "Reminders are on" : "Turn on reminders", run: async () => { try { await turnOnNativeReminders(hub); setNote("Reminders are on."); } catch (e: any) { setNote(e?.message || "That didn't work. Try again from ⋯ → Notifications."); } } }
+        ? { label: nativeRemindersOn(hub) ? "Reminders are on" : "Turn on reminders", run: async () => { try { await turnOnNativeReminders(hub); setNote("Reminders are on."); } catch (e: any) { setNote(e?.message || `That didn't work. Try again from ${more} → Notification settings.`); } } }
         : { label: "Notification settings", run: () => { close(); onNotificationSettings(); } } },
     { id: "split", icon: <Columns2 />, tint: "#292446", title: isDuo ? "Your iPhone Duo: two at once" : "Split screen: two at once",
-      body: isDuo ? <>Open it flat for two pages, or use split screen for both hubs.</> : <>See two hubs together with split screen, on any phone.</>,
+      body: isDuo ? <>Open it flat for two pages, or use split screen for both hubs.</> : <>See two hubs side by side with split screen.</>,
       action: { label: "Try the split screen", run: () => { close(); navigate("/duo"); } } },
-    ...(arise ? [{ id: "arise", icon: <Sparkles />, tint: "#6d28d9", title: "Arise Reader and Arise Learning",
-      body: <>Reader, Math, History and Connect are in your menu, below Home.</> }] : []),
-    { id: "done", icon: <Search />, tint: "#16a34a", title: "Tips as you go",
-      body: <>The first time you open WorkHub, FamilyHub or a plugin, a short tip shows what it does. See this tour again in <b>⋯ → How to use Todo Super App</b>.</> },
+    ...(arise ? [{ id: "arise", icon: <Sparkles />, tint: "#6d28d9", title: "Arise Reader, in your hub",
+      body: <>Arise Reader is a plugin now: open it from your menu, with the same username and password.</> }] : []),
+    { id: "done", icon: <Search />, tint: "#16a34a", title: "You’re all set",
+      body: <>The first time you open a hub or a plugin, a short tip shows what it does. See this tour again in <b>{more} → How to use Todo Super App</b>.</> },
   ];
   void looksLikeDuoInner;
   // The iPhone has no "notifications" card in the tour (App Review 5.1.1(iv)); the website has no iPhone card.
@@ -156,70 +166,158 @@ function NativeTour({ steps, hub, onClose, setupOnly, onConnectCalendar, before 
   return <LiveTour step={step} i={i} count={pages.length} before={before} last={last} next={next} back={back} onClose={onClose} font={font} note={note} />;
 }
 
-/** Where on the real screen each step points. The tour is drawn over the real app, not a picture of it. */
-const TARGETS: Record<string, string> = {
-  welcome: '[data-testid="hub-todo-switch"]',
-  tabs: '[data-testid$="tab-bar"]',
-  add: '[data-testid$="tab-add"], [data-testid="life-add-button"], [data-testid="hub-add-button"], [data-testid="quick-add-event"]',
-  ai: '[data-testid$="tab-ai"], [data-testid="life-ai-open"], [data-testid="hub-ai-open"]',
-  gallery: '[data-testid$="tab-apps"], [data-testid="life-apps-open"], [data-testid="lifehub-plugin-store"], [data-testid="hub-plugin-store"]',
-  customize: '[data-testid="life-more"], [data-testid="hub-more"]',
-  split: '[data-testid="hub-todo-switch"]',
+/** Where on the real screen each step points, most likely first: the phone layout's controls, then a computer's
+ *  (checked against the real app, Dec 23, 2026). The tour is drawn over the real app, not a picture of it. */
+const TARGETS: Record<string, string[]> = {
+  welcome: ['[data-testid="phone-hub-line"]', '[data-testid="hub-todo-switch-list"]', '[data-testid="hub-todo-switch"]'],
+  tabs: ['[data-testid$="tab-bar"]'],
+  add: ['[data-testid$="tab-add"]', '[data-testid="life-add-button"]', '[data-testid="quick-add-event"]', '[data-testid="hub-add-button"]'],
+  ai: ['[data-testid$="tab-ai"]', '[data-testid="quiet-ask-ai"]', '[data-testid="life-ai-open"]', '[data-testid="hub-ai-open"]'],
+  gallery: ['[data-testid$="tab-apps"]', '[data-testid="life-store-top"]', '[data-testid="hub-store-top"]', '[data-testid="life-quiet-store"]', '[data-testid="hub-quiet-store"]', '[data-testid="lifehub-plugin-store"]', '[data-testid="hub-plugin-store"]'],
+  customize: ['[data-testid="home-edit-top"]', '[data-testid="life-more"]', '[data-testid="hub-more"]'],
+  done: ['[data-testid$="tab-you"]', '[data-testid="life-more"]', '[data-testid="hub-more"]'],
+};
+/** On a computer the hubs are listed in the menu, so that list comes first there (the hub's name at the top second). */
+const targetFor = (id: string): HTMLElement | null => {
+  let sels = TARGETS[id] ?? [];
+  if (id === "welcome" && !phoneLayout()) sels = [sels[1], sels[0], sels[2]];
+  for (const sel of sels) {
+    let list: HTMLElement[] = [];
+    try { list = Array.from(document.querySelectorAll<HTMLElement>(sel)); } catch { continue; }
+    const el = list.find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; });
+    if (el) return el;
+  }
+  return null;
 };
 
-/** The iPhone tour on the live app: the real hub stays visible behind, the thing being explained is lit
- *  with a ring, and a short card sits at the thumb. Swipe or tap to move on. */
+/** Apple's spring-like curve, used for every move in the tour. */
+const SPRING = "cubic-bezier(.32,.72,0,1)";
+const TOUR_CSS = `
+.wt-root{position:fixed;inset:0;z-index:700}
+.wt-hole{position:fixed;border-radius:18px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(14,13,22,.6);transition:left .6s ${SPRING},top .6s ${SPRING},width .6s ${SPRING},height .6s ${SPRING},border-radius .6s ${SPRING},opacity .4s ease}
+.wt-ring{position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 2.5px #fff,0 0 22px 4px rgba(255,255,255,.35);transition:opacity .35s ease}
+.wt-ring::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.9);animation:wt-pulse 2.2s ${SPRING} infinite}
+@keyframes wt-pulse{0%{opacity:.85;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.18)}}
+.wt-card{position:fixed;left:0;right:0;margin:0 auto;width:min(92vw,26rem);border-radius:26px;background:rgba(255,255,255,.96);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:#111018;box-shadow:0 30px 80px -20px rgba(0,0,0,.45),0 0 0 .5px rgba(0,0,0,.06);overflow:hidden;
+  transition:top .6s ${SPRING},height .55s ${SPRING},transform .55s ${SPRING},opacity .35s ease}
+.wt-card.wt-drag{transition:top .6s ${SPRING},height .55s ${SPRING},opacity .35s ease}
+.wt-pre .wt-card{opacity:0;transform:translateY(40px) scale(.94)}
+.wt-pre .wt-hole{opacity:0}
+.wt-out .wt-card{opacity:0;transform:translateY(18px) scale(.92);transition-duration:.42s}
+.wt-out .wt-hole{opacity:0;transition-duration:.42s}
+.wt-body>*{animation:wt-rise .55s ${SPRING} both}
+.wt-body>*:nth-child(2){animation-delay:.04s}.wt-body>*:nth-child(3){animation-delay:.08s}.wt-body>*:nth-child(4){animation-delay:.12s}.wt-body>*:nth-child(n+5){animation-delay:.16s}
+.wt-back .wt-body>*{animation-name:wt-fall}
+@keyframes wt-rise{from{opacity:0;transform:translateY(12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes wt-fall{from{opacity:0;transform:translateY(-12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.wt-dot{height:6px;border-radius:3px;transition:width .5s ${SPRING},background-color .4s ease}
+.wt-press{transition:transform .18s ${SPRING},opacity .18s}
+.wt-press:active{transform:scale(.96);opacity:.88}
+@media (prefers-reduced-motion:reduce){.wt-hole,.wt-card,.wt-dot{transition:none!important}.wt-ring::after,.wt-body>*{animation:none!important}.wt-pre .wt-card{transform:none}}
+`;
+
+/** The tour on the live app: the real hub stays visible behind, the thing being explained is lit with a ring that
+ *  glides from one thing to the next, and a short card sits at the thumb. The card rises in, moves and resizes
+ *  smoothly between steps, follows a finger as it swipes, and you can feel each step (the owner, Dec 23, 2026:
+ *  "apple quality with transitions, animations and haptic feedback"). */
 function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font, note = "" }: { step: Step; i: number; count: number; before?: number; last: boolean; next: () => void; back: () => void; onClose: () => void; font: CSSProperties; note?: string }) {
+  const [phase, setPhase] = useState<"pre" | "in" | "out">("pre");
+  const [dir, setDir] = useState<1 | -1>(1);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [cardH, setCardH] = useState(0);
+  const [dx, setDx] = useState(0);
+  const [, setVp] = useState(0);
+  const inner = useRef<HTMLDivElement | null>(null);
+  // The quiet looks draw the whole page at 90% (CSS zoom), so screen positions are turned into the tour's own
+  // CSS pixels before the ring and the card are placed (otherwise the ring lands short of what it points at).
+  const root = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>(() => ({ w: typeof window !== "undefined" ? window.innerWidth : 400, h: typeof window !== "undefined" ? window.innerHeight : 800 }));
+  const touch = useRef<{ x: number; y: number; passed: boolean } | null>(null);
+  // In with a spring the moment it opens; out the same way before it closes.
+  useEffect(() => { const t = window.setTimeout(() => setPhase("in"), 30); return () => window.clearTimeout(t); }, []);
+  const leave = (kind: "success" | "light") => { if (phase === "out") return; haptic(kind); setPhase("out"); window.setTimeout(onClose, 380); };
+  const go = (d: 1 | -1) => { setDir(d); if (d > 0) { if (last) leave("success"); else next(); } else back(); };
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); else if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") back(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") leave("light"); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft" && i > 0) go(-1); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const touch = useRef<number | null>(null);
   useEffect(() => {
-    const sel = TARGETS[step.id];
     const measure = () => {
-      const el = sel ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) : null;
-      setRect(el ? el.getBoundingClientRect() : null);
+      const el = targetFor(step.id), r = root.current;
+      const z = r && r.offsetWidth ? r.getBoundingClientRect().width / r.offsetWidth || 1 : 1;
+      const b = el ? el.getBoundingClientRect() : null;
+      setRect(b ? new DOMRect(b.left / z, b.top / z, b.width / z, b.height / z) : null);
+      setBox((o) => { const w = r?.offsetWidth || window.innerWidth, h = r?.offsetHeight || window.innerHeight; return o.w === w && o.h === h ? o : { w, h }; });
+      setVp(window.innerHeight);
     };
     // The tour never needs a scroll: a target that is off screen is brought into view once, then the page holds still.
-    const target = sel ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.getBoundingClientRect().width > 0) : null;
+    const target = targetFor(step.id);
     if (target) { const r = target.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) target.scrollIntoView({ block: "center" }); }
     measure();
-    // A soft tick as the ring moves onto the next thing (felt even when the page was swiped, not tapped).
-    if (target) window.setTimeout(() => haptic("selection"), 320);
+    // A soft tick as the ring lands on the next thing (felt even when the page was swiped, not tapped).
+    if (target) window.setTimeout(() => haptic("selection"), 380);
     const t = window.setInterval(measure, 400);
     window.addEventListener("resize", measure);
     return () => { window.clearInterval(t); window.removeEventListener("resize", measure); };
   }, [step.id]);
-  useEffect(() => {
-    return lockPageScroll();
-  }, []);
-  const pad = 8;
-  const high = rect && rect.top < window.innerHeight / 2; // the lit thing is in the top half: card goes below
-  return <div onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Todo Super App" data-testid="app-walkthrough"
-    onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
-    onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x == null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -60) { haptic(last ? "success" : "medium"); next(); } else if (dx > 60) { haptic("light"); back(); } }}>
-    {rect
-      ? <div aria-hidden className="pointer-events-none fixed rounded-2xl transition-all duration-300" style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(17,16,24,.62), 0 0 0 3px #fff" }} />
-      : <div aria-hidden className="fixed inset-0 bg-[#111018]/60" />}
-    {/* The card never covers what it's about: below a thing in the top half, above one in the bottom half. */}
-    <div key={step.id} className={`fixed inset-x-0 mx-auto max-h-[calc(100dvh-2rem)] w-[min(92vw,26rem)] overflow-y-auto rounded-[24px] bg-white p-5 text-[#111018] shadow-[0_24px_60px_rgba(0,0,0,.35)] ${!rect ? "bottom-[max(16px,env(safe-area-inset-bottom))]" : ""}`}
-      style={rect ? (high ? { top: Math.min(rect.bottom + pad + 14, window.innerHeight - 340) } : { bottom: Math.max(16, window.innerHeight - rect.top + pad + 14) }) : undefined} data-testid="walkthrough-card">
-      <div className="flex items-center justify-between">
-        {/* One count for setup and the tour together: setup's pages come first, already done. */}
-        <div className="flex items-center gap-1.5" aria-label={`Getting started, ${before + i + 1} of ${before + count}`} data-testid="walkthrough-progress">{Array.from({ length: before + count }, (_, k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === before + i ? "w-5 bg-[#111018]" : k < before + i ? "w-1.5 bg-[#5b4fe0]" : "w-1.5 bg-black/15"}`} />)}</div>
-        {!last && <button type="button" data-haptic="light" onClick={onClose} className="h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
-      </div>
-      <div className="mt-3"><TourArt id={step.id} tint={step.tint} /></div>
-      <h1 className="mt-3 text-[22px] font-bold leading-tight tracking-[-.01em]">{step.title}</h1>
-      <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6b6879] [&_b]:font-semibold [&_b]:text-[#111018]">{step.body}</p>
-      {step.action && <button type="button" onClick={() => void step.action!.run()} className="mt-3 inline-flex h-10 items-center rounded-full bg-[#f1f0f7] px-4 text-[14px] font-semibold text-[#3f35c9] active:opacity-80" data-testid={`walkthrough-action-${step.id}`}>{step.action.label}</button>}
-      {note && step.id === "notify" && <p role="status" className="mt-2 text-[13px] text-[#3d3a4b]">{note}</p>}
-      <div className="mt-4 flex gap-2">
-        {i > 0 && <button type="button" data-haptic="light" onClick={back} className="h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
-        <button type="button" data-haptic={last ? "success" : "medium"} onClick={next} className="h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white active:opacity-85" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
+  // The card's height follows its content, so it grows and shrinks smoothly between steps.
+  useLayoutEffect(() => {
+    const el = inner.current; if (!el) return;
+    const set = () => setCardH(el.offsetHeight);
+    set();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(set) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [step.id]);
+  useEffect(() => lockPageScroll(), []);
+
+  const vh = box.h;
+  const pad = 8, gap = 14, edge = 16;
+  const h = Math.min(cardH || 320, vh - edge * 2);
+  // The card never covers what it's about: below a thing in the top half, above one in the bottom half.
+  const high = !!rect && rect.top < vh / 2;
+  const top = !rect ? vh - h - edge - 8
+    : high ? Math.min(rect.bottom + pad + gap, vh - h - edge)
+    : Math.max(edge, rect.top - pad - gap - h);
+  // With nothing to point at, the hole closes to a point behind the card (the whole screen dims evenly).
+  const hole = rect
+    ? { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, borderRadius: Math.min(18, (rect.height + pad * 2) / 2) }
+    : { left: box.w / 2, top: top + h / 2, width: 0, height: 0, borderRadius: 0 };
+
+  return <div ref={root} className={`wt-root wt-${phase}${dir < 0 ? " wt-back" : ""}`} onClickCapture={(e) => tapFeel(e.target)} style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Todo Super App" data-testid="app-walkthrough"
+    onTouchStart={(e) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY, passed: false } : null; }}
+    onTouchMove={(e) => {
+      const s = touch.current, t = e.touches[0]; if (!s || !t) return;
+      const raw = t.clientX - s.x;
+      // The card follows the finger, with more give the further it goes (and none past the first or last page).
+      const room = (raw > 0 && i === 0) || (raw < 0 && last) ? 0.15 : 0.45;
+      setDx(Math.sign(raw) * Math.min(90, Math.abs(raw) * room));
+      const passed = Math.abs(raw) > 60;
+      if (passed !== s.passed) { s.passed = passed; if (passed) haptic("selection"); }
+    }}
+    onTouchEnd={(e) => { const s = touch.current; touch.current = null; setDx(0); if (!s) return; const raw = (e.changedTouches[0]?.clientX ?? s.x) - s.x;
+      if (raw < -60) { haptic(last ? "success" : "medium"); go(1); } else if (raw > 60 && i > 0) { haptic("light"); go(-1); } }}>
+    <style>{TOUR_CSS}</style>
+    <div aria-hidden className="wt-hole" style={hole}><div className="wt-ring" style={{ opacity: rect ? 1 : 0 }} /></div>
+    <div className={`wt-card${dx ? " wt-drag" : ""}`} style={{ top, height: cardH ? h : undefined, transform: phase === "in" ? `translateX(${dx}px) rotate(${(dx / 90) * 1.2}deg)` : undefined }} data-testid="walkthrough-card">
+      <div ref={inner} className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5">
+        <div className="flex items-center justify-between">
+          {/* One count for setup and the tour together: setup's pages come first, already done. */}
+          <div className="flex items-center gap-1.5" aria-label={`Getting started, ${before + i + 1} of ${before + count}`} data-testid="walkthrough-progress">{Array.from({ length: before + count }, (_, k) => <span key={k} className={`wt-dot ${k === before + i ? "w-5 bg-[#111018]" : k < before + i ? "w-1.5 bg-[#5b4fe0]" : "w-1.5 bg-black/15"}`} />)}</div>
+          {!last && <button type="button" data-haptic="none" onClick={() => leave("light")} className="wt-press h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
+        </div>
+        <div key={step.id} className="wt-body">
+          <div className="mt-3"><TourArt id={step.id} tint={step.tint} /></div>
+          <h1 className="mt-3.5 text-[22px] font-bold leading-tight tracking-[-.015em]">{step.title}</h1>
+          <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6b6879] [&_b]:font-semibold [&_b]:text-[#111018]">{step.body}</p>
+          {step.action && <div><button type="button" data-haptic="light" onClick={() => void step.action!.run()} className="wt-press mt-3 inline-flex h-10 items-center rounded-full bg-[#f1f0f7] px-4 text-[14px] font-semibold text-[#3f35c9]" data-testid={`walkthrough-action-${step.id}`}>{step.action.label}</button></div>}
+          {note && step.id === "notify" && <p role="status" className="mt-2 text-[13px] text-[#3d3a4b]">{note}</p>}
+        </div>
+        <div className="mt-4 flex gap-2">
+          {i > 0 && <button type="button" data-haptic="light" onClick={() => go(-1)} className="wt-press h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
+          <button type="button" data-haptic={last ? "none" : "medium"} onClick={() => go(1)} className="wt-press h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
+        </div>
       </div>
     </div>
   </div>;
