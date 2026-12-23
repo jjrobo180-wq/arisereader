@@ -1,0 +1,36 @@
+name: Todo Super App screens for the App Store
+# Plain 6.9" captures of today's app (script/storeRawShots.mjs), for the designed App Store pictures.
+# The pictures are on the store-raw-shots branch and in the run's "store-raw-shots" artifact.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+      - name: Take the screens
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
+          timeout 1800 node script/storeRawShots.mjs
+      - name: Keep them on the store-raw-shots branch
+        working-directory: shots
+        run: |
+          git init -q -b store-raw-shots
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Store screens for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-raw-shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-raw-shots
+          path: shots/
+          retention-days: 14
