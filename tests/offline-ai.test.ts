@@ -182,6 +182,7 @@ test("the plugin is in every hub, Ari uses it with no internet or when chosen, a
     const p = PLUGINS.find((x) => x.id === `${hub}-offline-ai`);
     assert.ok(p, hub);
     assert.equal((p!.target as any).href, "#/pro?app=offline-ai");
+    assert.equal(p!.category, "Premium", "the owner: under the Premium category");
   }
   assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "offline-ai"\) return <Suspense[^\n]*<OfflineAiApp \/>/);
   assert.match(read("client/src/pages/ProApps.tsx"), /const OfflineAiApp = lazy\(\(\) => import\("@\/components\/offline-ai\/OfflineAiApp"\)\)/);
