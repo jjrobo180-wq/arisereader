@@ -253,6 +253,7 @@ const SHOTS = [
   ["essentials", (p) => open(p, "/pro?app=essentials")],
   ["mail", (p) => open(p, "/pro?app=mail")],
   ["video-wide", (p) => open(p, "/lifehub?go=video-editor"), { width: 733, height: 627, scale: 1.5 }],
+  ["video-tall", (p) => open(p, "/lifehub?go=video-editor")],
   ["video-search", async (p) => { await open(p, "/lifehub?go=search"); await p.frameLocator("#f").getByRole("textbox").first().fill("Video Editor"); await wait(p, 1200); await p.frameLocator("#f").getByText("Arise Video Editor").first().click({ timeout: 8000 }); await wait(p, 3000); }, { width: 733, height: 627, scale: 1.5 }],
   ["video", async (p) => {
     await open(p, "/lifehub?go=store&plugin=life-video-editor");
