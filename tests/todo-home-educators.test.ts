@@ -22,12 +22,12 @@ test("the home page is the white super-app page (Dec 22, 2026), and still has ev
   assert.match(home, /Arise Reader is free for every student/);
   // Taken off the homepage earlier (Dec 8, 2026), and they stay off.
   for (const gone of ['id="duo"', 'id="duo-live"', 'id="studio"', 'id="screenshots"', 'id="jobs"', 'id="features"', 'id="life"', 'id="demo"', 'id="how"', "Your whole teaching day", "Make your hub", "Arise Movies", "Pay with Arise Credits", "Made safe", "A thousand things to track", "Every kind of day", "Your day starts", "A smoother day"]) assert.ok(!home.includes(gone), gone);
-  assert.match(home, /Example prices: what similar apps typically cost a month\. Tap the apps you pay for today\./, "the savings figures say they are examples");
+  assert.match(home, /Real US prices when billed month to month, as of December 2026\./, "the savings figures say where they come from");
   // The iPhone Duo page and the /for/ pages keep the previous look, kept in script/industry-home.html.
   const style = (h: string) => h.slice(h.indexOf("<style>"), h.indexOf("</style>"));
   assert.equal(style(read("script/industry-home.html")), style(duo), "the Duo page keeps the previous look");
   const at = (id: string) => home.indexOf(`id="${id}"`);
-  const order = ["reading-gift", "hero", "story", "savings", "get-done", "plugins", "app-showcase", "creators", "founder", "pricing", "faq", "whats-new"];
+  const order = ["reading-gift", "hero", "story", "app-showcase", "jobnames", "savings", "get-done", "plugins", "creators", "founder", "pricing", "faq", "whats-new"];
   for (const id of order) assert.ok(at(id) > 0, id);
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} before ${order[i]}`);
   // App links and the Home Screen app still go into the app.
@@ -68,7 +68,7 @@ test("the home page's Marketplace section: a wall of file types the store really
   assert.ok(sec.includes('<a class="btn" href="/app#/signin?create">Start selling</a>'));
   assert.ok(!/coming soon/i.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
   assert.ok(!/★|@[a-z]/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<img[^>]*>/g, "")), "no stars, ratings or handles in the words");
-  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 600+ plugins section");
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="plugins"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after Plugins");
 });
 
 // Dec 23, 2026, the owner: the numbers (600+, 26, 84%, $10) are deleted and the 600+ plugins. Your style. row is back in their place.
@@ -76,8 +76,9 @@ test("the home page's Marketplace section: a wall of file types the store really
 test("600+ plugins. Your style.: one row of real iPhone renders, with a way into the Plugin Store, where the numbers were", () => {
   const html = read("client/public/educator.html");
   assert.ok(!html.includes('id="stats"') && !html.includes('class="stats"'), "the numbers are gone");
-  const sec = html.slice(html.indexOf('id="app-showcase"'), html.indexOf('id="creators"'));
-  assert.ok(html.indexOf('id="plugins"') < html.indexOf('id="app-showcase"') && html.indexOf('id="app-showcase"') < html.indexOf('id="creators"'));
+  const sec = html.slice(html.indexOf('id="app-showcase"'), html.indexOf('id="jobnames"'));
+  // Dec 23, 2026, the owner: "put this under the laptop/watch/phone section".
+  assert.ok(html.indexOf('id="story"') < html.indexOf('id="app-showcase"') && html.indexOf('id="app-showcase"') < html.indexOf('id="jobnames"'), "right under the device tour");
   assert.match(sec, /<p class="kick" data-r>Build your own space<\/p>/);
   assert.match(sec, /600\+ plugins\. Your style\./);
   assert.match(sec, /href="\/plugin-store\/">Browse the Plugin Store →<\/a>/);
@@ -90,7 +91,7 @@ test("600+ plugins. Your style.: one row of real iPhone renders, with a way into
 // Dec 8, 2026: Arise Docs comes right after Meal tracking, so the first two differ (food, then work).
 test("the plugin chapters go Meal tracking, then Arise Docs", () => {
   const html = read("client/public/educator.html");
-  const sec = html.slice(html.indexOf('id="plugins"'), html.indexOf('id="app-showcase"'));
+  const sec = html.slice(html.indexOf('id="plugins"'), html.indexOf('id="creators"'));
   const order = [...sec.matchAll(/<img src="\/home-v2\/r\/i-ph-[a-z]+\.webp"[^>]*alt="([^"]+) on iPhone"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["Meal tracking", "Arise Docs", "Workouts", "Arise Bank", "Sheets", "Slides", "Mail", "Messenger"]);
 });
@@ -111,13 +112,18 @@ test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with t
 });
 
 // Dec 11, 2026, the owner: "Add more than 8 apps, include many more that we offer and how much they save."
-test("the savings calculator has 26 apps Arise has plugins for, folded on phones", () => {
+test("the savings calculator has 26 real apps at their real monthly prices, folded on phones", () => {
   const html = read("client/public/educator.html");
   const sec = html.slice(html.indexOf('id="savings"'), html.indexOf("</section>", html.indexOf('id="savings"')));
-  const chips = [...sec.matchAll(/<button type="button" id="app\d+"( class="x")? data-p="(\d+)" aria-pressed="(?:true|false)"><svg[^]*?<\/svg>([^<]+) <b>\$(\d+)<\/b><\/button>/g)];
+  const chips = [...sec.matchAll(/<button type="button" id="app\d+"( class="x")? data-p="([\d.]+)" aria-pressed="(true|false)"><svg[^]*?<\/svg>([^<]+) <b>\$([\d.]+)<\/b><\/button>/g)];
   assert.equal(chips.length, 26);
-  for (const c of chips) assert.equal(c[2], c[4], `${c[3]}: the price shown is the price counted`);
-  for (const name of ["Meal tracker", "Workout app", "Budget app", "Office suite", "Team chat", "AI assistant", "Design app", "E-signature", "Meditation app", "Sleep tracker"]) assert.ok(chips.some((c) => c[3] === name), name);
+  for (const c of chips) assert.equal(c[2], c[5], `${c[4]}: the price shown is the price counted`);
+  // Dec 23, 2026, the owner: "use real app/program names and real prices" (US, billed monthly, checked Dec 2026).
+  const want: Record<string, string> = { "MyFitnessPal Premium": "19.99", Strava: "11.99", Headspace: "12.99", "Calm Premium": "14.99", "Microsoft 365 Personal": "9.99", "ChatGPT Plus": "20", "Canva Pro": "18", "Slack Pro": "8.75", "Dropbox Plus": "11.99", YNAB: "14.99", "Superhuman Mail": "30", "DocuSign Personal": "15" };
+  for (const [name, p] of Object.entries(want)) assert.ok(chips.some((c) => c[4] === name && c[2] === p), name);
+  const on = chips.filter((c) => c[3] === "true").reduce((s, c) => s + +c[2], 0);
+  assert.match(sec, new RegExp(`<span id="cost">\\$${Math.round(on)}</span>`));
+  assert.match(sec, new RegExp(`<span id="keep">\\$${Math.round((on - 10) * 12).toLocaleString("en-US")}</span>`));
   assert.match(sec, /Stop paying for 26 apps\./);
   assert.equal(chips.filter((c) => c[1]).length, 16, "phones show 10, then Show 16 more apps");
   assert.match(sec, /id="more">Show 16 more apps</);
@@ -131,7 +137,7 @@ test("Stop paying is dark, with switches in three groups and a sticky totals bar
   assert.match(html, /<section class="band save4" id="savings">/);
   assert.deepEqual([...sec.matchAll(/<div class="cat"><h3>([^<]+)<\/h3>/g)].map((m) => m[1]), ["Health &amp; food", "Work", "Money &amp; home"]);
   assert.match(html, /\.save4 \.tot\{position:sticky;bottom:16px/);
-  assert.match(sec, /<span id="cost">\$92<\/span>[^]*<span id="keep">\$984<\/span>[^]*<a class="btn" href="\/app#\/signin\?create">Start free →<\/a>/);
+  assert.match(sec, /<span id="cost">\$\d+<\/span>[^]*<span id="keep">\$[\d,]+<\/span>[^]*<a class="btn" href="\/app#\/signin\?create">Start free →<\/a>/);
   assert.ok(!html.includes("mThem") && !html.includes("mUs"), "the old meter is gone");
 });
 
