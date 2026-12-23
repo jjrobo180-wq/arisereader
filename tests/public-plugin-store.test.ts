@@ -141,6 +141,15 @@ test("the Plugin Store is in the homepage's white look", () => {
 test("arisetodo.com on a phone (Dec 22, 2026): light like a computer, a one-line banner, phones not stretched", () => {
   const html = readFileSync("client/public/educator.html", "utf8");
   assert.ok(html.includes(":root{color-scheme:light;") && !html.includes("color-scheme:light dark"));
-  assert.ok(html.includes(".ann .w{flex-wrap:nowrap;") && html.includes('Get <span class="lgw">Todo Super App </span>free →'));
+  assert.ok(html.includes(".ann .w{flex-wrap:nowrap;") && !html.includes('Get <span class="lgw">Todo Super App </span>free →'));
   assert.ok(html.includes(".cta .ph{display:flex;justify-content:center;align-items:flex-start;") && html.includes(".cta .ph img{width:44%;height:auto;"));
+});
+
+test("arisetodo.com phone look, prototype 7 (Dec 22, 2026): no Get free in the banner, square menu, shorter line", () => {
+  const html = readFileSync("client/public/educator.html", "utf8");
+  const banner = html.slice(html.indexOf('<aside class="ann"'), html.indexOf("</aside>"));
+  assert.ok(!banner.includes("/app#/signin?create"));
+  assert.ok(html.includes("Meals to banking to Docs: 600+ plugins in one free app, made for every kind of job."));
+  assert.ok(html.includes(".mtog{width:42px;height:42px;margin-right:0;border:1.5px solid var(--ink);border-radius:10px}"));
+  assert.ok(html.includes("@media(max-width:600px){.nr .btn{display:none}"));
 });
