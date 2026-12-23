@@ -1,5 +1,6 @@
 // Plain captures of Todo Super App for the App Store screenshots (.github/workflows/store-raw-shots.yml): the built
-// site's sample profile (lib/sampleMode.ts) at the 6.9" iPhone's own size (440x956 points at 3x = 1320x2868), one
+// site's sample profile (lib/sampleMode.ts) at the 6.9" iPhone's screen between its status bar and home indicator
+// (440x868 points at 3x: 956 less 54 at the top and 34 at the bottom), one
 // picture per screen, for the designed listing pictures to be made from. Output: shots/NN-name.png and shots/log.txt.
 import { createServer } from "node:http";
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
@@ -186,7 +187,7 @@ const SHOTS = [
 let n = 0;
 for (const [name, go] of SHOTS) {
   n++;
-  const ctx = await newCtx({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+  const ctx = await newCtx({ viewport: { width: 440, height: 868 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.setDefaultTimeout(30000);
   let note = "ok";
