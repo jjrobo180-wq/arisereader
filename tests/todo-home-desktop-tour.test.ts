@@ -28,7 +28,7 @@ test("the tour starts at the laptop's week with one caption that sums up the fir
 });
 
 test("each scroll plays one whole step of the tour, however fast, and a reload does not race through it", () => {
-  assert.match(html, /const STEPS = \[\.26, \.5, \.585, \.65, \.725, \.795, \.865, 1\]/);
+  assert.match(html, /const STEPS = \[\.26, \.52, \.585, \.65, \.725, \.795, \.865, 1\]/);
   assert.match(html, /addEventListener\('wheel', [\s\S]*?\{ passive: false \}\)/);
   assert.match(html, /if \(tw \|\| !fresh\) \{ e\.preventDefault\(\); return; \}/, "wheel turns during a step wait for it to finish");
   assert.match(html, /if \(nx < 0 \|\| nx >= STEPS\.length\) \{ step = -1; return; \}/, "past the last step the page scrolls on");
@@ -37,6 +37,14 @@ test("each scroll plays one whole step of the tour, however fast, and a reload d
 });
 
 test("tour steps play slowly, and the first step's laptop flips its screens by itself", () => {
-  assert.match(html, /d: 1600 \+ Math\.min\(1, Math\.abs\(to - curP\) \* 3\) \* 1200 \}/);
+  assert.match(html, /d: 2100 \+ Math\.min\(1, Math\.abs\(to - curP\) \* 3\) \* 1500 \}/);
   assert.match(html, /macT = setInterval\(\(\) => macShow\(\(macI \+ 1\) % 3\), 2200\)/);
+});
+
+test("wide-screen tour: devices rise out of depth and blur, the focused one lifts with a glow, captions blur in", () => {
+  assert.match(html, /rotateX\(\$\{\(u \* 28\)/);
+  assert.match(html, /blur\(\$\{\(u \* 16\)/);
+  assert.match(html, /\.combo \.dv\.dim\{opacity:\.16!important;scale:\.92;filter:blur\(7px\) saturate\(\.5\)\}/);
+  assert.match(html, /<div class="halo" id="halo"/);
+  assert.match(html, /\.combo \.cap>\*\{opacity:0;transform:translateY\(26px\);filter:blur\(10px\)/);
 });

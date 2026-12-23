@@ -175,9 +175,16 @@ section,header.hero,footer{overflow-x:clip}
 .story{position:relative;height:680vh;background:var(--bg)}
 .story .stick{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
 .world{position:absolute;left:0;top:0;width:1600px;height:800px;transform-origin:0 0}
-.dv{position:absolute;transition:opacity .7s var(--ease)}
+.dv{position:absolute;scale:1;transition:opacity 1.1s var(--ease),scale 1.4s var(--ease),filter 1.1s var(--ease)}
 .dv img{width:100%}
 .dv.dim{opacity:.07!important}.dv.act{z-index:4}
+/* wide screens: the device in focus lifts toward you; the rest fall back out of focus */
+.combo .dv.dim{opacity:.16!important;scale:.92;filter:blur(7px) saturate(.5)}.combo .dv.act{scale:1.04}
+.halo{position:absolute;z-index:0;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 13%,transparent),transparent 92%);transition:opacity 1.2s var(--ease),left 1.4s var(--ease),top 1.4s var(--ease),width 1.4s var(--ease),height 1.4s var(--ease)}
+.halo.on{opacity:1}
+.combo .dPhA .stk,.combo .dPhB .stk{animation:floaty 6s ease-in-out infinite}.combo .dPhB .stk{animation-delay:-3s}
+@keyframes floaty{50%{transform:translateY(-12px)}}
+@media (prefers-reduced-motion:reduce){.combo .dPhA .stk,.combo .dPhB .stk{animation:none}}
 .stk{position:relative}
 .stk img{position:absolute;inset:0;opacity:0;transition:opacity .9s var(--ease)}
 .stk img:first-child{position:relative}
@@ -202,6 +209,11 @@ section,header.hero,footer{overflow-x:clip}
 .capz .box{position:relative;width:min(760px,100%);height:150px}
 .cap{position:absolute;inset:0;display:grid;gap:6px;align-content:end;justify-items:center;text-align:center;opacity:0;transform:translateY(18px);transition:opacity .55s var(--ease),transform .8s var(--ease)}
 .cap.on{opacity:1;transform:none;pointer-events:auto}
+/* wide screens: captions rise out of a blur, line by line */
+.combo .cap{transform:none;transition:opacity .5s var(--ease)}
+.combo .cap>*{opacity:0;transform:translateY(26px);filter:blur(10px);transition:opacity .45s var(--ease),transform .45s var(--ease),filter .45s var(--ease)}
+.combo .cap.on>*{opacity:1;transform:none;filter:none;transition-duration:1s,1.3s,1s}
+.combo .cap.on>:nth-child(2){transition-delay:.12s}.combo .cap.on>:nth-child(3){transition-delay:.26s}.combo .cap.on>:nth-child(4){transition-delay:.4s}
 .cap>small{font-size:14px;font-weight:600;color:var(--acc)}
 .cap>b{font:700 clamp(24px,3vw,40px)/1.08 "Inter Tight",Inter,sans-serif;letter-spacing:-.035em}
 .cap>span{color:var(--soft);font-size:16px;max-width:620px}
@@ -237,6 +249,7 @@ section,header.hero,footer{overflow-x:clip}
       <div class="dv dDuo" id="dDuo"><div class="stk sw"><img src="/home-v2/r/duo-1.webp" width="1500" height="1056" alt="Todo Super App on an iPhone Duo: lists on the left, chores on the right" class="on"  decoding="async"><img src="/home-v2/r/duo-2.webp" width="1500" height="1056" alt="Kanban board and family calendar side by side on an iPhone Duo" class=""  decoding="async"></div><span class="tg">iPhone Duo</span></div>
       <div class="dv dPhA" id="dPhA"><div class="stk ph"><img src="/home-v2/r/a-ph-food-l.webp" width="600" height="1086" alt="Food Diary on iPhone" class="on"  decoding="async"><img src="/home-v2/r/a-ph-kanban-l.webp" width="600" height="1086" alt="Kanban board on iPhone" class=""  decoding="async"><img src="/home-v2/r/a-ph-workouts-l.webp" width="600" height="1086" alt="Workouts on iPhone" class=""  decoding="async"></div><span class="tg">iPhone</span></div>
       <div class="dv dPhB" id="dPhB"><div class="stk ph"><img src="/home-v2/r/a-ph-calendar-r.webp" width="600" height="1085" alt="Family calendar on iPhone" class="on"  decoding="async"><img src="/home-v2/r/a-ph-chores-r.webp" width="600" height="1085" alt="Chores on iPhone" class=""  decoding="async"><img src="/home-v2/r/a-ph-docs-r.webp" width="600" height="1085" alt="Arise Docs on iPhone" class=""  decoding="async"></div></div>
+      <div class="halo" id="halo" aria-hidden="true"></div>
       <div class="note a" id="noteA" aria-hidden="true"><span class="tc" id="toastA"></span></div>
       <div class="note b" id="noteB" aria-hidden="true"><span class="tc" id="toastB"></span></div>
     </div>
@@ -748,6 +761,8 @@ const P0 = .26;
 const paint = q => { const p = P0 + q * (1 - P0);
   const [cx, cy, z] = cam(p);
   world.style.transform = `translate(${(X0 + W / 2).toFixed(1)}px, ${(top + room / 2).toFixed(1)}px) scale(${z.toFixed(4)}) translate(${-cx.toFixed(1)}px, ${-cy.toFixed(1)}px)`;
+  // wide screens: nothing in the tour shows over the words on the left
+  world.style.clipPath = combo ? `polygon(${(cx - (W / 2 + 24) / z).toFixed(1)}px -4000px, 9000px -4000px, 9000px 9000px, ${(cx - (W / 2 + 24) / z).toFixed(1)}px 9000px)` : '';
   // the Mac rises out of a tilt
   // on wide screens the laptop and both iPhones are already there on the first screen
   const m = combo ? 1 : seg(p, 0, .1);
@@ -762,12 +777,17 @@ const paint = q => { const p = P0 + q * (1 - P0);
   const nIn = seg(p, .11, .15), nOut = seg(p, .33, .37), n = nIn * (1 - nOut);
   ['noteA', 'noteB'].forEach(id => { const el = $(id); el.style.opacity = n.toFixed(3); el.style.transform = `translateY(${((1 - nIn) * 40 - nOut * 30).toFixed(1)}px) scale(${(.8 + .2 * nIn).toFixed(3)})`; });
   // the other devices arrive one after another, each from its own side
-  const ent = (el, i, x, y, r, sc) => { const t = seg(p, .37 + i * .022, .46 + i * .022); el.style.transform = `translate(${((1 - t) * x).toFixed(1)}px, ${((1 - t) * y).toFixed(1)}px) rotate(${((1 - t) * r).toFixed(2)}deg) scale(${(sc + (1 - sc) * t).toFixed(4)})`; el.style.opacity = t.toFixed(3); return t; };
+  const ent = (el, i, x, y, r, sc) => { const t = combo ? seg(p, .35 + i * .025, .43 + i * .025) : seg(p, .37 + i * .022, .46 + i * .022), u = 1 - t;
+    const deep = combo ? ` perspective(1600px) rotateX(${(u * 28).toFixed(2)}deg) rotateY(${(u * (x < 0 ? -18 : 18)).toFixed(2)}deg)` : '';
+    el.style.transform = `translate(${(u * x).toFixed(1)}px, ${(u * y).toFixed(1)}px)${deep} rotate(${(u * r).toFixed(2)}deg) scale(${((combo ? sc * .75 : sc) + (1 - (combo ? sc * .75 : sc)) * t).toFixed(4)})`;
+    el.style.opacity = t.toFixed(3); el.style.filter = combo && t < 1 ? `blur(${(u * 16).toFixed(1)}px)` : ''; return t; };
   // on wide screens nothing comes in from the left, where the words are
   ent(ipad, 0, combo ? 0 : -560, combo ? 360 : 80, -8, .8); ent(vis, 1, combo ? 0 : -240, -380, -5, .7); ent(tv, 2, 280, -400, 6, .75); ent(wch, 3, 480, 40, 14, .6); ent(duo, 4, 120, 420, 4, .8);
   // spotlight: soften everything but the device the camera is on
   const sp = spots.find(([a, b]) => p >= a && p < b), f = sp ? sp[2] : null;
-  if (f !== focus) { if (focus) { focus.classList.remove('act'); swap(focus, false); } focus = f; all.forEach(el => el.classList.toggle('dim', !!f && el !== f)); if (f) { f.classList.add('act'); swap(f, true); } }
+  if (f !== focus) { if (focus) { focus.classList.remove('act'); swap(focus, false); } focus = f; all.forEach(el => el.classList.toggle('dim', !!f && el !== f)); if (f) { f.classList.add('act'); swap(f, true); }
+    const h = $('halo'); h.classList.toggle('on', !!f && combo); if (f) { const pad = Math.max(f.offsetWidth, f.offsetHeight) * .22; h.style.left = (f.offsetLeft - pad) + 'px'; h.style.top = (f.offsetTop - pad) + 'px'; h.style.width = (f.offsetWidth + 2 * pad) + 'px'; h.style.height = (f.offsetHeight + 2 * pad) + 'px'; } }
+  if (combo) { const wl = stick.querySelector('.wall'); if (wl) wl.style.translate = `0 ${(-(p - P0) / (1 - P0) * 140).toFixed(1)}px`; }
   world.classList.toggle('labels', (p > .47 && p < .54) || p > .93);
   caps.forEach(c => c.classList.toggle('on', p >= +c.dataset.a && p < +c.dataset.b));
   $('trk').style.width = (q * 100).toFixed(2) + '%';
@@ -781,10 +801,10 @@ const range = () => Math.max(0, story.offsetHeight - stick.offsetHeight);
 const startY = () => story.getBoundingClientRect().top + scrollY - pinTop();
 const measure = () => { const R = range(); target = R > 0 ? cl((scrollY - startY()) / R) : 0; };
 // wide screens: each scroll plays one whole step, however fast the wheel turns, and the page waits until the tour is done
-const STEPS = [.26, .5, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
+const STEPS = [.26, .52, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
 let step = -1, tw = null, quiet = 0, lastAbs = 0, doneAt = 0;
 const nearest = q => STEPS.reduce((b, v, i) => Math.abs(v - q) < Math.abs(STEPS[b] - q) ? i : b, 0);
-const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 1600 + Math.min(1, Math.abs(to - curP) * 3) * 1200 };
+const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 2100 + Math.min(1, Math.abs(to - curP) * 3) * 1500 };
   scrollTo({ top: Math.round(startY() + to * range()), behavior: 'instant' }); };
 const pinned = () => { const y = scrollY, S = startY(); return y >= S - 2 && y <= S + range() + 2; };
 const stepBy = (dir, e, fresh) => { if (!combo || auto || !pinned()) return; if (step < 0) step = nearest(curP);
