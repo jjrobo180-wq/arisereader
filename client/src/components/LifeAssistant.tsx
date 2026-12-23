@@ -685,8 +685,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       <WifiOff className="h-4 w-4 shrink-0" />
       <span className="flex-1 font-semibold">{!offlineMode ? "You're back online, so Ari switched back to the full AI."
         : noService && !offlineOn ? `No service, so Ari switched to offline mode. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"} until you're back online.`
-        : `Offline mode is on. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"}: private and free.`}</span>
-      {offlineOn && <button type="button" onClick={toggleOffline} className="ari-btn is-small" data-testid="ai-go-online">{noService ? "Turn off" : "Go online"}</button>}
+        : "Unplugged mode: private, free, and it never asks a data center for a drink of water."}</span>
+      {offlineOn && <button type="button" onClick={toggleOffline} className="ari-btn is-small is-warn shrink-0" data-testid="ai-go-online">{noService ? "Turn off" : "Go online"}</button>}
     </div>}
     <div className="ari-ask">
       <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />

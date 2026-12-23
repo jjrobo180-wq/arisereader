@@ -52,6 +52,9 @@ html body [data-dark-island] .ari input::placeholder, html body [data-dark-islan
 .ari-btn:hover:not(:disabled) { background: var(--a-sunk) !important; }
 .ari-btn.is-main { background: var(--a-ink) !important; color: var(--a-ink-text) !important; }
 .ari-btn.is-small { min-height: 32px; font-size: 13px; }
+/* the offline banner's button: an orange pill that belongs to the banner, not a grey box on it */
+.ari-btn.is-warn { min-height: 34px; padding: 0 16px !important; border-radius: 999px; font-weight: 650; background: #c2410c !important; color: #ffffff !important; box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.ari-btn.is-warn:hover:not(:disabled) { background: #9a3412 !important; }
 .ari-mi { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 0 4px 0 10px !important; border-radius: 6px; font-size: 14px; text-align: left; color: var(--a-text); }
 .ari-mi:hover, .ari-mi.is-on { background: var(--a-sunk); }
 .ari-mi.is-on { color: var(--a-strong); font-weight: 500; }
