@@ -122,32 +122,32 @@ const WORK = {
   ],
   notes: [{ id: "wn1", title: "Q1 goals", body: "Launch the new onboarding\nHire two designers\nCut support replies to 2 hours", createdAt: now, updatedAt: now }],
 };
-// Arise Bank (Plaid) as a family's accounts look on that Monday: what /api/bank answers (components/bank/BankApp.tsx).
+// Arise Bank (made-up banks and shops: App Store guideline 4.1) as a family's accounts look on that Monday: what /api/bank answers (components/bank/BankApp.tsx).
 const acct = (id, itemId, name, mask, type, subtype, current, available, limit = null) => ({ id, itemId, name, mask, type, subtype, current, available, limit, currency: "USD" });
 const tx = (id, accountId, amount, date, name, category, detailed) => ({ id, accountId, amount, date, name, merchant: name, category, detailed, pending: false, currency: "USD" });
 const BANK = {
   ready: true, sandbox: false, admin: false, waiting: false, syncing: false, feedHubs: ["life"],
   items: [
-    { id: "i1", institution: "Chase", added: d(-40), lastSync: now, accounts: [acct("a1", "i1", "Total Checking", "4821", "depository", "checking", 4286.42, 4186.42), acct("a2", "i1", "Savings", "1907", "depository", "savings", 12540.18, 12540.18)] },
-    { id: "i2", institution: "American Express", added: d(-40), lastSync: now, accounts: [acct("a3", "i2", "Blue Cash Everyday", "1004", "credit", "credit card", 612.37, 6387.63, 7000)] },
+    { id: "i1", institution: "Northfield Bank", added: d(-40), lastSync: now, accounts: [acct("a1", "i1", "Everyday Checking", "4821", "depository", "checking", 4286.42, 4186.42), acct("a2", "i1", "Savings", "1907", "depository", "savings", 12540.18, 12540.18)] },
+    { id: "i2", institution: "Summit Card", added: d(-40), lastSync: now, accounts: [acct("a3", "i2", "Rewards Card", "1004", "credit", "credit card", 612.37, 6387.63, 7000)] },
   ],
   tx: [
-    tx("x1", "a3", 86.42, d(0), "Whole Foods Market", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
-    tx("x2", "a1", 48.1, d(0), "Shell", "TRANSPORTATION", "TRANSPORTATION_GAS"),
-    tx("x3", "a3", 6.25, d(0), "Starbucks", "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE"),
+    tx("x1", "a3", 86.42, d(0), "Green Grocer", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
+    tx("x2", "a1", 48.1, d(0), "Fuel Stop", "TRANSPORTATION", "TRANSPORTATION_GAS"),
+    tx("x3", "a3", 6.25, d(0), "Corner Coffee", "FOOD_AND_DRINK", "FOOD_AND_DRINK_COFFEE"),
     tx("x4", "a1", -2450, d(-1), "Payroll: Northwind Co.", "INCOME", "INCOME_WAGES"),
-    tx("x5", "a3", 34.99, d(-1), "Target", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES"),
-    tx("x6", "a3", 15.49, d(-2), "Netflix", "ENTERTAINMENT", "ENTERTAINMENT_TV_AND_MOVIES"),
+    tx("x5", "a3", 34.99, d(-1), "Hometown Market", "GENERAL_MERCHANDISE", "GENERAL_MERCHANDISE_SUPERSTORES"),
+    tx("x6", "a3", 15.49, d(-2), "StreamBox", "ENTERTAINMENT", "ENTERTAINMENT_TV_AND_MOVIES"),
     tx("x7", "a1", 142.6, d(-3), "City Electric", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY"),
-    tx("x8", "a3", 58.3, d(-3), "Chipotle", "FOOD_AND_DRINK", "FOOD_AND_DRINK_FAST_FOOD"),
-    tx("x9", "a3", 11.99, d(-5), "Spotify", "ENTERTAINMENT", "ENTERTAINMENT_MUSIC_AND_AUDIO"),
+    tx("x8", "a3", 58.3, d(-3), "Burrito Bar", "FOOD_AND_DRINK", "FOOD_AND_DRINK_FAST_FOOD"),
+    tx("x9", "a3", 11.99, d(-5), "Tune Club", "ENTERTAINMENT", "ENTERTAINMENT_MUSIC_AND_AUDIO"),
     tx("x10", "a1", 1850, d(-10), "Maple Court Apartments", "RENT_AND_UTILITIES", "RENT_AND_UTILITIES_RENT"),
-    tx("x11", "a3", 39, d(-10), "Planet Fitness", "PERSONAL_CARE", "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS"),
+    tx("x11", "a3", 39, d(-10), "Peak Gym", "PERSONAL_CARE", "PERSONAL_CARE_GYMS_AND_FITNESS_CENTERS"),
   ],
   subscriptions: [
-    { key: "netflix", name: "Netflix", amount: 15.49, frequency: "monthly", last: d(-2), next: d(29), count: 12, dueDay: 9, category: "ENTERTAINMENT", accountId: "a3" },
-    { key: "spotify", name: "Spotify", amount: 11.99, frequency: "monthly", last: d(-5), next: d(26), count: 12, dueDay: 6, category: "ENTERTAINMENT", accountId: "a3" },
-    { key: "planet-fitness", name: "Planet Fitness", amount: 39, frequency: "monthly", last: d(-10), next: d(21), count: 8, dueDay: 1, category: "PERSONAL_CARE", accountId: "a3" },
+    { key: "netflix", name: "StreamBox", amount: 15.49, frequency: "monthly", last: d(-2), next: d(29), count: 12, dueDay: 9, category: "ENTERTAINMENT", accountId: "a3" },
+    { key: "spotify", name: "Tune Club", amount: 11.99, frequency: "monthly", last: d(-5), next: d(26), count: 12, dueDay: 6, category: "ENTERTAINMENT", accountId: "a3" },
+    { key: "planet-fitness", name: "Peak Gym", amount: 39, frequency: "monthly", last: d(-10), next: d(21), count: 8, dueDay: 1, category: "PERSONAL_CARE", accountId: "a3" },
   ],
 };
 // Plugin Maker with a plugin being made: a teacher's classroom plugin, with real detail (shared/pluginMaker.ts blocks).
@@ -155,7 +155,7 @@ const CLASS = {
   v: 1, id: "m-room214", name: "Room 214 Reading", tagline: "Our reading workshop: students, today's lesson and points", icon: "GraduationCap", category: "School",
   theme: { id: "violet", accent: "#6e5ae0", font: "sans", corners: "soft", surface: "white", banner: true }, layout: "stack",
   blocks: [
-    { id: "goal", type: "callout", title: "", icon: "Target", tone: "blue", text: "Today's goal: find the main idea in chapter 6 and back it up with two details." },
+    { id: "goal", type: "callout", title: "", icon: "Hometown Market", tone: "blue", text: "Today's goal: find the main idea in chapter 6 and back it up with two details." },
     { id: "stats", type: "stats", title: "Today", stats: [{ label: "Students", of: "students", what: "count" }, { label: "Checked in", of: "students", what: "done" }] },
     { id: "students", type: "list", title: "Students", fields: [{ key: "f0", label: "Name", type: "text" }, { key: "f1", label: "Reading level", type: "choice", options: ["Below", "On level", "Above"] }, { key: "f2", label: "Points", type: "number" }], rowAction: { label: "Checked in", kind: "done" }, wide: true },
     { id: "plan", type: "checklist", title: "Lesson plan", items: ["Read-aloud: chapter 6", "Mini lesson: main idea", "Partner reading", "Exit ticket"] },
@@ -190,9 +190,9 @@ const MAIL = { ready: true, domain: "arisetodo.com", address: "jordan@arisetodo.
     mail("e2", "Dana Wells", "dana@northwind.co", "Budget sign-off", "Can you approve the February budget by end of day? Everything else is ready to go.", 34),
     mail("e3", "Riverside Elementary", "office@riverside.k12.us", "Field trip on Friday", "Permission slips for the science museum trip are due Wednesday. Pack a lunch!", 70, { files: 1 }),
     mail("e4", "Harmony Music School", "hello@harmonymusic.org", "Maya's spring recital", "Save the date: the spring recital is March 6 at 6 PM in the main hall.", 140, { read: true }),
-    mail("e5", "Chase", "no-reply@chase.com", "Your statement is ready", "Your January statement for Total Checking is ready to view.", 260, { read: true, category: "updates" }),
+    mail("e5", "Northfield Bank", "statements@northfield.example", "Your statement is ready", "Your January statement for Everyday Checking is ready to view.", 260, { read: true, category: "updates" }),
     mail("e6", "Sam", "sam@family.me", "Tacos tonight", "I'll grab avocados and tortillas on the way home. Need anything else?", 300, { read: true }),
-    mail("e7", "Delta", "deltaairlines@delta.com", "Your trip to Denver", "Check in opens 24 hours before your flight on March 15.", 520, { read: true, category: "updates", files: 1 }),
+    mail("e7", "SkyWay Air", "deltaairlines@delta.com", "Your trip to Denver", "Check in opens 24 hours before your flight on March 15.", 520, { read: true, category: "updates", files: 1 }),
   ] };
 const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS, "/api/fit/data": FIT, "/api/mail": MAIL };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
