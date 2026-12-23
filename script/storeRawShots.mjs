@@ -149,20 +149,24 @@ const BANK = {
     { key: "planet-fitness", name: "Planet Fitness", amount: 39, frequency: "monthly", last: d(-10), next: d(21), count: 8, dueDay: 1, category: "PERSONAL_CARE", accountId: "a3" },
   ],
 };
-// Plugin Maker with a plugin being made: the Chore Chart, set up for this family (shared/pluginMaker.ts's template).
-const CHORES = {
-  v: 1, id: "m-chores2027", name: "Chore Chart", tagline: "Who does what, and when it's done", icon: "House", category: "Family",
-  theme: { id: "gold", accent: "#a16207", font: "sans", corners: "soft", surface: "white", banner: false }, layout: "stack",
+// Plugin Maker with a plugin being made: a teacher's classroom plugin, with real detail (shared/pluginMaker.ts blocks).
+const CLASS = {
+  v: 1, id: "m-room214", name: "Room 214 Reading", tagline: "Our reading workshop: students, today's lesson and points", icon: "GraduationCap", category: "School",
+  theme: { id: "violet", accent: "#6e5ae0", font: "sans", corners: "soft", surface: "white", banner: true }, layout: "stack",
   blocks: [
-    { id: "daily", type: "checklist", title: "Every day", items: ["Make beds", "Dishes", "Feed the dog", "Tidy up"] },
-    { id: "board", type: "board", title: "This week's chores", fields: [{ key: "f0", label: "Chore", type: "text" }, { key: "f1", label: "Who", type: "choice", options: ["Jordan", "Sam", "Maya", "Eli"] }], statuses: ["To do", "Doing", "Done"] },
-    { id: "points", type: "counter", title: "Points", unit: "points", step: 1, counters: ["Maya", "Eli"] },
+    { id: "goal", type: "callout", title: "", icon: "Target", tone: "blue", text: "Today's goal: find the main idea in chapter 6 and back it up with two details." },
+    { id: "stats", type: "stats", title: "Today", stats: [{ label: "Students", of: "students", what: "count" }, { label: "Checked in", of: "students", what: "done" }] },
+    { id: "students", type: "list", title: "Students", fields: [{ key: "f0", label: "Name", type: "text" }, { key: "f1", label: "Reading level", type: "choice", options: ["Below", "On level", "Above"] }, { key: "f2", label: "Points", type: "number" }], rowAction: { label: "Checked in", kind: "done" }, wide: true },
+    { id: "plan", type: "checklist", title: "Lesson plan", items: ["Read-aloud: chapter 6", "Mini lesson: main idea", "Partner reading", "Exit ticket"] },
+    { id: "timer", type: "timer", title: "Independent reading", minutes: [10, 15, 20] },
+    { id: "teams", type: "counter", title: "Team points", counters: ["Eagles", "Tigers", "Sharks"], unit: "points" },
+    { id: "quiz", type: "quiz", title: "Exit ticket", questions: [{ q: "The main idea of a paragraph is", choices: ["Its first word", "What it is mostly about", "Its longest sentence"], answer: 1 }, { q: "A detail should", choices: ["Support the main idea", "Start a new topic", "Be a question"], answer: 0 }] },
   ],
-  actions: [{ label: "New day", icon: "RotateCcw", kind: "reset", block: "daily" }, { label: "Add a chore", icon: "Plus", kind: "add", block: "board" }],
-  from: "chore-chart", createdAt: 1799700000000, updatedAt: 1799700000000,
+  actions: [{ label: "Add a student", icon: "Plus", kind: "add", block: "students" }, { label: "New day", icon: "RotateCcw", kind: "reset", block: "plan" }],
+  from: "class-quiz", createdAt: 1799700000000, updatedAt: 1799700000000,
 };
-const card = (id, chore, who, status) => ({ id, b: "board", v: { f0: chore, f1: who, status }, at: 1799700000000 });
-const MAKER = { plugins: [CHORES], listed: {}, records: { [CHORES.id]: [card("r1", "Vacuum the living room", "Maya", "To do"), card("r2", "Take out recycling", "Eli", "Doing"), card("r3", "Wash the car", "Sam", "To do"), card("r4", "Fold laundry", "Maya", "Done")] } };
+const kid = (id, name, level, pts) => ({ id, b: "students", v: { f0: name, f1: level, f2: pts }, at: 1799700000000 });
+const MAKER = { plugins: [CLASS], listed: {}, records: { [CLASS.id]: [kid("s1", "Ava Thompson", "Above", 42), kid("s2", "Marcus Lee", "On level", 35), kid("s3", "Sofia Ramirez", "On level", 38), kid("s4", "Jayden Brooks", "Below", 27), kid("s5", "Emma Nguyen", "Above", 45), kid("s6", "Noah Patel", "On level", 31)] } };
 // WorkHub Essentials' recent files (components/office/EssentialsLauncher.tsx reads /api/docs).
 const ago = (min) => new Date(Date.parse(now) - min * 60000).toISOString();
 const doc = (id, kind, name, min, size) => ({ id, kind, name, createdAt: ago(min + 4000), updatedAt: ago(min), size });
@@ -189,7 +193,7 @@ const seed = ({ ws, work, me, at, demo }) => {
     sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1");
     sessionStorage.setItem("arise-sample:display-name", me.displayName);
     sessionStorage.setItem("arise-sample:demo-api", JSON.stringify(demo));
-    sessionStorage.setItem("arise-sample:maker-current", "m-chores2027");
+    sessionStorage.setItem("arise-sample:maker-current", "m-room214");
   } catch { /* not this frame */ }
 };
 const newCtx = async (options) => {
