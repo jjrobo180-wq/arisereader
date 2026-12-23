@@ -180,7 +180,20 @@ const food = (id, meal, name, kcal, p, c, f, serving) => ({ id, date: DAY0, meal
 const FIT = { data: { v: 1, onboarded: true, profile: { goal: "lose", activity: 1.4, units: "lb", kcalGoal: 2200, waterGoalMl: 2500 }, workouts: [], routines: [], recentFoods: [], weights: [], water: { [DAY0]: 1250 },
   foods: [food("f1", "breakfast", "Greek yogurt with berries", 220, 18, 24, 6, "1 bowl"), food("f2", "breakfast", "Coffee with oat milk", 60, 1, 8, 3, "12 oz"),
     food("f3", "lunch", "Chicken burrito bowl", 640, 42, 68, 20, "1 bowl"), food("f4", "snack", "Apple with almond butter", 250, 6, 28, 14, "1 apple")] } };
-const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS, "/api/fit/data": FIT };
+// Arise Email's inbox (components/mail/mailApi.ts home: /api/mail).
+const mail = (id, name, email, subject, snippet, min, extra = {}) => ({ id, thread: id, folder: "inbox", from: { name, email }, to: ["jordan@arisetodo.com"], cc: [], subject, snippet, at: ago(min), read: false, starred: false, labels: [], files: 0, category: "primary", size: 4000, ...extra });
+const MAIL = { ready: true, domain: "arisetodo.com", address: "jordan@arisetodo.com", accountEmail: "jordan@arisetodo.com", admin: false,
+  settings: { name: "Jordan", signature: "", accounts: ["jordan.robinson@gmail.com"], labels: [], rules: [], blocked: [], templates: [], vacation: { on: false, subject: "Away", message: "" }, undoSeconds: 10, tabs: true, conversation: true, hidePictures: false, imageSenders: [], notify: { on: true, primary: true, updates: true, promotions: true, vipOnly: false, vips: [], muted: [], preview: true } },
+  list: [
+    mail("e1", "Priya Shah", "priya@northwind.co", "Lunch today?", "Still good for 12:30 at Green Table? I'll bring the Q1 numbers so we can go over them.", 9, { starred: true }),
+    mail("e2", "Dana Wells", "dana@northwind.co", "Budget sign-off", "Can you approve the February budget by end of day? Everything else is ready to go.", 34),
+    mail("e3", "Riverside Elementary", "office@riverside.k12.us", "Field trip on Friday", "Permission slips for the science museum trip are due Wednesday. Pack a lunch!", 70, { files: 1 }),
+    mail("e4", "Harmony Music School", "hello@harmonymusic.org", "Maya's spring recital", "Save the date: the spring recital is March 6 at 6 PM in the main hall.", 140, { read: true }),
+    mail("e5", "Chase", "no-reply@chase.com", "Your statement is ready", "Your January statement for Total Checking is ready to view.", 260, { read: true, category: "updates" }),
+    mail("e6", "Sam", "sam@family.me", "Tacos tonight", "I'll grab avocados and tortillas on the way home. Need anything else?", 300, { read: true }),
+    mail("e7", "Delta", "deltaairlines@delta.com", "Your trip to Denver", "Check in opens 24 hours before your flight on March 15.", 520, { read: true, category: "updates", files: 1 }),
+  ] };
+const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS, "/api/fit/data": FIT, "/api/mail": MAIL };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
 /** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
  *  the website-only "Get the app" card put away. */
@@ -237,6 +250,12 @@ const SHOTS = [
   ["offline-ai", (p) => open(p, "/pro?app=offline-ai")],
   ["bank", (p) => open(p, "/pro?app=bank")],
   ["essentials", (p) => open(p, "/pro?app=essentials")],
+  ["mail", (p) => open(p, "/pro?app=mail")],
+  ["video", async (p) => {
+    await open(p, "/lifehub?go=store&plugin=life-video-editor");
+    const f = p.frameLocator("#f");
+    for (const name of [/^Add/, /^Get/, /^Open/]) { const b = f.getByRole("button", { name }).first(); if (await b.count().catch(() => 0)) { await b.click({ timeout: 5000 }).catch(() => {}); await wait(p, 2500); } }
+  }],
   ["fit-food", (p) => open(p, "/lifehub?go=cooked&page=food")],
   ["fit-train", (p) => open(p, "/lifehub?go=cooked&page=train")],
   ["money", (p) => open(p, "/lifehub?go=money")],
