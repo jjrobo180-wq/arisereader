@@ -7,7 +7,7 @@
 // Everything is settings (shared/pluginMaker.ts); nothing here runs anything a page brings.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Copy, GripVertical, ImagePlus, Palette, Plus, Repeat2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Copy, GripVertical, ImagePlus, Palette, Plus, Repeat2, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { plugBlock } from "@shared/plugs";
 import { PickerRow, catName, isCat, pickerRows, type MenuItem, type Row } from "./PlugPicker";
 import { lookStyle } from "./FreeCanvas";
@@ -189,7 +189,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     }
     // In a group: left arrow, or Backspace on the bare "/", goes back to the groups.
     if (slash?.id === b.id && slash.cat && !slash.q && (e.key === "ArrowLeft" || e.key === "Backspace")) { e.preventDefault(); setSlash({ ...slash, cat: null, i: 0 }); return; }
-    if (e.key === "Escape" && slash) { if (text === "/") patch(b.id, { text: "" }); setSlash(null); return; }
+    if (e.key === "Escape" && slash) { closeSlash(); return; }
     const i = texts.findIndex((x) => x.id === b.id);
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -229,6 +229,16 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
   };
 
   useEffect(() => { if (lit && !blocks.some((x) => x.id === lit) && edit?.setLit === undefined) setOwnLit(null); }, [blocks, lit, edit?.setLit]);
+
+  // Closing the "/" menu (Dec 23, 2026: "when i click out it should close out the pop up and there should be an exit
+  // button"): its X, Escape, or a click anywhere outside it. A line that only had the "/" is left empty again.
+  const closeSlash = () => { if (!slash) return; const b = blocks.find((x) => x.id === slash.id); if (b && (b.text ?? "") === "/") patch(b.id, { text: "" }); setSlash(null); };
+  useEffect(() => {
+    if (!slash) return;
+    const onDown = (e: PointerEvent) => { const t = e.target as HTMLElement | null; if (t?.closest("[data-page-menu]") || t === boxes.current[slash.id]) return; closeSlash(); };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  });
 
   // Keys for a picked block, as in Notion: Delete, Escape, arrows, Cmd/Ctrl+D, Enter to write in a line.
   useEffect(() => {
@@ -401,7 +411,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
           {resizing?.id === b.id && <span className="pointer-events-none absolute -top-7 right-0 z-30 rounded bg-[#37352f] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-white" data-testid="plug-size-badge">
             {box.w ? `${box.w}%` : "Full width"} × {box.h ? `${box.h}px` : "Fits"}</span>}
         </>}
-        {slash?.id === b.id && <SlashMenu rows={matches} query={slash.q} cat={slash.cat} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} onBack={() => setSlash({ ...slash, cat: null, i: 0 })} />}
+        {slash?.id === b.id && <SlashMenu rows={matches} query={slash.q} cat={slash.cat} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} onBack={() => setSlash({ ...slash, cat: null, i: 0 })} onClose={closeSlash} />}
       </div>
       {menu === b.id && edit && <BlockMenu b={b} close={() => setMenu(null)} canUp={rows[0]?.every((x) => x.id !== b.id)} canDown={rows[rows.length - 1]?.every((x) => x.id !== b.id)}
         onAsk={edit.onAsk ? () => { setMenu(null); edit.onAsk!(b.id); } : undefined} onOpen={edit.onOpen && plugin ? () => { setMenu(null); edit.onOpen!(b.id); } : undefined}
@@ -449,7 +459,8 @@ function BlockMenu({ b, close, canUp, canDown, onAsk, onOpen, onDupe, onDelete, 
     <div className="fixed inset-0 z-40" onPointerDown={(e) => { e.stopPropagation(); close(); }} data-page-menu />
     <div role="menu" aria-label={`${BLOCK_INFO[b.type].name} options`} data-page-menu data-light-island onKeyDown={(e) => { if (e.key === "Escape") close(); }}
       className="absolute left-0 top-7 z-50 w-64 rounded-lg border border-[#e9e9e7] bg-white p-1 text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a] sm:-left-[46px]" data-testid="page-block-menu">
-      <p className="truncate px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[#a5a29a]">{b.type === "text" ? TEXT_STYLE_INFO[b.style ?? "p"].name : b.title || BLOCK_INFO[b.type].name}</p>
+      <div className="flex items-center pl-2"><p className="min-w-0 flex-1 truncate pb-1 pt-1.5 text-[11.5px] font-medium text-[#a5a29a]">{b.type === "text" ? TEXT_STYLE_INFO[b.style ?? "p"].name : b.title || BLOCK_INFO[b.type].name}</p>
+        <button type="button" onClick={close} aria-label="Close" title="Close (Esc)" className="grid h-6 w-6 shrink-0 place-items-center rounded text-[#787774] hover:bg-[#37352f0f] hover:text-[#37352f]" data-testid="block-menu-close"><X className="h-4 w-4" /></button></div>
       {onAsk && <button type="button" role="menuitem" className={row} onClick={onAsk} data-testid="block-menu-ask"><Sparkles className="h-4 w-4 shrink-0 text-[#6e5ae0]" />Ask Ari to change it</button>}
       {onOpen && <button type="button" role="menuitem" className={row} onClick={onOpen} data-testid="block-menu-settings"><SlidersHorizontal className={ic} />Settings</button>}
       {onStyle && <button type="button" role="menuitem" className={row} onClick={() => setSub(sub === "turn" ? null : "turn")} aria-expanded={sub === "turn"}><Repeat2 className={ic} />Turn into<ChevronRight className={`ml-auto h-4 w-4 text-[#a5a29a] transition-transform ${sub === "turn" ? "rotate-90" : ""}`} /></button>}
@@ -474,7 +485,7 @@ function BlockMenu({ b, close, canUp, canDown, onAsk, onOpen, onDupe, onDelete, 
 }
 
 /** The "/" menu on a computer: the groups first, a group's plugs, or everything that matches what's typed. */
-function SlashMenu({ rows, query, cat, active, onPick, onHover, onBack }: { rows: Row[]; query: string; cat: string | null; active: number; onPick: (r: Row) => void; onHover: (i: number) => void; onBack: () => void }) {
+function SlashMenu({ rows, query, cat, active, onPick, onHover, onBack, onClose }: { rows: Row[]; query: string; cat: string | null; active: number; onPick: (r: Row) => void; onHover: (i: number) => void; onBack: () => void; onClose: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
   useEffect(() => { list.current?.scrollTo({ top: 0 }); }, [cat]);
@@ -485,7 +496,9 @@ function SlashMenu({ rows, query, cat, active, onPick, onHover, onBack }: { rows
   return <div ref={shell} data-page-menu data-light-island className={`absolute left-0 z-30 w-[20rem] rounded-lg border border-[#e9e9e7] bg-white text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a] ${up ? "bottom-full mb-1" : "top-full mt-1"}`} data-testid="page-slash">
     <div className="flex h-8 items-center border-b border-[#37352f0f] px-1.5 text-[12px] text-[#a5a29a]">
       {cat && !query ? <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onBack} className="inline-flex h-6 items-center gap-0.5 rounded px-1 font-medium text-[#55534e] hover:bg-[#37352f0f]" data-testid="picker-back"><ChevronLeft className="h-4 w-4" />{catName(cat)}</button>
-        : <span className="px-1">{query ? `Plugs and blocks matching "${query}"` : "Pick a group, or keep typing to search"}</span>}
+        : <span className="min-w-0 truncate px-1">{query ? `Plugs and blocks matching "${query}"` : "Pick a group, or keep typing to search"}</span>}
+      <span className="flex-1" />
+      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onClose} aria-label="Close" title="Close (Esc)" className="grid h-6 w-6 shrink-0 place-items-center rounded text-[#787774] hover:bg-[#37352f0f] hover:text-[#37352f]" data-testid="slash-close"><X className="h-4 w-4" /></button>
     </div>
     <div ref={list} role="listbox" aria-label="Plugs" className="max-h-[20rem] overflow-y-auto p-1">
       {rows.map((r, i) => <PickerRow key={r.key} r={r} active={i === active} dataI={i} onClick={() => onPick(r)} onHover={() => onHover(i)} />)}

@@ -161,3 +161,10 @@ test("a block's handle stays while the pointer travels to it, and a plug can be 
   assert.deepEqual(cleanBlock({ type: "notes", box: { w: 60, h: 400 } })!.box, { w: 60, h: 400 });
   assert.equal(cleanSpec({ layout: "stack", blocks: [{ type: "notes", box: { w: 60 } }] }).blocks[0].box, undefined, "only on a page");
 });
+
+test("the plug menus close with their X, Escape, or a click outside (Dec 23, 2026)", () => {
+  const page = read("client/src/components/plugin-maker/PageView.tsx");
+  assert.ok(page.includes('data-testid="slash-close"') && page.includes('data-testid="block-menu-close"'), "an X on each");
+  assert.ok(/window\.addEventListener\("pointerdown", onDown, true\)/.test(page) && page.includes("closeSlash();"), "a click outside the / menu closes it");
+  assert.ok(page.includes('if (b && (b.text ?? "") === "/") patch(b.id, { text: "" })'), "a lone / is cleared when it closes");
+});
