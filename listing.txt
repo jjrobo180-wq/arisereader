@@ -1,0 +1,230 @@
+App: To Do: Super App (com.arisereader.arisetodo) id 6828284417
+
+== App info (READY_FOR_SALE) [en-US]
+name: To Do: Super App
+subtitle: Life, work & family in one app
+
+== App info (PREPARE_FOR_SUBMISSION) [en-US]
+name: To Do: Super App
+subtitle: Life, work & family in one app
+
+
+######## Version 1.0.10 (READY_FOR_SALE, IOS)
+
+== [en-US]
+
+--- promotionalText:
+The to do super app for your whole life. LifeHub, WorkHub and FamilyHub, 434+ plugins and themes you can make your own.
+
+--- keywords:
+todo,planner,tasks,budget,calendar,family,habits,reminders,productivity,lifehub,themes,notes,split
+
+--- marketingUrl:
+https://arisetodo.com
+
+--- supportUrl:
+https://arisetodo.com
+
+--- description:
+The to do super app for your whole life.
+
+Switch between LifeHub, WorkHub and FamilyHub in one tap, or use split screen on any phone.
+
+434+ PLUGINS, ADD ONLY WHAT YOU NEED
+Budget and bills, calendar, notes, journal, habits, meals, groceries, health and fitness, family tools and more, grouped neatly so nothing gets lost.
+
+BUILT-IN APPS
+- Notes: record, upload and write notes, and Ask AI about them (a clearly labeled AI chat).
+- Arise Health & Fitness: food, workouts, water and sleep, with today's goals on your Tasks screen.
+- Cooked PT: a coaching tool for personal trainers.
+- Arise Podcasts: podcasts and public-domain audiobooks.
+
+LIFEHUB
+Bills, budget, calendar, meals, habits, health, notes, journal and Life Score.
+
+FAMILYHUB
+One shared space for the household: chores, routines, shared lists, potty training and accountability check-ins.
+
+WORKHUB
+Tasks, projects, schedule, notes and focus tools, with extra tools for teachers.
+
+THE BEST CUSTOMIZATION
+Dozens of themes, a rearrangeable menu, tiles and photos, and night mode. Make it yours.
+
+A daily brief and a bedside clock display keep your day in front of you.
+
+Arise To Do is free with 3 plugins. Arise To Do Unlimited, an auto-renewing monthly subscription, unlocks every plugin and the AI features.
+
+Privacy: https://arisetodo.com/privacy/
+Terms: https://arisetodo.com/terms/
+
+APPLE HEALTH
+Arise Health & Fitness reads your steps, active calories, weight, heart rate, sleep and mindful minutes from Apple Health, with your permission, to fill in your food and fitness diary. If you allow it, it saves your weigh-ins, active calories, workout distance and mindful minutes to Apple Health.
+
+--- whatsNew:
+New:
+• A cleaner Plugin Store: plugins on the first screen, plain section names, and a hub button to pick where they go.
+• Copy to FamilyHub: keep an app in both hubs, kept in sync, with reminders that come once.
+• Ten full-screen Quick launch widgets for your Home Screen, in every hub.
+• Arise Tips, a new plugin with tips for getting more out of the app.
+• Arise Email has a clean new look, and you can swipe between emails.
+• Arise Arcade has poster covers for every game.
+• Clearer plugin names: Arise Email, Arise Document Sign, Arise Video Editor, Arise Movies and Arise Website Maker.
+• Arise To Do is now Todo Super App.
+
+Improved:
+• Dark mode: no more white pages, cards or text boxes at night, and the switch between day and night happens at once.
+• The menu keeps one colour everywhere, with hubs in a drop-down under the hub's name.
+• Every plugin in the menu sits in a real group.
+• Quick add sits inside the tab bar.
+
+Fixes:
+• Arise Email on phones: a tidy list, and emails no longer get stuck on Opening.
+• WorkHub no longer breaks when it opens.
+
+--- screenshots APP_IPHONE_67: 10
+   1. 01-super-app.png
+   2. 02-plugins.png
+   3. 03-meals.png
+   4. 04-workouts.png
+   5. 05-bank.png
+   6. 06-office.png
+   7. 07-mail.png
+   8. 08-messenger.png
+   9. 09-day.png
+   10. 10-every-job.png
+
+--- screenshots APP_WATCH_SERIES_10: 2
+   1. w1.png
+   2. w2.png
+
+--- screenshots APP_IPHONE_65: 10
+   1. 01-super-app.png
+   2. 02-plugins.png
+   3. 03-meals.png
+   4. 04-workouts.png
+   5. 05-bank.png
+   6. 06-office.png
+   7. 07-mail.png
+   8. 08-messenger.png
+   9. 09-day.png
+   10. 10-every-job.png
+
+--- screenshots APP_IPHONE_DUO: 4
+   1. 01-split.png
+   2. 02-life.png
+   3. 03-work.png
+   4. 04-tasks.png
+
+--- screenshots APP_IPAD_PRO_3GEN_129: 4
+   1. 01-home.png
+   2. 02-tasks.png
+   3. 04-split.png
+   4. 05-workhub.png
+
+
+######## Version 1.0.9 (READY_FOR_SALE, IOS)
+
+== [en-US]
+
+--- promotionalText:
+The to do super app for your whole life. LifeHub, WorkHub and FamilyHub, 434+ plugins and themes you can make your own.
+
+--- keywords:
+todo,planner,tasks,budget,calendar,family,habits,reminders,productivity,lifehub,themes,notes,split
+
+--- marketingUrl:
+https://arisetodo.com
+
+--- supportUrl:
+https://arisetodo.com
+
+--- description:
+The to do super app for your whole life.
+
+Switch between LifeHub, WorkHub and FamilyHub in one tap, or use split screen on any phone.
+
+434+ PLUGINS, ADD ONLY WHAT YOU NEED
+Budget and bills, calendar, notes, journal, habits, meals, groceries, health and fitness, family tools and more, grouped neatly so nothing gets lost.
+
+BUILT-IN APPS
+- Notes: record, upload and write notes, and Ask AI about them (a clearly labeled AI chat).
+- Arise Health & Fitness: food, workouts, water and sleep, with today's goals on your Tasks screen.
+- Cooked PT: a coaching tool for personal trainers.
+- Arise Podcasts: podcasts and public-domain audiobooks.
+
+LIFEHUB
+Bills, budget, calendar, meals, habits, health, notes, journal and Life Score.
+
+FAMILYHUB
+One shared space for the household: chores, routines, shared lists, potty training and accountability check-ins.
+
+WORKHUB
+Tasks, projects, schedule, notes and focus tools, with extra tools for teachers.
+
+THE BEST CUSTOMIZATION
+Dozens of themes, a rearrangeable menu, tiles and photos, and night mode. Make it yours.
+
+A daily brief and a bedside clock display keep your day in front of you.
+
+Arise To Do is free with 3 plugins. Arise To Do Unlimited, an auto-renewing monthly subscription, unlocks every plugin and the AI features.
+
+Privacy: https://arisetodo.com/privacy/
+Terms: https://arisetodo.com/terms/
+
+APPLE HEALTH
+Arise Health & Fitness reads your steps, active calories, weight, heart rate, sleep and mindful minutes from Apple Health, with your permission, to fill in your food and fitness diary. If you allow it, it saves your weigh-ins, active calories, workout distance and mindful minutes to Apple Health.
+
+--- whatsNew:
+New plugins:
+• Bible: today's reading from your plans, your streak, memory verses, and any passage in six translations.
+• Study: flashcards, Learn and Match for any set, with what to study today.
+• Sports: live scores, schedules and results for the teams you follow.
+• Arise Video: edit videos with a timeline, trims, text and music, and save them to your phone.
+• Weather, rebuilt, and now in every hub.
+
+Fixes:
+• Ari opens over the whole window beside the menu.
+• With the menu hidden, the page no longer sits under the Menu strip.
+
+--- screenshots APP_IPAD_PRO_3GEN_129: 4
+   1. 01-home.png
+   2. 02-tasks.png
+   3. 04-split.png
+   4. 05-workhub.png
+
+--- screenshots APP_IPHONE_65: 10
+   1. 01-super-app.png
+   2. 02-plugins.png
+   3. 03-meals.png
+   4. 04-workouts.png
+   5. 05-bank.png
+   6. 06-office.png
+   7. 07-mail.png
+   8. 08-messenger.png
+   9. 09-day.png
+   10. 10-every-job.png
+
+--- screenshots APP_WATCH_SERIES_10: 2
+   1. w1.png
+   2. w2.png
+
+--- screenshots APP_IPHONE_67: 10
+   1. 01-super-app.png
+   2. 02-plugins.png
+   3. 03-meals.png
+   4. 04-workouts.png
+   5. 05-bank.png
+   6. 06-office.png
+   7. 07-mail.png
+   8. 08-messenger.png
+   9. 09-day.png
+   10. 10-every-job.png
+
+--- screenshots APP_IPHONE_DUO: 4
+   1. 01-split.png
+   2. 02-life.png
+   3. 03-work.png
+   4. 04-tasks.png
+
+icon token: {'templateUrl': 'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e9/c3/9d/e9c39df2-68fa-dfcb-1bf0-8fac5f9c393f/AppIcon76x76@2x_U007eipad.png/{w}x{h}bb.{f}', 'width': 152, 'height': 152}
