@@ -3,7 +3,12 @@
 // ("boil|boiling water" = one of boil/boiling, and water). Written Dec 22, 2026; the admin adds more as data
 // (server/offlineAi.ts), and those reach every device with no app update.
 
-export type Fact = { k: string; a: string };
+import { libraryFacts } from "./library";
+import { parseQa, QA } from "./qa";
+import { NOW_QA } from "./now";
+import { editDistance, allowed } from "./fuzzy";
+
+export type Fact = { k: string; a: string; /** The word groups, when made by a table (otherwise read from k). */ g?: string[][] };
 
 export const FACTS: Fact[] = [
   // Science
@@ -146,7 +151,7 @@ export const FACTS: Fact[] = [
 
 // Words people say for the same thing.
 const SAME: [RegExp, string][] = [[/\btemps?\b|\bhow hot\b|\bdegrees\b/g, "temperature"], [/\bfridge\b/g, "fridge refrigerator"], [/\bcook(ed|ing)?\b/g, "cook"]];
-const tok = (s: string) => { let t = s.toLowerCase().replace(/[’']/g, "'"); for (const [re, w] of SAME) t = t.replace(re, w); return ` ${t.replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim()} `; };
+const tok = (s: string) => { let t = s.toLowerCase().replace(/[’']/g, "'").replace(/'s\b/g, ""); for (const [re, w] of SAME) t = t.replace(re, w); return ` ${t.replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim()} `; };
 const has = (t: string, w: string) => t.includes(` ${w} `) || t.includes(` ${w}s `) || (w.includes(" ") && t.includes(w));
 /** The groups of a fact: "boil|boils|boiling water" → [["boil","boils","boiling"],["water"]], keeping multi-word alternatives together. */
 export function groupsOf(k: string): string[][] {
@@ -166,14 +171,38 @@ function matches(t: string, groups: string[][]): boolean {
   return groups.every((g) => g.some((w) => has(t, w)));
 }
 
+let every: { f: Fact; g: string[][] }[] | null = null;
+let vocab: Set<string> | null = null;
+/** Every built-in fact (the hand-written ones, the tables, the everyday Q&A and the dated ones), made once. */
+export function allFacts(): Fact[] { return built().map((x) => x.f); }
+function built() {
+  if (!every) {
+    every = [...FACTS, ...parseQa(NOW_QA), ...parseQa(QA), ...libraryFacts()].map((f) => ({ f, g: f.g ?? groupsOf(f.k) }));
+    vocab = new Set(every.flatMap((x) => x.g.flat().flatMap((w) => w.split(" "))));
+  }
+  return every;
+}
+/** A word the built-in facts use (so it's spelled right, even if it looks like a misspelled command word). */
+export function knownWord(w: string): boolean { built(); return vocab!.has(w) || vocab!.has(w.replace(/s$/, "")); }
+/** The question's words with misspellings of words the facts use fixed ("photosinthesis" → "photosynthesis"). */
+function fixWords(t: string): string {
+  built();
+  return ` ${t.trim().split(" ").map((w) => {
+    if (w.length < 5 || vocab!.has(w) || vocab!.has(w.replace(/s$/, ""))) return w;
+    let best = w, bd = 9;
+    for (const v of vocab!) { if (v.length < 5 || Math.abs(v.length - w.length) > 2 || v[0] !== w[0]) continue; const d = editDistance(w, v, allowed(v)); if (d <= allowed(v) && d < bd) { best = v; bd = d; } }
+    return best;
+  }).join(" ")} `;
+}
+
 /** The best fact for a question (most words matched), from the built-in ones and any the admin added. */
 export function factAnswer(q: string, extra: Fact[] = []): string | null {
-  const t = tok(q);
+  const t = fixWords(tok(q));
   let best: Fact | null = null, score = 0;
-  for (const f of [...extra, ...FACTS]) {
-    const groups = groupsOf(f.k);
+  const pool = [...extra.map((f) => ({ f, g: groupsOf(f.k), mine: true })), ...built().map((x) => ({ ...x, mine: false }))];
+  for (const { f, g: groups, mine } of pool) {
     if (!matches(t, groups)) continue;
-    const s = groups.flat().filter((w) => w.split(" ").every((x) => has(t, x))).join(" ").length + (extra.includes(f) ? 1 : 0);
+    const s = groups.flat().filter((w) => w.split(" ").every((x) => has(t, x))).join(" ").length + (mine ? 1 : 0);
     if (s > score) { best = f; score = s; }
   }
   return best?.a ?? null;
