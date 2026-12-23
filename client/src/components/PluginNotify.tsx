@@ -13,10 +13,13 @@ import { API_BASE } from "@/lib/queryClient";
 import { cleanMailNotify, cleanSenderKey, type MailNotify, type MailSettings } from "@shared/ariseMail";
 import { cleanChatNotify, type ChatNotify } from "@shared/teamChat";
 
+/** The track's colour is set inline: Arise Mail's own stylesheet clears every button's background
+ *  (mail.css ".amail button"), which left only the white knob, so on and off looked the same (the owner, Dec 23, 2026). */
 function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-    className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-emerald-500" : "bg-slate-300"}`}>
-    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} data-testid="notify-switch"
+    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-emerald-500" : "bg-slate-300"}`}
+    style={{ background: on ? "#34c759" : "#d1d1d6" }}>
+    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,.25)] transition-all duration-200 ${on ? "left-6" : "left-1"}`} />
   </button>;
 }
 
@@ -46,7 +49,7 @@ function SenderList({ list, onChange, placeholder, testid }: { list: string[]; o
     <form onSubmit={(e) => { e.preventDefault(); add(); }} className="flex gap-2">
       <input value={draft} onChange={(e) => { setDraft(e.target.value); setBad(false); }} placeholder={placeholder} inputMode="email" autoCapitalize="none" autoCorrect="off"
         aria-label={placeholder} className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 sm:text-sm" />
-      <button type="submit" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white"><Plus size={15} />Add</button>
+      <button type="submit" className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white" style={{ background: "#111827", color: "#ffffff" }} data-testid="notify-add"><Plus size={15} />Add</button>
     </form>
     {bad && <p className="mt-1 text-xs font-medium text-rose-600">Type an email address, or a site like @store.com.</p>}
   </div>;
