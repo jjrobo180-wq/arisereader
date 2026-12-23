@@ -171,7 +171,12 @@ const DOCS = { docs: [
   doc("d4", "doc", "Team Offsite Agenda", 210, 9600), doc("d5", "sheet", "Sales Pipeline", 380, 33100), doc("d6", "design", "Spring Sale Flyer", 900, 74000),
   doc("d7", "slides", "Weekly Update", 1500, 40100),
 ] };
-const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS };
+// The Food Diary (pages/fit, /api/fit/data): Monday's breakfast, lunch and a snack, against a 2,200 calorie goal.
+const food = (id, meal, name, kcal, p, c, f, serving) => ({ id, date: DAY0, meal, name, kcal, p, c, f, servings: 1, serving });
+const FIT = { data: { v: 1, onboarded: true, profile: { goal: "lose", activity: 1.4, units: "lb", kcalGoal: 2200, waterGoalMl: 2500 }, workouts: [], routines: [], recentFoods: [], weights: [], water: { [DAY0]: 1250 },
+  foods: [food("f1", "breakfast", "Greek yogurt with berries", 220, 18, 24, 6, "1 bowl"), food("f2", "breakfast", "Coffee with oat milk", 60, 1, 8, 3, "12 oz"),
+    food("f3", "lunch", "Chicken burrito bowl", 640, 42, 68, 20, "1 bowl"), food("f4", "snack", "Apple with almond butter", 250, 6, 28, 14, "1 apple")] } };
+const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS, "/api/fit/data": FIT };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
 /** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
  *  the website-only "Get the app" card put away. */
