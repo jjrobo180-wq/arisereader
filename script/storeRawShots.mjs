@@ -163,7 +163,15 @@ const CHORES = {
 };
 const card = (id, chore, who, status) => ({ id, b: "board", v: { f0: chore, f1: who, status }, at: 1799700000000 });
 const MAKER = { plugins: [CHORES], listed: {}, records: { [CHORES.id]: [card("r1", "Vacuum the living room", "Maya", "To do"), card("r2", "Take out recycling", "Eli", "Doing"), card("r3", "Wash the car", "Sam", "To do"), card("r4", "Fold laundry", "Maya", "Done")] } };
-const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now } };
+// WorkHub Essentials' recent files (components/office/EssentialsLauncher.tsx reads /api/docs).
+const ago = (min) => new Date(Date.parse(now) - min * 60000).toISOString();
+const doc = (id, kind, name, min, size) => ({ id, kind, name, createdAt: ago(min + 4000), updatedAt: ago(min), size });
+const DOCS = { docs: [
+  doc("d1", "doc", "Q1 Plan", 18, 24800), doc("d2", "sheet", "February Budget", 52, 18400), doc("d3", "slides", "Client Kickoff", 95, 61200),
+  doc("d4", "doc", "Team Offsite Agenda", 210, 9600), doc("d5", "sheet", "Sales Pipeline", 380, 33100), doc("d6", "design", "Spring Sale Flyer", 900, 74000),
+  doc("d7", "slides", "Weekly Update", 1500, 40100),
+] };
+const DEMO_API = { "/api/bank": BANK, "/api/app-data/plugin-maker": { data: MAKER, updatedAt: now }, "/api/docs": DOCS };
 const ME = { id: -4242, username: "jordan", displayName: "Jordan", isAdmin: false, role: "todo", accountApproved: true, approvedByTeacher: true, assessmentPromptShown: true, mustChangePassword: false };
 /** Runs in every page and frame before the app: the account above, Jordan's name (lib/sampleMode.ts sampleName), and
  *  the website-only "Get the app" card put away. */
