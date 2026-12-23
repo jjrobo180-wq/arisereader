@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, WifiOff, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES } from "@shared/todoPlan";
@@ -39,6 +39,8 @@ type Att = { name: string; type: string; data: string; thumb?: string };
 type Chat = { id: string; title: string; at: string; turns: { role: "user" | "assistant"; content: string; files?: { name: string }[] }[] };
 /** Opens Arise Intelligence from anywhere (the menu bar button, the iPhone widget): window.dispatchEvent(new CustomEvent(OPEN_AI, { detail: { text } })). */
 export const OPEN_AI = "arise-ai-open";
+/** Offline mode, chosen with the button in Ari's header (this device). */
+const OFFLINE_MODE_KEY = "arise-ari-offline-mode";
 const MAX_FILE = 15 * 1024 * 1024;
 /** A photo or screenshot as a JPEG at most 1600 px on a side (small to send, sharp enough to read). */
 async function photoData(file: File): Promise<{ data: string; thumb: string }> {
@@ -124,6 +126,32 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const lastSent = useRef<{ at: number; files: Att[] } | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  // Offline mode (Dec 23, 2026, the owner: "a button to switch offline, and automatically switch offline when there is no
+  // service, and let the user know it's being switched because of the service"). On: every answer comes from Arise
+  // Offline AI on this device (lib/offlineAi.ts). The button is this device's choice; no service switches it by itself
+  // and back again when service returns.
+  const [offlineOn, setOfflineOn] = useState(() => { try { return localStorage.getItem(OFFLINE_MODE_KEY) === "1"; } catch { return false; } });
+  const [noService, setNoService] = useState(isOffline);
+  const [backOnline, setBackOnline] = useState(false);
+  const offlineMode = offlineOn || noService;
+  const offlineRef = useRef(offlineMode); offlineRef.current = offlineMode;
+  const serviceBack = () => setNoService((was) => { if (was) { setBackOnline(true); window.setTimeout(() => setBackOnline(false), 5000); } return false; });
+  const serviceLost = () => { setNoService(true); setBackOnline(false); };
+  const toggleOffline = () => setOfflineOn((v) => { try { if (v) localStorage.removeItem(OFFLINE_MODE_KEY); else localStorage.setItem(OFFLINE_MODE_KEY, "1"); } catch { /* this time only */ } return !v; });
+  useEffect(() => {
+    window.addEventListener("offline", serviceLost); window.addEventListener("online", serviceBack);
+    return () => { window.removeEventListener("offline", serviceLost); window.removeEventListener("online", serviceBack); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A request that failed for want of a connection counts as no service too (a weak signal can still look "online"):
+  // Ari checks every 20 seconds and switches back once the server answers.
+  useEffect(() => {
+    if (!noService) return;
+    const t = window.setInterval(async () => {
+      if (isOffline()) return;
+      try { const r = await fetch(`${API_BASE}/api/offline-ai/facts`, { cache: "no-store", signal: AbortSignal.timeout(5000) }); if (r.ok) serviceBack(); } catch { /* still none */ }
+    }, 20_000);
+    return () => window.clearInterval(t);
+  }, [noService]); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -250,6 +278,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         return;
       }
     }
+    // Offline mode keeps everything on the device: files need the cloud AI to be read.
+    if (sent.length && (opts.offline || offlineRef.current)) {
+      setTurns((t) => [...t, { role: "assistant", content: noService ? "Reading files needs the internet. I'll be able to once you have service again." : "Reading files needs the internet. Turn off offline mode (the button at the top) to send them." }]);
+      setBusy(false);
+      return;
+    }
     // Instant: night/day mode, a theme, opening an app, adding a plugin by name. No AI, no wait.
     const quick = !sent.length && appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
     if (quick) {
@@ -285,8 +319,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // Arise Offline AI (shared/offlineAi): with no internet, when they chose "Answer on this device first", or from its
       // plugin's Try it, the device answers itself, if it understood. Otherwise the cloud AI answers as always.
       const noNet = isOffline();
-      const off = !sent.length && (opts.offline || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now) : null;
-      const useOff = !!off && (off.confident || noNet || !!opts.offline);
+      const forced = !!opts.offline || offlineRef.current;
+      const off = !sent.length && (forced || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now) : null;
+      const useOff = !!off && (off.confident || noNet || forced);
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
       let body: any = null;
@@ -329,6 +364,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           const fb = off ?? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now);
           if (!fb) throw err;
           body = { reply: fb.reply, actions: fb.actions }; onPhone = deviceWhere();
+          serviceLost();
         }
       }
       }
@@ -631,6 +667,13 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       {talk === "speaking" && <button type="button" onClick={() => { stopSpeaking(); }} className="ari-btn is-small">Skip</button>}
       <button type="button" onClick={endTalk} data-testid="ai-talk-end" className="ari-btn is-small is-main">End</button>
     </div>}
+    {(offlineMode || backOnline) && <div className="ari-alert mb-2 flex items-center gap-2" style={{ background: backOnline && !offlineMode ? "#ecfdf5" : "#fff7ed", color: backOnline && !offlineMode ? "#065f46" : "#9a3412" }} role="status" aria-live="polite" data-testid="ai-offline-banner">
+      <WifiOff className="h-4 w-4 shrink-0" />
+      <span className="flex-1 font-semibold">{!offlineMode ? "You're back online, so Ari switched back to the full AI."
+        : noService && !offlineOn ? `No service, so Ari switched to offline mode. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"} until you're back online.`
+        : `Offline mode is on. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"}: private and free.`}</span>
+      {offlineOn && <button type="button" onClick={toggleOffline} className="ari-btn is-small" data-testid="ai-go-online">{noService ? "Turn off" : "Go online"}</button>}
+    </div>}
     <div className="ari-ask">
       <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
       <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="ari-ib" style={{ width: 40, height: 40 }}><Paperclip className="h-[18px] w-[18px]" /></button>
@@ -641,7 +684,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
-    <p className="ari-note">{ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
+    <p className="ari-note">{offlineMode ? "Offline mode · answered on this device, nothing leaves it" : ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">
     <h2 style={{ margin: "0 0 6px", fontSize: 24, fontWeight: 700, letterSpacing: "-.01em", color: "var(--a-strong)" }}>What Ari knows</h2>
@@ -748,7 +791,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         <header className="ari-bar" data-testid="ari-phone-bar">
           {phoneChats || settings
             ? <button type="button" onClick={() => { setShowChats(false); setSettings(false); }} aria-label={settings ? "Back to the chat" : "Close chats"} className="ari-ib is-big"><X className="h-5 w-5" /></button>
-            : <button type="button" onClick={() => setShowChats(true)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className="ari-ib is-big"><MessageCircle className="h-5 w-5" /></button>}
+            : <span style={{ display: "flex" }}><button type="button" onClick={() => setShowChats(true)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className="ari-ib is-big"><MessageCircle className="h-5 w-5" /></button><button type="button" onClick={toggleOffline} aria-label={offlineOn ? "Turn off offline mode" : "Switch to offline mode"} aria-pressed={offlineMode} title={offlineMode ? "Offline mode is on" : "Offline mode"} data-testid="ai-offline-toggle" className={`ari-ib${offlineMode ? " is-ink" : ""} is-big`}><WifiOff className="h-5 w-5" /></button></span>}
           <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
             {!phoneChats && !settings && avatar(22)}<h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--a-strong)" }}>{phoneChats ? "Chats" : settings ? "What Ari knows" : "Ari"}</h1></div>
           {phoneChats ? <button type="button" onClick={() => { setShowChats(false); setSettings(true); }} aria-label="What Ari knows" className="ari-ib is-big"><Settings2 className="h-5 w-5" /></button>
@@ -759,6 +802,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           {chatsList(true)}
           <main className="ari-main">
             <div className="ari-corner">
+              <button type="button" onClick={toggleOffline} aria-label={offlineOn ? "Turn off offline mode" : "Switch to offline mode"} aria-pressed={offlineMode} title={offlineMode ? "Offline mode is on" : "Offline mode"} data-testid="ai-offline-toggle" className={`ari-ib${offlineMode ? " is-ink" : ""}`}><WifiOff className="h-4 w-4" /></button>
               <button type="button" onClick={() => setSettings((v) => !v)} aria-label="What Ari knows" aria-pressed={settings} className="ari-ib"><Settings2 className="h-4 w-4" /></button>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="ari-ib"><X className="h-4 w-4" /></button>
             </div>

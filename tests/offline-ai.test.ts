@@ -187,7 +187,7 @@ test("the plugin is in every hub, Ari uses it with no internet or when chosen, a
   assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "offline-ai"\) return <Suspense[^\n]*<OfflineAiApp \/>/);
   assert.match(read("client/src/pages/ProApps.tsx"), /const OfflineAiApp = lazy\(\(\) => import\("@\/components\/offline-ai\/OfflineAiApp"\)\)/);
   const ari = read("client/src/components/LifeAssistant.tsx");
-  assert.match(ari, /const off = !sent\.length && \(opts\.offline \|\| noNet \|\| offlineFirst\(\)\) \? await askOffline\(/);
+  assert.match(ari, /const off = !sent\.length && \(forced \|\| noNet \|\| offlineFirst\(\)\) \? await askOffline\(/);
   assert.match(ari, /if \(useOff && off\) \{ body = \{ reply: off\.reply, actions: off\.actions \}; onPhone = deviceWhere\(\); \}/);
   assert.match(ari, /if \(ctl\.signal\.aborted \|\| sent\.length \|\| !isNetworkError\(err\)\) throw err;/, "the internet dropping falls back to the device");
   assert.match(ari, /if \(d\?\.offline\) \{ showNow\(d\); return; \}/, "nothing goes to the cloud, so no sharing question");
