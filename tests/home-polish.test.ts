@@ -18,7 +18,7 @@ test("every device is a real product render, not one drawn in CSS", () => {
     assert.ok(existsSync(f), `${src} is in the repository`);
     assert.ok(statSync(f).size < 260_000, `${src} is small enough for a phone`);
   }
-  for (const d of ["mac-tv-home", "ipad-tv-apps", "duo-1", "watch", "tv-tv-weather", "a-ph-food-l"]) assert.ok(imgs.includes(`/home-v2/r/${d}.webp`), d);
+  for (const d of ["mac-home", "mac-mail", "mac-docs", "ipad-office", "ipad-sheets", "ipad-slides", "duo-1", "watch", "tv-tv-weather", "a-ph-food-l"]) assert.ok(imgs.includes(`/home-v2/r/${d}.webp`), d);
   // Each render keeps its real shape, so the browser saves room for it before it loads.
   for (const m of home.matchAll(/<img src="\/home-v2\/r\/[^"]+" width="(\d+)" height="(\d+)"/g)) assert.ok(+m[1] > 0 && +m[2] > 0);
 });
@@ -29,7 +29,7 @@ test("the tour shows the iPhone Duo as one foldable, open like a book, and frame
   assert.ok(!tour.includes("duoL") && !tour.includes("hinge"), "not two phones and a hinge");
   for (const id of ["dMac", "dIpad", "dDuo", "dWatch", "dTv", "dVis", "dPhA"]) assert.ok(tour.includes(`id="${id}"`), id);
   assert.match(home, /K = sh\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\)\]; \}\)/, "each shot is sized to the screen");
-  for (const cap of ["Built for iPhone Duo.", "Today, on your wrist.", "Your LifeHub apps, on a bigger screen.", "The family plan, on the big screen.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
+  for (const cap of ["One app. 600+ plugins.", "Every plugin, everywhere you are.", "Docs, Sheets and Slides, built in.", "Two plugins, side by side.", "Today, on your wrist.", "Meal plans and weather, for the whole room.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
 });
 
 test("the plugin showcase phone floats on the page, with no box behind it", () => {

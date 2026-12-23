@@ -21,7 +21,7 @@ test("the first wide screen shows the laptop and both iPhones; the rest come in 
 });
 
 test("the tour starts at the laptop's week with one caption that sums up the first steps", () => {
-  assert.match(html, /<div class="cap" data-a="0" data-b="0\.36"><b>Your day, your tasks, your week\.<\/b>/);
+  assert.match(html, /<div class="cap" data-a="0" data-b="0\.36"><small>The super app<\/small><b>One app\. 600\+ plugins\.<\/b>/);
   for (const gone of ["One app. Every screen.", "Your whole day, at a glance.", "Every task in its place.", "The next 7 days, together."]) assert.ok(!html.includes(`<b>${gone}</b>`), gone);
   assert.match(html, /const P0 = \.26;/);
   assert.match(html, /\.story\{position:relative;height:680vh;/);
@@ -53,4 +53,13 @@ test("a swipe starts its step at once: ease-out, and focus and caption follow th
   assert.match(html, /curP = tw\.from \+ \(tw\.to - tw\.from\) \* \(1 - \(1 - t\) \*\* 3\)/);
   assert.match(html, /const pt = combo && tw \? P0 \+ tw\.to \* \(1 - P0\) : p;/);
   assert.match(html, /const t = combo \? seg\(p, \.262 \+ i \* \.035, \.37 \+ i \* \.035\)/);
+});
+
+// Dec 23, 2026, the owner: as the tour shows each device, talk about the features, and show that plugin on the screen.
+test("each tour step names a feature and the device shows that plugin", () => {
+  const tour = html.slice(html.indexOf('id="story"'), html.indexOf('id="jobnames"'));
+  assert.match(tour, /<div class="stk mac"><img src="\/home-v2\/r\/mac-home\.webp"[^>]*><img src="\/home-v2\/r\/mac-mail\.webp"[^>]*alt="Arise Email on a MacBook Pro"[^>]*><img src="\/home-v2\/r\/mac-docs\.webp"/);
+  assert.match(tour, /<img src="\/home-v2\/r\/ipad-office\.webp"[^>]*><img src="\/home-v2\/r\/ipad-sheets\.webp"[^>]*><img src="\/home-v2\/r\/ipad-slides\.webp"/);
+  assert.match(tour, /<small>Arise Office<\/small><b>Docs, Sheets and Slides, built in\.<\/b>/);
+  assert.match(tour, /Tasks, email, Docs, workouts and meal tracking in one app\./);
 });
