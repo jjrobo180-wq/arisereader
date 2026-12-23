@@ -6,9 +6,9 @@ export type LauncherFile = { id: string; kind: LauncherKind; name: string; updat
 
 /** The four apps, in the launcher's order, with what each is for and its tile's colors (prototype 1). */
 export const LAUNCHER_APPS: { kind: DocKind; title: string; blurb: string; newLabel: string; soft: string; line: string; ink: string }[] = [
-  { kind: "doc", title: "Docs", blurb: "Letters, lesson plans, notes", newLabel: "New doc", soft: "#f3f7fe", line: "#e3ecfd", ink: "#1d4ed8" },
-  { kind: "slides", title: "Slides", blurb: "Lessons, back to school night", newLabel: "New deck", soft: "#fffaf0", line: "#fcebc8", ink: "#a35f00" },
-  { kind: "sheet", title: "Sheets", blurb: "Gradebooks, budgets, trackers", newLabel: "New sheet", soft: "#f2fbf6", line: "#d3efdf", ink: "#0a7a44" },
+  { kind: "doc", title: "Docs", blurb: "Letters, lesson plans, notes", newLabel: "New doc", soft: "#f4f3ff", line: "#e4e1fe", ink: "#4f46e5" },
+  { kind: "slides", title: "Slides", blurb: "Lessons, back to school night", newLabel: "New deck", soft: "#fdf2f8", line: "#fbd5e8", ink: "#be185d" },
+  { kind: "sheet", title: "Sheets", blurb: "Gradebooks, budgets, trackers", newLabel: "New sheet", soft: "#f0fdfa", line: "#ccf1ea", ink: "#0f766e" },
   { kind: "design", title: "Designs", blurb: "Flyers, posts, invites", newLabel: "New design", soft: "#f8f5ff", line: "#ebe2fd", ink: "#6d28d9" },
 ];
 export const KIND_NAME: Record<DocKind, string> = { doc: "Doc", slides: "Slides", sheet: "Sheet", design: "Design" };
