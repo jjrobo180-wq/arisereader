@@ -7,14 +7,15 @@
 // Everything is settings (shared/pluginMaker.ts); nothing here runs anything a page brings.
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ChevronRight, Copy, GripVertical, ImagePlus, Palette, Plus, Repeat2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
-import { PLUGS, plugBlock, type PlugDef } from "@shared/plugs";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Copy, GripVertical, ImagePlus, Palette, Plus, Repeat2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { plugBlock } from "@shared/plugs";
+import { PickerRow, catName, isCat, pickerRows, type MenuItem, type Row } from "./PlugPicker";
 import { lookStyle } from "./FreeCanvas";
 import { useHubTasks } from "@/lib/hubTasksBridge";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import TableView from "@/components/templates/TableView";
 import {
-  BLOCK_INFO, PAGE_BLOCKS, PHOTO_MAX, SLASH_ITEMS, TEXT_STYLES, TEXT_STYLE_INFO, agendaRange, todosFor, dbDoc, dbRecords, copyBlock, insertAfter, moveBlock, newText, pageRows, removeBlock, turnInto,
+  BLOCK_INFO, PAGE_BLOCKS, PHOTO_MAX, TEXT_STYLES, TEXT_STYLE_INFO, agendaRange, todosFor, dbDoc, dbRecords, copyBlock, insertAfter, moveBlock, newText, pageRows, removeBlock, turnInto,
   type Block, type Cover, type MakerRecord, type PlugLook, type MakerSpec, type SlashItem, type TextStyle,
 } from "@shared/pluginMaker";
 
@@ -32,6 +33,13 @@ export type PageEdit = {
   onOpen?: (id: string) => void;
   /** Asks Ari about a block. */
   onAsk?: (id: string) => void;
+  /** The picked block (its soft blue tint), when the maker keeps it (its phone toolbar acts on it). */
+  lit?: string | null;
+  setLit?: (id: string | null) => void;
+  /** On a phone: "/" opens the maker's plug sheet for this line instead of the little menu. */
+  onPlugs?: (lineId: string) => void;
+  /** Whether a tap on a block's handle opens its menu (on a phone the toolbar has the same things). */
+  menuOnTap?: boolean;
 };
 
 /** A cover band, made from the page's own color. */
@@ -52,7 +60,7 @@ const TONE: Record<string, string> = {
   green: "bg-[#dcfce7] text-[#14532d]", blue: "bg-[#dbeafe] text-[#1e3a8a]", red: "bg-[#fee2e2] text-[#7f1d1d]",
 };
 const STYLE_CLS: Record<TextStyle, string> = {
-  p: "text-[16px] leading-[1.6]", h1: "text-[30px] font-black leading-tight tracking-[-.02em] mt-3", h2: "text-[23px] font-extrabold leading-snug mt-2", h3: "text-[18px] font-bold leading-snug mt-1",
+  p: "text-[16px] leading-[1.6]", h1: "text-[30px] font-black leading-tight tracking-[-.02em] mt-3", h2: "text-[23px] font-extrabold leading-snug mt-2 mb-1", h3: "text-[18px] font-bold leading-snug mt-1 mb-0.5",
   bullet: "text-[16px] leading-[1.6]", number: "text-[16px] leading-[1.6]", todo: "text-[16px] leading-[1.6]", quote: "text-[17px] leading-[1.6] italic",
 };
 const tickId = (b: Block) => `tk-${b.id}`;
@@ -97,18 +105,6 @@ function Grow({ value, onChange, onKeyDown, onFocus, className, placeholder, lab
 export const INKS: [string, string][] = [["Gray", "#787774"], ["Brown", "#9f6b53"], ["Orange", "#d9730d"], ["Yellow", "#cb912f"], ["Green", "#448361"], ["Blue", "#337ea9"], ["Purple", "#9065b0"], ["Pink", "#c14c8a"], ["Red", "#d44c47"]];
 export const BGS: [string, string][] = [["Gray", "#f1f1ef"], ["Brown", "#f4eeee"], ["Orange", "#fbecdd"], ["Yellow", "#fbf3db"], ["Green", "#edf3ec"], ["Blue", "#e7f3f8"], ["Purple", "#f6f3f9"], ["Pink", "#faf1f5"], ["Red", "#fdebec"]];
 
-/** What the "/" menu and the + offer: the page's own blocks, then every plug by its group. */
-type MenuItem = { key: string; name: string; line: string; icon: string; mark?: string; section: string; slash?: SlashItem; plug?: PlugDef };
-const BASIC: MenuItem[] = SLASH_ITEMS.filter((x) => BLOCK_INFO[x.type].group === "Page").map((x) => ({ key: x.key, name: x.name, line: x.line, icon: BLOCK_INFO[x.type].icon, mark: x.style ? TEXT_STYLE_INFO[x.style].mark : undefined, section: "Basic", slash: x }));
-const PLUG_ITEMS: MenuItem[] = PLUGS.map((p) => ({ key: `plug-${p.id}`, name: p.name, line: BLOCK_INFO[p.block.type].name, icon: p.icon, section: p.cat, plug: p }));
-const ALL_ITEMS = [...BASIC, ...PLUG_ITEMS];
-export function menuMatches(query: string): MenuItem[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return ALL_ITEMS;
-  const words = q.split(/\s+/);
-  return ALL_ITEMS.filter((x) => { const hay = `${x.name} ${x.line} ${x.section}`.toLowerCase(); return words.every((w) => hay.includes(w)); })
-    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q))).slice(0, 60);
-}
 const typing = (el: Element | null) => !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 const LINE = "#2383e2";
 
@@ -124,12 +120,14 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
   const root = useRef<HTMLDivElement>(null);
   const boxes = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const [focus, setFocus] = useState<{ id: string; at: Caret } | null>(null);
-  const [slash, setSlash] = useState<{ id: string; q: string; i: number } | null>(null);
+  const [slash, setSlash] = useState<{ id: string; q: string; i: number; cat: string | null } | null>(null);
   const [drag, setDrag] = useState<{ id: string; target: string | null; where: Where; x: number; y: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
   // The block picked (Notion's blue tint): by its handle, or a click on a plug. Typing in a line un-picks.
-  const [lit, setLit] = useState<string | null>(null);
+  const [ownLit, setOwnLit] = useState<string | null>(null);
+  const lit = edit?.setLit ? edit.lit ?? null : ownLit;
+  const setLit = edit?.setLit ?? setOwnLit;
   const [menu, setMenu] = useState<string | null>(null);
   const [live, setLive] = useState<Record<string, number>>({});
 
@@ -150,8 +148,10 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
   const ticked = (b: Block) => recs.some((r) => r.id === tickId(b) && r.v.tick === true);
   const tick = (b: Block) => { const on = !ticked(b); set((all) => [...all.filter((r) => r.id !== tickId(b)), { id: tickId(b), b: b.id, v: { tick: on }, at: Date.now() }]); };
 
-  const matches = slash ? menuMatches(slash.q) : [];
-  const pick = (b: Block, item: MenuItem) => {
+  const matches: Row[] = slash ? pickerRows(slash.q, slash.cat) : [];
+  const pick = (b: Block, row: Row) => {
+    if (isCat(row)) { if (slash) setSlash({ ...slash, cat: row.cat, i: 0 }); return; }
+    const item: MenuItem = row;
     setSlash(null);
     if (item.plug) {
       const fresh = plugBlock(item.plug, blocks);
@@ -173,7 +173,8 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
         patch(b.id, { style, text: v.slice(m[0].length) }); return;
       }
     }
-    if (v.startsWith("/") && !v.includes("\n") && (slash?.id === b.id || !(b.text ?? "").length || b.text === "/")) setSlash({ id: b.id, q: v.slice(1), i: 0 });
+    if (v === "/" && !(b.text ?? "").length && edit?.onPlugs && window.innerWidth < 640) { patch(b.id, { text: "" }); edit.onPlugs(b.id); return; }
+    if (v.startsWith("/") && !v.includes("\n") && (slash?.id === b.id || !(b.text ?? "").length || b.text === "/")) setSlash({ id: b.id, q: v.slice(1), i: slash?.id === b.id && v.slice(1) === slash.q ? slash.i : 0, cat: slash?.id === b.id ? slash.cat : null });
     else if (slash?.id === b.id) setSlash(null);
     patch(b.id, { text: v }, `t-${b.id}`);
   };
@@ -184,8 +185,10 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     if (slash?.id === b.id && matches.length) {
       if (e.key === "ArrowDown") { e.preventDefault(); setSlash({ ...slash, i: (slash.i + 1) % matches.length }); return; }
       if (e.key === "ArrowUp") { e.preventDefault(); setSlash({ ...slash, i: (slash.i - 1 + matches.length) % matches.length }); return; }
-      if (e.key === "Enter") { e.preventDefault(); pick(b, matches[slash.i] ?? matches[0]); return; }
+      if (e.key === "Enter" || (e.key === "ArrowRight" && isCat(matches[slash.i] ?? matches[0]))) { e.preventDefault(); pick(b, matches[slash.i] ?? matches[0]); return; }
     }
+    // In a group: left arrow, or Backspace on the bare "/", goes back to the groups.
+    if (slash?.id === b.id && slash.cat && !slash.q && (e.key === "ArrowLeft" || e.key === "Backspace")) { e.preventDefault(); setSlash({ ...slash, cat: null, i: 0 }); return; }
     if (e.key === "Escape" && slash) { if (text === "/") patch(b.id, { text: "" }); setSlash(null); return; }
     const i = texts.findIndex((x) => x.id === b.id);
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -225,6 +228,8 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     setList?.((l) => moveBlock(l, id, other[0].id, dir < 0 ? "before" : "after"));
   };
 
+  useEffect(() => { if (lit && !blocks.some((x) => x.id === lit) && edit?.setLit === undefined) setOwnLit(null); }, [blocks, lit, edit?.setLit]);
+
   // Keys for a picked block, as in Notion: Delete, Escape, arrows, Cmd/Ctrl+D, Enter to write in a line.
   useEffect(() => {
     if (!edit || !lit) return;
@@ -259,7 +264,11 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
       if (!moved) { moved = true; setMenu(null); setLit(null); }
       document.body.style.userSelect = "none";
-      if (ev.clientY < 70) window.scrollBy(0, -16); else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 16);
+      // Near the top or bottom edge the page scrolls (the maker's own scroller when it's full screen).
+      const sc = root.current?.closest<HTMLElement>("[data-maker-scroll]");
+      const top = sc ? sc.getBoundingClientRect().top : 0, bottom = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
+      const by = ev.clientY < top + 70 ? -16 : ev.clientY > bottom - 70 ? 16 : 0;
+      if (by) (sc ?? window).scrollBy(0, by);
       const nodes = [...(root.current?.querySelectorAll<HTMLElement>("[data-page-block]") ?? [])].filter((n) => n.dataset.pageBlock !== id && n.closest("[data-page-root]") === root.current);
       let best: { el: HTMLElement; d: number } | null = null;
       for (const el of nodes) {
@@ -280,7 +289,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
       document.body.style.userSelect = "";
       const d = dragRef.current;
-      if (!moved) { pickBlock(id); setMenu((m) => (m === id ? null : id)); }
+      if (!moved) { pickBlock(id); if (edit.menuOnTap !== false) setMenu((m) => (m === id ? null : id)); }
       else if (d?.target) edit.setBlocks((l) => moveBlock(l, d.id, d.target!, d.where));
       setDrag(null);
     };
@@ -318,7 +327,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     const next = newText("p", menuOpen ? "/" : "");
     setList?.((l) => insertAfter(l, b?.id ?? (l[l.length - 1]?.id ?? null), next));
     setFocus({ id: next.id, at: "end" });
-    if (menuOpen) setSlash({ id: next.id, q: "", i: 0 });
+    if (menuOpen) setSlash({ id: next.id, q: "", i: 0, cat: null });
   };
 
   const one = (b: Block) => {
@@ -345,7 +354,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
         onClickCapture={edit && !editingText ? (e) => { if (!picked) { e.preventDefault(); e.stopPropagation(); pickBlock(b.id); setMenu(null); } } : undefined}>
         {plugin ? <div style={lookStyle(look)}>{body}</div> : body}
         {picked && <i className="pointer-events-none absolute -inset-[3px] rounded-[5px]" style={{ background: "#2383e21f" }} data-testid="page-picked" />}
-        {slash?.id === b.id && <SlashMenu items={matches} query={slash.q} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} />}
+        {slash?.id === b.id && <SlashMenu rows={matches} query={slash.q} cat={slash.cat} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} onBack={() => setSlash({ ...slash, cat: null, i: 0 })} />}
       </div>
       {menu === b.id && edit && <BlockMenu b={b} close={() => setMenu(null)} canUp={rows[0]?.every((x) => x.id !== b.id)} canDown={rows[rows.length - 1]?.every((x) => x.id !== b.id)}
         onAsk={edit.onAsk ? () => { setMenu(null); edit.onAsk!(b.id); } : undefined} onOpen={edit.onOpen && plugin ? () => { setMenu(null); edit.onOpen!(b.id); } : undefined}
@@ -372,7 +381,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     })}
     {edit && <button type="button" onClick={() => { const last = blocks[blocks.length - 1]; if (last?.type === "text" && !(last.text ?? "")) setFocus({ id: last.id, at: "end" }); else addBelow(null); }}
       className="mt-1 min-h-16 rounded px-0.5 text-left text-[14px] text-transparent transition-colors hover:text-[#a5a29a]" data-testid="page-add-line">Click to write, or type / for plugs</button>}
-    {drag && ghost && drag.target !== null && createPortal(<div className="pointer-events-none fixed z-[100] flex max-w-[16rem] items-center gap-2 rounded-md border border-[#e9e9e7] bg-white/95 px-2.5 py-1.5 text-[13px] text-[#37352f] shadow-[0_8px_24px_#0000001f]"
+    {drag && ghost && drag.target !== null && createPortal(<div className="pointer-events-none fixed z-[1200] flex max-w-[16rem] items-center gap-2 rounded-md border border-[#e9e9e7] bg-white/95 px-2.5 py-1.5 text-[13px] text-[#37352f] shadow-[0_8px_24px_#0000001f]"
       style={{ left: drag.x + 14, top: drag.y + 8 }} data-testid="page-drag-ghost">
       {(() => { const I = kitIcon(BLOCK_INFO[ghost.type].icon); return <I className="h-4 w-4 shrink-0 text-[#787774]" aria-hidden />; })()}
       <span className="truncate">{ghost.type === "text" ? (ghost.text || "Text").slice(0, 40) : ghost.title || BLOCK_INFO[ghost.type].name}</span></div>, document.body)}
@@ -417,25 +426,24 @@ function BlockMenu({ b, close, canUp, canDown, onAsk, onOpen, onDupe, onDelete, 
   </>;
 }
 
-function SlashMenu({ items, query, active, onPick, onHover }: { items: MenuItem[]; query: string; active: number; onPick: (i: MenuItem) => void; onHover: (i: number) => void }) {
+/** The "/" menu on a computer: the groups first, a group's plugs, or everything that matches what's typed. */
+function SlashMenu({ rows, query, cat, active, onPick, onHover, onBack }: { rows: Row[]; query: string; cat: string | null; active: number; onPick: (r: Row) => void; onHover: (i: number) => void; onBack: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
-  if (!items.length) return <div data-page-menu className="absolute left-0 top-full z-30 mt-1 rounded-lg border border-[#e9e9e7] bg-white px-3 py-2 text-[13px] text-[#787774] shadow-[0_10px_32px_#0f0f0f26]">No plug called "{query}". Ask Ari for it.</div>;
-  let last = "";
-  return <div ref={list} role="listbox" aria-label="Plugs" data-page-menu className="absolute left-0 top-full z-30 mt-1 max-h-[22rem] w-[19rem] overflow-y-auto rounded-lg border border-[#e9e9e7] bg-white p-1 text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a]" data-testid="page-slash" data-light-island>
-    {items.map((it, i) => {
-      const head = !query && it.section !== last ? it.section : null; last = it.section;
-      const I = kitIcon(it.icon);
-      return <Fragment key={it.key}>
-        {head && <p className="px-2 pb-1 pt-2 text-[11.5px] font-medium text-[#a5a29a]">{head === "Basic" ? "Basic blocks" : head}</p>}
-        <button type="button" role="option" aria-selected={i === active} data-i={i}
-          onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(it)} onMouseEnter={() => onHover(i)}
-          className={`flex w-full items-center gap-2.5 rounded-[4px] px-1.5 py-1 text-left ${i === active ? "bg-[#37352f0f]" : ""}`} data-testid={`slash-${it.key}`}>
-          <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[4px] border border-[#e9e9e7] bg-white text-[12px] font-semibold text-[#55534e]">{it.mark ?? <I className="h-[18px] w-[18px]" aria-hidden />}</span>
-          <span className="min-w-0"><span className="block truncate text-[13.5px]">{it.name}</span><span className="block truncate text-[11.5px] text-[#a5a29a]">{it.line}</span></span>
-        </button>
-      </Fragment>;
-    })}
+  useEffect(() => { list.current?.scrollTo({ top: 0 }); }, [cat]);
+  // Opens upward when there isn't room below.
+  const [up, setUp] = useState(false);
+  const shell = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const el = shell.current?.parentElement; if (!el) return; const r = el.getBoundingClientRect(); setUp(window.innerHeight - r.bottom < 300 && r.top > 340); }, []);
+  return <div ref={shell} data-page-menu data-light-island className={`absolute left-0 z-30 w-[20rem] rounded-lg border border-[#e9e9e7] bg-white text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a] ${up ? "bottom-full mb-1" : "top-full mt-1"}`} data-testid="page-slash">
+    <div className="flex h-8 items-center border-b border-[#37352f0f] px-1.5 text-[12px] text-[#a5a29a]">
+      {cat && !query ? <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onBack} className="inline-flex h-6 items-center gap-0.5 rounded px-1 font-medium text-[#55534e] hover:bg-[#37352f0f]" data-testid="picker-back"><ChevronLeft className="h-4 w-4" />{catName(cat)}</button>
+        : <span className="px-1">{query ? `Plugs and blocks matching "${query}"` : "Pick a group, or keep typing to search"}</span>}
+    </div>
+    <div ref={list} role="listbox" aria-label="Plugs" className="max-h-[20rem] overflow-y-auto p-1">
+      {rows.map((r, i) => <PickerRow key={r.key} r={r} active={i === active} dataI={i} onClick={() => onPick(r)} onHover={() => onHover(i)} />)}
+      {!rows.length && <p className="px-2 py-3 text-[13px] text-[#787774]">Nothing called "{query}". Ask Ari for it.</p>}
+    </div>
   </div>;
 }
 

@@ -103,18 +103,46 @@ test("Ari only builds plugins, and what it sends is cleaned into the same plugin
 
 test("Plugin Maker is a quiet page with Ari and the plugs beside it, and no Notion wording", () => {
   const ai = read("client/src/components/plugin-maker/MakerAI.tsx");
-  for (const id of ["maker-chat", "maker-plugs", "maker-canvas", "maker-plug-panel", "maker-mic", "maker-ask", "maker-chat-plugs", "maker-sidebar", "maker-ari-toggle"]) assert.ok(ai.includes(id), id);
+  for (const id of ["maker-chat", "maker-canvas", "maker-plug-panel", "maker-mic", "maker-ask", "maker-chat-plugs", "maker-sidebar", "maker-ari-toggle", "maker-full-screen", "maker-toolbar", "maker-tb-delete", "maker-tb-add", "maker-sheet-", "maker-note-undo"]) assert.ok(ai.includes(id), id);
   assert.ok(ai.includes('"/api/plugin-maker/ai"') && ai.includes("listen("), "Ari is asked, and can be talked to");
   assert.ok(ai.includes("freeToPage(spec)"), "an older plugin opens as a page");
   const page = read("client/src/components/plugin-maker/PageView.tsx");
   for (const id of ["page-grip", "page-add-below", "page-block-menu", "page-picked", "page-drag-ghost", "page-col-resize", "page-slash", "block-menu-ask", "block-menu-settings", "block-menu-color", "block-menu-delete"]) assert.ok(page.includes(id), id);
-  assert.ok(page.includes("PLUGS.map") && page.includes("plugBlock("), "every plug is in the / menu");
+  const picker = read("client/src/components/plugin-maker/PlugPicker.tsx");
+  assert.ok(picker.includes("PLUGS.map") && page.includes("plugBlock(") && page.includes("pickerRows("), "every plug is in the / menu, by group");
   assert.ok(/"Backspace" \|\| e\.key === "Delete"/.test(page) && page.includes('e.key === "Escape"'), "a picked block answers the keyboard");
   const app = read("client/src/components/plugin-maker/MakerApp.tsx");
   assert.ok(app.includes("<MakerAI"), "Plugin Maker opens on it");
-  for (const f of ["client/src/components/plugin-maker/MakerAI.tsx", "client/src/components/plugin-maker/MakerApp.tsx", "client/src/components/plugin-maker/PageView.tsx", "shared/plugs.ts", "shared/pluginStore.ts"]) {
+  for (const f of ["client/src/components/plugin-maker/MakerAI.tsx", "client/src/components/plugin-maker/MakerApp.tsx", "client/src/components/plugin-maker/PageView.tsx", "client/src/components/plugin-maker/PlugPicker.tsx", "shared/plugs.ts", "shared/pluginStore.ts"]) {
     const words = read(f).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join("\n");
     assert.ok(!/Notion/.test(words), `${f} says Notion`);
   }
   assert.ok(!/Notion/.test(BLOCK_INFO.database.line));
+});
+
+test("plugs are found by group first, then searched across every group", async () => {
+  const { CATS, pickerRows, isCat, ALL_ITEMS } = await import("../client/src/components/plugin-maker/PlugPicker");
+  const groups = pickerRows("", null);
+  assert.ok(groups.every(isCat), "the groups come first, not one long list");
+  assert.equal(groups.length, CATS.length);
+  assert.equal((groups[0] as any).cat, "Basic");
+  for (const g of CATS) { assert.ok(g.count > 0, g.cat); assert.ok(KIT_ICONS[g.icon], `${g.cat}: ${g.icon}`); assert.ok(!EMOJI.test(g.name + g.line)); }
+  assert.equal(CATS.reduce((n, g) => n + g.count, 0), ALL_ITEMS.length, "every plug is in a group");
+  const time = pickerRows("", "Time");
+  assert.ok(time.length >= 20 && time.every((r) => !isCat(r) && r.section === "Time"));
+  const found = pickerRows("timer", "Time");
+  assert.ok(found.length > 0 && found.every((r) => !isCat(r)), "typing searches everything");
+  assert.ok(pickerRows("heading", null).some((r) => !isCat(r) && r.slash?.style === "h1"));
+  assert.deepEqual(pickerRows("zzzznothing", null), []);
+});
+
+test("every plug added is shown and can be undone; a picked block can be deleted from the phone's toolbar", () => {
+  const ai = read("client/src/components/plugin-maker/MakerAI.tsx");
+  assert.ok(/say\(`Added \$\{p\.name\}\.`, true\)/.test(ai), "a note says what was added, with Undo");
+  assert.ok(ai.includes("show(made.id)"), "the page scrolls to the new plug and picks it");
+  assert.ok(/if \(!wide\) setSheet\(null\)/.test(ai), "on a phone the plug sheet closes once one is picked");
+  assert.ok(ai.includes("removeOne(picked.id)") && ai.includes("shiftOne(picked.id, -1)") && ai.includes("dupeOne(picked.id)"), "delete, move and copy from the toolbar");
+  assert.ok(ai.includes("visualViewport"), "the toolbar rides above the keyboard");
+  assert.ok(ai.includes('localStorage.getItem("maker-full") !== "0"'), "full screen unless turned off");
+  assert.ok(!/move=\{\(\) => \{\}\}/.test(ai) && !/dupe=\{\(\) => \{\}\}/.test(ai), "a plug's settings move and copy for real");
 });

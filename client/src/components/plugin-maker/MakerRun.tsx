@@ -53,6 +53,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
   /** In the Studio: the picked block, and picking one; on a page also the page open (path) and changing its blocks. */
   edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"]; onPlace?: (id: string, pos: PlugPos) => void;
     onOpen?: (id: string) => void; onAsk?: (id: string) => void;
+    lit?: string | null; setLit?: (id: string | null) => void; onPlugs?: (lineId: string) => void; menuOnTap?: boolean;
     /** Renames the page where it stands (its name and line), in Plugin Maker. */
     setTop?: (p: { name?: string; tagline?: string }) => void; topExtra?: ReactNode };
   /** Keeps a change to the plugin itself (a database's columns and views) where it's theirs to change. */
@@ -120,7 +121,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
             onTop={edit?.setTop} extra={edit?.topExtra} />
           {picked && <div role="status" className={`${box} mb-3 flex items-center gap-3 px-4 py-3`}><Shuffle className="h-4 w-4 shrink-0 text-[var(--mk-a)]" /><b className="min-w-0 flex-1 text-[15px]">{picked}</b><button type="button" className={btnG} onClick={() => setPicked(null)} aria-label="Close"><X className="h-4 w-4" /></button></div>}
           <PageBody key={okPath.join("/")} blocks={list} recs={records} set={setRecords} openPage={(id) => setPath([...okPath, id])} saveBlock={saveBlock}
-            edit={edit?.setBlocks ? { selected: edit.selected, onSelect: edit.onSelect, setBlocks: edit.setBlocks, onOpen: edit.onOpen, onAsk: edit.onAsk } : undefined}
+            edit={edit?.setBlocks ? { selected: edit.selected, onSelect: edit.onSelect, setBlocks: edit.setBlocks, onOpen: edit.onOpen, onAsk: edit.onAsk, lit: edit.lit, setLit: edit.setLit, onPlugs: edit.onPlugs, menuOnTap: edit.menuOnTap } : undefined}
             renderPlugin={(b) => <div ref={(el) => { refs.current[b.id] = el; }}><BlockView b={b} ctx={ctx} /></div>} />
         </div>
       </div>
