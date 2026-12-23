@@ -53,6 +53,7 @@ const WORKSPACE = {
     T("t12", "Answer the school's field trip email", "family", d(0), { done: true, completedAt: now }),
   ],
   family: {
+    sections: { "video-editor": true },
     members: [
       { id: "me", name: "Jordan", emoji: "🙂", color: "#6d5ce8", kind: "adult" },
       { id: "sam", name: "Sam", emoji: "😎", color: "#0ea5e9", kind: "adult" },
