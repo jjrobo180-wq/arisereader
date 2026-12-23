@@ -930,8 +930,13 @@ struct LaunchView: View {
 extension WidgetConfiguration {
     /// The whole-page size iOS 27 brought to iPhone. Before iOS 27 these designs aren't offered.
     func launchFamilies() -> some WidgetConfiguration {
+        #if ARISE_PRE_IOS27_SDK
+        // Built with an older Xcode (when GitHub's Xcode 27 Macs aren't free): the size doesn't exist there.
+        return self.supportedFamilies([])
+        #else
         if #available(iOS 27.0, *) { return self.supportedFamilies([.systemExtraLargePortrait]) }
         return self.supportedFamilies([])
+        #endif
     }
 }
 

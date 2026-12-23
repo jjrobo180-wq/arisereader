@@ -52,6 +52,8 @@ jobs:
           if [[ "$(printf '%s\n' 27.1 "$SDK" | sort -V | head -1)" != "27.1" ]]; then
             echo "::warning title=iPhone Duo::The iOS $SDK SDK is older than 27.1, so the app won't fill the iPhone Duo's inner screen."
           fi
+          # Older than iOS 27: leave out what only the iOS 27 SDK has (the whole-page widget size).
+          if [[ "$(printf '%s\n' 27.0 "$SDK" | sort -V | head -1)" != "27.0" ]]; then echo "SWIFT_OLD_SDK=OTHER_SWIFT_FLAGS=\$(inherited) -DARISE_PRE_IOS27_SDK" >> "$GITHUB_ENV"; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -323,7 +325,7 @@ jobs:
         working-directory: arisetodo/ios-app
         run: |
           set -euo pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/ARISEToDo.xcarchive" archive
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/ARISEToDo.xcarchive" ${SWIFT_OLD_SDK:+"$SWIFT_OLD_SDK"} archive
           test -d "$RUNNER_TEMP/ARISEToDo.xcarchive/Products/Applications/App.app/PlugIns/AriseWidgets.appex"
           if [[ "${SHARE:-}" == 1 ]]; then test -d "$RUNNER_TEMP/ARISEToDo.xcarchive/Products/Applications/App.app/PlugIns/AriseShare.appex"; fi
       - name: Archive signed app for physical iPhone
@@ -342,6 +344,7 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             $HEALTH_ENTITLEMENTS \
+            ${SWIFT_OLD_SDK:+"$SWIFT_OLD_SDK"} \
             archive
       - name: Show what the signed app is allowed to use (Apple Health, Sign in with Apple)
         run: |
