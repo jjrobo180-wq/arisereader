@@ -1,20 +1,25 @@
-// Notion-style pages in Plugin Maker (the owner, Dec 22, 2026: "merge, start step 1"). A page is blocks in rows:
-// text in every style, toggles, callouts, dividers, pictures, pages inside pages, databases and every Plugin Maker
-// block. In the Studio the page is edited where it stands: type, press Enter for a new line, "/" for any block,
-// "# " or "- " for a heading or a list, and drag a block's handle to move it, or beside another to make columns.
+// Pages in Plugin Maker (Dec 22, 2026). A page is blocks in rows: text in every style, toggles, callouts, dividers,
+// pictures, pages inside pages, databases and every plug (shared/plugs.ts). It's edited where it stands, minimal and
+// quiet like Notion ("i want notion style minimistic plugs and builds"): type, Enter for a new line, "/" or the + for
+// any plug, "# " or "- " for a heading or a list. Hover a block for its handle: drag it above, below, or to another's
+// left or right edge for columns (a card follows the pointer); click it for its menu. A picked block gets a soft blue
+// tint and answers Delete, Escape, the arrows and Cmd/Ctrl+D. The space between columns drags to size them.
 // Everything is settings (shared/pluginMaker.ts); nothing here runs anything a page brings.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ChevronRight, GripVertical, ImagePlus, Plus } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowDown, ArrowUp, ChevronRight, Copy, GripVertical, ImagePlus, Palette, Plus, Repeat2, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
+import { PLUGS, plugBlock, type PlugDef } from "@shared/plugs";
+import { lookStyle } from "./FreeCanvas";
 import { useHubTasks } from "@/lib/hubTasksBridge";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import TableView from "@/components/templates/TableView";
 import {
-  BLOCK_INFO, PHOTO_MAX, TEXT_STYLE_INFO, agendaRange, todosFor, dbDoc, dbRecords, insertAfter, moveBlock, newText, pageRows, removeBlock, slashMatches, turnInto,
-  type Block, type Cover, type MakerRecord, type MakerSpec, type SlashItem, type TextStyle,
+  BLOCK_INFO, PAGE_BLOCKS, PHOTO_MAX, SLASH_ITEMS, TEXT_STYLES, TEXT_STYLE_INFO, agendaRange, todosFor, dbDoc, dbRecords, copyBlock, insertAfter, moveBlock, newText, pageRows, removeBlock, turnInto,
+  type Block, type Cover, type MakerRecord, type PlugLook, type MakerSpec, type SlashItem, type TextStyle,
 } from "@shared/pluginMaker";
 
 type SetRecs = (update: (all: MakerRecord[]) => MakerRecord[]) => void;
-type Where = "before" | "after" | "beside";
+type Where = "before" | "after" | "beside" | "left";
 type Caret = "start" | "end" | number;
 
 /** The Studio's hold on the page being edited (the page at the current path). */
@@ -23,6 +28,10 @@ export type PageEdit = {
   onSelect: (id: string) => void;
   /** Changes this page's blocks. `coalesce` keeps typing in one block as one step of Undo. */
   setBlocks: (change: (list: Block[]) => Block[], coalesce?: string) => void;
+  /** Opens a plug's settings (its handle's menu, or a double click). */
+  onOpen?: (id: string) => void;
+  /** Asks Ari about a block. */
+  onAsk?: (id: string) => void;
 };
 
 /** A cover band, made from the page's own color. */
@@ -66,16 +75,42 @@ export async function smallPicture(file: File): Promise<string | null> {
 }
 
 /** A text box that grows with what's typed in it. */
-function Grow({ value, onChange, onKeyDown, onFocus, className, placeholder, label, setRef }: {
+function Grow({ value, onChange, onKeyDown, onFocus, className, placeholder, label, setRef, hint }: {
   value: string; onChange: (v: string) => void; onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onFocus?: () => void;
   className: string; placeholder?: string; label: string; setRef?: (el: HTMLTextAreaElement | null) => void;
+  /** Shows the placeholder even when it's not being typed in (a page's only line). */
+  hint?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement | null>(null);
-  useLayoutEffect(() => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }, [value]);
+  const fit = () => { const el = ref.current; if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } };
+  useLayoutEffect(fit, [value]);
+  // Also when it's first shown or gets wider or narrower (a page drawn while hidden, a column dragged).
+  useEffect(() => { const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return; let w = el.clientWidth; const ro = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; fit(); } }); ro.observe(el); return () => ro.disconnect(); }, []);
+  // Phones write every text box at 16px so iPhone never zooms (index.css); a heading keeps its own size, which is bigger.
+  useLayoutEffect(() => { const el = ref.current; if (!el) return; const px = parseFloat(/text-\[(\d+(?:\.\d+)?)px\]/.exec(className)?.[1] ?? "0"); if (px > 16) el.style.setProperty("font-size", `${px}px`, "important"); else el.style.removeProperty("font-size"); }, [className]);
   return <textarea ref={(el) => { ref.current = el; setRef?.(el); }} rows={1} value={value} placeholder={placeholder} aria-label={label} spellCheck
     onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} onFocus={onFocus}
-    className={`block w-full resize-none overflow-hidden bg-transparent p-0 text-inherit outline-none placeholder:text-[color-mix(in_srgb,var(--mk-sub)_70%,transparent)] ${className}`} />;
+    className={`block w-full resize-none overflow-hidden bg-transparent p-0 text-inherit outline-none placeholder:text-[color-mix(in_srgb,var(--mk-sub)_70%,transparent)] ${hint ? "" : "placeholder:opacity-0 focus:placeholder:opacity-100"} ${className}`} />;
 }
+
+// Notion-style colors for a block's words and background (the block menu's Color).
+export const INKS: [string, string][] = [["Gray", "#787774"], ["Brown", "#9f6b53"], ["Orange", "#d9730d"], ["Yellow", "#cb912f"], ["Green", "#448361"], ["Blue", "#337ea9"], ["Purple", "#9065b0"], ["Pink", "#c14c8a"], ["Red", "#d44c47"]];
+export const BGS: [string, string][] = [["Gray", "#f1f1ef"], ["Brown", "#f4eeee"], ["Orange", "#fbecdd"], ["Yellow", "#fbf3db"], ["Green", "#edf3ec"], ["Blue", "#e7f3f8"], ["Purple", "#f6f3f9"], ["Pink", "#faf1f5"], ["Red", "#fdebec"]];
+
+/** What the "/" menu and the + offer: the page's own blocks, then every plug by its group. */
+type MenuItem = { key: string; name: string; line: string; icon: string; mark?: string; section: string; slash?: SlashItem; plug?: PlugDef };
+const BASIC: MenuItem[] = SLASH_ITEMS.filter((x) => BLOCK_INFO[x.type].group === "Page").map((x) => ({ key: x.key, name: x.name, line: x.line, icon: BLOCK_INFO[x.type].icon, mark: x.style ? TEXT_STYLE_INFO[x.style].mark : undefined, section: "Basic", slash: x }));
+const PLUG_ITEMS: MenuItem[] = PLUGS.map((p) => ({ key: `plug-${p.id}`, name: p.name, line: BLOCK_INFO[p.block.type].name, icon: p.icon, section: p.cat, plug: p }));
+const ALL_ITEMS = [...BASIC, ...PLUG_ITEMS];
+export function menuMatches(query: string): MenuItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return ALL_ITEMS;
+  const words = q.split(/\s+/);
+  return ALL_ITEMS.filter((x) => { const hay = `${x.name} ${x.line} ${x.section}`.toLowerCase(); return words.every((w) => hay.includes(w)); })
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q))).slice(0, 60);
+}
+const typing = (el: Element | null) => !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
+const LINE = "#2383e2";
 
 /** One page: its blocks in rows, read or edited. */
 export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, saveBlock }: {
@@ -86,12 +121,17 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
   saveBlock?: (b: Block) => void;
 }) {
   const rows = useMemo(() => pageRows(blocks), [blocks]);
+  const root = useRef<HTMLDivElement>(null);
   const boxes = useRef<Record<string, HTMLTextAreaElement | null>>({});
   const [focus, setFocus] = useState<{ id: string; at: Caret } | null>(null);
   const [slash, setSlash] = useState<{ id: string; q: string; i: number } | null>(null);
-  const [drag, setDrag] = useState<{ id: string; target: string | null; where: Where } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; target: string | null; where: Where; x: number; y: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  // The block picked (Notion's blue tint): by its handle, or a click on a plug. Typing in a line un-picks.
+  const [lit, setLit] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [live, setLive] = useState<Record<string, number>>({});
 
   useEffect(() => {
     if (!focus) return;
@@ -105,15 +145,24 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
   const texts = blocks.filter((b) => b.type === "text");
   const setList = edit?.setBlocks;
   const patch = (id: string, p: Partial<Block>, coalesce?: string) => setList?.((l) => l.map((x) => (x.id === id ? { ...x, ...p } : x)), coalesce);
+  const pickBlock = (id: string | null) => { setLit(id); if (id) edit?.onSelect(id); };
 
   const ticked = (b: Block) => recs.some((r) => r.id === tickId(b) && r.v.tick === true);
   const tick = (b: Block) => { const on = !ticked(b); set((all) => [...all.filter((r) => r.id !== tickId(b)), { id: tickId(b), b: b.id, v: { tick: on }, at: Date.now() }]); };
 
-  const matches = slash ? slashMatches(slash.q).slice(0, 10) : [];
-  const pick = (b: Block, item: SlashItem) => {
+  const matches = slash ? menuMatches(slash.q) : [];
+  const pick = (b: Block, item: MenuItem) => {
     setSlash(null);
-    setList?.((l) => l.map((x) => (x.id === b.id ? turnInto(x, item, l) : x)));
-    if (item.type === "text") setFocus({ id: b.id, at: "end" }); else edit?.onSelect(b.id);
+    if (item.plug) {
+      const fresh = plugBlock(item.plug, blocks);
+      const next = { ...fresh, ...(b.beside ? { beside: true } : {}), ...(b.grow ? { grow: b.grow } : {}) };
+      setList?.((l) => l.map((x) => (x.id === b.id ? next : x)));
+      pickBlock(next.id);
+      return;
+    }
+    if (!item.slash) return;
+    setList?.((l) => l.map((x) => (x.id === b.id ? turnInto(x, item.slash!, l) : x)));
+    if (item.slash.type === "text") setFocus({ id: b.id, at: "end" }); else pickBlock(b.id);
   };
 
   const typed = (b: Block, v: string) => {
@@ -137,7 +186,7 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
       if (e.key === "ArrowUp") { e.preventDefault(); setSlash({ ...slash, i: (slash.i - 1 + matches.length) % matches.length }); return; }
       if (e.key === "Enter") { e.preventDefault(); pick(b, matches[slash.i] ?? matches[0]); return; }
     }
-    if (e.key === "Escape" && slash) { setSlash(null); return; }
+    if (e.key === "Escape" && slash) { if (text === "/") patch(b.id, { text: "" }); setSlash(null); return; }
     const i = texts.findIndex((x) => x.id === b.id);
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -161,7 +210,46 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     if (e.key === "ArrowDown" && el.selectionEnd === text.length && i < texts.length - 1) { e.preventDefault(); setFocus({ id: texts[i + 1].id, at: "start" }); }
   };
 
-  // Drag a block by its handle: before or after another, or beside it for columns. A tap on the handle picks the block.
+  // What a picked block can do: copy, move a row up or down, delete.
+  const dupe = (id: string) => { const b = blocks.find((x) => x.id === id); if (!b) return; const c = copyBlock(b); setList?.((l) => insertAfter(l, id, c)); pickBlock(c.id); };
+  const remove = (id: string) => {
+    const at = blocks.findIndex((x) => x.id === id);
+    setList?.((l) => removeBlock(l, id)); setMenu(null);
+    const near = blocks[at + 1] ?? blocks[at - 1];
+    setLit(near && near.id !== id ? near.id : null);
+  };
+  const shift = (id: string, dir: -1 | 1) => {
+    const r = rows.findIndex((row) => row.some((x) => x.id === id));
+    const other = rows[r + dir];
+    if (!other) return;
+    setList?.((l) => moveBlock(l, id, other[0].id, dir < 0 ? "before" : "after"));
+  };
+
+  // Keys for a picked block, as in Notion: Delete, Escape, arrows, Cmd/Ctrl+D, Enter to write in a line.
+  useEffect(() => {
+    if (!edit || !lit) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (typing(document.activeElement)) return;
+      const b = blocks.find((x) => x.id === lit);
+      if (!b) return;
+      const i = blocks.indexOf(b);
+      if (e.key === "Escape") { if (menu) setMenu(null); else setLit(null); }
+      else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); remove(b.id); }
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") { e.preventDefault(); dupe(b.id); }
+      else if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); shift(b.id, e.key === "ArrowUp" ? -1 : 1); }
+      else if (e.key === "ArrowUp" && i > 0) { e.preventDefault(); pickBlock(blocks[i - 1].id); }
+      else if (e.key === "ArrowDown" && i < blocks.length - 1) { e.preventDefault(); pickBlock(blocks[i + 1].id); }
+      else if (e.key === "Enter" && b.type === "text") { e.preventDefault(); setLit(null); setFocus({ id: b.id, at: "end" }); }
+      else return;
+    };
+    // A click anywhere that isn't a block (or its menu) un-picks it.
+    const onDown = (e: PointerEvent) => { const t = e.target as HTMLElement | null; if (!t?.closest("[data-page-block], [data-page-menu], [data-maker-keep]")) { setLit(null); setMenu(null); } };
+    window.addEventListener("keydown", onKey); window.addEventListener("pointerdown", onDown);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("pointerdown", onDown); };
+  });
+
+  // Drag a block by its handle. The nearest block under the pointer decides: above or below it (the whole row), or at
+  // its left or right edge for a new column. A small card follows the pointer. A tap on the handle opens its menu.
   const startDrag = (id: string) => (e: ReactPointerEvent) => {
     if (!edit) return;
     e.preventDefault();
@@ -169,75 +257,189 @@ export function PageBody({ blocks, recs, set, edit, openPage, renderPlugin, save
     let moved = false;
     const move = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
-      moved = true;
+      if (!moved) { moved = true; setMenu(null); setLit(null); }
       document.body.style.userSelect = "none";
-      if (ev.clientY < 70) window.scrollBy(0, -14); else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
-      const el = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest("[data-page-block]") as HTMLElement | null;
-      const target = el?.dataset.pageBlock ?? null;
-      if (!el || !target || target === id) { setDrag({ id, target: null, where: "after" }); return; }
-      const r = el.getBoundingClientRect();
-      const where: Where = window.innerWidth >= 640 && ev.clientX > r.right - Math.min(90, r.width * 0.25) ? "beside" : ev.clientY < r.top + r.height / 2 ? "before" : "after";
-      setDrag({ id, target, where });
+      if (ev.clientY < 70) window.scrollBy(0, -16); else if (ev.clientY > window.innerHeight - 70) window.scrollBy(0, 16);
+      const nodes = [...(root.current?.querySelectorAll<HTMLElement>("[data-page-block]") ?? [])].filter((n) => n.dataset.pageBlock !== id && n.closest("[data-page-root]") === root.current);
+      let best: { el: HTMLElement; d: number } | null = null;
+      for (const el of nodes) {
+        const r = el.getBoundingClientRect();
+        const dy = Math.max(0, r.top - ev.clientY, ev.clientY - r.bottom), dx = Math.max(0, r.left - ev.clientX, ev.clientX - r.right);
+        const d = dy + dx * 0.6;
+        if (!best || d < best.d) best = { el, d };
+      }
+      if (!best) { setDrag({ id, target: null, where: "after", x: ev.clientX, y: ev.clientY }); return; }
+      const r = best.el.getBoundingClientRect();
+      const wide = (root.current?.clientWidth ?? 0) >= 560;
+      const edgeW = Math.min(72, r.width * 0.22);
+      const inside = ev.clientY >= r.top && ev.clientY <= r.bottom;
+      const where: Where = wide && inside && ev.clientX < r.left + edgeW ? "left" : wide && inside && ev.clientX > r.right - edgeW ? "beside" : ev.clientY < r.top + r.height / 2 ? "before" : "after";
+      setDrag({ id, target: best.el.dataset.pageBlock ?? null, where, x: ev.clientX, y: ev.clientY });
     };
     const up = () => {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
       document.body.style.userSelect = "";
       const d = dragRef.current;
-      if (!moved) edit.onSelect(id);
+      if (!moved) { pickBlock(id); setMenu((m) => (m === id ? null : id)); }
       else if (d?.target) edit.setBlocks((l) => moveBlock(l, d.id, d.target!, d.where));
       setDrag(null);
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   };
 
-  const addBelow = (b: Block | null) => { const next = newText("p"); setList?.((l) => insertAfter(l, b?.id ?? (l[l.length - 1]?.id ?? null), next)); setFocus({ id: next.id, at: "start" }); };
+  // Dragging the space between two columns makes one wider and the other narrower.
+  const startResize = (a: Block, z: Block) => (e: ReactPointerEvent) => {
+    if (!edit) return;
+    e.preventDefault();
+    const ea = root.current?.querySelector<HTMLElement>(`[data-page-block="${a.id}"]`), ez = root.current?.querySelector<HTMLElement>(`[data-page-block="${z.id}"]`);
+    if (!ea || !ez) return;
+    const wa = ea.getBoundingClientRect().width, wz = ez.getBoundingClientRect().width;
+    const ga = a.grow ?? 1, gz = z.grow ?? 1, sum = ga + gz, x0 = e.clientX;
+    let out = { [a.id]: ga, [z.id]: gz };
+    const move = (ev: PointerEvent) => {
+      document.body.style.userSelect = "none"; document.body.style.cursor = "col-resize";
+      const w = Math.min(wa + wz - 80, Math.max(80, wa + ev.clientX - x0));
+      const na = Math.round((sum * w) / (wa + wz) * 100) / 100;
+      out = { [a.id]: na, [z.id]: Math.round((sum - na) * 100) / 100 };
+      setLive(out);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
+      document.body.style.userSelect = ""; document.body.style.cursor = "";
+      setLive({});
+      const fit = (g: number) => (Math.abs(g - 1) < 0.02 ? undefined : Math.min(4, Math.max(0.25, g)));
+      edit.setBlocks((l) => l.map((x) => (x.id in out ? (() => { const { grow: _g, ...rest } = x; const g = fit(out[x.id]); return (g ? { ...rest, grow: g } : rest) as Block; })() : x)));
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  };
+
+  // The + beside a line: a new line under it with the menu open, as in Notion.
+  const addBelow = (b: Block | null, menuOpen = false) => {
+    const next = newText("p", menuOpen ? "/" : "");
+    setList?.((l) => insertAfter(l, b?.id ?? (l[l.length - 1]?.id ?? null), next));
+    setFocus({ id: next.id, at: "end" });
+    if (menuOpen) setSlash({ id: next.id, q: "", i: 0 });
+  };
 
   const one = (b: Block) => {
     const editingText = !!edit && (b.type === "text" || b.type === "callout" || b.type === "toggle" || b.type === "image");
-    const selected = edit?.selected === b.id;
-    const mark = drag?.target === b.id ? drag.where : null;
+    const picked = lit === b.id;
+    const mark = drag?.target === b.id && (drag.where === "left" || drag.where === "beside") ? drag.where : null;
+    const plugin = !(PAGE_BLOCKS as readonly string[]).includes(b.type);
+    const look = b.look;
     const body = <PageBlock b={b} recs={recs} edit={editingText ? edit : undefined} number={numbers[b.id]} ticked={ticked(b)} onTick={() => tick(b)} openPage={openPage}
       renderPlugin={renderPlugin} saveBlock={saveBlock} set={set} patch={(p, c) => patch(b.id, p, c)}
-      textProps={b.type === "text" ? { setRef: (el) => { boxes.current[b.id] = el; }, onChange: (v) => typed(b, v), onKeyDown: keys(b), onFocus: () => edit?.onSelect(b.id) } : undefined} />;
-    return <div key={b.id} data-page-block={b.id} data-testid={`page-block-${b.type}`}
-      className={`group relative min-w-0 flex-1 ${edit ? "flex items-start gap-0.5" : ""} ${drag?.id === b.id ? "opacity-40" : ""}`}>
-      {mark === "before" && <i className="pointer-events-none absolute -top-[3px] left-0 right-0 h-[3px] rounded bg-[#6e5ae0]" />}
-      {mark === "after" && <i className="pointer-events-none absolute -bottom-[3px] left-0 right-0 h-[3px] rounded bg-[#6e5ae0]" />}
-      {mark === "beside" && <i className="pointer-events-none absolute -right-[4px] bottom-0 top-0 w-[3px] rounded bg-[#6e5ae0]" />}
-      {edit && <span className={`flex shrink-0 items-center pt-[3px] transition-opacity ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-60"}`}>
-        <button type="button" onClick={() => addBelow(b)} aria-label="Add a block below" className="grid h-7 w-6 place-items-center rounded-md text-[var(--mk-sub)] hover:bg-[var(--mk-soft)]" data-testid="page-add-below"><Plus className="h-4 w-4" /></button>
-        <button type="button" onPointerDown={startDrag(b.id)} aria-label={`Move or pick ${BLOCK_INFO[b.type].name}`} title="Drag to move. Drop on the right side to make columns. Tap to pick."
-          className="grid h-7 w-5 cursor-grab touch-none place-items-center rounded-md text-[var(--mk-sub)] hover:bg-[var(--mk-soft)] active:cursor-grabbing" data-testid="page-grip"><GripVertical className="h-4 w-4" /></button>
+      textProps={b.type === "text" ? { setRef: (el) => { boxes.current[b.id] = el; }, onChange: (v) => typed(b, v), onKeyDown: keys(b), onFocus: () => { setLit(null); setMenu(null); edit?.onSelect(b.id); }, hint: blocks.length === 1 } : undefined} />;
+    const grow = live[b.id] ?? b.grow ?? 1;
+    return <div key={b.id} data-page-block={b.id} data-testid={`page-block-${b.type}`} style={{ "--g": grow } as CSSProperties}
+      onDoubleClick={edit && plugin ? () => edit.onOpen?.(b.id) : undefined}
+      className={`group/blk relative min-w-0 sm:[flex:var(--g)_1_0%] ${edit ? "flex items-start gap-0.5 sm:block" : ""} ${drag?.id === b.id ? "opacity-30" : ""}`}>
+      {mark === "left" && <i className="pointer-events-none absolute -left-[5px] bottom-0 top-0 z-10 w-[3px] rounded" style={{ background: LINE }} />}
+      {mark === "beside" && <i className="pointer-events-none absolute -right-[5px] bottom-0 top-0 z-10 w-[3px] rounded" style={{ background: LINE }} />}
+      {edit && <span data-maker-keep className={`z-20 flex shrink-0 items-center pt-[3px] transition-opacity sm:absolute sm:-left-[46px] sm:top-0 sm:pt-[2px] ${picked || menu === b.id ? "opacity-100" : "pointer-events-none opacity-0 group-hover/blk:pointer-events-auto group-hover/blk:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-50"}`}>
+        <button type="button" onClick={() => addBelow(b, true)} aria-label="Add a plug below" title="Add below" className="hidden h-6 w-[22px] place-items-center sm:grid rounded text-[#a5a29a] hover:bg-[#37352f14] hover:text-[#55534e]" data-testid="page-add-below"><Plus className="h-[18px] w-[18px]" /></button>
+        <button type="button" onPointerDown={startDrag(b.id)} aria-label={`Move or open ${BLOCK_INFO[b.type].name}`} aria-haspopup="menu" aria-expanded={menu === b.id} title="Drag to move. Click for options."
+          className="grid h-6 w-[18px] cursor-grab touch-none place-items-center rounded text-[#a5a29a] hover:bg-[#37352f14] hover:text-[#55534e] active:cursor-grabbing" data-testid="page-grip"><GripVertical className="h-4 w-4" /></button>
       </span>}
-      <div className={`relative min-w-0 flex-1 rounded-[calc(var(--mk-r)*0.6)] ${selected && !editingText ? "outline outline-2 outline-offset-2 outline-[#6e5ae0]" : ""}`}
-        onClickCapture={edit && !editingText ? (e) => { if (!selected) { e.preventDefault(); e.stopPropagation(); edit.onSelect(b.id); } } : undefined}>
-        {body}
-        {slash?.id === b.id && <SlashMenu items={matches} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} />}
+      <div className={`relative min-w-0 flex-1 rounded-[4px]`} style={!plugin && look ? { color: look.ink, background: look.bg, padding: look.bg ? "2px 6px" : undefined } : undefined}
+        onClickCapture={edit && !editingText ? (e) => { if (!picked) { e.preventDefault(); e.stopPropagation(); pickBlock(b.id); setMenu(null); } } : undefined}>
+        {plugin ? <div style={lookStyle(look)}>{body}</div> : body}
+        {picked && <i className="pointer-events-none absolute -inset-[3px] rounded-[5px]" style={{ background: "#2383e21f" }} data-testid="page-picked" />}
+        {slash?.id === b.id && <SlashMenu items={matches} query={slash.q} active={slash.i} onPick={(it) => pick(b, it)} onHover={(i) => setSlash({ ...slash, i })} />}
       </div>
+      {menu === b.id && edit && <BlockMenu b={b} close={() => setMenu(null)} canUp={rows[0]?.every((x) => x.id !== b.id)} canDown={rows[rows.length - 1]?.every((x) => x.id !== b.id)}
+        onAsk={edit.onAsk ? () => { setMenu(null); edit.onAsk!(b.id); } : undefined} onOpen={edit.onOpen && plugin ? () => { setMenu(null); edit.onOpen!(b.id); } : undefined}
+        onDupe={() => { setMenu(null); dupe(b.id); }} onDelete={() => remove(b.id)} onUp={() => shift(b.id, -1)} onDown={() => shift(b.id, 1)}
+        onStyle={b.type === "text" ? (style) => { patch(b.id, { style }); setMenu(null); } : undefined}
+        onLook={(p) => { const next = { ...(b.look ?? {}), ...p }; for (const k of Object.keys(next) as (keyof typeof next)[]) if (next[k] === undefined) delete next[k]; patch(b.id, { look: Object.keys(next).length ? next : undefined }); }} />}
     </div>;
   };
 
-  return <div className="flex flex-col gap-1" data-testid="page-body">
+  const ghost = drag && drag.target !== undefined ? blocks.find((x) => x.id === drag.id) : null;
+  return <div ref={root} data-page-root className="flex flex-col gap-[3px]" data-testid="page-body">
     {!blocks.length && !edit && <p className="py-6 text-center text-[14px] text-[var(--mk-sub)]">This page is empty.</p>}
-    {rows.map((row) => <div key={row[0].id} className={`flex flex-col gap-1 ${row.length > 1 ? "sm:flex-row sm:gap-6" : ""}`}>{row.map(one)}</div>)}
-    {edit && <button type="button" onClick={() => addBelow(null)} className="mt-1 min-h-10 rounded-lg px-2 text-left text-[14px] text-[color-mix(in_srgb,var(--mk-sub)_75%,transparent)] hover:bg-[var(--mk-soft)]" data-testid="page-add-line">
-      Click to write, or type / for any block</button>}
+    {rows.map((row) => {
+      const inRow = drag?.target && row.some((x) => x.id === drag.target) ? drag.where : null;
+      return <div key={row[0].id} className={`relative flex flex-col gap-[3px] ${row.length > 1 ? "sm:flex-row sm:gap-0" : ""}`}>
+        {inRow === "before" && <i className="pointer-events-none absolute -top-[3px] left-0 right-0 z-10 h-[3px] rounded" style={{ background: LINE }} />}
+        {inRow === "after" && <i className="pointer-events-none absolute -bottom-[3px] left-0 right-0 z-10 h-[3px] rounded" style={{ background: LINE }} />}
+        {row.map((b, i) => <Fragment key={b.id}>
+          {i > 0 && <div aria-hidden className={`group/rz relative hidden w-[46px] shrink-0 self-stretch sm:block ${edit ? "cursor-col-resize" : ""}`} onPointerDown={edit ? startResize(row[i - 1], b) : undefined} data-testid={edit ? "page-col-resize" : undefined}>
+            {edit && <i className="absolute bottom-1 left-1/2 top-1 w-[3px] -translate-x-1/2 rounded bg-[#37352f26] opacity-0 transition-opacity group-hover/rz:opacity-100" />}</div>}
+          {one(b)}
+        </Fragment>)}
+      </div>;
+    })}
+    {edit && <button type="button" onClick={() => { const last = blocks[blocks.length - 1]; if (last?.type === "text" && !(last.text ?? "")) setFocus({ id: last.id, at: "end" }); else addBelow(null); }}
+      className="mt-1 min-h-16 rounded px-0.5 text-left text-[14px] text-transparent transition-colors hover:text-[#a5a29a]" data-testid="page-add-line">Click to write, or type / for plugs</button>}
+    {drag && ghost && drag.target !== null && createPortal(<div className="pointer-events-none fixed z-[100] flex max-w-[16rem] items-center gap-2 rounded-md border border-[#e9e9e7] bg-white/95 px-2.5 py-1.5 text-[13px] text-[#37352f] shadow-[0_8px_24px_#0000001f]"
+      style={{ left: drag.x + 14, top: drag.y + 8 }} data-testid="page-drag-ghost">
+      {(() => { const I = kitIcon(BLOCK_INFO[ghost.type].icon); return <I className="h-4 w-4 shrink-0 text-[#787774]" aria-hidden />; })()}
+      <span className="truncate">{ghost.type === "text" ? (ghost.text || "Text").slice(0, 40) : ghost.title || BLOCK_INFO[ghost.type].name}</span></div>, document.body)}
   </div>;
 }
 
-function SlashMenu({ items, active, onPick, onHover }: { items: SlashItem[]; active: number; onPick: (i: SlashItem) => void; onHover: (i: number) => void }) {
-  if (!items.length) return <div className="absolute left-0 top-full z-30 mt-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-500 shadow-xl">No block by that name</div>;
-  return <div role="listbox" aria-label="Blocks" className="absolute left-0 top-full z-30 mt-1 max-h-80 w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 text-slate-800 shadow-xl" data-testid="page-slash" data-light-island>
-    {items.map((it, i) => { const I = kitIcon(BLOCK_INFO[it.type].icon); return <button key={it.key} type="button" role="option" aria-selected={i === active}
-      onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(it)} onMouseEnter={() => onHover(i)}
-      className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left ${i === active ? "bg-violet-50" : ""}`} data-testid={`slash-${it.key}`}>
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-[12px] font-black text-slate-600">{it.style ? TEXT_STYLE_INFO[it.style].mark : <I className="h-4 w-4" aria-hidden />}</span>
-      <span className="min-w-0"><b className="block text-[13.5px] font-bold">{it.name}</b><span className="block truncate text-[11.5px] text-slate-500">{it.line}</span></span>
-    </button>; })}
+/** The menu a block's handle opens: ask Ari, its settings, color, copy, move, turn a line into another, delete. */
+function BlockMenu({ b, close, canUp, canDown, onAsk, onOpen, onDupe, onDelete, onUp, onDown, onStyle, onLook }: {
+  b: Block; close: () => void; canUp: boolean; canDown: boolean; onAsk?: () => void; onOpen?: () => void; onDupe: () => void; onDelete: () => void; onUp: () => void; onDown: () => void;
+  onStyle?: (s: TextStyle) => void; onLook: (p: Partial<PlugLook>) => void;
+}) {
+  const [sub, setSub] = useState<"color" | "turn" | null>(null);
+  const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+  const row = "flex w-full items-center gap-2.5 rounded-[4px] px-2 py-[5px] text-left text-[13.5px] text-[#37352f] hover:bg-[#37352f0f]";
+  const ic = "h-4 w-4 shrink-0 text-[#55534e]";
+  const keyHint = (k: string) => <span className="ml-auto pl-3 text-[11.5px] text-[#a5a29a]">{k}</span>;
+  return <>
+    <div className="fixed inset-0 z-40" onPointerDown={(e) => { e.stopPropagation(); close(); }} data-page-menu />
+    <div role="menu" aria-label={`${BLOCK_INFO[b.type].name} options`} data-page-menu data-light-island onKeyDown={(e) => { if (e.key === "Escape") close(); }}
+      className="absolute left-0 top-7 z-50 w-64 rounded-lg border border-[#e9e9e7] bg-white p-1 text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a] sm:-left-[46px]" data-testid="page-block-menu">
+      <p className="truncate px-2 pb-1 pt-1.5 text-[11.5px] font-medium text-[#a5a29a]">{b.type === "text" ? TEXT_STYLE_INFO[b.style ?? "p"].name : b.title || BLOCK_INFO[b.type].name}</p>
+      {onAsk && <button type="button" role="menuitem" className={row} onClick={onAsk} data-testid="block-menu-ask"><Sparkles className="h-4 w-4 shrink-0 text-[#6e5ae0]" />Ask Ari to change it</button>}
+      {onOpen && <button type="button" role="menuitem" className={row} onClick={onOpen} data-testid="block-menu-settings"><SlidersHorizontal className={ic} />Settings</button>}
+      {onStyle && <button type="button" role="menuitem" className={row} onClick={() => setSub(sub === "turn" ? null : "turn")} aria-expanded={sub === "turn"}><Repeat2 className={ic} />Turn into<ChevronRight className={`ml-auto h-4 w-4 text-[#a5a29a] transition-transform ${sub === "turn" ? "rotate-90" : ""}`} /></button>}
+      {sub === "turn" && onStyle && <div className="mb-1 grid grid-cols-2 gap-0.5 px-1">{TEXT_STYLES.map((st) => <button key={st} type="button" onClick={() => onStyle(st)}
+        className={`flex items-center gap-2 rounded px-1.5 py-1 text-left text-[12.5px] hover:bg-[#37352f0f] ${(b.style ?? "p") === st ? "font-semibold" : ""}`}><span className="grid h-5 w-5 place-items-center rounded border border-[#e9e9e7] text-[10px] font-bold text-[#55534e]">{TEXT_STYLE_INFO[st].mark}</span>{TEXT_STYLE_INFO[st].name}</button>)}</div>}
+      <button type="button" role="menuitem" className={row} onClick={() => setSub(sub === "color" ? null : "color")} aria-expanded={sub === "color"} data-testid="block-menu-color"><Palette className={ic} />Color<ChevronRight className={`ml-auto h-4 w-4 text-[#a5a29a] transition-transform ${sub === "color" ? "rotate-90" : ""}`} /></button>
+      {sub === "color" && <div className="mb-1 px-2" data-testid="block-menu-colors">
+        <p className="pb-1 pt-1 text-[11px] text-[#a5a29a]">Words</p>
+        <div className="flex flex-wrap gap-1"><button type="button" onClick={() => onLook({ ink: undefined })} aria-label="Default words" className={`grid h-6 w-6 place-items-center rounded border text-[12px] font-semibold ${!b.look?.ink ? "border-[#37352f]" : "border-[#e9e9e7]"}`}>A</button>
+          {INKS.map(([n, c]) => <button key={n} type="button" title={n} aria-label={`${n} words`} onClick={() => onLook({ ink: c })} className={`grid h-6 w-6 place-items-center rounded border text-[12px] font-semibold ${b.look?.ink === c ? "border-[#37352f]" : "border-[#e9e9e7]"}`} style={{ color: c }}>A</button>)}</div>
+        <p className="pb-1 pt-2 text-[11px] text-[#a5a29a]">Background</p>
+        <div className="flex flex-wrap gap-1"><button type="button" onClick={() => onLook({ bg: undefined })} aria-label="No background" className={`h-6 w-6 rounded border bg-white ${!b.look?.bg ? "border-[#37352f]" : "border-[#e9e9e7]"}`} />
+          {BGS.map(([n, c]) => <button key={n} type="button" title={n} aria-label={`${n} background`} onClick={() => onLook({ bg: c })} className={`h-6 w-6 rounded border ${b.look?.bg === c ? "border-[#37352f]" : "border-[#e9e9e7]"}`} style={{ background: c }} />)}</div>
+      </div>}
+      <i className="my-1 block h-px bg-[#37352f14]" />
+      <button type="button" role="menuitem" className={row} onClick={onDupe} data-testid="block-menu-dupe"><Copy className={ic} />Duplicate{keyHint(`${mod}D`)}</button>
+      {canUp && <button type="button" role="menuitem" className={row} onClick={onUp}><ArrowUp className={ic} />Move up</button>}
+      {canDown && <button type="button" role="menuitem" className={row} onClick={onDown}><ArrowDown className={ic} />Move down</button>}
+      <button type="button" role="menuitem" className={`${row} hover:!bg-[#fdebec] hover:!text-[#d44c47]`} onClick={onDelete} data-testid="block-menu-delete"><Trash2 className={ic} />Delete{keyHint("Del")}</button>
+    </div>
+  </>;
+}
+
+function SlashMenu({ items, query, active, onPick, onHover }: { items: MenuItem[]; query: string; active: number; onPick: (i: MenuItem) => void; onHover: (i: number) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
+  if (!items.length) return <div data-page-menu className="absolute left-0 top-full z-30 mt-1 rounded-lg border border-[#e9e9e7] bg-white px-3 py-2 text-[13px] text-[#787774] shadow-[0_10px_32px_#0f0f0f26]">No plug called "{query}". Ask Ari for it.</div>;
+  let last = "";
+  return <div ref={list} role="listbox" aria-label="Plugs" data-page-menu className="absolute left-0 top-full z-30 mt-1 max-h-[22rem] w-[19rem] overflow-y-auto rounded-lg border border-[#e9e9e7] bg-white p-1 text-[#37352f] shadow-[0_10px_32px_#0f0f0f26,0_0_0_1px_#0f0f0f0a]" data-testid="page-slash" data-light-island>
+    {items.map((it, i) => {
+      const head = !query && it.section !== last ? it.section : null; last = it.section;
+      const I = kitIcon(it.icon);
+      return <Fragment key={it.key}>
+        {head && <p className="px-2 pb-1 pt-2 text-[11.5px] font-medium text-[#a5a29a]">{head === "Basic" ? "Basic blocks" : head}</p>}
+        <button type="button" role="option" aria-selected={i === active} data-i={i}
+          onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(it)} onMouseEnter={() => onHover(i)}
+          className={`flex w-full items-center gap-2.5 rounded-[4px] px-1.5 py-1 text-left ${i === active ? "bg-[#37352f0f]" : ""}`} data-testid={`slash-${it.key}`}>
+          <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[4px] border border-[#e9e9e7] bg-white text-[12px] font-semibold text-[#55534e]">{it.mark ?? <I className="h-[18px] w-[18px]" aria-hidden />}</span>
+          <span className="min-w-0"><span className="block truncate text-[13.5px]">{it.name}</span><span className="block truncate text-[11.5px] text-[#a5a29a]">{it.line}</span></span>
+        </button>
+      </Fragment>;
+    })}
   </div>;
 }
 
-type TextProps = { setRef: (el: HTMLTextAreaElement | null) => void; onChange: (v: string) => void; onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onFocus: () => void };
+type TextProps = { setRef: (el: HTMLTextAreaElement | null) => void; onChange: (v: string) => void; onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void; onFocus: () => void; hint?: boolean };
 
 /** One block of a page, read or (text, toggles, callouts, pictures) edited in place. */
 export function PageBlock({ b, recs, set, edit, number, ticked, onTick, openPage, renderPlugin, saveBlock, patch, textProps }: {
@@ -254,7 +456,7 @@ export function PageBlock({ b, recs, set, edit, number, ticked, onTick, openPage
       const cls = STYLE_CLS[style];
       const words = edit && textProps
         ? <Grow value={text} label={TEXT_STYLE_INFO[style].name} className={`${cls} ${style === "todo" && ticked ? "line-through opacity-60" : ""}`}
-            placeholder={style === "p" ? "Type, or / for blocks" : TEXT_STYLE_INFO[style].name} {...textProps} />
+            placeholder={style === "p" ? "Type / for plugs, or just write" : TEXT_STYLE_INFO[style].name} {...textProps} />
         : <p className={`${cls} whitespace-pre-wrap break-words ${style === "todo" && ticked ? "line-through opacity-60" : ""}`}>{text || "\u00a0"}</p>;
       if (style === "bullet") return <div className="flex gap-2"><span className="mt-[0.15em] w-4 shrink-0 text-center text-[16px] leading-[1.6]">•</span><div className="min-w-0 flex-1">{words}</div></div>;
       if (style === "number") return <div className="flex gap-2"><span className="mt-[0.15em] min-w-[1.25rem] shrink-0 text-right text-[16px] leading-[1.6] tabular-nums">{number ?? 1}.</span><div className="min-w-0 flex-1">{words}</div></div>;
@@ -364,23 +566,34 @@ function DatabaseBlock({ b, recs, set, saveBlock }: { b: Block; recs: MakerRecor
   </div>;
 }
 
-/** A page's top: its cover, icon, name and line (or, inside, the inner page's icon and name), and the way back. */
-export function PageTop({ spec, trail, onCrumb, actions }: { spec: MakerSpec; trail: { id: string; title: string; icon: string }[]; onCrumb: (depth: number) => void; actions?: ReactNode }) {
+/** A page's top: its cover, icon, name and line (or, inside, the inner page's icon and name), and the way back. In
+ *  Plugin Maker (onTop) the name and line are written right where they stand. */
+export function PageTop({ spec, trail, onCrumb, actions, onTop, extra }: { spec: MakerSpec; trail: { id: string; title: string; icon: string }[]; onCrumb: (depth: number) => void; actions?: ReactNode;
+  onTop?: (p: { name?: string; tagline?: string }) => void; extra?: ReactNode }) {
   const inner = trail[trail.length - 1];
   const cover = !inner ? coverStyle(spec.cover, spec.theme.accent) : null;
   const I = kitIcon(inner?.icon ?? spec.icon);
-  return <header className="mb-4" data-testid="page-top">
+  return <header className="mb-3" data-testid="page-top">
     {trail.length > 0 && <nav aria-label="Pages" className="mb-3 flex flex-wrap items-center gap-1 text-[13px] text-[var(--mk-sub)]">
-      <button type="button" onClick={() => onCrumb(0)} className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-[var(--mk-soft)]">{spec.name}</button>
+      <button type="button" onClick={() => onCrumb(0)} className="rounded px-1.5 py-0.5 hover:bg-[var(--mk-soft)]">{spec.name}</button>
       {trail.map((t, i) => <span key={t.id} className="flex items-center gap-1"><ChevronRight className="h-3.5 w-3.5" />
-        <button type="button" onClick={() => onCrumb(i + 1)} aria-current={i === trail.length - 1 ? "page" : undefined} className="rounded-md px-1.5 py-0.5 font-semibold hover:bg-[var(--mk-soft)]">{t.title || "Untitled"}</button></span>)}
+        <button type="button" onClick={() => onCrumb(i + 1)} aria-current={i === trail.length - 1 ? "page" : undefined} className="rounded px-1.5 py-0.5 hover:bg-[var(--mk-soft)]">{t.title || "Untitled"}</button></span>)}
     </nav>}
     {cover && <div className="-mx-3 -mt-3 mb-0 h-28 rounded-t-[calc(var(--mk-r)+6px)] sm:-mx-4 sm:-mt-4 sm:h-40" style={cover} data-testid="page-cover" />}
-    <div className={`flex flex-wrap items-end gap-3 ${cover ? "-mt-8" : ""}`}>
-      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[calc(var(--mk-r)*0.9)] bg-[var(--mk-card)] text-[var(--mk-a)] shadow-[0_4px_18px_#0000001a] ring-1 ring-[var(--mk-line)]"><I className="h-8 w-8" aria-hidden /></span>
+    <div className={`flex flex-wrap items-end gap-3 ${cover ? "-mt-7" : ""}`}>
+      <span className={`grid shrink-0 place-items-center text-[var(--mk-a)] ${cover ? "h-[60px] w-[60px] rounded-[10px] bg-[var(--mk-card)] shadow-[0_2px_10px_#0000001a]" : "h-12 w-12"}`}><I className={cover ? "h-8 w-8" : "h-10 w-10"} strokeWidth={1.6} aria-hidden /></span>
       {actions}
     </div>
-    <h1 className="mt-3 break-words text-[32px] font-black leading-[1.1] tracking-[-.02em] sm:text-[38px]">{inner ? inner.title || "Untitled" : spec.name}</h1>
-    {!inner && spec.tagline && <p className="mt-1 text-[15px] text-[var(--mk-sub)]">{spec.tagline}</p>}
+    {onTop && !inner ? <>
+      <input value={spec.name} onChange={(e) => onTop({ name: e.target.value.slice(0, 40) })} placeholder="Untitled" aria-label="Plugin name" data-testid="page-title"
+        ref={(el) => { el?.style.setProperty("font-size", window.innerWidth >= 640 ? "40px" : "32px", "important"); }}
+        className="mt-2 block w-full bg-transparent text-[34px] font-bold leading-[1.15] tracking-[-.02em] outline-none placeholder:text-[#37352f33] sm:text-[40px]" />
+      <input value={spec.tagline} onChange={(e) => onTop({ tagline: e.target.value.slice(0, 80) })} placeholder="Add a line about it" aria-label="What it's for" data-testid="page-tagline"
+        className="mt-1 block w-full bg-transparent text-[15px] text-[var(--mk-sub)] outline-none placeholder:text-[#37352f40]" />
+    </> : <>
+      <h1 className="mt-2 break-words text-[32px] font-bold leading-[1.15] tracking-[-.02em] sm:text-[38px]">{inner ? inner.title || "Untitled" : spec.name}</h1>
+      {!inner && spec.tagline && <p className="mt-1 text-[15px] text-[var(--mk-sub)]">{spec.tagline}</p>}
+    </>}
+    {extra}
   </header>;
 }

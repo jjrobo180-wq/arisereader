@@ -177,6 +177,8 @@ export type Block = {
   // plugs
   /** In the free layout: where it sits on a 12-column grid (x, w in columns; y, h in rows of 20 pixels). */
   pos?: PlugPos;
+  /** On a page, in a row of columns: how wide it is next to the others (1 is an even share; dragged between columns). */
+  grow?: number;
   /** Its own look: color, background, words' color, type, size and corners (over the plugin's theme). */
   look?: PlugLook;
   /** clock: a place's time zone (IANA, like "Asia/Tokyo"), and how it shows */
@@ -204,6 +206,7 @@ export const THEMES = [
   { id: "gold", name: "Gold", accent: "#a16207", soft: "#fef3c7", tint: "#fdfaf1" },
   { id: "slate", name: "Slate", accent: "#334155", soft: "#e2e8f0", tint: "#f8fafc" },
   { id: "night", name: "Night", accent: "#a78bfa", soft: "#2e2750", tint: "#17152b", dark: true },
+  { id: "paper", name: "Paper", accent: "#37352f", soft: "#f1f1ef", tint: "#f7f7f5" },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]["id"];
 export const FONTS = { sans: "Sans", rounded: "Rounded", serif: "Serif", mono: "Mono" } as const;
@@ -409,6 +412,8 @@ export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.t
   }
   const pos = cleanPos(raw?.pos);
   if (pos) b.pos = pos;
+  const grow = Number(raw?.grow);
+  if (Number.isFinite(grow) && grow > 0 && Math.abs(grow - 1) > 0.01) b.grow = Math.round(Math.min(4, Math.max(0.25, grow)) * 100) / 100;
   const look = cleanLook(raw?.look);
   if (look) b.look = look;
   return b;
@@ -477,7 +482,8 @@ export function cleanSpec(raw: any): MakerSpec {
   const page = raw?.layout === "page";
   const free = raw?.layout === "free";
   const blocks = cleanBlockList(raw?.blocks, page ? PAGE_LIMITS.top : free ? 60 : 24, newCtx(PAGE_LIMITS.total));
-  if (!page) for (const b of blocks) delete b.beside;
+  if (!page) for (const b of blocks) { delete b.beside; delete b.grow; }
+  if (!free) for (const b of blocks) delete b.pos;
   // On the free layout every plug has a place; one without gets the first free spot.
   if (free) { const placed: Block[] = []; for (const b of blocks) { if (b.blocks) delete b.blocks; if (!b.pos) { const d = defaultSize(b.type); b.pos = placePlug(placed, d.w, d.h); } placed.push(b); } }
   const flat = allBlocks(blocks);
@@ -916,7 +922,7 @@ export function insertAfter(list: Block[], afterId: string | null, block: Block)
 }
 
 /** Drag and drop: moves a block before or after another, or beside it as a new column. */
-export function moveBlock(list: Block[], id: string, targetId: string, where: "before" | "after" | "beside"): Block[] {
+export function moveBlock(list: Block[], id: string, targetId: string, where: "before" | "after" | "beside" | "left"): Block[] {
   if (id === targetId) return list;
   const from = list.findIndex((b) => b.id === id);
   if (from < 0 || !list.some((b) => b.id === targetId)) return list;
@@ -926,6 +932,12 @@ export function moveBlock(list: Block[], id: string, targetId: string, where: "b
   if (!moving.beside && rest[from] && rest[from].beside && list[from + 1]?.id === rest[from].id) rest[from] = { ...rest[from], beside: false };
   delete moving.beside;
   let at = rest.findIndex((b) => b.id === targetId);
+  if (where === "left") {
+    // A new column on the target's left: it takes the target's place in the row, and the target sits beside it.
+    const row = pageRows(rest).find((r) => r.some((b) => b.id === targetId))!;
+    if (row.length >= 3) where = "before";
+    else { const tb = rest[at]; rest[at] = { ...tb, beside: true }; rest.splice(at, 0, tb.beside ? { ...moving, beside: true } : moving); return tidy(rest); }
+  }
   if (where === "beside") {
     const row = pageRows(rest).find((r) => r.some((b) => b.id === targetId))!;
     if (row.length >= 3) { where = "after"; }
@@ -959,6 +971,30 @@ export function removeBlock(list: Block[], id: string): Block[] {
   const next = list.filter((b) => b.id !== id);
   if (!list[i].beside && next[i]?.beside) next[i] = { ...next[i], beside: false };
   return tidy(next);
+}
+
+/** A plugin made on the free grid, as a page: top to bottom, and plugs that sat side by side as columns (up to three),
+ *  as wide as they were next to each other. Nothing in it is lost. */
+export function freeToPage(spec: MakerSpec): MakerSpec {
+  const list = spec.blocks.map((b, i) => ({ b, i, p: b.pos ?? { x: 0, y: 10_000 + i, w: 12, h: 4 } })).sort((a, z) => a.p.y - z.p.y || a.p.x - z.p.x);
+  const rows: (typeof list)[] = [];
+  for (const it of list) {
+    const row = rows[rows.length - 1];
+    const top = row?.[0].p;
+    if (row && top && row.length < 3 && it.p.y < top.y + Math.max(2, Math.min(...row.map((r) => r.p.h))) / 2 && !row.some((r) => it.p.x < r.p.x + r.p.w && it.p.x + it.p.w > r.p.x)) row.push(it);
+    else rows.push([it]);
+  }
+  const blocks: Block[] = [];
+  for (const row of rows) {
+    row.sort((a, z) => a.p.x - z.p.x);
+    const avg = row.reduce((n, r) => n + r.p.w, 0) / row.length;
+    row.forEach((r, j) => {
+      const { pos: _p, beside: _s, grow: _g, ...rest } = r.b;
+      const grow = row.length > 1 ? Math.round((r.p.w / avg) * 100) / 100 : 1;
+      blocks.push({ ...rest, ...(j ? { beside: true } : {}), ...(Math.abs(grow - 1) > 0.01 ? { grow } : {}) } as Block);
+    });
+  }
+  return cleanSpec({ ...spec, layout: "page", blocks });
 }
 
 /** The slash menu: every kind of block (and every text style) whose name has the words typed after "/". */

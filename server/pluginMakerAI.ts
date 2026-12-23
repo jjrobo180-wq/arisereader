@@ -34,8 +34,8 @@ Answer with JSON only: {"reply": string, "spec": object | null, "plugs": string[
 
 A plugin: {"name": string (max 40), "tagline": string (max 80), "icon": one of ${MAKER_ICONS.join(", ")}, "category": one of ${MAKER_CATEGORIES.join(", ")},
 "theme": {"id": one of ${THEMES.map((t) => t.id).join(", ")}, "accent": "#rrggbb", "font": "sans"|"rounded"|"serif"|"mono", "corners": "square"|"soft"|"round", "surface": "white"|"tint"|"dark", "banner": boolean},
-"layout": "free", "blocks": Block[] (max 40), "actions": [] }.
-Always use "layout": "free": every block has "pos": {"x": 0-11, "y": row, "w": 1-12 columns, "h": rows of 20px (2-80)} on a 12-column grid. Don't overlap blocks. Typical sizes: small 4x10, half 6x12, full 12x16, heading 12x4.
+"layout": "page", "blocks": Block[] (max 40), "actions": [] }.
+Always use "layout": "page": a clean, minimal page read top to bottom, like a Notion page. Blocks go in order. To put up to three blocks side by side as columns, give each block after the first in the row "beside": true; "grow" (0.25-4, default 1) makes a column wider or narrower than the others. Use text blocks for short headings ("style": "h2" or "h3") and a line or two of help where it's useful, a divider between parts, and callouts sparingly. Keep it quiet: few colors, "theme": {"id": "paper"} unless the person asks for a color.
 Every block may have "look": {"color": "#rrggbb" (its accent), "bg": "#rrggbb", "ink": "#rrggbb" (words), "font": "sans"|"rounded"|"serif"|"mono"|"display", "size": "s"|"m"|"l"|"xl", "corners": "square"|"soft"|"round", "border": boolean}.
 Keep each existing block's "id" when you keep the block. New blocks: a short lowercase id (letters and digits, 3-16).
 Block types (with "type", "title" and these settings):

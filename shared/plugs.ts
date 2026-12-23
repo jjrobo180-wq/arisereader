@@ -1,8 +1,9 @@
 // Plugs (the owner, Dec 22, 2026): the pieces a plugin is built from in Plugin Maker, beside the chat with Ari or
-// suggested inside it. Hundreds of them, each a ready-made block (shared/pluginMaker.ts) with a name, a drawn icon (no
-// emoji) and a starting size on the free layout's grid. Once added, a plug can be moved and sized to anything, and
-// given its own color, background, type and corners. They are data: adding one never needs an app build.
-import { cleanBlock, defaultSize, placePlug, type Block, type BlockType, type MakerSpec } from "./pluginMaker";
+// suggested inside it. Hundreds of them, each a ready-made block (shared/pluginMaker.ts) with a name and a drawn icon
+// (no emoji). They go on the plugin's page from the "/" menu or the + beside a line (Dec 22, 2026: "notion style
+// minimalistic plugs"); once there, one can be dragged up, down or beside another as a column, sized against its
+// neighbors and given its own color, background, type and corners. They are data: adding one never needs an app build.
+import { allBlocks, cleanBlock, defaultSize, freeToPage, insertAfter, type Block, type BlockType, type MakerSpec } from "./pluginMaker";
 
 export const PLUG_CATS = ["Time", "Calendars", "Words", "Lists", "Tracking", "Goals", "Charts", "Fun", "Tools", "Notes and forms", "Pictures", "Layout"] as const;
 export type PlugCat = (typeof PLUG_CATS)[number];
@@ -190,15 +191,22 @@ export function searchPlugs(q: string, cat?: PlugCat | "All"): PlugDef[] {
   return PLUGS.filter((p) => (!cat || cat === "All" || p.cat === cat) && words.every((w) => `${p.name} ${p.cat} ${p.block.type}`.toLowerCase().includes(w)));
 }
 
-/** A plugin with one more plug: a fresh copy of it, in the first free spot of the free layout. A chart or big numbers
- *  plug points at the first block it can show. */
-export function addPlug(spec: MakerSpec, plug: PlugDef): { spec: MakerSpec; id: string } {
+/** A fresh copy of a plug's block, ready to go on a page: a new id, and a chart or big numbers plug pointed at the
+ *  first block it can show. */
+export function plugBlock(plug: PlugDef, others: readonly Block[]): Block {
   const id = `${plug.block.type.slice(0, 4)}${Math.random().toString(36).slice(2, 9)}`.slice(0, 16);
   const raw: any = JSON.parse(JSON.stringify(plug.block));
-  const others = spec.blocks;
-  if (raw.type === "chart") raw.source = others.find((b) => ["tracker", "counter", "goal", "list", "table", "form"].includes(b.type))?.id;
-  if (raw.type === "stats") raw.stats = others.filter((b) => ["list", "table", "board", "checklist", "tracker", "counter", "goal"].includes(b.type)).slice(0, 3)
+  const flat = allBlocks(others as Block[]);
+  if (raw.type === "chart") raw.source = flat.find((b) => ["tracker", "counter", "goal", "list", "table", "form"].includes(b.type))?.id;
+  if (raw.type === "stats") raw.stats = flat.filter((b) => ["list", "table", "board", "checklist", "tracker", "counter", "goal"].includes(b.type)).slice(0, 3)
     .map((b) => ({ label: b.title.slice(0, 24), of: b.id, what: b.type === "tracker" ? "streak" : b.type === "counter" || b.type === "goal" ? "total" : "count" }));
-  const b = cleanBlock({ ...raw, id, pos: placePlug(others, plug.w, plug.h) }) as Block;
-  return { spec: { ...spec, layout: "free", blocks: [...others.map((x) => (x.pos ? x : { ...x, pos: placePlug(others, defaultSize(x.type).w, defaultSize(x.type).h) })), b] }, id };
+  return cleanBlock({ ...raw, id }) as Block;
+}
+
+/** A plugin with one more plug at the end of its page (a plugin made on the free grid becomes a page first). */
+export function addPlug(spec: MakerSpec, plug: PlugDef, afterId?: string | null): { spec: MakerSpec; id: string } {
+  const page = spec.layout === "page" ? spec : freeToPage({ ...spec, layout: "free" });
+  const b = plugBlock(plug, page.blocks);
+  const last = page.blocks[page.blocks.length - 1];
+  return { spec: { ...page, blocks: insertAfter(page.blocks, afterId ?? last?.id ?? null, b) }, id: b.id };
 }

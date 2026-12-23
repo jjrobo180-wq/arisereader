@@ -24,13 +24,14 @@ export function themeStyle(s: MakerSpec): CSSProperties {
   const preset = THEMES.find((x) => x.id === s.theme.id) ?? THEMES[0];
   const a = s.theme.accent;
   const dark = s.theme.surface === "dark";
+  const paper = s.theme.id === "paper" && !dark;
   const r = s.theme.corners === "square" ? "6px" : s.theme.corners === "round" ? "22px" : "14px";
   const font = s.theme.font === "serif" ? "Georgia, 'Times New Roman', serif" : s.theme.font === "mono" ? "ui-monospace, Menlo, monospace" : s.theme.font === "rounded" ? "ui-rounded, 'SF Pro Rounded', Nunito, system-ui, sans-serif" : "Inter, system-ui, sans-serif";
   return {
     "--mk-a": a, "--mk-soft": dark ? `color-mix(in srgb, ${a} 22%, #17152b)` : `color-mix(in srgb, ${a} 13%, white)`,
     "--mk-tint": dark ? "#1e1b33" : s.theme.surface === "tint" ? preset.tint : "#ffffff",
     "--mk-bg": dark ? "#17152b" : s.theme.surface === "tint" ? `color-mix(in srgb, ${a} 5%, white)` : "#ffffff",
-    "--mk-card": dark ? "#211e38" : "#ffffff", "--mk-line": dark ? "#36315a" : "#ecebf2", "--mk-text": dark ? "#f1effa" : "#1f1d2b", "--mk-sub": dark ? "#b3aed0" : "#6b6880",
+    "--mk-card": dark ? "#211e38" : "#ffffff", "--mk-line": dark ? "#36315a" : paper ? "#e9e9e7" : "#ecebf2", "--mk-text": dark ? "#f1effa" : paper ? "#37352f" : "#1f1d2b", "--mk-sub": dark ? "#b3aed0" : paper ? "#787774" : "#6b6880",
     "--mk-r": r, "--mk-font": font, "--mk-on": "#ffffff",
   } as CSSProperties;
 }
@@ -50,7 +51,10 @@ type Ctx = { spec: MakerSpec; flat: Block[]; recs: MakerRecord[]; set: SetRecord
 export default function MakerRun({ spec, records, setRecords, today, say, edit, setSpec }: {
   spec: MakerSpec; records: MakerRecord[]; setRecords: SetRecords; today: string; say: (m: string) => void;
   /** In the Studio: the picked block, and picking one; on a page also the page open (path) and changing its blocks. */
-  edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"]; onPlace?: (id: string, pos: PlugPos) => void };
+  edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"]; onPlace?: (id: string, pos: PlugPos) => void;
+    onOpen?: (id: string) => void; onAsk?: (id: string) => void;
+    /** Renames the page where it stands (its name and line), in Plugin Maker. */
+    setTop?: (p: { name?: string; tagline?: string }) => void; topExtra?: ReactNode };
   /** Keeps a change to the plugin itself (a database's columns and views) where it's theirs to change. */
   setSpec?: (s: MakerSpec) => void;
 }) {
@@ -112,10 +116,11 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
     return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
       <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
         <div className={spec.wide ? "" : "mx-auto max-w-[46rem]"}>
-          <PageTop spec={spec} trail={trail} onCrumb={(d) => setPath(okPath.slice(0, d))} actions={!trail.length ? <div className="ml-auto pb-1">{actionButtons}</div> : null} />
+          <PageTop spec={spec} trail={trail} onCrumb={(d) => setPath(okPath.slice(0, d))} actions={!trail.length ? <div className="ml-auto pb-1">{actionButtons}</div> : null}
+            onTop={edit?.setTop} extra={edit?.topExtra} />
           {picked && <div role="status" className={`${box} mb-3 flex items-center gap-3 px-4 py-3`}><Shuffle className="h-4 w-4 shrink-0 text-[var(--mk-a)]" /><b className="min-w-0 flex-1 text-[15px]">{picked}</b><button type="button" className={btnG} onClick={() => setPicked(null)} aria-label="Close"><X className="h-4 w-4" /></button></div>}
           <PageBody key={okPath.join("/")} blocks={list} recs={records} set={setRecords} openPage={(id) => setPath([...okPath, id])} saveBlock={saveBlock}
-            edit={edit?.setBlocks ? { selected: edit.selected, onSelect: edit.onSelect, setBlocks: edit.setBlocks } : undefined}
+            edit={edit?.setBlocks ? { selected: edit.selected, onSelect: edit.onSelect, setBlocks: edit.setBlocks, onOpen: edit.onOpen, onAsk: edit.onAsk } : undefined}
             renderPlugin={(b) => <div ref={(el) => { refs.current[b.id] = el; }}><BlockView b={b} ctx={ctx} /></div>} />
         </div>
       </div>
@@ -159,7 +164,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
 }
 
 function Title({ b, right }: { b: Block; right?: ReactNode }) {
-  return <div className="mb-2 flex items-center gap-2"><h3 className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{b.title}</h3>{right}</div>;
+  return <div className="mb-2 flex items-center gap-2"><h3 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{b.title}</h3>{right}</div>;
 }
 
 function BlockView({ b, ctx }: { b: Block; ctx: Ctx }) {
