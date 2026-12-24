@@ -1,9 +1,12 @@
 New:
+• Arise Offline AI is much smarter: it chats, follows up ("how many people live there?"), compares things ("which is bigger?"), works out distances and time zones, and answers about 60,000 everyday questions, all with no internet.
+• Translations in 19 languages, from Spanish and Japanese to Swahili.
+• New knowledge and news reach Offline AI while you're online, so it keeps learning.
 • Road trip games with a host voice, lots of categories, and one hint per question.
 • Roadside History: a live map that follows your drive, with a tour guide telling you what's coming up.
-• Arise Video Editor opens wide on iPhone Duo.
 
 Improved:
+• More ways to change a to-do by voice or text: flag it, add a note, or "the report is due Monday".
 • Arise Email shows pictures by default (you can turn them off in settings), and wide emails fit the screen.
 • Plain names for connections and tabs: Account sync, Calendar sync, Reminders sync, and Main, Updates and Deals in Arise Email.
 • Docs, Sheets and Slides have new Arise colours.

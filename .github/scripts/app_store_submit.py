@@ -37,6 +37,13 @@ WANT_VERSION = os.environ.get("VERSION", "").strip()
 WHATS_NEW = os.environ.get("WHATS_NEW", "").strip()
 if not WHATS_NEW and os.path.isfile(f"store/{BUNDLE}/whats-new.txt"):
     WHATS_NEW = open(f"store/{BUNDLE}/whats-new.txt", encoding="utf-8").read().strip()
+# The App Store description and promotional text (Dec 24, 2026): store/<bundle>/description.txt and promotional.txt,
+# when there, are put on each language of the version before submitting, so the listing says what the app does now.
+def _store_text(name, limit):
+    path = f"store/{BUNDLE}/{name}"
+    return open(path, encoding="utf-8").read().strip()[:limit] if os.path.isfile(path) else ""
+DESCRIPTION = _store_text("description.txt", 4000)
+PROMO = _store_text("promotional.txt", 170)
 ATTACH_DIR = os.environ.get("ATTACH_DIR", "").strip()
 # A folder named for the app (app-review/<bundle>/) holds that app's own recording; it wins over the shared folder.
 if ATTACH_DIR and os.path.isdir(os.path.join(ATTACH_DIR, os.environ.get("BUNDLE", "com.arisereader.reader"))):
@@ -247,6 +254,13 @@ else:
                 api(f"appStoreVersionLocalizations/{l['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": l["id"], "attributes": fill}}, method="PATCH")
                 l["attributes"].update(fill)
                 print(f"  [{l['attributes']['locale']}] copied {', '.join(fill)} from the iPhone version.")
+    if MODE == "submit" and not COMPANION:
+        for l in vlocs:
+            change = {k: v for k, v in (("description", DESCRIPTION), ("promotionalText", PROMO)) if v and (l["attributes"].get(k) or "").strip() != v}
+            if change:
+                api(f"appStoreVersionLocalizations/{l['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": l["id"], "attributes": change}}, method="PATCH")
+                l["attributes"].update(change)
+                print(f"  [{l['attributes']['locale']}] {' and '.join('description' if k == 'description' else 'promotional text' for k in change)} set from store/{BUNDLE}/.")
     is_update = any(v["attributes"]["appStoreState"] == "READY_FOR_SALE" for v in versions)
     for l in vlocs:
         if not is_update:
