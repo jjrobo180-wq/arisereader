@@ -1,6 +1,7 @@
 // Arise Offline AI: words. What abbreviations stand for, how to spell tricky words (even when the question
 // misspells them), what words mean, and current slang. Written Dec 23, 2026; definitions are in our own words.
 import { editDistance, plainWords } from "./fuzzy";
+import { DEFINITIONS2, THESAURUS, ACRONYMS2, SPELLING2 } from "./words2";
 
 const ACRONYMS = `
 NASA|National Aeronautics and Space Administration
@@ -400,9 +401,12 @@ tea|gossip ("spill the tea")
 receipts|proof, like screenshots
 `;
 
-const ACR = ACRONYMS.trim().split("\n").map((l) => { const [k, v] = l.split("|"); return { k, v }; });
-const DEF = DEFINITIONS.trim().split("\n").map((l) => { const at = l.indexOf("|"); return { w: l.slice(0, at), d: l.slice(at + 1) }; });
-export const wordCounts = () => ({ acronyms: ACR.length, spelling: SPELLING.length, definitions: DEF.length });
+const uniq = <T,>(list: T[], key: (x: T) => string) => { const seen = new Set<string>(); return list.filter((x) => { const k = key(x).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+const ACR = uniq(`${ACRONYMS.trim()}\n${ACRONYMS2.trim()}`.split("\n").map((l) => { const [k, v] = l.split("|"); return { k, v }; }), (x) => x.k);
+const DEF = uniq(`${DEFINITIONS.trim()}\n${DEFINITIONS2.trim()}`.split("\n").map((l) => { const at = l.indexOf("|"); return { w: l.slice(0, at).toLowerCase(), d: l.slice(at + 1) }; }), (x) => x.w);
+const THES = THESAURUS.trim().split("\n").map((l) => { const [w, syn, ant] = l.split("|"); return { w, syn, ant: ant || "" }; });
+const SPELL_ALL = uniq([...SPELLING, ...SPELLING2.split(/\s+/).filter(Boolean)], (x) => x);
+export const wordCounts = () => ({ acronyms: ACR.length, spelling: SPELL_ALL.length, definitions: DEF.length, thesaurus: THES.length + THES.filter((x) => x.ant).length });
 
 /** "what does NASA stand for", "how do you spell neccesary", "what does ubiquitous mean", "what does rizz mean". */
 export function wordAnswer(q: string, loose = false): string | null {
@@ -414,17 +418,23 @@ export function wordAnswer(q: string, loose = false): string | null {
     const hit = ACR.find((a) => a.k.replace(/\./g, "").toLowerCase() === abbr.toLowerCase());
     if (hit && (abbr === abbr.toUpperCase() || /stand|abbreviat|short for|full form/i.test(t) || !DEF.some((d) => d.w === abbr.toLowerCase()))) return `${hit.k} stands for ${hit.v}.`;
   }
+  // Synonyms and opposites: "another word for happy", "synonym for big", "opposite of hot".
+  const th = /\b(?:another word for|other words for|synonyms? (?:for|of)|word that means|similar (?:word )?to)\s+["']?([a-z-]+)["']?\??$/i.exec(t) ?? /\b(?:opposite of|antonyms? (?:for|of)|opposite word for)\s+["']?([a-z-]+)["']?\??$/i.exec(t);
+  if (th) {
+    const w = th[1].toLowerCase(), hit = THES.find((x) => x.w === w);
+    if (hit) return /opposite|antonym/i.test(t) ? (hit.ant ? `The opposite of "${w}": ${hit.ant}.` : `I don't have an opposite for "${w}".`) : `Other words for "${w}": ${hit.syn}.`;
+  }
   // How to spell a word: "how do you spell neccessary", "spell restaurant", "is it recieve or receive".
   const sp = /\b(?:how (?:do (?:you|i)|to|does one) spell|spell(?:ing of| check)?|correct spelling (?:of|for)|spelling of|is it spelled)\s+["']?([a-zA-Zñé' -]{3,40}?)["']?\??$/i.exec(t);
   if (sp) {
     const said = sp[1].trim().toLowerCase();
     let best = "", bd = 9;
-    for (const w of SPELLING) { const d = editDistance(said, w.toLowerCase(), 3); if (d < bd) { best = w; bd = d; } }
+    for (const w of SPELL_ALL) { const d = editDistance(said, w.toLowerCase(), 3); if (d < bd) { best = w; bd = d; } }
     if (best && bd <= Math.max(1, Math.min(3, Math.floor(said.length / 3)))) return `It's spelled "${best}": ${best.toUpperCase().split("").join("-")}.${bd > 0 ? "" : " You had it right."}`;
     if (/^[a-z]+$/.test(said)) return `"${said}" is spelled ${said.toUpperCase().split("").join("-")}.`;
   }
   const either = /\bis it\s+([a-z]+)\s+or\s+([a-z]+)\b/i.exec(t);
-  if (either) { const a = either[1].toLowerCase(), b = either[2].toLowerCase(); const right = SPELLING.find((w) => w.toLowerCase() === a || w.toLowerCase() === b); if (right) return `It's "${right}".`; }
+  if (either) { const a = either[1].toLowerCase(), b = either[2].toLowerCase(); const right = SPELL_ALL.find((w) => w.toLowerCase() === a || w.toLowerCase() === b); if (right) return `It's "${right}".`; }
   // What a word means.
   const mm = /\b(?:what (?:does|do|is the meaning of|is the definition of)|define|definition of|meaning of|what's the meaning of|what is meant by)\s+["']?([a-z0-9' -]{2,40}?)["']?(?:\s+mean|\s+stand for)?\??$/i.exec(t) ?? (loose ? /\bwhat(?: is|'s| are)\s+(?:an?\s+)?["']?([a-z0-9' -]{2,30}?)["']?\??$/i.exec(t) : null);
   if (mm) {

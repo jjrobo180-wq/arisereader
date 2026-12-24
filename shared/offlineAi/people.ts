@@ -191,3 +191,12 @@ export function peopleAnswer(q: string): string | null {
   const verb = plural ? "were" : alive ? "is" : /\d{4}\)|BC\)|disappeared|death|\d{4}–\d{4}/.test(bio) ? "was" : "is";
   return `${person.name} ${verb} ${bio}`;
 }
+
+/** The presidencies a question names ("Lincoln", "the 16th president"), for the extra facts in people2.ts. */
+export function presidentsIn(q: string): { n: number; name: string }[] | null {
+  const t = q.toLowerCase();
+  const num = /\b(\d{1,2})(?:st|nd|rd|th)\b/.exec(t)?.[1] ?? (ORDS.findIndex((o) => new RegExp(`\\b${o}\\b`).test(t)) + 1 || null);
+  if (num && /\bpresident\b/.test(t)) { const p = PRESIDENTS[Number(num) - 1]; if (p) return [{ n: p.n, name: p.name }]; }
+  const who = findEntity(q, PRESIDENTS, (p) => [p.name, ...(/^(Adams|Harrison|Johnson|Roosevelt|Bush|Cleveland|Trump)$/.test(p.name.split(" ").slice(-1)[0]) ? [] : [p.name.split(" ").slice(-1)[0]])]);
+  return who ? PRESIDENTS.filter((p) => p.name === who.name).map((p) => ({ n: p.n, name: p.name })) : null;
+}

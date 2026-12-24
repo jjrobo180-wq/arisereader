@@ -6,6 +6,8 @@ import { COMMON_FOODS } from "../familyHealth";
 export type OfflineFood = { name: string; serving: string; kcal: number; p: number; c: number; f: number; words: string[] };
 
 // name | serving | kcal | protein | carbs | fat | words people use (comma-separated)
+import { FOODS2, FOODS3 } from "./foods2";
+
 const MORE = `
 Toast, white|1 slice|79|2.7|14.7|1|toast
 Toast with butter|1 slice|115|2.8|14.7|5.1|buttered toast
@@ -141,9 +143,9 @@ Sour cream|2 tbsp|57|0.7|1.3|5.6|sour cream
 
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9& ]+/g, " ").split(/\s+/).filter(Boolean);
 const own: OfflineFood[] = COMMON_FOODS.map((f) => ({ name: f.name, serving: f.serving, kcal: f.calories, p: f.protein, c: f.carbs, f: f.fat, words: [f.name.toLowerCase().replace(/,.*$/, "").replace(/\s*\(.*\)/, "")] }));
-const extra: OfflineFood[] = MORE.trim().split("\n").map((line) => {
+const extra: OfflineFood[] = `${MORE.trim()}\n${FOODS2.trim()}\n${FOODS3.trim()}`.split("\n").map((line) => {
   const [name, serving, kcal, p, c, f, w] = line.split("|");
-  return { name, serving, kcal: Number(kcal), p: Number(p), c: Number(c), f: Number(f), words: w.split(",").map((x) => x.trim()) };
+  return { name, serving, kcal: Number(kcal.replace(/,/g, "")), p: Number(p), c: Number(c), f: Number(f), words: w.split(",").map((x) => x.trim()) };
 });
 // Plain words for the app's own foods too.
 const ALIAS: Record<string, string> = { "Egg, large": "egg,eggs", "Coffee, black": "coffee,black coffee", "Orange juice": "orange juice,oj", "Cola": "cola,coke,pepsi,soda", "Milk, 2%": "milk", "Banana": "banana,bananas", "Apple": "apple,apples", "Orange": "orange,oranges", "Cheese pizza": "pizza,cheese pizza", "French fries": "fries,french fries", "White rice, cooked": "rice,white rice", "Pasta, cooked": "pasta,noodles", "Chicken nuggets": "nuggets,chicken nuggets", "Beer": "beer,beers", "Wine": "wine,glass of wine", "Peanut butter": "peanut butter,pb", "Bagel, plain": "bagel", "Latte, 2% milk": "latte", "Protein shake (whey)": "protein shake", "Vanilla ice cream": "ice cream", "Potato chips": "chips,potato chips", "Chocolate chip cookie": "cookie,cookies", "Strawberries": "strawberries", "Blueberries": "blueberries", "Grapes": "grapes", "Watermelon": "watermelon", "Avocado": "avocado", "Broccoli, cooked": "broccoli", "Carrots, raw": "carrots,baby carrots", "Baked potato": "potato,baked potato", "Cheeseburger": "cheeseburger", "Mac & cheese": "mac and cheese,mac & cheese,macaroni", "Granola bar": "granola bar", "Almonds": "almonds", "Hummus": "hummus", "Salmon, cooked": "salmon", "Bacon": "bacon", "Pancakes": "pancakes,pancake", "Oatmeal, cooked": "oatmeal,oats", "Greek yogurt, plain nonfat": "greek yogurt", "String cheese": "string cheese", "Cheddar cheese": "cheese,cheddar", "Turkey sandwich": "turkey sandwich", "PB&J sandwich": "pb&j,pbj,peanut butter and jelly", "Beef taco, crunchy": "taco,tacos", "Chicken noodle soup": "chicken noodle soup,soup", "Corn on the cob": "corn", "Green beans, cooked": "green beans", "Black beans": "beans,black beans", "Tofu, firm": "tofu", "Brown rice, cooked": "brown rice", "Sweet potato, baked": "sweet potato", "Whole wheat bread": "wheat bread", "White bread": "bread", "Scrambled eggs": "scrambled eggs", "Ground beef 85%, cooked": "ground beef", "Tuna, canned in water": "tuna", "Butter": "butter", "Olive oil": "olive oil", "Cucumber": "cucumber", "Salad greens": "greens", "Ranch dressing": "ranch", "Cottage cheese, 2%": "cottage cheese", "Milk, whole": "whole milk", "Flour tortilla": "tortilla", "Corn tortilla": "corn tortilla", "Turkey deli meat": "turkey", "Chicken breast, cooked": "chicken breast" };

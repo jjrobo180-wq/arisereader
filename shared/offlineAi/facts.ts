@@ -6,6 +6,9 @@
 import { libraryFacts } from "./library";
 import { parseQa, QA } from "./qa";
 import { NOW_QA } from "./now";
+import { QA2 } from "./qa2";
+import { QA3 } from "./qa3";
+import { QA4 } from "./qa4";
 import { editDistance, allowed } from "./fuzzy";
 
 export type Fact = { k: string; a: string; /** The word groups, when made by a table (otherwise read from k). */ g?: string[][] };
@@ -177,7 +180,7 @@ let vocab: Set<string> | null = null;
 export function allFacts(): Fact[] { return built().map((x) => x.f); }
 function built() {
   if (!every) {
-    every = [...FACTS, ...parseQa(NOW_QA), ...parseQa(QA), ...libraryFacts()].map((f) => ({ f, g: f.g ?? groupsOf(f.k) }));
+    every = [...FACTS, ...parseQa(NOW_QA), ...parseQa(QA), ...parseQa(QA2), ...parseQa(QA3), ...parseQa(QA4), ...libraryFacts()].map((f) => ({ f, g: f.g ?? groupsOf(f.k) }));
     vocab = new Set(every.flatMap((x) => x.g.flat().flatMap((w) => w.split(" "))));
   }
   return every;
@@ -206,4 +209,20 @@ export function factAnswer(q: string, extra: Fact[] = []): string | null {
     if (s > score) { best = f; score = s; }
   }
   return best?.a ?? null;
+}
+
+/** Another fact about the same thing (for "tell me more"): the one sharing the most words with what was said, not
+ *  one already given. */
+export function relatedFact(about: string, not: string[]): string | null {
+  const t = fixWords(tok(about));
+  const words = new Set(t.trim().split(" ").filter((w) => w.length > 3 && !/^(what|when|where|which|about|there|their|that|this|with|from|have|does|many|much|long|tell)$/.test(w)));
+  let best: string | null = null, score = 0;
+  for (const { f, g } of built()) {
+    if (not.includes(f.a)) continue;
+    // The thing it's about (its first word group) must be one of the words said.
+    if (!g[0].some((w) => words.has(w))) continue;
+    const s = g.flat().filter((w) => words.has(w)).length;
+    if (s > score) { best = f.a; score = s; }
+  }
+  return best;
 }

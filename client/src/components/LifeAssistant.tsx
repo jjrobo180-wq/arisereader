@@ -320,7 +320,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // plugin's Try it, the device answers itself, if it understood. Otherwise the cloud AI answers as always.
       const noNet = isOffline();
       const forced = !!opts.offline || offlineRef.current;
-      const off = !sent.length && (forced || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now) : null;
+      const off = !sent.length && (forced || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now, name) : null;
       const useOff = !!off && (off.confident || noNet || forced);
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
@@ -361,7 +361,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         catch (err) {
           // The internet dropped: the offline AI answers instead of an error.
           if (ctl.signal.aborted || sent.length || !isNetworkError(err)) throw err;
-          const fb = off ?? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now);
+          const fb = off ?? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now, name);
           if (!fb) throw err;
           body = { reply: fb.reply, actions: fb.actions }; onPhone = deviceWhere();
           serviceLost();

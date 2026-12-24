@@ -1,8 +1,9 @@
 // Arise Offline AI: inventions, books, art, history and animals, as tables that each answer several questions.
 // Written Dec 23, 2026. Only settled facts (who invented, who wrote, when it happened), nothing that changes.
 import type { Fact } from "./facts";
+import { ANIMALS2, INVENTIONS2, BOOKS2, EVENTS2 } from "./library2";
 
-const lines = (s: string) => s.trim().split("\n").map((l) => l.split("|").map((x) => x.trim()));
+const lines = (s: string) => s.trim().split("\n").filter((l) => l.trim()).map((l) => l.split("|").map((x) => x.trim()));
 
 // Thing | words that name it | who | when
 const INVENTIONS = `
@@ -365,13 +366,13 @@ export function libraryFacts(): Fact[] {
   const add = (names: string[], tail: string, a: string) => {
     for (const n of kw(names)) out.push({ k: `${n} ${tail}`.trim(), a, g: [...n.split(" ").map((w) => [w]), ...(tail ? [tail.split("|")] : [])] });
   };
-  for (const p of lines(INVENTIONS)) {
+  for (const p of lines(INVENTIONS + INVENTIONS2)) {
     const [thing, ...rest] = p; const when = rest.pop()!; const who = rest.pop()!;
     const a = `${cap(thing)}: ${who}, ${when}.`;
     add(rest, "invent|invented|inventor|invention|discover|discovered|create|created|made|who", a);
     add(rest, "when|year", a);
   }
-  for (const p of lines(BOOKS)) {
+  for (const p of lines(BOOKS + BOOKS2)) {
     const [title, ...rest] = p; const year = rest.pop()!; const author = rest.pop()!;
     add(rest, "wrote|write|author|written|writer|who", `${title} was written by ${author} (${year}).`);
   }
@@ -380,11 +381,11 @@ export function libraryFacts(): Fact[] {
     const a = `${cap(work)} is by ${artist} (${when}). It's in ${where}.`;
     add(rest, "paint|painted|painter|artist|made|created|sculpted|sculptor|designed|built|who|where", a);
   }
-  for (const p of lines(EVENTS)) {
+  for (const p of lines(EVENTS + EVENTS2)) {
     const [name, ...rest] = p; const what = rest.pop()!;
     add(rest, "when|year|date|happen|happened|start|started|end|ended|begin|began|was|did", `${cap(name)} ${what}`);
   }
-  for (const p of lines(ANIMALS)) {
+  for (const p of lines(ANIMALS + ANIMALS2)) {
     const [one, many, baby, group, life, fact] = p;
     const an = (w: string) => (/^[aeiou]/.test(w) ? `an ${w}` : `a ${w}`);
     add([one, many], "baby|babies", `A baby ${one} is called ${an(baby)}.`);

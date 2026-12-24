@@ -950,6 +950,9 @@ export function unknownPlugins(actions: Action[], gallery: { id: string; name: s
 
 export function agreedAppAction(q: string, lastReply: string, app: Pick<AppInfo, "gallery" | "themes" | "apps"> | undefined, actions: Action[]): Action | null {
   if (!app || !saidYes(q) || actions.some(isAppAction)) return null;
+  // Only a real offer ("Want me to open your Budget?"), never a list of examples ("open my calendar", "night mode" …):
+  // Dec 23, 2026, "Okay" after the offline help list opened Calendar.
+  if (!/\?\s*$|\b(want me to|should i|shall i|would you like|do you want|want that|i can (add|open|switch|set|turn|install|get))\b/i.test(lastReply) || (lastReply.match(/\n\s*[-•*]/g) ?? []).length >= 3) return null;
   const quoted = [...lastReply.matchAll(/["“]([^"”]{2,50})["”]/g)].map((m) => m[1]);
   const named = <T extends { id: string; name: string }>(list: T[]) => {
     for (const qn of quoted) { const hit = findPlugin(list, qn); if (hit) return hit; }
