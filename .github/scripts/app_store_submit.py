@@ -453,8 +453,23 @@ if ATTACH_DIR and os.path.isdir(ATTACH_DIR):
 # Attach the build, answer export compliance, and submit.
 if build["attributes"].get("usesNonExemptEncryption") is None:
     api(f"builds/{build['id']}", {"data": {"type": "builds", "id": build["id"], "attributes": {"usesNonExemptEncryption": False}}}, method="PATCH")
-if not cur:
+# The chosen build goes on the version, also in place of an older one (a rejected build is swapped for the fixed one).
+if not cur or cur["id"] != build["id"]:
     api(f"appStoreVersions/{version['id']}/relationships/build", {"data": {"type": "builds", "id": build["id"]}}, method="PATCH")
+    print(f"  build {build['attributes']['version']} is now on the version" + (f" (was {cur['attributes']['version']})." if cur else "."))
+
+
+def send(sub_id):
+    """Submits, waiting while App Store Connect is still processing new screenshots ("not ready to be submitted yet")."""
+    import time
+    for attempt in range(12):
+        try:
+            return api(f"reviewSubmissions/{sub_id}", {"data": {"type": "reviewSubmissions", "id": sub_id, "attributes": {"submitted": True}}}, method="PATCH")
+        except RuntimeError as e:
+            if "not ready to be submitted yet" not in str(e) or attempt == 11:
+                raise
+            print("  App Store Connect is still processing; trying again in 30 seconds.")
+            time.sleep(30)
 # After a rejection Apple keeps the old submission open (Unresolved issues): answer it by resubmitting that one.
 open_subs = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": PLATFORM})["data"]
              if x["attributes"].get("state") in ("UNRESOLVED_ISSUES", "READY_FOR_REVIEW")]
@@ -465,7 +480,7 @@ if open_subs:
         api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
                                                "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
                                                                  "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
-    api(f"reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}}, method="PATCH")
+    send(sub["id"])
     print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")
     sys.exit(0)
 sub = api("reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": PLATFORM},
@@ -473,5 +488,5 @@ sub = api("reviewSubmissions", {"data": {"type": "reviewSubmissions", "attribute
 api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
                                        "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
                                                          "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
-api(f"reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}}, method="PATCH")
+send(sub["id"])
 print(f"Submitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")
