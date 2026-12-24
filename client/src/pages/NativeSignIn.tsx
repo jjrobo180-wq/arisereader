@@ -4,9 +4,9 @@
 // Apple first, then email sign-in and a free account on their own screens, with grouped fields,
 // a back button, and nothing that reads like a web page (no header, no marketing columns, no
 // sample accounts). Signing in here is the same account as the website's.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { Apple as AppleIcon, Bell, BookOpen, Dumbbell, LayoutGrid, LineChart, ChevronLeft, Eye, EyeOff, FileText, GraduationCap, HeartHandshake, ListChecks, Loader2, Mail, MessageCircle, Mic, Sparkles, Trophy, Users } from "lucide-react";
+import { Apple as AppleIcon, Bell, BookOpen, Dumbbell, LineChart, ChevronLeft, Eye, EyeOff, FileText, GraduationCap, HeartHandshake, ListChecks, Loader2, Mail, MessageCircle, Mic, Sparkles, Trophy, Users } from "lucide-react";
 import ForgotSignIn from "@/components/auth/ForgotSignIn";
 import { useAuth } from "@/context/AuthContext";
 import { APPLE_LOGO_PATH, appleSignInAvailable, askApple } from "@/lib/appleSignIn";
@@ -19,7 +19,7 @@ import { haptic, tapFeel } from "@/lib/haptics";
 /** True only in the Todo Super App iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 
-type Screen = "welcome" | "signin" | "signup" | "code" | "forgot";
+type Screen = "welcome" | "account" | "signin" | "signup" | "code" | "forgot";
 
 /** Both hubs open with their menus showing after a first sign-in in the app. */
 const showHubMenus = () => { try { localStorage.setItem("arise-hub-rail", "open"); localStorage.setItem("arise-life-rail", "open"); } catch { /* default menus */ } };
@@ -28,13 +28,8 @@ const showHubMenus = () => { try { localStorage.setItem("arise-hub-rail", "open"
  *  student app has no Sign in with Apple and no "free account" (an independent learner signs up on the
  *  same page the website uses). */
 const COPY: Record<NativeFlavor, { icon: string; tagline: string; features: { tint: string; icon: ReactNode; title: string; text: string }[]; apple: boolean; signInHint: string; create: string }> = {
-  // The super app (Dec 10, 2026): every hub, the Plugin Store's count (rounded down, so it stays true) and reminders.
-  todo: { icon: "/app-icons/todo-1024.png", tagline: `The first super app, with ${PLUGIN_COUNT_LABEL} plugins.`, apple: true, signInHint: "Use your Todo Super App or Arise Reader account.", create: "Create a free account",
-    features: [
-      { tint: "#6a55dc", icon: <HeartHandshake className="h-[22px] w-[22px]" />, title: "LifeHub, FamilyHub and WorkHub", text: "Your life, your family and your work, side by side." },
-      { tint: "#0f766e", icon: <LayoutGrid className="h-[22px] w-[22px]" />, title: `${PLUGIN_COUNT_LABEL} plugins`, text: "Meals, workouts, banking, Docs, Sheets, Slides, Mail and Messenger." },
-      { tint: "#e0465f", icon: <Bell className="h-[22px] w-[22px]" />, title: "Reminders", text: "A heads-up before what matters, on your iPhone." },
-    ] },
+  // The super app: its welcome is its own screen (pages/TodoStart.tsx, Dec 24, 2026), so nothing here but the sign-in.
+  todo: { icon: "/app-icons/todo-1024.png", tagline: "", apple: true, signInHint: "Use your Todo Super App or Arise Reader account.", create: "Create a free account", features: [] },
   reader: { icon: "/app-icons/reader-1024.png", tagline: "Read, play and grow, one book at a time.", apple: false, signInHint: "Use the username and password from your teacher or parent.", create: "New here? A parent creates the account",
     features: [
       { tint: "#6a3cf0", icon: <BookOpen className="h-[22px] w-[22px]" />, title: "Books at your level", text: "Stories picked for how you read." },
@@ -86,7 +81,11 @@ const COPY: Record<NativeFlavor, { icon: string; tagline: string; features: { ti
     ] },
 };
 
-const font = { fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif" };
+/** Todo Super App's Welcome and Create your account (pages/TodoStart.tsx), loaded on its own so the code every app
+ *  loads first stays small (tests/startup-size.test.ts). */
+const loadTodoStart = () => import("@/pages/TodoStart");
+const TodoStart = lazy(loadTodoStart);
+export const font = { fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif" };
 
 /** On the website, `flavor` picks the app's own sign-in (#/fit, #/trainer) and `start` can open on sign-up. */
 export default function NativeSignIn({ flavor: forced, start }: { flavor?: NativeFlavor; start?: "welcome" | "signup" } = {}) {
@@ -108,7 +107,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   const [notice, setNotice] = useState("");
   /** Which way the next screen slides in: forward from the right, back from the left, like an iPhone app. */
   const dir = useRef<"fwd" | "back">("fwd");
-  const ORDER: Screen[] = ["welcome", "signin", "forgot", "signup", "code"];
+  const ORDER: Screen[] = ["welcome", "account", "signin", "forgot", "signup", "code"];
   const go = (next: Screen) => {
     dir.current = ORDER.indexOf(next) < ORDER.indexOf(screen) ? "back" : "fwd";
     haptic("light");
@@ -193,6 +192,11 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   const create = () => { haptic("light"); return flavor === "reader" ? navigate("/parent-signup") : flavor === "educator" ? setPicking(true) : go("signup"); };
   const [picking, setPicking] = useState(false);
 
+  // Todo Super App's own first two screens (the owner approved "prototype 2", Dec 24, 2026): Welcome, then
+  // Create your account with Sign in with Apple, email, or Sign In for someone who already has an account.
+  if (flavor === "todo" && (screen === "welcome" || screen === "account")) return <Suspense fallback={<main className="fixed inset-0 bg-white" />}><TodoStart screen={screen} dir={dir.current} apple={apple} busy={busy} error={error}
+    onContinue={() => go("account")} onApple={withApple} onEmail={() => go("signup")} onSignIn={() => go("signin")} /></Suspense>;
+
   if (screen === "welcome") return <Shell anim={screen} dir={dir.current}>
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-6 text-center">
       <img src={copy.icon} alt="" width={88} height={88} className="nsi-pop h-[88px] w-[88px] rounded-[22px] shadow-[0_18px_40px_-16px_rgba(76,58,190,.55)] ring-1 ring-black/5" />
@@ -249,7 +253,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   const signingUp = screen === "signup";
   const eyeGazer = flavor === "eyegaze";
   return <Shell anim={screen} dir={dir.current}>
-    <NavBar title="" onBack={() => go("welcome")} />
+    <NavBar title="" onBack={() => go(flavor === "todo" ? "account" : "welcome")} />
     <form onSubmit={signingUp ? signUp : signIn} className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0 px-5">
       <Heading title={signingUp ? (eyeGazer ? "Create an Arise AAC account" : "Create your account") : "Sign in"} text={signingUp ? (eyeGazer ? "No school or teacher needed. Just a name, a username and a password, and every Arise AAC game, lesson and the talker are ready." : flavor === "fit" || flavor === "trainer" ? "Free, for anyone. The same account works in Cooked Fitness by Arise and Todo Super App." : flavor === "notes" ? "Free, for anyone, with 60 minutes a month. The same account works in Todo Super App." : `Free to start, for anyone. You get LifeHub, FamilyHub and WorkHub, and ${PLUGIN_COUNT_LABEL} plugins to pick from.`) : copy.signInHint} />
       <Group>
@@ -281,7 +285,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
 /** The whole screen: the iPhone's safe areas, a soft page colour, no page scroll behind it. */
 /** The screen's motion: each screen slides in from the side it came from, then its parts rise in turn; an error
  *  shakes. Nothing moves for people who ask their device for less motion. */
-const MOTION = `
+export const MOTION = `
 @media (prefers-reduced-motion: no-preference) {
   .nsi-fwd { animation: nsiFwd .42s cubic-bezier(.2,.85,.25,1) both; }
   .nsi-back { animation: nsiBack .42s cubic-bezier(.2,.85,.25,1) both; }
@@ -377,3 +381,4 @@ function Legal() {
     By continuing you agree to the <a href={LEGAL.terms} target="_blank" rel="noreferrer" className="underline underline-offset-2">Terms of Use</a> and <a href={LEGAL.privacy} target="_blank" rel="noreferrer" className="underline underline-offset-2">Privacy Policy</a>.
   </p>;
 }
+

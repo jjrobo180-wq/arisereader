@@ -10,12 +10,12 @@ const feel = read("client/src/lib/appFeel.ts");
 const haptics = read("client/src/lib/haptics.ts");
 
 test("the To Do welcome and sign-up describe the super app", () => {
-  const todo = signIn.slice(signIn.indexOf("  todo: {"), signIn.indexOf("  reader: {"));
-  assert.match(todo, /The first super app, with \$\{PLUGIN_COUNT_LABEL\} plugins\./);
-  assert.match(todo, /LifeHub, FamilyHub and WorkHub/);
-  assert.match(todo, /Meals, workouts, banking, Docs, Sheets, Slides, Mail and Messenger/);
+  // Since Dec 24, 2026 the welcome is its own screen (prototype 2, pages/TodoStart.tsx).
+  const start = read("client/src/pages/TodoStart.tsx");
+  assert.match(start, /Welcome to<br \/>Todo Super App/);
+  for (const t of ["Plan your day", "Share with your family", "Ask Ari", "Add only what you need"]) assert.ok(start.includes(`"${t}"`), t);
+  assert.match(start, /Create your account/);
   assert.match(signIn, /Free to start, for anyone\. You get LifeHub, FamilyHub and WorkHub, and \$\{PLUGIN_COUNT_LABEL\} plugins to pick from\./);
-  assert.doesNotMatch(todo, /Your life and your work, side by side\./);
 });
 
 test("sign-up has motion that respects less motion, and haptics for every outcome", () => {

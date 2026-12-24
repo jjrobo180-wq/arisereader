@@ -44,7 +44,8 @@ test("Reminders (the routine from setup) is included: it never uses one of Free'
   assert.ok(!lifeApps({ family: { sections: { lifeplan: true } } }).includes("section:lifeplan"));
   const setup = read("client/src/components/DuoSetup.tsx");
   assert.doesNotMatch(setup, /Uses 1 of your 3 free plugins/);
-  assert.match(setup, /Reminders are included with every account/);
+  // The routine turns AI Reminders on without counting it (DuoSetup makeRoutine).
+  assert.match(setup, /const withApp = lifeplan \? setLifePlugin\(f, lifeplan, true\) : f;/);
 });
 
 test("every plugin counts toward Free's 3, Health & Fitness trackers included (only Calendar and Tasks come with the app)", () => {
@@ -56,7 +57,7 @@ test("every plugin counts toward Free's 3, Health & Fitness trackers included (o
   const setup = read("client/src/components/DuoSetup.tsx");
   assert.doesNotMatch(setup, />Included</);
   const block = setup.slice(setup.indexOf("const STARTER_APPS"), setup.indexOf("];", setup.indexOf("const STARTER_APPS")));
-  assert.ok([...block.matchAll(/id: "([^"]+)"/g)].length >= 14, "a longer list of starters");
+  assert.ok([...block.matchAll(/"(life-[^"]+)"/g)].length >= 14, "a longer list of starters");
   assert.match(read("client/src/pages/AriseTodo.tsx"), /p\.target\.kind === "fitPart" && !family\.fitSplit && appsFull\(/);
 });
 
@@ -99,21 +100,21 @@ test("FamilyHub's start page uses the same header as the other hubs", () => {
 test("setup: starters are the owner's list, goal picks don't tick other starting points, themes show a real screenshot", () => {
   const setup = read("client/src/components/DuoSetup.tsx");
   const block = setup.slice(setup.indexOf("const STARTER_APPS"), setup.indexOf("];", setup.indexOf("const STARTER_APPS")));
-  const ids = [...block.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
+  const ids = [...block.matchAll(/"(life-[^"]+)"/g)].map((m) => m[1]);
   for (const id of ["life-fit-food", "life-office-doc", "life-wiki", "life-fit-workouts"]) assert.ok(ids.includes(id), id);
   for (const gone of ["life-inspire", "tts"]) assert.ok(!ids.some((x) => x.includes(gone)), gone);
   const ids2 = new Set(life.map((p) => p.id));
   for (const id of ids) assert.ok(ids2.has(id), `${id} is a LifeHub plugin`);
   // Picked starting points are kept on their own, so two that share goals don't make a third look ticked.
   assert.match(setup, /const on = presets\.includes\(p\.id\)/);
-  // Real screenshots of each look that can still be picked (tests/setup-polish-dec11.test.ts), not drawn previews.
-  assert.match(setup, /src=\{`\/setup-looks\/\$\{t\.id\}\.jpg`\}/);
+  // Real pictures of the app in each look that can still be picked (prototype 2's carousel), not drawn previews.
+  assert.match(setup, /src=\{`\/setup2\/look-\$\{l\.id\}\.webp`\}/);
   // Every kind of plugin is really added (Health & Fitness trackers and Docs were silently skipped before).
   assert.match(setup, /fitInstalled: setFitInstalled\(f\.fitInstalled, p\.id, true\)/);
   assert.match(setup, /sheetsInstalled: setLifeSheetsApp\(f\.sheetsInstalled, p, true\)/);
   // Setup hands straight over to the tour, which carries the count on.
   assert.match(setup, /sessionStorage\.setItem\(SETUP_HANDOFF/);
-  assert.match(read("client/src/components/AppWalkthrough.tsx"), /Getting started, \$\{before \+ i \+ 1\} of \$\{before \+ count\}/);
+  assert.match(read("client/src/components/AppWalkthrough.tsx"), /aria-label=\{`Step \$\{i \+ 1\} of \$\{count\}`\}/);
 });
 
 test("one guide: the old coach and spotlight tour are gone, and every hub passes where you are", () => {
@@ -126,7 +127,7 @@ test("one guide: the old coach and spotlight tour are gone, and every hub passes
   }
   const w = read("client/src/components/AppWalkthrough.tsx");
   assert.match(w, /title: "Three hubs, one app"/);
-  assert.match(w, /<b>FamilyHub<\/b>/);
+  assert.match(w, /FamilyHub is shared with your family/);
 });
 
 test("Todo Super App Unlimited lists plugins, AI and storage, with a 3-day free trial", () => {

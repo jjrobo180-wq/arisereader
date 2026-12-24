@@ -1734,8 +1734,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const sayAdded = (msg: string) => { if (!store) setMessage(msg); };
   const togglePlugin = (p: Plugin, on: boolean) => {
         // Every plugin uses one of Free's 3, Health & Fitness trackers included, in FamilyHub too (Dec 22, 2026).
-        if (on && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return; }
-        if (on && p.id === "life-cooked" && !todoPlan?.unlimited && !family.fitSplit) { openUpgrade("apps"); return; }
+        if (on && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps", p); return; }
+        if (on && p.id === "life-cooked" && !todoPlan?.unlimited && !family.fitSplit) { openUpgrade("apps", p); return; }
         if (p.target.kind === "fitPart") {
           const id = p.id;
           setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, on) }));
@@ -1752,7 +1752,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           return;
         }
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
-        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps", p); return; }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
         // setLifePlugin below, the same as before.
         if (p.target.kind === "kit") {
@@ -2003,7 +2003,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         const p = gallery.find((x) => x.id === id);
         if (!p) return { ok: false, label: "That plugin isn't in the gallery" };
         if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
-        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Todo Super App Unlimited adds every plugin.` }; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps", p); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Todo Super App Unlimited adds every plugin.` }; }
         togglePlugin(p, on);
         return { ok: true, label: on ? `Added ${p.name} from the Plugin Store` : `Removed ${p.name} (its data is kept)` };
       },
@@ -2030,10 +2030,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "life" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} data-life-accent={layout.accent ? "" : undefined} style={layout.accent ? { ...hubLook.style, "--hub-accent": layout.accent, "--hub-accent-deep": deepenAccent(layout.accent) } as React.CSSProperties : hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
-    <UpgradeHost hub="life" />
+    <UpgradeHost hub="life" planHub={planHub} free={{
+      // Free's 3 here, for the "Make room" sheet: every plugin that counts (shared/todoPlan.ts), installed in this hub.
+      mine: PLUGINS.filter((p) => p.hub === "life" && p.id !== "life-cooked" && countsAsApp("life", p, family) && !(p.target.kind === "fitPart" && family.fitSplit) && isInstalledHere(p)),
+      here: appsIn(planHub, data), remove: (p) => togglePlugin(p, false),
+      add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) togglePlugin(p, true); } }} />
     <FeedbackHost hub={customSpace?.name ?? (familySpace ? "FamilyHub" : "LifeHub")} />
     <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
-    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onClose={() => setSetupOpen(false)} />}
+    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}

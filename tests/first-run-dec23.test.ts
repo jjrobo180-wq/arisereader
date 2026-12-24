@@ -4,22 +4,15 @@ import { readFileSync } from "node:fs";
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const tour = read("client/src/components/AppWalkthrough.tsx");
 const setup = read("client/src/components/DuoSetup.tsx");
-const art = read("client/src/components/TourArt.tsx");
 
 // The owner (Dec 23, 2026): "refine and update the first time user update to make it accurate to the changes I made and
 // make it like a better quality apple quality with transitions, animations and hepatic feedback".
-test("the tour says what each layout really shows", () => {
-  assert.match(tour, /Tap the hub’s name at the top to switch\./, "phones: hubs are under the hub's name");
-  assert.match(tour, /Switch between them under <b>Hubs<\/b> in the menu\./, "computers: the menu's Hubs");
-  assert.match(tour, /\.\.\.\(phone \? \[\{ id: "tabs"/, "the tab bar step only where there is a tab bar");
-  assert.match(tour, /Home, Tasks, <b>Quick add<\/b>, Plugins, AI and You/);
+test("the tour says what each layout really shows (prototype 2's five steps, Dec 24, 2026)", () => {
+  for (const t of ["Three hubs, one app", "Add anything, fast", "Ask Ari", "Add plugins", "Make it yours"]) assert.ok(tour.includes(`title: "${t}"`), t);
+  assert.match(tour, /\{phone \? <>Tap here to switch\.<\/> : <>Switch between them under Hubs in the menu\.<\/>\}/, "phones and computers are told what they see");
   assert.match(tour, /const more = phone \? "You" : "⋯";/, "settings live under You on a phone");
-  assert.doesNotMatch(tour, /Switch with these icons/);
-  assert.match(tour, /Switch Ari to <b>Offline<\/b>/);
-  assert.match(tour, /Unlimited has no limit/);
-  assert.match(tour, /id: "share", icon: <Users \/>, tint: "#0891b2", title: "Share with anyone"/);
-  assert.match(tour, /Arise Reader is a plugin now/);
-  assert.match(setup, /Change it any time in \{moreName\(\)\} → Customize → Look/);
+  assert.match(tour, /Change your look any time in \{more\} › Customize\./);
+  assert.match(tour, /\{last \? "Done" : "Next"\}/);
 });
 
 test("the ring points at the real controls, phone first, then a computer's", () => {
@@ -27,19 +20,15 @@ test("the ring points at the real controls, phone first, then a computer's", () 
   assert.match(tour, /if \(id === "welcome" && !phoneLayout\(\)\) sels = \[sels\[1\], sels\[0\], sels\[2\]\];/);
 });
 
-test("Apple-quality motion and haptics: springs, a gliding ring, a card that follows the finger", () => {
+test("Apple-quality motion and haptics: springs, a gliding spotlight, a card that follows the finger", () => {
   assert.match(tour, /const SPRING = "cubic-bezier\(\.32,\.72,0,1\)";/);
-  assert.match(tour, /\.wt-hole\{[^}]*transition:left \.6s/);
+  assert.match(tour, /\.wt-hole\{[^}]*box-shadow:0 0 0 200vmax rgba\(0,0,0,\.55\);transition:left \.5s/);
   assert.match(tour, /@keyframes wt-rise\{from\{opacity:0;transform:translateY\(12px\);filter:blur\(6px\)\}/);
   assert.match(tour, /if \(passed !== s\.passed\) \{ s\.passed = passed; if \(passed\) haptic\("selection"\); \}/, "a tick as the swipe passes the point of no return");
   assert.match(tour, /const leave = \(kind: "success" \| "light"\) =>/, "it eases away before closing");
   assert.match(tour, /prefers-reduced-motion:reduce\)\{\.wt-hole/);
   assert.match(setup, /@keyframes duo-page-back/);
-  assert.match(setup, /\.duo-leaving \{ animation: duo-leave/);
-  assert.match(art, /case "share":/);
-  assert.match(art, /className="ta-bar6"/);
-  assert.match(art, /className="ta-on"/);
-  assert.match(art, /className="ta-chk"/);
+  assert.match(setup, /\.duo-leaving\{animation:duo-leave/);
 });
 
 test("the ring lands on its target in the quiet looks' 90% zoom too", () => {

@@ -1364,7 +1364,7 @@ function TeacherHubPage() {
   const sayAdded = (msg: string) => { if (!store) toasts.show(msg, []); };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
-          if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
+          if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps", p); return; }
           // The Widgets board is a part of Home: adding it shows that part, removing it hides it again.
           setWorkspace((prev) => (p.target.kind === "brief" ? { ...prev, briefOff: !on }
             : p.target.kind === "tips" ? { ...prev, tipsOff: !on }
@@ -1624,7 +1624,11 @@ function TeacherHubPage() {
     }}><WidgetLinksProvider page={workLinks} open={() => openKit("link-page")}>
     <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
-      <UpgradeHost hub="work" />
+      <UpgradeHost hub="work" free={{
+        // Free's 3 here, for the "Make room" sheet: every plugin that counts (shared/todoPlan.ts), installed in WorkHub.
+        mine: PLUGINS.filter((p) => p.hub === "work" && countsAsApp("work", p) && workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)),
+        here: appsIn("work", workspace), remove: (p) => toggleWorkPlugin(p, false),
+        add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) toggleWorkPlugin(p, true); } }} />
       <FeedbackHost hub={space?.name ?? "WorkHub"} />
       <AutomationsHost hub="work" lists={workspace.taskLists ?? []} set={(workspace as any).automations} onChange={(automations) => setWorkspace((prev) => ({ ...prev, automations }))} />
       {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}

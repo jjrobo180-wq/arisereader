@@ -18,7 +18,6 @@ import { askHealthPermission, nativeHealthAvailable } from "@/lib/nativeHealth";
 import { looksLikeDuoInner, useAriseDuo } from "@/lib/useAriseDuo";
 import { isNativeApp } from "@/lib/nativeApp";
 import { isSampleMode } from "@/lib/sampleMode";
-import { TourArt } from "@/components/TourArt";
 import { nativeRemindersAvailable, nativeRemindersOn, turnOnNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
@@ -92,43 +91,24 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
   const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); localStorage.setItem(START_KEY(userId), here); } catch { /* shown again next time */ } markSeen("walkthrough"); };
   if (!open) return <GuideTips userId={userId} space={here} place={place} />;
 
-  // One short line each: the real thing is lit up on screen, and the picture (TourArt.tsx) shows the idea. Phones and
+  // One short line each: the real thing is lit up on screen. Phones and
   // computers are told what they actually see (the owner, Dec 23, 2026: "make it accurate to the changes I made"):
   // on a phone the hubs are under the hub's name at the top, the bar has Quick add, and ⋯'s settings live under You.
   const native = isNativeApp();
   const phone = phoneLayout();
   const more = phone ? "You" : "⋯";
+  // The five steps of the approved tour (prototype 2, Dec 24, 2026), each on the real control.
   const steps: Step[] = [
     { id: "welcome", icon: <Sparkles />, tint: "#6e5ae0", title: "Three hubs, one app",
-      body: <><b>LifeHub</b> is yours, <b>FamilyHub</b> is shared with your family, and <b>WorkHub</b> is for work. {phone ? <>Tap the hub’s name at the top to switch.</> : <>Switch between them under <b>Hubs</b> in the menu.</>}</> },
-    ...(phone ? [{ id: "tabs", icon: <LayoutGrid />, tint: "#4f46e5", title: "Everything, one tap away",
-      body: <>Home, Tasks, <b>Quick add</b>, Plugins, AI and You live in the bar at the bottom.</> }] : []),
-    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Quick add anything",
-      body: <>Just type it: “dentist tomorrow 3pm” lands on the right day, at the right time.</> },
-    { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Ari, your AI",
-      body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”. It knows your day. No signal? Switch Ari to <b>Offline</b> and it keeps working, right on your device. Free has {"5"} tries; Unlimited has no limit.</> },
-    { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
-      body: <>{PLUGIN_COUNT_LABEL} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, Docs, Email and more. Free includes 3; Unlimited unlocks every one, premium too.</>,
-      action: { label: "Open the Plugin Store", run: () => { close(); onGallery(); } } },
-    { id: "share", icon: <Users />, tint: "#0891b2", title: "Share with anyone",
-      body: <>Share a to-do list, note, calendar or Kanban board with people, or a whole team from Chat. Comment with @mentions and see who changed what.</> },
+      body: <>LifeHub is yours, FamilyHub is shared with your family, and WorkHub is for work. {phone ? <>Tap here to switch.</> : <>Switch between them under Hubs in the menu.</>}</> },
+    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Add anything, fast",
+      body: <>Type it the way you’d say it, like “dentist tomorrow at 3,” and it lands on the right day.</> },
+    { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Ask Ari",
+      body: <>Ask a question or say what to do, like “remind me to call Mom on Friday.” Ari knows your day.</> },
+    { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Add plugins",
+      body: <>Budgets, meals, workouts, Docs and {PLUGIN_COUNT_LABEL} more in the Plugin Store.</> },
     { id: "customize", icon: <MoreHorizontal />, tint: "#db2777", title: "Make it yours",
-      body: <>Tap <b>Edit</b> on Home to move things around. <b>{more} → Customize</b> changes your look, menu and Home.</>,
-      action: { label: "Open Customize", run: () => { close(); onCustomize("layout"); } } },
-    { id: "connect", icon: <CalendarDays />, tint: "#0284c7", title: "Bring in your iPhone",
-      body: <>Apple Health, your iPhone Calendar and Apple Reminders can show up right here: turn them on any time in <b>{more} → iPhone connections</b>.</> },
-    { id: "notify", icon: <Bell />, tint: "#e11d48", title: "Reminders on your phone",
-      body: <>A morning summary and a heads-up before anything's due.</>,
-      action: native && nativeRemindersAvailable()
-        ? { label: nativeRemindersOn(hub) ? "Reminders are on" : "Turn on reminders", run: async () => { try { await turnOnNativeReminders(hub); setNote("Reminders are on."); } catch (e: any) { setNote(e?.message || `That didn't work. Try again from ${more} → Notification settings.`); } } }
-        : { label: "Notification settings", run: () => { close(); onNotificationSettings(); } } },
-    { id: "split", icon: <Columns2 />, tint: "#292446", title: isDuo ? "Your iPhone Duo: two at once" : "Split screen: two at once",
-      body: isDuo ? <>Open it flat for two pages, or use split screen for both hubs.</> : <>See two hubs side by side with split screen.</>,
-      action: { label: "Try the split screen", run: () => { close(); navigate("/duo"); } } },
-    ...(arise ? [{ id: "arise", icon: <Sparkles />, tint: "#6d28d9", title: "Arise Reader, in your hub",
-      body: <>Arise Reader is a plugin now: open it from your menu, with the same username and password.</> }] : []),
-    { id: "done", icon: <Search />, tint: "#16a34a", title: "You’re all set",
-      body: <>The first time you open a hub or a plugin, a short tip shows what it does. See this tour again in <b>{more} → How to use Todo Super App</b>.</> },
+      body: <>Tap Edit to move things around on Home. Change your look any time in {more} › Customize.</> },
   ];
   void looksLikeDuoInner;
   // The iPhone has no "notifications" card in the tour (App Review 5.1.1(iv)); the website has no iPhone card.
@@ -194,26 +174,23 @@ const targetFor = (id: string): HTMLElement | null => {
 const SPRING = "cubic-bezier(.32,.72,0,1)";
 const TOUR_CSS = `
 .wt-root{position:fixed;inset:0;z-index:700}
-.wt-hole{position:fixed;border-radius:18px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(14,13,22,.6);transition:left .6s ${SPRING},top .6s ${SPRING},width .6s ${SPRING},height .6s ${SPRING},border-radius .6s ${SPRING},opacity .4s ease}
-.wt-ring{position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 2.5px #fff,0 0 22px 4px rgba(255,255,255,.35);transition:opacity .35s ease}
-.wt-ring::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px rgba(255,255,255,.9);animation:wt-pulse 2.2s ${SPRING} infinite}
-@keyframes wt-pulse{0%{opacity:.85;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.18)}}
-.wt-card{position:fixed;left:0;right:0;margin:0 auto;width:min(92vw,26rem);border-radius:26px;background:rgba(255,255,255,.96);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:#111018;box-shadow:0 30px 80px -20px rgba(0,0,0,.45),0 0 0 .5px rgba(0,0,0,.06);overflow:hidden;
-  transition:top .6s ${SPRING},height .55s ${SPRING},transform .55s ${SPRING},opacity .35s ease}
-.wt-card.wt-drag{transition:top .6s ${SPRING},height .55s ${SPRING},opacity .35s ease}
+.wt-hole{position:fixed;border-radius:14px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(0,0,0,.55);transition:left .5s ${SPRING},top .5s ${SPRING},width .5s ${SPRING},height .5s ${SPRING},border-radius .5s,opacity .4s ease}
+.wt-card{position:fixed;left:0;right:0;margin:0 auto;width:min(calc(100vw - 32px),26rem);border-radius:22px;background:#ffffff;color:#000000;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;
+  transition:top .5s ${SPRING},height .5s ${SPRING},transform .5s ${SPRING},opacity .35s ease}
+.wt-card.wt-drag{transition:top .5s ${SPRING},height .5s ${SPRING},opacity .35s ease}
 .wt-pre .wt-card{opacity:0;transform:translateY(40px) scale(.94)}
 .wt-pre .wt-hole{opacity:0}
 .wt-out .wt-card{opacity:0;transform:translateY(18px) scale(.92);transition-duration:.42s}
 .wt-out .wt-hole{opacity:0;transition-duration:.42s}
-.wt-body>*{animation:wt-rise .55s ${SPRING} both}
-.wt-body>*:nth-child(2){animation-delay:.04s}.wt-body>*:nth-child(3){animation-delay:.08s}.wt-body>*:nth-child(4){animation-delay:.12s}.wt-body>*:nth-child(n+5){animation-delay:.16s}
+.wt-body>*{animation:wt-rise .5s ${SPRING} both}
+.wt-body>*:nth-child(2){animation-delay:.04s}
 .wt-back .wt-body>*{animation-name:wt-fall}
 @keyframes wt-rise{from{opacity:0;transform:translateY(12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
 @keyframes wt-fall{from{opacity:0;transform:translateY(-12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-.wt-dot{height:6px;border-radius:3px;transition:width .5s ${SPRING},background-color .4s ease}
+.wt-dot{height:7px;border-radius:4px;transition:width .4s ${SPRING},background-color .3s ease}
 .wt-press{transition:transform .18s ${SPRING},opacity .18s}
 .wt-press:active{transform:scale(.96);opacity:.88}
-@media (prefers-reduced-motion:reduce){.wt-hole,.wt-card,.wt-dot{transition:none!important}.wt-ring::after,.wt-body>*{animation:none!important}.wt-pre .wt-card{transform:none}}
+@media (prefers-reduced-motion:reduce){.wt-hole,.wt-card,.wt-dot{transition:none!important}.wt-body>*{animation:none!important}.wt-pre .wt-card{transform:none}}
 `;
 
 /** The tour on the live app: the real hub stays visible behind, the thing being explained is lit with a ring that
@@ -273,7 +250,7 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
   useEffect(() => lockPageScroll(), []);
 
   const vh = box.h;
-  const pad = 8, gap = 14, edge = 16;
+  const pad = 6, gap = 14, edge = 16;
   const h = Math.min(cardH || 320, vh - edge * 2);
   // The card never covers what it's about: below a thing in the top half, above one in the bottom half.
   const high = !!rect && rect.top < vh / 2;
@@ -282,7 +259,7 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
     : Math.max(edge, rect.top - pad - gap - h);
   // With nothing to point at, the hole closes to a point behind the card (the whole screen dims evenly).
   const hole = rect
-    ? { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, borderRadius: Math.min(18, (rect.height + pad * 2) / 2) }
+    ? { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, borderRadius: Math.min(19, (rect.height + pad * 2) / 2) }
     : { left: box.w / 2, top: top + h / 2, width: 0, height: 0, borderRadius: 0 };
 
   return <div ref={root} className={`wt-root wt-${phase}${dir < 0 ? " wt-back" : ""}`} onClickCapture={(e) => tapFeel(e.target)} style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Todo Super App" data-testid="app-walkthrough"
@@ -299,24 +276,18 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
     onTouchEnd={(e) => { const s = touch.current; touch.current = null; setDx(0); if (!s) return; const raw = (e.changedTouches[0]?.clientX ?? s.x) - s.x;
       if (raw < -60) { haptic(last ? "success" : "medium"); go(1); } else if (raw > 60 && i > 0) { haptic("light"); go(-1); } }}>
     <style>{TOUR_CSS}</style>
-    <div aria-hidden className="wt-hole" style={hole}><div className="wt-ring" style={{ opacity: rect ? 1 : 0 }} /></div>
+    <div aria-hidden className="wt-hole" style={hole} />
     <div className={`wt-card${dx ? " wt-drag" : ""}`} style={{ top, height: cardH ? h : undefined, transform: phase === "in" ? `translateX(${dx}px) rotate(${(dx / 90) * 1.2}deg)` : undefined }} data-testid="walkthrough-card">
-      <div ref={inner} className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5">
-        <div className="flex items-center justify-between">
-          {/* One count for setup and the tour together: setup's pages come first, already done. */}
-          <div className="flex items-center gap-1.5" aria-label={`Getting started, ${before + i + 1} of ${before + count}`} data-testid="walkthrough-progress">{Array.from({ length: before + count }, (_, k) => <span key={k} className={`wt-dot ${k === before + i ? "w-5 bg-[#111018]" : k < before + i ? "w-1.5 bg-[#5b4fe0]" : "w-1.5 bg-black/15"}`} />)}</div>
-          {!last && <button type="button" data-haptic="none" onClick={() => leave("light")} className="wt-press h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
-        </div>
+      <div ref={inner} className="max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 pb-4 pt-5">
         <div key={step.id} className="wt-body">
-          <div className="mt-3"><TourArt id={step.id} tint={step.tint} /></div>
-          <h1 className="mt-3.5 text-[22px] font-bold leading-tight tracking-[-.015em]">{step.title}</h1>
-          <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6b6879] [&_b]:font-semibold [&_b]:text-[#111018]">{step.body}</p>
-          {step.action && <div><button type="button" data-haptic="light" onClick={() => void step.action!.run()} className="wt-press mt-3 inline-flex h-10 items-center rounded-full bg-[#f1f0f7] px-4 text-[14px] font-semibold text-[#3f35c9]" data-testid={`walkthrough-action-${step.id}`}>{step.action.label}</button></div>}
-          {note && step.id === "notify" && <p role="status" className="mt-2 text-[13px] text-[#3d3a4b]">{note}</p>}
+          <h2 className="m-0 text-[22px] font-bold leading-[1.22] tracking-[-.01em]">{step.title}</h2>
+          <p className="mt-1.5 text-[16px] leading-[1.4] text-[#3c3c43]">{step.body}</p>
         </div>
-        <div className="mt-4 flex gap-2">
-          {i > 0 && <button type="button" data-haptic="light" onClick={() => go(-1)} className="wt-press h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
-          <button type="button" data-haptic={last ? "none" : "medium"} onClick={() => go(1)} className="wt-press h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
+        <div className="mt-[18px] flex items-center gap-3">
+          {/* The tour's own steps (setup's pages came before, on their own screens). */}
+          <div className="flex flex-1 gap-[5px]" aria-label={`Step ${i + 1} of ${count}`} data-testid="walkthrough-progress">{Array.from({ length: count }, (_, k) => <span key={k} className="wt-dot" style={{ width: k === i ? 18 : 7, background: k === i ? "#000000" : "#d1d1d6" }} />)}</div>
+          {!last && <button type="button" data-haptic="none" onClick={() => leave("light")} className="wt-press px-1 py-2 text-[15px] text-[#6e6e73]" data-testid="walkthrough-skip">Skip</button>}
+          <button type="button" data-haptic={last ? "none" : "medium"} onClick={() => go(1)} className="wt-press h-[38px] rounded-[19px] bg-[#6d3df5] px-5 text-[15px] font-semibold text-white" data-testid="walkthrough-next">{last ? "Done" : "Next"}</button>
         </div>
       </div>
     </div>

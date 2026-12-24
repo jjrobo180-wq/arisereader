@@ -25,7 +25,7 @@ test("the Unlimited box never opens by itself from a background save", () => {
     assert.doesNotMatch(s, /upgradeShownAt/, `${hub} still pops the box from its save guard`);
     assert.doesNotMatch(s, /queueMicrotask\(\(\) => openUpgrade/);
     // It still opens when the person taps Add on a 4th plugin.
-    assert.match(s, /appsFull\(todoPlan, (planHub|"work"), appsIn\((planHub|"work"), (data|workspace)\)\)\) \{ openUpgrade\("apps"\)/);
+    assert.match(s, /appsFull\(todoPlan, (planHub|"work"), appsIn\((planHub|"work"), (data|workspace)\)\)\) \{ openUpgrade\("apps", p\)/);
   }
 });
 
@@ -38,9 +38,11 @@ test("Pick your look offers exactly what Customize offers, each with a real scre
     assert.ok(statSync(file).size > 20_000 && statSync(file).size < 600_000, `${file} doesn't look like a real screenshot`);
     assert.ok(l.tagline.length > 0 && l.tagline.length < 60);
   }
+  // Setup's carousel (prototype 2, Dec 24, 2026) shows the real app in each look.
+  for (const l of SETUP_LOOKS) assert.ok(existsSync(`client/public/setup2/look-${l.id}.webp`), `setup2/look-${l.id}.webp is missing`);
   const setup = read("client/src/components/DuoSetup.tsx");
-  assert.match(setup, /SETUP_LOOKS\.map/);
-  assert.match(setup, /src=\{`\/setup-looks\/\$\{t\.id\}\.jpg`\}/);
+  assert.match(setup, /const looks = SETUP_LOOKS;/);
+  assert.match(setup, /src=\{`\/setup2\/look-\$\{l\.id\}\.webp`\}/);
   assert.doesNotMatch(setup, /STARTER_THEMES|HubLookPreview/);
   // Picking one sets the layout the same way Customize does, and shows as picked.
   const base: any = { menuLook: "quiet", theme: "classic" };
@@ -54,10 +56,10 @@ test("setup, sign-in, the walkthrough and the Unlimited card can be felt, and se
   for (const f of ["client/src/components/DuoSetup.tsx", "client/src/pages/NativeSignIn.tsx", "client/src/components/AppWalkthrough.tsx", "client/src/components/AllAccessPopup.tsx"])
     assert.match(read(f), /onClickCapture=\{\(e\) => tapFeel\(e\.target\)\}/, `${f} has no tap haptics`);
   const setup = read("client/src/components/DuoSetup.tsx");
-  assert.match(setup, /data-haptic=\{i >= STEPS\.length - 1 \? "success" : "medium"\}/);
+  assert.match(setup, /haptic=\{last \? "success" : "medium"\}/);
   assert.match(setup, /className=\{`duo-page\$\{dir < 0 \? " duo-back" : ""\} /);
   assert.match(setup, /@keyframes duo-page-in/);
-  assert.match(setup, /prefers-reduced-motion: reduce\) \{ \.duo-page/);
+  assert.match(setup, /prefers-reduced-motion:reduce\)\{\.duo-page/);
   assert.match(read("client/src/components/AppWalkthrough.tsx"), /if \(raw < -60\) \{ haptic\(last \? "success" : "medium"\); go\(1\); \}/);
   assert.match(read("client/src/lib/haptics.ts"), /export function tapFeel/);
 });

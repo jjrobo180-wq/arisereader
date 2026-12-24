@@ -11,9 +11,16 @@ import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import AllAccessOffer from "@/components/AllAccessOffer";
-import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
+import UnlimitedScreen from "@/components/UnlimitedScreen";
+import { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
+import { IOS, IOS_CSS, IosClose, SymbolTile } from "@/components/setup/ios";
+import { allAccessAppleOffer, appleStoreReady } from "@/lib/appleStore";
+import { lockPageScroll } from "@/lib/scrollLock";
+import { haptic, tapFeel } from "@/lib/haptics";
+import { PLUGIN_COUNT_LABEL, type Plugin } from "@shared/pluginStore";
 import { ALL_ACCESS } from "@shared/allAccess";
 import { AI_LIMIT, APPS_FULL, FREE_AI_TRIES, FREE_APPS, appsBlockedFor, appsFullFor, otherHubApps, type PlanApps, type PlanHub } from "@shared/todoPlan";
+import type { ComponentType } from "react";
 import { AUTOMATIONS_FULL, FREE_AUTOMATIONS } from "@shared/automations";
 
 export type TodoPlan = {
@@ -26,7 +33,10 @@ type Reason = "apps" | "ai" | "plan" | "automations";
 
 const OPEN = "arise-upgrade";
 const REFRESH = "arise-plan:refresh";
-export const openUpgrade = (reason: Reason = "plan") => window.dispatchEvent(new CustomEvent(OPEN, { detail: { reason } }));
+/** The plugin someone tried to add (shown on the "Make room" sheet). */
+export type WantedPlugin = { id: string; name: string; color: string; icon: string };
+export const openUpgrade = (reason: Reason = "plan", want?: WantedPlugin | null) =>
+  window.dispatchEvent(new CustomEvent(OPEN, { detail: { reason, want: want ? { id: want.id, name: want.name, color: want.color, icon: want.icon } : null } }));
 export const refreshTodoPlan = () => window.dispatchEvent(new Event(REFRESH));
 
 /** Free or Unlimited for the signed-in person. `null` while loading (or offline): nothing is blocked then; the server still checks. */
@@ -79,10 +89,17 @@ function watchForLimits() {
 const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 /** The "Get Unlimited" box, for one hub. Put one in each hub page. */
-export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
+export function UpgradeHost({ hub, planHub, free }: { hub: "work" | "life";
+  /** Which hub's plugins `free` lists: LifeHub, FamilyHub or WorkHub (defaults to `hub`). */ planHub?: PlanHub;
+  /** This hub's plugins that use one of Free's 3, how many count here, and how to remove one or add the one wanted
+   *  (the "Make room" sheet, prototype 2, Dec 24, 2026). */
+  free?: { mine: Plugin[]; here: number; remove: (p: Plugin) => void; add: (id: string) => void };
+}) {
   const { token } = useAuth();
   const plan = useTodoPlan();
   const [reason, setReason] = useState<Reason | null>(null);
+  const [want, setWant] = useState<WantedPlugin | null>(null);
+  const [unlimitedOpen, setUnlimitedOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const confirmed = useRef(false);
@@ -92,7 +109,8 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     const open = (e: Event) => {
       // Never interrupt the first-run setup or the tour with a sales box.
       if (typeof document !== "undefined" && document.querySelector("[data-backdrop-hold], [data-testid=\"app-walkthrough\"]")) return;
-      setNote(""); setReason(((e as CustomEvent).detail?.reason as Reason) || "plan"); };
+      const d = (e as CustomEvent).detail;
+      setNote(""); setWant(d?.want && typeof d.want.id === "string" ? d.want : null); setReason((d?.reason as Reason) || "plan"); };
     window.addEventListener(OPEN, open);
     return () => window.removeEventListener(OPEN, open);
   }, []);
@@ -123,8 +141,12 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     setBusy(false);
   };
 
-  if (!reason) return null;
   const native = isNativeApp();
+  if (unlimitedOpen) return <UnlimitedScreen token={token} onClose={() => setUnlimitedOpen(false)} onBought={refreshTodoPlan} />;
+  if (!reason) return null;
+  // A plugin past Free's 3: the "Make room" sheet, in every hub (the website's Get Unlimited opens the box below).
+  if (reason === "apps" && !plan?.unlimited) return <MakeRoom hub={planHub ?? hub} plan={plan} want={want} free={free} onClose={() => setReason(null)}
+    onUnlimited={() => { if (native) { setReason(null); setUnlimitedOpen(true); } else setReason("plan"); }} />;
   const price = usd(plan?.priceCents ?? 1000);
   const yearly = plan?.yearlyCents ?? null;
   const saves = yearly && plan ? Math.round((1 - yearly / (plan.priceCents * 12)) * 100) : 0;
@@ -256,4 +278,70 @@ export function automationsRoom(plan: TodoPlan | null, hub: "work" | "life", her
   if (plan?.unlimited) return true;
   const other = plan?.automations ? (hub === "work" ? plan.automations.life : plan.automations.work) : 0;
   return here + other < (plan?.automations?.limit ?? FREE_AUTOMATIONS);
+}
+
+const HUB_NAMES: Record<PlanHub, string> = { life: "LifeHub", family: "FamilyHub", work: "WorkHub" };
+/** A plugin's own symbol, white on its colour, the size of a Settings row's icon (or bigger for the sheet's top). */
+function PluginTile({ p, size = 30, glyph = 17 }: { p: { color: string; icon: string }; size?: number; glyph?: number }) {
+  const Icon = (STORE_ICONS[p.icon] ?? Sparkles) as ComponentType<any>;
+  return <span aria-hidden="true" className="grid shrink-0 place-items-center text-white" style={{ width: size, height: size, borderRadius: size * 0.24, background: p.color || IOS.accent }}><Icon style={{ width: glyph, height: glyph }} strokeWidth={2.1} /></span>;
+}
+/** Free's 3 are full (prototype 2): a sheet over the dimmed hub. Remove one of your plugins right here to make room
+ *  for the one you tapped, or get every plugin with Unlimited. */
+function MakeRoom({ hub, plan, want, free, onClose, onUnlimited }: { hub: PlanHub; plan: TodoPlan | null; want: WantedPlugin | null; free?: { mine: Plugin[]; here: number; remove: (p: Plugin) => void; add: (id: string) => void };
+  onClose: () => void; onUnlimited: () => void }) {
+  useEffect(() => lockPageScroll(), []);
+  const [closing, setClosing] = useState(false);
+  const close = () => { if (closing) return; setClosing(true); window.setTimeout(onClose, 260); };
+  const limit = plan?.apps.limit ?? FREE_APPS;
+  const others = (["life", "family", "work"] as PlanHub[]).filter((h) => h !== hub).map((h) => ({ hub: h, n: (plan?.apps as any)?.[h] || 0 })).filter((o) => o.n > 0);
+  const used = (free?.here ?? 0) + otherHubApps(plan?.apps, hub);
+  const open = Math.max(0, limit - used);
+  const name = want?.name || "a new plugin";
+  // Apple's price and trial in the app; the website's otherwise.
+  const [offer, setOffer] = useState<{ price: string; trial: number } | null>(null);
+  useEffect(() => { if (isNativeApp() && appleStoreReady()) void allAccessAppleOffer().then((o) => { if (o?.price) setOffer({ price: o.price, trial: o.trialDays ?? 0 }); }); }, []);
+  const webTrial = !isNativeApp() ? plan?.trialDays ?? 0 : 0;
+  const sub = offer ? (offer.trial > 0 ? `Free for ${offer.trial} days, then ${offer.price}/month` : `${offer.price}/month`)
+    : !isNativeApp() && plan ? (webTrial > 0 ? `Free for ${webTrial} days, then ${usd(plan.priceCents)}/month` : `${usd(plan.priceCents)}/month`) : "Every plugin, with no limits";
+  const sep = IOS.sep;
+  const rows = free?.mine ?? [];
+  return <div onClickCapture={(e) => tapFeel(e.target)} className="kb-sheet fixed inset-0 z-[900] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={`${open ? "There’s room for" : "Make room for"} ${name}`} data-testid="todo-upgrade" data-reason="apps" data-light-island style={{ fontFamily: IOS.font, colorScheme: "light" }}>
+    <style>{IOS_CSS}</style>
+    <button type="button" aria-label="Close" data-haptic="none" onClick={close} className="ios-fade absolute inset-0 cursor-default" style={{ background: "rgba(0,0,0,.38)", opacity: closing ? 0 : 1, transition: "opacity .26s ease" }} />
+    <div className="ios-sheet relative w-full max-w-[430px] rounded-t-[38px] bg-[#f2f2f7] sm:rounded-[38px] px-4 pb-[max(20px,env(safe-area-inset-bottom,0px))] pt-1.5 text-black" style={{ transform: closing ? "translateY(100%)" : undefined, transition: "transform .26s cubic-bezier(.32,.72,0,1)" }}>
+      <div className="mx-auto h-[5px] w-9 rounded-[3px] bg-[rgba(60,60,67,.3)]" />
+      <div className="mt-1 flex justify-end"><IosClose onClick={close} testId="todo-upgrade-close" /></div>
+      <div className="flex flex-col items-center px-4 text-center">
+        {want ? <PluginTile p={want} size={56} glyph={30} /> : <SymbolTile tint={IOS.accent} path="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13v7M13.5 16.5h7" size={56} glyph={30} />}
+        <h1 className="m-0 mt-3.5 text-[24px] font-bold leading-[1.2] tracking-[-.01em]">{open ? `There’s room for ${name}` : `Make room for ${name}`}</h1>
+        <p className="mt-1.5 text-[15px] leading-[1.4]" style={{ color: IOS.soft }}>{open ? (want ? `You have a free spot. Add ${want.name} now, or keep exploring.` : "You have a free spot for another plugin.") : `Free includes ${limit} plugins. Remove one to add ${name}, or get every plugin with Unlimited.`}</p>
+      </div>
+      <p className="mx-4 mb-1.5 mt-[22px] text-[13px]" style={{ color: IOS.soft }}>YOUR FREE PLUGINS</p>
+      <div className="duo-scroll max-h-[34dvh] overflow-y-auto overscroll-contain rounded-[12px] bg-white" data-testid="todo-free-plugins">
+        {rows.map((p, k) => <div key={p.id} className="flex items-center gap-3.5 px-4">
+          <PluginTile p={p} />
+          <span className="flex min-h-[50px] min-w-0 flex-1 items-center" style={{ boxShadow: k < rows.length - 1 || others.length || open ? sep : "none" }}>
+            <span className="min-w-0 flex-1 truncate text-[17px]">{p.name}</span>
+            <button type="button" data-haptic="medium" onClick={() => { free?.remove(p); haptic("success"); refreshTodoPlan(); }} className="py-2 pl-2 text-[17px] text-[#ff3b30]" data-testid={`todo-remove-${p.id}`}>Remove</button>
+          </span>
+        </div>)}
+        {others.map((o, k) => <div key={o.hub} className="flex items-center gap-3.5 px-4">
+          <SymbolTile tint="#8e8e93" path="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" />
+          <span className="flex min-h-[50px] min-w-0 flex-1 items-center" style={{ boxShadow: k < others.length - 1 || open ? sep : "none" }}>
+            <span className="min-w-0 flex-1 text-[17px]">{o.n} in {HUB_NAMES[o.hub]}</span>
+            <span className="text-[15px]" style={{ color: IOS.soft }}>Remove there</span>
+          </span>
+        </div>)}
+        {open > 0 && <div className="flex min-h-[50px] items-center gap-3.5 px-4" data-testid="todo-spot-open">
+          <span className="h-[30px] w-[30px] shrink-0 rounded-[8px] border-[1.5px] border-dashed border-[#c7c7cc]" />
+          <span className="flex-1 text-[17px]" style={{ color: IOS.soft }}>{open} {open === 1 ? "spot" : "spots"} open</span>
+          {want && free && <button type="button" data-haptic="success" onClick={() => { free.add(want.id); onClose(); }} className="text-[17px] font-semibold" style={{ color: IOS.accent }} data-testid="todo-add-wanted">Add {want.name}</button>}
+        </div>}
+      </div>
+      <button type="button" data-haptic="medium" onClick={onUnlimited} className="ios-press mt-4 flex h-14 w-full flex-col items-center justify-center rounded-[14px] text-white" style={{ background: IOS.accent }} data-testid="todo-get-unlimited">
+        <span className="text-[17px] font-semibold tracking-[-.01em]">Get Unlimited</span><span className="mt-px text-[12px] opacity-85">{sub}</span>
+      </button>
+    </div>
+  </div>;
 }

@@ -1,7 +1,8 @@
 // The Todo Super App Unlimited pop-up in the iPhone apps (To Do, Fit, Notes, Podster). Sign-up screens no longer show
 // Todo Super App Unlimited; instead, once a person has made their account and finished the app's tutorial, this pops up once
 // per account on this phone. It is skipped for anyone who already has Todo Super App Unlimited. Buying inside it follows the
-// same rules as everywhere else (components/AllAccessOffer.tsx: Apple in-app purchase, or the US website link).
+// same rules as everywhere else (components/AllAccessOffer.tsx: Apple in-app purchase, or the US website link). In
+// Todo Super App it's the full-screen Unlimited screen (components/UnlimitedScreen.tsx).
 import { useEffect, useState } from "react";
 import { Crown, X } from "lucide-react";
 import AllAccessOffer from "@/components/AllAccessOffer";
@@ -9,6 +10,7 @@ import type { AllAccessApp } from "@shared/allAccess";
 import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import { API_BASE } from "@/lib/queryClient";
 import { tapFeel } from "@/lib/haptics";
+import UnlimitedScreen from "@/components/UnlimitedScreen";
 
 const SEEN = (id: unknown) => `arise-all-access-intro-v1:${id}`;
 const seen = (id: unknown) => { try { return localStorage.getItem(SEEN(id)) === "1"; } catch { return false; } };
@@ -48,6 +50,8 @@ export default function AllAccessPopup({ userId, token, ready, doneKey, dark = f
   }, [go, token, userId, apiBase]);
   if (!open) return null;
   const close = () => { try { localStorage.setItem(SEEN(userId), "1"); } catch { /* shows once this visit */ } setOpen(false); };
+  // Todo Super App: the full-screen Unlimited screen (prototype 2, Dec 24, 2026). The other apps keep the card.
+  if (app === "todo" && !handoff) return <UnlimitedScreen token={token} onClose={close} />;
   return <div onClickCapture={(e) => tapFeel(e.target)} className="kb-sheet fixed inset-0 z-[700] flex items-end justify-center bg-black/45 p-3 pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)] sm:items-center" role="dialog" aria-modal="true" aria-label="Todo Super App Unlimited" data-testid="all-access-popup">
     <div className={`max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-[22px] p-5 shadow-2xl ${dark ? "bg-[#17161d] text-white" : "bg-[#f5f4fb] text-[#111018]"}`}>
       <div className="flex items-start justify-between gap-3">
