@@ -9,7 +9,9 @@ const FIRST_KEY = "arise-offline-ai-first";
 const FACTS_KEY = "arise-offline-ai-facts";
 const PACK_KEY = "arise-offline-ai-pack";
 const DAY = 24 * 60 * 60 * 1000;
-const PACK_EVERY = 6 * 60 * 60 * 1000;
+// Ari checks for new knowledge every time it opens (at most once every 10 minutes, so a run of questions
+// doesn't ask again and again). The check is tiny: the server answers "same" unless there's a newer pack.
+const PACK_EVERY = 10 * 60 * 1000;
 
 export type OfflineReply = { reply: string; actions: Action[]; confident: boolean; kind: string };
 type Taught = { id: string; k: string; a: string; at: string };
@@ -48,19 +50,25 @@ export function savedPack(): SavedPack {
   try { const s = JSON.parse(localStorage.getItem(PACK_KEY) || "null"); if (s && typeof s === "object") return { pack: s.pack ?? null, at: Number(s.at) || 0 }; } catch { /* none yet */ }
   return { pack: null, at: 0 };
 }
-/** Brings the knowledge pack up to date (every 6 hours, or now with `force`); asks only for what changed. */
-export async function refreshPack(force = false): Promise<boolean> {
+export type PackCheck = "new" | "same" | "offline" | "failed";
+/** Asks the server for a newer knowledge pack now; says what happened (for the "Check for new knowledge" button). */
+export async function checkPackNow(): Promise<PackCheck> {
+  if (isOffline()) return "offline";
   const had = savedPack();
-  if ((!force && Date.now() - had.at < PACK_EVERY) || isOffline()) return false;
   try {
     const have = had.pack?.version ? `?have=${encodeURIComponent(had.pack.version)}` : "";
     const r = await fetch(`${API_BASE}/api/offline-ai/pack${have}`, { signal: AbortSignal.timeout(15000) });
-    if (!r.ok) return false;
+    if (!r.ok) return "failed";
     const b = await r.json();
     const pack = b?.same ? had.pack : (b?.pack ?? null);
     try { localStorage.setItem(PACK_KEY, JSON.stringify({ pack, at: Date.now() })); } catch { /* full: keep the old one */ }
-    return !b?.same;
-  } catch { return false; }
+    return b?.same ? "same" : "new";
+  } catch (e) { return isNetworkError(e) ? "offline" : "failed"; }
+}
+/** Brings the knowledge pack up to date when Ari opens (at most every 10 minutes, or now with `force`). */
+export async function refreshPack(force = false): Promise<boolean> {
+  if (!force && Date.now() - savedPack().at < PACK_EVERY) return false;
+  return (await checkPackNow()) === "new";
 }
 
 let brain: Promise<typeof import("@shared/offlineAi")> | null = null;
