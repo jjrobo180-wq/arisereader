@@ -13,6 +13,7 @@ import type { Express, RequestHandler } from "express";
 import { cleanTaughtFacts, factWords, type TaughtFact } from "../shared/offlineAi/taught";
 import { cleanPack, packFingerprint, parseNewsLines, PACK_LIMITS, type KnowledgePack } from "../shared/offlineAi/pack";
 import { PACK_QA, PACK_NEWS } from "./offlineAiPackData";
+import { packLines } from "./offlineAiPackKnowledge";
 
 export const OFFLINE_PACK_KEY = "offline_ai_pack";
 /** The pack phones download: the shipped part, then the admin's part. */
@@ -20,7 +21,7 @@ export function buildPack(adminRaw: string | null | undefined): KnowledgePack {
   let admin: { qa?: unknown; news?: unknown } = {};
   try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
   const extra = cleanPack({ qa: admin.qa, news: admin.news }) ?? { version: "", qa: "", news: [] };
-  const qa = `${PACK_QA.trim()}\n${extra.qa}`.slice(0, PACK_LIMITS.qaChars);
+  const qa = `${PACK_QA.trim()}\n${packLines()}\n${extra.qa}`.slice(0, PACK_LIMITS.qaChars);
   const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
   return { version: packFingerprint(qa, news), qa, news };
 }
