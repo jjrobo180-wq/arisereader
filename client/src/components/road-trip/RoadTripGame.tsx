@@ -50,6 +50,8 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
   const [typed, setTyped] = useState("");
 
   const alive = useRef(false);
+  /** Which game is running: a game left with Back stops at its next step, even if a new one has started. */
+  const gen = useRef(0);
   /** Left the game (Back, or the screen closed): nothing more is said. */
   const quit = useRef(false);
   const playersRef = useRef<Player[]>([]);
@@ -137,6 +139,8 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
 
   // ── The game ─────────────────────────────────────────────────────────────────────────────────────────────────
   const play = useCallback(async (list: Player[]) => {
+    const my = ++gen.current;
+    const gone = () => gen.current !== my;
     alive.current = true; quit.current = false; widened.current = false;
     playersRef.current = list; setPlayers(list);
     queue.current = startingQuestions(mode, new Set(readPlayed()), Math.random, cats);
@@ -146,9 +150,10 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
     const nameOf = (pi: number) => (multi ? list[pi].name : undefined);
     chime("start");
     await say(welcomeWords(g.title, mode, { cats: cats.length ? catsWords(cats) : "", players: multi ? list.map((p) => p.name) : [], voice: !!voice }));
-    for (let turn = 0; turn < total && alive.current; turn++) {
+    if (gone()) return;
+    for (let turn = 0; turn < total && alive.current && !gone(); turn++) {
       const q = await take();
-      if (!q || !alive.current) break;
+      if (!q || !alive.current || gone()) break;
       const pi = turn % list.length, tries = triesFor(q);
       let t = 0, silent = 0, done = false, hinted = false;
       let next = askLine(q, nameOf(pi));
@@ -161,11 +166,12 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
         setResult({ right: false, text: `${answerWords(q)}${pts ? ` · ${signed(pts)}` : ""}` });
         await say(`${why}${q.mode === "facts" ? answerWords(q) : `The answer is ${answerWords(q)}.`} ${pts ? `${pointsWords(pts, hinted)} ` : ""}${q.fact}`); done = true;
       };
-      while (!done && alive.current) {
+      while (!done && alive.current && !gone()) {
         if (next) await say(next);
+        if (gone()) return;
         next = "";
         const inp = await hear();
-        if (!alive.current) return;
+        if (!alive.current || gone()) return;
         const cmd = inp.kind === "cmd" ? inp.cmd : commandOf(inp.text);
         if (cmd) {
           if (cmd === "repeat") { next = askLine(q, nameOf(pi)) + (hinted ? ` Your hint: ${hintOf(q)}` : ""); continue; }
@@ -202,7 +208,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
       markPlayed([q.id]);
       if (multi && alive.current && (turn + 1) % list.length === 0 && turn + 1 < total && (turn + 1) % (list.length * 2) === 0) await say(`Score check. ${scoreWords(playersRef.current)}`);
     }
-    if (quit.current) return;
+    if (quit.current || gone()) return;
     alive.current = true; // the ending is read, also after "stop"
     await say(winnerWords(playersRef.current));
     alive.current = false;
@@ -217,10 +223,18 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
     setNote(""); setPhase("playing"); setResult(null);
     void play(list);
   };
-  const end = () => {
-    quit.current = true;
+  /** Stops whatever the game is saying or waiting for. */
+  const halt = () => {
+    quit.current = true; gen.current++;
     if (phase === "playing") { alive.current = false; send({ kind: "cmd", cmd: "stop" }); resume.current?.(); roadHush(); listening.current?.cancel(); }
-    onExit ? onExit() : window.history.back();
+  };
+  /** Leaves the game (Done, or Back on the setup screen). */
+  const end = () => { halt(); onExit ? onExit() : window.history.back(); };
+  /** Back during or after a game goes back to this game's setup, to change players, categories or settings (the owner,
+   *  Dec 24, 2026: "back should bring me back to that screen", not all the way home). Back on setup leaves. */
+  const goBack = () => {
+    if (phase === "setup") { end(); return; }
+    halt(); setPhase("setup"); setCur(null); setResult(null); setStatus(""); setLine(""); setHeard(""); setNote("");
   };
   const toggleCat = (id: string) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const offered = categoriesFor(mode);
@@ -228,7 +242,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
   const addName = () => { const t = draft.trim(); if (!t) return; setNames((n) => (n.length >= 6 || n.some((x) => x.toLowerCase() === t.toLowerCase()) ? n : [...n, t.slice(0, 24)])); setDraft(""); };
 
   // ── Screens ──────────────────────────────────────────────────────────────────────────────────────────────────
-  const back = <button type="button" className="rt-back" onClick={end} aria-label="Back" data-testid="road-back">
+  const back = <button type="button" className="rt-back" onClick={goBack} aria-label={phase === "setup" ? "Back" : "Back to game settings"} data-testid="road-back">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
   </button>;
 

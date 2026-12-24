@@ -47,7 +47,7 @@ function RoadMap({ fix, heading, trail, pins, storyPins }: { fix: Fix | null; he
     loadLeaflet().then(async (L) => {
       if (!alive || !box.current || m.current) return;
       const start = fix ?? { lat: 39.5, lon: -98.35 };
-      const map = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([start.lat, start.lon], fix ? 14 : 4);
+      const map = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([start.lat, start.lon], fix ? 16 : 4);
       void addBaseMap(map, "streets");
       const accent = getComputedStyle(box.current).getPropertyValue("--rt-accent").trim() || "#166534";
       const line = L.polyline([], { color: accent, weight: 5, opacity: 0.85 }).addTo(map);
@@ -69,7 +69,7 @@ function RoadMap({ fix, heading, trail, pins, storyPins }: { fix: Fix | null; he
     const el = x.car.getElement()?.querySelector(".rs-car") as HTMLElement | null;
     if (el) { el.style.transform = `rotate(${heading ?? 0}deg)`; el.classList.toggle("rs-car-still", heading === null); }
     x.line.setLatLngs(trail.map((p) => [p.lat, p.lon]));
-    if (followRef.current) x.map.setView([fix.lat, fix.lon], Math.max(x.map.getZoom(), 13), { animate: true, duration: 0.8 });
+    if (followRef.current) x.map.setView([fix.lat, fix.lon], Math.max(x.map.getZoom(), 15), { animate: true, duration: 0.8 }); // street level, like a GPS
   }, [fix, heading, trail, ready]);
   // The places: the story's are labeled, the rest are small dots with their names.
   useEffect(() => {
@@ -83,7 +83,7 @@ function RoadMap({ fix, heading, trail, pins, storyPins }: { fix: Fix | null; he
       x.L.marker([p.lat, p.lon], { icon: x.L.divIcon({ className: "rs-pin-icon", html: el.outerHTML, iconSize: [0, 0] }), title: p.title, alt: p.title }).addTo(x.pins);
     }
   }, [pins, storyPins, ready]);
-  const recenter = () => { setFollow(true); const x = m.current; if (x && fix) x.map.setView([fix.lat, fix.lon], 14, { animate: true }); };
+  const recenter = () => { setFollow(true); const x = m.current; if (x && fix) x.map.setView([fix.lat, fix.lon], 16, { animate: true }); };
   return <div className="rs-map-wrap">
     {err ? <p className="rs-map-err">{err}</p> : <div ref={box} className="rs-map" role="region" aria-label="Live map of where you're driving" data-testid="roadside-map" />}
     {!fix && !err && <p className="rs-map-wait">Finding you on the map…</p>}

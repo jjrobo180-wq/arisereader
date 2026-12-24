@@ -372,3 +372,25 @@ test("the pack route checks what the AI wrote, and Free accounts get the AI mete
   assert.match(routesSrc, /"\/api\/road-trip\/pack", "\/api\/road-trip\/story",[^\]]*\], authMiddleware, aiOffGuard\)/);
   assert.match(routesSrc, /registerRoadTripRoutes\(app, authMiddleware, \{ aiMeter: plans\.aiMeter \}\)/);
 });
+
+test("Back during or after a game goes to that game's setup; Back on setup leaves (Dec 24, 2026)", () => {
+  const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
+  assert.match(game, /if \(phase === "setup"\) \{ end\(\); return; \}\n\s*halt\(\); setPhase\("setup"\);/);
+  assert.match(game, /className="rt-back" onClick=\{goBack\}/);
+  assert.match(game, /const gone = \(\) => gen\.current !== my;/, "a game left with Back never talks over the next one");
+  const arcade = readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8");
+  assert.match(arcade, /onLeave=\{\(\) => \{ const id = match\.gameId; void game\.leave\(\); void refresh\(\); if \(!one && GAME_INFO\[id\]\) setOpen\(id\); \}\}/);
+});
+
+test("the map's worker is bundled and started from memory, so the roads draw in the app and on the web", async () => {
+  const { workerSource } = await import("../client/src/lib/baseMap");
+  const raw = readFileSync("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs", "utf8");
+  const plain = workerSource(raw);
+  assert.doesNotMatch(plain.slice(-400), /export\s*\{/, "a plain worker can't have export");
+  assert.ok(plain.length > raw.length - 200, "only the export at the end is removed");
+  const map = readFileSync("client/src/lib/baseMap.ts", "utf8");
+  assert.match(map, /setWorkerUrl\)\(`\$\{url\}#maplibre-worker\.cjs`\)/);
+  assert.match(map, /await mapWorkerReady\(\);/);
+  const tour = readFileSync("client/src/components/road-trip/RoadsideHistory.tsx", "utf8");
+  assert.match(tour, /Math\.max\(x\.map\.getZoom\(\), 15\)/, "street level, like a GPS");
+});

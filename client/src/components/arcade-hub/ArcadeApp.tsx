@@ -109,7 +109,8 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
       <HubGameScreen
         match={match} busy={game.busy} thinking={game.thinking} error={game.error}
         onAct={(move) => { sfx("tap"); void game.act(move); }}
-        onLeave={() => { void game.leave(); void refresh(); }}
+        // Leaving a game goes back to that game's page (its settings), not the list (the owner, Dec 24, 2026).
+        onLeave={() => { const id = match.gameId; void game.leave(); void refresh(); if (!one && GAME_INFO[id]) setOpen(id); }}
         onRematch={() => void rematch()}
         onClaim={() => void game.claim()}
         onComputerInstead={() => void computerInstead()}
