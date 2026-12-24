@@ -27,6 +27,10 @@ on:
         description: What's New in This Version (blank = store/<bundle>/whats-new.txt)
         required: false
         default: ""
+      build:
+        description: Build number to send (blank = the newest processed build)
+        required: false
+        default: ''
       app_name:
         description: A new App Store name (blank = keep it)
         required: false
@@ -50,6 +54,7 @@ jobs:
           MODE: ${{ github.event.inputs.mode || 'check' }}
           PLATFORM: ${{ github.event.inputs.platform || 'IOS' }}
           APP_NAME: ${{ github.event.inputs.app_name || '' }}
+          BUILD: ${{ github.event.inputs.build || '' }}
           VERSION: ${{ github.event.inputs.version || '' }}
           WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}
           # A branch can carry App Review files (the screen recording) in app-review/; they're attached before submitting.

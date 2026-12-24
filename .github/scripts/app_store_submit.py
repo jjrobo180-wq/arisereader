@@ -90,7 +90,11 @@ print(f"App: {app['attributes']['name']} ({BUNDLE}), id {app['id']}")
 # The newest processed build.
 builds = q("builds", **{"filter[app]": app["id"], "sort": "-uploadedDate", "limit": 10, "filter[processingState]": "VALID",
                         "include": "preReleaseVersion", "filter[preReleaseVersion.platform]": PLATFORM})
-build = builds["data"][0] if builds["data"] else None
+# BUILD picks one build by its number (Dec 23, 2026: two builds of the same change, one from each kind of Mac).
+want = (os.environ.get("BUILD") or "").strip()
+build = next((b for b in builds["data"] if b["attributes"]["version"] == want), None) if want else (builds["data"][0] if builds["data"] else None)
+if want and not build:
+    problems.append(f"Build {want} isn't processed in TestFlight yet.")
 pre = {x["id"]: x["attributes"] for x in builds.get("included", []) if x["type"] == "preReleaseVersions"}
 if not build:
     problems.append(f"No processed {DEVICE} build in TestFlight.")
