@@ -51,12 +51,14 @@ KEYS = {
 with open(PLIST, "rb") as f:
     plist = plistlib.load(f)
 plist.update(KEYS)
-# Family Safety keeps sharing the person's location while the app is closed, once they turned it on and allowed
-# Always (native/arise-location). Other background modes the app already has stay.
-modes = list(plist.get("UIBackgroundModes", []))
-if "location" not in modes:
-    modes.append("location")
-plist["UIBackgroundModes"] = modes
+# No "location" background mode (App Review, guideline 2.5.4, Dec 24, 2026): Family Safety's sharing while the app
+# is closed uses only the significant-change service and the family's places (region monitoring), which iOS wakes the
+# app for without it (native/arise-location). Other background modes the app already has stay.
+modes = [m for m in plist.get("UIBackgroundModes", []) if m != "location"]
+if modes:
+    plist["UIBackgroundModes"] = modes
+else:
+    plist.pop("UIBackgroundModes", None)
 types = [t for t in plist.get("CFBundleURLTypes", []) if "arisetodo" not in t.get("CFBundleURLSchemes", [])]
 types.append({"CFBundleURLName": "com.arisereader.arisetodo", "CFBundleURLSchemes": ["arisetodo"]})
 plist["CFBundleURLTypes"] = types

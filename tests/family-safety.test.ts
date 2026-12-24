@@ -218,7 +218,7 @@ test("the screen says plainly that SOS doesn't call 911, and has its own dark co
   assert.match(css, /\.hub-look \.fsafe/);
 });
 
-test("iPhone: honest Always reason, background location mode, and the plugin is installed", () => {
+test("iPhone: honest Always reason, no location background mode, and the plugin is installed", () => {
   const py = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
   const m = py.match(/ALWAYS_REASON = \(?\s*"([^"]+)"/);
   assert.ok(m, "ALWAYS_REASON in configure-ios.py");
@@ -228,17 +228,20 @@ test("iPhone: honest Always reason, background location mode, and the plugin is 
   assert.equal(pkg.dependencies["arise-location"], "file:../../native/arise-location");
   const swift = readFileSync("native/arise-location/ios/Sources/AriseLocationPlugin/AriseLocationPlugin.swift", "utf8");
   assert.match(swift, /jsName = "AriseLocation"/);
+  // App Review 2.5.4: no continuous background updates; significant changes and the family's places wake the app.
+  assert.doesNotMatch(swift, /allowsBackgroundLocationUpdates\s*=\s*(true|always)/);
+  assert.match(swift, /startMonitoringSignificantLocationChanges/);
   for (const method of ["start", "stop", "status", "setPlaces", "openSettings"]) assert.match(swift, new RegExp(`CAPPluginMethod\\(name: "${method}"`));
   assert.match(readFileSync("arisetodo/ios-app/PrivacyInfo.xcprivacy", "utf8"), /NSPrivacyCollectedDataTypePreciseLocation/);
 });
 
-test("configure-ios.py adds the location background mode and keeps the others", () => {
+test("configure-ios.py takes out the location background mode and keeps the others", () => {
   try { execFileSync("python3", ["-c", "import plistlib"]); } catch { return; } // no Python here: the check above still covers the text
   const dir = mkdtempSync(join(tmpdir(), "fsafe-"));
   const plist = join(dir, "Info.plist");
-  writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>UIBackgroundModes</key><array><string>remote-notification</string></array></dict></plist>`);
+  writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>UIBackgroundModes</key><array><string>remote-notification</string><string>location</string></array></dict></plist>`);
   execFileSync("python3", ["arisetodo/ios-app/configure-ios.py", plist], { stdio: "pipe" });
   const out = JSON.parse(execFileSync("python3", ["-c", "import plistlib,json,sys; d=plistlib.load(open(sys.argv[1],'rb')); print(json.dumps({'modes': d['UIBackgroundModes'], 'always': d['NSLocationAlwaysAndWhenInUseUsageDescription']}))", plist]).toString());
-  assert.deepEqual(out.modes, ["remote-notification", "location"]);
+  assert.deepEqual(out.modes, ["remote-notification"]);
   assert.equal(out.always, LOCATION_ALWAYS_REASON);
 });

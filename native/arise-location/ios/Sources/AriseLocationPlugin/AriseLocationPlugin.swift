@@ -8,9 +8,11 @@
 //   setPlaces({ places })          the family's places to watch for arrivals and departures
 //   openSettings()                 this app's page in the Settings app
 //
-// How it saves battery: iOS wakes the app for significant moves (about 500 m) and when the phone crosses one of the
-// family's places. After a wake it listens closely for a few minutes; if the phone is going at driving speed it
-// keeps listening until the drive ends (so the driving report has its speeds), then goes quiet again.
+// How it works while the app is closed: iOS wakes the app for significant moves (about 500 m) and when the phone
+// crosses one of the family's places, and the app sends that reading. The app has no "location" background mode
+// (App Review, guideline 2.5.4, Dec 24, 2026), so it never asks for continuous background updates
+// (allowsBackgroundLocationUpdates stays false). While the app is open it listens closely for a few minutes, and for
+// as long as the phone is going at driving speed (so the driving report has its speeds).
 // Each reading is posted to the app's own server with the person's token. Readings that can't be sent wait (up to 50)
 // and go with the next one. When the server says sharing is off, the phone stops.
 import Foundation
@@ -128,7 +130,6 @@ final class FamilyLocationSender: NSObject, CLLocationManagerDelegate {
         manager.stopUpdatingLocation()
         manager.stopMonitoringSignificantLocationChanges()
         for region in manager.monitoredRegions where region.identifier.hasPrefix(regionPrefix) { manager.stopMonitoring(for: region) }
-        if manager.authorizationStatus == .authorizedAlways { manager.allowsBackgroundLocationUpdates = false }
         closeUntil = nil
     }
 
@@ -159,8 +160,6 @@ final class FamilyLocationSender: NSObject, CLLocationManagerDelegate {
     private func run() {
         guard isOn else { return }
         let always = manager.authorizationStatus == .authorizedAlways
-        manager.allowsBackgroundLocationUpdates = always
-        manager.showsBackgroundLocationIndicator = false
         if always && CLLocationManager.significantLocationChangeMonitoringAvailable() { manager.startMonitoringSignificantLocationChanges() }
         monitorPlaces()
         listenClosely(minutes: 3)
