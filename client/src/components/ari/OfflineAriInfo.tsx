@@ -19,7 +19,7 @@ export default function OfflineAriInfo({ onClose, onTry }: { onClose: () => void
     return () => document.removeEventListener("keydown", esc, true);
   }, [onClose]);
   const groups: AbilityStatus[] = ["yes", "partly", "online"];
-  return <div className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center" style={{ background: "rgb(0 0 0 / .32)" }} onClick={onClose} data-testid="offline-info">
+  return <div className="fixed inset-0 z-[95] flex items-end justify-center sm:items-center kb-sheet" style={{ background: "rgb(0 0 0 / .32)" }} onClick={onClose} data-testid="offline-info">
     <div role="dialog" aria-modal="true" aria-labelledby="offline-info-title" onClick={(e) => e.stopPropagation()}
       className="flex max-h-[88%] w-full flex-col overflow-hidden rounded-t-2xl sm:max-w-[560px] sm:rounded-2xl"
       style={{ background: "var(--a-bg)", boxShadow: "0 20px 60px rgb(0 0 0 / .25)", animation: "ari-info-up .22s ease-out" }}>
