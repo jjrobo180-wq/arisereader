@@ -304,7 +304,7 @@ export function placeAnswer(q: string): string | null {
   const st = findIn(STATE_LIST, (s) => [s.name], q);
   const co = findIn(COUNTRY_LIST, (c) => c.names, q);
   const wantsState = st && (/\bstate\b/.test(t) || !co || (st.name === "Georgia" ? /\bstate\b|atlanta/.test(t) : norm(st.name).length >= norm(co.name).length));
-  if (/\bcapital\b/.test(t)) {
+  if (/\bcapit[ao]l\b/.test(t)) {
     if (st?.name === "Georgia" && co?.name === "Georgia" && !/\bstate\b|\bcountry\b/.test(t)) return "The capital of the US state of Georgia is Atlanta. The capital of the country of Georgia is Tbilisi.";
     if (wantsState && st) return `The capital of ${st.name} is ${st.capital}.`;
     if (co) return `The capital of ${named(co)} is ${co.capital}.`;

@@ -74,7 +74,7 @@ export function fixTyping(text: string, known: (w: string) => boolean = () => fa
 }
 
 /** Words without filler, for comparing. */
-export const plainWords = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
+export const plainWords = (s: string) => s.toLowerCase().replace(/[’']s\b/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
 
 /** The entry whose name (any of `names`) is in the question, allowing a letter or two off; longest name wins. */
 export function findEntity<T>(q: string, list: T[], names: (x: T) => string[]): T | null {

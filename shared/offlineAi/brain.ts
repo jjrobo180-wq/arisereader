@@ -18,9 +18,17 @@ import { moreMath, calorieAnswer } from "./math2";
 import { peopleAnswer } from "./people";
 import { worldAnswer } from "./world";
 import { wordAnswer } from "./words";
+import { talk, dontKnow, pick, type Turn } from "./talk";
+import { relatedFact, allFacts } from "./facts";
+import { countryMoreAnswer } from "./countries2";
+import { elementMoreAnswer } from "./elements2";
+import { people2Answer } from "./people2";
+import { presidentsIn } from "./people";
+import { extraAnswer } from "./know3";
+import { COUNTRY_LIST } from "./places";
 
-export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[] };
-export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" };
+export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[]; /** The last few offline turns, for follow-ups. */ history?: Turn[]; name?: string };
+export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" | "chat" };
 
 const clean = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,.;:-]+|[\s,.;:!?-]+$/g, "").trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -443,14 +451,70 @@ function datedTask(q: string, now: Date): Out {
 /** Arise Offline AI's answer: changes to make and/or what to say. `confident` is false when it isn't sure (then the
  *  cloud AI should answer when there's internet). */
 /** Every kind of knowledge, in the order that gives the most specific answer. */
-const know = (q: string, ctx: OfflineContext) => computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? peopleAnswer(q) ?? worldAnswer(q)
-  ?? placeAnswer(q) ?? wordAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
+const capitalOf = (n: string) => COUNTRY_LIST.find((c) => c.name === n)?.capital;
+const know = (q: string, ctx: OfflineContext) => computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
+  ?? elementMoreAnswer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? extraAnswer(q) ?? wordAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
+
+/** A fun fact, different each time it's asked. */
+let facts: string[] | null = null;
+const funFact = (now: Date, seed: string) => {
+  facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/you|your|^(To |Use |Cook |Press |Open |Go )/.test(a));
+  return pick(facts, seed + now.getSeconds() + now.getMilliseconds(), now);
+};
+
+/** "what about Spain?", "and Texas?", "tell me more", "what else": the last question asked again. */
+function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
+  const answered = [...(ctx.history ?? [])].reverse().filter((t) => t.kind === "answer" || t.kind === "data");
+  // The question the follow-ups are about: the last one that wasn't itself a follow-up ("what about Spain?").
+  const last = answered.find((t) => !/^(what about|how about|and|same for|what for)\b/i.test(t.q.trim())) ?? answered[0];
+  if (!last) return null;
+  const t = q.toLowerCase().replace(/[?!.]+$/, "").trim();
+  const about = /^(?:what|how) about (?:the )?(.+)$|^and (?:the )?(.+)$|^(?:same|what) for (.+)$/.exec(t);
+  if (about) {
+    const x = (about[1] ?? about[2] ?? about[3]).trim();
+    const w = last.q.replace(/[?!.]+$/, "").split(/\s+/);
+    // Swap a name in the last question for the new one, longest names (from the end) first.
+    for (let n = Math.min(3, w.length - 1); n >= 1; n--) for (let i = w.length - n; i >= 1; i--) {
+      const ask = [...w.slice(0, i), x, ...w.slice(i + n)].join(" ");
+      const a = know(ask, ctx);
+      if (a && a !== last.a) return { reply: a, actions: [], confident: true, kind: "answer" };
+    }
+    const a = know(x, ctx);
+    if (a) return { reply: a, actions: [], confident: true, kind: "answer" };
+  }
+  if (/^(tell me more|more|more please|go on|keep going|continue|elaborate|explain more|what else|anything else about (it|that)|more info|more details|and)$/.test(t)) {
+    const more = relatedFact(`${last.q} ${last.a}`, [last.a, ...(ctx.history ?? []).map((h) => h.a)]);
+    return { reply: more ?? "That's all I have on that offline. Switch to Online and Ari can go much deeper.", actions: [], confident: true, kind: more ? "answer" : "chat" };
+  }
+  return null;
+}
 
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
-  const q = fixTyping(question, knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please)\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
+  const q = fixTyping(question, knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
-  if (/^(hi|hello|hey|yo|good (morning|afternoon|evening))[!.]?$/i.test(q)) return { reply: "Hi! I'm working offline on this device. Tell me what to add, check off or look up. Say \"help\" for ideas.", actions: [], confident: true, kind: "help" };
-  if (/^(thanks|thank you|thx|ty)[!.]?$/i.test(q)) return { reply: "You're welcome!", actions: [], confident: true, kind: "help" };
+  // Talking, and follow-ups about the last answer, before anything is read as a command ("okay" adds nothing).
+  const chat = talk(q, ctx.history ?? [], ctx.now, { funFact: () => funFact(ctx.now, q), name: ctx.name });
+  if (chat) return { reply: chat.reply, actions: [], confident: true, kind: "chat" };
+  const fu = followUp(q, ctx);
+  if (fu) return fu;
+  // "who was his vice president?" after "who was Abraham Lincoln": he/she/his/her mean the person just talked about.
+  // The person is the one last asked about ("who was Abraham Lincoln", "tell me about Marie Curie").
+  const aboutWho = [...(ctx.history ?? [])].reverse().slice(0, 6).map((t) => /^(?:who (?:is|was|were)|who's|tell me about)\s+(.+?)[?!.]*$/i.exec(t.q.trim())?.[1]).find(Boolean);
+  const subject = aboutWho && /^(who|what|when|where|how|which|is|was|did|does|were)\b/i.test(q) && /\b(he|she|his|her|him)\b/i.test(q) ? aboutWho : undefined;
+  if (subject) {
+    const ask = q.replace(/\b(his|her)\b/i, `${subject}'s`).replace(/\b(he|she|him)\b/i, subject);
+    const a = know(ask, ctx);
+    if (a) return { reply: a, actions: [], confident: true, kind: "answer" };
+    // When they were born or died, from the short bio's years.
+    const bio = know(`who was ${subject}`, ctx) ?? "";
+    const yrs = /\((?:about )?(\d{3,4})(?: or \d{4})?–(\d{3,4})\)|\(born (\d{4})\)|born (?:in )?(\d{4})/.exec(bio);
+    const who = /^(.+?) (?:is|was|were) /.exec(bio)?.[1] ?? subject;
+    if (yrs && /\b(die|died|death|dead|alive|born|birth|old)\b/i.test(q)) {
+      const born = yrs[1] ?? yrs[3] ?? yrs[4], died = yrs[2];
+      if (/\b(die|died|death|dead|alive)\b/i.test(q)) return { reply: died ? `${who} died in ${died}${born ? ` (born ${born})` : ""}.` : `As far as my offline notes go (December 2026), ${who} is alive, born in ${born}.`, actions: [], confident: true, kind: "answer" };
+      return { reply: `${who} was born in ${born}.`, actions: [], confident: true, kind: "answer" };
+    }
+  }
   const all = rows(ctx.pic);
   // Knowledge and their own things first for questions; commands first for everything else.
   const isQ = /\?\s*$/.test(q) || /^(what|what'?s|whats|who|who'?s|when|where|why|how|which|is|are|was|were|does|do|did|can|define|tell me|convert|calculate|spell|meaning|name|list|give me)\b/i.test(q);
@@ -476,6 +540,6 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
   // A sum or conversion said without a question word ("12*7", "5 miles in km").
   const calc = know(q, ctx);
   if (calc) return { reply: calc, actions: [], confident: true, kind: "answer" };
-  return { reply: `I can't do that offline yet. Here's what I can do:\n${OFFLINE_HELP.split("\n").slice(1).join("\n")}`, actions: [], confident: false, kind: "help" };
+  return { reply: dontKnow(q, ctx.now), actions: [], confident: false, kind: "help" };
 }
 void niceClock;

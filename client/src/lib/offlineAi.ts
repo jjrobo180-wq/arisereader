@@ -44,10 +44,17 @@ let brain: Promise<typeof import("@shared/offlineAi")> | null = null;
 export const loadOfflineAi = () => (brain ??= import("@shared/offlineAi"));
 
 /** The offline AI's answer to a message, with what Ari sees (the picture) and the app (plugins, themes, apps). */
-export async function askOffline(text: string, pic: Picture, app: AppInfo | undefined, now = new Date()): Promise<OfflineReply | null> {
+// The last few offline turns, so "really?", "what about Spain?" and "tell me more" know what was just said.
+// Kept in memory only (never saved), and forgotten after 30 minutes of quiet.
+type Turn = { q: string; a: string; kind: string; at: number };
+let turns: Turn[] = [];
+export async function askOffline(text: string, pic: Picture, app: AppInfo | undefined, now = new Date(), name?: string): Promise<OfflineReply | null> {
   try {
     const m = await loadOfflineAi();
     void refreshFacts();
-    return m.offlineAnswer(text, { pic, app, now, facts: taughtFacts().facts });
+    turns = turns.filter((t) => now.getTime() - t.at < 30 * 60_000).slice(-6);
+    const r = m.offlineAnswer(text, { pic, app, now, facts: taughtFacts().facts, history: turns, name });
+    turns.push({ q: text, a: r.reply, kind: r.actions.length ? "action" : r.kind, at: now.getTime() });
+    return r;
   } catch { return null; }
 }

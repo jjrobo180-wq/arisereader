@@ -228,7 +228,7 @@ export function worldAnswer(q: string): string | null {
   const t = q.toLowerCase();
   // Canada first: "capital of ontario".
   const prov = findEntity(q, PROVINCES, (p) => [p.name]);
-  if (prov && /\bcapital\b/.test(t)) return `The capital of ${prov.name} is ${prov.capital}.`;
+  if (prov && /\bcapit[ao]l\b/.test(t)) return `The capital of ${prov.name} is ${prov.capital}.`;
   if (prov && /\b(largest|biggest) city\b/.test(t)) return `${prov.name}'s largest city is ${prov.city}.`;
   if (/\b(provinces|territories)\b/.test(t) && /\bcanada\b/.test(t)) return "Canada has 10 provinces (Alberta, British Columbia, Manitoba, New Brunswick, Newfoundland and Labrador, Nova Scotia, Ontario, Prince Edward Island, Quebec, Saskatchewan) and 3 territories (Northwest Territories, Nunavut, Yukon).";
   const st = findEntity(q, STATES, (s) => [s.name]);
