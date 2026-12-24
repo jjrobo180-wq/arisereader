@@ -106,6 +106,7 @@ export async function refreshPack(force = false): Promise<boolean> {
 }
 
 let brain: Promise<typeof import("@shared/offlineAi")> | null = null;
+export type OfflineDoc = import("@shared/offlineAi").FileDoc;
 export const loadOfflineAi = () => (brain ??= import("@shared/offlineAi"));
 
 /** The offline AI's answer to a message, with what Ari sees (the picture) and the app (plugins, themes, apps). */
@@ -125,4 +126,27 @@ export async function askOffline(text: string, pic: Picture, app: AppInfo | unde
     turns.push({ q: text, a: r.reply, kind: r.actions.length ? "action" : r.kind, at: now.getTime() });
     return r;
   } catch { return null; }
+}
+
+/** Reads uploads on the device (Word, Excel, PowerPoint, CSV, web pages, text, most PDFs): nothing leaves it.
+ *  `data` is the file's base64, as the chat keeps it. Gives what was read, and a line for each file it couldn't read. */
+export async function readUploadsOffline(files: { name: string; type: string; data: string }[]): Promise<{ docs: OfflineDoc[]; problems: string[] }> {
+  const m = await loadOfflineAi();
+  const docs: OfflineDoc[] = [], problems: string[] = [];
+  for (const f of files) {
+    try {
+      const bin = atob(f.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const r = await m.readFileBytes(f.name, f.type, bytes);
+      if ("error" in r) problems.push(r.error); else docs.push(r);
+    } catch { problems.push(`I couldn't read ${f.name} offline.`); }
+  }
+  return { docs, problems };
+}
+/** What the uploads are and what matters in them, or the answer to a question about them (null: not about them). */
+export async function describeUploads(docs: OfflineDoc[]): Promise<string> { return (await loadOfflineAi()).describeDocs(docs); }
+export async function askAboutUploads(docs: OfflineDoc[], q: string, now = new Date(), loose = false): Promise<OfflineReply | null> {
+  if (!docs.length) return null;
+  try { return (await loadOfflineAi()).docAnswer(docs, q, now, loose); } catch { return null; }
 }

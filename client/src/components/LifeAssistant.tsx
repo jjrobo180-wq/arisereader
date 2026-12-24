@@ -18,7 +18,7 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { askOffline, checkPackNow, deviceWhere, isNetworkError, isOffline, offlineFirst } from "@/lib/offlineAi";
+import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
@@ -149,6 +149,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     window.setTimeout(() => setKnowCheck((x) => (x === r ? "" : x)), 6000);
   }
   const offlineRef = useRef(offlineMode); offlineRef.current = offlineMode;
+  // Files read on the device in offline mode, for questions about them later in this chat (kept on this screen only).
+  const offDocs = useRef<OfflineDoc[]>([]);
   const serviceBack = () => setNoService((was) => { if (was) { setBackOnline(true); window.setTimeout(() => setBackOnline(false), 5000); } return false; });
   const serviceLost = () => { setNoService(true); setBackOnline(false); };
   const toggleOffline = () => setOfflineOn((v) => { try { if (v) localStorage.removeItem(OFFLINE_MODE_KEY); else localStorage.setItem(OFFLINE_MODE_KEY, "1"); } catch { /* this time only */ } return !v; });
@@ -187,8 +189,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       return next;
     });
   }, [turns, chatId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const newChat = () => { abort.current?.abort(); setChatId(uid()); setTurns([]); setFiles([]); setError(""); setShowChats(false); setEditing(null); };
-  const openChat = (c: Chat) => { abort.current?.abort(); setChatId(c.id); setTurns(c.turns.map((t) => ({ role: t.role, content: t.content, files: t.files }))); setShowChats(false); setError(""); setEditing(null); };
+  const newChat = () => { abort.current?.abort(); offDocs.current = []; setChatId(uid()); setTurns([]); setFiles([]); setError(""); setShowChats(false); setEditing(null); };
+  const openChat = (c: Chat) => { abort.current?.abort(); offDocs.current = []; setChatId(c.id); setTurns(c.turns.map((t) => ({ role: t.role, content: t.content, files: t.files }))); setShowChats(false); setError(""); setEditing(null); };
   const deleteChat = (id: string) => setChats((all) => { const next = all.filter((c) => c.id !== id); try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* */ } if (id === chatId) { setTurns([]); setChatId(uid()); } return next; });
   // Opened from elsewhere: the menu bar's Arise Intelligence button, the iPhone widget (?ai=1), a "Ask Arise Intelligence about this".
   useEffect(() => {
@@ -292,11 +294,16 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         return;
       }
     }
-    // Offline mode keeps everything on the device: files need the cloud AI to be read.
+    // Offline mode keeps everything on the device: files are read here (Word, Excel, PowerPoint, CSV, web pages,
+    // text, most PDFs), summed up, and kept for questions later in this chat. Nothing is sent anywhere.
+    let fileOff: OfflineReply | null = null;
     if (sent.length && (opts.offline || offlineRef.current)) {
-      setTurns((t) => [...t, { role: "assistant", content: noService ? "Reading files needs the internet. I'll be able to once you have service again." : "Reading files needs the internet. Turn off offline mode (the button at the top) to send them." }]);
-      setBusy(false);
-      return;
+      const { docs, problems } = await readUploadsOffline(sent);
+      if (ctl.signal.aborted) return;
+      if (docs.length) offDocs.current = [...docs, ...offDocs.current].slice(0, 6);
+      const asked = text.trim() ? await askAboutUploads(docs, text.trim(), now, true) : null;
+      const reply = [docs.length ? (asked?.reply ?? await describeUploads(docs)) : "", ...problems].filter(Boolean).join("\n\n");
+      fileOff = { reply, actions: asked?.actions ?? [], confident: true, kind: "file" };
     }
     // Instant: night/day mode, a theme, opening an app, adding a plugin by name. No AI, no wait.
     const quick = !sent.length && appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
@@ -334,7 +341,11 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // plugin's Try it, the device answers itself, if it understood. Otherwise the cloud AI answers as always.
       const noNet = isOffline();
       const forced = !!opts.offline || offlineRef.current;
-      const off = !sent.length && (forced || noNet || offlineFirst()) ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now, name) : null;
+      const offOn = forced || noNet || offlineFirst();
+      // A question about a file read earlier in this chat: answered from the file first.
+      const docOff = !sent.length && offOn ? await askAboutUploads(offDocs.current, content, now) : null;
+      let off = fileOff ?? docOff ?? (!sent.length && offOn ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now, name) : null);
+      if (off && !off.confident && !fileOff && !docOff && offDocs.current.length) off = (await askAboutUploads(offDocs.current, content, now, true)) ?? off;
       const useOff = !!off && (off.confident || noNet || forced);
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
