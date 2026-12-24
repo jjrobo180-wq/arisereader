@@ -468,14 +468,14 @@ if not cur or cur["id"] != build["id"]:
     print(f"  build {build['attributes']['version']} is now on the version" + (f" (was {cur['attributes']['version']})." if cur else "."))
 
 
-def send(sub_id):
+def send(sub_id, tries=12):
     """Submits, waiting while App Store Connect is still processing new screenshots ("not ready to be submitted yet")."""
     import time
-    for attempt in range(12):
+    for attempt in range(tries):
         try:
             return api(f"reviewSubmissions/{sub_id}", {"data": {"type": "reviewSubmissions", "id": sub_id, "attributes": {"submitted": True}}}, method="PATCH")
         except RuntimeError as e:
-            if "not ready to be submitted yet" not in str(e) or attempt == 11:
+            if "not ready to be submitted yet" not in str(e) or attempt == tries - 1:
                 raise
             print("  App Store Connect is still processing; trying again in 30 seconds.")
             time.sleep(30)
@@ -489,9 +489,32 @@ if open_subs:
         api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
                                                "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
                                                                  "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
-    send(sub["id"])
-    print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")
-    sys.exit(0)
+    for it in q(f"reviewSubmissions/{sub['id']}/items")["data"]:
+        print(f"  open submission item {it['id']}: {it['attributes']}")
+    try:
+        send(sub["id"], tries=3)
+        print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")
+        sys.exit(0)
+    except RuntimeError as e:
+        print(f"  The old submission won't take it ({e}).")
+    # The build was swapped after the rejection: put the version on the old submission afresh.
+    try:
+        for it in q(f"reviewSubmissions/{sub['id']}/items")["data"]:
+            api(f"reviewSubmissionItems/{it['id']}", method="DELETE")
+        api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+                                               "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
+                                                                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+        send(sub["id"], tries=3)
+        print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review (version put on the submission afresh).")
+        sys.exit(0)
+    except RuntimeError as e:
+        print(f"  Putting the version on afresh didn't work either ({e}); starting a new submission.")
+    try:
+        api(f"reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"canceled": True}}}, method="PATCH")
+        import time
+        time.sleep(20)
+    except RuntimeError as e:
+        print(f"  Couldn't close the old submission: {e}")
 sub = api("reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": PLATFORM},
                                          "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})["data"]
 api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
