@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Brain, Check, Globe, Loader2, Plus, Sparkles, Trash2, WifiOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
-import { isOffline, loadOfflineAi, offlineFirst, refreshFacts, refreshPack, savedPack, setOfflineFirst, taughtFacts } from "@/lib/offlineAi";
+import { checkPackNow, isOffline, loadOfflineAi, offlineFirst, refreshFacts, refreshPack, savedPack, setOfflineFirst, taughtFacts } from "@/lib/offlineAi";
 
 /** Opens Arise Intelligence and sends a message there (components/LifeAssistant.tsx OPEN_AI), answered on the device. */
 const OPEN_AI = "arise-ai-open";
@@ -28,12 +28,22 @@ export default function OfflineAiApp() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [taught, setTaught] = useState<Taught[]>(() => taughtFacts().facts);
   const [draft, setDraft] = useState("");
+  const [checking, setChecking] = useState(false), [checked, setChecked] = useState("");
   const [ask, setAsk] = useState(""), [answer, setAnswer] = useState(""), [saving, setSaving] = useState(false), [note, setNote] = useState("");
+
+  // The built-in knowledge plus the server's knowledge pack (kept on this device), counted together.
+  const count = () => loadOfflineAi().then((m) => { m.installPack(savedPack().pack as any); setStats(m.knowledgeCount()); });
+  async function checkNow() {
+    setChecking(true); setChecked("");
+    const r = await checkPackNow();
+    if (r === "new") await count();
+    setChecked(r === "new" ? "Got new knowledge. Ari knows more now." : r === "same" ? "You're up to date." : r === "offline" ? "You're offline. Try again when you're connected." : "Couldn't check right now. Try again in a bit.");
+    setChecking(false);
+  }
 
   useEffect(() => {
     // The built-in knowledge plus the server's knowledge pack (kept on this device), counted together.
-    const count = () => void loadOfflineAi().then((m) => { m.installPack(savedPack().pack as any); setStats(m.knowledgeCount()); });
-    count();
+    void count();
     void refreshPack().then((changed) => { if (changed) count(); });
     void refreshFacts().then(() => setTaught(taughtFacts().facts));
     const on = () => setOffline(isOffline());
@@ -104,6 +114,10 @@ export default function OfflineAiApp() {
         {["To-dos: add, check off, move, rename, delete", "Calendar: add, move, cancel", "Groceries, notes, goals, habits, memories", "Food (with calories), water, workouts, weight, sleep", "The app: plugins, themes, night mode, opening apps", "Your day: calendar, overdue, groceries, calories left", "Spending into your Budget", "How you feel, several to-dos at once, Potty Training", "Understands typos and shortcuts (tmrw, appt, pls)", "Talks like a person: \"okay\", \"really?\", \"what about Spain?\", jokes and small talk", "Translates words in 19 languages, from Spanish and Japanese to Swahili", "Thinks things through: \"which is bigger?\", \"how long ago?\", \"how old is…?\", city distances and time zones", "New knowledge and news arrive from Arise's server, no app update needed", "Health basics and medicines (never doses), history, 2026 news, songs and movies"].map((x) => <li key={x} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{x}</li>)}
       </ul>
       {stats && <p className="mt-4 text-center text-sm font-bold text-slate-700" data-testid="offline-ai-total"><span className="text-2xl font-black text-[#4f46e5]">{(stats.total + taught.length).toLocaleString()}</span> answers on this device{stats.workedOut ? <span className="block text-[12px] font-semibold text-slate-500">plus {stats.workedOut.toLocaleString()} more it can work out, like the distance between two cities</span> : null}</p>}
+      <div className="mt-2 text-center">
+        <button type="button" onClick={() => void checkNow()} disabled={checking} className="rounded-full border border-[#4f46e5]/30 bg-white px-4 py-1.5 text-[13px] font-bold text-[#4f46e5] disabled:opacity-60" data-testid="offline-ai-check-knowledge">{checking ? "Checking…" : "Check for new knowledge"}</button>
+        {checked && <p className="mt-1 text-[12px] font-semibold text-slate-500" data-testid="offline-ai-check-result" aria-live="polite">{checked}</p>}
+      </div>
       <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-3" data-testid="offline-ai-knows">
         {stats ? [[stats.facts + taught.length, "facts & how-tos"], [stats.places, "places"], [stats.foods, "food nutrition"], [stats.words, "words & translations"], [stats.health, "health & medicines"], [stats.history, "history, news & music"], [stats.people, "people & presidents"], [stats.elements, "elements"]].map(([n, l]) => <div key={String(l)} className="rounded-xl bg-slate-50 px-2 py-3"><p className="text-xl font-black text-[#4f46e5]">{Number(n).toLocaleString()}</p><p className="text-[12px] font-semibold text-slate-500">{l}</p></div>)
           : <p className="col-span-full flex items-center justify-center gap-2 py-3 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading</p>}
