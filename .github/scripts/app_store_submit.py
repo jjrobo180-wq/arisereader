@@ -376,8 +376,8 @@ else:
     except RuntimeError:
         problems.append("No App Review contact (name, phone, email), and no demo account for the reviewer.")
     cur = q(f"appStoreVersions/{vid}/build")["data"]
-    if cur and REPLACE and build and cur["id"] != build["id"]:
-        cur = None  # replacing: the newest build goes on instead
+    if cur and (REPLACE or want) and build and cur["id"] != build["id"]:
+        cur = None  # replacing, or a build picked by number: that build goes on instead
     if cur:
         build = cur  # keep the build App Review already has
     print(f"  build on the version: {cur['attributes']['version'] if cur else 'none'}")
