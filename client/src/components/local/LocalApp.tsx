@@ -18,6 +18,7 @@ import {
 import "./local.css";
 import LocalDeals from "./LocalDeals";
 import { QpHead, QpPage, QpSheet, QpTabs } from "@/components/quiet-plugin/QuietKit";
+import { addBaseMap, loadLeaflet } from "@/lib/baseMap";
 
 type Tab = "explore" | "deals" | "map" | "trips" | "saved";
 type View = { kind: "place"; id: string; from?: Place } | { kind: "trip"; id: string } | { kind: "plan"; tripId?: string; day?: string } | null;
@@ -456,14 +457,12 @@ function MapTab({ where, places, saved, onOpen }: { where?: Where; places: Place
   useEffect(() => {
     if (!where || !box.current) return;
     let alive = true;
-    import("leaflet").then(async (mod) => {
-      await import("leaflet/dist/leaflet.css");
+    loadLeaflet().then(async (L) => {
       if (!alive || !box.current) return;
-      const L: any = (mod as any).default ?? mod;
       if (!map.current) {
         map.current = L.map(box.current, { zoomControl: true, attributionControl: true }).setView([where.lat, where.lon], 14);
         const night = !!document.querySelector(".todo-night, .hub-night, .dark");
-        L.tileLayer(`https://{s}.basemaps.cartocdn.com/${night ? "dark_all" : "light_all"}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map.current);
+        void addBaseMap(map.current, night ? "dark" : "light");
       } else map.current.setView([where.lat, where.lon], map.current.getZoom());
       layer.current?.remove();
       layer.current = L.layerGroup().addTo(map.current);

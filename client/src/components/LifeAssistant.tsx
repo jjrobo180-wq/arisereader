@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, CloudDownload, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES } from "@shared/todoPlan";
@@ -136,6 +136,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const offlineMode = offlineOn || noService;
   // "Check for new knowledge" in offline mode: asks our server for a newer knowledge pack now (text only).
   const [knowCheck, setKnowCheck] = useState<"" | "checking" | "new" | "same" | "offline" | "failed">("");
+  // The orange banner can be closed (the owner, Dec 24, 2026: "allow the user to x out the unplugged mode"). Closing
+  // the Unplugged one keeps it closed on this device; the no-service and back-online ones close until the next change.
+  // Online / Offline at the top still switches modes.
+  const UNPLUGGED_HIDDEN = "arise-ari-unplugged-hidden";
+  const [unpluggedHidden, setUnpluggedHidden] = useState(() => { try { return localStorage.getItem(UNPLUGGED_HIDDEN) === "1"; } catch { return false; } });
+  const [bannerClosed, setBannerClosed] = useState("");
   async function checkKnowledge() {
     setKnowCheck("checking");
     const r = await checkPackNow();
@@ -689,13 +695,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       {talk === "speaking" && <button type="button" onClick={() => { stopSpeaking(); }} className="ari-btn is-small">Skip</button>}
       <button type="button" onClick={endTalk} data-testid="ai-talk-end" className="ari-btn is-small is-main">End</button>
     </div>}
-    {(offlineMode || backOnline) && <div className="ari-alert mb-2 flex items-center gap-2" style={{ background: backOnline && !offlineMode ? "#ecfdf5" : "#fff7ed", color: backOnline && !offlineMode ? "#065f46" : "#9a3412" }} role="status" aria-live="polite" data-testid="ai-offline-banner">
-      <WifiOff className="h-4 w-4 shrink-0" />
-      <span className="flex-1 font-semibold">{!offlineMode ? "You're back online, so Ari switched back to the full AI."
-        : noService && !offlineOn ? `No service, so Ari switched to offline mode. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"} until you're back online.`
-        : "Unplugged mode: private, free, and it never asks a data center for a drink of water."}</span>
-      {offlineOn && <button type="button" onClick={toggleOffline} className="ari-btn is-small is-warn shrink-0" data-testid="ai-go-online">{noService ? "Turn off" : "Go online"}</button>}
-    </div>}
+    {(() => {
+      const kind = !offlineMode ? (backOnline ? "back" : "") : noService && !offlineOn ? "noservice" : "unplugged";
+      if (!kind || (kind === "unplugged" ? unpluggedHidden : bannerClosed === kind)) return null;
+      const close = () => { if (kind === "unplugged") { setUnpluggedHidden(true); try { localStorage.setItem(UNPLUGGED_HIDDEN, "1"); } catch { /* closed for now */ } } else setBannerClosed(kind); };
+      return <div className="ari-alert mb-2 flex items-center gap-2" style={{ background: kind === "back" ? "#ecfdf5" : "#fff7ed", color: kind === "back" ? "#065f46" : "#9a3412", paddingRight: 6 }} role="status" aria-live="polite" data-testid="ai-offline-banner">
+        <WifiOff className="h-4 w-4 shrink-0" />
+        <span className="flex-1 font-semibold">{kind === "back" ? "You're back online, so Ari switched back to the full AI."
+          : kind === "noservice" ? `No service, so Ari switched to offline mode. Answers come from your ${deviceWhere() === "iphone" ? "iPhone" : "computer"} until you're back online.`
+          : "Unplugged mode: private, free, and it never asks a data center for a drink of water."}</span>
+        {offlineOn && <button type="button" onClick={toggleOffline} className="ari-btn is-small is-warn shrink-0" data-testid="ai-go-online">{noService ? "Turn off" : "Go online"}</button>}
+        <button type="button" onClick={close} aria-label="Close" data-testid="ai-offline-banner-close" className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ color: "inherit", background: "transparent" }}><X className="h-4 w-4" /></button>
+      </div>;
+    })()}
     <div className="ari-ask">
       <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
       <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="ari-ib" style={{ width: 40, height: 40 }}><Paperclip className="h-[18px] w-[18px]" /></button>
@@ -706,7 +718,16 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
-    {offlineMode && <p className="ari-note" style={{ marginTop: 6 }}><button type="button" onClick={() => void checkKnowledge()} disabled={knowCheck === "checking"} data-testid="ai-check-knowledge" aria-live="polite" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "var(--a-text)", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>{knowCheck === "checking" ? "Checking for new knowledge…" : knowCheck === "new" ? "Got new knowledge. Ari knows more now." : knowCheck === "same" ? "You're up to date." : knowCheck === "offline" ? "No internet right now. Try again when you're connected." : knowCheck === "failed" ? "Couldn't check right now. Try again in a bit." : "Check for new knowledge"}</button></p>}
+    {/* Offline mode: one tidy button that fetches a newer knowledge pack, and says how it went (Dec 24, 2026: "make the
+        check your knowledge button better looking and professional"). */}
+    {offlineMode && <div className="mt-2 flex justify-center">
+      <button type="button" onClick={() => void checkKnowledge()} disabled={knowCheck === "checking"} data-testid="ai-check-knowledge" aria-live="polite"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-80"
+        style={{ background: knowCheck === "new" ? "var(--a-ok-soft)" : "var(--a-raised)", color: knowCheck === "new" ? "var(--a-ok)" : knowCheck === "offline" || knowCheck === "failed" ? "#9a3412" : "var(--a-text)", border: "1px solid var(--a-line)" }}>
+        {knowCheck === "checking" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : knowCheck === "new" || knowCheck === "same" ? <Check className="h-3.5 w-3.5" /> : knowCheck === "offline" ? <WifiOff className="h-3.5 w-3.5" /> : <CloudDownload className="h-3.5 w-3.5" />}
+        {knowCheck === "checking" ? "Checking…" : knowCheck === "new" ? "New knowledge added" : knowCheck === "same" ? "Knowledge is up to date" : knowCheck === "offline" ? "Connect to the internet to check" : knowCheck === "failed" ? "Couldn't check. Try again" : "Check for New Knowledge"}
+      </button>
+    </div>}
     <p className="ari-note">{offlineMode ? "Offline mode · answered on this device, nothing leaves it" : ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">

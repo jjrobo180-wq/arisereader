@@ -149,8 +149,29 @@ export function commandOf(said: string): RoadCommand | null {
 
 /** The scoring, the same in every game: first try, second try, Fact or Fiction, and what the one hint costs. */
 export const RULES = { first: 3, second: 2, facts: 2, hintCost: 1 } as const;
-/** The rules, read aloud before the first question and shown on the setup screen. */
-export const RULES_WORDS = `Right on your first try is ${RULES.first} points, and on your second try ${RULES.second}. You get one hint per question, and it costs ${RULES.hintCost} point.`;
+/** The rules, read aloud before the first question (short and plain: the owner, Dec 24, 2026, found the old wording
+ *  "dumb"). The setup screen shows them in full. */
+export const RULES_WORDS = `${RULES.first} points if you get it first try, ${RULES.second} on your second. A hint costs ${RULES.hintCost} point.`;
+/** How each game is played, in one line, read in the welcome. */
+export const HOW_TO_PLAY: Record<RoadGameMode, string> = {
+  people: "I'll give you two clues about someone famous. You tell me who I am.",
+  songs: "I'll give you two clues about a song. You name it.",
+  movies: "I'll give you two clues about a movie. You name it.",
+  history: "I'll ask you a question about the past. You answer it.",
+  facts: "I'll read you something. You tell me if it's fact or fiction.",
+  lyrics: "I'll start a line from a song. You finish it.",
+  mix: "Every question is a different kind of game: clues, history, and fact or fiction.",
+};
+/** The welcome, read before the first question: what the game is, the categories, who's playing, the scoring and how
+ *  to answer, in a few short sentences. */
+export function welcomeWords(title: string, mode: RoadGameMode, opts: { cats?: string; players?: string[]; voice: boolean }): string {
+  const names = opts.players ?? [];
+  const who = names.length > 1 ? ` ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}, you'll take turns.` : "";
+  const cats = opts.cats ? ` Today's categories: ${opts.cats}.` : "";
+  const rules = mode === "facts" ? ` Each right answer is ${RULES.facts} points.` : ` ${RULES_WORDS}`;
+  const how = opts.voice ? " Just say your answer. You can also say hint, repeat or skip." : " Type your answers below.";
+  return `Welcome to ${title.replace(/[?!.]+$/, "")}! ${HOW_TO_PLAY[mode]}${cats}${who}${rules}${how} Let's go!`;
+}
 /** A question's one hint: the third clue (clue games), its own hint, or for Sing-Along the first letter. "" when none
  *  (Fact or Fiction). */
 export function hintOf(q: Pick<RoadQ, "mode" | "hint" | "answer" | "clues">): string {
@@ -160,11 +181,24 @@ export function hintOf(q: Pick<RoadQ, "mode" | "hint" | "answer" | "clues">): st
   if (q.mode === "lyrics") { const c = q.answer.trim()[0]; return c ? `It starts with the letter ${c.toUpperCase()}.` : ""; }
   return "";
 }
-/** Points for a right answer: 3 on the first try, 2 on the second; 2 for Fact or Fiction. (The hint is paid for when
- *  it's given, not here.) */
+/** Points for a right answer before any hint: 3 on the first try, 2 on the second; 2 for Fact or Fiction. */
 export function pointsFor(q: Pick<RoadQ, "mode">, tryIndex: number): number {
   if (q.mode === "facts") return RULES.facts;
   return tryIndex === 0 ? RULES.first : RULES.second;
+}
+/** What a question adds to the score in the end, the hint taken off (Dec 24, 2026: the owner saw "+3" after a hint and
+ *  thought it was free). Right with a hint on the first try: 3 − 1 = 2. Missed or skipped after a hint: −1. The score
+ *  changes once, when the question ends, and shows this number. */
+export function questionPoints(q: Pick<RoadQ, "mode">, tryIndex: number, right: boolean, hinted: boolean): number {
+  return (right ? pointsFor(q, tryIndex) : 0) - (hinted ? RULES.hintCost : 0);
+}
+/** "+2", "−1" or "0", for the score shown after a question. */
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+/** The points as said aloud: "2 points, after the hint.", "You lose 1 point for the hint." */
+export function pointsWords(n: number, hinted: boolean): string {
+  if (n > 0) return `${n} ${n === 1 ? "point" : "points"}${hinted ? `, after the hint` : ""}.`;
+  if (n < 0) return `That's minus ${-n} for the hint.`;
+  return hinted ? "No points, after the hint." : "";
 }
 /** How many tries a question gets: two, or one for Fact or Fiction. */
 export function triesFor(q: Pick<RoadQ, "mode">): number {
@@ -183,7 +217,7 @@ export function askLine(q: RoadQ, player?: string): string {
 /** What's read when a player takes the hint, with what it costs. */
 export function hintLine(q: RoadQ): string {
   const h = hintOf(q);
-  return h ? `Here's your hint, for ${RULES.hintCost} point. ${h}` : "There's no hint for this one.";
+  return h ? `Here's your hint. It costs ${RULES.hintCost} point. ${h}` : "There's no hint for this one.";
 }
 /** What's read after a first wrong answer. */
 export const retryLine = (hintLeft: boolean) => (hintLeft ? "Not quite. One more try. Say hint if you want one, for a point." : "Not quite. One more try.");

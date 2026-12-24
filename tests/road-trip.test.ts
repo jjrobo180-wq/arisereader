@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ALL_TAGS, MIX_ORDER, ROAD_GAMES, RULES, RULES_WORDS, STARTER, askLine, cleanPack, commandOf, hintLine, hintOf, isRight, normAnswer, numberWords, packPrompt, playersFrom,
+  ALL_TAGS, MIX_ORDER, ROAD_GAMES, RULES, RULES_WORDS, STARTER, pointsWords, questionPoints, signed, welcomeWords, askLine, cleanPack, commandOf, hintLine, hintOf, isRight, normAnswer, numberWords, packPrompt, playersFrom,
   pointWords, pointsFor, retryLine, scoreWords, startingQuestions, tagsOf, triesFor, winnerWords, type RoadQ,
 } from "../shared/arcade/roadTrip";
 import { CATEGORIES, CATEGORY, CATEGORY_GROUPS, catsWords, categoriesFor, cleanCats, modesForCats } from "../shared/arcade/roadCategories";
@@ -57,13 +57,27 @@ test("commands work by voice, and only as short commands", () => {
 
 test("one hint per question, and it costs a point; 3 points first try, 2 second; Fact or Fiction 2, one try", () => {
   assert.deepEqual(RULES, { first: 3, second: 2, facts: 2, hintCost: 1 });
-  assert.match(RULES_WORDS, /first try is 3 points, and on your second try 2\. You get one hint per question, and it costs 1 point\./);
+  assert.equal(RULES_WORDS, "3 points if you get it first try, 2 on your second. A hint costs 1 point.");
+  // The hint comes off when the question ends, so the score shows what it was worth (Dec 24, 2026).
+  assert.equal(questionPoints(q({ mode: "people" }), 0, true, true), 2, "right first try with a hint: 3 − 1");
+  assert.equal(questionPoints(q({ mode: "people" }), 1, true, true), 1);
+  assert.equal(questionPoints(q({ mode: "people" }), 0, true, false), 3);
+  assert.equal(questionPoints(q({ mode: "people" }), 1, false, true), -1, "missed after a hint: −1");
+  assert.equal(questionPoints(q({ mode: "people" }), 1, false, false), 0);
+  assert.equal(signed(2), "+2"); assert.equal(signed(-1), "−1");
+  assert.equal(pointsWords(2, true), "2 points, after the hint.");
+  const play = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
+  assert.doesNotMatch(play, /award\(pi, -RULES\.hintCost\)/, "nothing comes off when the hint is given");
+  assert.match(play, /const pts = questionPoints\(q, t, true, hinted\); award\(pi, pts\);/);
+  assert.match(play, /text: `\$\{answerWords\(q\)\} · \$\{signed\(pts\)\}`/);
+  const w = welcomeWords("Who Am I?", "people", { cats: "Hip-Hop and Rap", voice: true });
+  assert.equal(w, "Welcome to Who Am I! I'll give you two clues about someone famous. You tell me who I am. Today's categories: Hip-Hop and Rap. 3 points if you get it first try, 2 on your second. A hint costs 1 point. Just say your answer. You can also say hint, repeat or skip. Let's go!");
   const clue = STARTER.find((x) => x.mode === "songs")!;
   assert.equal(triesFor(clue), 2);
   assert.deepEqual([0, 1].map((t) => pointsFor(clue, t)), [3, 2]);
   assert.equal(askLine(clue, "Maya"), `Maya, Name this song. ${clue.clues[0]} ${clue.clues[1]}`, "two clues read with the question");
   assert.equal(hintOf(clue), clue.clues[2], "the hint is the third, easier clue");
-  assert.equal(hintLine(clue), `Here's your hint, for 1 point. ${clue.clues[2]}`);
+  assert.equal(hintLine(clue), `Here's your hint. It costs 1 point. ${clue.clues[2]}`);
   const hist = STARTER.find((x) => x.mode === "history")!;
   assert.equal(triesFor(hist), 2);
   assert.equal(askLine(hist), hist.prompt);
@@ -79,7 +93,7 @@ test("one hint per question, and it costs a point; 3 points first try, 2 second;
   // The game: the hint is paid for when it's given, once, and the button says so.
   const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
   assert.match(game, /if \(hinted\) next = "You already used your hint for this one\.";/);
-  assert.match(game, /else \{ hinted = true; award\(pi, -RULES\.hintCost\);/);
+  assert.match(game, /else \{ hinted = true; setCur\(/);
   assert.match(game, /\{cur\?\.hinted \? "Hint used" : `Hint −\$\{RULES\.hintCost\}`\}/);
   assert.doesNotMatch(game, /Next clue/);
   assert.equal(pointWords(-1), "minus 1 point");
@@ -270,7 +284,9 @@ test("Roadside History is a live map and a tour guide: what's coming up, on whic
   assert.match(p.user, /\[1\] Edmund Pettus Bridge \[about a mile ahead, on your right\]/);
   const tour = readFileSync("client/src/components/road-trip/RoadsideHistory.tsx", "utf8");
   assert.match(tour, /L\.map\(box\.current/);
-  assert.match(tour, /rastertiles\/voyager/);
+  // The streets come from OpenFreeMap (CARTO now needs a key and shows "API KEY REQUIRED"), bundled, no key.
+  assert.match(tour, /void addBaseMap\(map, "streets"\);/);
+  assert.doesNotMatch(tour, /cartocdn/);
   assert.match(tour, /x\.car\.setLatLng\(\[fix\.lat, fix\.lon\]\)/);
   assert.match(tour, /heading: headingRef\.current/);
   assert.match(tour, /className="rt-root rt-play rt-roadside rt-light"/);

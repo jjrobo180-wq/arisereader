@@ -40,6 +40,13 @@ test("checkPackNow: new, same, offline", async () => {
 test("Ari's chat screen has the Check for new knowledge button in offline mode (every hub uses this chat)", () => {
   const s = read("client/src/components/LifeAssistant.tsx");
   assert.match(s, /import \{[^}]*\bcheckPackNow\b[^}]*\} from "@\/lib\/offlineAi";/);
-  assert.match(s, /\{offlineMode && <p className="ari-note"[^\n]*data-testid="ai-check-knowledge"/);
-  for (const said of ["Check for new knowledge", "You're up to date.", "Got new knowledge"]) assert.ok(s.includes(said), said);
+  // A tidy pill with an icon (Dec 24, 2026), under the message box.
+  assert.match(s, /\{offlineMode && <div className="mt-2 flex justify-center">\n\s*<button type="button" onClick=\{\(\) => void checkKnowledge\(\)\}[^\n]*data-testid="ai-check-knowledge"/);
+  for (const said of ["Check for New Knowledge", "Knowledge is up to date", "New knowledge added", "Connect to the internet to check"]) assert.ok(s.includes(said), said);
+});
+
+test("the Unplugged mode banner can be closed, and stays closed on this device", () => {
+  const s = read("client/src/components/LifeAssistant.tsx");
+  assert.match(s, /data-testid="ai-offline-banner-close"/);
+  assert.match(s, /localStorage\.setItem\(UNPLUGGED_HIDDEN, "1"\)/);
 });

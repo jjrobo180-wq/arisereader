@@ -534,8 +534,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <Tile p={p} />
         <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch border-b border-[var(--s-line)] py-1.5 group-last/li:border-transparent">
           <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5">
-              {openName(p.id, p.name, "truncate text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]")}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+              {openName(p.id, p.name, "min-w-0 break-words text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]")}
               {p.tier === "premium" && tier === "all" && !browsing && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]" data-testid="plugin-premium-badge">Premium</span>}
               {p.recommendedFor && <span title={`Recommended for Arise ${HUB_NAME[p.recommendedFor]}`} className="shrink-0 rounded-md bg-[var(--s-raised)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-faint)]">{HUB_NAME[p.recommendedFor]}</span>}
             </span>
@@ -929,7 +929,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       className="flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)]" data-testid={`plugin-card-${p.id}`}>
       <span className="flex min-w-0 items-start justify-between gap-2"><Tile p={p} /><span className="shrink-0" onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5">{openName(p.id, p.name, "truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]")}
+        {/* The whole name, always (the owner, Dec 24, 2026): it wraps, and Premium goes under it when there's no room. */}
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">{openName(p.id, p.name, "min-w-0 break-words text-[15.5px] font-bold leading-tight text-[var(--s-text)]")}
           {p.tier === "premium" && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Premium</span>}</span>
         <span className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
       </span>

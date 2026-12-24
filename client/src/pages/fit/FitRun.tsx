@@ -13,17 +13,14 @@ import { saveToHealth } from "./fitNative";
 import type { Update } from "./fitStore";
 import { latestKg } from "./FitFood";
 import { Btn, C, Card, Chips, Layer, Sheet, Title, display, fmtDur, font, inputCls, inputStyle, resolvedTheme, accentNow } from "./fitUi";
+import { addBaseMap, loadLeaflet as loadAppLeaflet } from "@/lib/baseMap";
 
 // ——— Leaflet, loaded once from cdnjs ————————————————————————————————————————————————————————————
 let leaflet: Promise<any> | null = null;
+/** Leaflet from the app's own files (no code from the internet in the iPhone app), kept on window for the effects. */
 function loadLeaflet(): Promise<any> {
   if ((window as any).L) return Promise.resolve((window as any).L);
-  leaflet ??= new Promise((ok, fail) => {
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
-    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.async = true;
-    js.onload = () => ok((window as any).L); js.onerror = () => { leaflet = null; fail(new Error("The map couldn't load. Check your connection.")); };
-    document.head.appendChild(js);
-  });
+  leaflet ??= loadAppLeaflet().then((L) => { (window as any).L = L; return L; }).catch(() => { leaflet = null; throw new Error("The map couldn't load. Check your connection."); });
   return leaflet;
 }
 
@@ -38,7 +35,7 @@ function MapView({ path = [], lines = [], here, follow = false, className = "h-6
     loadLeaflet().then((L) => {
       if (!live || !box.current || map.current) return;
       map.current = L.map(box.current, { zoomControl: false, attributionControl: true }).setView(here ?? path[0] ?? lines[0]?.[0] ?? [39.5, -98.35], here || path.length || lines.length ? 15 : 4);
-      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${resolvedTheme() === "light" ? "light_all" : "dark_all"}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map.current);
+      void addBaseMap(map.current, resolvedTheme() === "light" ? "light" : "dark");
       setTimeout(() => map.current?.invalidateSize(), 50);
     }).catch((e) => live && setErr(e.message));
     return () => { live = false; try { map.current?.remove(); } catch { /* gone */ } map.current = null; layers.current = {}; };

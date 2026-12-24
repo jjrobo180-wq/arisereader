@@ -3,15 +3,16 @@
 // player's turn. "Repeat", "hint", "skip", "score", "pause" and "stop" work by voice; passengers can also use the
 // buttons, type an answer, or mark an answer right when the game misheard. The driver never has to look.
 // Every line is said in the AI voice picked here (roadVoice.ts), years as years. Each question has one hint, and it
-// costs a point (RULES). Players pick categories before the game (roadCategories.ts).
+// costs a point (RULES), taken off when the question ends, so the score shows what the question was worth ("+2").
+// Players pick categories before the game (roadCategories.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { listen, voiceSupport, type Listening } from "@/lib/voice";
 import type { AiVoiceName } from "@/lib/aiVoice";
 import HubCover from "@/components/arcade-hub/HubCover";
 import {
-  MIX_ORDER, MODE_NAME, ROAD_GAME_INFO, RULES, RULES_WORDS, answerWords, askLine, cluesRead, commandOf, hintLine, hintOf, isRight, playersFrom,
-  pointsFor, retryLine, scoreWords, startingQuestions, triesFor, winnerWords, type Player, type RoadCommand, type RoadGameMode, type RoadMode, type RoadQ,
+  MIX_ORDER, MODE_NAME, ROAD_GAME_INFO, RULES, answerWords, askLine, cluesRead, commandOf, hintLine, hintOf, isRight, playersFrom,
+  pointsWords, questionPoints, retryLine, scoreWords, signed, welcomeWords, startingQuestions, triesFor, winnerWords, type Player, type RoadCommand, type RoadGameMode, type RoadMode, type RoadQ,
 } from "@shared/arcade/roadTrip";
 import { CATEGORY_GROUPS, catsForMode, catsWords, categoriesFor, cleanCats, modesForCats } from "@shared/arcade/roadCategories";
 import { chime, freshPack, keepScreenOn, markPlayed, readPlayed, type ApiErr } from "./roadApi";
@@ -144,7 +145,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
     const multi = list.length > 1, total = rounds * list.length;
     const nameOf = (pi: number) => (multi ? list[pi].name : undefined);
     chime("start");
-    await say(`Welcome to ${g.title}! ${cats.length ? `Your categories: ${catsWords(cats)}. ` : ""}${multi ? `${list.map((p) => p.name).slice(0, -1).join(", ")} and ${list[list.length - 1].name} are playing, taking turns. ` : ""}${RULES_WORDS} ${voice ? "Answer out loud when it's your turn. Say repeat, hint or skip any time." : "Type your answers below."} Here we go.`);
+    await say(welcomeWords(g.title, mode, { cats: cats.length ? catsWords(cats) : "", players: multi ? list.map((p) => p.name) : [], voice: !!voice }));
     for (let turn = 0; turn < total && alive.current; turn++) {
       const q = await take();
       if (!q || !alive.current) break;
@@ -154,7 +155,12 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
       setResult(null); setCur({ q, pi, t, turn, total, hinted });
       // The next question is made while this one is played, so it starts at once.
       if (queue.current[0]) roadPreload(askLine(queue.current[0], nameOf((turn + 1) % list.length)), hostRef.current);
-      const reveal = async (why: string) => { setResult({ right: false, text: answerWords(q) }); await say(`${why}${q.mode === "facts" ? answerWords(q) : `The answer is ${answerWords(q)}.`} ${q.fact}`); done = true; };
+      // Missed or skipped: the hint, if one was taken, still costs its point.
+      const reveal = async (why: string) => {
+        const pts = questionPoints(q, t, false, hinted); if (pts) award(pi, pts);
+        setResult({ right: false, text: `${answerWords(q)}${pts ? ` · ${signed(pts)}` : ""}` });
+        await say(`${why}${q.mode === "facts" ? answerWords(q) : `The answer is ${answerWords(q)}.`} ${pts ? `${pointsWords(pts, hinted)} ` : ""}${q.fact}`); done = true;
+      };
       while (!done && alive.current) {
         if (next) await say(next);
         next = "";
@@ -167,14 +173,14 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
           if (cmd === "pause") { setStatus("paused"); setLine("Paused"); await new Promise<void>((r) => { resume.current = r; }); resume.current = null; if (!alive.current) return; next = askLine(q, nameOf(pi)); continue; }
           if (cmd === "stop") { alive.current = false; break; }
           if (cmd === "hint") {
-            // One hint per question, and it costs a point as soon as it's given.
+            // One hint per question; its point comes off when the question ends.
             if (hinted) next = "You already used your hint for this one.";
             else if (!hintOf(q)) next = "There's no hint for this one.";
-            else { hinted = true; award(pi, -RULES.hintCost); setCur((c) => (c ? { ...c, hinted: true } : c)); next = hintLine(q); }
+            else { hinted = true; setCur((c) => (c ? { ...c, hinted: true } : c)); next = hintLine(q); }
             continue;
           }
           if (cmd === "skip") { await reveal(""); break; }
-          if (cmd === "right") { const pts = pointsFor(q, t); award(pi, pts); chime("right"); setResult({ right: true, text: `${answerWords(q)} · +${pts}` }); await say(`Marked right! ${answerWords(q)}. ${q.fact}`); done = true; break; }
+          if (cmd === "right") { const pts = questionPoints(q, t, true, hinted); award(pi, pts); chime("right"); setResult({ right: true, text: `${answerWords(q)} · ${signed(pts)}` }); await say(`Marked right! ${answerWords(q)}. ${pointsWords(pts, hinted)} ${q.fact}`); done = true; break; }
         }
         const text = inp.kind === "cmd" ? "" : inp.text;
         if (!text.trim()) {
@@ -183,9 +189,9 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
         }
         silent = 0;
         if (isRight(q, text)) {
-          const pts = pointsFor(q, t); award(pi, pts); chime("right");
-          setResult({ right: true, text: `${answerWords(q)} · +${pts}` });
-          await say(`${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${q.mode === "facts" ? answerWords(q) : `It's ${answerWords(q)}.`} ${pts} ${pts === 1 ? "point" : "points"}. ${q.fact}`);
+          const pts = questionPoints(q, t, true, hinted); award(pi, pts); chime("right");
+          setResult({ right: true, text: `${answerWords(q)} · ${signed(pts)}` });
+          await say(`${PRAISE[Math.floor(Math.random() * PRAISE.length)]} ${q.mode === "facts" ? answerWords(q) : `It's ${answerWords(q)}.`} ${pointsWords(pts, hinted)} ${q.fact}`);
           done = true;
         } else {
           chime("wrong");
@@ -295,7 +301,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
       {q && <p className="rt-kind">{MODE_NAME[q.mode]}{players.length > 1 && cur ? ` · ${players[cur.pi]?.name}'s turn` : ""}</p>}
       {q && (clues.length ? <ol className="rt-clues">{clues.map((c, i) => <li key={i}><span>Clue {i + 1}</span>{c}</li>)}</ol>
         : <p className="rt-q">{q.prompt}</p>)}
-      {hintText && <p className="rt-hint">Hint (−{RULES.hintCost}): {hintText}</p>}
+      {hintText && <p className="rt-hint"><span>Hint · −{RULES.hintCost} point</span>{hintText}</p>}
       {result && <p className={`rt-result ${result.right ? "rt-right" : "rt-wrong"}`}>{result.right ? "✓ " : "✗ "}{result.text}</p>}
       <p className={`rt-status rt-${status || "idle"}`}>
         {status === "listening" ? <>{!micOff.current && <span className="rt-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}{heard ? `“${heard}”` : micOff.current ? "Your turn: type your answer below." : "Listening…"}</>

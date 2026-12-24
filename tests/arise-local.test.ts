@@ -139,7 +139,8 @@ test("Arise Local is a premium plugin in every hub that opens inside the hub", (
   const pro = readFileSync("client/src/pages/ProApps.tsx", "utf8");
   assert.match(pro, /if \(id === "local"\) return <Suspense[^\n]*<LocalApp \/><\/Suspense>;/);
   const ui = readFileSync("client/src/components/local/LocalApp.tsx", "utf8");
-  assert.match(ui, /import\("leaflet"\)/, "the map library is bundled, never loaded from the internet");
+  assert.match(ui, /loadLeaflet\(\)\.then/, "the map library is bundled, never loaded from the internet");
+  assert.match(readFileSync("client/src/lib/baseMap.ts", "utf8"), /await import\("leaflet"\);/);
   assert.doesNotMatch(ui, /cdnjs|unpkg|<script/);
   assert.match(ui, /Places © OpenStreetMap contributors/);
   assert.doesNotMatch(ui, /\bdeal\b.*\$\d/i, "no made-up deals");

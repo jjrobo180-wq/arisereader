@@ -13,6 +13,7 @@ import { DEFAULT_MILES, ROAD_THEMES, STORY_MILES, headingBetween, milesBetween, 
 import { chime, keepScreenOn, nextStory, type ApiErr } from "./roadApi";
 import { HOST_VOICES, readHostVoice, roadHush, roadSay, saveHostVoice } from "./roadVoice";
 import "./roadTrip.css";
+import { addBaseMap, loadLeaflet } from "@/lib/baseMap";
 
 const PREFS = "arise-roadside-prefs";
 type Prefs = { themes: RoadTheme[]; miles: number; long: boolean };
@@ -43,13 +44,11 @@ function RoadMap({ fix, heading, trail, pins, storyPins }: { fix: Fix | null; he
   const followRef = useRef(follow); followRef.current = follow;
   useEffect(() => {
     let alive = true;
-    import("leaflet").then(async (mod) => {
-      await import("leaflet/dist/leaflet.css");
+    loadLeaflet().then(async (L) => {
       if (!alive || !box.current || m.current) return;
-      const L: any = (mod as any).default ?? mod;
       const start = fix ?? { lat: 39.5, lon: -98.35 };
       const map = L.map(box.current, { zoomControl: false, attributionControl: true }).setView([start.lat, start.lon], fix ? 14 : 4);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map);
+      void addBaseMap(map, "streets");
       const accent = getComputedStyle(box.current).getPropertyValue("--rt-accent").trim() || "#166534";
       const line = L.polyline([], { color: accent, weight: 5, opacity: 0.85 }).addTo(map);
       const car = L.marker([start.lat, start.lon], { icon: L.divIcon({ className: "rs-car-icon", html: '<span class="rs-car"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#fff"/><circle cx="20" cy="20" r="13" fill="currentColor"/><path d="M20 9 28 27 20 23 12 27Z" fill="#fff"/></svg></span>', iconSize: [40, 40], iconAnchor: [20, 20] }), keyboard: false, interactive: false, zIndexOffset: 1000 }).addTo(map);
