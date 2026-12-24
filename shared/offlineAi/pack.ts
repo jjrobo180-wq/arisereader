@@ -5,13 +5,23 @@
 export type PackNews = { y: number; m: number; what: string };
 export type KnowledgePack = { version: string; qa: string; news: PackNews[] };
 
-export const PACK_LIMITS = { qaChars: 1_500_000, lineChars: 1_500, news: 1_000, newsChars: 400 };
+// Builds from Dec 24, 2026 keep the pack in the phone's database storage (IndexedDB), which has room for many
+// megabytes. Older builds keep it in the small space the app's other saves share (localStorage, about 5 MB, where text
+// takes twice its size), so the server sends those a pack of at most PACK_SMALL_CHARS.
+export const PACK_LIMITS = { qaChars: 12_000_000, lineChars: 1_500, news: 1_000, newsChars: 400 };
+export const PACK_SMALL_CHARS = 400_000;
+/** The first `max` characters of Q&A text, cut at the end of a line so no answer is left half-written. */
+export function cutQa(qa: string, max: number): string {
+  if (qa.length <= max) return qa;
+  const cut = qa.lastIndexOf("\n", max);
+  return cut > 0 ? qa.slice(0, cut) : "";
+}
 
 /** A pack as it may arrive (from the server or saved on the phone), made safe: plain text and numbers only. */
 export function cleanPack(raw: unknown): KnowledgePack | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const qa = (typeof r.qa === "string" ? r.qa : "").slice(0, PACK_LIMITS.qaChars).split("\n").filter((l) => l.length <= PACK_LIMITS.lineChars).join("\n");
+  const qa = cutQa(typeof r.qa === "string" ? r.qa : "", PACK_LIMITS.qaChars).split("\n").filter((l) => l.length <= PACK_LIMITS.lineChars).join("\n");
   const news = (Array.isArray(r.news) ? r.news : []).flatMap((n): PackNews[] => {
     const y = Number((n as any)?.y), m = Number((n as any)?.m), what = String((n as any)?.what ?? "").replace(/\s+/g, " ").trim().slice(0, PACK_LIMITS.newsChars);
     return Number.isInteger(y) && y >= 1900 && y <= 2200 && Number.isInteger(m) && m >= 1 && m <= 12 && what ? [{ y, m, what }] : [];
@@ -32,6 +42,8 @@ export function parseNewsLines(text: string): PackNews[] {
 let current: KnowledgePack = { version: "", qa: "", news: [] };
 let listeners: (() => void)[] = [];
 export function installPack(pack: KnowledgePack | null): boolean {
+  // Ari calls this before every offline answer: the same pack again is skipped before any work on a big pack.
+  if (pack && current.version && (pack as any).version === current.version) return false;
   const p = cleanPack(pack);
   if (!p || p.version === current.version) return false;
   current = p;

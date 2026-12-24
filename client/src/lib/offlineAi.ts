@@ -1,13 +1,16 @@
 // Arise Offline AI on this device (shared/offlineAi): loaded only when it's used, so the app's startup stays small.
 // Facts the admin teaches come from the server once a day when there's internet, and are kept here for offline.
-// So does the knowledge pack (more Q&A and news, shared/offlineAi/pack.ts): data only, so it needs no app build.
+// So does the knowledge pack (more Q&A and news, shared/offlineAi/pack.ts): data only, so it needs no app build. It's
+// kept in the phone's database storage (./packStore), not the small space the app's other saves share.
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp } from "@/lib/nativeApp";
 import type { Action, AppInfo, Picture } from "@shared/lifeAssistant";
+import { getStoredPack, packDbAvailable, putStoredPack } from "@/lib/packStore";
 
 const FIRST_KEY = "arise-offline-ai-first";
 const FACTS_KEY = "arise-offline-ai-facts";
-const PACK_KEY = "arise-offline-ai-pack";
+const PACK_KEY = "arise-offline-ai-pack"; // where builds before Dec 24, 2026 kept the pack; moved out on first use
+const PACK_SMALL = 400_000; // with no database storage, only a pack this small is kept in the shared space
 const DAY = 24 * 60 * 60 * 1000;
 // Ari checks for new knowledge every time it opens (at most once every 10 minutes, so a run of questions
 // doesn't ask again and again). The check is tiny: the server answers "same" unless there's a newer pack.
@@ -46,28 +49,59 @@ export async function refreshFacts(force = false): Promise<number> {
 }
 
 type SavedPack = { pack: { version: string; qa: string; news: { y: number; m: number; what: string }[] } | null; at: number };
-export function savedPack(): SavedPack {
-  try { const s = JSON.parse(localStorage.getItem(PACK_KEY) || "null"); if (s && typeof s === "object") return { pack: s.pack ?? null, at: Number(s.at) || 0 }; } catch { /* none yet */ }
-  return { pack: null, at: 0 };
+const noPack = (): SavedPack => ({ pack: null, at: 0 });
+function oldPlace(): SavedPack {
+  try { const s = JSON.parse(localStorage.getItem(PACK_KEY) || "null"); if (s && typeof s === "object") return { pack: s.pack ?? null, at: Number(s.at) || 0 }; } catch { /* none */ }
+  return noPack();
+}
+const leaveOldPlace = () => { try { localStorage.removeItem(PACK_KEY); } catch { /* nothing to free */ } };
+let mem: SavedPack | null = null;
+let loading: Promise<SavedPack> | null = null;
+/** The pack as last loaded (call loadSavedPack first to read it from the phone's storage). */
+export function savedPack(): SavedPack { return mem ?? oldPlace(); }
+/** Reads the pack from the phone's database storage once, moving it out of the old shared space if it's still there. */
+export function loadSavedPack(): Promise<SavedPack> {
+  if (mem) return Promise.resolve(mem);
+  return (loading ??= (async () => {
+    try {
+      const kept = await getStoredPack();
+      if (kept) { mem = kept as SavedPack; leaveOldPlace(); }
+      else {
+        const old = oldPlace();
+        mem = old;
+        if (old.pack && await putStoredPack(old)) leaveOldPlace();
+      }
+    } catch { mem = oldPlace(); }
+    loading = null;
+    return mem ?? noPack();
+  })());
+}
+async function keepPack(s: SavedPack) {
+  mem = s;
+  if (await putStoredPack(s)) { leaveOldPlace(); return; }
+  // No database storage on this device: the old shared space, but only for a small pack.
+  if ((s.pack?.qa.length ?? 0) <= PACK_SMALL) { try { localStorage.setItem(PACK_KEY, JSON.stringify(s)); } catch { /* full: keep the old one */ } }
 }
 export type PackCheck = "new" | "same" | "offline" | "failed";
 /** Asks the server for a newer knowledge pack now; says what happened (for the "Check for new knowledge" button). */
 export async function checkPackNow(): Promise<PackCheck> {
   if (isOffline()) return "offline";
-  const had = savedPack();
+  const had = await loadSavedPack();
   try {
-    const have = had.pack?.version ? `?have=${encodeURIComponent(had.pack.version)}` : "";
-    const r = await fetch(`${API_BASE}/api/offline-ai/pack${have}`, { signal: AbortSignal.timeout(15000) });
+    const q = new URLSearchParams();
+    if (await packDbAvailable()) q.set("store", "db"); // room for the whole pack; without it the server sends a small one
+    if (had.pack?.version) q.set("have", had.pack.version);
+    const r = await fetch(`${API_BASE}/api/offline-ai/pack${q.toString() ? `?${q.toString()}` : ""}`, { signal: AbortSignal.timeout(30000) });
     if (!r.ok) return "failed";
     const b = await r.json();
     const pack = b?.same ? had.pack : (b?.pack ?? null);
-    try { localStorage.setItem(PACK_KEY, JSON.stringify({ pack, at: Date.now() })); } catch { /* full: keep the old one */ }
+    await keepPack({ pack, at: Date.now() });
     return b?.same ? "same" : "new";
   } catch (e) { return isNetworkError(e) ? "offline" : "failed"; }
 }
 /** Brings the knowledge pack up to date when Ari opens (at most every 10 minutes, or now with `force`). */
 export async function refreshPack(force = false): Promise<boolean> {
-  if (!force && Date.now() - savedPack().at < PACK_EVERY) return false;
+  if (!force && Date.now() - (await loadSavedPack()).at < PACK_EVERY) return false;
   return (await checkPackNow()) === "new";
 }
 
@@ -83,8 +117,9 @@ export async function askOffline(text: string, pic: Picture, app: AppInfo | unde
   try {
     const m = await loadOfflineAi();
     void refreshFacts();
+    const saved = await loadSavedPack();
     void refreshPack();
-    m.installPack(savedPack().pack as any);
+    m.installPack(saved.pack as any);
     turns = turns.filter((t) => now.getTime() - t.at < 30 * 60_000).slice(-12);
     const r = m.offlineAnswer(text, { pic, app, now, facts: taughtFacts().facts, history: turns, name });
     turns.push({ q: text, a: r.reply, kind: r.actions.length ? "action" : r.kind, at: now.getTime() });
