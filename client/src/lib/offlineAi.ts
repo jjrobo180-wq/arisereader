@@ -16,7 +16,9 @@ const DAY = 24 * 60 * 60 * 1000;
 // doesn't ask again and again). The check is tiny: the server answers "same" unless there's a newer pack.
 const PACK_EVERY = 10 * 60 * 1000;
 
-export type OfflineReply = { reply: string; actions: Action[]; confident: boolean; kind: string };
+/** A chart or color palette that offline Ari's answer comes with (drawn by the chat). */
+export type OfflineVisual = import("@shared/offlineAi/visual").Visual;
+export type OfflineReply = { reply: string; actions: Action[]; confident: boolean; kind: string; visual?: OfflineVisual };
 type Taught = { id: string; k: string; a: string; at: string };
 
 /** "Answer on this device first": Ari tries the offline AI before the cloud (this device's choice). */

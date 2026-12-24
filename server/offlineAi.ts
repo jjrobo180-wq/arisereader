@@ -16,16 +16,20 @@ import { cleanTaughtFacts, factWords, type TaughtFact } from "../shared/offlineA
 import { cleanPack, cutQa, packFingerprint, parseNewsLines, PACK_LIMITS, PACK_SMALL_CHARS, type KnowledgePack } from "../shared/offlineAi/pack";
 import { PACK_QA, PACK_NEWS } from "./offlineAiPackData";
 import { packLines } from "./offlineAiPackKnowledge";
+import { PACK_SETS } from "./offlineAiPackSets";
 
 export const OFFLINE_PACK_KEY = "offline_ai_pack";
 /** The pack phones download: the shipped part, then the admin's part (at most `maxQa` characters of Q&A). */
 export function buildPack(adminRaw: string | null | undefined, maxQa: number = PACK_LIMITS.qaChars): KnowledgePack {
   let admin: { qa?: unknown; news?: unknown } = {};
   try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
-  const extra = cleanPack({ qa: admin.qa, news: admin.news }) ?? { version: "", qa: "", news: [] };
+  const extra = cleanPack({ qa: admin.qa, news: admin.news, sets: (admin as any).sets }) ?? { version: "", qa: "", news: [] };
   const qa = cutQa(`${PACK_QA.trim()}\n${packLines()}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
   const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
-  return { version: packFingerprint(qa, news), qa, news };
+  // Lists Ari picks from (jokes, trivia…): only builds with database storage read them, so the small pack leaves them out.
+  const whole = maxQa >= PACK_LIMITS.qaChars;
+  const sets = whole ? cleanPack({ sets: Object.fromEntries(Object.entries(PACK_SETS).map(([k, v]) => [k, [...v, ...((extra.sets as any)?.[k] ?? [])]])) })?.sets : undefined;
+  return { version: packFingerprint(qa, news, sets), qa, news, ...(sets ? { sets } : {}) };
 }
 
 export const OFFLINE_FACTS_KEY = "offline_ai_facts";

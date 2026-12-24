@@ -3,6 +3,8 @@
 // "what?", "really?", "why?", follow-ups that remember what was just said, and a short, plain "I don't know"
 // instead of a wall of examples. All of it is on the device.
 
+import { packSet } from "./pack";
+
 export type Turn = { q: string; a: string; kind: string; at: number };
 export type Said = { reply: string; kind: "chat" };
 
@@ -78,6 +80,9 @@ const RIDDLES = [
   ["The more you take, the more you leave behind. What am I?", "Footsteps."],
   ["What has one eye but can't see?", "A needle."],
 ];
+// Arise's server can send more (pack sets), so there's always a new one.
+const allJokes = () => [...JOKES, ...packSet("jokes")];
+const allRiddles = (): string[][] => [...RIDDLES, ...packSet("riddles").map((r) => r.split("|")).filter((r) => r.length === 2 && r[0] && r[1])];
 const CHEERS = [
   "Small steps still move you forward. Pick one thing and do just that.",
   "You don't have to do it all today. You just have to do the next thing.",
@@ -108,11 +113,11 @@ export function talk(question: string, history: Turn[], now: Date, extra: { funF
   // Replies to something Ari just asked or offered.
   if (last && /^(yes|yeah|yep|yup|sure|ok|okay|k|please|yes please|go ahead|do it|another|one more|again|more)\b[!.]*$/.test(q)) {
     if (/another (fun )?fact|fun fact\?/i.test(lastA)) return said(`${extra.funFact()} Want another?`);
-    if (/another joke|joke\?/i.test(lastA)) return said(`${p(JOKES)} Want another?`);
-    if (/riddle\?|another riddle/i.test(lastA)) { const [r] = [p(RIDDLES)]; return said(`${r[0]} (Say "answer" when you're ready.)`); }
+    if (/another joke|joke\?/i.test(lastA)) return said(`${p(allJokes())} Want another?`);
+    if (/riddle\?|another riddle/i.test(lastA)) { const [r] = [p(allRiddles())]; return said(`${r[0]} (Say "answer" when you're ready.)`); }
   }
   if (/^(answer|tell me|what is it|i give up|idk|i don't know)[!?.]*$/.test(q) && last) {
-    const r = RIDDLES.find(([x]) => lastA.startsWith(x));
+    const r = allRiddles().find(([x]) => lastA.startsWith(x));
     if (r) return said(`${r[1]} Want another riddle?`);
   }
   if (last && /\bhow about you\??$|\bhow are you\??$|\bhow's your day/i.test(lastA)) {
@@ -198,8 +203,8 @@ export function talk(question: string, history: Turn[], now: Date, extra: { funF
   if (/^(i'm bored of you|this is boring)[!.]*$/.test(q)) return said("Fair! Want a riddle, a fun fact, or a would-you-rather?");
 
   // Fun.
-  if (/\b(tell me a joke|a joke|another joke|make me laugh|say something funny|joke)\b/.test(q)) return said(`${p(JOKES)} Want another joke?`);
-  if (/\b(riddle)\b/.test(q)) { const r = p(RIDDLES); return said(`${r[0]} (Say "answer" when you're ready.)`); }
+  if (/\b(tell me a joke|a joke|another joke|make me laugh|say something funny|joke)\b/.test(q)) return said(`${p(allJokes())} Want another joke?`);
+  if (/\b(riddle)\b/.test(q)) { const r = p(allRiddles()); return said(`${r[0]} (Say "answer" when you're ready.)`); }
   if (/\b(fun fact|random fact|tell me something|teach me something|interesting fact|did you know|surprise me)\b/.test(q)) return said(`${extra.funFact()} Want another fun fact?`);
   if (/\b(flip a coin|coin flip|heads or tails|toss a coin)\b/.test(q)) return said(`It's ${pick(["heads", "tails"], q + now.getSeconds(), now)}!`);
   if (/\b(roll a (die|dice)|roll dice|roll the dice)\b/.test(q)) return said(`You rolled a ${1 + (now.getSeconds() * 7 + now.getMilliseconds()) % 6}.`);
