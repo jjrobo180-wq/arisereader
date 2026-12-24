@@ -28,7 +28,7 @@ test("the tour shows the iPhone Duo as one foldable, open like a book, and frame
   assert.match(tour, /<div class="dv dDuo" id="dDuo"><div class="stk sw"><img src="\/home-v2\/r\/duo-1\.webp"[^>]*alt="Todo Super App on an iPhone Duo: lists on the left, chores on the right"/);
   assert.ok(!tour.includes("duoL") && !tour.includes("hinge"), "not two phones and a hinge");
   for (const id of ["dMac", "dIpad", "dDuo", "dWatch", "dTv", "dVis", "dPhA"]) assert.ok(tour.includes(`id="${id}"`), id);
-  assert.match(home, /K = sh\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\)\]; \}\)/, "each shot is sized to the screen");
+  assert.match(home, /K = sh\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\) \* \(combo \? \.8 \+ \.2 \* Math\.max\(0, Math\.min\(1, window\.__hf \|\| 0\)\) : 1\)\]; \}\)/, "each shot is sized to the screen, a little smaller while the words show");
   for (const cap of ["One app. 600+ plugins.", "Every plugin, everywhere you are.", "Docs, Sheets and Slides, built in.", "Two plugins, side by side.", "Today, on your wrist.", "Meal plans and weather, for the whole room.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
 });
 
@@ -85,13 +85,15 @@ test("arisetodo.com's sign-in page is in the homepage's look; Arise Reader's kee
   assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: var\(--sd-accent\)/);
 });
 
-// The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site".
-test("the reading-gift banner and the 'actually get done' list are on the homepage", () => {
+// The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site". Dec 24, 2026: "put it into a
+// menu button", called "How we give back"; it opens a panel under the button.
+test("the reading gift opens from a How we give back button in the header, and the 'actually get done' list is on the homepage", () => {
   const at = (id: string) => home.indexOf(`id="${id}"`);
-  assert.ok(at("reading-gift") > 0 && at("reading-gift") < home.indexOf('class="top site-header"') && at("hero") < at("savings") && at("savings") < at("get-done") && at("get-done") < at("plugins"), "in that order");
-  assert.match(home, /<aside class="ann" id="reading-gift"/);
+  assert.ok(at("hero") < at("savings") && at("savings") < at("get-done") && at("get-done") < at("plugins"), "in that order");
+  assert.doesNotMatch(home, /<aside class="ann"/, "no strip across the top");
+  assert.match(home, /<button class="gift" id="giftBtn" type="button" aria-expanded="false" aria-controls="giftPanel" title="How we give back">[\s\S]*?<span>How we give back<\/span><\/button>/);
+  assert.match(home, /<div class="gift-panel" id="giftPanel" role="dialog" aria-label="How we give back" hidden><aside class="gift-in" id="reading-gift"><div class="gift-body"><small class="gift-k">The Arise family<\/small><b>How we give back<\/b>/);
   assert.match(home, /We gave 555 kids <b>\$4,800\+<\/b> of free reading tools\. Now let us organize your life\./);
-  assert.match(home, /<span class="sh">555 kids got <b>\$4,800\+<\/b> in free reading tools<\/span>/, "one line on a phone");
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
   assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
   assert.match(home, /<b><span data-count="84">84<\/span>%<\/b><\/div><p>of tasks in Todo Super App get checked off\.<\/p>/);
@@ -167,4 +169,24 @@ test("prototype 4: the realistic MacBook, a visible job-name wall that drifts wi
   assert.match(css, /\.combo \.stick>\.copy::before\{[^}]*radial-gradient/, "a soft fade keeps the headline readable");
   assert.match(home, /addEventListener\('pointermove',function\(e\)\{var x=e\.clientX\/innerWidth-\.5/, "the columns drift with the cursor");
   assert.match(css, /\.top\{top:10px!important;margin:10px auto 0;width:min\(1240px,calc\(100% - 24px\)\);[^}]*border-radius:999px/);
+});
+
+// Dec 24, 2026, the owner: smaller, refined buttons; "$1,319 a year" beside the monthly cost, with Todo Super App's own
+// price by Start free; the laptop grows as the words slide away; a stage where no device covers another's name; and
+// questions for everyone, not teachers first.
+test("Dec 24 homepage: refined buttons, the savings bar, the hand-off to the whole stage, and questions for everyone", () => {
+  assert.match(css, /\.copy \.ctas \.btn\{min-height:40px!important;/);
+  assert.match(css, /\.copy \.ctas \.store\{min-height:40px!important;/);
+  assert.match(home, /<div class="row"><span class="lab">Your apps cost you<\/span>[\s\S]*?<div class="row keep"><span class="lab">You save, with All Access<\/span><span class="big"><span id="keep">\$1,319<\/span><small> a year<\/small><\/span><\/div>\s*<div class="row wa"><span class="lab">Todo Super App<\/span><span class="big">\$10<small>\/mo for every plugin<\/small><\/span><span class="lab sub">or free, with 3 plugins<\/span><\/div>/);
+  assert.match(home, /X0 = cp \? \(cp\.offsetLeft \+ cp\.offsetWidth \+ 40\) \* \(1 - Math\.max\(0, Math\.min\(1, window\.__hf \|\| 0\)\)\) : 0;/, "the stage takes the whole width as the words go");
+  assert.match(home, /c\.style\.opacity=\(1-e\)\.toFixed\(3\)/);
+  assert.match(css, /#world \.dMac\{left:420px!important;top:150px!important;width:760px!important\}/);
+  assert.match(css, /#world \.tg\{bottom:-34px;padding:3px 11px;border-radius:999px;/);
+  const faq = home.slice(home.indexOf('id="faq"'), home.indexOf('<div class="guides"', home.indexOf('id="faq"')));
+  assert.match(faq, /<h2[^>]*>Questions, answered\.<\/h2>/);
+  const qs = [...faq.matchAll(/<summary>(.*?)<i/g)].map((m) => m[1]);
+  assert.deepEqual(qs, ["Is Todo Super App free?", "Is it in the App Store?", "Does it sync across my devices?", "Can I use split screen on a regular iPhone?", "Is the iPhone Duo version still here?", "Can my team, school or family use it together?", "Is Arise Reader free for students?"]);
+  const ld = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
+  const fp = (ld["@graph"] || [ld]).find((g: any) => g["@type"] === "FAQPage");
+  assert.deepEqual(fp.mainEntity.map((q: any) => q.name), qs, "what search engines read matches the page");
 });
