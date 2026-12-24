@@ -40,9 +40,9 @@ test("checkPackNow: new, same, offline", async () => {
 test("Ari's chat screen has the Check for new knowledge button in offline mode (every hub uses this chat)", () => {
   const s = read("client/src/components/LifeAssistant.tsx");
   assert.match(s, /import \{[^}]*\bcheckPackNow\b[^}]*\} from "@\/lib\/offlineAi";/);
-  // A tidy pill with an icon (Dec 24, 2026), under the message box.
-  assert.match(s, /\{offlineMode && <div className="mt-2 flex flex-wrap justify-center gap-2">[\s\S]{0,800}<button type="button" onClick=\{\(\) => void checkKnowledge\(\)\}[^\n]*data-testid="ai-check-knowledge"/);
-  for (const said of ["Check for New Knowledge", "Knowledge is up to date", "New knowledge added", "Connect to the internet to check"]) assert.ok(s.includes(said), said);
+  // A quiet text button with an icon (Dec 24, 2026), under the message box.
+  assert.match(s, /\{offlineMode && <div style=\{\{ display: "flex", flexWrap: "wrap"[\s\S]{0,1200}<button type="button" onClick=\{\(\) => void checkKnowledge\(\)\}[^\n]*data-testid="ai-check-knowledge"/);
+  for (const said of ["Check for new knowledge", "Knowledge is up to date", "New knowledge added", "Connect to the internet to check"]) assert.ok(s.includes(said), said);
 });
 
 test("the Unplugged mode banner can be closed, and stays closed on this device", () => {

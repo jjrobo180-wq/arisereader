@@ -23,9 +23,8 @@ export function isDarkHex(hex: string): boolean {
 }
 
 let last = "";
-// Coming back from the background, the app can show its strips blank or in an old color (the owner, Dec 11, 2026:
-// the top looked unfinished after closing and reopening). The last color is sent again, and every screen that works
-// out its own color is asked to (BACKDROP_REFRESH).
+// Back from the background the strips can be blank or old (Dec 11, 2026): the last color is sent again, and every
+// screen that works out its own is asked to (BACKDROP_REFRESH).
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || !last) return;
   const again = last; last = "";
@@ -42,6 +41,9 @@ export function sendBackdrop(hex: string): void {
   // "DARK" is Capacitor's name for the style made for dark backgrounds (white text).
   void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: isDarkHex(hex) ? "DARK" : "LIGHT" }).catch(() => {});
 }
+
+/** sendBackdrop, even if it's a repeat. */
+export function resendBackdrop(hex: string): void { last = ""; sendBackdrop(hex); }
 
 /** How tall the clock strip is (the same --sat the page leaves for it), in pixels. */
 function clockHeight(): number {

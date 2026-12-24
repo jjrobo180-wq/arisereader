@@ -89,3 +89,28 @@ test("the Unlimited screen sells the same way as everywhere else", () => {
   assert.match(unlimited, /NATIVE_NO_PURCHASE/, "elsewhere: no price or link");
   assert.match(read("client/src/components/AllAccessPopup.tsx"), /if \(app === "todo" && !handoff\) return <UnlimitedScreen /);
 });
+
+test("the Unlimited screen lists three things, no Notes Plus; the sign-up strip matches its hero (Dec 24, 2026)", () => {
+  assert.doesNotMatch(unlimited, /"Arise Notes Plus included"/);
+  assert.match(unlimited, /export const UNLIMITED_LINES = \[[^\]]*storageGb[^\]]*\];/);
+  assert.match(start, /const timers = \[80, 400, 1200\]\.map\(\(ms\) => window\.setTimeout\(\(\) => resendBackdrop\(topRef\.current\), ms\)\);/);
+  assert.match(start, /window\.addEventListener\(BACKDROP_REFRESH, again\);/);
+});
+
+test("setup mentions Arise Offline AI wherever it mentions Ari (Dec 24, 2026)", () => {
+  assert.match(start, /"Ask Ari", "Say what you need\. Ari plans it, reminds you and answers, even with no internet with Arise Offline AI\."/);
+  assert.match(read("client/src/components/AppWalkthrough.tsx"), /Arise Offline AI still answers right on your device\./);
+});
+
+test("offline, Ari's suggestion cards are only things Arise Offline AI does on the device", async () => {
+  const s = read("client/src/components/LifeAssistant.tsx");
+  assert.match(s, /const cards = offlineMode\n\s*\? \[\{ t: "What do I have today\?"/);
+  const { offlineAnswer } = await import("../shared/offlineAi/index");
+  const now = new Date(2026, 11, 22, 9, 30);
+  const pic = { refs: {}, more: {}, text: "Name: Sam\nTo-dos (1 open):\n- [t1] Buy milk · due 2026-12-22\n" } as any;
+  const app = { gallery: [], themes: [], apps: [] } as any;
+  for (const q of ["What do I have today?", "help", "What's 18% of 240?", "How do you say thank you in Spanish?", "Remind me to email the team", "For breakfast I had eggs", "Add milk to my grocery list"]) {
+    const r: any = offlineAnswer(q, { pic, app, now } as any);
+    assert.ok(r.actions?.length || (r.reply && !/I don't have that offline|not sure about that one/.test(r.reply)), q);
+  }
+});

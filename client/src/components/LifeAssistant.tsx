@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowUp, Bell, Bookmark, Brain, Check, CloudDownload, Info, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, Info, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES } from "@shared/todoPlan";
@@ -138,9 +138,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const offlineMode = offlineOn || noService;
   // "Check for new knowledge" in offline mode: asks our server for a newer knowledge pack now (text only).
   const [knowCheck, setKnowCheck] = useState<"" | "checking" | "new" | "same" | "offline" | "failed">("");
-  // The orange banner can be closed (the owner, Dec 24, 2026: "allow the user to x out the unplugged mode"). Closing
-  // the Unplugged one keeps it closed on this device; the no-service and back-online ones close until the next change.
-  // Online / Offline at the top still switches modes.
+  // The banner can be closed (Dec 24, 2026); Unplugged stays closed on this device, the others until the next change.
   const UNPLUGGED_HIDDEN = "arise-ari-unplugged-hidden";
   const [unpluggedHidden, setUnpluggedHidden] = useState(() => { try { return localStorage.getItem(UNPLUGGED_HIDDEN) === "1"; } catch { return false; } });
   const [bannerClosed, setBannerClosed] = useState("");
@@ -658,7 +656,13 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     return () => { window.cancelAnimationFrame(again); window.removeEventListener("resize", measure); side?.removeEventListener("click", leave, true); };
   }, [open]);
   const groups = useMemo(() => groupChats(chats, new Date(), search), [chats, search]);
-  const cards = hub === "work"
+  // Offline: only cards Arise Offline AI answers on the device (Dec 24, 2026).
+  const cards = offlineMode
+    ? [{ t: "What do I have today?", s: "Your to-dos and events, on this device" }, { t: hub === "work" ? "Remind me to email the team" : "Remind me to…", s: "A to-do with a reminder", ...(hub === "work" ? {} : { draft: "Remind me to " }) },
+       hub === "work" ? { t: "What's 18% of 240?", s: "Math, worked out on this device" } : { t: "Log my breakfast", s: "Tell it what you ate, into your food diary", draft: "For breakfast I had " },
+       { t: "What can you do offline?", s: "Everything Ari does with no internet", ask: "help" },
+       ...(hub === "work" ? [] : [{ t: "Add to my grocery list", s: "Say what you need", draft: "Add " }]), { t: "How do you say thank you in Spanish?", s: "Words and translations, offline" }]
+    : hub === "work"
     ? [{ t: "What's on my plate today?", s: "Your to-dos, meetings and lessons" }, { t: "My meetings this week", s: "From your WorkHub calendar" }, { t: "Remind me to email the team", s: "A to-do with a reminder" },
        { t: "Which emails need a reply?", s: "From your WorkHub mail" }, { t: "Add a plugin", s: "From the real Plugin Store list", ask: "Which plugins would help me most?" }, { t: "Read this file", s: "Photos, PDFs, Word and Excel", file: true }]
     : [{ t: "Plan my week", s: "Lays out your to-dos and events by day" }, { t: "What's new in Arise?", s: "Answers from the Arise guide" }, { t: "Log my breakfast", s: "Tell it what you ate, into your food diary", draft: "For breakfast I had " },
@@ -733,19 +737,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
-    {/* Offline mode: one tidy button that fetches a newer knowledge pack, and says how it went (Dec 24, 2026: "make the
-        check your knowledge button better looking and professional"). */}
-    {offlineMode && <div className="mt-2 flex flex-wrap justify-center gap-2">
+    {/* Offline: two quiet text buttons (Dec 24, 2026: the pill was "horrible"). Inline styles, so ari.css can't squash them. */}
+    {offlineMode && <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 2, marginTop: 4 }}>
       <button type="button" onClick={() => setShowInfo(true)} data-testid="ai-offline-info" aria-haspopup="dialog"
-        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors"
-        style={{ background: "var(--a-raised)", color: "var(--a-text)", border: "1px solid var(--a-line)" }}>
-        <Info className="h-3.5 w-3.5" />What can offline Ari do?
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "6px 12px", border: 0, borderRadius: 10, background: "transparent", cursor: "pointer", font: "inherit", fontSize: 13, fontWeight: 600, letterSpacing: "-.005em", color: "var(--a-muted)" }}>
+        <Info style={{ width: 14, height: 14 }} />What can offline Ari do?
       </button>
+      <span aria-hidden style={{ color: "var(--a-line)" }}>|</span>
       <button type="button" onClick={() => void checkKnowledge()} disabled={knowCheck === "checking"} data-testid="ai-check-knowledge" aria-live="polite"
-        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-80"
-        style={{ background: knowCheck === "new" ? "var(--a-ok-soft)" : "var(--a-raised)", color: knowCheck === "new" ? "var(--a-ok)" : knowCheck === "offline" || knowCheck === "failed" ? "#9a3412" : "var(--a-text)", border: "1px solid var(--a-line)" }}>
-        {knowCheck === "checking" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : knowCheck === "new" || knowCheck === "same" ? <Check className="h-3.5 w-3.5" /> : knowCheck === "offline" ? <WifiOff className="h-3.5 w-3.5" /> : <CloudDownload className="h-3.5 w-3.5" />}
-        {knowCheck === "checking" ? "Checking…" : knowCheck === "new" ? "New knowledge added" : knowCheck === "same" ? "Knowledge is up to date" : knowCheck === "offline" ? "Connect to the internet to check" : knowCheck === "failed" ? "Couldn't check. Try again" : "Check for New Knowledge"}
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, minHeight: 36, padding: "6px 12px", border: 0, borderRadius: 10, background: "transparent", cursor: "pointer",
+          font: "inherit", fontSize: 13, fontWeight: 600, letterSpacing: "-.005em",
+          color: knowCheck === "new" || knowCheck === "same" ? "var(--a-ok)" : knowCheck === "offline" || knowCheck === "failed" ? "#b45309" : "var(--a-muted)" }}>
+        {knowCheck === "checking" ? <Loader2 className="animate-spin" style={{ width: 14, height: 14 }} /> : knowCheck === "new" || knowCheck === "same" ? <Check style={{ width: 14, height: 14 }} /> : knowCheck === "offline" ? <WifiOff style={{ width: 14, height: 14 }} /> : <RotateCcw style={{ width: 13, height: 13 }} />}
+        <span>{knowCheck === "checking" ? "Checking for new knowledge…" : knowCheck === "new" ? "New knowledge added" : knowCheck === "same" ? "Knowledge is up to date" : knowCheck === "offline" ? "Connect to the internet to check" : knowCheck === "failed" ? "Couldn't check. Try again" : "Check for new knowledge"}</span>
       </button>
     </div>}
     {showInfo && <OfflineAriInfo onClose={() => setShowInfo(false)} onTry={(t) => { setShowInfo(false); setDraft(t); window.setTimeout(() => box.current?.focus(), 50); }} />}

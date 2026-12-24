@@ -16,7 +16,8 @@ import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { haptic, tapFeel } from "@/lib/haptics";
 import { IOS, IOS_CSS, IOS_PAGE, IosButton, IosClose } from "@/components/setup/ios";
 
-export const UNLIMITED_LINES = [`All ${PLUGIN_COUNT_LABEL} plugins, even premium`, "Unlimited Arise Intelligence", `${ALL_ACCESS.storageGb} GB of storage`, "Arise Notes Plus included"];
+// Three lines (the owner, Dec 24, 2026: "don't mention the Arise Notes Plus").
+export const UNLIMITED_LINES = [`All ${PLUGIN_COUNT_LABEL} plugins, even premium`, "Unlimited Arise Intelligence", `${ALL_ACCESS.storageGb} GB of storage`];
 
 export default function UnlimitedScreen({ token, onClose, onBought }: { token: string | null | undefined; onClose: () => void; onBought?: () => void }) {
   const apple = appleStoreReady();

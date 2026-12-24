@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { APPLE_LOGO_PATH } from "@/lib/appleSignIn";
 import { LEGAL } from "@/lib/nativeApp";
-import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
+import { BACKDROP_REFRESH, resendBackdrop } from "@/lib/nativeBackdrop";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginCount";
 import { tapFeel } from "@/lib/haptics";
 import { IOS, IOS_CSS, IosButton, IosTitle, Spinner } from "@/components/setup/ios";
@@ -15,10 +15,26 @@ export default function TodoStart({ screen, dir, apple, busy, error, onContinue,
   onContinue: () => void; onApple: () => void; onEmail: () => void; onSignIn: () => void;
 }) {
   const top = screen === "account" ? "#f5f3ff" : "#ffffff";
+  // The strip behind the clock is painted by the app, not the page: it must be the hero's lilac on Create your account
+  // and white on Welcome (the owner, Dec 24, 2026: "at the very top the color is off from the rest"). Other parts of
+  // the app repaint it when asked (BACKDROP_REFRESH), so this page sends its colour again a moment later and whenever
+  // the strip is repainted, and only asks the rest of the app to repaint once it's gone.
+  const topRef = useRef(top); topRef.current = top;
   useEffect(() => {
     const was = document.documentElement.style.background; document.documentElement.style.background = "#ffffff";
-    document.body.style.backgroundColor = "#ffffff"; sendBackdrop(top);
-    return () => { document.documentElement.style.background = was; window.dispatchEvent(new Event(BACKDROP_REFRESH)); };
+    document.body.style.backgroundColor = "#ffffff";
+    const again = () => window.setTimeout(() => { resendBackdrop(topRef.current); }, 60);
+    window.addEventListener(BACKDROP_REFRESH, again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener(BACKDROP_REFRESH, again); document.removeEventListener("visibilitychange", again);
+      document.documentElement.style.background = was; window.dispatchEvent(new Event(BACKDROP_REFRESH));
+    };
+  }, []);
+  useEffect(() => {
+    resendBackdrop(top);
+    const timers = [80, 400, 1200].map((ms) => window.setTimeout(() => resendBackdrop(topRef.current), ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
   }, [top]);
   const first = useRef(true);
   const sliding = !first.current;
@@ -39,7 +55,7 @@ export default function TodoStart({ screen, dir, apple, busy, error, onContinue,
           <div className="ios-in flex flex-col gap-[clamp(12px,2.6dvh,22px)] pb-4 pl-10 pr-11 pt-[clamp(16px,4.3dvh,36px)]" style={{ animationDelay: ".14s" }}>
             {row(<><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="M8 12.2l2.7 2.7L16.2 9.3" /></>, "Plan your day", "Tasks, calendar and reminders, all in one place.")}
             {row(<><circle cx="9" cy="8.5" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" /><circle cx="16.8" cy="9.5" r="2.5" /><path d="M15.6 14.3c2.4-.3 4.4 1.2 4.9 4.2" /></>, "Share with your family", "Lists, chores and plans everyone can see.")}
-            {row(<><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></>, "Ask Ari", "Say what you need. Ari plans it, reminds you and answers.")}
+            {row(<><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></>, "Ask Ari", "Say what you need. Ari plans it, reminds you and answers, even with no internet with Arise Offline AI.")}
             {row(<><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><path d="M17 14v6M14 17h6" /></>, "Add only what you need", `Over ${PLUGIN_COUNT_LABEL.replace(/\+$/, "")} plugins, from budgets to workouts.`)}
           </div>
         </div>
