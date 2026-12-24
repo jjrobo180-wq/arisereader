@@ -1,7 +1,7 @@
 // Arise Offline AI: still more about every country (Dec 23, 2026): its two-letter code and web domain, what its
 // people are called, its largest city, its size, and phone codes and languages for the countries world.ts left out.
 // Areas are total area in km², rounded; they're said as "about".
-import { findEntity } from "./fuzzy";
+import { findEntity, addVocab } from "./fuzzy";
 
 // Country | ISO code | people | largest city ("-" = the capital) | area km² | calling code | languages
 const TEXT = `
@@ -205,6 +205,9 @@ Zimbabwe|ZW|Zimbabwean|-|390,757
 `;
 type C2 = { name: string; iso: string; people: string; city: string; area: string; code?: string; lang?: string };
 const LIST: C2[] = TEXT.trim().split("\n").map((l) => { const [name, iso, people, city, area, code, lang] = l.split("|"); return { name, iso, people, city, area, code: code || undefined, lang: lang || undefined }; });
+addVocab(() => LIST);
+/** "Italian" → "Italy": demonyms that are a single plain word, for questions like "the Italian flag". */
+export const DEMONYMS: [string, string][] = LIST.filter((c) => /^[A-Z][a-z]+$/.test(c.people)).map((c) => [c.people, c.name]);
 const domain = (c: C2) => (c.iso === "GB" ? ".uk" : `.${c.iso.toLowerCase()}`);
 const the = (n: string) => (/^(United|Netherlands|Philippines|Bahamas|Czech|Democratic|Republic|Maldives|Dominican|Central African|Gambia|Marshall|Solomon|Seychelles|Comoros)/.test(n) ? `the ${n}` : n);
 const The = (n: string) => { const s = the(n); return s[0].toUpperCase() + s.slice(1); };

@@ -200,3 +200,6 @@ export function presidentsIn(q: string): { n: number; name: string }[] | null {
   const who = findEntity(q, PRESIDENTS, (p) => [p.name, ...(/^(Adams|Harrison|Johnson|Roosevelt|Bush|Cleveland|Trump)$/.test(p.name.split(" ").slice(-1)[0]) ? [] : [p.name.split(" ").slice(-1)[0]])]);
   return who ? PRESIDENTS.filter((p) => p.name === who.name).map((p) => ({ n: p.n, name: p.name })) : null;
 }
+
+/** The name of the nth president (1–47). */
+export const presidentName = (n: number) => PRESIDENTS[n - 1]?.name;

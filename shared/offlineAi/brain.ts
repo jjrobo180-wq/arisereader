@@ -26,6 +26,17 @@ import { people2Answer } from "./people2";
 import { presidentsIn } from "./people";
 import { extraAnswer } from "./know3";
 import { COUNTRY_LIST } from "./places";
+import { medicalAnswer } from "./medical";
+import { historyAnswer } from "./history";
+import { geo2Answer } from "./geo2";
+import { mediaAnswer } from "./media";
+import { translateAnswer, meaningAnswer } from "./dict";
+import { newsAnswer } from "./news";
+import { natureAnswer } from "./nature";
+import { sports2Answer } from "./sports2";
+import { countries3Answer } from "./countries3";
+import { spaceAnswer } from "./space";
+import { presidentName } from "./people";
 
 export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[]; /** The last few offline turns, for follow-ups. */ history?: Turn[]; name?: string };
 export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" | "chat" };
@@ -453,12 +464,12 @@ function datedTask(q: string, now: Date): Out {
 /** Every kind of knowledge, in the order that gives the most specific answer. */
 const capitalOf = (n: string) => COUNTRY_LIST.find((c) => c.name === n)?.capital;
 const know = (q: string, ctx: OfflineContext) => computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
-  ?? elementMoreAnswer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? extraAnswer(q) ?? wordAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
+  ?? elementMoreAnswer(q) ?? countries3Answer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? natureAnswer(q) ?? extraAnswer(q) ?? sports2Answer(q) ?? medicalAnswer(q) ?? spaceAnswer(q) ?? newsAnswer(q, ctx.now) ?? historyAnswer(q, presidentName) ?? geo2Answer(q) ?? mediaAnswer(q) ?? translateAnswer(q) ?? wordAnswer(q) ?? meaningAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
 
 /** A fun fact, different each time it's asked. */
 let facts: string[] | null = null;
 const funFact = (now: Date, seed: string) => {
-  facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/you|your|^(To |Use |Cook |Press |Open |Go )/.test(a));
+  facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/\byou\b|\byour\b|^(To |Use |Cook |Press |Open |Go )/.test(a));
   return pick(facts, seed + now.getSeconds() + now.getMilliseconds(), now);
 };
 
@@ -493,6 +504,9 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
   const q = fixTyping(question, knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
   // Talking, and follow-ups about the last answer, before anything is read as a command ("okay" adds nothing).
+  // "how are you in Spanish" is a translation, not small talk.
+  const said = /\b(in|into|to) (spanish|french|german|italian|portuguese)\b|^how do you say\b/i.test(q) ? translateAnswer(q) : null;
+  if (said) return { reply: said, actions: [], confident: true, kind: "answer" };
   const chat = talk(q, ctx.history ?? [], ctx.now, { funFact: () => funFact(ctx.now, q), name: ctx.name });
   if (chat) return { reply: chat.reply, actions: [], confident: true, kind: "chat" };
   const fu = followUp(q, ctx);
