@@ -18,7 +18,7 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { askOffline, deviceWhere, isNetworkError, isOffline, offlineFirst } from "@/lib/offlineAi";
+import { askOffline, checkPackNow, deviceWhere, isNetworkError, isOffline, offlineFirst } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
@@ -134,6 +134,14 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const [noService, setNoService] = useState(isOffline);
   const [backOnline, setBackOnline] = useState(false);
   const offlineMode = offlineOn || noService;
+  // "Check for new knowledge" in offline mode: asks our server for a newer knowledge pack now (text only).
+  const [knowCheck, setKnowCheck] = useState<"" | "checking" | "new" | "same" | "offline" | "failed">("");
+  async function checkKnowledge() {
+    setKnowCheck("checking");
+    const r = await checkPackNow();
+    setKnowCheck(r);
+    window.setTimeout(() => setKnowCheck((x) => (x === r ? "" : x)), 6000);
+  }
   const offlineRef = useRef(offlineMode); offlineRef.current = offlineMode;
   const serviceBack = () => setNoService((was) => { if (was) { setBackOnline(true); window.setTimeout(() => setBackOnline(false), 5000); } return false; });
   const serviceLost = () => { setNoService(true); setBackOnline(false); };
@@ -698,6 +706,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
+    {offlineMode && <p className="ari-note" style={{ marginTop: 6 }}><button type="button" onClick={() => void checkKnowledge()} disabled={knowCheck === "checking"} data-testid="ai-check-knowledge" aria-live="polite" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: 700, color: "var(--a-text)", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>{knowCheck === "checking" ? "Checking for new knowledge…" : knowCheck === "new" ? "Got new knowledge. Ari knows more now." : knowCheck === "same" ? "You're up to date." : knowCheck === "offline" ? "No internet right now. Try again when you're connected." : knowCheck === "failed" ? "Couldn't check right now. Try again in a bit." : "Check for new knowledge"}</button></p>}
     <p className="ari-note">{offlineMode ? "Offline mode · answered on this device, nothing leaves it" : ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">

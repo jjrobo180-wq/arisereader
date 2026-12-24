@@ -36,3 +36,10 @@ test("checkPackNow: new, same, offline", async () => {
   Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true });
   assert.equal(await m.checkPackNow(), "offline");
 });
+
+test("Ari's chat screen has the Check for new knowledge button in offline mode (every hub uses this chat)", () => {
+  const s = read("client/src/components/LifeAssistant.tsx");
+  assert.match(s, /import \{[^}]*\bcheckPackNow\b[^}]*\} from "@\/lib\/offlineAi";/);
+  assert.match(s, /\{offlineMode && <p className="ari-note"[^\n]*data-testid="ai-check-knowledge"/);
+  for (const said of ["Check for new knowledge", "You're up to date.", "Got new knowledge"]) assert.ok(s.includes(said), said);
+});
