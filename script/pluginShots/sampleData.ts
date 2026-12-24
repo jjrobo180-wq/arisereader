@@ -445,7 +445,7 @@ const local: Record<string, unknown> = {
 // The premium plugins' own copy on the device (lib/cloudDocs.ts useAppData), so an app that sets itself up on first open
 // (Kanban, Mind map) opens on the sample instead of a fresh board.
 for (const [k, v] of Object.entries(SAMPLE_API)) {
-  const m = /^GET \/api\/app-data\/(pro-[a-z0-9-]+|study|bible)$/.exec(k);
+  const m = /^GET \/api\/app-data\/(pro-[a-z0-9-]+|study|bible|quit|readlater)$/.exec(k);
   if (m) local[`arise-app-data:4242:${m[1]}`] = { data: (v as { data: unknown }).data, at: "2026-12-11T12:00:00.000Z" };
 }
 

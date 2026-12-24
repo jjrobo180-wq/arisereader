@@ -173,6 +173,9 @@ import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { hubsFor as sitesHubs, registerAriseSitesRoutes } from "./ariseSites";
+import { bookingHubsFor, registerAriseBookingsRoutes } from "./ariseBookings";
+import { registerReadLaterRoutes } from "./readLater";
+import { registerAriseScanRoutes } from "./ariseScan";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
 import { registerMenuUseRoutes } from "./menuUse";
@@ -2457,7 +2460,19 @@ export async function registerRoutes(
     }, text: textConfig ? createTextService(textConfig) : undefined });
   // Academic Recovery Advisory referrals: other teachers send in students from a private form link, no account needed.
   // Arise Quizzes → Forms & surveys: forms anyone fills in from a private link (shared/hubForms.ts). Every hub.
-  registerHubFormRoutes(app, authMiddleware, { read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
+  registerHubFormRoutes(app, authMiddleware, { read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v), notify: (id, message) => notifyUser(id, message) });
+  // Arise Bookings (shared/ariseBookings.ts): booking pages at /b/<name>; bookings land on the LifeHub or WorkHub calendar.
+  registerAriseBookingsRoutes(app, authMiddleware, {
+    store: supabaseMailStore(getAdminSupabase, "arise-bookings"), hubs: bookingHubsFor(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }),
+    ownerEmail: async (id) => { const u: any = await storage.getUser(id); return String(u?.email || "").trim(); },
+    notify: (id, message) => notifyUser(id, message),
+  });
+  // Arise Read Later (shared/readLater.ts): a clean copy of each saved article, kept for its owner.
+  registerReadLaterRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-readlater") });
+  // Arise Scan: reading the words on a scanned page (the AI meter applies, like every AI tool).
+  registerAriseScanRoutes(app, authMiddleware, plans.aiMeter);
   registerRecoveryRoutes(app, authMiddleware, { gate: hubGate, read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   // Reminders from the Apple Reminders app (an iPhone Shortcut sends them), one way into the Hub.
   registerAppleReminderRoutes(app, authMiddleware, { gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(), textBody: expressText({ type: ["text/*", "application/octet-stream"], limit: "200kb" }), appUrl: APP_URL });

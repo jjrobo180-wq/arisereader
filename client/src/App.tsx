@@ -115,6 +115,8 @@ const Games = lazyPage(() => import("./pages/Games"));
 const MeetingPoll = lazyPage(() => import("./pages/MeetingPoll"));
 const RecoveryReferral = lazyPage(() => import("./pages/RecoveryReferral"));
 const FillForm = lazyPage(() => import("./pages/FillForm"));
+// Arise Bookings' public page (arisetodo.com/b/<name>) and a guest's own booking (Dec 20, 2026).
+const BookPage = lazyPage(() => import("./pages/BookPage"));
 const LessonPlansPublic = lazyPage(() => import("./pages/LessonPlansPublic"));
 // Family Photos' share link (no account): the family's feed, and Add photos for guests. The website's page only.
 const FamilyPhotosShare = lazyPage(() => import("./pages/FamilyPhotosShare"));
@@ -795,6 +797,12 @@ function AppRoutes() {
       </Route>
       <Route path="/f/:token">
         <FillForm />
+      </Route>
+      <Route path="/book/manage/:token">
+        <BookPage />
+      </Route>
+      <Route path="/book/:handle">
+        <BookPage />
       </Route>
       <Route path="/plans/:token">
         <LessonPlansPublic />

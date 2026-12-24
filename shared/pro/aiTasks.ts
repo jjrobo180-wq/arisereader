@@ -33,6 +33,8 @@ export const AI_TASKS: Record<string, AiTask> = {
   "email-rewrite": t("You rewrite emails.", (i) => `Rewrite this email to be ${v(i, "tone", "professional and friendly")}. Keep the facts.\n${v(i, "text")}\nReturn {"subject": string, "body": string}.`, 1500),
   "resume-bullets": t("You are a résumé coach.", (i) => `Job: ${v(i, "role")}. What they did: ${v(i, "text")}\nWrite 4 strong résumé bullets that start with action verbs and include results/numbers where reasonable (don't invent specific numbers; use placeholders like [X]).\nReturn {"bullets": string[]}.`, 800),
   "cover-letter": t("You write cover letters that sound human, specific and confident.", (i) => `Name: ${v(i, "name")}. Job: ${v(i, "role")} at ${v(i, "company")}. Background: ${v(i, "background")}. Why this job: ${v(i, "why")}. Tone: ${v(i, "tone", "warm and professional")}.\nReturn {"letter": string} (about 300 words, plain text with blank lines between paragraphs).`, 1500),
+  // Arise PDF (Dec 20, 2026): questions about a PDF's words.
+  "pdf-ask": t("You answer questions about a document using only its text. If the answer isn't in the text, say so plainly. Mention page numbers (they're marked [Page N]) when it helps.", (i) => `The document's text:\n${v(i, "text")}\n\nQuestion: ${v(i, "question", "Summarize it.")}\nReturn {"answer": string (clear and short, plain text, bullet lines starting with "• " when listing), "quotes": string[] (up to 3 short exact phrases from the text that back the answer)}.`, 1500),
   "brainstorm": t("You brainstorm creatively.", (i) => `Brainstorm ${v(i, "count", "10")} ideas for: ${v(i, "topic")}. ${v(i, "notes")}\nReturn {"ideas": [{"title": string, "detail": string}]}.`, 1500),
 
   // School

@@ -164,8 +164,8 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
     // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15, and Sports, Weather,
-    // Study, Bible and Arise Video Editor on Dec 16 (the owner asked for them).
-    assert.ok(premium.size < 56 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // Study, Bible and Arise Video Editor on Dec 16, and Forms, PDF, Scan, Read Later, Bookings and Quit Coach on Dec 20 (the owner asked for them).
+    assert.ok(premium.size < 64 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 

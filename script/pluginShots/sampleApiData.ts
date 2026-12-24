@@ -421,8 +421,67 @@ const READER: Record<string, unknown> = {
     { id: 84, studentId: 907, studentName: "Zoe Turner", bookTitle: "Frindle", status: "pending", createdAt: new Date(at(0, 10)).toISOString() } ] },
 };
 
+// Arise Forms, Bookings, Read Later and Quit Coach (Dec 20, 2026). Arise PDF and Arise Scan keep files on the device,
+// so their screenshots show their own first screens.
+const formQ = (qid: string, kind: string, label: string, o: Record<string, unknown> = {}) => ({ id: qid, kind, label, hint: "", required: false, options: [], ...o });
+const opt = (...xs: string[]) => xs.map((label) => ({ label, detail: "" }));
+const FORM_RESP = (o: number, h: number, a: Record<string, unknown>, status = "new") => ({ id: id(), at: isoAt(o, h), answers: a, status });
+const FORMS = [
+  { id: "f1", token: "a".repeat(32), title: "Family night RSVP", intro: "Join us for games, pizza and a book fair!", open: true, sortBy: "", createdAt: isoAt(-9, 9),
+    settings: { theme: "rose", mode: "one", thanksTitle: "See you there!", thanksText: "Thanks for letting us know.", closesOn: "", limit: 0, notify: true, button: "Send" },
+    questions: [formQ("name", "short", "Your name", { required: true }), formQ("coming", "yesno", "Can you come?", { required: true }), formQ("guests", "number", "How many people, including you?"), formQ("food", "checks", "Any food needs?", { options: opt("Vegetarian", "Gluten-free", "Nut allergy", "None") }), formQ("help", "choice", "Can you help with something?", { options: opt("Set up", "Book fair table", "Clean up", "Not this time") })],
+    responses: [
+      FORM_RESP(-6, 18, { name: "Jenna Thompson", coming: "Yes", guests: "4", food: ["None"], help: "Set up" }, "done"), FORM_RESP(-5, 20, { name: "Sarah Kim", coming: "Yes", guests: "3", food: ["Nut allergy"], help: "Book fair table" }, "done"),
+      FORM_RESP(-4, 7, { name: "Marcus Lee", coming: "No" }), FORM_RESP(-3, 19, { name: "Priya Shah", coming: "Yes", guests: "2", food: ["Vegetarian"], help: "Clean up" }),
+      FORM_RESP(-2, 21, { name: "Tom Rivera", coming: "Yes", guests: "5", food: ["None"], help: "Not this time" }), FORM_RESP(-1, 8, { name: "Ana Lopez", coming: "Yes", guests: "3", food: ["Gluten-free"], help: "Set up" }),
+      FORM_RESP(0, 7, { name: "Dana Lee", coming: "Yes", guests: "2", food: ["None"], help: "Book fair table" }),
+    ] },
+  { id: "f2", token: "b".repeat(32), title: "Unit feedback", intro: "", open: true, sortBy: "", createdAt: isoAt(-20, 9),
+    settings: { theme: "violet", mode: "one", thanksTitle: "Thank you!", thanksText: "", closesOn: "", limit: 0, notify: false, button: "Send" },
+    questions: [formQ("stars", "rating", "How much did you enjoy this unit?", { required: true }), formQ("clear", "scale", "How well do you understand it now?", { low: "Lost", high: "I could teach it" }), formQ("change", "long", "One thing I should change")],
+    responses: [9, 8, 7, 10, 6, 9, 8].map((s, i) => FORM_RESP(-10 + i, 13, { stars: String(Math.min(5, Math.round(s / 2))), clear: String(s), change: ["More games!", "Slower on the hard parts", "More practice problems"][i % 3] }, "done")) },
+  { id: "f3", token: "c".repeat(32), title: "Tutoring sign-up", intro: "", open: true, sortBy: "", createdAt: isoAt(-30, 9), questions: [formQ("name", "short", "Student's name", { required: true })], responses: [FORM_RESP(-12, 10, { name: "Leo" }, "done")] },
+];
+const bk = (o: number, h: number, name: string, type: string, extra: Record<string, unknown> = {}) => {
+  const atMs = at(o, h); const d = new Date(atMs);
+  return { id: id(), token: "d".repeat(32), typeId: type === "Parent conference" ? "t1" : "t2", typeName: type, minutes: type === "Parent conference" ? 20 : 30, date: day(o), start: `${pad(h)}:00`, end: `${pad(h)}:${type === "Parent conference" ? "20" : "30"}`, at: d.getTime(),
+    name, email: `${name.split(" ")[0].toLowerCase()}@example.com`, phone: "", notes: "", answers: {}, guestZone: "America/Denver", location: { kind: type === "Parent conference" ? "inperson" : "video", detail: type === "Parent conference" ? "Room 214" : "" }, status: "confirmed", createdAt: isoAt(o - 3, 9), inCalendar: true, ...extra };
+};
+const BOOKINGS = {
+  config: { handle: "ms-rivera", name: "Ms. Rivera", about: "4th grade at Maple Grove Elementary. Pick a time that works for you.", timeZone: "America/Denver", calendar: "work",
+    weekly: [[], [{ start: "15:15", end: "17:30" }], [{ start: "07:30", end: "08:00" }, { start: "15:15", end: "17:30" }], [{ start: "15:15", end: "17:30" }], [{ start: "15:15", end: "17:30" }], [{ start: "13:00", end: "15:00" }], []],
+    overrides: [{ date: day(10), windows: [] }],
+    types: [
+      { id: "t1", name: "Parent conference", minutes: 20, color: "#4f46e5", description: "Let's talk about how your child is doing and what's next.", active: true, location: { kind: "inperson", detail: "Room 214" }, bufferBefore: 0, bufferAfter: 10, noticeHours: 12, daysAhead: 30, maxPerDay: 6, step: 30, askPhone: false, questions: [{ id: "q1", label: "Anything you'd like to talk about?", required: false }] },
+      { id: "t2", name: "Video call", minutes: 30, color: "#0891b2", description: "A quick call from wherever you are.", active: true, location: { kind: "video", detail: "https://meet.google.com/abc-defg-hij" }, bufferBefore: 0, bufferAfter: 0, noticeHours: 4, daysAhead: 30, maxPerDay: 0, step: 30, askPhone: false, questions: [] },
+    ],
+    confirmMessage: "Thanks! See you then.", paused: false },
+  bookings: [bk(1, 15, "Jenna Thompson", "Parent conference", { notes: "Ava's reading progress" }), bk(1, 16, "Sarah Kim", "Video call"), bk(2, 7, "Tom Rivera", "Parent conference"), bk(3, 15, "Priya Shah", "Parent conference"), bk(-2, 15, "Marcus Lee", "Video call")],
+  siteUrl: "https://arisetodo.com",
+};
+const rl = (o: number, title: string, site: string, mins: number, excerpt: string, extra: Record<string, unknown> = {}) => ({ id: `rl${id()}00000000`.slice(0, 14).padEnd(10, "0"), url: `https://${site.toLowerCase().replace(/\s+/g, "")}.example/story`, title, site, byline: "", excerpt, image: "", words: mins * 230, minutes: mins, addedAt: isoAt(o, 9), archived: false, favorite: false, tags: [], progress: 0, highlights: [], ...extra });
+const READ = { items: [
+  rl(0, "Why kids learn better when they move", "Edutopia", 6, "Short movement breaks help students focus, remember more and behave better. Here's how to fit them into a busy day.", { tags: ["teaching"], progress: 0.4, highlights: [{ id: "h1", start: 40, end: 120, quote: "Even two minutes of movement helps children return to work more focused.", note: "Try before math", color: "yellow", at: isoAt(0, 10) }] }),
+  rl(-1, "The 20-minute weeknight dinner plan", "Serious Eats", 8, "Five dinners, one shopping trip, and a plan that actually works on busy school nights.", { tags: ["cooking"], favorite: true }),
+  rl(-2, "How to talk to kids about screen time", "Common Sense", 5, "Rules work best when kids help make them. A simple family media plan to start with.", { tags: ["family"] }),
+  rl(-3, "The science of a good night's sleep", "Healthline", 9, "What really happens while you sleep, and the small habits that make it better."),
+  rl(-5, "Planning a winter break that doesn't break the bank", "NerdWallet", 7, "Fun, cheap ideas for the whole family, from free museum days to backyard camping."),
+], look: { size: 19, font: "serif", width: "narrow", theme: "auto", spacing: 1.65 }, reviewedOn: "", reviewed: [] };
+const QUIT = { setup: { product: "vape", mode: "quit", quitAt: isoAt(-23, 20), perDay: 1, perPack: 4, packCost: 22 }, reasons: [{ id: "r1", text: "To keep up with my kids at the park" }, { id: "r2", text: "Save for our summer trip" }],
+  cravings: [[-20, 9, "Coffee", "resisted"], [-18, 15, "Stress", "resisted"], [-15, 21, "Phone or screen", "slipped"], [-12, 10, "Coffee", "resisted"], [-9, 15, "Work break", "resisted"], [-6, 20, "Stress", "resisted"], [-3, 9, "Coffee", "resisted"], [-1, 15, "Stress", "resisted"]]
+    .map(([o, h, trigger, outcome]) => ({ id: id(), at: isoAt(o as number, h as number), strength: 3, trigger, outcome, units: outcome === "slipped" ? 1 : 0, note: "" })),
+  journal: [{ id: "j1", at: isoAt(-1, 21), mood: 4, text: "Hard afternoon but I went for a walk instead." }], rewards: [{ id: "w1", name: "New running shoes", cost: 120 }], restarts: [], cutLog: {} };
+const DEC20 = {
+  "GET /api/hub-forms": { forms: FORMS },
+  "GET /api/bookings/me": BOOKINGS,
+  "GET /api/bookings/handle": { free: true },
+  "GET /api/app-data/readlater": { data: READ, updatedAt: "2026-12-20T12:00:00.000Z" },
+  "GET /api/read-later/article/*": { html: "<p>Teachers have long known that kids who sit still for too long start to drift. Now research backs it up. Even two minutes of movement helps children return to work more focused, and the effect is strongest for the youngest students.</p><h2>What counts as a movement break</h2><p>It doesn't need equipment or a gym. Stretching, a quick dance, walking to a different spot to read, or acting out a vocabulary word all work.</p><ul><li>Stand and stretch between subjects.</li><li>Use a two-minute dance song as a transition.</li><li>Let students stand at the back for independent work.</li></ul><p>Start small: one break before math, one after lunch. Watch what changes.</p>", text: "" },
+  "GET /api/app-data/quit": { data: QUIT, updatedAt: "2026-12-20T12:00:00.000Z" },
+};
+
 export const SAMPLE_API: Record<string, unknown> = {
   ...Object.fromEntries(Object.entries(PRO).map(([app, data]) => [`GET /api/app-data/pro-${app}`, { data, updatedAt: "2026-12-11T12:00:00.000Z" }])),
-  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA, ...DEC16, ...READER,
+  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA, ...DEC16, ...READER, ...DEC20,
   __radio: SAMPLE_RADIO,
 };

@@ -1,0 +1,65 @@
+/* The look shared by Arise Forms, Arise PDF, Arise Scan, Arise Read Later, Arise Bookings and Arise Quit Coach
+   (Dec 20, 2026). Every colour comes from these variables, so day and night are one palette each. Each app sets its
+   own accent on .pk-root (style="--pk-accent: …"). Night follows the hub: todo-night (LifeHub, FamilyHub and the
+   #/pro page) or hub-night (WorkHub). */
+.pk-root {
+  --pk-bg: #f6f7fb; --pk-card: #ffffff; --pk-raised: #f1f3f9; --pk-line: #e3e6ef; --pk-text: #141726; --pk-sub: #4c5166; --pk-faint: #6b7085;
+  --pk-accent: #4f46e5; --pk-on-accent: #ffffff; --pk-good: #15803d; --pk-bad: #dc2626; --pk-warn-bg: #fff7e6; --pk-warn-text: #7a4a00; --pk-warn-line: #f3d9a4;
+  --pk-soft: color-mix(in srgb, var(--pk-accent) 12%, var(--pk-card)); --pk-soft-text: color-mix(in srgb, var(--pk-accent) 78%, #000);
+  color: var(--pk-text);
+}
+:is(.todo-night, .hub-night, html[data-hub-night="1"]) .pk-root {
+  --pk-bg: #191919; --pk-card: #202020; --pk-raised: #2c2c2c; --pk-line: #333333; --pk-text: #ededeb; --pk-sub: #c9c9c6; --pk-faint: #a3a29e;
+  --pk-good: #4ade80; --pk-bad: #f87171; --pk-warn-bg: #2d2412; --pk-warn-text: #f5d38a; --pk-warn-line: #5a4720;
+  --pk-soft: color-mix(in srgb, var(--pk-accent) 22%, var(--pk-card)); --pk-soft-text: color-mix(in srgb, var(--pk-accent) 55%, #fff);
+}
+
+.pk-root .pk-card { background: var(--pk-card); border: 1px solid var(--pk-line); border-radius: 1.25rem; color: var(--pk-text); }
+.pk-root .pk-raised { background: var(--pk-raised); border-radius: 1rem; }
+.pk-root .pk-sub { color: var(--pk-sub); }
+.pk-root .pk-faint { color: var(--pk-faint); }
+.pk-root .pk-accent-text { color: var(--pk-soft-text); }
+.pk-root .pk-good { color: var(--pk-good); }
+.pk-root .pk-bad { color: var(--pk-bad); }
+.pk-root .pk-line { border-color: var(--pk-line); }
+.pk-root .pk-hero { background: linear-gradient(135deg, var(--pk-soft), var(--pk-card) 70%); border: 1px solid var(--pk-line); border-radius: 1.5rem; }
+
+.pk-root .pk-btn { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: .5rem; border-radius: .9rem; padding: 0 1rem; font-size: .875rem; font-weight: 700; transition: background-color .15s, filter .15s; border: 1px solid transparent; white-space: nowrap; }
+.pk-root .pk-btn:disabled { opacity: .5; cursor: default; }
+.pk-root .pk-btn:focus-visible, .pk-root .pk-chip:focus-visible, .pk-root .pk-row:focus-visible, .pk-root .pk-icon-btn:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 2px; }
+.pk-root .pk-primary { background: var(--pk-accent); color: var(--pk-on-accent); }
+.pk-root .pk-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.pk-root .pk-second { background: var(--pk-card); color: var(--pk-text); border-color: var(--pk-line); }
+.pk-root .pk-second:hover:not(:disabled) { background: var(--pk-raised); }
+.pk-root .pk-danger { background: transparent; color: var(--pk-bad); border-color: var(--pk-line); }
+.pk-root .pk-icon-btn { display: inline-grid; place-items: center; height: 2.5rem; width: 2.5rem; flex-shrink: 0; border-radius: .8rem; color: var(--pk-sub); }
+.pk-root .pk-icon-btn:hover:not(:disabled) { background: var(--pk-raised); color: var(--pk-text); }
+.pk-root .pk-icon-btn:disabled { opacity: .4; }
+.pk-root .pk-icon-btn[aria-pressed="true"] { background: var(--pk-soft); color: var(--pk-soft-text); }
+.pk-root .pk-chip { display: inline-flex; min-height: 2.25rem; align-items: center; gap: .35rem; border-radius: 999px; padding: 0 .9rem; font-size: .8125rem; font-weight: 700; background: var(--pk-card); color: var(--pk-sub); border: 1px solid var(--pk-line); white-space: nowrap; }
+.pk-root .pk-chip[aria-pressed="true"] { background: var(--pk-text); color: var(--pk-card); border-color: var(--pk-text); }
+.pk-root .pk-row { display: flex; width: 100%; align-items: center; gap: .75rem; padding: .8rem 1rem; text-align: left; border-radius: 1rem; color: var(--pk-text); }
+.pk-root button.pk-row:hover, .pk-root a.pk-row:hover { background: var(--pk-raised); }
+.pk-root .pk-badge { display: inline-flex; align-items: center; gap: .25rem; border-radius: 999px; padding: .1rem .55rem; font-size: .6875rem; font-weight: 800; background: var(--pk-soft); color: var(--pk-soft-text); white-space: nowrap; }
+.pk-root .pk-icon { display: grid; place-items: center; flex-shrink: 0; border-radius: .9rem; background: var(--pk-soft); color: var(--pk-soft-text); }
+.pk-root .pk-input { min-height: 2.75rem; width: 100%; border-radius: .9rem; border: 1px solid var(--pk-line); background: var(--pk-card); color: var(--pk-text); padding: 0 .85rem; font-size: 1rem; }
+.pk-root textarea.pk-input { padding: .65rem .85rem; min-height: 5rem; line-height: 1.45; }
+.pk-root select.pk-input { padding-right: 2rem; }
+.pk-root .pk-input::placeholder { color: var(--pk-faint); }
+.pk-root .pk-input:focus { outline: 2px solid var(--pk-accent); outline-offset: 1px; }
+.pk-root .pk-label { display: block; font-size: .8125rem; font-weight: 700; color: var(--pk-sub); margin-bottom: .3rem; }
+.pk-root .pk-check { height: 1.25rem; width: 1.25rem; flex-shrink: 0; accent-color: var(--pk-accent); }
+.pk-root .pk-warn { background: var(--pk-warn-bg); color: var(--pk-warn-text); border: 1px solid var(--pk-warn-line); border-radius: 1rem; }
+.pk-root .pk-seg { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: 1rem; background: var(--pk-raised); max-width: 100%; overflow-x: auto; }
+.pk-root .pk-seg > button { min-height: 2.25rem; padding: 0 .85rem; border-radius: .75rem; font-size: .8125rem; font-weight: 700; color: var(--pk-sub); white-space: nowrap; }
+.pk-root .pk-seg > button[aria-pressed="true"] { background: var(--pk-card); color: var(--pk-text); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.pk-root .pk-bar { height: .55rem; border-radius: 999px; background: var(--pk-raised); overflow: hidden; }
+.pk-root .pk-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--pk-accent); transition: width .3s; }
+.pk-root .pk-toggle { position: relative; display: inline-block; height: 1.6rem; width: 2.8rem; flex-shrink: 0; border-radius: 999px; background: var(--pk-line); transition: background-color .15s; }
+.pk-root .pk-toggle::after { content: ""; position: absolute; top: .2rem; left: .2rem; height: 1.2rem; width: 1.2rem; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
+.pk-root .pk-toggle[aria-checked="true"] { background: var(--pk-accent); }
+.pk-root .pk-toggle[aria-checked="true"]::after { transform: translateX(1.2rem); }
+.pk-toast { background: #141726; color: #ffffff; }
+.pk-sheet-back { background: rgb(10 12 20 / .45); }
+.pk-root .pk-sheet { background: var(--pk-card); color: var(--pk-text); border: 1px solid var(--pk-line); }
+@media (prefers-reduced-motion: reduce) { .pk-root .pk-bar > span, .pk-root .pk-toggle, .pk-root .pk-toggle::after { transition: none; } }

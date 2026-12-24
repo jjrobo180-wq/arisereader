@@ -1,10 +1,8 @@
-// A PDF turned into pictures of its pages, in the browser (pdf.js, loaded from its CDN only when needed, like the
-// QR reader). The AI reads pictures reliably; a PDF sent as a file can be turned down (a locked or unusual PDF,
-// as school systems often print). Locked-for-editing PDFs with no open password still draw fine.
-const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
-const WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
-let lib: Promise<any> | null = null;
-const load = () => (lib ??= import(/* @vite-ignore */ PDFJS).then((m: any) => { m.GlobalWorkerOptions.workerSrc = WORKER; return m; }).catch((e) => { lib = null; throw e; }));
+// A PDF turned into pictures of its pages, in the browser (pdf.js). The AI reads pictures reliably; a PDF sent as a
+// file can be turned down (a locked or unusual PDF, as school systems often print). Locked-for-editing PDFs with no
+// open password still draw fine. pdf.js is part of the app (lib/pdfKit.ts, Dec 20, 2026), not loaded from a CDN.
+import { loadPdfjs } from "./pdfKit";
+const load = (): Promise<any> => loadPdfjs();
 
 /** JPEG data URLs of the first pages (wide enough for small print to read). */
 export async function pdfToImages(file: Blob, maxPages = 4, width = 1800): Promise<string[]> {

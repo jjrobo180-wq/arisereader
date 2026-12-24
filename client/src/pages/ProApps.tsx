@@ -34,6 +34,17 @@ const FamilyPhotosApp = lazy(() => import("@/components/family-photos/FamilyPhot
 // Arise Local (Dec 12, 2026): places near you, Arise reviews, a map and trips.
 const LocalApp = lazy(() => import("@/components/local/LocalApp"));
 const MailApp = lazy(() => import("@/components/mail/MailApp"));
+// The Dec 20, 2026 premium plugins: Arise Forms, PDF, Scan, Read Later, Bookings and Quit Coach.
+const FormsApp = lazy(() => import("@/components/forms/FormsApp"));
+const PdfApp = lazy(() => import("@/components/pdf/PdfApp"));
+const ScanApp = lazy(() => import("@/components/scan/ScanApp"));
+const ReadLaterApp = lazy(() => import("@/components/read-later/ReadLaterApp"));
+const BookingsApp = lazy(() => import("@/components/bookings/BookingsApp"));
+const QuitApp = lazy(() => import("@/components/quit/QuitApp"));
+const PREMIUM_20: Record<string, { App: typeof FormsApp; name: string }> = {
+  forms: { App: FormsApp, name: "Arise Forms" }, pdf: { App: PdfApp, name: "Arise PDF" }, scan: { App: ScanApp, name: "Arise Scan" },
+  readlater: { App: ReadLaterApp, name: "Arise Read Later" }, bookings: { App: BookingsApp, name: "Arise Bookings" }, quit: { App: QuitApp, name: "Arise Quit Coach" },
+};
 const BankApp = lazy(() => import("@/components/bank/BankApp"));
 const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
 // Arise Reader as a plugin (Dec 22, 2026): a teacher's class or a parent's children, in the hub's own look.
@@ -95,7 +106,12 @@ export default function ProApps() {
   const fromList = params().get("from") === "apps";
   // A LifeHub app opened from a link (a timer notification, a widget, an old bookmark): shown inside LifeHub with
   // its menu, like every other plugin, not on a page of its own. Someone else's shared copy still opens here.
-  useEffect(() => { if (id && fromHub !== "work" && !ownerId && !fromList) window.location.replace(`#/lifehub?go=pro&app=${encodeURIComponent(id)}`); }, [id, fromHub, ownerId, fromList]);
+  useEffect(() => {
+    if (!id || fromHub === "work" || ownerId || fromList) return;
+    // Arise Read Later's "save this page" link carries the page to save into the hub (ReadLaterApp reads it there).
+    const save = params().get("save"); if (save) { try { sessionStorage.setItem("arise-readlater-save", save); } catch { /* it's just not saved */ } }
+    window.location.replace(`#/lifehub?go=pro&app=${encodeURIComponent(id)}`);
+  }, [id, fromHub, ownerId, fromList]);
   const found = id ? proApp(id) : undefined;
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;
   const App = id ? appComponent(id) : null;
@@ -153,6 +169,8 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
   if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
   if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Email…</p>}><MailApp /></Suspense>;
+  const p20 = PREMIUM_20[id];
+  if (p20) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {p20.name}…</p>}><div data-testid={`pro-app-${id}`}><p20.App /></div></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
   const found = proApp(id);
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;

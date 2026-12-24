@@ -16,13 +16,15 @@
 import { randomBytes } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { clientAddress, createAttemptLimiter } from "./attemptLimiter";
-import { FORM_LIMITS, FORM_TOKEN, cleanAnswers, cleanFormDraft, type FormResponse, type HubForm } from "../shared/hubForms";
+import { FORM_LIMITS, FORM_TOKEN, answerText, cleanAnswers, cleanFormDraft, cleanSettings, formClosed, type FormResponse, type HubForm } from "../shared/hubForms";
 
 export type FormsDeps = {
   read: (key: string) => Promise<string | null | undefined>;
   write: (key: string, value: string) => Promise<void>;
   now?: () => number;
   newToken?: () => string;
+  /** Arise Forms: a notification to the maker for each answer, when the form asks for one. */
+  notify?: (userId: number, message: { title: string; body: string; url?: string; tag?: string }) => Promise<unknown> | unknown;
 };
 
 export function registerHubFormRoutes(app: Express, authMiddleware: RequestHandler, deps: FormsDeps) {
@@ -143,8 +145,9 @@ export function registerHubFormRoutes(app: Express, authMiddleware: RequestHandl
     res.set("Cache-Control", "no-store");
     const hit = await byToken(req, res);
     if (!hit) return;
-    const { title, intro, questions, open } = hit.form;
-    res.json({ title, intro, questions, open });
+    const { title, intro, questions } = hit.form;
+    const closed = formClosed(hit.form, new Date(now()).toISOString().slice(0, 10));
+    res.json({ title, intro, questions, open: !closed, closed, ...(hit.form.settings ? { settings: cleanSettings(hit.form.settings) } : {}) });
   });
 
   app.post("/api/form/:token", async (req, res) => {
@@ -152,7 +155,8 @@ export function registerHubFormRoutes(app: Express, authMiddleware: RequestHandl
     if (!hit) return;
     const who = clientAddress(req);
     if (sends.retryAfter(who) || perLink.retryAfter(String(req.params.token))) return res.status(429).json({ message: "Too many answers sent. Please try again later." });
-    if (!hit.form.open) return res.status(409).json({ message: "This form isn't taking answers right now." });
+    const closed = formClosed(hit.form, new Date(now()).toISOString().slice(0, 10));
+    if (closed) return res.status(409).json({ message: closed });
     if (hit.form.responses.length >= FORM_LIMITS.responses) return res.status(409).json({ message: "This form is full. Please let the person who sent it know." });
     const clean = cleanAnswers(hit.form, req.body?.answers);
     if ("error" in clean) return res.status(400).json({ message: clean.error });
@@ -166,6 +170,10 @@ export function registerHubFormRoutes(app: Express, authMiddleware: RequestHandl
       forms[at] = { ...forms[at], responses: [...forms[at].responses, response] };
       await save(hit.uid, forms);
       res.json({ ok: true });
+      if (forms[at].settings?.notify && deps.notify) {
+        const f = forms[at]; const first = f.questions.find((q) => response.answers[q.id] && q.kind !== "statement");
+        void Promise.resolve(deps.notify(hit.uid, { title: `New answer: ${f.title}`, body: first ? `${first.label}: ${answerText(response.answers[first.id]).slice(0, 120)}` : `${f.responses.length} answers so far`, url: "#/pro?app=forms", tag: `form-${f.id}` })).catch(() => null);
+      }
     } catch (e) { fail(res, "send", e); }
   });
 }

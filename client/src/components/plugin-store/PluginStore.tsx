@@ -27,6 +27,7 @@ import { ARCADE_NAME, GAME_SHELVES, GAMES_GROUP } from "@shared/arcade/hubArcade
 const ArcadeShelf = lazy(() => import("@/components/arcade-hub/ArcadeShelf"));
 import { Music as MusicTile5, Radio as RadioTile5 } from "lucide-react";
 import { Images as ImagesTile, Camera as CameraTile } from "lucide-react";
+import { ClipboardList as ClipboardListTile7, FileStack as FileStackTile7, ScanLine as ScanLineTile7, BookMarked as BookMarkedTile7, CalendarCheck as CalendarCheckTile7, CigaretteOff as CigaretteOffTile7 } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, Palette as PaletteTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
   Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
@@ -61,6 +62,7 @@ import { CLOSE_STORE_EVENT } from "@/components/family-hub/PhoneTabBar";
 const nativeBlurb = (text: string) => text.replace(/\s*The full browser, with every site, comes with the Todo Super App iPhone app, coming soon to the App Store\./, "");
 
 export const ICONS: Record<string, LucideIcon> = {
+  ClipboardList: ClipboardListTile7, FileStack: FileStackTile7, ScanLine: ScanLineTile7, BookMarked: BookMarkedTile7, CalendarCheck: CalendarCheckTile7, CigaretteOff: CigaretteOffTile7,
   Clapperboard: ClapperboardTile,
   Swords: SwordsTile,
   Disc3: Disc3Tile,

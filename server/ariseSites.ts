@@ -316,7 +316,7 @@ function bookingEvent(e: InboxEntry) {
 // same rule the hubs follow (server/ariseNotesHubs.ts), so nothing anyone typed is overwritten.
 const MAX_LIFE_BYTES = 5_000_000;
 
-async function changeLife(life: LifeStore, userId: number, change: (ws: any) => void) {
+export async function changeLife(life: LifeStore, userId: number, change: (ws: any) => void) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const row = await life.get(userId);
     let ws: any = row?.workspace && typeof row.workspace === "object" ? structuredClone(row.workspace) : { version: 2, lists: [], tasks: [], family: emptyFamily() };

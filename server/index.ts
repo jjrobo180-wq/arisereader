@@ -306,6 +306,11 @@ app.use("/api/mail/settings", express.json({ limit: "2mb" }));
 app.use("/api/talk/listen", express.raw({ type: "audio/*", limit: "4mb" }));
 app.use("/api/app-data", express.json({ limit: "2500kb" }));
 app.use("/api/apps/ai", express.json({ limit: "200kb" }));
+// Arise Scan: one scanned page as a JPEG to read its words (signed in first). Arise Read Later: pasted article text.
+// Arise Bookings: the booking page's settings.
+app.use("/api/scan/read", (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.json({ limit: "8mb" }));
+app.use("/api/read-later/save", express.json({ limit: "1mb" }));
+app.use("/api/bookings/me", express.json({ limit: "512kb" }));
 // Arise Intelligence: the chat, a picture of the person's app, each plugin's detail and attached files (photos, PDFs, documents).
 app.use("/api/assistant", express.json({ limit: "40mb" }));
 // LifeHub workspaces can exceed the default 100 KB JSON request size.
