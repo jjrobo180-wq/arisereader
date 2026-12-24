@@ -1,12 +1,15 @@
 // Arise Offline AI on this device (shared/offlineAi): loaded only when it's used, so the app's startup stays small.
 // Facts the admin teaches come from the server once a day when there's internet, and are kept here for offline.
+// So does the knowledge pack (more Q&A and news, shared/offlineAi/pack.ts): data only, so it needs no app build.
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp } from "@/lib/nativeApp";
 import type { Action, AppInfo, Picture } from "@shared/lifeAssistant";
 
 const FIRST_KEY = "arise-offline-ai-first";
 const FACTS_KEY = "arise-offline-ai-facts";
+const PACK_KEY = "arise-offline-ai-pack";
 const DAY = 24 * 60 * 60 * 1000;
+const PACK_EVERY = 6 * 60 * 60 * 1000;
 
 export type OfflineReply = { reply: string; actions: Action[]; confident: boolean; kind: string };
 type Taught = { id: string; k: string; a: string; at: string };
@@ -40,6 +43,26 @@ export async function refreshFacts(force = false): Promise<number> {
   } catch { return had.facts.length; }
 }
 
+type SavedPack = { pack: { version: string; qa: string; news: { y: number; m: number; what: string }[] } | null; at: number };
+export function savedPack(): SavedPack {
+  try { const s = JSON.parse(localStorage.getItem(PACK_KEY) || "null"); if (s && typeof s === "object") return { pack: s.pack ?? null, at: Number(s.at) || 0 }; } catch { /* none yet */ }
+  return { pack: null, at: 0 };
+}
+/** Brings the knowledge pack up to date (every 6 hours, or now with `force`); asks only for what changed. */
+export async function refreshPack(force = false): Promise<boolean> {
+  const had = savedPack();
+  if ((!force && Date.now() - had.at < PACK_EVERY) || isOffline()) return false;
+  try {
+    const have = had.pack?.version ? `?have=${encodeURIComponent(had.pack.version)}` : "";
+    const r = await fetch(`${API_BASE}/api/offline-ai/pack${have}`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) return false;
+    const b = await r.json();
+    const pack = b?.same ? had.pack : (b?.pack ?? null);
+    try { localStorage.setItem(PACK_KEY, JSON.stringify({ pack, at: Date.now() })); } catch { /* full: keep the old one */ }
+    return !b?.same;
+  } catch { return false; }
+}
+
 let brain: Promise<typeof import("@shared/offlineAi")> | null = null;
 export const loadOfflineAi = () => (brain ??= import("@shared/offlineAi"));
 
@@ -52,7 +75,9 @@ export async function askOffline(text: string, pic: Picture, app: AppInfo | unde
   try {
     const m = await loadOfflineAi();
     void refreshFacts();
-    turns = turns.filter((t) => now.getTime() - t.at < 30 * 60_000).slice(-6);
+    void refreshPack();
+    m.installPack(savedPack().pack as any);
+    turns = turns.filter((t) => now.getTime() - t.at < 30 * 60_000).slice(-12);
     const r = m.offlineAnswer(text, { pic, app, now, facts: taughtFacts().facts, history: turns, name });
     turns.push({ q: text, a: r.reply, kind: r.actions.length ? "action" : r.kind, at: now.getTime() });
     return r;

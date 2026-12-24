@@ -4,8 +4,26 @@
 //   GET    /api/offline-ai/facts             everyone (kept 5 minutes): the taught facts
 //   POST   /api/admin/offline-ai/facts       the admin: { ask, answer } adds one ("pool hours, when does the pool open")
 //   DELETE /api/admin/offline-ai/facts/:id   the admin: takes one out
+//   GET    /api/offline-ai/pack?have=V       everyone (kept 5 minutes): the knowledge pack, or { same: true } when the
+//                                            phone already has version V
+//   PUT    /api/admin/offline-ai/pack        the admin: { qa, news } replaces the admin's part of the pack
+// The knowledge pack (shared/offlineAi/pack.ts) is more Q&A and dated news: data only, read by code the app already has.
+// It's what ships in server/offlineAiPackData.ts (a server deploy, no app build) plus what the admin adds here.
 import type { Express, RequestHandler } from "express";
 import { cleanTaughtFacts, factWords, type TaughtFact } from "../shared/offlineAi/taught";
+import { cleanPack, packFingerprint, parseNewsLines, PACK_LIMITS, type KnowledgePack } from "../shared/offlineAi/pack";
+import { PACK_QA, PACK_NEWS } from "./offlineAiPackData";
+
+export const OFFLINE_PACK_KEY = "offline_ai_pack";
+/** The pack phones download: the shipped part, then the admin's part. */
+export function buildPack(adminRaw: string | null | undefined): KnowledgePack {
+  let admin: { qa?: unknown; news?: unknown } = {};
+  try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
+  const extra = cleanPack({ qa: admin.qa, news: admin.news }) ?? { version: "", qa: "", news: [] };
+  const qa = `${PACK_QA.trim()}\n${extra.qa}`.slice(0, PACK_LIMITS.qaChars);
+  const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
+  return { version: packFingerprint(qa, news), qa, news };
+}
 
 export const OFFLINE_FACTS_KEY = "offline_ai_facts";
 export type OfflineAiDeps = { getSetting(key: string): Promise<string | null | undefined>; saveSetting(key: string, value: string): Promise<unknown>; now(): number };
@@ -22,6 +40,33 @@ export function registerOfflineAiRoutes(app: Express, auth: RequestHandler, deps
   };
   const save = async (list: TaughtFact[]) => { await deps.saveSetting(OFFLINE_FACTS_KEY, JSON.stringify(list)); kept = { at: deps.now(), list }; };
   const admin = (req: any, res: any) => { if (!req.user?.isAdmin) { res.status(403).json({ message: "Only an admin can teach Arise Offline AI." }); return false; } return true; };
+
+  let packKept: { at: number; pack: KnowledgePack } | null = null;
+  const loadPack = async () => {
+    if (packKept && deps.now() - packKept.at < 60_000) return packKept.pack;
+    const pack = buildPack(await deps.getSetting(OFFLINE_PACK_KEY).catch(() => ""));
+    packKept = { at: deps.now(), pack };
+    return pack;
+  };
+  app.get("/api/offline-ai/pack", async (req, res) => {
+    try {
+      res.set("Cache-Control", "public, max-age=300");
+      const pack = await loadPack();
+      if (String(req.query.have ?? "") === pack.version) return res.json({ same: true, version: pack.version });
+      res.json({ pack });
+    } catch { res.json({ pack: buildPack("") }); }
+  });
+  app.put("/api/admin/offline-ai/pack", auth, async (req: any, res) => {
+    if (!admin(req, res)) return;
+    try {
+      const qa = String(req.body?.qa ?? "").slice(0, PACK_LIMITS.qaChars);
+      const news = typeof req.body?.news === "string" ? parseNewsLines(req.body.news) : (cleanPack({ news: req.body?.news })?.news ?? []);
+      await deps.saveSetting(OFFLINE_PACK_KEY, JSON.stringify({ qa, news }));
+      packKept = null;
+      const pack = await loadPack();
+      res.json({ version: pack.version, lines: pack.qa.split("\n").filter((l) => l.includes("=>")).length, news: pack.news.length });
+    } catch (e: any) { console.error("[offline-ai] pack save failed:", e?.message); res.status(500).json({ message: "The knowledge pack couldn't be saved. Please try again." }); }
+  });
 
   app.get("/api/offline-ai/facts", async (_req, res) => {
     try { res.set("Cache-Control", "public, max-age=300"); res.json({ facts: await load() }); }

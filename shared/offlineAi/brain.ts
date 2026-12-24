@@ -32,11 +32,13 @@ import { geo2Answer } from "./geo2";
 import { mediaAnswer } from "./media";
 import { translateAnswer, meaningAnswer } from "./dict";
 import { newsAnswer } from "./news";
+import { normalize, compare, cameFirst, howLongAgo, ageAnswer, overview } from "./logic";
 import { natureAnswer } from "./nature";
 import { sports2Answer } from "./sports2";
 import { countries3Answer } from "./countries3";
 import { spaceAnswer } from "./space";
-import { presidentName } from "./people";
+import { geo3Answer } from "./geo3";
+import { presidentName, presidentParty } from "./people";
 
 export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[]; /** The last few offline turns, for follow-ups. */ history?: Turn[]; name?: string };
 export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" | "chat" };
@@ -220,6 +222,28 @@ function updateTask(q: string, all: Row[], now: Date): Out {
   if (m) { const t = match(all, ["t"], m[1]); if (t) return { actions: [{ type: "update_task", ref: t.ref, title: cap(clean(m[2])) }] }; }
   m = /^(?:please\s+)?make\s+(?:the\s+)?(.+?)\s+(high priority|important|urgent|normal priority|not important)$/i.exec(q);
   if (m) { const t = match(all, ["t"], m[1]); if (t) return { actions: [{ type: "update_task", ref: t.ref, priority: /normal|not/i.test(m[2]) ? "normal" : "high" }] }; }
+  return null;
+}
+
+/** More ways to change a to-do: notes, clearing its date or time, flagging, and "X is due Friday". */
+function moreTaskCommands(q: string, all: Row[], now: Date): Out {
+  const t = q.replace(/[.!]+$/, "").trim();
+  let m = /^(?:please\s+)?(?:add (?:a )?notes? (?:to|on)|put (?:a )?note on|note on)\s+(?:the\s+|my\s+)?(.+?)(?:\s*[:,-]\s*|\s+(?:that says|saying|that)\s+)(.+)$/i.exec(t);
+  if (m) { const k = match(all, ["t"], m[1]); if (k) return { actions: [{ type: "update_task", ref: k.ref, notes: cap(clean(m[2])) }] }; }
+  m = /^(?:please\s+)?(?:remove|clear|take off|delete|drop)\s+the\s+(?:due\s+)?(date|deadline|due date|time)\s+(?:from|on|for)\s+(?:the\s+|my\s+)?(.+)$/i.exec(t) ?? /^(?:please\s+)?unschedule\s+(?:the\s+|my\s+)?(.+)$/i.exec(t);
+  if (m) {
+    const what = m.length > 2 ? m[1].toLowerCase() : "date";
+    const k = match(all, ["t"], m.length > 2 ? m[2] : m[1]);
+    if (k) return { actions: [{ type: "update_task", ref: k.ref, ...(what === "time" ? { time: "" } : { due: "", time: "" }) }] };
+  }
+  m = /^(?:please\s+)?(flag|star|prioritize|pin|unflag|unstar|deprioritize|unpin)\s+(?:the\s+|my\s+)?(.+)$/i.exec(t);
+  if (m) { const k = match(all, ["t"], m[2]); if (k) return { actions: [{ type: "update_task", ref: k.ref, priority: /^un|^de/i.test(m[1]) ? "normal" : "high" }] }; }
+  m = /^(?:please\s+)?(?:set|make|schedule|put)\s+(?:the\s+|my\s+)?(.+?)\s+(?:due\s+)?(?:for|on|to|at|due)\s+(.+)$/i.exec(t) ?? /^(?:the\s+|my\s+)?(.+?)\s+(?:is|are)\s+due\s+(.+)$/i.exec(t);
+  if (m) {
+    const w = parseWhen(m[2], now);
+    const k = (w.date || w.time) ? match(all, ["t"], m[1]) : null;
+    if (k) return { actions: [{ type: "update_task", ref: k.ref, ...(w.date ? { due: w.date } : {}), ...(w.time ? { time: w.time } : {}) }] };
+  }
   return null;
 }
 
@@ -428,6 +452,7 @@ function guideByTitle(q: string) {
 export const OFFLINE_HELP = `I'm Ari, working right on this device. No internet needed. I can:
 - Add to-dos: "remind me to call mom tomorrow at 3"
 - Check things off: "mark buy milk done"
+- Change to-dos: "flag the report", "set buy milk for Friday", "add a note to the report: use the new numbers"
 - Calendar: "dentist Friday at 2:30", "move the dentist to Monday"
 - Groceries: "add eggs, milk and bread to my grocery list"
 - Food and water: "I had 2 eggs and toast for breakfast", "drank 16 oz of water"
@@ -435,7 +460,9 @@ export const OFFLINE_HELP = `I'm Ari, working right on this device. No internet 
 - Notes, goals, habits and memories: "note: wifi password is…", "start a habit of reading", "remember that I'm vegetarian"
 - The app: "night mode", "open my calendar", "add the budget plugin"
 - Your things: "what's on my calendar tomorrow?", "what's overdue?"
-- Common knowledge: "capital of Peru", "350 F to C", "20% tip on 45", "days until Christmas", "how long to cook chicken"`;
+- Common knowledge: "capital of Peru", "350 F to C", "20% tip on 45", "days until Christmas", "how long to cook chicken"
+- Thinking it through: "which is bigger, France or Spain?", "how long ago did the Titanic sink?", "how old is Taylor Swift?"
+- Translations, health, history and news: "how do you say thank you in French", "what is ibuprofen for", "what happened in 1969"`;
 
 // ── The whole message ──────────────────────────────────────────────────────────────────────────────────────
 /** Splits "add milk to groceries and remind me to call mom" into its commands (lists like "milk and eggs" stay whole). */
@@ -444,14 +471,14 @@ export function clauses(q: string): string[] {
 }
 
 const COMMANDS = (q: string, ctx: OfflineContext, all: Row[]): Out =>
-  appCommand(q, ctx.app) ?? expense(q, ctx.pic, ctx.now) ?? potty(q, ctx.app, ctx.pic) ?? removeFood(q, all) ?? memory(q, all) ?? addNote(q) ?? addGoal(q, ctx.now) ?? habits(q, all) ?? groceries(q) ?? checkGrocery(q, all)
+  appCommand(q, ctx.app) ?? expense(q, ctx.pic, ctx.now) ?? potty(q, ctx.app, ctx.pic) ?? removeFood(q, all) ?? memory(q, all) ?? moreTaskCommands(q, all, ctx.now) ?? addNote(q) ?? addGoal(q, ctx.now) ?? habits(q, all) ?? groceries(q) ?? checkGrocery(q, all)
   ?? updateTask(q, all, ctx.now) ?? reopenTask(q, all) ?? removeThing(q, all) ?? completeTask(q, all)
   ?? water(q) ?? weight(q, ctx.pic) ?? sleep(q, ctx.now) ?? workout(q) ?? food(q, ctx.now) ?? day(q, ctx.now) ?? feeling(q, ctx.now)
   ?? addEvent(q, ctx.now) ?? addTask(q, ctx.now) ?? datedTask(q, ctx.now);
 
 /** "call the bank tomorrow", "urgent: pay the electric bill friday": something to do with a when is a to-do. */
 function datedTask(q: string, now: Date): Out {
-  if (/\?\s*$/.test(q) || /^(what|who|when|where|why|how|is|are|was|do|does|did|i|we|my|today|it)\b/i.test(q)) return null;
+  if (/\?\s*$/.test(q) || /^(what|who|when|where|why|how|is|are|was|do|does|did|i|we|my|today|it|tell|explain|describe|define|teach|facts?|info|can|could|would|should)\b/i.test(q)) return null;
   const pre = q.replace(/^(urgent|important|asap|todo|to-do|reminder)\s*[:!-]\s*/i, "");
   const w = parseWhen(pre, now);
   // No when: only things that are plainly a to-do ("call mom", "buy a gift for Leo", "pay the water bill").
@@ -463,7 +490,7 @@ function datedTask(q: string, now: Date): Out {
  *  cloud AI should answer when there's internet). */
 /** Every kind of knowledge, in the order that gives the most specific answer. */
 const capitalOf = (n: string) => COUNTRY_LIST.find((c) => c.name === n)?.capital;
-const know = (q: string, ctx: OfflineContext) => computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
+const know = (q: string, ctx: OfflineContext) => geo3Answer(q, ctx.now) ?? computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? presidentParty(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
   ?? elementMoreAnswer(q) ?? countries3Answer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? natureAnswer(q) ?? extraAnswer(q) ?? sports2Answer(q) ?? medicalAnswer(q) ?? spaceAnswer(q) ?? newsAnswer(q, ctx.now) ?? historyAnswer(q, presidentName) ?? geo2Answer(q) ?? mediaAnswer(q) ?? translateAnswer(q) ?? wordAnswer(q) ?? meaningAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
 
 /** A fun fact, different each time it's asked. */
@@ -474,6 +501,16 @@ const funFact = (now: Date, seed: string) => {
 };
 
 /** "what about Spain?", "and Texas?", "tell me more", "what else": the last question asked again. */
+/** The country or US state a sentence is about ("what's the capital of France?" → "France"), longest name first. */
+function placeIn(text: string): string | null {
+  const t = ` ${text.toLowerCase().replace(/[^a-z' ]/g, " ")} `;
+  let best: string | null = null;
+  for (const c of COUNTRY_LIST) for (const n of [c.name, ...c.names]) if (n.length > (best?.length ?? 2) && t.includes(` ${n.toLowerCase()} `)) best = c.name;
+  for (const st of US_STATES) if (st.length > (best?.length ?? 2) && t.includes(` ${st.toLowerCase()} `)) best = st;
+  return best;
+}
+const US_STATES = "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming".split("|");
+
 function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
   const answered = [...(ctx.history ?? [])].reverse().filter((t) => t.kind === "answer" || t.kind === "data");
   // The question the follow-ups are about: the last one that wasn't itself a follow-up ("what about Spain?").
@@ -493,7 +530,15 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
     const a = know(x, ctx);
     if (a) return { reply: a, actions: [], confident: true, kind: "answer" };
   }
-  if (/^(tell me more|more|more please|go on|keep going|continue|elaborate|explain more|what else|anything else about (it|that)|more info|more details|and)$/.test(t)) {
+  // "say that again", "in simple words", "is that true?", "how do you know?", "who/what was that?".
+  if (/^(say that again|repeat that|repeat|come again|what did you say|say it again|one more time)$/.test(t)) return { reply: last.a, actions: [], confident: true, kind: "answer" };
+  if (/^(simpler|in simple (words|terms)|explain (it )?(simpler|simply|like i'?m (5|five))|eli5|make it simpler|shorter|tldr|tl;dr|too long|sum it up|summarize( that)?)$/.test(t)) {
+    const first = /^.+?[.!?](?=\s|$)/.exec(last.a)?.[0] ?? last.a;
+    return { reply: `In short: ${first}`, actions: [], confident: true, kind: "answer" };
+  }
+  if (/^(is that (true|right|correct|accurate)|are you sure|for real|really|you sure|is that a fact)$/.test(t)) return { reply: "Yes, that's what my offline notes say. They were checked when this version was made, but things can change; switch to Online for the very latest.", actions: [], confident: true, kind: "chat" };
+  if (/^(how do you know( that)?|where did you (get|hear|learn) that|what'?s your source|source)$/.test(t)) return { reply: "It's from the knowledge built into Arise Offline AI on this device, written and checked before this version came out. Nothing was looked up online.", actions: [], confident: true, kind: "chat" };
+  if (/^(tell me more|more|more please|go on|keep going|continue|elaborate|explain more|what else|anything else|anything else about (it|that)|more info|more details|and|and then|interesting|tell me something else about (it|that))$/.test(t)) {
     const more = relatedFact(`${last.q} ${last.a}`, [last.a, ...(ctx.history ?? []).map((h) => h.a)]);
     return { reply: more ?? "That's all I have on that offline. Switch to Online and Ari can go much deeper.", actions: [], confident: true, kind: more ? "answer" : "chat" };
   }
@@ -501,11 +546,11 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
 }
 
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
-  const q = fixTyping(question, knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
+  const q = fixTyping(normalize(question), knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
   // Talking, and follow-ups about the last answer, before anything is read as a command ("okay" adds nothing).
   // "how are you in Spanish" is a translation, not small talk.
-  const said = /\b(in|into|to) (spanish|french|german|italian|portuguese)\b|^how do you say\b/i.test(q) ? translateAnswer(q) : null;
+  const said = /\b(in|into|to) (spanish|french|german|italian|portuguese|japanese|chinese|mandarin|korean|russian|arabic|hindi|dutch|swedish|polish|turkish|indonesian|vietnamese|greek|swahili)\b|^how do you say\b/i.test(q) ? translateAnswer(q) : null;
   if (said) return { reply: said, actions: [], confident: true, kind: "answer" };
   const chat = talk(q, ctx.history ?? [], ctx.now, { funFact: () => funFact(ctx.now, q), name: ctx.name });
   if (chat) return { reply: chat.reply, actions: [], confident: true, kind: "chat" };
@@ -513,7 +558,7 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
   if (fu) return fu;
   // "who was his vice president?" after "who was Abraham Lincoln": he/she/his/her mean the person just talked about.
   // The person is the one last asked about ("who was Abraham Lincoln", "tell me about Marie Curie").
-  const aboutWho = [...(ctx.history ?? [])].reverse().slice(0, 6).map((t) => /^(?:who (?:is|was|were)|who's|tell me about)\s+(.+?)[?!.]*$/i.exec(t.q.trim())?.[1]).find(Boolean);
+  const aboutWho = [...(ctx.history ?? [])].reverse().slice(0, 10).map((t) => /^(?:who (?:is|was|were)|who's|tell me about)\s+(.+?)[?!.]*$/i.exec(t.q.trim())?.[1]).find(Boolean);
   const subject = aboutWho && /^(who|what|when|where|how|which|is|was|did|does|were)\b/i.test(q) && /\b(he|she|his|her|him)\b/i.test(q) ? aboutWho : undefined;
   if (subject) {
     const ask = q.replace(/\b(his|her)\b/i, `${subject}'s`).replace(/\b(he|she|him)\b/i, subject);
@@ -529,9 +574,24 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
       return { reply: `${who} was born in ${born}.`, actions: [], confident: true, kind: "answer" };
     }
   }
+  // "what's its capital?" or "how many people live there?" after a question about a country or state.
+  if (/\b(there|its|it|that country|this country|that state|this state|that place|they)\b/i.test(q) && /\b(capital|population|people|live|currency|money|language|speak|flag|drive|highest|mountain|big|area|continent|code|domain|largest city|biggest city|time zone|bird|located|where)\b/i.test(q)) {
+    const place = [...(ctx.history ?? [])].reverse().slice(0, 6).map((h) => placeIn(h.q) ?? placeIn(h.a)).find(Boolean);
+    if (place) {
+      const ask = q.replace(/\b(that country|this country|that state|this state|that place)\b/i, place).replace(/\bits\b/i, `${place}'s`).replace(/\b(there|it|they)\b/i, (w) => (w.toLowerCase() === "they" ? `people in ${place}` : `${/^(live|located)/i.test(q.split(/\s+/).slice(-2).join(" ")) ? "in " : ""}${place}`));
+      const a = know(ask, ctx);
+      if (a) return { reply: a, actions: [], confident: true, kind: "answer" };
+    }
+  }
   const all = rows(ctx.pic);
   // Knowledge and their own things first for questions; commands first for everything else.
   const isQ = /\?\s*$/.test(q) || /^(what|what'?s|whats|who|who'?s|when|where|why|how|which|is|are|was|were|does|do|did|can|define|tell me|convert|calculate|spell|meaning|name|list|give me)\b/i.test(q);
+  // Thinking it through: putting known facts together to compare, count back or work out an age.
+  if (isQ || /\b(which|than|came first)\b|^(tell me|what do you know|facts? about|describe|teach me|explain|info)/i.test(q)) {
+    const k = (x: string) => know(x, ctx);
+    const reasoned = ageAnswer(q, ctx.now, k) ?? compare(q, k) ?? cameFirst(q, k) ?? howLongAgo(q, ctx.now, k) ?? overview(q, k, (x) => placeIn(x) !== null && placeIn(x)!.toLowerCase() === x.toLowerCase().replace(/^the /, ""));
+    if (reasoned) return { reply: reasoned, actions: [], confident: true, kind: "answer" };
+  }
   if (isQ) {
     // "how many calories in a banana" is about food, not their diary.
     const known = (/\b(calories|cals|kcal|protein|carbs|fat|macros|nutrition)\b.*\b(in|of)\b/i.test(q) && !/\b(i|my|me|today|eaten|ate|had)\b/i.test(q) ? calorieAnswer(q) : null) ?? dataAnswer(q, ctx) ?? know(q, ctx);

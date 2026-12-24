@@ -5,11 +5,13 @@
 
 import { libraryFacts } from "./library";
 import { parseQa, QA } from "./qa";
+import { packQa, onPackChange } from "./pack";
 import { NOW_QA } from "./now";
 import { QA2 } from "./qa2";
 import { QA3 } from "./qa3";
 import { QA4 } from "./qa4";
 import { QA5 } from "./qa5";
+import { QA6 } from "./qa6";
 import { editDistance, allowed, extraKnown } from "./fuzzy";
 
 export type Fact = { k: string; a: string; /** The word groups, when made by a table (otherwise read from k). */ g?: string[][] };
@@ -177,11 +179,13 @@ function matches(t: string, groups: string[][]): boolean {
 
 let every: { f: Fact; g: string[][] }[] | null = null;
 let vocab: Set<string> | null = null;
+// A new knowledge pack from the server (pack.ts) joins the built-in facts the next time they are used.
+onPackChange(() => { every = null; vocab = null; });
 /** Every built-in fact (the hand-written ones, the tables, the everyday Q&A and the dated ones), made once. */
 export function allFacts(): Fact[] { return built().map((x) => x.f); }
 function built() {
   if (!every) {
-    every = [...FACTS, ...parseQa(NOW_QA), ...parseQa(QA), ...parseQa(QA2), ...parseQa(QA3), ...parseQa(QA4), ...parseQa(QA5), ...libraryFacts()].map((f) => ({ f, g: f.g ?? groupsOf(f.k) }));
+    every = [...FACTS, ...parseQa(NOW_QA), ...parseQa(QA), ...parseQa(QA2), ...parseQa(QA3), ...parseQa(QA4), ...parseQa(QA5), ...parseQa(QA6), ...libraryFacts(), ...parseQa(packQa())].map((f) => ({ f, g: f.g ?? groupsOf(f.k) }));
     vocab = new Set(every.flatMap((x) => x.g.flat().flatMap((w) => w.split(" "))));
   }
   return every;

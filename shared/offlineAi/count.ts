@@ -19,13 +19,14 @@ import { natureCount } from "./nature";
 import { sports2Count } from "./sports2";
 import { countries3Count } from "./countries3";
 import { spaceCount } from "./space";
+import { geo3Count, geo3Pairs } from "./geo3";
 
 /** Distinct answers it can give, by kind. Each fact counts once, however many ways there are to ask it. */
 export function knowledgeCount() {
   const w = worldCounts(), words = wordCounts();
   const parts = {
     facts: new Set(allFacts().map((f) => f.a)).size + know3Count() + natureCount() + sports2Count() + spaceCount(),
-    places: COUNTRY_LIST.length * 3 + w.countries * 3 + w.populations + STATE_LIST.length * 2 + w.states * 3 + w.provinces * 2 + PLANET_LIST.length * 3 + countries2Count() + geo2Count() + countries3Count(),
+    places: COUNTRY_LIST.length * 3 + w.countries * 3 + w.populations + STATE_LIST.length * 2 + w.states * 3 + w.provinces * 2 + PLANET_LIST.length * 3 + countries2Count() + geo2Count() + countries3Count() + geo3Count(),
     elements: ELEMENT_LIST.length * 2 + elements2Count(),
     foods: OFFLINE_FOODS.length * 4,
     people: peopleCount + presidentCount + people2Count(),
@@ -33,5 +34,6 @@ export function knowledgeCount() {
     history: historyCount() + mediaCount() + newsCount(),
     words: words.acronyms + words.spelling + words.definitions + words.thesaurus + dictCount(),
   };
-  return { ...parts, total: Object.values(parts).reduce((a, b) => a + b, 0) };
+  // What it can work out by putting facts together (distances between cities), shown apart from what it knows.
+  return { ...parts, total: Object.values(parts).reduce((a, b) => a + b, 0), workedOut: geo3Pairs() };
 }
