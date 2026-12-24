@@ -86,6 +86,33 @@ section,header.hero,footer{overflow-x:clip}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 <script>document.documentElement.classList.add('js');</script>
+<style id="home-parallax">/* Dec 23, 2026, the owner picked prototype 4 ("Parallax"): the new MacBook render, the job names visible behind
+   the whole stage, big and small columns that drift with the cursor, and the header as a floating bar. */
+/* the new MacBook is taller (it shows the keyboard from above), so it sits a little smaller and higher */
+.dMac{left:388px!important;top:96px!important;width:828px!important}
+/* the job-name wall shows behind the whole stage, not just in slivers at the top and bottom */
+.combo .stick>.wall{-webkit-mask-image:linear-gradient(#000 0,rgba(0,0,0,.72) 22%,rgba(0,0,0,.5) 55%,rgba(0,0,0,.8) 82%,#000 100%)!important;mask-image:linear-gradient(#000 0,rgba(0,0,0,.72) 22%,rgba(0,0,0,.5) 55%,rgba(0,0,0,.8) 82%,#000 100%)!important}
+.wall{-webkit-mask-image:radial-gradient(ellipse 40% 42% at 50% 52%,rgba(0,0,0,.35) 0,rgba(0,0,0,.35) 50%,#000 100%)!important;mask-image:radial-gradient(ellipse 40% 42% at 50% 52%,rgba(0,0,0,.35) 0,rgba(0,0,0,.35) 50%,#000 100%)!important}
+/* a soft fade behind the words on the left, so the wall shows around them, not through them */
+.combo .stick>.copy::before{content:"";position:absolute;z-index:-1;inset:-6% -22% -6% -30%;background:radial-gradient(ellipse 62% 56% at 46% 50%,var(--bg) 0,var(--bg) 52%,transparent 100%);pointer-events:none}
+.capz .box::before{content:"";position:absolute;z-index:-1;inset:-10% -14% -18%;background:radial-gradient(ellipse 50% 50% at 50% 60%,var(--bg) 0,var(--bg) 50%,transparent 100%);pointer-events:none}
+.hero .copy::before{content:"";position:absolute;z-index:-1;inset:-8% -6%;background:radial-gradient(ellipse 58% 55% at 50% 50%,var(--bg) 0,var(--bg) 45%,transparent 100%);pointer-events:none}
+/* the words stay readable over it */
+.combo .stick>.copy h1,.combo .stick>.copy .lead,.hero .copy h1{text-shadow:0 0 18px var(--bg),0 0 2px var(--bg)}
+
+.trk span{color:#e2e2e9!important}
+.trk span.hi{color:#d6ccff!important}
+.col:nth-child(odd) .trk span{font-size:clamp(40px,5vw,86px)!important}
+.col:nth-child(even) .trk span{font-size:clamp(26px,2.6vw,44px)!important;color:#d9d9e1!important}
+.col{transition:transform 1.2s cubic-bezier(.16,.84,.24,1)}
+/* small change: the header floats as a rounded bar */
+.top{top:10px!important;margin:10px auto 0;width:min(1240px,calc(100% - 24px));border:1px solid var(--line)!important;border-radius:999px;box-shadow:0 14px 34px -18px rgb(20 20 40/.35)}
+.top .w{padding-inline:18px 10px;width:100%!important}
+
+/* phones: the words are softer, and the fade behind the hero words is bigger, so the headline stays clear */
+@media(max-width:700px){.trk span{color:#ececf1!important}.trk span.hi{color:#e4defe!important}.col:nth-child(odd) .trk span{font-size:40px!important}.col:nth-child(even) .trk span{font-size:28px!important;color:#e9e9ee!important}
+.hero .copy::before{inset:-6% -18%;background:radial-gradient(ellipse 70% 60% at 50% 50%,var(--bg) 0,var(--bg) 62%,transparent 100%)}}
+</style>
 </head>
 <body>
 
@@ -242,7 +269,7 @@ section,header.hero,footer{overflow-x:clip}
     <div class="world" id="world">
       <div class="dv dVis" id="dVis"><div class="ph"><img src="/home-v2/img/vision-today.webp" width="1600" height="900" alt="Todo Super App tasks floating in a living room on Apple Vision Pro" decoding="async"></div><span class="tg">Vision Pro</span></div>
       <div class="dv dTv" id="dTv"><div class="stk sw"><img src="/home-v2/r/tv-tv-weather.webp" width="1426" height="871" alt="Weather in Todo Super App on a TV" class="on"  decoding="async"><img src="/home-v2/r/tv-tv-meals.webp" width="1426" height="871" alt="The week&#x27;s meal plan on a TV" class=""  decoding="async"></div><span class="tg">Apple TV</span></div>
-      <div class="dv dMac" id="dMac"><div class="stk mac"><img src="/home-v2/r/mac-home.webp" width="1714" height="988" alt="Todo Super App on a MacBook Pro: Good morning, Alex" class="on"  decoding="async"><img src="/home-v2/r/mac-mail.webp" width="1714" height="988" alt="Arise Email on a MacBook Pro" class=""  decoding="async"><img src="/home-v2/r/mac-docs.webp" width="1714" height="988" alt="A class newsletter in Arise Docs on a MacBook Pro" class=""  decoding="async"><img src="/home-v2/r/mac-money.webp" width="1714" height="988" alt="Money, a premium plugin, on a MacBook Pro: $4,013.67 left to spend this month" class=""  decoding="async"><img src="/home-v2/r/mac-lifescore.webp" width="1714" height="988" alt="Life Score, a premium plugin, on a MacBook Pro: a score of 54 and what to track today" class=""  decoding="async"></div><span class="tg">Mac</span></div>
+      <div class="dv dMac" id="dMac"><div class="stk mac"><img src="/home-v2/r/mac2-home.webp" width="1714" height="1302" alt="Todo Super App on a MacBook Pro: Good morning, Alex" class="on"  decoding="async"><img src="/home-v2/r/mac2-mail.webp" width="1714" height="1302" alt="Arise Email on a MacBook Pro" class=""  decoding="async"><img src="/home-v2/r/mac2-docs.webp" width="1714" height="1302" alt="A class newsletter in Arise Docs on a MacBook Pro" class=""  decoding="async"><img src="/home-v2/r/mac2-money.webp" width="1714" height="1302" alt="Money, a premium plugin, on a MacBook Pro: $4,013.67 left to spend this month" class=""  decoding="async"><img src="/home-v2/r/mac2-lifescore.webp" width="1714" height="1302" alt="Life Score, a premium plugin, on a MacBook Pro: a score of 54 and what to track today" class=""  decoding="async"></div><span class="tg">Mac</span></div>
       <div class="dv dIpad" id="dIpad"><div class="stk sw"><img src="/home-v2/r/ipad-office.webp" width="1500" height="1204" alt="Arise Office on an iPad Pro: Docs, Slides, Sheets and Designs" class="on"  decoding="async"><img src="/home-v2/r/ipad-sheets.webp" width="1500" height="1204" alt="A monthly budget in Arise Sheets on an iPad Pro" class=""  decoding="async"><img src="/home-v2/r/ipad-slides.webp" width="1500" height="1204" alt="A back to school night deck in Arise Slides on an iPad Pro" class=""  decoding="async"></div><span class="tg">iPad</span></div>
       <div class="dv dWatch" id="dWatch"><img src="/home-v2/r/watch.webp" width="760" height="888" alt="Todo Super App on an Apple Watch: 84%, 4 of 5 done, next: Plan Saturday’s hike" class=""  decoding="async"><span class="tg">Apple Watch</span></div>
       <div class="dv dDuo" id="dDuo"><div class="stk sw"><img src="/home-v2/r/duo-1.webp" width="1500" height="1056" alt="Todo Super App on an iPhone Duo: lists on the left, chores on the right" class="on"  decoding="async"><img src="/home-v2/r/duo-2.webp" width="1500" height="1056" alt="Kanban board and family calendar side by side on an iPhone Duo" class=""  decoding="async"></div><span class="tg">iPhone Duo</span></div>
@@ -364,7 +391,7 @@ section,header.hero,footer{overflow-x:clip}
       <p class="lead" data-r style="margin-top:22px">281 of the 335 tasks people have added in the Arise family are done. Lists you finish, not lists that pile up.</p>
       <div data-r style="margin-top:30px"><a class="btn" href="/app#/signin?create">Start your list free</a></div>
     </div>
-    <div class="vis" data-r="right"><img src="/home-v2/r/mac-tv-tasks.webp" width="1714" height="988" alt="Tasks in Todo Super App on a MacBook Pro: overdue, today, coming up and anytime" class=""  decoding="async"><div class="today" id="today"><header><b>Today</b><span id="todayCount">4 of 5 done</span></header></div></div>
+    <div class="vis" data-r="right"><img src="/home-v2/r/mac2-tv-tasks.webp" width="1714" height="1302" alt="Tasks in Todo Super App on a MacBook Pro: overdue, today, coming up and anytime" class=""  decoding="async"><div class="today" id="today"><header><b>Today</b><span id="todayCount">4 of 5 done</span></header></div></div>
   </div>
 </section>
 
@@ -883,6 +910,12 @@ tilt(document.querySelector('.float3'), stackEl, 8, 12);
 
 
 }
+</script>
+<script>
+// the word columns drift a little with the cursor, each by its own amount
+(function(){var cols=[].slice.call(document.querySelectorAll('.wall .col'));
+addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;
+cols.forEach(function(c,i){var k=(i%2?18:-26)*(1+i*.15);c.style.transform='translate('+(x*k).toFixed(1)+'px,'+(y*k*.6).toFixed(1)+'px)';});},{passive:true});})();
 </script>
 </body>
 </html>

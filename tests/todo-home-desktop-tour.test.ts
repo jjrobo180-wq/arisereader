@@ -59,7 +59,7 @@ test("a swipe starts its step at once: ease-out, and focus and caption follow th
 // Dec 23, 2026, the owner: as the tour shows each device, talk about the features, and show that plugin on the screen.
 test("each tour step names a feature and the device shows that plugin", () => {
   const tour = html.slice(html.indexOf('id="story"'), html.indexOf('id="jobnames"'));
-  assert.match(tour, /<div class="stk mac"><img src="\/home-v2\/r\/mac-home\.webp"[^>]*><img src="\/home-v2\/r\/mac-mail\.webp"[^>]*alt="Arise Email on a MacBook Pro"[^>]*><img src="\/home-v2\/r\/mac-docs\.webp"/);
+  assert.match(tour, /<div class="stk mac"><img src="\/home-v2\/r\/mac2-home\.webp"[^>]*><img src="\/home-v2\/r\/mac2-mail\.webp"[^>]*alt="Arise Email on a MacBook Pro"[^>]*><img src="\/home-v2\/r\/mac2-docs\.webp"/);
   assert.match(tour, /<img src="\/home-v2\/r\/ipad-office\.webp"[^>]*><img src="\/home-v2\/r\/ipad-sheets\.webp"[^>]*><img src="\/home-v2\/r\/ipad-slides\.webp"/);
   assert.match(tour, /<small>Arise Office<\/small><b>Docs, Sheets and Slides, built in\.<\/b>/);
   assert.match(tour, /Tasks, email, Docs, workouts and meal tracking in one app\./);
@@ -70,7 +70,7 @@ test("each tour step names a feature and the device shows that plugin", () => {
 test("the tour zooms in on the laptop, then the iPhone, each flipping between two premium plugins", () => {
   assert.match(html, /\[\.31,'mac',\.92\],\[\.37,'phA',\.84\]/, "wide screens: a step on each");
   assert.match(html, /\[\.3,'mac',\.92\],\[\.32,'mac',\.92\],\[\.36,'phA',\.84\],\[\.38,'phA',\.84\]/, "phones and narrow screens too");
-  for (const f of ["mac-money", "mac-lifescore", "a-ph-sleep-l", "a-ph-water-l"]) {
+  for (const f of ["mac2-money", "mac2-lifescore", "a-ph-sleep-l", "a-ph-water-l"]) {
     assert.match(html, new RegExp(`src="/home-v2/r/${f}\\.webp"`), f);
     assert.ok(existsSync(new URL(`../client/public/home-v2/r/${f}.webp`, import.meta.url)), f);
   }

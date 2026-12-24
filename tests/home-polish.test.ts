@@ -18,7 +18,7 @@ test("every device is a real product render, not one drawn in CSS", () => {
     assert.ok(existsSync(f), `${src} is in the repository`);
     assert.ok(statSync(f).size < 260_000, `${src} is small enough for a phone`);
   }
-  for (const d of ["mac-home", "mac-mail", "mac-docs", "ipad-office", "ipad-sheets", "ipad-slides", "duo-1", "watch", "tv-tv-weather", "a-ph-food-l"]) assert.ok(imgs.includes(`/home-v2/r/${d}.webp`), d);
+  for (const d of ["mac2-home", "mac2-mail", "mac2-docs", "ipad-office", "ipad-sheets", "ipad-slides", "duo-1", "watch", "tv-tv-weather", "a-ph-food-l"]) assert.ok(imgs.includes(`/home-v2/r/${d}.webp`), d);
   // Each render keeps its real shape, so the browser saves room for it before it loads.
   for (const m of home.matchAll(/<img src="\/home-v2\/r\/[^"]+" width="(\d+)" height="(\d+)"/g)) assert.ok(+m[1] > 0 && +m[2] > 0);
 });
@@ -152,4 +152,19 @@ test("the 600+ plugins row of phones keeps scrolling with the cursor on it", () 
   assert.match(css, /\.gtrack\{[^}]*animation:mq /);
   assert.doesNotMatch(css, /\.gal:hover \.gtrack\{animation-play-state:paused\}/);
   assert.doesNotMatch(css, /:hover[^{]*\{animation-play-state:paused\}/, "nothing on the page stops under the cursor, the job names included");
+});
+
+// Dec 23, 2026, the owner picked prototype 4 ("Parallax") of five: the new MacBook render (a long lens from a little
+// above, with the macOS menu bar on its screen), the job names visible behind the whole stage, big and small columns
+// that drift with the cursor, and the header as a floating bar.
+test("prototype 4: the realistic MacBook, a visible job-name wall that drifts with the cursor, a floating header", () => {
+  assert.doesNotMatch(home, /home-v2\/r\/mac-[a-z-]+\.webp/, "no old laptop render left");
+  for (const m of home.matchAll(/src="\/home-v2\/r\/mac2-[a-z-]+\.webp" width="(\d+)" height="(\d+)"/g)) assert.deepEqual([m[1], m[2]], ["1714", "1302"]);
+  assert.match(home, /<style id="home-parallax">/);
+  assert.match(css, /\.combo \.stick>\.wall\{-webkit-mask-image:linear-gradient\(#000 0,rgba\(0,0,0,\.72\) 22%/, "the words show behind the whole stage");
+  assert.match(css, /\.trk span\{color:#e2e2e9!important\}/, "darker than before (#f1f1f4), so they're noticeable");
+  assert.match(css, /\.col:nth-child\(odd\) \.trk span\{font-size:clamp\(40px,5vw,86px\)!important\}/);
+  assert.match(css, /\.combo \.stick>\.copy::before\{[^}]*radial-gradient/, "a soft fade keeps the headline readable");
+  assert.match(home, /addEventListener\('pointermove',function\(e\)\{var x=e\.clientX\/innerWidth-\.5/, "the columns drift with the cursor");
+  assert.match(css, /\.top\{top:10px!important;margin:10px auto 0;width:min\(1240px,calc\(100% - 24px\)\);[^}]*border-radius:999px/);
 });
