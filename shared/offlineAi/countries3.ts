@@ -217,7 +217,7 @@ export const countries3Count = () => ROWS.length + ROWS.filter((r) => r.high !==
 export function countries3Answer(q: string): string | null {
   const t = plainWords(q).join(" ");
   const flag = /\bflag\b/.test(t), drive = /\b(drive|driving|side of the road|left side|right side|drive on)\b/.test(t), high = /\b(highest|tallest) (point|mountain|peak|place)\b|\bhighest elevation\b/.test(t);
-  if ((!flag && !drive && !high) || /\b(word for|how do you say|translate|in (spanish|french|german|italian|portuguese))\b/.test(t)) return null;
+  if ((!flag && !drive && !high) || /\b(word for|how do you say|translate|in (spanish|french|german|italian|portuguese|japanese|chinese|mandarin|korean|russian|arabic|hindi|dutch|swedish|polish|turkish|indonesian|vietnamese|greek|swahili))\b/.test(t)) return null;
   const demo = DEMONYMS.find(([d]) => new RegExp(`\\b${d.toLowerCase()}\\b`).test(t));
   const c = findEntity(q, ROWS, (x) => [x.name, ...(ALIASES[x.name] ?? [])].filter((n) => n.length >= 2), 6) ?? (demo ? ROWS.find((r) => r.name === demo[1]) ?? null : null);
   if (!c) return null;

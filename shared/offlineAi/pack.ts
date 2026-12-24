@@ -1,0 +1,51 @@
+// Arise Offline AI knowledge packs (Dec 24, 2026): more knowledge and news that come from Arise's own server, so they
+// reach every phone with no app build, like Templates. A pack is data only: Q&A lines in the same text format as
+// qa.ts ("words a|b ; other ask => answer") and dated news rows. Nothing in it runs; the app's own code reads it.
+// The app downloads it when it's online and keeps it, so it works offline too (client/src/lib/offlineAi.ts).
+export type PackNews = { y: number; m: number; what: string };
+export type KnowledgePack = { version: string; qa: string; news: PackNews[] };
+
+export const PACK_LIMITS = { qaChars: 1_500_000, lineChars: 1_500, news: 1_000, newsChars: 400 };
+
+/** A pack as it may arrive (from the server or saved on the phone), made safe: plain text and numbers only. */
+export function cleanPack(raw: unknown): KnowledgePack | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const qa = (typeof r.qa === "string" ? r.qa : "").slice(0, PACK_LIMITS.qaChars).split("\n").filter((l) => l.length <= PACK_LIMITS.lineChars).join("\n");
+  const news = (Array.isArray(r.news) ? r.news : []).flatMap((n): PackNews[] => {
+    const y = Number((n as any)?.y), m = Number((n as any)?.m), what = String((n as any)?.what ?? "").replace(/\s+/g, " ").trim().slice(0, PACK_LIMITS.newsChars);
+    return Number.isInteger(y) && y >= 1900 && y <= 2200 && Number.isInteger(m) && m >= 1 && m <= 12 && what ? [{ y, m, what }] : [];
+  }).slice(0, PACK_LIMITS.news);
+  const version = String(r.version ?? "").slice(0, 80);
+  return { version, qa, news };
+}
+
+/** Parses news rows written one per line as "2026|12|What happened." */
+export function parseNewsLines(text: string): PackNews[] {
+  return text.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).flatMap((l): PackNews[] => {
+    const [y, m, ...rest] = l.split("|");
+    return cleanPack({ news: [{ y, m, what: rest.join("|") }] })?.news ?? [];
+  });
+}
+
+// What's in use on this device, for facts.ts and news.ts to read. Changing it makes them rebuild once.
+let current: KnowledgePack = { version: "", qa: "", news: [] };
+let listeners: (() => void)[] = [];
+export function installPack(pack: KnowledgePack | null): boolean {
+  const p = cleanPack(pack);
+  if (!p || p.version === current.version) return false;
+  current = p;
+  for (const f of listeners) f();
+  return true;
+}
+export const packQa = () => current.qa;
+export const packNews = () => current.news;
+export const packVersion = () => current.version;
+export function onPackChange(f: () => void) { listeners.push(f); }
+/** A short, stable fingerprint of a pack's contents, used as its version. */
+export function packFingerprint(qa: string, news: PackNews[]): string {
+  const s = qa + "\n" + news.map((n) => `${n.y}|${n.m}|${n.what}`).join("\n");
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `${s.length.toString(36)}-${(h >>> 0).toString(36)}`;
+}

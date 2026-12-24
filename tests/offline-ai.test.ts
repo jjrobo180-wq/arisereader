@@ -157,7 +157,7 @@ test("the admin teaches facts as data; every device gets them", async () => {
 
   const store = new Map<string, string>();
   const routes: Record<string, any[]> = {};
-  const server: any = { get: (p: string, ...h: any[]) => (routes[`GET ${p}`] = h), post: (p: string, ...h: any[]) => (routes[`POST ${p}`] = h), delete: (p: string, ...h: any[]) => (routes[`DELETE ${p}`] = h) };
+  const server: any = { get: (p: string, ...h: any[]) => (routes[`GET ${p}`] = h), post: (p: string, ...h: any[]) => (routes[`POST ${p}`] = h), delete: (p: string, ...h: any[]) => (routes[`DELETE ${p}`] = h), put: (p: string, ...h: any[]) => (routes[`PUT ${p}`] = h) };
   let t = 1_800_000_000_000;
   registerOfflineAiRoutes(server, (_req: any, _res: any, next: any) => next(), { getSetting: async (k) => store.get(k), saveSetting: async (k, v) => { store.set(k, v); }, now: () => (t += 20_000) });
   const call = async (key: string, user: any, body?: any, params: any = {}) => {

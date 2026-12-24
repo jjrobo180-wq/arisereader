@@ -18,3 +18,4 @@ export { placeAnswer, COUNTRY_LIST, STATE_LIST, ELEMENT_LIST, PLANET_LIST } from
 export { findFood, OFFLINE_FOODS } from "./foods";
 
 export { cleanTaughtFacts, factWords, type TaughtFact } from "./taught";
+export { installPack, cleanPack, parseNewsLines, packFingerprint, packVersion, PACK_LIMITS, type KnowledgePack, type PackNews } from "./pack";

@@ -53,7 +53,8 @@ Donald Trump|2025–present|Republican`.split("\n").map((l, i) => { const [name,
 
 const ORDS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth"];
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-export const presidentCount = PRESIDENTS.length;
+// Each president, who was in office each year since 1789, and each one's party.
+export const presidentCount = PRESIDENTS.length * 2 + (2026 - 1789 + 1);
 
 // Name | other names | who they are. Facts that don't change.
 const PEOPLE_TEXT = `
@@ -157,12 +158,29 @@ const PEOPLE: Person[] = PEOPLE_TEXT.trim().split("\n").map((l) => { const p = l
 export const peopleCount = PEOPLE.length;
 
 /** "who was the 16th president", "who is the president", "what number president was Lincoln", "who was Einstein". */
+/** "What party was Lincoln?" */
+export function presidentParty(q: string): string | null {
+  const t = q.toLowerCase();
+  if (!/\b(what|which) (political )?party\b/.test(t)) return null;
+  if (/\btrump\b/.test(t)) return "Donald Trump is a Republican (the 45th and 47th president: 2017–2021 and 2025–present).";
+  const who = findEntity(q, PRESIDENTS, (p) => [p.name, p.name.split(" ").slice(-1)[0]].filter((n) => !["Adams", "Harrison", "Johnson", "Roosevelt", "Bush", "Cleveland", "Trump"].includes(n) || n.includes(" ")));
+  if (!who) return null;
+  return who.party === "no party" ? `${who.name} belonged to no political party (the ${ord(who.n)} president, ${who.years}).` : `${who.name} was a ${who.party} (the ${ord(who.n)} president, ${who.years}).`;
+}
+
 export function peopleAnswer(q: string): string | null {
   const t = q.toLowerCase();
   if (/\bpresidents?\b/.test(t)) {
     if (/\b(vice|vp)\b/.test(t) && /\b(current|who is|who's|now|today)\b/.test(t)) return "The vice president of the United States is JD Vance, since January 20, 2025.";
     if (/\b(how many|number of)\b.*\bpresidents\b/.test(t)) return "There have been 47 presidencies but 45 different people: Grover Cleveland (22nd and 24th) and Donald Trump (45th and 47th) each served two terms that weren't back to back. Donald Trump is the 47th president.";
     if (/\b(first|1st)\b/.test(t) && !/\bwoman|black|catholic\b/.test(t)) return "George Washington was the first US president (1789–1797).";
+    // "who was president in 1950": everyone in office that year (a year with a handover names both).
+    const yr = Number(/\b(17[89]\d|18\d\d|19\d\d|20[0-2]\d)\b/.exec(t)?.[1] ?? NaN);
+    if (Number.isFinite(yr) && /\b(who|which)\b/.test(t) && !/\bvice\b/.test(t)) {
+      const span = (p: { years: string }) => { const [a, b] = p.years.split("–"); return [Number(a), b === "present" ? 9999 : Number(b)]; };
+      const inOffice = PRESIDENTS.filter((p) => { const [a, b] = span(p); return yr >= a && yr <= b; });
+      if (yr >= 1789 && inOffice.length) return inOffice.length === 1 ? `${inOffice[0].name} ${inOffice[0].years.endsWith("present") && yr >= 2026 ? "is" : "was"} the US president in ${yr} (the ${ord(inOffice[0].n)}, ${inOffice[0].years}).` : `In ${yr} the presidency changed hands: ${inOffice.map((p) => `${p.name} (${ord(p.n)}, ${p.years})`).join(", then ")}.`;
+    }
     const num = /\b(\d{1,2})(?:st|nd|rd|th)\b/.exec(t)?.[1] ?? (ORDS.findIndex((o) => new RegExp(`\\b${o}\\b`).test(t)) + 1 || null);
     if (num) { const p = PRESIDENTS[Number(num) - 1]; if (p) return `The ${ord(p.n)} US president was ${p.name} (${p.years}, ${p.party}).`.replace("was Donald Trump (2025–present", "is Donald Trump (2025–present"); }
     if (/\b(current|who is|who's|now|today|right now)\b/.test(t) && !/\bwas\b/.test(t) && (/\b(us|usa|united states|america|american)\b/.test(t) || !/\bof\b/.test(t))) return "Donald Trump is the president of the United States. He's the 47th president, in office since January 20, 2025 (he was also the 45th, 2017–2021). The vice president is JD Vance.";
