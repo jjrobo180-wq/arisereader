@@ -3,9 +3,10 @@
 // the summary is its most important sentences, an answer is the part of it that matches the question.
 import type { Action } from "../lifeAssistant";
 import type { FileDoc, Sheet } from "./fileRead";
-import { dayKey, parseWhen } from "./dates";
+import { parseWhen } from "./dates";
+import type { Visual } from "./visual";
 
-export type DocReply = { reply: string; actions: Action[]; confident: boolean; kind: string };
+export type DocReply = { reply: string; actions: Action[]; confident: boolean; kind: "file"; visual?: Visual };
 
 const STOP = new Set("a an the and or but if then of to in on at by for with from as is are was were be been being it its this that these those there here i you he she we they me my your our their his her them us do does did done have has had not no yes so than too very can could will would should may might must just about into over under up down out off what which who whom whose when where why how all any each some such more most other own same only also both few many much one two three per via etc please tell me show give find say says said".split(" "));
 const stem = (w: string) => w.length > 4 ? w.replace(/(ings?|edly|ed|es|s|ly|ment)$/, "") : w;
@@ -167,6 +168,19 @@ export function docAnswer(docs: FileDoc[], q: string, now: Date, loose = false):
       const n = u === "page" ? d.parts ?? Math.max(1, Math.round(words(d.text).length / 450)) : u === "slide" ? d.parts ?? 0 : u === "row" ? (d.sheets?.reduce((a, s) => a + Math.max(0, s.rows.length - 1), 0) ?? d.text.split("\n").length) : u === "sheet" ? d.sheets?.length ?? 0 : u === "column" ? d.sheets?.[0]?.rows[0]?.length ?? 0 : u === "line" ? d.text.split("\n").length : words(d.text).length;
       return `${intro(docs, d)}${u === "page" && !d.parts ? "about " : ""}${plural(n, u)}${u === "word" ? ` (about a ${Math.max(1, Math.round(n / 230))} minute read)` : ""}.`;
     }).join("\n"));
+  }
+  // A bar chart of a column ("chart the scores").
+  if (/\b(chart|graph|plot|visuali[sz]e|bar chart|draw)\b/i.test(t)) {
+    for (const d of docs) for (const sh of d.sheets ?? []) {
+      const { body, cols, label } = columns(sh);
+      const qw = new Set(keyWords(t));
+      const col = cols.find((c) => c.numeric && keyWords(c.name).some((w) => qw.has(w))) ?? ((pointed || loose || docs.length === 1) ? cols.find((c) => c.numeric) : undefined);
+      if (!col || !body.length) continue;
+      const items = body.map((r) => ({ label: (label !== col.i ? r[label] : "") || `Row ${body.indexOf(r) + 2}`, value: num(r[col.i] ?? "") })).filter((x) => !Number.isNaN(x.value)).slice(0, 24);
+      if (!items.length) continue;
+      const rest = body.length > 24 ? ` (the first 24 of ${body.length} rows)` : "";
+      return { reply: `Here's ${col.name} by ${label !== col.i ? cols[label].name : "row"}${rest}.`, actions: [], confident: true, kind: "file", visual: { type: "bars", title: `${col.name}${label !== col.i ? ` by ${cols[label].name}` : ""}`, items } };
+    }
   }
   // Spreadsheet math.
   for (const d of docs) for (const s of d.sheets ?? []) { const a = sheetAnswer(s, t, pointed || loose); if (a) return ok(`${intro(docs, d)}${a}`); }

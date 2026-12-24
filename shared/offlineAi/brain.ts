@@ -8,6 +8,8 @@
 import { findPlugin, quickCommand, type Action, type AppInfo, type Picture } from "../lifeAssistant";
 import { guideFor, guideTopics } from "../ariKnowledge";
 import { addDays, dayKey, niceClock, niceDay, numberOf, parseClock, parseWhen } from "./dates";
+import { writeAnswer } from "./write";
+import { paletteFor, type Visual } from "./visual";
 import { computeAnswer } from "./compute";
 import { factAnswer, knownWord, type Fact } from "./facts";
 import { placeAnswer } from "./places";
@@ -41,7 +43,7 @@ import { geo3Answer } from "./geo3";
 import { presidentName, presidentParty } from "./people";
 
 export type OfflineContext = { pic: Picture; app?: AppInfo; now: Date; facts?: Fact[]; /** The last few offline turns, for follow-ups. */ history?: Turn[]; name?: string };
-export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" | "chat" };
+export type OfflineResult = { reply: string; actions: Action[]; confident: boolean; kind: "action" | "answer" | "data" | "help" | "chat" | "write" | "file"; /** A chart or palette the chat draws. */ visual?: Visual };
 
 const clean = (s: string) => s.replace(/\s+/g, " ").replace(/^[\s,.;:-]+|[\s,.;:!?-]+$/g, "").trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -546,6 +548,11 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
 }
 
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
+  // Writing help reads their own words as typed (a typo to fix mustn't be auto-corrected first).
+  const wrote = writeAnswer(question, ctx.now, ctx.history ?? [], ctx.name);
+  if (wrote) return { reply: wrote.reply, actions: [], confident: true, kind: "write" };
+  const pal = paletteFor(question);
+  if (pal) return { reply: pal.reply, actions: [], confident: true, kind: "answer", visual: pal.visual };
   const q = fixTyping(normalize(question), knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
   // Talking, and follow-ups about the last answer, before anything is read as a command ("okay" adds nothing).

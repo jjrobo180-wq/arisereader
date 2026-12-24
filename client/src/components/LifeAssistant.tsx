@@ -19,7 +19,8 @@ import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import OfflineAriInfo from "@/components/ari/OfflineAriInfo";
-import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply } from "@/lib/offlineAi";
+import AriVisual from "@/components/ari/AriVisual";
+import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply, type OfflineVisual as Visual } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
@@ -28,7 +29,7 @@ import type { Family } from "@shared/familyHub";
 import { factCards, type FactCard, type Ref } from "@shared/lifeAssistant";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
-type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer";
+type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; /** A chart or palette from offline Ari. */ visual?: Visual; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer";
   /** Files sent with this message (names, and a small picture for photos). */ files?: { name: string; thumb?: string }[]; /** Saved to Notes. */ saved?: boolean;
   /** The things this answer is about (refs, "money:2026-12", "food:today"), what each ref pointed to, and the picture's
    *  line for refs only the picture knows: the fact cards under the answer are built from these and the data as it is
@@ -353,7 +354,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
       let body: any = null;
-      if (useOff && off) { body = { reply: off.reply, actions: off.actions }; onPhone = deviceWhere(); }
+      if (useOff && off) { body = { reply: off.reply, actions: off.actions, visual: off.visual }; onPhone = deviceWhere(); }
       else {
       const cloud = (async () => {
         const res = await fetch(`${API_BASE}/api/assistant`, {
@@ -468,7 +469,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       const show: string[] = Array.isArray(body?.show) ? body.show.filter((x: unknown) => typeof x === "string").slice(0, 8) : [];
       const cardRefs: Record<string, Ref> = {}, cardLines: Record<string, string> = {};
       for (const k of show) { if (pic.refs[k]) cardRefs[k] = pic.refs[k]; const line = refText(pic, k); if (line) cardLines[k] = line; }
-      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone, show, cardRefs, cardLines, pic: pic.text }]);
+      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone, show, cardRefs, cardLines, pic: pic.text, ...(body?.visual ? { visual: body.visual as Visual } : {}) }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;
       setError(e?.message || "Ari couldn't answer right now.");
@@ -817,6 +818,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
             {t.searched && <p className="ari-meta" style={{ margin: "0 0 6px" }}><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
             {t.onPhone && <p className="ari-meta" style={{ margin: "0 0 6px" }} data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
             {t.content && <Rich text={t.content} />}
+            {t.visual && <AriVisual v={t.visual} />}
             {(() => { const fc = cardsOf(t); return fc.length ? <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2" data-testid="ai-fact-cards">
               {fc.map((c) => <button key={c.ref} type="button" onClick={() => openCard(c)} data-testid="ai-fact-card" className="ari-fact">
                 <span aria-hidden style={{ marginTop: 6, width: 8, height: 8, borderRadius: 999, flex: "none", background: c.tone === "bad" ? "#d44c47" : c.tone === "warn" ? "#cb912f" : c.tone === "ok" ? "#448361" : "var(--a-line)" }} />

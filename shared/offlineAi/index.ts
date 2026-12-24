@@ -21,3 +21,4 @@ export { cleanTaughtFacts, factWords, type TaughtFact } from "./taught";
 export { installPack, cleanPack, parseNewsLines, packFingerprint, packVersion, PACK_LIMITS, PACK_SMALL_CHARS, cutQa, type KnowledgePack, type PackNews } from "./pack";
 export { readFileBytes, type FileDoc, type FileRead } from "./fileRead";
 export { describeDocs, docAnswer } from "./docs";
+export { paletteFor, type Visual } from "./visual";
