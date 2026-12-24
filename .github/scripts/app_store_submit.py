@@ -294,6 +294,15 @@ else:
             import hashlib
             import time
             names = sorted(n for n in os.listdir(iphone_dir) if n.lower().endswith((".png", ".jpg")))[:10]
+            have = []
+            if "APP_IPHONE_67" in kinds:
+                have = [x["attributes"].get("fileName") for x in q(f"appScreenshotSets/{kinds['APP_IPHONE_67']}/appScreenshots")["data"]]
+                for x in q(f"appScreenshotSets/{kinds['APP_IPHONE_67']}/appScreenshots")["data"]:
+                    ds = (x["attributes"].get("assetDeliveryState") or {})
+                    print(f"    {x['attributes'].get('fileName')}: {ds.get('state')} {ds.get('errors') or ''}")
+            if names and have == names and not any(k.startswith("APP_IPHONE_65") for k in kinds):
+                print(f"  [{l['attributes']['locale']}] the 6.9\" screenshots are already the new ones.")
+                names = []
             if names:
                 for kind in [k for k in kinds if k.startswith("APP_IPHONE_6")]:
                     api(f"appScreenshotSets/{kinds[kind]}", method="DELETE")
