@@ -168,3 +168,19 @@ test("prototype 4: the realistic MacBook, a visible job-name wall that drifts wi
   assert.match(home, /addEventListener\('pointermove',function\(e\)\{var x=e\.clientX\/innerWidth-\.5/, "the columns drift with the cursor");
   assert.match(css, /\.top\{top:10px!important;margin:10px auto 0;width:min\(1240px,calc\(100% - 24px\)\);[^}]*border-radius:999px/);
 });
+
+// Dec 23, 2026, the owner picked the two-section layout, version 1: "make the start free and download button smaller-
+// create a better animation that tells or shows the user to scroll for more- refine the whole webpage".
+test("the hero: the New pill in the header, smaller buttons, no extra sign-in link, and a scroll cue", () => {
+  const hero = home.slice(home.indexOf('<header class="hero" id="hero">'), home.indexOf("</header>", home.indexOf('id="hero"')));
+  assert.match(home, /<a class="logo"[^>]*>[\s\S]*?<\/a><a class="new np-head" href="\/download\/"><b>New<\/b>/, "the pill sits beside the logo");
+  assert.ok(!hero.includes('class="new'), "and not in the hero");
+  assert.ok(!home.includes("or sign in on the web"), "Sign in is in the header");
+  assert.match(css, /\.hero \.ctas \.btn\{min-height:40px;padding:0 18px;font-size:15px\}/);
+  assert.match(css, /\.hero \.ctas \.store\{min-height:40px;/);
+  assert.match(hero, /<a class="cue2" id="cue2" href="#story"><span class="t">Scroll to see it in action<\/span><span class="ch" aria-hidden="true"><i><\/i><i><\/i><i><\/i><\/span><\/a>/);
+  assert.match(css, /@keyframes cueC\{/);
+  assert.match(home, /copy\.style\.opacity=r\?Math\.max\(0,1-r\*1\.15\)/, "the hero eases away as the tour comes up");
+  assert.match(css, /\.js \[data-r\]\{transform:translateY\(34px\);filter:blur\(6px\);/, "softer reveals");
+  assert.match(home, /el\.style\.transitionDelay=Math\.min\(i\*\.07,\.42\)/, "in turn within each group");
+});

@@ -5,8 +5,11 @@ import { PREMIUM_FIT } from "../shared/pluginStore";
 
 const html = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
 
-test("on wide screens the hero and the device tour are one pinned screen", () => {
-  assert.match(html, /matchMedia\('\(min-width:1100px\) and \(min-height:620px\)'\)/);
+// Dec 23, 2026, the owner: "putting the computer demo under the first part then the user has to scroll to see the
+// actual laptop demo area- so basically separate the two sections". The side-by-side layout is off on every screen;
+// its code stays, so it can come back by putting its media query back.
+test("the hero comes first and the device tour below it, on every screen (the side-by-side layout is off)", () => {
+  assert.match(html, /var mq = matchMedia\('not all'\) \/\* Dec 23, 2026: the hero first, the tour below it, on every screen \(was '\(min-width:1100px\) and \(min-height:620px\)'\) \*\//);
   assert.match(html, /\.combo \.hero\{display:none\}/);
   assert.match(html, /stick\.insertBefore\(copy, wall\.nextSibling\)/, "the hero words move into the tour");
   assert.match(html, /stick\.insertBefore\(wall, stick\.firstChild\)/, "the faint job words come too");
