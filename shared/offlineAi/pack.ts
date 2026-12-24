@@ -3,7 +3,11 @@
 // qa.ts ("words a|b ; other ask => answer") and dated news rows. Nothing in it runs; the app's own code reads it.
 // The app downloads it when it's online and keeps it, so it works offline too (client/src/lib/offlineAi.ts).
 export type PackNews = { y: number; m: number; what: string };
-export type KnowledgePack = { version: string; qa: string; news: PackNews[] };
+/** Lists Ari picks from at random (Dec 24, 2026 builds): jokes, riddles ("question|answer"), fun facts, trivia
+ *  ("question|answer|wrong|wrong|wrong"), would-you-rathers, game words, advice and quotes. */
+export const PACK_SET_NAMES = ["jokes", "riddles", "facts", "trivia", "wyr", "words", "advice", "quotes", "compliments"] as const;
+export type PackSetName = (typeof PACK_SET_NAMES)[number];
+export type KnowledgePack = { version: string; qa: string; news: PackNews[]; sets?: Partial<Record<PackSetName, string[]>> };
 
 // Builds from Dec 24, 2026 keep the pack in the phone's database storage (IndexedDB), which has room for many
 // megabytes. Older builds keep it in the small space the app's other saves share (localStorage, about 5 MB, where text
@@ -27,7 +31,10 @@ export function cleanPack(raw: unknown): KnowledgePack | null {
     return Number.isInteger(y) && y >= 1900 && y <= 2200 && Number.isInteger(m) && m >= 1 && m <= 12 && what ? [{ y, m, what }] : [];
   }).slice(0, PACK_LIMITS.news);
   const version = String(r.version ?? "").slice(0, 80);
-  return { version, qa, news };
+  const sets: Partial<Record<PackSetName, string[]>> = {};
+  const rs = r.sets && typeof r.sets === "object" ? (r.sets as Record<string, unknown>) : {};
+  for (const k of PACK_SET_NAMES) if (Array.isArray(rs[k])) { const list = (rs[k] as unknown[]).filter((x): x is string => typeof x === "string").map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x && x.length <= 600).slice(0, 20_000); if (list.length) sets[k] = list; }
+  return { version, qa, news, ...(Object.keys(sets).length ? { sets } : {}) };
 }
 
 /** Parses news rows written one per line as "2026|12|What happened." */
@@ -52,11 +59,12 @@ export function installPack(pack: KnowledgePack | null): boolean {
 }
 export const packQa = () => current.qa;
 export const packNews = () => current.news;
+export const packSet = (name: PackSetName): string[] => current.sets?.[name] ?? [];
 export const packVersion = () => current.version;
 export function onPackChange(f: () => void) { listeners.push(f); }
 /** A short, stable fingerprint of a pack's contents, used as its version. */
-export function packFingerprint(qa: string, news: PackNews[]): string {
-  const s = qa + "\n" + news.map((n) => `${n.y}|${n.m}|${n.what}`).join("\n");
+export function packFingerprint(qa: string, news: PackNews[], sets?: KnowledgePack["sets"]): string {
+  const s = qa + "\n" + news.map((n) => `${n.y}|${n.m}|${n.what}`).join("\n") + (sets && Object.keys(sets).length ? "\n" + JSON.stringify(sets) : "");
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return `${s.length.toString(36)}-${(h >>> 0).toString(36)}`;

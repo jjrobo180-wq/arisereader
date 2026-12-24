@@ -9,6 +9,8 @@ import { findPlugin, quickCommand, type Action, type AppInfo, type Picture } fro
 import { guideFor, guideTopics } from "../ariKnowledge";
 import { addDays, dayKey, niceClock, niceDay, numberOf, parseClock, parseWhen } from "./dates";
 import { writeAnswer } from "./write";
+import { playGame } from "./games";
+import { packSet } from "./pack";
 import { paletteFor, type Visual } from "./visual";
 import { computeAnswer } from "./compute";
 import { factAnswer, knownWord, type Fact } from "./facts";
@@ -499,7 +501,7 @@ const know = (q: string, ctx: OfflineContext) => geo3Answer(q, ctx.now) ?? compu
 let facts: string[] | null = null;
 const funFact = (now: Date, seed: string) => {
   facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/\byou\b|\byour\b|^(To |Use |Cook |Press |Open |Go )/.test(a));
-  return pick(facts, seed + now.getSeconds() + now.getMilliseconds(), now);
+  return pick([...facts, ...packSet("facts")], seed + now.getSeconds() + now.getMilliseconds(), now);
 };
 
 /** "what about Spain?", "and Texas?", "tell me more", "what else": the last question asked again. */
@@ -548,6 +550,21 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
 }
 
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
+  // A game in progress, or starting one.
+  const game = playGame(question);
+  if (game) return { reply: game.reply, actions: [], confident: true, kind: "chat" };
+  // Advice, quotes and compliments, from lists Arise's server can grow.
+  const setAsk = /^(give me |tell me |share |i want |i need )?(an? |some |another |one more )?(random |good |life |daily |quick |inspirational |motivational |famous )?(advice|tip|life tip|piece of advice|tip of the day|quote|quote of the day|inspirational quote|motivational quote|compliment)( please| of the day)?[!?.]*$/i.exec(question.trim());
+  if (setAsk) {
+    const kind = /quote/i.test(setAsk[4]) ? "quotes" : /compliment/i.test(setAsk[4]) ? "compliments" : "advice";
+    const BUILT: Record<string, string[]> = {
+      advice: ["Do the hardest thing on your list first, while your energy is highest.", "If it takes less than two minutes, do it now.", "Write tomorrow's top three tasks before you go to bed.", "Drink a glass of water before your coffee.", "When you're upset, wait a day before you send that message.", "Save a little from every paycheck, even if it's small.", "Take a 10-minute walk when you feel stuck."],
+      quotes: ["\"The secret of getting ahead is getting started.\" — often credited to Mark Twain", "\"Well done is better than well said.\" — Benjamin Franklin", "\"It always seems impossible until it's done.\" — often credited to Nelson Mandela", "\"Whether you think you can or you think you can't, you're right.\" — often credited to Henry Ford", "\"Act as if what you do makes a difference. It does.\" — William James"],
+      compliments: ["You're doing better than you think.", "Your effort shows, and it matters.", "You make hard things look manageable.", "The people around you are lucky to have you."],
+    };
+    const list = [...(BUILT[kind] ?? []), ...packSet(kind as "advice" | "quotes" | "compliments")];
+    return { reply: list[Math.floor(Math.random() * list.length)], actions: [], confident: true, kind: "chat" };
+  }
   // Writing help reads their own words as typed (a typo to fix mustn't be auto-corrected first).
   const wrote = writeAnswer(question, ctx.now, ctx.history ?? [], ctx.name);
   if (wrote) return { reply: wrote.reply, actions: [], confident: true, kind: "write" };
