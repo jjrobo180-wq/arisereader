@@ -146,3 +146,24 @@ export function QrCode({ text, size = 168 }: { text: string; size?: number }) {
   useEffect(() => { let alive = true; import("@shared/pro/qr").then((m) => { if (alive) setSvg(m.qrSvg(text, "M", { margin: 2 })); }).catch(() => {}); return () => { alive = false; }; }, [text]);
   return <div className="rounded-2xl bg-white p-2" style={{ width: size, height: size }} aria-label="QR code" role="img" dangerouslySetInnerHTML={{ __html: svg.replace(/width="\d+" height="\d+"/, `width="${size - 16}" height="${size - 16}"`) }} />;
 }
+
+/** Arise PDF's and Scan's files in the person's account (server/cloudFiles.ts), so they're on every device. */
+export type CloudFile = { name: string; size: number; at: string; type: string; meta: any };
+export function cloudFiles(app: "pdf" | "scan", token: string | null) {
+  const base = `/api/cloud-files/${app}`;
+  const url = async (p = "") => `${(await import("@/lib/queryClient")).API_BASE}${base}${p}`;
+  const auth: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  return {
+    list: () => kitApi<{ files: CloudFile[]; usedBytes: number; limitBytes: number }>(token, base),
+    async put(name: string, blob: Blob, meta: unknown = null) {
+      const r = await fetch(await url(`/${name}`), { method: "PUT", headers: { ...auth, "Content-Type": blob.type || "application/octet-stream", "X-File-Meta": encodeURIComponent(JSON.stringify(meta)) }, body: blob });
+      if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({})))?.message || "That didn't save to your account."), { status: r.status });
+    },
+    async get(name: string): Promise<Blob> {
+      const r = await fetch(await url(`/${name}`), { headers: auth });
+      if (!r.ok) throw new Error("That file couldn't be downloaded.");
+      return r.blob();
+    },
+    del: (names: string[]) => (names.length ? kitApi(token, `${base}/delete`, { method: "POST", body: JSON.stringify({ names }) }) : Promise.resolve(null)),
+  };
+}

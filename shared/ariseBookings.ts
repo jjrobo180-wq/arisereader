@@ -35,6 +35,8 @@ export type BookingConfig = {
   confirmMessage: string;
   /** Not taking bookings for now. */
   paused: boolean;
+  /** Reminders: an email to the guest a day before, and a notification to the owner an hour before. On unless turned off. */
+  reminders: boolean;
 };
 export type BookingStatus = "confirmed" | "cancelled";
 export type Booking = {
@@ -49,6 +51,8 @@ export type Booking = {
   location: { kind: LocationKind; detail: string };
   status: BookingStatus; createdAt: string; cancelledAt?: string; cancelledBy?: "owner" | "guest"; cancelReason?: string;
   inCalendar: boolean;
+  /** Reminders already sent. */
+  remindedGuest?: boolean; remindedOwner?: boolean;
 };
 
 export const BOOK_LIMITS = { types: 20, questions: 6, windows: 6, overrides: 120, bookings: 3000, name: 80, about: 1000, description: 1000, detail: 300, label: 160, answer: 1000, notes: 2000 } as const;
@@ -101,7 +105,7 @@ export function emptyConfig(name = "", timeZone = "America/Denver"): BookingConf
       cleanType({ id: "t1", name: "30-minute meeting", minutes: 30, description: "A quick call to talk things through.", location: { kind: "video", detail: "" } }, 0)!,
       cleanType({ id: "t2", name: "1-hour meeting", minutes: 60, description: "Time to go deeper.", location: { kind: "video", detail: "" }, active: false }, 1)!,
     ],
-    confirmMessage: "Thanks for booking! You'll get an email with the details.", paused: false,
+    confirmMessage: "Thanks for booking! You'll get an email with the details.", paused: false, reminders: true,
   };
 }
 
@@ -120,7 +124,7 @@ export function cleanConfig(raw: any): BookingConfig {
   return {
     handle: slugOk(handle) ? handle : "", name: line(raw.name, BOOK_LIMITS.name), about: para(raw.about, BOOK_LIMITS.about), timeZone: validTimeZone(raw.timeZone),
     calendar: raw.calendar === "work" ? "work" : "life", weekly, overrides, types,
-    confirmMessage: para(raw.confirmMessage, 500), paused: !!raw.paused,
+    confirmMessage: para(raw.confirmMessage, 500), paused: !!raw.paused, reminders: raw.reminders !== false,
   };
 }
 
@@ -232,4 +236,28 @@ export function sortBookings(list: Booking[], now = Date.now()) {
   const up = list.filter((b) => b.at + b.minutes * 60000 >= now).sort((a, b) => a.at - b.at);
   const past = list.filter((b) => b.at + b.minutes * 60000 < now).sort((a, b) => b.at - a.at);
   return { up, past };
+}
+
+// ─── Reminders (Dec 24, 2026; the owner: "fix the things to know") ───
+/** One booking still to be reminded about, in the bookings bucket's due.json. */
+export type DueReminder = { owner: number; id: string; at: number; made: number; guest?: boolean; host?: boolean };
+export const REMIND = { guestBefore: 24 * 3600_000, ownerBefore: 3600_000, freshBooking: 4 * 3600_000, late: 15 * 60_000 } as const;
+
+/**
+ * Which reminders are due now. The guest gets an email about a day before (not if they booked in the last few hours, as
+ * they've just had the confirmation, and not once the meeting is under 15 minutes away); the owner gets a notification
+ * about an hour before. Entries whose meeting has started are dropped.
+ */
+export function dueReminders(list: DueReminder[], now: number) {
+  const guest: DueReminder[] = [], host: DueReminder[] = [], keep: DueReminder[] = [];
+  for (const d of list) {
+    if (!d || !Number.isFinite(d.at) || d.at <= now) continue;
+    const left = d.at - now;
+    if (!d.guest && left <= REMIND.guestBefore && left > REMIND.late) {
+      if (!(now - Number(d.made) < REMIND.freshBooking)) guest.push(d);
+    }
+    if (!d.host && left <= REMIND.ownerBefore) host.push(d);
+    keep.push(d);
+  }
+  return { guest, host, keep };
 }

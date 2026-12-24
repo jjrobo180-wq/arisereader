@@ -18,11 +18,12 @@
 // Kept as small JSON files in a private Supabase Storage bucket ("arise-bookings"):
 //   cfg/<userId>.json   the page      list/<userId>.json   its bookings
 //   handle/<name>.json  { owner }     tok/<token>.json     { owner, id }
+//   due.json            bookings still to be reminded about (a day before for the guest, an hour before for the owner)
 import { randomBytes } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  BOOK_LIMITS, LOCATION_LABEL, TOKEN, bookingIcs, cleanConfig, cleanGuest, configProblem, freeTimes, fromMin, googleCalendarLink, publicType, slugOk, toMin, whenIn, zoneName,
+  BOOK_LIMITS, LOCATION_LABEL, TOKEN, bookingIcs, dueReminders, type DueReminder, cleanConfig, cleanGuest, configProblem, freeTimes, fromMin, googleCalendarLink, publicType, slugOk, toMin, whenIn, zoneName,
   type Booking, type BookingConfig,
 } from "../shared/ariseBookings";
 import type { Busy } from "../shared/ariseSites";
@@ -51,6 +52,8 @@ export type BookingsDeps = {
   ownerEmail?: (userId: number) => Promise<string>;
   notify?: (userId: number, message: { title: string; body: string; url?: string; tag?: string }) => Promise<unknown> | unknown;
   now?: () => number;
+  /** How often to look for reminders to send (ms). Left out, nothing is scheduled (tests call runReminders). */
+  remindEveryMs?: number;
 };
 
 const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -99,6 +102,15 @@ export function registerAriseBookingsRoutes(app: Express, authMiddleware: Reques
     } catch (e) { fail(res, "save", e); }
   });
 
+  // ─── Reminders ───
+  // A small list of upcoming bookings, so the job reads one file instead of every owner's bookings.
+  let dueChain: Promise<unknown> = Promise.resolve();
+  const changeDue = (fn: (list: DueReminder[]) => DueReminder[]) => {
+    const run = dueChain.then(async () => { const list = (await S.getJson<DueReminder[]>("due.json").catch(() => null)) ?? []; await S.putJson("due.json", fn(Array.isArray(list) ? list : []).slice(-5000)); });
+    dueChain = run.catch((e) => console.error("[bookings] reminder list failed:", e?.message));
+    return dueChain;
+  };
+
   const tellGuest = async (b: Booking, owner: BookingConfig, subject: string, intro: string, ownerAddress = "") => {
     if (!deps.sendEmail || !b.email) return;
     const when = `${whenIn(b.at, b.guestZone)} (${zoneName(b.guestZone, b.at)})`;
@@ -115,6 +127,7 @@ export function registerAriseBookingsRoutes(app: Express, authMiddleware: Reques
     if (!b || b.status === "cancelled") return b ?? null;
     b.status = "cancelled"; b.cancelledAt = new Date(now()).toISOString(); b.cancelledBy = by; b.cancelReason = reason.slice(0, 500);
     await saveList(owner, list);
+    void changeDue((due) => due.filter((d) => !(d.owner === owner && d.id === id)));
     const cfg = await cfgOf(owner);
     if (b.inCalendar && cfg) await deps.hubs.removeEvent(owner, cfg.calendar, bookingMarker(b.id)).catch((e) => console.error("[bookings] calendar remove failed:", e?.message));
     return b;
@@ -212,6 +225,7 @@ export function registerAriseBookingsRoutes(app: Express, authMiddleware: Reques
       if (list.some((x) => x.status === "confirmed" && x.date === b.date && toMin(x.start) < toMin(b.end) && toMin(b.start) < toMin(x.end))) return res.status(409).json({ message: "Someone just took that time. Please pick another." });
       await saveList(p.owner, [...list, b]);
       await S.putJson(`tok/${b.token}.json`, { owner: p.owner, id: b.id });
+      void changeDue((due) => [...due, { owner: p.owner, id: b.id, at: b.at, made: now() }]);
       try {
         const answers = r.t.questions.filter((q) => b.answers[q.id]).map((q) => `${q.label}: ${b.answers[q.id]}`);
         await deps.hubs.addEvent(p.owner, p.cfg.calendar, { title: `${b.typeName}: ${b.name}`, date: b.date, time: b.start, endTime: b.end, notes: [bookingMarker(b.id), b.email, b.phone, LOCATION_LABEL[b.location.kind] + (b.location.detail ? `: ${b.location.detail}` : ""), b.notes, ...answers].filter(Boolean).join("\n") });
@@ -226,6 +240,46 @@ export function registerAriseBookingsRoutes(app: Express, authMiddleware: Reques
       res.json({ booking: { id: b.id, token: b.token, typeName: b.typeName, minutes: b.minutes, at: b.at, location: b.location, name: b.name, email: b.email }, message: p.cfg.confirmMessage });
     } catch (e) { fail(res, "book", e); }
   });
+
+  /** Sends the reminders that are due. Runs every few minutes (remindEveryMs); safe to run twice. */
+  const runReminders = async () => {
+    let todo: ReturnType<typeof dueReminders> = { guest: [], host: [], keep: [] };
+    await changeDue((list) => { todo = dueReminders(list, now()); return todo.keep; });
+    const sentGuest = new Set<string>(), sentHost = new Set<string>();
+    const owners = new Set([...todo.guest, ...todo.host].map((d) => d.owner));
+    for (const owner of owners) {
+      try {
+        const cfg = await cfgOf(owner);
+        const list = await listOf(owner);
+        let changed = false;
+        for (const d of [...todo.guest, ...todo.host].filter((x) => x.owner === owner)) {
+          const b = list.find((x) => x.id === d.id);
+          const key = `${owner}:${d.id}`;
+          if (!b || b.status !== "confirmed" || !cfg || cfg.reminders === false) { sentGuest.add(key); sentHost.add(key); continue; }
+          if (todo.guest.includes(d) && !b.remindedGuest) {
+            b.remindedGuest = true; changed = true; sentGuest.add(key);
+            const ownerAddress = await deps.ownerEmail?.(owner).catch(() => "") ?? "";
+            await tellGuest(b, cfg, `Reminder: ${b.typeName} with ${cfg.name}`, `A reminder: you're booked with ${esc(cfg.name)} soon.`, ownerAddress);
+          } else if (todo.guest.includes(d)) sentGuest.add(key);
+          if (todo.host.includes(d) && !b.remindedOwner) {
+            b.remindedOwner = true; changed = true; sentHost.add(key);
+            const mins = Math.max(1, Math.round((b.at - now()) / 60_000));
+            await Promise.resolve(deps.notify?.(owner, { title: `In ${mins} min: ${b.typeName}`, body: `With ${b.name}${b.location.detail ? ` · ${b.location.detail}` : ""}`, url: "#/pro?app=bookings", tag: `booking-${b.id}` })).catch(() => null);
+          } else if (todo.host.includes(d)) sentHost.add(key);
+        }
+        if (changed) await saveList(owner, list);
+      } catch (e: any) { console.error("[bookings] reminders failed:", e?.message); }
+    }
+    if (sentGuest.size || sentHost.size) await changeDue((list) => list.map((d) => {
+      const key = `${d.owner}:${d.id}`;
+      return { ...d, ...(sentGuest.has(key) ? { guest: true } : {}), ...(sentHost.has(key) ? { host: true } : {}) };
+    }).filter((d) => !(d.guest && d.host)));
+    return { guests: sentGuest.size, owners: sentHost.size };
+  };
+  if (deps.remindEveryMs && deps.remindEveryMs > 0) {
+    const timer = setInterval(() => { void runReminders().catch(() => null); }, deps.remindEveryMs);
+    (timer as any).unref?.();
+  }
 
   // ─── A guest's own booking, from the private link in their email ───
   const byToken = async (req: any, res: any) => {
@@ -269,6 +323,7 @@ export function registerAriseBookingsRoutes(app: Express, authMiddleware: Reques
     res.set({ "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `attachment; filename="booking.ics"`, "Cache-Control": "no-store" });
     res.send(bookingIcs(r.b, r.cfg.name, manageUrl(r.b)));
   });
+  return { runReminders };
 }
 
 /** The owner's calendars for bookings: Arise Sites' (busy times and adding), plus taking a cancelled booking off. */

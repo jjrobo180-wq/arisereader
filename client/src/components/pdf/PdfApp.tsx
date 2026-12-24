@@ -2,18 +2,18 @@
 // (#/pro?app=pdf, opened inside the hub by pages/ProApps.tsx). Open, combine, split, reorder, rotate and delete pages;
 // add text, highlights, drawings, white-out, pictures, checkmarks, dates and signatures; fill in a PDF's form; number
 // the pages or stamp a watermark; turn pictures into a PDF or a PDF into pictures; make a PDF smaller; and ask the AI
-// about it. Files never leave the device except for the AI (only the PDF's words); recent files are kept on this
-// device. pdf.js draws and pdf-lib writes (lib/pdfKit.ts).
+// about it. Saved PDFs go to the person's account (server/cloudFiles.ts) so they're on every device, with a copy on
+// this one for offline; the AI only ever gets the PDF's words. pdf.js draws and pdf-lib writes (lib/pdfKit.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, ArrowRight, Calendar, Check, CheckSquare, ChevronLeft, ChevronRight, Combine, Copy, Download, Eraser, FileDown, FilePlus2, FileStack, FileText, Highlighter, ImageDown, ImagePlus,
+  ArrowLeft, ArrowRight, Calendar, Check, CheckSquare, ChevronLeft, ChevronRight, Cloud, CloudOff, Combine, Copy, Download, Eraser, FileDown, FilePlus2, FileStack, FileText, Highlighter, ImageDown, ImagePlus,
   Images, Loader2, MessageSquareText, Minimize2, MousePointer2, PenLine, PenTool, Plus, RotateCcw, RotateCw, Signature, Sparkles, Square, Stamp, Trash2, Type, Undo2, Upload, X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi } from "@/lib/cloudDocs";
 import { canvasJpeg, drawPage, imageForPdf, loadPdfLib, openPdf, pageText, pdfSafeText, type PdfjsDoc } from "@/lib/pdfKit";
 import SignatureMaker, { savedSignature } from "@/components/sign/SignatureMaker";
-import { AppHead, Empty, Seg, Sheet, ago, deviceStore, fmtBytes, newId, safeName, saveOrShare, useToast } from "@/components/premium-kit/kit";
+import { AppHead, Empty, Seg, Sheet, ago, cloudFiles, deviceStore, fmtBytes, newId, safeName, saveOrShare, useToast, type CloudFile } from "@/components/premium-kit/kit";
 
 const recent = deviceStore("pdf");
 type Source = { id: string; name: string } & ({ kind: "pdf"; bytes: Uint8Array; doc: PdfjsDoc; locked: boolean } | { kind: "image"; bytes: Uint8Array; type: "jpg" | "png"; width: number; height: number; url: string } | { kind: "blank"; width: number; height: number });
@@ -24,6 +24,8 @@ type Ann = { id: string; page: string; kind: AnnKind; x: number; y: number; w: n
 type Work = { name: string; pages: PageRef[]; anns: Ann[]; numbers: boolean; watermark: string; fields: Record<string, string | boolean> };
 type Tool = "select" | "text" | "highlight" | "draw" | "rect" | "whiteout" | "check" | "date" | "sign" | "image";
 type Recent = { id: string; name: string; at: string; size: number; bytes: Uint8Array };
+/** A PDF in the list: on this device, in the account, or both. */
+type RecentRow = Omit<Recent, "bytes"> & { where: "device" | "cloud" | "both" };
 const COLORS = ["#111827", "#dc2626", "#2563eb", "#16a34a", "#9333ea", "#f59e0b"];
 const HL = ["#fde047", "#86efac", "#93c5fd", "#f9a8d4"];
 const thumbs = new Map<string, string>();
@@ -38,23 +40,67 @@ export default function PdfApp() {
   const [view, setView] = useState<"home" | "pages" | "edit" | "ask" | "compress" | "images">("home");
   const [pageAt, setPageAt] = useState(0);
   const [busy, setBusy] = useState("");
-  const [recents, setRecents] = useState<Omit<Recent, "bytes">[]>([]);
+  const [recents, setRecents] = useState<RecentRow[]>([]);
   const [pw, setPw] = useState<{ wrong: boolean; resolve: (p: string | null) => void } | null>(null);
   const [fields, setFields] = useState<{ name: string; kind: "text" | "check" | "choice"; options?: string[] }[]>([]);
   const { say, node: toast } = useToast();
   const fileIn = useRef<HTMLInputElement>(null);
   const pickFor = useRef<"open" | "organize" | "combine" | "images" | "add" | "compress" | "toimages" | "ask">("open");
 
+  // Your PDFs: saved to your account (server/cloudFiles.ts) so they're on every device, with a copy on this one for
+  // offline. On this device, the 20 newest are kept; in the account, every one until you remove it.
+  const cloud = useMemo(() => cloudFiles("pdf", token), [token]);
   const loadRecents = useCallback(async () => {
-    try { const keys = await recent.keys(); const list = (await Promise.all(keys.map((k) => recent.get<Recent>(k)))).filter(Boolean) as Recent[]; setRecents(list.sort((a, b) => b.at.localeCompare(a.at)).map(({ bytes, ...r }) => r)); } catch { /* no storage */ }
-  }, []);
+    let local: Recent[] = [];
+    try { const keys = await recent.keys(); local = (await Promise.all(keys.map((k) => recent.get<Recent>(k)))).filter(Boolean) as Recent[]; } catch { /* no storage */ }
+    const show = (cloudList: CloudFile[] | null) => {
+      const m = new Map<string, RecentRow>();
+      for (const c of cloudList ?? []) { const id = c.name.replace(/\.pdf$/, ""); m.set(id, { id, name: String(c.meta?.name || "Document.pdf"), at: c.at, size: c.size, where: "cloud" }); }
+      for (const r of local) m.set(r.id, { id: r.id, name: r.name, at: r.at, size: r.size, where: cloudList?.some((c) => c.name === `${r.id}.pdf`) ? "both" : cloudList ? "device" : "both" });
+      setRecents([...m.values()].sort((a, b) => b.at.localeCompare(a.at)));
+    };
+    show(null);
+    if (!token) return;
+    try {
+      const list = (await cloud.list()).files.filter((f) => f.name.endsWith(".pdf"));
+      show(list);
+      // Saved while offline: send them up now.
+      for (const r of local) if (!list.some((c) => c.name === `${r.id}.pdf`)) await cloud.put(`${r.id}.pdf`, new Blob([r.bytes], { type: "application/pdf" }), { name: r.name }).catch(() => {});
+      if (local.some((r) => !list.some((c) => c.name === `${r.id}.pdf`))) show((await cloud.list()).files.filter((f) => f.name.endsWith(".pdf")));
+    } catch { /* offline: this device's copies still show */ }
+  }, [token, cloud]);
   useEffect(() => { void loadRecents(); }, [loadRecents]);
   const remember = async (name: string, bytes: Uint8Array) => {
+    const id = newId();
     try {
-      const id = newId(); await recent.set(id, { id, name, at: new Date().toISOString(), size: bytes.length, bytes });
-      const keys = await recent.keys(); if (keys.length > 12) { const all = (await Promise.all(keys.map((k) => recent.get<Recent>(k)))).filter(Boolean) as Recent[]; for (const r of all.sort((a, b) => a.at.localeCompare(b.at)).slice(0, keys.length - 12)) await recent.del(r.id); }
-      void loadRecents();
+      await recent.set(id, { id, name, at: new Date().toISOString(), size: bytes.length, bytes });
+      const keys = await recent.keys(); if (keys.length > 20) { const all = (await Promise.all(keys.map((k) => recent.get<Recent>(k)))).filter(Boolean) as Recent[]; for (const r of all.sort((a, b) => a.at.localeCompare(b.at)).slice(0, keys.length - 20)) await recent.del(r.id); }
     } catch { /* this device can't keep it */ }
+    try { await cloud.put(`${id}.pdf`, new Blob([bytes], { type: "application/pdf" }), { name }); }
+    catch (e: any) { if (e?.status === 507) say(e.message); }
+    void loadRecents();
+  };
+  const openRecent = async (id: string) => {
+    setBusy("Opening…");
+    try {
+      let r = await recent.get<Recent>(id).catch(() => undefined);
+      if (!r) {
+        const row = recents.find((x) => x.id === id);
+        const bytes = new Uint8Array(await (await cloud.get(`${id}.pdf`)).arrayBuffer());
+        r = { id, name: row?.name || "Document.pdf", at: row?.at || new Date().toISOString(), size: bytes.length, bytes };
+        await recent.set(id, r).catch(() => {});
+      }
+      const f = new File([r.bytes], r.name, { type: "application/pdf" }); pickFor.current = "open";
+      const { pages } = await addFiles([f], true);
+      if (pages.length) { setPageAt(0); setView("edit"); }
+    } catch (e: any) { say(e?.message || "That file couldn't be opened."); } finally { setBusy(""); void loadRecents(); }
+  };
+  const removeRecent = async (id: string) => {
+    const row = recents.find((x) => x.id === id);
+    if (!window.confirm(`Remove ${row?.name || "this PDF"} from your PDFs on every device?`)) return;
+    await recent.del(id).catch(() => {});
+    await cloud.del([`${id}.pdf`]).catch(() => {});
+    void loadRecents();
   };
 
   const change = (fn: (w: Work) => Work) => setWork((w) => { if (!w) return w; setHistory((h) => [...h.slice(-40), w]); return fn(w); });
@@ -209,8 +255,7 @@ export default function PdfApp() {
 
   return <div className="pk-root mx-auto max-w-5xl space-y-4 px-1 py-2 sm:px-2 sm:py-4" style={{ ["--pk-accent" as any]: "#dc2626" }} data-testid="pdf-app">
     <input ref={fileIn} type="file" className="hidden" onChange={(e) => void onPicked(e.target.files)} data-testid="pdf-file" />
-    {!work || view === "home" ? <Home pick={pick} recents={recents} openRecent={async (id) => { const r = await recent.get<Recent>(id); if (!r) return; setBusy("Opening…"); try { const f = new File([r.bytes], r.name, { type: "application/pdf" }); pickFor.current = "open"; const { pages } = await addFiles([f], true); if (pages.length) { setPageAt(0); setView("edit"); } } catch (e: any) { say(e?.message || "That file couldn't be opened."); } finally { setBusy(""); } }}
-      removeRecent={async (id) => { await recent.del(id).catch(() => {}); void loadRecents(); }} />
+    {!work || view === "home" ? <Home pick={pick} recents={recents} openRecent={(id) => void openRecent(id)} removeRecent={(id) => void removeRecent(id)} />
       : <>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="pk-icon-btn" onClick={close} aria-label="Close this PDF" data-testid="pdf-close"><ArrowLeft className="h-5 w-5" /></button>
@@ -231,7 +276,7 @@ export default function PdfApp() {
   </div>;
 }
 
-function Home({ pick, recents, openRecent, removeRecent }: { pick: (why: any, accept?: string) => void; recents: Omit<Recent, "bytes">[]; openRecent: (id: string) => void; removeRecent: (id: string) => void }) {
+function Home({ pick, recents, openRecent, removeRecent }: { pick: (why: any, accept?: string) => void; recents: RecentRow[]; openRecent: (id: string) => void; removeRecent: (id: string) => void }) {
   const tools: { why: string; accept?: string; icon: React.ReactNode; title: string; text: string; testId: string }[] = [
     { why: "open", icon: <PenTool className="h-5 w-5" />, title: "Edit & sign", text: "Add text, highlights, drawings, white-out, a signature. Fill in forms.", testId: "pdf-tool-edit" },
     { why: "combine", icon: <Combine className="h-5 w-5" />, title: "Combine files", text: "Put PDFs and pictures together into one PDF.", accept: "application/pdf,.pdf,image/*", testId: "pdf-tool-combine" },
@@ -242,12 +287,12 @@ function Home({ pick, recents, openRecent, removeRecent }: { pick: (why: any, ac
     { why: "ask", icon: <Sparkles className="h-5 w-5" />, title: "Ask AI", text: "Get a summary, or ask anything about a PDF.", testId: "pdf-tool-ask" },
   ];
   return <div className="space-y-4">
-    <AppHead icon={<FileText className="h-6 w-6" />} title="PDF" sub="Edit, sign, combine and shrink PDFs. Your files stay on this device." right={<button type="button" className="pk-btn pk-primary" onClick={() => pick("open")} data-testid="pdf-open"><Upload className="h-4 w-4" />Open a PDF</button>} />
+    <AppHead icon={<FileText className="h-6 w-6" />} title="PDF" sub="Edit, sign, combine and shrink PDFs. Saved to your account, on every device." right={<button type="button" className="pk-btn pk-primary" onClick={() => pick("open")} data-testid="pdf-open"><Upload className="h-4 w-4" />Open a PDF</button>} />
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{tools.map((t) => <button key={t.title} type="button" className="pk-card flex items-start gap-3 p-4 text-left transition hover:shadow-md" onClick={() => pick(t.why, t.accept)} data-testid={t.testId}>
       <span className="pk-icon h-11 w-11">{t.icon}</span><span><span className="block font-black">{t.title}</span><span className="pk-sub block text-sm">{t.text}</span></span></button>)}</div>
-    {recents.length > 0 && <div className="pk-card p-2"><p className="px-3 pt-2 font-black">Recent on this device</p>
-      <ul>{recents.map((r) => <li key={r.id} className="flex items-center"><button type="button" className="pk-row" onClick={() => openRecent(r.id)}><FileText className="pk-faint h-5 w-5 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{r.name}</span><span className="pk-faint text-xs">{fmtBytes(r.size)} · {ago(r.at)}</span></span></button>
-        <button type="button" className="pk-icon-btn mr-2" aria-label={`Forget ${r.name}`} onClick={() => removeRecent(r.id)}><X className="h-4 w-4" /></button></li>)}</ul></div>}
+    {recents.length > 0 && <div className="pk-card p-2"><p className="px-3 pt-2 font-black">Your PDFs</p><p className="pk-faint px-3 text-xs">Saved to your account, on all your devices.</p>
+      <ul>{recents.map((r) => <li key={r.id} className="flex items-center"><button type="button" className="pk-row" onClick={() => openRecent(r.id)}><FileText className="pk-faint h-5 w-5 shrink-0" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{r.name}</span><span className="pk-faint flex items-center gap-1 text-xs">{r.where === "device" ? <CloudOff className="h-3.5 w-3.5" /> : <Cloud className="h-3.5 w-3.5" />}{fmtBytes(r.size)} · {ago(r.at)}{r.where === "device" ? " · this device only, saving to your account…" : ""}</span></span></button>
+        <button type="button" className="pk-icon-btn mr-2" aria-label={`Remove ${r.name}`} onClick={() => removeRecent(r.id)}><X className="h-4 w-4" /></button></li>)}</ul></div>}
   </div>;
 }
 

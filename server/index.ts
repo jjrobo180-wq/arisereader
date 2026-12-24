@@ -311,6 +311,12 @@ app.use("/api/apps/ai", express.json({ limit: "200kb" }));
 app.use("/api/scan/read", (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.json({ limit: "8mb" }));
 app.use("/api/read-later/save", express.json({ limit: "1mb" }));
 app.use("/api/bookings/me", express.json({ limit: "512kb" }));
+// Arise PDF's and Scan's files saved to the account (server/cloudFiles.ts): read as raw bytes, even a scan's JSON notes,
+// before the global JSON parser takes them. Signed in first, so a stranger can't make the server read 30 MB.
+app.use(/^\/api\/cloud-files\/(pdf|scan)\/[^/]+$/, (req, res, next) => {
+  if (req.method !== "PUT") return next();
+  authMiddleware(req, res, (err?: any) => (err ? next(err) : express.raw({ type: () => true, limit: "30mb" })(req, res, next))).catch(next);
+});
 // Arise Intelligence: the chat, a picture of the person's app, each plugin's detail and attached files (photos, PDFs, documents).
 app.use("/api/assistant", express.json({ limit: "40mb" }));
 // LifeHub workspaces can exceed the default 100 KB JSON request size.

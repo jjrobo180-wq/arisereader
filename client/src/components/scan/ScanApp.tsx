@@ -2,17 +2,20 @@
 // opened inside the hub by pages/ProApps.tsx). Take photos of pages (or pick them), and Scan finds each page's edges,
 // flattens it, and cleans it up (colour, grey or black and white). Multi-page documents, reorder, re-crop, rotate,
 // read the words with AI (server/ariseScan.ts) to copy them or make the PDF searchable, and save or share as a PDF or
-// pictures. Scans are kept on this device. The picture work is shared/scanImage.ts; the PDF is pdf-lib (lib/pdfKit.ts).
-import { useCallback, useEffect, useRef, useState } from "react";
+// pictures. Scans are kept on this device and in the person's account, so they're on every device (shared/scanSync.ts). The picture work is shared/scanImage.ts; the PDF is pdf-lib (lib/pdfKit.ts).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, Check, Copy, Crop, Download, ImageDown, ImagePlus, Loader2, Maximize, Pencil, Plus, RotateCcw, RotateCw, ScanLine, ScanText, Share2, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { canvasJpeg, loadPdfLib, PAGE_SIZES, pdfSafeText } from "@/lib/pdfKit";
 import { applyLook, findPageCorners, flatSize, flatten, turn, type Img, type Pt, type ScanLook } from "@shared/scanImage";
-import { AppHead, Empty, Seg, Sheet, ago, copyText, deviceStore, kitApi, newId, safeName, saveOrShare, useToast } from "@/components/premium-kit/kit";
+import { AppHead, Empty, Seg, Sheet, ago, cloudFiles, copyText, deviceStore, kitApi, newId, safeName, saveOrShare, useToast, type CloudFile } from "@/components/premium-kit/kit";
+import { orphanScanFiles, planScanSync, readScanMeta, scanDocFile, scanImageFile, scanMeta, scanPhotoFile, scanPictureFiles } from "@shared/scanSync";
 
 const store = deviceStore("scan");
-type ScanPage = { id: string; photo: Blob; corners: Pt[]; look: ScanLook; bright: number; rotate: number; image: Blob; w: number; h: number; text?: string };
-type ScanDoc = { id: string; name: string; at: string; pages: ScanPage[]; size: "fit" | "letter" | "a4" };
+type ScanPage = { id: string; photo: Blob; corners: Pt[]; look: ScanLook; bright: number; rotate: number; image: Blob; w: number; h: number; text?: string; rev?: string };
+/** `sent` and `cloudAt` track what's already in the account (shared/scanSync.ts). */
+type ScanDoc = { id: string; name: string; at: string; pages: ScanPage[]; size: "fit" | "letter" | "a4"; sent?: string[]; cloudAt?: string };
+const jpeg = (b: Blob) => (b.type === "image/jpeg" ? b : new Blob([b], { type: "image/jpeg" }));
 const LOOKS: { id: ScanLook; label: string }[] = [{ id: "auto", label: "Clean" }, { id: "gray", label: "Grey" }, { id: "bw", label: "Black & white" }, { id: "photo", label: "Photo" }];
 
 /** A photo as pixels, at most `max` on its long side, turned upright (browsers apply the camera's EXIF turn). */
@@ -51,11 +54,73 @@ export default function ScanApp() {
   const cam = useRef<HTMLInputElement>(null), lib = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
-    try { const keys = await store.keys(); const all = (await Promise.all(keys.map((k) => store.get<ScanDoc>(k)))).filter(Boolean) as ScanDoc[]; setDocs(all.sort((a, b) => b.at.localeCompare(a.at))); }
-    catch { setDocs([]); }
+    try { const keys = await store.keys(); const all = (await Promise.all(keys.map((k) => store.get<ScanDoc>(k)))).filter(Boolean) as ScanDoc[]; setDocs(all.sort((a, b) => b.at.localeCompare(a.at))); return all; }
+    catch { setDocs([]); return []; }
   }, []);
-  useEffect(() => { void load(); }, [load]);
-  const persist = async (d: ScanDoc) => { setDoc(d); try { await store.set(d.id, d); } catch { say("This device is out of room: the scan couldn't be kept. Save it as a PDF now."); } void load(); };
+
+  // Your scans in your account, so they're on every device (shared/scanSync.ts, server/cloudFiles.ts).
+  const cloud = useMemo(() => cloudFiles("scan", token), [token]);
+  const syncing = useRef<Promise<void> | null>(null);
+  const push = async (d: ScanDoc, listed: CloudFile[]) => {
+    const have = new Set([...(d.sent ?? []), ...listed.map((f) => f.name)]);
+    for (const p of d.pages) {
+      if (!have.has(scanPhotoFile(d.id, p.id))) await cloud.put(scanPhotoFile(d.id, p.id), jpeg(p.photo));
+      if (!have.has(scanImageFile(d.id, p))) await cloud.put(scanImageFile(d.id, p), jpeg(p.image));
+    }
+    await cloud.put(scanDocFile(d.id), new Blob([JSON.stringify(scanMeta(d as any))], { type: "application/json" }), { at: d.at });
+    const cur = await store.get<ScanDoc>(d.id).catch(() => undefined);
+    if (cur && cur.at === d.at) await store.set(d.id, { ...cur, sent: scanPictureFiles(scanMeta(d as any)), cloudAt: d.at }).catch(() => {});
+  };
+  const pull = async (id: string) => {
+    const meta = readScanMeta(JSON.parse(await (await cloud.get(scanDocFile(id))).text()));
+    if (!meta) return;
+    const old = await store.get<ScanDoc>(id).catch(() => undefined);
+    const pages: ScanPage[] = [];
+    for (const m of meta.pages) {
+      const was = old?.pages.find((p) => p.id === m.id);
+      const photo = was?.photo ?? await cloud.get(scanPhotoFile(id, m.id));
+      const image = was && (was.rev || "0") === (m.rev || "0") ? was.image : await cloud.get(scanImageFile(id, m));
+      pages.push({ ...m, look: m.look as ScanLook, corners: m.corners as Pt[], photo, image });
+    }
+    await store.set(id, { ...meta, size: meta.size as ScanDoc["size"], pages, sent: scanPictureFiles(meta), cloudAt: meta.at });
+  };
+  const sync = useCallback(() => {
+    if (!token) return Promise.resolve();
+    if (syncing.current) return syncing.current;
+    syncing.current = (async () => {
+      try {
+        const listed = (await cloud.list()).files;
+        const local = (await Promise.all((await store.keys()).map((k) => store.get<ScanDoc>(k)))).filter(Boolean) as ScanDoc[];
+        const plan = planScanSync(local, listed);
+        for (const id of plan.dropLocal) await store.del(id).catch(() => {});
+        for (const id of plan.pull) await pull(id).catch(() => {});
+        for (const id of plan.push) { const d = local.find((x) => x.id === id); if (d) await push(d, listed).catch((e: any) => { if (e?.status === 507) say(e.message); }); }
+        const now = (await Promise.all((await store.keys()).map((k) => store.get<ScanDoc>(k)))).filter(Boolean) as ScanDoc[];
+        // Only scans now the same here and in the account, so nothing another device just sent is touched.
+        const same = now.filter((d) => d.cloudAt === d.at && listed.some((f) => f.name === scanDocFile(d.id) && String(f.meta?.at || "") === d.at));
+        const extra = orphanScanFiles(same.map((d) => scanMeta(d as any)), listed);
+        if (extra.length) await cloud.del(extra).catch(() => {});
+        if (plan.pull.length || plan.dropLocal.length) {
+          const all = await load();
+          setDoc((open) => (open ? all.find((d) => d.id === open.id) ?? null : open));
+        }
+      } catch { /* offline: try again next time */ } finally { syncing.current = null; }
+    })();
+    return syncing.current;
+  }, [token, cloud, load]);
+  useEffect(() => { void load().then(() => sync()); }, [load, sync]);
+  useEffect(() => { const back = () => { if (document.visibilityState === "visible") void sync(); }; document.addEventListener("visibilitychange", back); return () => document.removeEventListener("visibilitychange", back); }, [sync]);
+  const persist = async (changed: ScanDoc) => {
+    const d = { ...changed, at: new Date().toISOString() };
+    setDoc(d);
+    try { await store.set(d.id, d); } catch { say("This device is out of room: the scan couldn't be kept. Save it as a PDF now."); }
+    void load(); void sync();
+  };
+  const remove = async (d: ScanDoc) => {
+    await store.del(d.id).catch(() => {});
+    await cloud.del([scanDocFile(d.id), ...scanPictureFiles(scanMeta(d as any)), ...(d.sent ?? [])]).catch(() => {});
+    setDoc(null); void load(); say("Scan deleted.");
+  };
 
   // Photos in → one crop screen at a time.
   const nextPhoto = async (list: Blob[]) => {
@@ -77,7 +142,7 @@ export default function ScanApp() {
     setBusy("Cleaning it up…");
     try {
       const r = await render(photo, p);
-      const page = { ...p, ...r, text: isNew ? undefined : p.text };
+      const page = { ...p, ...r, text: isNew ? undefined : p.text, rev: newId() };
       const base = doc ?? { id: newId(), name: `Scan ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`, at: new Date().toISOString(), pages: [], size: "fit" as const };
       const pages = isNew ? [...base.pages, page] : base.pages.map((x) => (x.id === p.id ? page : x));
       await persist({ ...base, at: new Date().toISOString(), pages });
@@ -92,9 +157,9 @@ export default function ScanApp() {
     <input ref={cam} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { startDoc(); take(e.target.files, e.target); }} data-testid="scan-camera" />
     <input ref={lib} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { startDoc(); take(e.target.files, e.target); }} data-testid="scan-import" />
     {crop ? <CropView photo={crop.photo} page={crop.page} isNew={crop.isNew} left={queue.length} onCancel={() => { setCrop(null); setQueue([]); }} onKeep={(p) => void keepPage(p, crop.photo, crop.isNew)} />
-      : doc ? <DocView doc={doc} token={token} persist={persist} onBack={() => { setDoc(null); void load(); }} onAdd={() => cam.current?.click()} onImport={() => lib.current?.click()} onRecrop={(p) => void recrop(p)} onDelete={async () => { await store.del(doc.id).catch(() => {}); setDoc(null); void load(); say("Scan deleted."); }} say={say} setBusy={setBusy} />
+      : doc ? <DocView doc={doc} token={token} persist={persist} onBack={() => { setDoc(null); void load(); }} onAdd={() => cam.current?.click()} onImport={() => lib.current?.click()} onRecrop={(p) => void recrop(p)} onDelete={() => void remove(doc)} say={say} setBusy={setBusy} />
       : <>
-        <AppHead icon={<ScanLine className="h-6 w-6" />} title="Scan" sub="Turn paper into clean PDFs. Scans stay on this device." />
+        <AppHead icon={<ScanLine className="h-6 w-6" />} title="Scan" sub="Turn paper into clean PDFs. Saved to your account, on every device." />
         <div className="grid gap-3 sm:grid-cols-2">
           <button type="button" className="pk-hero flex items-center gap-4 p-5 text-left" onClick={() => cam.current?.click()} data-testid="scan-new"><span className="grid h-14 w-14 place-items-center rounded-2xl text-white" style={{ background: "var(--pk-accent)" }}><Camera className="h-7 w-7" /></span><span><span className="block text-lg font-black">Scan a document</span><span className="pk-sub block text-sm">Take a photo of each page</span></span></button>
           <button type="button" className="pk-card flex items-center gap-4 p-5 text-left" onClick={() => lib.current?.click()} data-testid="scan-pick"><span className="pk-icon h-14 w-14"><ImagePlus className="h-7 w-7" /></span><span><span className="block text-lg font-black">From your photos</span><span className="pk-sub block text-sm">Pick pictures you already took</span></span></button>
@@ -255,9 +320,9 @@ function DocView({ doc, token, persist, onBack, onAdd, onImport, onRecrop, onDel
         <button type="button" className="pk-btn pk-second" onClick={() => void savePdf(true)}><Share2 className="h-4 w-4" />Share</button>
         <button type="button" className="pk-btn pk-second" onClick={() => void saveImages()}><ImageDown className="h-4 w-4" />Save as pictures</button>
         <button type="button" className="pk-btn pk-second" onClick={onImport}><ImagePlus className="h-4 w-4" />Add from photos</button>
-        <button type="button" className="pk-btn pk-danger" onClick={() => { if (window.confirm(`Delete “${doc.name}”?`)) onDelete(); }}><Trash2 className="h-4 w-4" />Delete scan</button>
+        <button type="button" className="pk-btn pk-danger" onClick={() => { if (window.confirm(`Delete “${doc.name}” on all your devices?`)) onDelete(); }}><Trash2 className="h-4 w-4" />Delete scan</button>
       </div>
-      <p className="pk-faint text-xs">Reading words sends the page's picture to Arise's AI, which reads it and keeps nothing. Everything else stays on this device.</p>
+      <p className="pk-faint text-xs">Reading words sends the page's picture to Arise's AI, which reads it and keeps nothing. Your scans are saved to your account, where only you can see them.</p>
     </div>}
     {textOf && <Sheet title="The words on this page" onClose={() => setTextOf(null)} wide>
       {textOf.text ? <><pre className="pk-raised max-h-[55vh] overflow-y-auto whitespace-pre-wrap p-4 font-sans text-sm">{textOf.text}</pre>

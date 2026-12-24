@@ -241,6 +241,7 @@ function PageSettings({ cfg, setCfg, link, token, saved }: { cfg: BookingConfig;
   return <div className="space-y-4">
     <div className="pk-card space-y-4 p-4">
       <div className="flex items-center justify-between gap-3"><div><p className="font-black">Taking bookings</p><p className="pk-sub text-sm">Pause to stop new bookings for a while. Bookings already made stay.</p></div><Toggle on={!cfg.paused} onChange={(on) => setCfg({ ...cfg, paused: !on })} label="Taking bookings" testId="bk-live" /></div>
+      <div className="flex items-center justify-between gap-3"><div><p className="font-black">Reminders</p><p className="pk-sub text-sm">Email your guest a day before, and notify you an hour before.</p></div><Toggle on={cfg.reminders !== false} onChange={(on) => setCfg({ ...cfg, reminders: on })} label="Reminders" testId="bk-reminders" /></div>
       <label className="block"><span className="pk-label">Your name</span><input className="pk-input" value={cfg.name} onChange={(e) => setCfg({ ...cfg, name: e.target.value })} maxLength={80} /></label>
       <HandleField value={cfg.handle} onChange={(handle) => setCfg({ ...cfg, handle })} token={token} mine={saved.handle} />
       <label className="block"><span className="pk-label">A few words about you</span><textarea className="pk-input" value={cfg.about} onChange={(e) => setCfg({ ...cfg, about: e.target.value })} maxLength={1000} placeholder="7th grade science teacher at DSST. Pick a time for a parent conference." /></label>

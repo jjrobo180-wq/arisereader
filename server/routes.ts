@@ -176,6 +176,7 @@ import { hubsFor as sitesHubs, registerAriseSitesRoutes } from "./ariseSites";
 import { bookingHubsFor, registerAriseBookingsRoutes } from "./ariseBookings";
 import { registerReadLaterRoutes } from "./readLater";
 import { registerAriseScanRoutes } from "./ariseScan";
+import { registerCloudFileRoutes } from "./cloudFiles";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
 import { registerMenuUseRoutes } from "./menuUse";
@@ -2169,6 +2170,8 @@ export async function registerRoutes(
     return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
   };
   registerDriveAppRoutes(app, authMiddleware, raw, { getAdminSupabase, storageLimitFor });
+  // Arise PDF's and Arise Scan's files, saved to the account so they're on every device (server/cloudFiles.ts).
+  registerCloudFileRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-files"), storageLimitFor });
   // Arise Memories (server/memories.ts): the family photo vault, in the same bucket and storage space as Drive.
   registerMemoriesRoutes(app, authMiddleware, {
     getAdminSupabase, storageLimitFor, aiMeter: plans.aiMeter,
@@ -2463,6 +2466,8 @@ export async function registerRoutes(
   registerHubFormRoutes(app, authMiddleware, { read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v), notify: (id, message) => notifyUser(id, message) });
   // Arise Bookings (shared/ariseBookings.ts): booking pages at /b/<name>; bookings land on the LifeHub or WorkHub calendar.
   registerAriseBookingsRoutes(app, authMiddleware, {
+    // Reminders: the guest's email a day before, the owner's notification an hour before (server/ariseBookings.ts).
+    ...(process.env.NODE_ENV === "test" ? {} : { remindEveryMs: 5 * 60_000 }),
     store: supabaseMailStore(getAdminSupabase, "arise-bookings"), hubs: bookingHubsFor(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
     sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }),
