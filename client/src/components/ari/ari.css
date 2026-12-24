@@ -98,3 +98,6 @@ html body [data-dark-island] .ari input::placeholder, html body [data-dark-islan
 .ari-check { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--a-line); cursor: pointer; }
 .ari-check input { width: 18px; height: 18px; accent-color: var(--a-ink); flex: none; }
 .ari-ask:focus-within { box-shadow: 0 0 0 1px var(--a-muted); }
+/* The ⓘ sheet (OfflineAriInfo.tsx) slides up. */
+@keyframes ari-info-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { [data-testid="offline-info"] [role="dialog"] { animation: none !important; } }

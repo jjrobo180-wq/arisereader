@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowUp, Bell, Bookmark, Brain, Check, CloudDownload, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, CloudDownload, Info, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, Wifi, WifiOff, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES } from "@shared/todoPlan";
@@ -18,6 +18,7 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
+import OfflineAriInfo from "@/components/ari/OfflineAriInfo";
 import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
@@ -151,6 +152,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const offlineRef = useRef(offlineMode); offlineRef.current = offlineMode;
   // Files read on the device in offline mode, for questions about them later in this chat (kept on this screen only).
   const offDocs = useRef<OfflineDoc[]>([]);
+  // The ⓘ sheet: what offline Ari can do, instead of explaining it in the chat.
+  const [showInfo, setShowInfo] = useState(false);
   const serviceBack = () => setNoService((was) => { if (was) { setBackOnline(true); window.setTimeout(() => setBackOnline(false), 5000); } return false; });
   const serviceLost = () => { setNoService(true); setBackOnline(false); };
   const toggleOffline = () => setOfflineOn((v) => { try { if (v) localStorage.removeItem(OFFLINE_MODE_KEY); else localStorage.setItem(OFFLINE_MODE_KEY, "1"); } catch { /* this time only */ } return !v; });
@@ -731,7 +734,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     </div>
     {/* Offline mode: one tidy button that fetches a newer knowledge pack, and says how it went (Dec 24, 2026: "make the
         check your knowledge button better looking and professional"). */}
-    {offlineMode && <div className="mt-2 flex justify-center">
+    {offlineMode && <div className="mt-2 flex flex-wrap justify-center gap-2">
+      <button type="button" onClick={() => setShowInfo(true)} data-testid="ai-offline-info" aria-haspopup="dialog"
+        className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors"
+        style={{ background: "var(--a-raised)", color: "var(--a-text)", border: "1px solid var(--a-line)" }}>
+        <Info className="h-3.5 w-3.5" />What can offline Ari do?
+      </button>
       <button type="button" onClick={() => void checkKnowledge()} disabled={knowCheck === "checking"} data-testid="ai-check-knowledge" aria-live="polite"
         className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-80"
         style={{ background: knowCheck === "new" ? "var(--a-ok-soft)" : "var(--a-raised)", color: knowCheck === "new" ? "var(--a-ok)" : knowCheck === "offline" || knowCheck === "failed" ? "#9a3412" : "var(--a-text)", border: "1px solid var(--a-line)" }}>
@@ -739,6 +747,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         {knowCheck === "checking" ? "Checking…" : knowCheck === "new" ? "New knowledge added" : knowCheck === "same" ? "Knowledge is up to date" : knowCheck === "offline" ? "Connect to the internet to check" : knowCheck === "failed" ? "Couldn't check. Try again" : "Check for New Knowledge"}
       </button>
     </div>}
+    {showInfo && <OfflineAriInfo onClose={() => setShowInfo(false)} onTry={(t) => { setShowInfo(false); setDraft(t); window.setTimeout(() => box.current?.focus(), 50); }} />}
     <p className="ari-note">{offlineMode ? "Offline mode · answered on this device, nothing leaves it" : ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">
