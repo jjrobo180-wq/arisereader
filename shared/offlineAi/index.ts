@@ -10,6 +10,10 @@ export { peopleAnswer, peopleCount, presidentCount } from "./people";
 export { worldAnswer, worldCounts } from "./world";
 export { wordAnswer, wordCounts } from "./words";
 export { knowledgeCount } from "./count";
+export { medicalAnswer, medicalCount } from "./medical";
+export { historyAnswer, historyCount } from "./history";
+export { geo2Answer, geo2Count } from "./geo2";
+export { mediaAnswer, mediaCount } from "./media";
 export { placeAnswer, COUNTRY_LIST, STATE_LIST, ELEMENT_LIST, PLANET_LIST } from "./places";
 export { findFood, OFFLINE_FOODS } from "./foods";
 

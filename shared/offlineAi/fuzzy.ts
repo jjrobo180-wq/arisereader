@@ -76,8 +76,9 @@ export function fixTyping(text: string, known: (w: string) => boolean = () => fa
 /** Words without filler, for comparing. */
 export const plainWords = (s: string) => s.toLowerCase().replace(/[’']s\b/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean);
 
-/** The entry whose name (any of `names`) is in the question, allowing a letter or two off; longest name wins. */
-export function findEntity<T>(q: string, list: T[], names: (x: T) => string[]): T | null {
+/** The entry whose name (any of `names`) is in the question, allowing a letter or two off; an exact name beats a near one, then longest wins.
+ *  Names shorter than `exactBelow` letters must be spelled right (so "spain" isn't "sprain"). */
+export function findEntity<T>(q: string, list: T[], names: (x: T) => string[], exactBelow = 0): T | null {
   const qw = plainWords(q);
   let best: T | null = null, bestLen = 0, bestD = 9;
   for (const x of list) {
@@ -87,8 +88,9 @@ export function findEntity<T>(q: string, list: T[], names: (x: T) => string[]): 
       const joined = nw.join(" ");
       for (let i = 0; i + nw.length <= qw.length; i++) {
         const cand = qw.slice(i, i + nw.length).join(" ");
-        const d = cand === joined ? 0 : editDistance(cand, joined, allowed(joined));
-        if (d <= allowed(joined) && (joined.length > bestLen || (joined.length === bestLen && d < bestD))) { best = x; bestLen = joined.length; bestD = d; }
+        const d = cand === joined ? 0 : joined.length < exactBelow ? 9 : editDistance(cand, joined, allowed(joined));
+        const exact = d === 0, bestExact = bestD === 0;
+        if (d <= allowed(joined) && ((exact && !bestExact) || (exact === bestExact && (joined.length > bestLen || (joined.length === bestLen && d < bestD))))) { best = x; bestLen = joined.length; bestD = d; }
       }
     }
   }
@@ -101,4 +103,14 @@ export function sameWord(a: string, b: string): boolean {
   const s = (w: string) => w.replace(/(ies|es|s|ed|ing)$/, "");
   if (s(a) === s(b) && s(a).length >= 3) return true;
   return b.length >= 5 && editDistance(a, b, allowed(b)) <= allowed(b);
+}
+
+// Words the newer tables use (names of diseases, medicines, songs, stars...), so the typo fixer leaves them alone
+// ("cancer" isn't "cancel"). Each table adds its text when it loads; the words are split out on first use.
+const extraText: (() => unknown)[] = [];
+let extraWords: Set<string> | null = null;
+export function addVocab(data: () => unknown) { extraText.push(data); extraWords = null; }
+export function extraKnown(w: string): boolean {
+  extraWords ??= new Set(extraText.map((f) => JSON.stringify(f())).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9']+/).filter((x) => x.length >= 4));
+  return extraWords.has(w) || extraWords.has(w.replace(/s$/, ""));
 }

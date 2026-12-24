@@ -17,6 +17,26 @@ const firstSentence = (s: string) => (s.replace(/\n[\s\S]*$/, "").match(/^.*?[.!
 const said = (reply: string): Said => ({ reply, kind: "chat" });
 
 const JOKES = [
+  "What do you call a fake noodle? An impasta.",
+  "Why did the bicycle fall over? It was two tired.",
+  "What do you call a bear with no teeth? A gummy bear.",
+  "Why can't you give Elsa a balloon? Because she'll let it go.",
+  "What did the ocean say to the beach? Nothing, it just waved.",
+  "Why did the math book look sad? It had too many problems.",
+  "How do you organize a space party? You planet.",
+  "What do you call cheese that isn't yours? Nacho cheese.",
+  "Why did the cookie go to the doctor? It felt crummy.",
+  "What did one wall say to the other? I'll meet you at the corner.",
+  "Why do cows wear bells? Because their horns don't work.",
+  "What kind of tree fits in your hand? A palm tree.",
+  "Why did the golfer bring two pairs of pants? In case he got a hole in one.",
+  "What do you call a sleeping dinosaur? A dino-snore.",
+  "Why was the broom late? It over-swept.",
+  "What did the grape do when it got stepped on? It let out a little wine.",
+  "Why don't eggs tell jokes? They'd crack each other up.",
+  "What do you call a dog magician? A labracadabrador.",
+  "Why did the phone wear glasses? It lost its contacts.",
+  "I'm reading a book about anti-gravity. It's impossible to put down.",
   "Why don't scientists trust atoms? Because they make up everything.",
   "I told my calendar a joke about time. It didn't have a moment for it.",
   "Why did the scarecrow win an award? He was outstanding in his field.",
@@ -37,6 +57,16 @@ const JOKES = [
   "I only know 25 letters of the alphabet. I don't know y.",
 ];
 const RIDDLES = [
+  ["What has hands but can't clap?", "A clock."],
+  ["What has a neck but no head?", "A bottle."],
+  ["What can travel around the world while staying in a corner?", "A stamp."],
+  ["What has many teeth but can't bite?", "A comb."],
+  ["What goes up but never comes down?", "Your age."],
+  ["What has one eye but can't see?", "A needle."],
+  ["The more you take, the more you leave behind. What am I?", "Footsteps."],
+  ["What can you catch but not throw?", "A cold."],
+  ["What building has the most stories?", "A library."],
+  ["What has words but never speaks?", "A book."],
   ["What has keys but can't open locks?", "A piano."],
   ["What gets wetter the more it dries?", "A towel."],
   ["What has hands but can't clap?", "A clock."],
@@ -148,6 +178,24 @@ export function talk(question: string, history: Turn[], now: Date, extra: { funF
   if (/\b(motivate me|motivation|inspire me|i need encouragement|encourage me|i can't do this|i give up|i'm overwhelmed|im overwhelmed)\b/.test(q)) return said(`${p(CHEERS)} Want me to break something into smaller steps on your list?`);
   if (/\b(compliment me|say something nice|make me feel better|cheer me up)\b/.test(q)) return said(`${p(COMPLIMENTS)} Want a joke too?`);
   if (/\b(i'm lonely|im lonely|i feel lonely|no one cares|nobody cares)\b/.test(q)) return said("I'm sorry you're feeling that way. Reaching out to one person, even with a short text, can help. If it ever feels like too much, you can call or text 988 to talk to someone any time.");
+
+  // More conversation.
+  if (/^(i had a (bad|rough|terrible|long|hard) day|bad day|rough day|today sucked|today was bad|worst day)[!.]*$/.test(q)) return said(p(["I'm sorry today was rough. Want to talk about what happened, or would a joke help?", "That sounds hard. Be easy on yourself tonight. Want me to add something nice to tomorrow, or just listen?", "Sorry to hear that. Tomorrow's a fresh start. Want to tell me about it?"]));
+  if (/^(i had a (good|great|amazing|awesome) day|good day|great day|today was (good|great|awesome|amazing))[!.]*$/.test(q)) return said(p(["That's great to hear! What was the best part?", "Love that! What made it so good?", "Nice! Days like that are worth remembering."]));
+  if (/^(guess what|you know what|guess what happened)[?!.]*$/.test(q)) return said(p(["What? Tell me!", "Ooh, what happened?", "I'm listening! What is it?"]));
+  if (/^(can i ask you (something|a question)|i have a question|quick question|question for you)[?!.]*$/.test(q)) return said("Of course! Ask away.");
+  if (/\b(i need (some )?advice|can you give me advice|give me advice|i need help with something)\b/.test(q)) return said("I'll do my best. What's going on?");
+  if (/^(i'm back|im back|back|i'm here|im here)[!.]*$/.test(q)) return said(p([`Welcome back${name}!`, `Hey${name}, good to see you again. What's next?`]));
+  if (/\b(are we friends|will you be my friend|be my friend|you're my friend|youre my friend)\b/.test(q)) return said("Of course! I'm always here to help, and I'm glad to be your friend.");
+  if (/\b(meaning of life)\b/.test(q)) return said("Some say 42 (thanks, Douglas Adams). Many people find it in the people they love, the work they care about, their faith, and helping others. What gives your life meaning?");
+  if (/\b(tongue twister)\b/.test(q)) return said(p(["She sells seashells by the seashore.", "Peter Piper picked a peck of pickled peppers.", "How much wood would a woodchuck chuck if a woodchuck could chuck wood?", "Red lorry, yellow lorry.", "Unique New York, unique New York."]) + " Try it three times fast!");
+  if (/\b(do you like|do you love|what do you think (of|about))\b/.test(q) && !/\b(me|my)\b/.test(q)) return said(p(["I don't have opinions like people do, but I'd love to hear what you think about it.", "I can't taste or watch things, but I'm curious: what do you like about it?"]));
+  if (/\b(what did i (just )?(say|ask)|what was my (last )?question)\b/.test(q) && last) return said(`You asked: "${last.q}"`);
+  const choice = /^(?:should i (?:pick|choose|get|do) |pick one:? |choose:? |help me (?:pick|choose|decide):? )?(.+?) or (.+?)\??$/.exec(q);
+  if (choice && /^(should i|pick|choose|help me|which)/.test(q) && choice[1].split(" ").length <= 5 && choice[2].split(" ").length <= 5) return said(`I'd go with ${pick([choice[1].replace(/^(should i |pick one:? |choose:? |help me (pick|choose|decide):? )/, ""), choice[2]], q + now.getMinutes(), now)}. (If you felt a little disappointed hearing that, the other one might be the real answer!)`);
+  if (/\b(sing (me )?a song|can you sing)\b/.test(q)) return said("🎵 La la la... I'm better at lists than lyrics. Want a joke instead?");
+  if (/\b(pickup line|pick up line|rizz me|give me rizz)\b/.test(q)) return said(p(["Are you a to-do list? Because I'd never want to cross you off.", "Are you Wi-Fi? Because I'm feeling a connection, and I'm offline.", "Do you have a calendar? Because I'd love to make a date."]));
+  if (/^(i'm bored of you|this is boring)[!.]*$/.test(q)) return said("Fair! Want a riddle, a fun fact, or a would-you-rather?");
 
   // Fun.
   if (/\b(tell me a joke|a joke|another joke|make me laugh|say something funny|joke)\b/.test(q)) return said(`${p(JOKES)} Want another joke?`);

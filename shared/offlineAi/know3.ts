@@ -1,7 +1,7 @@
 // Arise Offline AI: knowledge tables, part 3 (Dec 23, 2026): champions by year, US cities and states, phrases in
 // other languages, chemical formulas, landmarks, dog breeds, car brands, companies, sports teams, Olympic hosts,
 // alphabets and codes, zodiac signs, birthstones and anniversary gifts. Settled facts; populations are 2020 census.
-import { findEntity, plainWords } from "./fuzzy";
+import { findEntity, plainWords, addVocab } from "./fuzzy";
 
 const rows = (s: string) => s.trim().split("\n").map((l) => l.split("|").map((x) => x.trim()));
 const yearOf = (t: string) => Number(/\b(19[0-9]{2}|20[0-4][0-9])\b/.exec(t)?.[1] ?? NaN);
@@ -836,6 +836,7 @@ function things(q: string, t: string): string | null {
 }
 
 // ── Codes and symbols ───────────────────────────────────────────────────────────────────────────────────────
+addVocab(() => [SUPER_BOWL, WORLD_SERIES, NBA, STANLEY, WORLD_CUP, WOMENS_CUP, SUMMER, WINTER, CITIES, STATE_INFO, FORMULAS, LANDMARKS, DOGS, CARS, COMPANIES, TEAMS]);
 const NATO = "Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu".split(" ");
 const MORSE: Record<string, string> = { a: "·−", b: "−···", c: "−·−·", d: "−··", e: "·", f: "··−·", g: "−−·", h: "····", i: "··", j: "·−−−", k: "−·−", l: "·−··", m: "−−", n: "−·", o: "−−−", p: "·−−·", q: "−−·−", r: "·−·", s: "···", t: "−", u: "··−", v: "···−", w: "·−−", x: "−··−", y: "−·−−", z: "−−··", "0": "−−−−−", "1": "·−−−−", "2": "··−−−", "3": "···−−", "4": "····−", "5": "·····", "6": "−····", "7": "−−···", "8": "−−−··", "9": "−−−−·" };
 const GREEK = "Alpha Α α|Beta Β β|Gamma Γ γ|Delta Δ δ|Epsilon Ε ε|Zeta Ζ ζ|Eta Η η|Theta Θ θ|Iota Ι ι|Kappa Κ κ|Lambda Λ λ|Mu Μ μ|Nu Ν ν|Xi Ξ ξ|Omicron Ο ο|Pi Π π|Rho Ρ ρ|Sigma Σ σ|Tau Τ τ|Upsilon Υ υ|Phi Φ φ|Chi Χ χ|Psi Ψ ψ|Omega Ω ω".split("|");

@@ -1,6 +1,6 @@
 // Arise Offline AI: more people (Dec 23, 2026): each president's years, home state and vice presidents, and about
 // 250 more famous people, settled facts only.
-import { findEntity, plainWords } from "./fuzzy";
+import { findEntity, plainWords, addVocab } from "./fuzzy";
 
 // Number | born–died | born in | vice president(s)
 const PRES = `1|1732–1799|Virginia|John Adams
@@ -336,3 +336,4 @@ export function people2Answer(q: string, presidentNumber: (q: string) => { n: nu
   return /^(Harland|Siddhartha|Jacob)/.test(bio) ? `${person.name}: ${bio}` : `${person.name} ${verb} ${bio}`;
 }
 export { ord };
+addVocab(() => PRES + MORE);
