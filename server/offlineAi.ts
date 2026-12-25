@@ -65,6 +65,7 @@ import { batch49Lines } from "./offlineAiPackBatch49";
 import { batch50Lines } from "./offlineAiPackBatch50";
 import { batch51Lines } from "./offlineAiPackBatch51";
 import { batch52Lines } from "./offlineAiPackBatch52";
+import { batch53Lines } from "./offlineAiPackBatch53";
 import { PACK_SETS } from "./offlineAiPackSets";
 
 export const OFFLINE_PACK_KEY = "offline_ai_pack";
@@ -73,7 +74,7 @@ export function buildPack(adminRaw: string | null | undefined, maxQa: number = P
   let admin: { qa?: unknown; news?: unknown } = {};
   try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
   const extra = cleanPack({ qa: admin.qa, news: admin.news, sets: (admin as any).sets }) ?? { version: "", qa: "", news: [] };
-  const body = `${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${batch7Lines()}\n${batch8Lines()}\n${batch9Lines()}\n${batch11Lines()}\n${batch12Lines()}\n${batch13Lines()}\n${batch14Lines()}\n${batch15Lines()}\n${batch16Lines()}\n${batch17Lines()}\n${batch18Lines()}\n${batch19Lines()}\n${batch20Lines()}\n${batch21Lines()}\n${batch22Lines()}\n${batch23Lines()}\n${batch24Lines()}\n${batch25Lines()}\n${batch26Lines()}\n${batch27Lines()}\n${batch28Lines()}\n${batch29Lines()}\n${batch30Lines()}\n${batch31Lines()}\n${batch32Lines()}\n${batch33Lines()}\n${batch34Lines()}\n${batch35Lines()}\n${batch36Lines()}\n${batch37Lines()}\n${batch38Lines()}\n${batch39Lines()}\n${batch40Lines()}\n${batch41Lines()}\n${batch42Lines()}\n${batch43Lines()}\n${batch44Lines()}\n${batch45Lines()}\n${batch46Lines()}\n${batch47Lines()}\n${batch48Lines()}\n${batch49Lines()}\n${batch50Lines()}\n${batch51Lines()}\n${batch52Lines()}`;
+  const body = `${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${batch7Lines()}\n${batch8Lines()}\n${batch9Lines()}\n${batch11Lines()}\n${batch12Lines()}\n${batch13Lines()}\n${batch14Lines()}\n${batch15Lines()}\n${batch16Lines()}\n${batch17Lines()}\n${batch18Lines()}\n${batch19Lines()}\n${batch20Lines()}\n${batch21Lines()}\n${batch22Lines()}\n${batch23Lines()}\n${batch24Lines()}\n${batch25Lines()}\n${batch26Lines()}\n${batch27Lines()}\n${batch28Lines()}\n${batch29Lines()}\n${batch30Lines()}\n${batch31Lines()}\n${batch32Lines()}\n${batch33Lines()}\n${batch34Lines()}\n${batch35Lines()}\n${batch36Lines()}\n${batch37Lines()}\n${batch38Lines()}\n${batch39Lines()}\n${batch40Lines()}\n${batch41Lines()}\n${batch42Lines()}\n${batch43Lines()}\n${batch44Lines()}\n${batch45Lines()}\n${batch46Lines()}\n${batch47Lines()}\n${batch48Lines()}\n${batch49Lines()}\n${batch50Lines()}\n${batch51Lines()}\n${batch52Lines()}\n${batch53Lines()}`;
   // The spelling guard is made from every answer above, so new batches are covered by themselves (offlineAiPackBatch22.ts).
   const qa = cutQa(`${body}\n${spellGuardLines(body).join("\n")}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
   const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
