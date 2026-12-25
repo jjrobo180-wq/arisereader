@@ -33,8 +33,9 @@ test("Spotlight's menu slides the real page aside, softly, in every hub", () => 
   const menu = read("client/src/components/family-hub/PhoneLookMenu.tsx");
   assert.match(menu, /if \(look === "spotlight"\)/);
   assert.match(menu, /plm-spot-page/);
-  assert.match(menu, /\$\{k\}-lift/);
-  const css = read("client/src/quiet-menu.css");
+  assert.match(menu, /html\.classList\.toggle\("plm-spot-lift", shown\);/);
+  assert.match(menu, /import "@\/spotlight\.css";/);
+  const css = read("client/src/spotlight.css");
   assert.match(css, /html\.plm-spot-on \[data-phone-look="spotlight"\] main\[data-tour\] \{ transform: translateX\(262px\) scale\(\.84\)/);
   assert.match(css, /cubic-bezier\(\.2, \.8, \.2, 1\)/);
   assert.match(css, /\.plm-spot-step \{[^}]*animation-delay: calc\(70ms \+ var\(--i, 0\) \* 35ms\)/, "the rows fade in one after another");
@@ -48,8 +49,7 @@ test("Spotlight's menu slides the real page aside, softly, in every hub", () => 
 });
 
 test("Spotlight names no other company", () => {
-  const css = read("client/src/quiet-menu.css");
-  const block = css.slice(css.indexOf("Spotlight (the owner, Dec 25, 2026"));
+  const block = read("client/src/spotlight.css");
   assert.doesNotMatch(block, /Microsoft|Windows|iOS|Apple Inc/);
   assert.doesNotMatch(MENU_LOOKS.find((m) => m.id === "spotlight")!.detail, /Apple|Microsoft/);
 });

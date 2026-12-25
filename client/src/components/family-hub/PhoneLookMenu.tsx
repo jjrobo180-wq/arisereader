@@ -23,6 +23,7 @@ import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
+import "@/spotlight.css"; // Spotlight, on a phone and a computer
 
 const REOPEN = "arise-phone-menu-reopen";
 
@@ -161,7 +162,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     if (open) { setShown(true); setClosing(false); return; }
     if (!shown) return;
     setClosing(true);
-    const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" || look === "spotlight" ? 400 : 260);
+    const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" ? 380 : look === "spotlight" ? 400 : 260);
     return () => window.clearTimeout(t);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Lilac moves the real page aside and back (the owner, Dec 5, 2026: a drawing of the page slid instead, and the real
@@ -170,14 +171,19 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   // Spotlight moves the real page the same way, with its own classes (plm-spot-lift, plm-spot-on).
   useEffect(() => {
     if (look !== "lilac" && look !== "spotlight") return;
-    const html = document.documentElement, k = look === "lilac" ? "plm-lilac" : "plm-spot";
+    const html = document.documentElement;
+    if (look === "lilac") {
+      html.classList.toggle("plm-lilac-lift", shown);
+      html.classList.toggle("plm-lilac-on", open && shown);
+      return;
+    }
     // Spotlight shrinks the page about the middle of the screen, wherever the page is scrolled to.
-    if (look === "spotlight" && shown && !html.classList.contains("plm-spot-lift")) {
+    if (shown && !html.classList.contains("plm-spot-lift")) {
       const main = document.querySelector<HTMLElement>('[data-phone-look="spotlight"] main[data-tour]');
       if (main) html.style.setProperty("--plm-spot-oy", `${Math.round(window.innerHeight / 2 - main.getBoundingClientRect().top)}px`);
     }
-    html.classList.toggle(`${k}-lift`, shown);
-    html.classList.toggle(`${k}-on`, open && shown);
+    html.classList.toggle("plm-spot-lift", shown);
+    html.classList.toggle("plm-spot-on", open && shown);
   }, [look, open, shown]);
   useEffect(() => () => { document.documentElement.classList.remove("plm-lilac-lift", "plm-lilac-on", "plm-spot-lift", "plm-spot-on"); }, [look]);
   useEffect(() => {

@@ -39,7 +39,7 @@ test("Finder and iPad use Apple's blue for the + button", () => {
   assert.equal(PHONE_ACCENT.finder, "#0a84ff");
   assert.equal(PHONE_ACCENT.ipad, "#007aff");
   assert.equal(PHONE_ACCENT.quiet, "#7968e5");
-  assert.deepEqual(PHONE_LOOK_SWATCHES.map((s) => s.id), ["quiet", "finder", "lilac", "night"]);
+  assert.deepEqual(PHONE_LOOK_SWATCHES.map((s) => s.id), ["quiet", "finder", "lilac", "spotlight", "night"]); // Spotlight, Dec 25, 2026
 });
 
 test("the iPad sheet lists plugins A–Z and searches them", () => {
@@ -107,8 +107,8 @@ test("Lilac on a phone: the page is a padded white panel on lilac, nothing reach
 test("every phone menu animates closing, however it was closed", () => {
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   assert.match(menu, /if \(!shown\) return null;/);
-  assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : 260\);/);
-  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 6, "all six looks");
+  assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : look === "spotlight" \? 400 : 260\);/);
+  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 7, "all seven looks (Spotlight came Dec 25, 2026)");
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
 });

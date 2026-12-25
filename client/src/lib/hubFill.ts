@@ -50,7 +50,8 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       }
       // The Lilac look's menu slides the whole page aside (quiet-menu.css, html.plm-lilac-lift): measured then, the app
       // was placed far off the left edge once the menu closed (the owner, Dec 19, 2026). Wait until it's back.
-      if (html.classList.contains("plm-lilac-lift") || html.classList.contains("plm-spot-lift")) return; // Spotlight slides it too
+      if (html.classList.contains("plm-lilac-lift")) return;
+      if (html.classList.contains("plm-spot-lift")) return; // Spotlight slides the page aside the same way
       // The space the page gives it: its parent's inside (past any padding); its own top (the hub's line can sit above it).
       const parent = el.parentElement ?? el;
       const box = parent.getBoundingClientRect();
