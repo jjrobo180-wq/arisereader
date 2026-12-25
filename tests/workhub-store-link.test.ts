@@ -11,3 +11,9 @@ test("WorkHub's go=store link opens the store on the plugin it names", () => {
   assert.match(hub, /setStoreOpenApp\(go === "templates" \? "@templates" : go === "market" \? "@market" : plugin \|\| null\)/);
   assert.match(hub, /params\.delete\("plugin"\);\n\s+const rest = params\.toString\(\);/);
 });
+
+test("a link to another plugin while the store is open moves the store to that plugin", () => {
+  const store = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(store, /if \(!initialOpen \|\| initialOpen === firstOpen\.current\) return;\s+firstOpen\.current = initialOpen;\s+setRunning\(null\); setOpenId\(initialOpen\);/);
+  assert.match(store, /\}, \[initialOpen\]\);/);
+});

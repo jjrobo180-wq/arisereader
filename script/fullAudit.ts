@@ -215,19 +215,28 @@ for (const it of items) {
       await page.waitForTimeout(4000);
       await closeIntro(page);
     } else {
+      // Back to the hub's Home first, so the plugin before this one is closed.
+      await page.evaluate(([h, t]) => { location.hash = `#/${h}?go=home&t=${t}`; }, [hubPath(it.hub), t - 1] as const);
+      await page.waitForTimeout(500);
       await page.evaluate(([h, id, t]) => { location.hash = `#/${h}?go=store&plugin=${id}&t=${t}`; }, [hubPath(it.hub), it.id, t] as const);
       await page.waitForTimeout(1600);
       const add = page.locator(`[data-testid="plugin-add-${it.id}"]`).last();
       if (await add.isVisible().catch(() => false)) { await add.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(900); }
       const open = page.getByTestId("plugin-open").first();
-      if (await open.isVisible().catch(() => false)) { await open.click({ timeout: 3000 }).catch((e) => { note = `Open didn't click: ${String(e).slice(0, 120)}`; }); opened = !note; await page.waitForTimeout(2600); }
+      if (await open.isVisible().catch(() => false)) {
+        await open.click({ timeout: 3000 }).catch((e) => { note = `Open didn't click: ${String(e).slice(0, 120)}`; });
+        opened = !note;
+        await page.waitForTimeout(2600);
+        // Still on its store page after Open: the button did nothing.
+        if (opened && await page.getByTestId("plugin-open").first().isVisible().catch(() => false)) { opened = false; note = "Open did nothing (still on its store page)"; }
+      }
       else note = it.target === "connection" || it.target === "assistant" ? "a connection or the assistant (no Open button)" : "no Open button on its store page";
       await closeIntro(page);
     }
     const seen = await look(page, MODE === "night");
     const file = `${it.name.replace(/[^\w-]+/g, "_")}.jpg`;
-    await page.screenshot({ path: `${OUT}/shots/${file}`, type: "jpeg", quality: 50 }).catch(() => {});
-    const r = { ...it, mode: MODE, opened, note, shot: file, ...seen, crashes: crashes.slice(c0), consoleErrors: consoleErrors.slice(e0), clientErrors: clientErrors.slice(k0) };
+    await page.screenshot({ path: `${OUT}/shots/${MODE}-${file}`, type: "jpeg", quality: 55, scale: "css" }).catch(() => {});
+    const r = { ...it, mode: MODE, opened, note, shot: `${MODE}-${file}`, ...seen, crashes: crashes.slice(c0), consoleErrors: consoleErrors.slice(e0), clientErrors: clientErrors.slice(k0) };
     results.push(r);
     const bad = r.crashes.length || r.clientErrors.length || seen.snag;
     console.log(`${bad ? "✗" : "·"} ${it.name}${seen.hard.length ? ` hard:${seen.hard.length}` : ""}${seen.bright > 35 ? ` bright:${seen.bright}%` : ""}${seen.wide.length ? " WIDE" : ""}${seen.chars < 30 ? " BLANK" : ""}${r.consoleErrors.length ? ` console:${r.consoleErrors.length}` : ""}${note ? ` (${note})` : ""}`);

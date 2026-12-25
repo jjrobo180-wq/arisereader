@@ -247,6 +247,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [running, setRunning] = useState<string | null>(null);
   const runningRef = useRef(running);
   runningRef.current = running;
+  // A link to another plugin while the store is already open (a shared plugin, a notification, a widget): the store
+  // moves to that plugin's page, leaving the one being used (the audit, Dec 25, 2026: it stayed on the old one).
+  const firstOpen = useRef(initialOpen);
+  useEffect(() => {
+    if (!initialOpen || initialOpen === firstOpen.current) return;
+    firstOpen.current = initialOpen;
+    setRunning(null); setOpenId(initialOpen);
+  }, [initialOpen]);
   const openPlugin = (p: Plugin) => { markUsed(p.id); if (p.target.kind === "kit" && kit) { setRunning(p.target.id); setOpenId(null); } else if (p.target.kind === "notesApp" && notesApp) { setRunning(p.target.id); setOpenId(null); } else onOpen(p); };
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);

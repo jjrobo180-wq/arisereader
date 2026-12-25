@@ -103,6 +103,18 @@ jobs:
           pattern: audit-results-*
           path: results
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audit-shots-*
+          path: shots
+          merge-multiple: true
+      - name: Keep the pictures on the full-audit-shots branch
+        run: |
+          cd shots
+          git init -q -b full-audit-shots
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Whole-app audit pictures ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" full-audit-shots
       - name: Keep the results on the full-audit branch
         run: |
           mkdir -p out && cp results/*.json out/ 2>/dev/null || true
