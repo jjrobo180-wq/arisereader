@@ -29,7 +29,7 @@ test("the tour shows the iPhone Duo as one foldable, open like a book, and frame
   assert.ok(!tour.includes("duoL") && !tour.includes("hinge"), "not two phones and a hinge");
   for (const id of ["dMac", "dIpad", "dDuo", "dWatch", "dTv", "dVis", "dPhA"]) assert.ok(tour.includes(`id="${id}"`), id);
   assert.match(home, /K = sh\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\) \* \(combo \? \.8 \+ \.2 \* Math\.max\(0, Math\.min\(1, window\.__hf \|\| 0\)\) : 1\)\]; \}\)/, "each shot is sized to the screen, a little smaller while the words show");
-  for (const cap of ["One app. 600+ plugins.", "Every plugin, everywhere you are.", "Docs, Sheets and Slides, built in.", "Two plugins, side by side.", "Today, on your wrist.", "Meal plans and weather, for the whole room.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
+  for (const cap of ["One app. 650+ plugins.", "Every plugin, everywhere you are.", "Docs, Sheets and Slides, built in.", "Two plugins, side by side.", "Today, on your wrist.", "Meal plans and weather, for the whole room.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
 });
 
 test("the plugin showcase phone floats on the page, with no box behind it", () => {

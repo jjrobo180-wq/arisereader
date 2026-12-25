@@ -36,12 +36,12 @@ test("the homepage's structured data matches the page", () => {
   const home = read("client/public/educator.html");
   const ld = JSON.parse(home.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
   const g = Object.fromEntries(ld["@graph"].map((x: any) => [x["@type"], x]));
-  assert.match(g.SoftwareApplication.description, /600\+ plugins/);
+  assert.match(g.SoftwareApplication.description, /650\+ plugins/);
   assert.ok(!/IEP|iPhone Duo's folding screen/.test(g.SoftwareApplication.description + g.WebPage.description));
   assert.equal(g.SoftwareApplication.downloadUrl, "https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417");
   const faq = home.slice(home.indexOf('id="faq"'));
   for (const q of g.FAQPage.mainEntity) assert.ok(faq.includes(q.name.replace(/'/g, "&#39;")) || faq.includes(q.name) || faq.includes(q.name.replace(/'/g, "’")), q.name);
-  assert.match(home, /<meta property="og:title" content="Todo Super App: The Free Super App with 600\+ Plugins" \/>/);
+  assert.match(home, /<meta property="og:title" content="Todo Super App: The Free Super App with 650\+ Plugins" \/>/);
   assert.match(home, /<h1[^>]*><span class="sr">Todo Super App, the first super app/, "the headline reads as a sentence first");
 });
 

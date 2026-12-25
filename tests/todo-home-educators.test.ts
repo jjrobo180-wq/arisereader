@@ -11,9 +11,9 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 test("the home page is the white super-app page (Dec 22, 2026), and still has every section and sign-up", () => {
   const home = read("client/public/educator.html");
   const duo = read("client/public/iphone-duo/index.html");
-  assert.match(home, /<title>Todo Super App: The Free Super App with 600\+ Plugins<\/title>/);
+  assert.match(home, /<title>Todo Super App: The Free Super App with 650\+ Plugins<\/title>/);
   assert.match(home, /<h1[^>]*><span class="sr">Todo Super App, the first super app/);
-  assert.match(home, /The first super app · 600\+ plugins/);
+  assert.match(home, /The first super app · 650\+ plugins/);
   for (const w of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(home.includes(w), w);
   assert.match(home, /href="\/app#\/signin\?create">Start free/);
   assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make a Todo Super App account, not an Arise Reader one");
@@ -80,7 +80,7 @@ test("600+ plugins. Your style.: one row of real iPhone renders, with a way into
   // Dec 23, 2026, the owner: "put this under the laptop/watch/phone section".
   assert.ok(html.indexOf('id="story"') < html.indexOf('id="app-showcase"') && html.indexOf('id="app-showcase"') < html.indexOf('id="jobnames"'), "right under the device tour");
   assert.match(sec, /<p class="kick" data-r>Build your own space<\/p>/);
-  assert.match(sec, /600\+ plugins\. Your style\./);
+  assert.match(sec, /650\+ plugins\. Your style\./);
   assert.match(sec, /href="\/plugin-store\/">Browse the Plugin Store →<\/a>/);
   assert.equal((sec.match(/class="gtrack"/g) || []).length, 1, "one row");
   const figs = [...sec.matchAll(/<figure( aria-hidden="true")?><img src="\/home-v2\/r\/i-([a-z-]+)\.webp"/g)];
@@ -103,7 +103,7 @@ test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with t
   const { NOTES_PLANS } = await import("../shared/ariseNotes");
   const sec = home.slice(home.indexOf('id="pricing-title"'), home.indexOf('data-testid="pricing-companies"'));
   assert.ok(sec.includes("<span>Unlimited hubs: Work, Life, Family and more</span>"));
-  assert.ok(sec.includes("<span>600+ plugins: every plugin unlocked, including premium plugins for fitness and health</span>"));
+  assert.ok(sec.includes("<span>650+ plugins: every plugin unlocked, including premium plugins for fitness and health</span>"));
   assert.ok(sec.includes("1,500 minutes of AI note taking a month"));
   assert.equal(NOTES_PLANS.plus.minutes, 1500, "the page states the real minutes");
   for (const gone of ["Podster", "Both hubs", "the paid tier of", "<strong>Arise Notes</strong>", "<strong>Cooked Fitness by Arise</strong>"]) assert.ok(!sec.includes(gone), gone);

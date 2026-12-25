@@ -12,7 +12,7 @@ test("ten one-screen prototypes and a page to pick one, kept out of search", () 
     assert.match(pick, new RegExp(`href="/ai-off/${i}/"`));
     assert.match(p, /<meta name="robots" content="noindex">/, `${i}`);
     assert.match(p, /Todo Super App/, `${i}`);
-    assert.match(p, /<b>The super app\.<\/b> 600\+ plugins\. Starts free\./, `${i}`);
+    assert.match(p, /<b>The super app\.<\/b> 650\+ plugins\. Starts free\./, `${i}`);
     assert.match(p, /Tap the link, or get it on the App Store\./, `${i}`);
     assert.match(p, /href="https:\/\/apps\.apple\.com\/us\/app\/arise-to-do-super-app\/id6828284417"/, `${i}`);
     assert.match(p, /href="\/app#\/signin\?create">Start free</, `${i}`);

@@ -133,7 +133,7 @@ test("one guide: the old coach and spotlight tour are gone, and every hub passes
 test("Todo Super App Unlimited lists plugins, AI and storage, with a 3-day free trial", () => {
   assert.equal(ALL_ACCESS.trialDays, 3);
   const names = ALL_ACCESS.perks.map((p) => p.app);
-  assert.deepEqual(names.slice(0, 3), ["All 600+ plugins", "Arise Intelligence", "50 GB of storage"]);
+  assert.deepEqual(names.slice(0, 3), ["All 650+ plugins", "Arise Intelligence", "50 GB of storage"]);
   const plans = read("server/plans.ts");
   assert.match(plans, /subscription_data: \{ \.\.\.\(trialDays \? \{ trial_period_days: trialDays \} : \{\}\), metadata \}/);
   assert.doesNotMatch(plans, /a month for every app and AI/, "no stale $5 price in the AI message");
