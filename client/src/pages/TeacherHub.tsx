@@ -898,7 +898,8 @@ function TeacherHubPage() {
         else if (go === "you") setYouOpen(true);
         else if (go === "settings") setCustomize(true);
         else if (go === "notes") guideOpenNow.current("notes");
-        else { setStoreOpenApp(go === "templates" ? "@templates" : go === "market" ? "@market" : null); setStore(true); }
+        // "&plugin=": a shared plugin or a link straight to one opens the Plugin Store on it, as in LifeHub.
+        else { const plugin = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80); setStoreOpenApp(go === "templates" ? "@templates" : go === "market" ? "@market" : plugin || null); setStore(true); }
       } else if (go === "notifications") {
         // News's bell (components/family-hub/reads/ReadsKit.tsx): WorkHub's Notification settings.
         setNotifyOpen(true);
@@ -908,7 +909,7 @@ function TeacherHubPage() {
         if (app) { closeApps(); setKitOpen(`in:pro:${app}`); }
         params.delete("app");
       } else return;
-      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m");
+      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m"); params.delete("plugin");
       const rest = params.toString();
       try { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, q)}${rest ? `?${rest}` : ""}`); } catch { /* fine */ }
     };

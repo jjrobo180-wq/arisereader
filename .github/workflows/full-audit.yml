@@ -1,0 +1,113 @@
+name: Whole-app audit (every section, tab and plugin, day and night)
+# script/fullAudit.ts in shards: the built app in iPhone Safari's engine opens every LifeHub and FamilyHub section,
+# every WorkHub tab and every plugin in both Plugin Stores, in day and night mode, and records crashes, console
+# errors, blank or too-wide pages, hard-to-read text and bright panels in night mode, with a picture of each page.
+# The merged results are on the full-audit branch; the pictures are in each shard's "audit-shots-…" artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      modes:
+        description: 'Modes (JSON list): ["day","night"]'
+        required: false
+        default: '["day","night"]'
+permissions:
+  contents: write
+concurrency:
+  group: full-audit
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built-app
+          path: dist/public/
+          retention-days: 2
+  audit:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        mode: ${{ fromJSON(github.event.inputs.modes || '["day","night"]') }}
+        job:
+          - { part: life-sections, shard: 0, shards: 3 }
+          - { part: life-sections, shard: 1, shards: 3 }
+          - { part: life-sections, shard: 2, shards: 3 }
+          - { part: family-sections, shard: 0, shards: 2 }
+          - { part: family-sections, shard: 1, shards: 2 }
+          - { part: work-tabs, shard: 0, shards: 1 }
+          - { part: life-plugins, shard: 0, shards: 4 }
+          - { part: life-plugins, shard: 1, shards: 4 }
+          - { part: life-plugins, shard: 2, shards: 4 }
+          - { part: life-plugins, shard: 3, shards: 4 }
+          - { part: work-plugins, shard: 0, shards: 5 }
+          - { part: work-plugins, shard: 1, shards: 5 }
+          - { part: work-plugins, shard: 2, shards: 5 }
+          - { part: work-plugins, shard: 3, shards: 5 }
+          - { part: work-plugins, shard: 4, shards: 5 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-app
+          path: dist/public/
+      - name: Install a browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps webkit || { sleep 20; npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps webkit; }
+      - name: Open every page
+        timeout-minutes: 45
+        env:
+          MODE: ${{ matrix.mode }}
+          PART: ${{ matrix.job.part }}
+          SHARD: ${{ matrix.job.shard }}
+          SHARDS: ${{ matrix.job.shards }}
+          OUT: audit
+        run: npx tsx script/fullAudit.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-results-${{ matrix.mode }}-${{ matrix.job.part }}-${{ matrix.job.shard }}
+          path: audit/results-*.json
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-shots-${{ matrix.mode }}-${{ matrix.job.part }}-${{ matrix.job.shard }}
+          path: audit/shots/
+          retention-days: 7
+  merge:
+    needs: audit
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: audit-results-*
+          path: results
+          merge-multiple: true
+      - name: Keep the results on the full-audit branch
+        run: |
+          mkdir -p out && cp results/*.json out/ 2>/dev/null || true
+          cd out
+          git init -q -b full-audit
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Whole-app audit ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" full-audit
