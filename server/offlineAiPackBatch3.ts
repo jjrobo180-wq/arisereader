@@ -290,7 +290,7 @@ what is a home run ; home run => In baseball, a home run is a hit that lets the 
 export const ASK_ANIMAL = "what|tell|facts|fact|eat|eats|live|lives|about|describe|know|weigh|big|kind";
 export const ASK_FOOD = "what|tell|made|ingredients|ingredient|about|describe|kind|whats";
 export const ASK_JOB = "do|does|become|job|career|what|tell|about|duties|whats";
-export const keysFor = (n: string, ask: string) => { const w = n.replace(/[^a-z0-9' -]/gi, " ").replace(/-/g, " ").trim().toLowerCase().replace(/\s+/g, " "); return [`${w} ${ask}`, ...(w.includes(" ") || w.length >= 7 ? [w] : [])]; };
+export const keysFor = (n: string, ask: string) => { const w = n.replace(/[’']s\b/g, "").replace(/[^a-z0-9' -]/gi, " ").replace(/-/g, " ").trim().toLowerCase().replace(/\s+/g, " "); return [`${w} ${ask}`, ...(w.includes(" ") || w.length >= 7 ? [w] : [])]; };
 export const names = (name: string, alts: string) => [name, ...alts.split(",").map((x) => x.trim()).filter(Boolean)];
 
 /** The Q&A lines for batch 3. */
