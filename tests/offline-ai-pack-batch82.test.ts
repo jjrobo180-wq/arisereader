@@ -1,0 +1,37 @@
+// Knowledge batch 82 on the server (Dec 25, 2026): more advanced vocabulary with meanings and examples, in the form
+// of batch 80. Before it, the app's dictionary didn't know these words. Every word answers two ways, none repeats a
+// batch 80 word, and words the dictionary already knew keep their answers.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { buildPack } from "../server/offlineAi";
+import { BATCH80, wordAnswer } from "../server/offlineAiPackBatch80";
+import { BATCH82, batch82Lines } from "../server/offlineAiPackBatch82";
+import { offlineAnswer, installPack } from "../shared/offlineAi";
+import { PACK_LIMITS } from "../shared/offlineAi/pack";
+
+const pic = { text: "", refs: {}, more: {} } as any;
+const ask = (q: string) => offlineAnswer(q, { pic, now: new Date("2026-12-24T12:00:00"), history: [] }).reply;
+const twoWays = (qs: string[], a: string, what: string) => assert.ok(qs.filter((q) => ask(q) === a).length >= 2, `${what}: ${qs.map((q) => `${q} -> ${ask(q).slice(0, 50)}`).join(" | ")}`);
+
+test("batch 82 is in the pack, well formed, new, and every line fits on the phone", () => {
+  const pack = buildPack("");
+  for (const line of batch82Lines().split("\n")) { assert.ok(pack.qa.includes(line), line.slice(0, 60)); assert.ok(line.length <= PACK_LIMITS.lineChars); }
+  const seen = new Set(BATCH80.WORDS.map((r) => r[0]));
+  for (const r of BATCH82.WORDS2) {
+    assert.equal(r.length, 4, r[0]);
+    assert.ok(!seen.has(r[0]), `twice: ${r[0]}`); seen.add(r[0]);
+    assert.match(r[1], /^(noun|verb|adjective|adverb)$/, r[0]);
+    assert.ok(/[.!?]$/.test(r[3]), r[0]);
+  }
+});
+
+test("every word answers two ways", () => {
+  installPack(buildPack(""));
+  for (const r of BATCH82.WORDS2) twoWays([`what does ${r[0]} mean`, `define ${r[0]}`, `what is the meaning of ${r[0]}`, `${r[0]} definition`], wordAnswer(r), r[0]);
+});
+
+test("words the dictionary already knew keep their answers", () => {
+  installPack(buildPack(""));
+  assert.match(ask("what does gregarious mean"), /sociable/);
+  assert.match(ask("what does meticulous mean"), /detail/);
+});
