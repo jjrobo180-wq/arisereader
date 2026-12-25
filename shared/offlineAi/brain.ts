@@ -13,7 +13,7 @@ import { playGame } from "./games";
 import { packSet } from "./pack";
 import { paletteFor, type Visual } from "./visual";
 import { computeAnswer } from "./compute";
-import { factAnswer, knownWord, type Fact } from "./facts";
+import { factAnswer, knownWord, packNameAnswer, type Fact } from "./facts";
 import { placeAnswer } from "./places";
 import { findFood } from "./foods";
 import { fixTyping } from "./fuzzy";
@@ -494,7 +494,7 @@ function datedTask(q: string, now: Date): Out {
  *  cloud AI should answer when there's internet). */
 /** Every kind of knowledge, in the order that gives the most specific answer. */
 const capitalOf = (n: string) => COUNTRY_LIST.find((c) => c.name === n)?.capital;
-const know = (q: string, ctx: OfflineContext) => geo3Answer(q, ctx.now) ?? computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? presidentParty(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
+const know = (q: string, ctx: OfflineContext) => geo3Answer(q, ctx.now) ?? computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? presidentParty(q) ?? packNameAnswer(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
   ?? elementMoreAnswer(q) ?? countries3Answer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? natureAnswer(q) ?? extraAnswer(q) ?? sports2Answer(q) ?? medicalAnswer(q) ?? spaceAnswer(q) ?? newsAnswer(q, ctx.now) ?? historyAnswer(q, presidentName) ?? geo2Answer(q) ?? mediaAnswer(q) ?? translateAnswer(q) ?? wordAnswer(q) ?? meaningAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
 
 /** A fun fact, different each time it's asked. */
