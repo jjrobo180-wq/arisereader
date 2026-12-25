@@ -130,6 +130,7 @@ import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
 import { LEARNING_APPS, LearningIcon, openLearning, useLearningAccess } from "@/components/hub-pieces/LearningApps";
 import { PlanCard, UpgradeHost, appsBlocked, appsFull, openUpgrade, otherApps, useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { parentOf } from "@shared/appBundles";
+import { openBundleTab } from "@/lib/bundleTab";
 import { appsIn, countsAsApp, FREE_APPS } from "@shared/todoPlan";
 import { addDays, eventsOn, choreDoneOn, choreDueOn, choreOwner, toggleChore, cleanFamily, cleanSectionOrder, emptyFamily, FAMILY_SECTIONS, isCurrentFamily, isOn, orderedToggleable, TOGGLEABLE, ADD_ON_SECTIONS, type Family, type FamilySection } from "@shared/familyHub";
 import FamilyHome from "@/components/family-hub/FamilyHome";
@@ -1054,6 +1055,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const trial = useLifeHubTrial();
   sectionsNow.current = sections;
   const shown: FamilySection = sections.includes(section) ? section : (parentOf(section) && sections.includes(parentOf(section) as FamilySection)) ? (parentOf(section) as FamilySection) : "home";
+  // One page of a bundle (Money's Gift cards, say) opens the bundle on that page (lib/bundleTab.ts).
+  useEffect(() => { if (shown !== section && parentOf(section) === shown) openBundleTab(section); }, [section, shown]);
   // Haptics and motion for the whole hub (lib/appFeel.ts): the page fades in when another part of the hub opens.
   useAppFeel(shown);
   // Doses still to take today show on the Pills tab.

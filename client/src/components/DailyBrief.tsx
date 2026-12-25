@@ -13,14 +13,17 @@ const seenKey = (hub: string) => `arise-brief-seen-${hub}`;
 /** Whether the brief opens by itself today: on unless turned off, once a day, in the morning. */
 export function useMorningBrief(hub: "work" | "life", today: string, ready: boolean) {
   const [open, setOpen] = useState(false);
+  // Opened from a link, a notification or a widget (#/…?go=…): the person came for that, so the brief doesn't cover
+  // it; it shows the next time the hub opens this morning (the audit, Dec 25, 2026: it covered the Plugin Store).
+  const [linked] = useState(() => { try { return /[?&]go=/.test(window.location.hash); } catch { return false; } });
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || linked) return;
     try {
       if (localStorage.getItem(autoKey(hub)) === "off" || localStorage.getItem(seenKey(hub)) === today || new Date().getHours() >= 12) return;
       localStorage.setItem(seenKey(hub), today);
       setOpen(true);
     } catch { /* storage off: don't pop up */ }
-  }, [hub, today, ready]);
+  }, [hub, today, ready, linked]);
   return [open, setOpen] as const;
 }
 

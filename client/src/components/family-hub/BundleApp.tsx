@@ -1,5 +1,6 @@
 // One plugin with the old ones inside it as pages (shared/appBundles.ts): Health Lite, Journal & Inspiration, Kitchen.
 // The first time it opens, "Pick your tools" lets the person choose their pages; a settings button changes it later.
+import { BUNDLE_TAB_EVENT, takeBundleTab } from "@/lib/bundleTab";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Check, Settings2, Sparkles, X } from "lucide-react";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -25,8 +26,16 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
   const picked = optional.filter((id) => family.sections[id] === true);
   const pages: FamilySection[] = [...bundle.fixed, ...picked];
   const asked = family.bundleSet?.[bundleId] === true || picked.length > 0;
-  const [picker, setPicker] = useState(!asked && bundle.fixed.length === 0);
-  const [tab, setTab] = useState<FamilySection | null>(null);
+  const [first] = useState(() => takeBundleTab(pages) as FamilySection | null);
+  const [picker, setPicker] = useState(!asked && bundle.fixed.length === 0 && !first);
+  // Opened for one of its pages (Gift cards, a tip calculator…): that page first (lib/bundleTab.ts).
+  const [tab, setTab] = useState<FamilySection | null>(first);
+  const pagesKey = pages.join(",");
+  useEffect(() => {
+    const go = () => { const id = takeBundleTab(pagesKey.split(",")); if (id) { setPicker(false); setTab(id as FamilySection); } };
+    window.addEventListener(BUNDLE_TAB_EVENT, go);
+    return () => window.removeEventListener(BUNDLE_TAB_EVENT, go);
+  }, [pagesKey]);
   const [draft, setDraft] = useState<Set<string>>(() => new Set(picked));
   const open = () => { setDraft(new Set(picked)); setPicker(true); };
   const save = () => {

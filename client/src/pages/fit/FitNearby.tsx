@@ -339,7 +339,7 @@ function MenuAi({ data, update, say, place, cuisine = "" }: { data: FitData; upd
     {place ? askRow : <Card className="!p-4">
       <p className="flex items-center gap-2 text-[17px] leading-none" style={display}><Sparkles className="h-5 w-5" style={{ color: C.lime }} />What should I order?<PlusTag /></p>
       <p className="mt-1 text-[13px]" style={{ color: C.dim }}>Any restaurant, even ones that aren't listed. The AI picks what fits what's left of your day.</p>
-      <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder="Olive Garden, a sushi place, Texas Roadhouse…" className={`${inputCls} mt-3`} style={inputStyle} aria-label="Restaurant" data-testid="fit-menu-place" />
+      <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder="An Italian place, a sushi place, a steakhouse…" className={`${inputCls} mt-3`} style={inputStyle} aria-label="Restaurant" data-testid="fit-menu-place" />
       {askRow}
     </Card>}
     {err && <p className="mt-2 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}

@@ -44,7 +44,8 @@ const crashes: string[] = [], consoleErrors: string[] = [], clientErrors: string
 async function serve(ctx: BrowserContext) {
   let saved = structuredClone(base);
   saved.family = { ...saved.family, sections: Object.fromEntries(LIFE.map((s) => [s, true])), layout: { ...(saved.family.layout || {}), lookAt: "2030-01-01T00:00:00.000Z" } };
-  let work: unknown = {};
+  // Every WorkHub tab switched on, so each one can be opened (the App Store ones are off until added).
+  let work: unknown = PART === "work-tabs" ? { tabsV2: true, visibleTabs: Object.fromEntries(WORK.map((t) => [t, true])) } : {};
   let updatedAt = "2026-11-13T16:23:15.371Z", workAt = "2026-11-13T16:23:15.371Z";
   await ctx.route("**/*", async (route) => {
     const req = route.request(), url = new URL(req.url());
@@ -158,8 +159,13 @@ const look = (page: Page, night: boolean) => page.evaluate((night) => {
 
 const closeIntro = async (page: Page) => {
   for (let i = 0; i < 4; i++) {
-    const b = page.getByRole("button", { name: /^(skip|not now|maybe later|got it|start using|no thanks|close the brief)/i }).first();
-    if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300); } else break;
+    const all = page.getByRole("button", { name: /^(skip|not now|maybe later|got it|start using|no thanks|close the brief)/i });
+    let clicked = false;
+    for (let k = 0, n = Math.min(await all.count().catch(() => 0), 8); k < n; k++) {
+      const b = all.nth(k);
+      if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300); clicked = true; break; }
+    }
+    if (!clicked) break;
   }
 };
 
@@ -173,6 +179,8 @@ await ctx.addInitScript(([s, night]) => {
   try {
     localStorage.setItem("arise_session_backup", s as string);
     for (const k of ["arise-walkthrough-v1:1", "arise-duo-setup-v2:1", "arise-getting-started:1", "arise-all-access-popup:1"]) localStorage.setItem(k, "1");
+    // The morning brief would cover every page: it has its own check (it is a page of its own below).
+    localStorage.setItem("arise-brief-auto-work", "off"); localStorage.setItem("arise-brief-auto-life", "off");
     const v = night ? "1" : "0";
     localStorage.setItem("arise-night-auto", "0");
     localStorage.setItem("arise-night", v); localStorage.setItem("arise-todo-night", v); localStorage.setItem("arise-hub-night", v);

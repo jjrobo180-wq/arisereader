@@ -131,3 +131,8 @@
 /* The page itself, when the night class sits on a page's own root (Pro apps, Office, AI Apps). */
 .todo-night.bg-slate-50, .todo-night.bg-white { background-color: #191919; }
 .todo-night.text-slate-900 { color: #e3e3e1; }
+
+/* Plugin Maker's page at night (the audit, Dec 25, 2026): its name, line and writing sit on the page itself, so the
+   fields stay see-through instead of taking the dark box every other field gets. */
+.todo-night [data-testid="maker-run"] input.bg-transparent, .todo-night [data-testid="maker-run"] textarea.bg-transparent,
+.todo-night [data-testid="page-title"], .todo-night [data-testid="page-tagline"] { background-color: transparent; color: inherit; border-color: transparent; }

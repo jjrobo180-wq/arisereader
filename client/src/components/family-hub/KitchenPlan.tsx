@@ -298,7 +298,7 @@ function StorePicker({ k, setK, connected, token }: { k: Kitchen; setK: (fn: (k:
   const [zip, setZip] = useState(k.store?.zip ?? "");
   const [stores, setStores] = useState<StoreLocation[] | null>(null);
   const [err, setErr] = useState("");
-  if (!connected) return <p className="text-sm leading-relaxed text-slate-500">King Soopers isn't connected on the server yet, so prices are estimates for now. You can still pick any brand and set your own prices, and they'll stay put.</p>;
+  if (!connected) return <p className="text-sm leading-relaxed text-slate-500">Live store prices aren't available yet, so prices are estimates for now. You can still pick any brand and set your own prices, and they'll stay put.</p>;
   return <div className="space-y-2">
     {k.store && <p className="text-sm text-slate-700">Your store: <span className="font-semibold">{k.store.name}</span></p>}
     <div className="flex gap-2"><input value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" placeholder="ZIP code" aria-label="ZIP code" className={`${field} w-32`} />

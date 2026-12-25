@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, RotateCcw, Send, Shuffle, Star, Trash2, X } from "lucide-react";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
+import { useNight } from "@/lib/useNight";
 import {
   BLOCK_INFO, PAGE_BLOCKS, THEMES, allBlocks, blocksAt, calc, chartBars, dayAdd, dayValue, dueLabel, dueOf, replaceBlock, shareText, statValue, streak,
   type Block, type MField, type MakerRecord, type MakerSpec, type QuickAction,
@@ -19,11 +20,12 @@ const rid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice
 const ACTION_ICONS: Record<string, typeof Plus> = { Plus, RotateCcw, Shuffle, Send, ArrowRight };
 const Icon = ({ name, className }: { name: string; className?: string }) => { const I = ACTION_ICONS[name] ?? kitIcon(name); return <I className={className} aria-hidden />; };
 
-/** The plugin's colors and type as CSS variables (--mk-…), read by every block. */
-export function themeStyle(s: MakerSpec): CSSProperties {
+/** The plugin's colors and type as CSS variables (--mk-…), read by every block. In the hub's night mode a plugin is
+ *  drawn in its dark colours too (the audit, Dec 25, 2026: the page stayed white, with black boxes behind its words). */
+export function themeStyle(s: MakerSpec, night = false): CSSProperties {
   const preset = THEMES.find((x) => x.id === s.theme.id) ?? THEMES[0];
   const a = s.theme.accent;
-  const dark = s.theme.surface === "dark";
+  const dark = s.theme.surface === "dark" || night;
   const paper = s.theme.id === "paper" && !dark;
   const r = s.theme.corners === "square" ? "6px" : s.theme.corners === "round" ? "22px" : "14px";
   const font = s.theme.font === "serif" ? "Georgia, 'Times New Roman', serif" : s.theme.font === "mono" ? "ui-monospace, Menlo, monospace" : s.theme.font === "rounded" ? "ui-rounded, 'SF Pro Rounded', Nunito, system-ui, sans-serif" : "Inter, system-ui, sans-serif";
@@ -59,6 +61,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
   /** Keeps a change to the plugin itself (a database's columns and views) where it's theirs to change. */
   setSpec?: (s: MakerSpec) => void;
 }) {
+  const night = useNight("life");
   const [adding, setAdding] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
@@ -114,7 +117,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
     const okPath = here ? path : [];
     const list = here ?? spec.blocks;
     const trail = okPath.map((id, i) => { const b = blocksAt(spec.blocks, okPath.slice(0, i))?.find((x) => x.id === id); return { id, title: b?.title ?? "", icon: b?.icon ?? "FileText" }; });
-    return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
+    return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec, night), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
       <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
         <div className={spec.wide ? "" : "mx-auto max-w-[46rem]"}>
           <PageTop spec={spec} trail={trail} onCrumb={(d) => setPath(okPath.slice(0, d))} actions={!trail.length ? <div className="ml-auto pb-1">{actionButtons}</div> : null}
@@ -134,7 +137,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
     {actionButtons}
   </header>;
   // The free layout (plugs): everything where it was put, as big as it was made (FreeCanvas.tsx).
-  if (spec.layout === "free") return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
+  if (spec.layout === "free") return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec, night), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
     <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
       {header}
       {picked && <div role="status" className={`${box} mb-3 flex items-center gap-3 px-4 py-3`}><Shuffle className="h-4 w-4 shrink-0 text-[var(--mk-a)]" /><b className="min-w-0 flex-1 text-[15px]">{picked}</b><button type="button" className={btnG} onClick={() => setPicked(null)} aria-label="Close"><X className="h-4 w-4" /></button></div>}
@@ -144,7 +147,7 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
     </div>
   </div>;
 
-  return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
+  return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec, night), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
     <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
       <header className={`mb-3 flex flex-wrap items-center gap-3 ${spec.theme.banner ? "rounded-[var(--mk-r)] bg-[var(--mk-a)] p-4 text-[var(--mk-on)]" : ""}`}>
         <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[calc(var(--mk-r)*0.8)] ${spec.theme.banner ? "bg-white/20" : "bg-[var(--mk-soft)] text-[var(--mk-a)]"}`}><Icon name={spec.icon} className="h-6 w-6" /></span>
