@@ -1,6 +1,6 @@
 // Knowledge batch 3 for Arise Offline AI (Dec 24, 2026), sent from the server: animals, foods and dishes, jobs, and a
 // few science, history and sports questions the app didn't answer. Rows: "name|other names, comma separated|answer".
-const rows = (s: string) => s.trim().split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((r) => r.length === 3 && r[0] && r[2]);
+export const rows = (s: string) => s.trim().split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((r) => r.length === 3 && r[0] && r[2]);
 
 export const ANIMALS = rows(`
 axolotl||The axolotl is a salamander from the lakes around Mexico City that keeps its gills and stays aquatic its whole life. It can regrow lost limbs, parts of its heart and even its spinal cord, and is critically endangered in the wild. It eats worms, insects and small fish.
@@ -287,11 +287,11 @@ what is a home run ; home run => In baseball, a home run is a hit that lets the 
 // Ari matches knowledge by words, not whole sentences (shared/offlineAi/facts.ts): each key is groups of words that
 // must all be in the question, "a|b" meaning either. So a key is the name plus one asking word, and a long or
 // unusual name works on its own too ("axolotl").
-const ASK_ANIMAL = "what|tell|facts|fact|eat|eats|live|lives|about|describe|know|weigh|big|kind";
-const ASK_FOOD = "what|tell|made|ingredients|ingredient|about|describe|kind|whats";
-const ASK_JOB = "do|does|become|job|career|what|tell|about|duties|whats";
-const keysFor = (n: string, ask: string) => { const w = n.replace(/[^a-z0-9' -]/gi, " ").replace(/-/g, " ").trim().toLowerCase().replace(/\s+/g, " "); return [`${w} ${ask}`, ...(w.includes(" ") || w.length >= 7 ? [w] : [])]; };
-const names = (name: string, alts: string) => [name, ...alts.split(",").map((x) => x.trim()).filter(Boolean)];
+export const ASK_ANIMAL = "what|tell|facts|fact|eat|eats|live|lives|about|describe|know|weigh|big|kind";
+export const ASK_FOOD = "what|tell|made|ingredients|ingredient|about|describe|kind|whats";
+export const ASK_JOB = "do|does|become|job|career|what|tell|about|duties|whats";
+export const keysFor = (n: string, ask: string) => { const w = n.replace(/[^a-z0-9' -]/gi, " ").replace(/-/g, " ").trim().toLowerCase().replace(/\s+/g, " "); return [`${w} ${ask}`, ...(w.includes(" ") || w.length >= 7 ? [w] : [])]; };
+export const names = (name: string, alts: string) => [name, ...alts.split(",").map((x) => x.trim()).filter(Boolean)];
 
 /** The Q&A lines for batch 3. */
 export function batch3Lines(): string {
@@ -309,3 +309,5 @@ export function batch3Lines(): string {
   return out.join("\n");
 }
 export const batch3Count = () => ANIMALS.length + FOODS.length + JOBS.length + SCIENCE.trim().split("\n").length;
+/** One Q&A line per row: every name's keys, then the answer. */
+export const entryLines = (list: string[][], ask: string) => list.map(([name, alts, answer]) => `${names(name, alts).flatMap((n) => keysFor(n, ask)).join(" ; ")} => ${answer}`);
