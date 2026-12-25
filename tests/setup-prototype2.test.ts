@@ -114,3 +114,10 @@ test("offline, Ari's suggestion cards are only things Arise Offline AI does on t
     assert.ok(r.actions?.length || (r.reply && !/I don't have that offline|not sure about that one/.test(r.reply)), q);
   }
 });
+
+test("Welcome and Create your account draw above the clock strip (Dec 24, 2026)", () => {
+  // todo-app.css lays a strip behind the clock at z-index 39 on plain pages; these screens sit above it.
+  assert.match(read("client/src/todo-app.css"), /body::after \{[^}]*z-index: 39;/);
+  assert.match(start, /className="fixed inset-0 z-\[45\] overflow-hidden bg-white/);
+  assert.match(unlimited, /This Apple ID has already used its \{offerDays\}-day free trial\./);
+});

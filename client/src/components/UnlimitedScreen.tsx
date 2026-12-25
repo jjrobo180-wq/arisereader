@@ -23,12 +23,14 @@ export default function UnlimitedScreen({ token, onClose, onBought }: { token: s
   const apple = appleStoreReady();
   const [price, setPrice] = useState<string | null>(null);
   const [trialDays, setTrialDays] = useState(0);
+  /** The free trial set in App Store Connect, whether or not this Apple ID can still start it. */
+  const [offerDays, setOfferDays] = useState(0);
   const [us, setUs] = useState(false);
   const [busy, setBusy] = useState<"" | "buy" | "restore">("");
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!apple) return;
-    void allAccessAppleOffer().then((o) => { setPrice(o?.price ?? null); setTrialDays(o?.trialDays ?? 0); });
+    void allAccessAppleOffer().then((o) => { setPrice(o?.price ?? null); setTrialDays(o?.trialDays ?? 0); setOfferDays(o?.offerDays ?? 0); });
     void appStoreCountry().then((c) => { if (c) setUs(c === "USA"); });
   }, [apple]);
   useEffect(() => lockPageScroll({ fixed: true }), []);
@@ -91,6 +93,8 @@ export default function UnlimitedScreen({ token, onClose, onBought }: { token: s
       <div className="min-h-4 flex-1" />
       <div className="px-6 text-center">
         {priceLine && <p className="m-0 text-[17px] font-semibold" data-testid="unlimited-price">{priceLine}</p>}
+        {/* Apple gives the free trial once per Apple ID: say so, so it's clear why it isn't offered. */}
+        {inApp && trialDays === 0 && offerDays > 0 && <p className="mt-1 text-[13px]" style={{ color: IOS.soft }} data-testid="unlimited-trial-used">This Apple ID has already used its {offerDays}-day free trial.</p>}
         {inApp && token
           ? <IosButton onClick={() => void buy()} busy={busy === "buy"} className="mt-3.5" testId="unlimited-buy">{trialDays > 0 ? "Try It Free" : "Subscribe"}</IosButton>
           : us ? <IosButton onClick={() => void openSite()} className="mt-3.5" testId="unlimited-site">Get It on arisetodo.com</IosButton>

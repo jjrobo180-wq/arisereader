@@ -43,7 +43,10 @@ export default function TodoStart({ screen, dir, apple, busy, error, onContinue,
     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke={IOS.accent} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-0.5 shrink-0">{path}</svg>
     <div><p className="m-0 text-[16px] font-semibold leading-[1.3]">{title}</p><p className="mt-0.5 text-[15px] leading-[1.35]" style={{ color: IOS.soft }}>{text}</p></div>
   </div>;
-  return <main onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 overflow-hidden bg-white text-black [color-scheme:light]" style={{ ...font, WebkitFontSmoothing: "antialiased" }} data-testid="native-signin" data-screen={screen}>
+  // z-[45]: above the strip Todo Super App lays behind the clock on plain pages (todo-app.css body::after, z-index 39),
+  // which covered the top of these screens in a different colour (the owner, Dec 24, 2026: "you literally didn't fix
+  // the color difference"). These screens draw under the clock themselves.
+  return <main onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 z-[45] overflow-hidden bg-white text-black [color-scheme:light]" style={{ ...font, WebkitFontSmoothing: "antialiased" }} data-testid="native-signin" data-screen={screen}>
     <style>{MOTION + IOS_CSS}</style>
     <div key={screen} className={`mx-auto flex h-full w-full max-w-[430px] flex-col pb-[max(20px,env(safe-area-inset-bottom,0px))] ${sliding ? `nsi-${dir}` : ""}`}>
       {screen === "welcome" ? <>
