@@ -33,3 +33,14 @@ test("words with two meanings don't take over other questions", () => {
   assert.doesNotMatch(ask("what is a kiwi"), /flightless/);
   assert.match(ask("how do you play chess"), /16 pieces/);
 });
+
+test("a landmark's full name beats a person whose name only sounds close (Golden Gate isn't Bill Gates)", () => {
+  installPack(buildPack(""));
+  assert.match(ask("tell me about the golden gate bridge"), /suspension bridge/);
+  assert.match(ask("tell me about christ the redeemer"), /statue of Jesus/);
+  assert.match(ask("tell me about the eiffel tower"), /wrought-iron tower/);
+  assert.match(ask("tell me about killer whales"), /dolphin family/);
+  assert.match(ask("who is bill gates"), /Microsoft/);
+  assert.match(ask("tell me about bill gates"), /Microsoft/);
+  assert.match(ask("who was agatha christie"), /mystery writer/);
+});

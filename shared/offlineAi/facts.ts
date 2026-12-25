@@ -180,7 +180,18 @@ function matches(t: string, groups: string[][]): boolean {
 let every: { f: Fact; g: string[][] }[] | null = null;
 let vocab: Set<string> | null = null;
 // A new knowledge pack from the server (pack.ts) joins the built-in facts the next time they are used.
-onPackChange(() => { every = null; vocab = null; });
+onPackChange(() => { every = null; vocab = null; packNamed = null; });
+// Server knowledge about something with a name of two or more words ("golden gate bridge", "christ the redeemer"):
+// when every word of that name is in the question, it's what was asked about, ahead of a person whose name is only
+// close ("Bill Gates", "Agatha Christie").
+let packNamed: { a: string; g: string[][]; name: number }[] | null = null;
+export function packNameAnswer(q: string): string | null {
+  packNamed ??= parseQa(packQa()).map((f) => { const g = f.g ?? groupsOf(f.k); return { a: f.a, g, name: g.filter((x) => x.length === 1 && !/^(what|is|a|an|the|who|was|does|do|of)$/.test(x[0])).length }; }).filter((x) => x.name >= 2);
+  const t = tok(q);
+  let best: string | null = null, score = 0;
+  for (const f of packNamed) if (matches(t, f.g) && f.name > score) { best = f.a; score = f.name; }
+  return best;
+}
 /** Every built-in fact (the hand-written ones, the tables, the everyday Q&A and the dated ones), made once. */
 export function allFacts(): Fact[] { return built().map((x) => x.f); }
 function built() {
