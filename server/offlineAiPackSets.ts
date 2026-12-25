@@ -1,6 +1,8 @@
 // Lists Arise Offline AI picks from at random, sent from the server (shared/offlineAi/pack.ts PACK_SET_NAMES), so
 // jokes, riddles, trivia and more grow with no app update. Builds from Dec 24, 2026 read them.
 // Formats: riddles "question|answer"; trivia "question|answer|wrong|wrong|wrong"; the rest one item per line.
+import { MORE_SETS } from "./offlineAiPackSets2";
+
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
 const JOKES = lines(`
@@ -506,14 +508,19 @@ You make ordinary things more fun.
 You're doing a great job, even on the days it doesn't feel like it.
 `);
 
+// Batch 10 adds more to each list (offlineAiPackSets2.ts). An item already here is left out: for riddles and trivia
+// the question decides; for the rest the whole line, ignoring case, spaces and punctuation.
+const keyOf = (name: string, x: string) => (name === "riddles" || name === "trivia" ? x.split("|")[0] : x).toLowerCase().replace(/[^a-z0-9]+/g, "");
+const join = (name: string, first: string[]) => { const seen = new Set(first.map((x) => keyOf(name, x))); return [...first, ...(MORE_SETS[name] ?? []).filter((x) => { const k = keyOf(name, x); if (seen.has(k)) return false; seen.add(k); return true; })]; };
+
 export const PACK_SETS: Record<string, string[]> = {
-  jokes: JOKES,
-  riddles: RIDDLES,
-  facts: FACTS,
-  trivia: TRIVIA,
-  wyr: WYR,
-  words: WORDS,
-  advice: ADVICE,
-  quotes: QUOTES,
-  compliments: COMPLIMENTS,
+  jokes: join("jokes", JOKES),
+  riddles: join("riddles", RIDDLES),
+  facts: join("facts", FACTS),
+  trivia: join("trivia", TRIVIA),
+  wyr: join("wyr", WYR),
+  words: join("words", WORDS),
+  advice: join("advice", ADVICE),
+  quotes: join("quotes", QUOTES),
+  compliments: join("compliments", COMPLIMENTS),
 };
