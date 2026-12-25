@@ -42,7 +42,7 @@ export const duoSetupDone = (id: number | string) => { try { return localStorage
 export const rememberDuoSetupDone = (id: number | string) => { try { localStorage.setItem(DONE_KEY(id), "1"); } catch { /* asked again next time */ } };
 
 /** The looks, by the names the carousel shows (Title Case, like Apple's own pickers). */
-const LOOK_NAMES: Record<string, string> = { quiet: "Quiet", lilac: "Lilac", rail: "Spaces Rail", side: "Side Hubs", classic: "Original", desktop: "Desktop", tile: "Tile" };
+const LOOK_NAMES: Record<string, string> = { quiet: "Quiet", lilac: "Lilac", rail: "Spaces Rail", side: "Side Hubs", spotlight: "Spotlight", classic: "Original", desktop: "Desktop", tile: "Tile" };
 
 /** Everyday plugins most people want first, in this order (the owner's list, Nov 30, 2026); each has a picture of
  *  the real plugin on an iPhone (client/public/setup2). */

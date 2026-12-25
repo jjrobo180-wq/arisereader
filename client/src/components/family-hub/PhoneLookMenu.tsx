@@ -6,6 +6,8 @@
 //   Finder  a Mac Finder sidebar slides in from the left (swipe left to close)
 //   iPad    a half sheet with the hubs and favourites, pulled up to full height with search and every plugin A–Z
 //   Lilac   the page slides right and shrinks, showing the lilac menu behind it (tap the page to close)
+//   Spotlight  the same slide, softer: the page shrinks a little, rounds its corners and slides right over a dark
+//          menu whose rows fade in one after another (the owner, Dec 25, 2026: "like lilac does … don't over do it")
 //   Rail    a drawer with the hubs strip beside the menu; tapping another hub opens that hub with its menu open
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
@@ -159,19 +161,25 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     if (open) { setShown(true); setClosing(false); return; }
     if (!shown) return;
     setClosing(true);
-    const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" ? 380 : 260);
+    const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" || look === "spotlight" ? 400 : 260);
     return () => window.clearTimeout(t);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // Lilac moves the real page aside and back (the owner, Dec 5, 2026: a drawing of the page slid instead, and the real
   // page swapped in at the end, so its title jumped). "lift" holds the page above the lilac while the menu is drawn;
   // "on" slides it aside while the menu is open, and taking it off slides it back (quiet-menu.css).
+  // Spotlight moves the real page the same way, with its own classes (plm-spot-lift, plm-spot-on).
   useEffect(() => {
-    if (look !== "lilac") return;
-    const html = document.documentElement;
-    html.classList.toggle("plm-lilac-lift", shown);
-    html.classList.toggle("plm-lilac-on", open && shown);
+    if (look !== "lilac" && look !== "spotlight") return;
+    const html = document.documentElement, k = look === "lilac" ? "plm-lilac" : "plm-spot";
+    // Spotlight shrinks the page about the middle of the screen, wherever the page is scrolled to.
+    if (look === "spotlight" && shown && !html.classList.contains("plm-spot-lift")) {
+      const main = document.querySelector<HTMLElement>('[data-phone-look="spotlight"] main[data-tour]');
+      if (main) html.style.setProperty("--plm-spot-oy", `${Math.round(window.innerHeight / 2 - main.getBoundingClientRect().top)}px`);
+    }
+    html.classList.toggle(`${k}-lift`, shown);
+    html.classList.toggle(`${k}-on`, open && shown);
   }, [look, open, shown]);
-  useEffect(() => () => { document.documentElement.classList.remove("plm-lilac-lift", "plm-lilac-on"); }, [look]);
+  useEffect(() => () => { document.documentElement.classList.remove("plm-lilac-lift", "plm-lilac-on", "plm-spot-lift", "plm-spot-on"); }, [look]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -301,6 +309,23 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
     <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page" />
   </div>;
+
+  // Spotlight: the dark menu behind the page; each row fades in a moment after the one above it (--i).
+  if (look === "spotlight") {
+    let n = 0;
+    const step = (node: ReactNode) => <div className="plm-spot-step" style={{ "--i": n++ } as CSSProperties}>{node}</div>;
+    return <div className={`plm plm-spot${closing ? " plm-closing" : ""}`} data-quiet-look="spotlight" data-testid={testId}>
+      <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
+        {step(hubTitle("plm-spot-title"))}
+        {step(<>{home && row(home, 0)}{searchRow}{aiRow}</>)}
+        {step(inboxAndStore("quiet-row"))}
+        {step(label("Plugins"))}
+        {step(grouped(plugins, (item, i) => row(item, i + 1)))}
+      </aside>
+      {/* The page itself sits here, slid aside: tapping it closes the menu. */}
+      <button type="button" className="plm-spot-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-spotlight-page" />
+    </div>;
+  }
 
   if (look === "rail") return <div className={`plm plm-rail${closing ? " plm-closing" : ""}`} data-quiet-look="rail" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />

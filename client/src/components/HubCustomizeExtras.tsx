@@ -144,6 +144,7 @@ function MenuLookPreview({ id, lilac }: { id: string; lilac?: string }) {
     rail: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", rail: true },
     side: { bg: "#ffffff", side: "#ecebe9", row: "#d6d5d1", on: "#e6e6e3", rail: true },
     list: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
+    spotlight: { bg: "#f2f2f7", side: "#18181b", row: "#3a3a3f", on: "#ffffff", page: "#ffffff" },
     classic: { bg: "#f1f5f9", side: "#ffffff", row: "#a5b4fc", on: "#17162a", top: true },
   };
   const c = p[id] ?? p.quiet;
