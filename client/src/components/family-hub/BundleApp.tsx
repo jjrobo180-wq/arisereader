@@ -1,7 +1,7 @@
 // One plugin with the old ones inside it as pages (shared/appBundles.ts): Health Lite, Journal & Inspiration, Kitchen.
 // The first time it opens, "Pick your tools" lets the person choose their pages; a settings button changes it later.
 import { BUNDLE_TAB_EVENT, takeBundleTab } from "@/lib/bundleTab";
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Settings2, Sparkles, X } from "lucide-react";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { isKitLifeId, kitDef } from "@shared/pluginKit";
@@ -48,6 +48,12 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
     setPicker(false);
   };
   const current = tab && pages.includes(tab) ? tab : pages[0] ?? null;
+  const tabRow = useRef<HTMLDivElement>(null);
+  // The page open, scrolled into view along the row when it changes (a page opened from the store can be far along).
+  useEffect(() => {
+    const row = tabRow.current, el = current ? row?.querySelector<HTMLElement>(`[data-bundle-tab="${current}"]`) : null;
+    if (row && el) { const r = row.getBoundingClientRect(), e = el.getBoundingClientRect(); row.scrollLeft = Math.max(0, row.scrollLeft + (e.left - r.left) - (r.width - e.width) / 2); }
+  }, [current]);
   const body = (id: FamilySection): ReactNode => {
     if (id === "grocery") return <KitchenShop {...p} />;
     if (id === "meals") return <KitchenPlan {...p} />;
@@ -75,8 +81,13 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
       <span className="shrink-0 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-violet-700">{bundle.promo.cta}</span>
     </a>}
     <div className="flex items-center gap-2">
-      <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label={bundle.name}>
-        {pages.map((id) => <button key={id} type="button" role="tab" aria-selected={id === current} onClick={() => setTab(id)} className={quiet ? "money-tab" : `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold transition ${id === current ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{tabLabel(id)}</button>)}
+      <div ref={tabRow} className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label={bundle.name}>
+        {pages.map((id) => <button key={id} type="button" role="tab" aria-selected={id === current} onClick={() => setTab(id)}
+          // The page open is scrolled into view (a page opened from the store can be far along the row), and its pill keeps
+          // white words on dark whatever the look (the audit, Dec 25, 2026: "Daily quote" was dark on dark).
+          data-bundle-tab={id}
+          style={!quiet && id === current ? { backgroundColor: "#0f172a", color: "#ffffff" } : undefined}
+          className={quiet ? "money-tab" : `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold transition ${id === current ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{tabLabel(id)}</button>)}
       </div>
       <button type="button" onClick={open} aria-label={`${bundle.name} settings`} data-testid="bundle-settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50"><Settings2 size={17} /></button>
     </div>

@@ -120,7 +120,7 @@ function Card({ children, className = "", onClick }: { children: ReactNode; clas
   const cls = `rounded-[22px] border border-slate-200/70 bg-white p-4 sm:p-5 ${className}`;
   return onClick ? <button type="button" onClick={onClick} className={`${cls} block w-full text-left transition hover:border-slate-300 active:scale-[.99]`}>{children}</button> : <div className={cls}>{children}</div>;
 }
-const Eyebrow = ({ children }: { children: ReactNode }) => <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">{children}</p>;
+const Eyebrow = ({ children }: { children: ReactNode }) => <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">{children}</p>;
 const Pill = ({ s }: { s: number | null }) => <span className="inline-flex min-w-[40px] justify-center rounded-full px-2 py-0.5 text-[13px] font-bold tabular-nums" style={{ background: `${scoreColor(s)}1a`, color: s === null ? "#94a3b8" : scoreColor(s) }}>{s ?? "—"}</span>;
 
 function Scale({ label, hint, value, onChange, low, high }: { label: string; hint?: string; value?: number; onChange: (v?: number) => void; low: string; high: string }) {

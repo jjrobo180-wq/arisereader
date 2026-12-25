@@ -132,7 +132,7 @@ function Details({ c, d, saved, onClose, onSave, onSeen, onShare, onPlay }: { c:
         <button type="button" onClick={onSeen} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Check size={16} />Seen it</button>
         <button type="button" onClick={onShare} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Share2 size={16} />Share</button>
       </div>
-      <p className="mt-4 text-[11px] text-white/40">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
+      <p className="mt-4 text-[11px] text-white/60">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
     </div>
   </div>;
 }
@@ -306,7 +306,7 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
           </button>)}
         </div>}
     </div>
-    <p className="mt-6 text-[11px] text-slate-400">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
+    <p className="mt-6 text-[11px] text-slate-500">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
 
     {open && <SwipeFeed key={`${mode.kind}${mode.kind === "search" ? mode.q : ""}`} ref={feedRef} pages={pages} label="Arise Movies" onClose={close} onIndex={onIndex} onNearEnd={() => void more()} top={top} />}
     {info && <Details c={info} d={details[info.key]} saved={!!profile && onWatchlist(profile, info.key)} onClose={() => setInfo(null)} onSave={() => save(info)} onSeen={() => seen(info)} onShare={() => void share(info)}
