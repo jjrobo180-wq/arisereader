@@ -217,7 +217,7 @@ const PLUG_KEYS = "plug|plugs|outlet|outlets|socket|sockets|adapter|adaptor|adap
 
 /** For a name of two or more words, every way of saying the key spelled out ("longest river north america"), so it
  *  outranks the entry about the place itself, which wins on a name alone (packNameAnswer). */
-function spelled(key: string, name: string): string[] {
+export function spelled(key: string, name: string): string[] {
   if (!name.includes(" ")) return [key];
   let out = [""];
   for (const g of key.split(" ")) out = out.flatMap((o) => g.split("|").map((w) => `${o} ${w}`.trim()));
