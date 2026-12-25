@@ -20,16 +20,17 @@ import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import OfflineAriInfo from "@/components/ari/OfflineAriInfo";
 import AriVisual from "@/components/ari/AriVisual";
-import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply, type OfflineVisual as Visual } from "@/lib/offlineAi";
+import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, loadOfflineAi, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply, type OfflineVisual as Visual } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
 import { AREAS, LOCAL_SYSTEM, agreedAppAction, applyAll, saidYes, findPlugin, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import { factCards, type FactCard, type Ref } from "@shared/lifeAssistant";
+import { PHONE_AI_SYSTEM, phoneAiPrompt, phoneAiReply, wantsPhoneAi } from "@shared/phoneAi";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
-type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; /** A chart or palette from offline Ari. */ visual?: Visual; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer";
+type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; /** A chart or palette from offline Ari. */ visual?: Visual; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer"; /** Written by the device's own AI model (not one of offline Ari's checked answers). */ written?: boolean;
   /** Files sent with this message (names, and a small picture for photos). */ files?: { name: string; thumb?: string }[]; /** Saved to Notes. */ saved?: boolean;
   /** The things this answer is about (refs, "money:2026-12", "food:today"), what each ref pointed to, and the picture's
    *  line for refs only the picture knows: the fact cards under the answer are built from these and the data as it is
@@ -348,6 +349,18 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       const docOff = !sent.length && offOn ? await askAboutUploads(offDocs.current, content, now) : null;
       let off = fileOff ?? docOff ?? (!sent.length && offOn ? await askOffline(content, pic, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined, now, name) : null);
       if (off && !off.confident && !fileOff && !docOff && offDocs.current.length) off = (await askAboutUploads(offDocs.current, content, now, true)) ?? off;
+      // With no internet (or from Arise Offline AI's Try it), what offline Ari can't look up, and any request to write,
+      // reword, summarize or plan, goes to the device's own AI model (Apple's on the iPhone, Chrome's on a computer),
+      // which runs offline. It's handed the facts Ari knows that are closest to the question (shared/phoneAi.ts).
+      let written = false;
+      if ((noNet || forced) && !sent.length && latest.current.prefs.local !== false && wantsPhoneAi(content, !!off?.confident, !!off?.actions?.length)) {
+        const here = await localAiStatus();
+        if (here?.available && !ctl.signal.aborted) {
+          const facts = await loadOfflineAi().then((m) => m.relatedFacts(content, 4)).catch(() => [] as string[]);
+          const said = phoneAiReply(await localAsk(PHONE_AI_SYSTEM, phoneAiPrompt(content, facts, next.slice(-5, -1).map((t) => ({ role: t.role, content: t.content }))), 700, 30_000));
+          if (said) { off = { ...(off ?? { kind: "answer" }), reply: said, actions: [], visual: undefined, confident: true } as OfflineReply; written = true; }
+        }
+      }
       const useOff = !!off && (off.confident || noNet || forced);
       const cloudCtl = new AbortController();
       ctl.signal.addEventListener("abort", () => cloudCtl.abort());
@@ -467,7 +480,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       const show: string[] = Array.isArray(body?.show) ? body.show.filter((x: unknown) => typeof x === "string").slice(0, 8) : [];
       const cardRefs: Record<string, Ref> = {}, cardLines: Record<string, string> = {};
       for (const k of show) { if (pic.refs[k]) cardRefs[k] = pic.refs[k]; const line = refText(pic, k); if (line) cardLines[k] = line; }
-      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone, show, cardRefs, cardLines, pic: pic.text, ...(body?.visual ? { visual: body.visual as Visual } : {}) }]);
+      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone, ...(written && onPhone ? { written: true } : {}), show, cardRefs, cardLines, pic: pic.text, ...(body?.visual ? { visual: body.visual as Visual } : {}) }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;
       setError(e?.message || "Ari couldn't answer right now.");
@@ -820,7 +833,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           </div>
         : <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>{avatar(28)}<div className="ari-said">
             {t.searched && <p className="ari-meta" style={{ margin: "0 0 6px" }}><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
-            {t.onPhone && <p className="ari-meta" style={{ margin: "0 0 6px" }} data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
+            {t.onPhone && <p className="ari-meta" style={{ margin: "0 0 6px" }} data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> {t.written ? `Written by ${t.onPhone === "computer" ? "Chrome's" : "Apple's"} AI on ${t.onPhone === "computer" ? "this computer" : "your iPhone"} · private` : `Answered on ${t.onPhone === "computer" ? "this computer" : "your iPhone"} · private`}</p>}
             {t.content && <Rich text={t.content} />}
             {t.visual && <AriVisual v={t.visual} />}
             {(() => { const fc = cardsOf(t); return fc.length ? <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2" data-testid="ai-fact-cards">

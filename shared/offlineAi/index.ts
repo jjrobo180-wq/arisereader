@@ -3,7 +3,7 @@
 export { offlineAnswer, OFFLINE_HELP, clauses, rows, type OfflineContext, type OfflineResult } from "./brain";
 export { parseWhen } from "./dates";
 export { computeAnswer } from "./compute";
-export { factAnswer, allFacts, FACTS, type Fact } from "./facts";
+export { factAnswer, allFacts, relatedFacts, FACTS, type Fact } from "./facts";
 export { fixTyping, editDistance } from "./fuzzy";
 export { moreMath, calorieAnswer, toRoman } from "./math2";
 export { peopleAnswer, peopleCount, presidentCount } from "./people";

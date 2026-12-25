@@ -180,7 +180,7 @@ function matches(t: string, groups: string[][]): boolean {
 let every: { f: Fact; g: string[][] }[] | null = null;
 let vocab: Set<string> | null = null;
 // A new knowledge pack from the server (pack.ts) joins the built-in facts the next time they are used.
-onPackChange(() => { every = null; vocab = null; packNamed = null; });
+onPackChange(() => { every = null; vocab = null; packNamed = null; rarity = null; });
 // Server knowledge about something with a name of two or more words ("golden gate bridge", "christ the redeemer"):
 // when every word of that name is in the question, it's what was asked about, ahead of a person whose name is only
 // close ("Bill Gates", "Agatha Christie").
@@ -226,6 +226,58 @@ export function factAnswer(q: string, extra: Fact[] = []): string | null {
   }
   return best?.a ?? null;
 }
+
+/** The facts that share the most words with a question, best first, for the phone's own AI model to answer from
+ *  (shared/phoneAi.ts): "the Eiffel Tower" finds the Eiffel Tower's entries even when the question is worded in a way
+ *  no fact matches exactly. Words that say little ("what", "about", "tell") don't count. */
+export function relatedFacts(question: string, n = 4): string[] {
+  const t = fixWords(tok(question));
+  const stem = (w: string) => w.replace(/(es|s)$/, "");
+  const words = new Set(t.trim().split(" ").filter((w) => w.length > 2 && !STOP.has(w)).flatMap((w) => [w, w.replace(/s$/, ""), stem(w)]));
+  if (!words.size) return [];
+  const pool = built();
+  // How rare each word is across all the facts ("photosynthesis" says much more than "old"), and each answer's words.
+  if (!rarity) {
+    const df = new Map<string, number>(), said = new Map<string, Set<string>>();
+    for (const { f, g } of pool) {
+      for (const w of new Set(g.flat().flatMap((x) => x.split(" ")))) df.set(w, (df.get(w) ?? 0) + 1);
+      if (!said.has(f.a)) said.set(f.a, new Set(tok(f.a).trim().split(" ").filter((w) => w.length > 2).flatMap((w) => [w, stem(w)])));
+    }
+    rarity = { df, n: pool.length, said };
+  }
+  const r = rarity;
+  const weight = (w: string) => Math.max(0.5, Math.log(r.n / (1 + (r.df.get(w) ?? 0))));
+  const asked = [...new Set(t.trim().split(" ").filter((w) => w.length > 2 && !STOP.has(w)))];
+  const scored = new Map<string, number>();
+  for (const { f, g } of pool) {
+    if (f.a.length > 700 || /^\(|spelling guard/i.test(f.a)) continue;
+    let s = 0;
+    for (const group of g) {
+      let best = 0;
+      for (const alt of group) { const parts = alt.split(" "); if (parts.every((x) => words.has(x))) best = Math.max(best, parts.reduce((a, x) => a + weight(x), 0)); }
+      s += best;
+    }
+    if (!s) continue;
+    // The words of the question that the answer itself uses ("spring" in "Japan's best time is spring"), and how many
+    // of the question's words it covers in all: a fact about two of them beats one about a single rarer word.
+    const said = r.said.get(f.a)!, keyWords = new Set(g.flat().flatMap((x) => x.split(" ")));
+    let covered = 0;
+    for (const w of asked) {
+      const inAnswer = said.has(w) || said.has(stem(w));
+      if (inAnswer) s += 0.6 * weight(w);
+      if (inAnswer || keyWords.has(w) || keyWords.has(stem(w)) || keyWords.has(w.replace(/s$/, ""))) covered++;
+    }
+    s *= covered;
+    if (s > (scored.get(f.a) ?? 0)) scored.set(f.a, s);
+  }
+  // Only facts close to the best match, so the model isn't handed things off the point.
+  const top = [...scored.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length);
+  const bar = Math.max(8, (top[0]?.[1] ?? 0) * 0.6);
+  return top.filter(([, v]) => v >= bar).slice(0, n).map(([a]) => a);
+}
+let rarity: { df: Map<string, number>; n: number; said: Map<string, Set<string>> } | null = null;
+// The words of a request (write, plan, explain) say what to do, not what it's about, so they don't pick facts either.
+const STOP = new Set("write writing draft poem story essay email letter note message caption speech toast short shorter long longer explain summarize summarise summary plan planning help ideas idea list tips suggest suggestions brainstorm describe year years old kid kids child simple simply words sentence sentences paragraph rewrite reword rephrase better nicer funny what whats when where which who whom whose why how the and for are was were is does did do can could would should will about tell me you your yours this that these those there their them they with from have has had any some more most much many give make please into onto than then also just like know need want get got its it's our out over very really thing things kind sort way ways".split(" "));
 
 /** Another fact about the same thing (for "tell me more"): the one sharing the most words with what was said, not
  *  one already given. */
