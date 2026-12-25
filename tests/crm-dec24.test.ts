@@ -4,6 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PLUGINS, pluginShelf, pluginTier, searchPlugins } from "../shared/pluginStore";
+import { pluginShotUrls } from "../shared/pluginShotFiles";
+import { existsSync } from "node:fs";
 import {
   addDays, agenda, chartPaths, cleanCrm, daySummary, emptyCrm, greeting, homeKpis, largestOpen, monogram, moveDeal, niceMax, priorities,
   removeContact, removeDeal, revenueByMonth, sampleCrm, searchCrm, stageTotals, timeLabel, toggleTask, usdShort,
@@ -24,16 +26,35 @@ test("Arise CRM is a premium plugin on the Super apps shelf in every hub, opened
     for (const q of ["crm", "pipedrive", "hubspot", "sales pipeline"]) assert.ok(searchPlugins(PLUGINS.filter((x) => x.hub === hub), q).some((x) => x.id === p!.id), `${hub}: ${q}`);
   }
   const pro = readFileSync("client/src/pages/ProApps.tsx", "utf8");
-  assert.match(pro, /\bcrm: \{ App: CrmApp, name: "Arise CRM" \}/);
+  assert.match(pro, /if \(id === "crm"\) return .*<CrmApp onClose=\{onClose\} \/>/);
   assert.match(pro, /import\("@\/components\/crm\/CrmApp"\)/);
   const app = readFileSync("client/src/components/crm/CrmApp.tsx", "utf8");
   assert.match(app, /useAppData<CrmData>\("crm", cleanCrm\)/);
+  // Real screenshots in the store (taken by script/pluginShots/capture.mjs from the built app), in both hubs.
+  for (const id of ["life-crm", "work-crm"]) {
+    const urls = pluginShotUrls(id);
+    assert.equal(urls.length, 3, id);
+    for (const u of urls) assert.ok(existsSync(`client/public${u}`), u);
+  }
 });
 
 test("the Home is the Executive design: dark agenda panel, four numbers, revenue chart, priorities, largest deals", () => {
   const app = readFileSync("client/src/components/crm/CrmApp.tsx", "utf8");
+  // Full screen over the hub, edge to edge, with its own way back (the owner, Dec 24: "open this in to full screen
+  // when a user taps it and also make sure to fill in the whole screen").
+  assert.match(app, /createPortal\(body, document\.body\)/);
+  assert.match(app, /data-testid="crm-close"/);
+  // The prototype exactly: the app's own icon and name, the Sales menu, search, bell and avatar.
+  assert.match(app, /src="\/app-icons\/todo\.svg"/);
+  assert.match(app, />Todo Super App</);
+  for (const id of ["crm-sales", "crm-bell", "crm-search"]) assert.match(app, new RegExp(`data-testid="${id}"`), id);
   for (const id of ["crm-greeting", "crm-summary", "crm-agenda", "crm-new-deal", "crm-log", "crm-kpis", "crm-chart", "crm-task", "crm-big-deal", "crm-board", "crm-contact"]) assert.match(app, new RegExp(`data-testid="${id}"`), id);
   const css = readFileSync("client/src/components/crm/crm.css", "utf8");
+  assert.match(css, /\.crm-root\.crm-full \{ position: fixed; inset: 0;/);
+  assert.match(css, /grid-template-columns: 420px minmax\(0, 1fr\)/);
+  assert.match(css, /height: 100dvh/);
+  assert.match(css, /safe-area-inset-top/);
+  assert.doesNotMatch(css, /crm-shell/, "no rounded box inside the hub any more");
   // Apple's greys, one purple, and a night palette that follows the hub.
   for (const c of ["#f5f5f7", "#1d1d1f", "#6e6e73", "#86868b", "#5b3df5"]) assert.ok(css.includes(c), c);
   assert.match(css, /:is\(\.todo-night, \.hub-night, html\[data-hub-night="1"\]\) \.crm-root/);

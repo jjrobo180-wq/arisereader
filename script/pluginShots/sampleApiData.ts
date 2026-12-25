@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from "../../shared/ariseMail";
+import { sampleCrm } from "../../shared/ariseCrm";
 import { SITE_TEMPLATES, emptySite } from "../../shared/ariseSites";
 import { emptyGradebook } from "../../shared/classRecords";
 import { emptyClassGoals } from "../../shared/classGoals";
@@ -478,6 +479,8 @@ const DEC20 = {
   "GET /api/app-data/readlater": { data: READ, updatedAt: "2026-12-20T12:00:00.000Z" },
   "GET /api/read-later/article/*": { html: "<p>Teachers have long known that kids who sit still for too long start to drift. Now research backs it up. Even two minutes of movement helps children return to work more focused, and the effect is strongest for the youngest students.</p><h2>What counts as a movement break</h2><p>It doesn't need equipment or a gym. Stretching, a quick dance, walking to a different spot to read, or acting out a vocabulary word all work.</p><ul><li>Stand and stretch between subjects.</li><li>Use a two-minute dance song as a transition.</li><li>Let students stand at the back for independent work.</li></ul><p>Start small: one break before math, one after lunch. Watch what changes.</p>", text: "" },
   "GET /api/app-data/quit": { data: QUIT, updatedAt: "2026-12-20T12:00:00.000Z" },
+  // Arise CRM (Dec 24, 2026): its own sample deals, on the day the screenshots are taken (capture.mjs --date 2026-12-24).
+  "GET /api/app-data/crm": { data: sampleCrm("2026-12-24", "2026-12-24T16:00:00.000Z"), updatedAt: "2026-12-24T16:00:00.000Z" },
 };
 
 export const SAMPLE_API: Record<string, unknown> = {

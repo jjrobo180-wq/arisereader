@@ -46,7 +46,6 @@ const CrmApp = lazy(() => import("@/components/crm/CrmApp"));
 const PREMIUM_20: Record<string, { App: typeof FormsApp; name: string }> = {
   forms: { App: FormsApp, name: "Arise Forms" }, pdf: { App: PdfApp, name: "Arise PDF" }, scan: { App: ScanApp, name: "Arise Scan" },
   readlater: { App: ReadLaterApp, name: "Arise Read Later" }, bookings: { App: BookingsApp, name: "Arise Bookings" }, quit: { App: QuitApp, name: "Arise Quit Coach" },
-  crm: { App: CrmApp, name: "Arise CRM" },
 };
 const BankApp = lazy(() => import("@/components/bank/BankApp"));
 const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
@@ -172,6 +171,8 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
   if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
   if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Email…</p>}><MailApp /></Suspense>;
+  // Arise CRM opens full screen over the hub, with its own way back (Dec 24, 2026).
+  if (id === "crm") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise CRM…</p>}><div data-testid="pro-app-crm"><CrmApp onClose={onClose} /></div></Suspense>;
   const p20 = PREMIUM_20[id];
   if (p20) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {p20.name}…</p>}><div data-testid={`pro-app-${id}`}><p20.App /></div></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
