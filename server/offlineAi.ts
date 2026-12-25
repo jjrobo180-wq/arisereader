@@ -30,6 +30,11 @@ import { batch14Lines } from "./offlineAiPackBatch14";
 import { batch15Lines } from "./offlineAiPackBatch15";
 import { batch16Lines } from "./offlineAiPackBatch16";
 import { batch17Lines } from "./offlineAiPackBatch17";
+import { batch18Lines } from "./offlineAiPackBatch18";
+import { batch19Lines } from "./offlineAiPackBatch19";
+import { batch20Lines } from "./offlineAiPackBatch20";
+import { batch21Lines } from "./offlineAiPackBatch21";
+import { batch22Lines } from "./offlineAiPackBatch22";
 import { PACK_SETS } from "./offlineAiPackSets";
 
 export const OFFLINE_PACK_KEY = "offline_ai_pack";
@@ -38,7 +43,7 @@ export function buildPack(adminRaw: string | null | undefined, maxQa: number = P
   let admin: { qa?: unknown; news?: unknown } = {};
   try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
   const extra = cleanPack({ qa: admin.qa, news: admin.news, sets: (admin as any).sets }) ?? { version: "", qa: "", news: [] };
-  const qa = cutQa(`${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${batch7Lines()}\n${batch8Lines()}\n${batch9Lines()}\n${batch11Lines()}\n${batch12Lines()}\n${batch13Lines()}\n${batch14Lines()}\n${batch15Lines()}\n${batch16Lines()}\n${batch17Lines()}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
+  const qa = cutQa(`${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${batch7Lines()}\n${batch8Lines()}\n${batch9Lines()}\n${batch11Lines()}\n${batch12Lines()}\n${batch13Lines()}\n${batch14Lines()}\n${batch15Lines()}\n${batch16Lines()}\n${batch17Lines()}\n${batch18Lines()}\n${batch19Lines()}\n${batch20Lines()}\n${batch21Lines()}\n${batch22Lines()}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
   const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
   // Lists Ari picks from (jokes, trivia…): only builds with database storage read them, so the small pack leaves them out.
   const whole = maxQa >= PACK_LIMITS.qaChars;
