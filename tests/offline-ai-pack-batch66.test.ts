@@ -37,4 +37,7 @@ test("the everyday meanings and the app's own answers stay", () => {
   assert.match(ask("what is a grand slam in baseball"), /home run/);
   assert.match(ask("how long is a marathon"), /26\.2/);
   assert.match(ask("how high is a basketball hoop"), /10 ft/);
+  // Team sizes of other sports keep their own answers (a "rugby|team" key once took them all).
+  assert.match(ask("how many players on a basketball team"), /5 players/);
+  assert.match(ask("how many players on a baseball team"), /9 players/);
 });
