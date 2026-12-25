@@ -61,5 +61,5 @@ test("every batch 21 entry answers, asked two ways", () => {
 
 test("everyday questions keep their own answers", () => {
   installPack(buildPack(""));
-  for (const [q, re] of [["what are onion rings", /batter/], ["what is potato salad", /boiled, cubed/], ["what is olive oil", /pressed from olives/], ["what are jelly beans", /candies/], ["what is a sweet potato", /root vegetables/], ["what is tomato soup", /tomatoes/], ["how do i grow tomatoes", /6–8 hours/], ["what is a venus flytrap", /meat-eating/], ["how many calories in a potato", /calories/]] as const) assert.match(ask(q), re, q);
+  for (const [q, re] of [["what are onion rings", /batter/], ["what is potato salad", /boiled, cubed/], ["what is olive oil", /pressed from olives/], ["what are jelly beans", /candies/], ["what is a sweet potato", /root vegetables/], ["what is tomato soup", /tomatoes/], ["how do i grow tomatoes", /6(–| to )8 hours/], ["what is a venus flytrap", /meat-eating/], ["how many calories in a potato", /calories/]] as const) assert.match(ask(q), re, q);
 });
