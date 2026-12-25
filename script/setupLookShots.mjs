@@ -26,6 +26,11 @@ const LOOKS = [
   { id: "lilac", layout: { menuLook: "lilac", theme: "classic" }, menu: true },
   { id: "rail", layout: { menuLook: "rail", theme: "classic" }, menu: true },
   { id: "side", layout: { menuLook: "side", theme: "classic", sideMark: "circle" }, menu: true },
+  { id: "spotlight", layout: { menuLook: "spotlight", theme: "classic" }, menu: true },
+  // Spotlight's Home with the menu closed too, to check its hello card (not used by setup).
+  { id: "spotlight-home", layout: { menuLook: "spotlight", theme: "classic" } },
+  { id: "spotlight-night", layout: { menuLook: "spotlight", theme: "classic", night: true } },
+  { id: "spotlight-night-menu", layout: { menuLook: "spotlight", theme: "classic", night: true }, menu: true },
   { id: "classic", layout: { menuLook: "classic", theme: "classic" } },
   { id: "desktop", layout: { menuLook: "classic", theme: "desktop" } },
   { id: "tile", layout: { menuLook: "classic", theme: "tile" } },

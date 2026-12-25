@@ -48,7 +48,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     return () => document.removeEventListener("keydown", esc);
   }, [youOpen, setYouOpen]);
   const initial = (name.trim()[0] || "Y").toUpperCase();
-  const darkYou = look === "night" || (night && look === "lilac");
+  const darkYou = look === "night" || (night && look === "lilac") || (night && look === "spotlight");
   // Home and Tasks close the Plugins menu and the You sheet if one is open (the owner, Dec 6, 2026).
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
