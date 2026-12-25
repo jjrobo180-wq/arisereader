@@ -20,6 +20,7 @@ import { batch3Lines } from "./offlineAiPackBatch3";
 import { batch4Lines } from "./offlineAiPackBatch4";
 import { batch5Lines } from "./offlineAiPackBatch5";
 import { batch6Lines } from "./offlineAiPackBatch6";
+import { batch7Lines } from "./offlineAiPackBatch7";
 import { PACK_SETS } from "./offlineAiPackSets";
 
 export const OFFLINE_PACK_KEY = "offline_ai_pack";
@@ -28,7 +29,7 @@ export function buildPack(adminRaw: string | null | undefined, maxQa: number = P
   let admin: { qa?: unknown; news?: unknown } = {};
   try { admin = JSON.parse(adminRaw || "{}") ?? {}; } catch { admin = {}; }
   const extra = cleanPack({ qa: admin.qa, news: admin.news, sets: (admin as any).sets }) ?? { version: "", qa: "", news: [] };
-  const qa = cutQa(`${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
+  const qa = cutQa(`${PACK_QA.trim()}\n${packLines()}\n${howToLines()}\n${batch3Lines()}\n${batch4Lines()}\n${batch5Lines()}\n${batch6Lines()}\n${batch7Lines()}\n${extra.qa}`, Math.min(maxQa, PACK_LIMITS.qaChars));
   const news = [...parseNewsLines(PACK_NEWS), ...extra.news].slice(0, PACK_LIMITS.news);
   // Lists Ari picks from (jokes, trivia…): only builds with database storage read them, so the small pack leaves them out.
   const whole = maxQa >= PACK_LIMITS.qaChars;
