@@ -62,7 +62,9 @@ test("every batch 22 entry answers, asked two ways", () => {
 
 test("the spelling guard keeps ordinary words from being turned into other words, and never answers", () => {
   installPack(buildPack(""));
-  assert.ok(spellGuardWords().length > 5000);
+  const pack = buildPack("");
+  assert.ok(spellGuardWords(pack.qa).length > 8000);
+  assert.ok(pack.qa.split("\n").filter((l) => l.startsWith("arisespellguard ")).length > 50, "the guard is in the pack");
   for (const [q, not] of [["what is a reminder", /Reindeer/], ["what is a speaker", /Sneakers/], ["what is starting", /starling/], ["what is a screw", /Shrews/], ["what is a magazine", /Margarine/], ["what is education", /equation/], ["what is bitter", /Butter is made/], ["what is causing this", /Caulk/], ["click the button", /clock/]] as const) assert.doesNotMatch(ask(q), not, q);
   assert.doesNotMatch(ask("arisespellguard"), /spelling guard/);
   assert.match(ask("what is photosinthesis"), /Photosynthesis/);
