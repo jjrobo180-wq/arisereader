@@ -49,10 +49,26 @@ export interface PaintballOptions {
   resolveToken?: (token: string) => Promise<AnyUser | null>;
 }
 
+/** Is this request about the person's own practice room (making one, or playing in one they host)? */
+export function ownPractice(req: { method?: string; path?: string; route?: { path?: string }; params?: Record<string, string>; body?: any; user?: { id?: unknown } }): boolean {
+  const routePath = String(req.route?.path || req.path || "");
+  if (req.method === "POST" && routePath === "/api/paintball/rooms") return req.body?.practice === true;
+  const code = String(req.params?.code || "");
+  if (!code) return false;
+  // Leaving is always allowed (it only takes you out).
+  if (routePath.endsWith("/leave")) return true;
+  if (routePath.endsWith("/join")) return false;
+  const room = rooms.get(code);
+  return !!room && room.practice === true && room.hostId === Number(req.user?.id);
+}
+
 export function registerPaintballArenaRoutes(app: Express, auth: RequestHandler, options: PaintballOptions = {}) {
+  // Live matches, open rooms and joining are for regular student accounts. Practice against computer players in your
+  // own private room is for any account (Dec 25, 2026: Prism Paintball in the hubs' Arise Arcade, shared/arcade/
+  // adventure.ts), so grown-ups play it without ever meeting Arise Reader's students.
   const access: RequestHandler = (req: any, res, next) => {
-    if (denied(req.user)) { res.status(403).json({ message: "Prism Paintball is for regular student accounts." }); return; }
-    next();
+    if (!denied(req.user) || ownPractice(req)) { next(); return; }
+    res.status(403).json({ message: "Prism Paintball is for regular student accounts." });
   };
   const wrap = (fn: (req: any, res: any) => void): RequestHandler => (req, res) => {
     try { res.set("Cache-Control", "no-store"); fn(req, res); }

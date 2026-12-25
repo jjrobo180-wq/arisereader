@@ -31,13 +31,15 @@ test("the To Do build: its own config, one page, the stand-ins, and __TODO_APP__
 test("what's left out, and what To Do keeps", () => {
   for (const f of ["client/src/undercover/UndercoverApp.tsx", "client/src/undercover/askUndercover.ts", "client/src/pages/talk/TalkApp.tsx",
     "client/src/pages/arise-kids/KidsApp.tsx", "client/src/pages/EyeGazeTalker.tsx", "client/src/pages/Library.tsx", "client/src/pages/FypPage.tsx",
-    "client/src/pages/PaintballArena.tsx", "client/src/pages/TodoAdmin.tsx", "client/src/pages/reads/ReadHub.tsx", "client/src/components/AdvisoryChallenge.tsx"]) {
+    "client/src/pages/UltimateChess.tsx", "client/src/pages/TodoAdmin.tsx", "client/src/pages/reads/ReadHub.tsx", "client/src/components/AdvisoryChallenge.tsx"]) {
     assert.equal(todoLeavesOut(f), true, f);
   }
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx", "client/src/pages/FamilyHub.tsx", "client/src/pages/fit/FitApp.tsx",
     "client/src/components/arise-notes/NotesApp.tsx", "client/src/lib/askAi.ts", "client/src/pages/reads/useReads.ts",
     // WorkHub's Reader tools for teachers open these from inside WorkHub.
-    "client/src/pages/LiveQuiz.tsx", "client/src/pages/TeacherScenes.tsx", "client/src/pages/StudentProfileView.tsx", "client/src/components/ClassTeachersPopup.tsx"]) {
+    "client/src/pages/LiveQuiz.tsx", "client/src/pages/TeacherScenes.tsx",
+    // The action games open in the hubs' Arise Arcade (Dec 25, 2026, shared/arcade/adventure.ts).
+    "client/src/pages/AuroraRally.tsx", "client/src/pages/PaintballArena.tsx", "client/src/pages/SkyboundSprint.tsx", "client/src/pages/StandaloneGame.tsx", "client/src/pages/StudentProfileView.tsx", "client/src/components/ClassTeachersPopup.tsx"]) {
     assert.equal(todoLeavesOut(f), false, f);
   }
   assert.equal(todoLeavesOut("/repo/client/src/undercover/main.tsx", "/repo"), true, "absolute paths too");

@@ -1,8 +1,9 @@
 // Display info for every arcade game (shared by the client UI and the server).
 
 /** "worlds": the hubs' open-world games (shared/arcade/hubArcade.ts HUB_WORLDS), and "road": the hubs' Road trip games
- *  (shared/arcade/roadTrip.ts), neither in Arise Reader's Arcade. */
-export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn" | "worlds" | "road";
+ *  (shared/arcade/roadTrip.ts), neither in Arise Reader's Arcade; "action": Arise Reader's premium games, played alone in
+ *  the hubs (shared/arcade/adventure.ts). */
+export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn" | "worlds" | "road" | "action";
 
 export const CATEGORIES: { id: CategoryId; name: string; emoji: string; blurb: string; color: string }[] = [
   { id: "board", name: "Board Classics", emoji: "♟️", blurb: "Timeless strategy games", color: "#3b82f6" },

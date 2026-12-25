@@ -4,6 +4,7 @@
 import { hubNightClass } from "@/lib/hubNight";
 import { GAMES_PAGE_APP, gameOfApp, isWorldGame } from "@shared/arcade/hubArcade";
 import { isRoadGame, isRoadside } from "@shared/arcade/roadTrip";
+import { isAdventureGame } from "@shared/arcade/adventure";
 import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
 import { ArrowLeft, Eye, Pencil, Search, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -24,6 +25,8 @@ const HubCity = lazy(() => import("@/game/city/CityPage"));
 // The Road trip games (shared/arcade/roadTrip.ts): hands-free trivia, and Roadside History, each full screen.
 const RoadTripGame = lazy(() => import("@/components/road-trip/RoadTripGame"));
 const RoadsideHistory = lazy(() => import("@/components/road-trip/RoadsideHistory"));
+// Arise Reader's premium action games (shared/arcade/adventure.ts), each full screen, played alone (Dec 25, 2026).
+const AdventureGame = lazy(() => import("@/components/adventure/AdventureGame"));
 // Arise Sites (Dec 11, 2026): your own website, link-in-bio page and Book now / Order, built in the hub.
 const SitesApp = lazy(() => import("@/components/sites/SitesApp"));
 const OfflineAiApp = lazy(() => import("@/components/offline-ai/OfflineAiApp"));
@@ -160,6 +163,7 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   // Each game is its own plugin (Dec 16, 2026): "game-four" opens that game's page, "games" the ones added (the menu's Games).
   if (id === GAMES_PAGE_APP) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening your games…</p>}><ArcadeApp onBack={onClose} games={games ?? []} onMoreGames={onMoreGames} /></Suspense>;
   const game = gameOfApp(id);
+  if (game && isAdventureGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><AdventureGame key={id} gameId={game.id} onExit={onClose} /></Suspense>;
   if (game && isRoadside(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><RoadsideHistory key={id} onExit={onClose} /></Suspense>;
   if (game && isRoadGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><RoadTripGame key={id} gameId={game.id} onExit={onClose} /></Suspense>;
   if (game && isWorldGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><HubCity key={id} mode="hub" onExit={onClose} /></Suspense>;

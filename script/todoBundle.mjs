@@ -24,7 +24,9 @@ export const TODO_LEFT_OUT_FILES = [
   // Arise Reader's student side, its games and worlds. (WorkHub's Reader tools for teachers stay: they open
   // LiveQuiz, TeacherScenes and the student pages from inside WorkHub.)
   ...["AvatarWorld", "Games", "MeetingPoll", "RecoveryReferral", "FillForm", "LessonPlansPublic", "TvLink", "AriseCity", "ClubTheater", "HomeInterior",
-    "BoardGameWorld", "MidnightMystery", "UltimateChess", "PaintballArena", "SkyboundSprint", "AuroraRally", "StandaloneGame",
+    // (Aurora Racers, Prism Paintball, Skybound Sprint and the standalone games open in the hubs' Arise Arcade since
+    // Dec 25, 2026, shared/arcade/adventure.ts, so they are in the app.)
+    "BoardGameWorld", "MidnightMystery", "UltimateChess",
     "QuizPermission", "FamilyPhotosShare", "TodoAdmin", "AriseReader", "StudentSceneLive", "Library", "Quiz",
     "ReadBook", "Tutorial", "LeaderboardPage", "StudentProgress", "Competition", "TimedCompetition", "Polls", "EnglishExplorer",
     "Beginners", "CoursePage", "ReadingAssessment", "GrowthCheck", "ARISECityComingLater", "ReadingLevelUp", "QuizBuilder",

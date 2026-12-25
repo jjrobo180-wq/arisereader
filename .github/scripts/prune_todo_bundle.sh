@@ -10,9 +10,11 @@ OUT="${1:?usage: prune_todo_bundle.sh <build folder>}"
 test -f "$OUT/index.html" || { echo "::error::$OUT has no index.html"; exit 1; }
 
 LEFT_OUT=(
-  # Arise AAC's talker and eye-gaze page, Arise Reader's books and audio, the 3D avatar and worlds, the games.
+  # Arise AAC's talker and eye-gaze page, Arise Reader's books and audio, the 3D avatar and worlds, the games that
+  # don't open in To Do.
   eyegaze/wren eyegaze/index.html reads classics covers audio avatar world pets farm
-  prize-wheel.html board-quest.html yt-bridge.html standalone
+  # (standalone/ stays: Twinlight Run and Chime of Aoren open in the hubs' Arise Arcade, shared/arcade/adventure.ts.)
+  prize-wheel.html board-quest.html yt-bridge.html
   # The websites' pages (Arise Reader, Cooked, Notes, To Do's own marketing pages) and site files.
   reader-landing.html educator.html notes-landing.html cooked-landing.html cooked-pt-landing.html notes-app
   teacher-guide advisory-kit reading-rewards reading-quizzes special-education-reading accelerated-reader-alternative

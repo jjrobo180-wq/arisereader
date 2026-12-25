@@ -6,9 +6,10 @@
 import { GAME_INFO as ARCADE_INFO } from "./catalog";
 import { HAVEN_CITY } from "./hubArcade";
 import { ROAD_GAME_INFO } from "./roadTrip";
+import { ADVENTURE_INFO } from "./adventure";
 
-/** The arcade's games, the hubs' open worlds and the Road trip games. */
-const GAME_INFO = { ...ARCADE_INFO, [HAVEN_CITY.id]: HAVEN_CITY, ...ROAD_GAME_INFO };
+/** The arcade's games, the hubs' open worlds, the action games and the Road trip games. */
+const GAME_INFO = { ...ARCADE_INFO, [HAVEN_CITY.id]: HAVEN_CITY, ...ADVENTURE_INFO, ...ROAD_GAME_INFO };
 
 const INK = "#1d1d1f";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif";
@@ -284,9 +285,56 @@ const ROAD: Record<string, Scene> = {
   } },
 };
 
+/* ---------- the action and adventure games (Dec 25, 2026): each one mid-play, in a screen ---------- */
+const screen = (id: string, inner: string, sky: string) => `<defs><clipPath id="ac-${id}"><rect width="300" height="214" rx="16"/></clipPath></defs><rect width="300" height="214" rx="16" fill="${sky}"/><g clip-path="url(#ac-${id})">${inner}</g><rect width="300" height="214" rx="16" fill="none" stroke="${INK}" stroke-width="1.8"/>`;
+const ACTION: Record<string, Scene> = {
+  aurora_racers: { w: 300, h: 214, draw: () => screen("aurora_racers",
+    // northern lights, a track curving away, two karts (yours drifting, sparks behind)
+    `<path d="M0 40 C60 10 120 60 180 30 S280 20 300 36 L300 0 L0 0Z" fill="#3ee8b5" opacity=".35"/><path d="M0 62 C70 34 140 80 210 52 S290 46 300 58" stroke="#a78bfa" stroke-width="10" fill="none" opacity=".45"/>` +
+    `<path d="M-20 214 C60 150 120 120 170 104 S250 84 320 86 L320 132 C250 128 200 140 160 158 S80 200 40 230Z" fill="#3a3f55" stroke="${INK}" stroke-width="1.6"/>` +
+    `<path d="M10 214 C70 166 130 136 175 124 S260 106 320 108" stroke="#fde047" stroke-width="3" stroke-dasharray="12 10" fill="none"/>` +
+    `<g transform="translate(212 92) scale(.62)"><rect x="-26" y="-12" width="52" height="24" rx="8" fill="#38bdf8" stroke="${INK}" stroke-width="2"/><circle cx="-16" cy="13" r="7" fill="${INK}"/><circle cx="16" cy="13" r="7" fill="${INK}"/><circle cx="0" cy="-16" r="8" fill="#fff" stroke="${INK}" stroke-width="2"/></g>` +
+    `<g transform="translate(118 158) rotate(-14)"><rect x="-36" y="-16" width="72" height="32" rx="10" fill="#e11d48" stroke="${INK}" stroke-width="2.2"/><rect x="-10" y="-30" width="22" height="18" rx="9" fill="#fff" stroke="${INK}" stroke-width="2.2"/><circle cx="-22" cy="18" r="10" fill="${INK}"/><circle cx="22" cy="18" r="10" fill="${INK}"/><text x="0" y="6" text-anchor="middle" font-family="${FONT}" font-size="14" font-weight="900" fill="#fff">1</text></g>` +
+    `<g fill="#fbbf24"><circle cx="66" cy="182" r="4"/><circle cx="54" cy="174" r="3"/><circle cx="72" cy="196" r="3.4"/><path d="M60 188 l-14 6 l12 -12z"/></g>` +
+    `<rect x="14" y="14" width="92" height="28" rx="14" fill="rgba(0,0,0,.45)"/><text x="60" y="33" text-anchor="middle" font-family="${FONT}" font-size="14" font-weight="900" fill="#fff">LAP 2/3</text>`, "#0f1736") },
+  prism_paintball: { w: 300, h: 214, draw: () => screen("prism_paintball",
+    // an inflatable bunker, a forted tower, paint splats, the crosshair
+    `<rect y="150" width="300" height="64" fill="#7cc36a"/><path d="M0 150 L300 150" stroke="${INK}" stroke-width="1.6"/>` +
+    `<rect x="206" y="58" width="62" height="96" rx="8" fill="#fb923c" stroke="${INK}" stroke-width="2"/><path d="M206 84 h62 M206 112 h62" stroke="${INK}" stroke-width="1.4" opacity=".5"/>` +
+    `<ellipse cx="96" cy="150" rx="70" ry="44" fill="#38bdf8" stroke="${INK}" stroke-width="2"/><path d="M40 132 C80 118 116 118 156 132" stroke="#fff" stroke-width="4" opacity=".6" fill="none"/>` +
+    `<g fill="#ec4899" stroke="${INK}" stroke-width="1.4"><path d="M228 92 l8 -10 l4 10 l11 -4 l-6 10 l10 6 l-12 2 l2 12 l-9 -8 l-8 9 l0 -12 l-12 -2z"/></g>` +
+    `<g fill="#facc15" stroke="${INK}" stroke-width="1.4"><path d="M84 128 l6 -9 l4 9 l10 -3 l-5 9 l9 5 l-11 2 l1 10 l-8 -7 l-7 8 l0 -10 l-10 -2z"/></g>` +
+    `<g stroke="#fff" stroke-width="3" fill="none"><circle cx="236" cy="100" r="22"/><path d="M236 70 v14 M236 116 v14 M206 100 h14 M252 100 h14"/></g>` +
+    `<rect x="14" y="14" width="118" height="28" rx="14" fill="rgba(0,0,0,.4)"/><circle cx="32" cy="28" r="7" fill="#22d3ee"/><text x="44" y="33" font-family="${FONT}" font-size="14" font-weight="900" fill="#fff">7 – 5</text><circle cx="114" cy="28" r="7" fill="#f472b6"/>`, "#bfe7ff") },
+  skybound_sprint: { w: 300, h: 214, draw: () => screen("skybound_sprint",
+    // floating islands, a glider mid-jump, gems in an arc
+    `<g fill="#fff" opacity=".9"><ellipse cx="60" cy="40" rx="34" ry="12"/><ellipse cx="236" cy="30" rx="40" ry="13"/></g>` +
+    `<path d="M10 150 h96 l-14 30 h-68z" fill="#8b5a2b" stroke="${INK}" stroke-width="2"/><rect x="10" y="140" width="96" height="14" rx="6" fill="#4ade80" stroke="${INK}" stroke-width="2"/>` +
+    `<path d="M186 120 h104 l-16 34 h-72z" fill="#8b5a2b" stroke="${INK}" stroke-width="2"/><rect x="186" y="110" width="104" height="14" rx="6" fill="#4ade80" stroke="${INK}" stroke-width="2"/>` +
+    `<g fill="#a78bfa" stroke="${INK}" stroke-width="1.4">${[[118, 108], [140, 92], [164, 86], [188, 90]].map(([x, y]) => `<path d="M${x} ${y - 8} l7 8 l-7 8 l-7 -8z"/>`).join("")}</g>` +
+    `<g transform="translate(150 60)"><path d="M-40 0 C-20 -26 20 -26 40 0" fill="#f97316" stroke="${INK}" stroke-width="2"/><path d="M-40 0 L-6 34 M40 0 L6 34 M0 -20 L0 34" stroke="${INK}" stroke-width="1.4"/><circle cx="0" cy="40" r="9" fill="#fde68a" stroke="${INK}" stroke-width="2"/><rect x="-7" y="48" width="14" height="16" rx="5" fill="#2563eb" stroke="${INK}" stroke-width="2"/></g>` +
+    `<rect x="14" y="174" width="96" height="26" rx="13" fill="rgba(0,0,0,.35)"/><text x="62" y="192" text-anchor="middle" font-family="${FONT}" font-size="13" font-weight="900" fill="#fff">◆ 24 · 1:08</text>`, "#7cc4ff") },
+  twinlight_run: { w: 300, h: 214, draw: () => screen("twinlight_run",
+    // half day, half night: the road runs through both, the runner mid-flip
+    `<rect width="150" height="214" fill="#ffd89a"/><rect x="150" width="150" height="214" fill="#2a2468"/><circle cx="70" cy="46" r="20" fill="#fff4c2" stroke="${INK}" stroke-width="1.6"/><path d="M236 34 a18 18 0 1 0 14 28 a14 14 0 1 1 -14 -28z" fill="#e9e6ff"/>` +
+    `<g fill="#fff">${[[184, 30], [270, 70], [210, 84], [282, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8"/>`).join("")}</g>` +
+    `<path d="M150 214 L118 120 L182 120 Z" fill="${INK}" opacity=".15"/><path d="M60 214 L136 112 L164 112 L240 214Z" fill="#e8e3ff" stroke="${INK}" stroke-width="2"/><path d="M150 214 V112" stroke="${INK}" stroke-width="2" stroke-dasharray="8 8"/>` +
+    `<rect x="108" y="150" width="26" height="20" rx="4" fill="#f59e0b" stroke="${INK}" stroke-width="1.8"/><rect x="168" y="132" width="24" height="18" rx="4" fill="#8b5cf6" stroke="${INK}" stroke-width="1.8"/>` +
+    `<g transform="translate(150 168) rotate(-12)"><circle cx="0" cy="-30" r="9" fill="#fde68a" stroke="${INK}" stroke-width="2"/><path d="M0 -20 L0 0 M0 -14 L-12 -4 M0 -14 L12 -22 M0 0 L-10 14 M0 0 L12 10" stroke="${INK}" stroke-width="4" stroke-linecap="round"/></g>` +
+    `<text x="286" y="200" text-anchor="end" font-family="${FONT}" font-size="14" font-weight="900" fill="#fff">1,284 m</text>`, "#ffd89a") },
+  chime_of_aoren: { w: 300, h: 214, draw: () => screen("chime_of_aoren",
+    // the great bell, an apprentice with a mallet, a tone ringing out, a dialogue box
+    `<path d="M0 150 C80 130 200 140 300 124 L300 214 L0 214Z" fill="#3b2f5c"/><g fill="#ffd1e3" opacity=".7">${[[30, 30], [90, 60], [250, 40], [200, 80], [140, 24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2"/>`).join("")}</g>` +
+    `<g transform="translate(206 42)"><rect x="-6" y="-14" width="12" height="14" fill="#8a6a3a" stroke="${INK}" stroke-width="1.6"/><path d="M-34 60 C-34 20 -24 0 0 0 S34 20 34 60 Z" fill="#ffcf7a" stroke="${INK}" stroke-width="2"/><rect x="-40" y="58" width="80" height="10" rx="5" fill="#e0a64a" stroke="${INK}" stroke-width="2"/></g>` +
+    `<g fill="none" stroke="#ffcf7a" stroke-width="3" opacity=".8"><path d="M250 64 a20 20 0 0 1 0 40"/><path d="M262 54 a32 32 0 0 1 0 60"/></g>` +
+    `<g transform="translate(92 112)"><circle cx="0" cy="-22" r="13" fill="#fde2c8" stroke="${INK}" stroke-width="2"/><path d="M-14 -26 C-12 -42 12 -42 14 -26 L8 -32 L2 -24 L-4 -32 L-10 -24Z" fill="#e0516f" stroke="${INK}" stroke-width="1.6"/><path d="M-12 -8 h24 l6 34 h-36z" fill="#4f46e5" stroke="${INK}" stroke-width="2"/><path d="M12 -2 L44 -30" stroke="#8a6a3a" stroke-width="5" stroke-linecap="round"/><rect x="38" y="-40" width="18" height="12" rx="3" fill="#a3a3a3" stroke="${INK}" stroke-width="1.6" transform="rotate(-40 47 -34)"/></g>` +
+    `<rect x="14" y="160" width="272" height="42" rx="10" fill="rgba(255,255,255,.94)" stroke="${INK}" stroke-width="1.6"/><text x="26" y="178" font-family="${FONT}" font-size="11" font-weight="900" fill="#e0516f">RIN</text><text x="26" y="194" font-family="${FONT}" font-size="13" font-weight="700" fill="${INK}">Did you hear that? The bell… it rang.</text>`, "#2a1f4a") },
+};
+
 export function coverScene(gameId: string): Scene | null {
   if (BOARD[gameId]) return BOARD[gameId];
   if (ROAD[gameId]) return ROAD[gameId];
+  if (ACTION[gameId]) return ACTION[gameId];
   const q = QUIZ[gameId], g = GAME_INFO[gameId];
   return q && g ? quiz(q[0], q[1], q[2], g.color) : null;
 }

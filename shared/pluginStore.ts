@@ -27,6 +27,7 @@ import { KIT_WORK_INDEX } from "./kitIndex";
 import { GAMES, type GameInfo } from "./arcade/catalog";
 import { GAMES_CATEGORY, GAME_SHELF, HUB_WORLDS, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
 import { ROAD_GAMES, isRoadside } from "./arcade/roadTrip";
+import { ADVENTURE_GAMES } from "./arcade/adventure";
 
 export type PluginHub = "work" | "life";
 
@@ -331,13 +332,22 @@ const CLASSROOM_APPS: readonly Plugin[] = [
  *  separately like the other plugins"). Added one at a time, they sit together under Games in the hub's menu and
  *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
  *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
-const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...ROAD_GAMES.map((g) => ROAD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
+const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...ADVENTURE_GAMES.map((g) => ADVENTURE_PLUGIN(hub, g)), ...ROAD_GAMES.map((g) => ROAD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
   id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
   description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
   features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
   category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
   target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
 }))];
+/** One of Arise Reader's premium action games as a plugin (Dec 25, 2026; shared/arcade/adventure.ts): played alone,
+ *  against the computer, full screen. */
+const ADVENTURE_PLUGIN = (hub: PluginHub, g: GameInfo): Plugin => ({
+  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.tagline,
+  description: `${g.blurb} ${g.how.join(" ")} One player, against the computer, full screen. From Arise Reader's premium games.`,
+  features: [...g.how.slice(0, 3).map((h) => h.replace(/\.$/, "")), "One player, full screen", "Premium"],
+  category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
+  target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
+});
 /** A Road trip game as a plugin (Dec 21, 2026): premium, hands-free, played out loud in the car. */
 const ROAD_PLUGIN = (hub: PluginHub, g: GameInfo): Plugin => ({
   id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.tagline,

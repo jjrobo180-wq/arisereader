@@ -224,7 +224,7 @@ test("a story keeps only the sources it was given, and spoken words only", () =>
 
 test("they're premium game plugins on a Road trip shelf, in every hub, with covers", () => {
   assert.equal(ROAD_GAMES.length, 8);
-  assert.equal(HUB_SHELF_ORDER[1], "road");
+  assert.deepEqual(HUB_SHELF_ORDER.slice(0, 3), ["worlds", "action", "road"], "after the open worlds and the action games (tests/adventure-games.test.ts)");
   assert.equal(GAME_SHELF.road.title, "Road trip");
   for (const g of ROAD_GAMES) {
     assert.ok(g.premium && g.category === "road");
@@ -240,7 +240,7 @@ test("they're premium game plugins on a Road trip shelf, in every hub, with cove
   const pro = readFileSync("client/src/pages/ProApps.tsx", "utf8");
   assert.match(pro, /isRoadside\(game\.id\)\) return <Suspense[^\n]*<RoadsideHistory/);
   assert.match(pro, /isRoadGame\(game\.id\)\) return <Suspense[^\n]*<RoadTripGame/);
-  assert.match(readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8"), /else if \(isRoadGame\(id\)\) setRoad\(id\)/);
+  assert.match(readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8"), /else if \(isRoadGame\(id\)(?: \|\| isAdventureGame\(id\))?\) setRoad\(id\)/);
   const plist = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
   assert.match(plist, /answer out loud in the Road trip games/);
   assert.match(plist, /stories about the places you drive through in Roadside History/);

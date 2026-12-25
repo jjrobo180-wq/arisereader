@@ -2,6 +2,7 @@
 // real world type game and make it into a plugin- under plugin store arcade"). Its own city for grown-ups, apart from
 // Arise Reader's students, where you only see the people you know.
 import { ROAD_GAMES } from "../shared/arcade/roadTrip";
+import { ADVENTURE_GAMES } from "../shared/arcade/adventure";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -30,7 +31,7 @@ test("Haven City is a game plugin in LifeHub, FamilyHub and WorkHub, on its own 
   }
   assert.equal(gameOfApp("game-haven-city")?.id, HAVEN_CITY.id);
   assert.ok(isWorldGame(HAVEN_CITY.id) && !isWorldGame("four"));
-  assert.equal(HUB_GAMES.length, GAMES.length + 1 + ROAD_GAMES.length, "the arcade's games, Haven City and the Road trip games");
+  assert.equal(HUB_GAMES.length, GAMES.length + 1 + ROAD_GAMES.length + ADVENTURE_GAMES.length, "the arcade's games, Haven City, the Road trip games and the action games");
   assert.equal(HUB_SHELF_ORDER[0], "worlds");
   assert.equal(GAME_SHELVES[0], GAME_SHELF.worlds.title);
   assert.ok(!GAMES.some((g) => g.id === HAVEN_CITY.id), "Arise Reader's Arcade keeps its own games");

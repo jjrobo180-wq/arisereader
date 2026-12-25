@@ -11,6 +11,7 @@ import { sfx } from "@/arcade/sound";
 import { CATEGORIES, GAMES, GAME_INFO, LEVEL_NAMES, type CategoryId, type GameInfo } from "@shared/arcade/catalog";
 import { ARCADE_START_KEY, GAME_SHELF, HUB_GAME_INFO, isWorldGame } from "@shared/arcade/hubArcade";
 import { isRoadGame, isRoadside } from "@shared/arcade/roadTrip";
+import { isAdventureGame } from "@shared/arcade/adventure";
 import "@/arcade/arcade.css";
 import "./arcadeHub.css";
 // After the styles above, so the game screen's flat boards (hubGame.css) win over them.
@@ -22,6 +23,7 @@ const HubCity = lazy(() => import("@/game/city/CityPage"));
 /** The Road trip games, opened from "Your games" too (Back comes back here). */
 const RoadTripGame = lazy(() => import("@/components/road-trip/RoadTripGame"));
 const RoadsideHistory = lazy(() => import("@/components/road-trip/RoadsideHistory"));
+const AdventureGame = lazy(() => import("@/components/adventure/AdventureGame"));
 /** The shelves, in the hub's words (shared/arcade/hubArcade.ts, the same as the Plugin Store's). */
 const SHELF = GAME_SHELF;
 const RECENT_KEY = "arise-arcade-recent";
@@ -96,7 +98,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   const one = only && GAME_INFO[only] ? GAME_INFO[only] : null;
   const mine = useMemo(() => (added ?? []).filter((id) => HUB_GAME_INFO[id]), [added]);
   /** A card in "Your games": an open world opens its city, a game its page. */
-  const pick = (id: string) => { if (isWorldGame(id)) setWorld(true); else if (isRoadGame(id)) setRoad(id); else setOpen(id); };
+  const pick = (id: string) => { if (isWorldGame(id)) setWorld(true); else if (isRoadGame(id) || isAdventureGame(id)) setRoad(id); else setOpen(id); };
   const invites = lobby.invites.filter((t) => !dismissed.has(t.matchId) && (!one || t.gameId === one.id));
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -151,7 +153,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   }
 
   // The games someone added (the menu's Games): like a folder of them.
-  if (added && road) return <Suspense fallback={<p className="axh-empty">Opening {HUB_GAME_INFO[road]?.title}…</p>}>{isRoadside(road) ? <RoadsideHistory onExit={() => setRoad(null)} /> : <RoadTripGame gameId={road} onExit={() => setRoad(null)} />}</Suspense>;
+  if (added && road) return <Suspense fallback={<p className="axh-empty">Opening {HUB_GAME_INFO[road]?.title}…</p>}>{isAdventureGame(road) ? <AdventureGame gameId={road} onExit={() => setRoad(null)} /> : isRoadside(road) ? <RoadsideHistory onExit={() => setRoad(null)} /> : <RoadTripGame gameId={road} onExit={() => setRoad(null)} />}</Suspense>;
   if (added && world) return <Suspense fallback={<p className="axh-empty">Opening Haven City…</p>}><HubCity mode="hub" onExit={() => setWorld(false)} /></Suspense>;
   if (added) {
     return <div className="ax-hub ax-home" data-testid="arcade-my-games">
@@ -223,7 +225,7 @@ function GameCard({ g, onOpen }: { g: GameInfo; onOpen: (id: string) => void }) 
       <span className="axh-card-text">
         <b>{g.title}</b>
         <span>{g.name !== g.title ? g.name : g.blurb}</span>
-        <small>{g.category === "worlds" ? "Open world" : g.category === "road" ? "Premium · hands-free" : `${g.minutes} min`}</small>
+        <small>{g.category === "worlds" ? "Open world" : g.category === "road" ? "Premium · hands-free" : g.category === "action" ? "Premium · one player" : `${g.minutes} min`}</small>
       </span>
     </button>
   </li>;

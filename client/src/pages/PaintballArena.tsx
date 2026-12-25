@@ -73,9 +73,12 @@ const PAGE_CSS = `
 // Page
 // ===========================================================================
 
-export default function PaintballArena() {
+/** `hub`: opened from Arise Arcade in LifeHub, FamilyHub or WorkHub (shared/arcade/adventure.ts), where it is played
+ *  alone against the computer; `onExit` goes back to the hub. */
+export default function PaintballArena({ hub = false, onExit }: { hub?: boolean; onExit?: () => void } = {}) {
   const { user, token } = useAuth();
   const [, navigate] = useLocation();
+  const exit = useCallback(() => (onExit ? onExit() : navigate("/games")), [onExit, navigate]);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [view, setView] = useState<"menu" | "lobby" | "game">("menu");
   const [meta, setMeta] = useState<RoomMeta | null>(null);
@@ -121,8 +124,8 @@ export default function PaintballArena() {
     const c = roomRef.current;
     if (c && token) void fetch(API_BASE + "/api/paintball/rooms/" + c + "/leave", { method: "POST", headers: { Authorization: "Bearer " + token }, keepalive: true }).catch(() => {});
     setSnap(null); setMeta(null); setView("menu");
-    if (toWorlds) navigate("/games");
-  }, [token, navigate]);
+    if (toWorlds) exit();
+  }, [token, exit]);
 
   // leave the room if the tab is closed
   useEffect(() => {
@@ -139,13 +142,14 @@ export default function PaintballArena() {
 
   // open lobbies list on the menu
   useEffect(() => {
-    if (view !== "menu" || !token) return;
+    // In the hubs there are no open rooms to join: grown-ups never play with Arise Reader's students.
+    if (view !== "menu" || !token || hub) return;
     let stop = false;
     const load = async () => { try { const l = await api<Lobby[]>(token, "/api/paintball/lobbies"); if (!stop) setLobbies(l); } catch { /* ignore */ } };
     void load();
     const t = window.setInterval(load, 3000);
     return () => { stop = true; window.clearInterval(t); };
-  }, [view, token]);
+  }, [view, token, hub]);
 
   // lobby polling
   useEffect(() => {
@@ -210,7 +214,7 @@ export default function PaintballArena() {
         <Menu
           busy={busy} error={error} lobbies={lobbies} code={code} setCode={setCode} botLevel={botLevel} setBotLevel={setBotLevel}
           onQuick={() => enter("queue")} onPractice={() => enter("practice")} onCreate={(pub) => enter(pub ? "create" : "private")}
-          onJoin={(c) => { setCode(c); void enter("join", c); }} onBack={() => navigate("/games")} onSettings={() => setShowSettings(true)}
+          onJoin={(c) => { setCode(c); void enter("join", c); }} onBack={exit} onSettings={() => setShowSettings(true)} hub={hub}
         />
       )}
       {view === "lobby" && meta && (
@@ -242,13 +246,13 @@ export default function PaintballArena() {
 
 function Menu(props: {
   busy: boolean; error: string; lobbies: Lobby[]; code: string; setCode: (s: string) => void; botLevel: BotLevel; setBotLevel: (b: BotLevel) => void;
-  onQuick: () => void; onPractice: () => void; onCreate: (pub: boolean) => void; onJoin: (code: string) => void; onBack: () => void; onSettings: () => void;
+  onQuick: () => void; onPractice: () => void; onCreate: (pub: boolean) => void; onJoin: (code: string) => void; onBack: () => void; onSettings: () => void; hub?: boolean;
 }) {
   const { busy, error, lobbies, code, setCode, botLevel, setBotLevel } = props;
   return (
     <main className="pb-bg min-h-[100dvh] overflow-x-hidden px-4 pb-10 pt-4 text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between">
-        <button onClick={props.onBack} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> Games</button>
+        <button onClick={props.onBack} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> {props.hub ? "Back" : "Games"}</button>
         <button onClick={props.onSettings} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><Settings className="h-5 w-5" /> Settings</button>
       </div>
       <section className="pb-splat-dots relative mx-auto mt-6 max-w-6xl overflow-hidden rounded-[2rem] border border-white/10 bg-black/30 p-6 shadow-[0_40px_120px_rgba(0,0,0,.55)] backdrop-blur-xl sm:p-10">
@@ -261,13 +265,14 @@ function Menu(props: {
             5v5 third-person paintball. Sprint between inflatable bunkers, climb the forts, jump crates and splat the other team. First squad to {PB.SCORE_TO_WIN} splats wins.
           </p>
           <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-black uppercase tracking-wide">
-            {["Real multiplayer", "3 paint markers", "Smart bots fill empty spots", "Keyboard + mouse or touch", "No gore — just paint"].map((t) => (
+            {(props.hub ? ["You against computer players", "3 paint markers", "Easy, normal or hard", "Keyboard + mouse or touch", "No gore — just paint"] : ["Real multiplayer", "3 paint markers", "Smart bots fill empty spots", "Keyboard + mouse or touch", "No gore — just paint"]).map((t) => (
               <span key={t} className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">{t}</span>
             ))}
           </div>
         </div>
-        <div className="relative mt-8 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_1fr]">
-          <div>
+        <div className={"relative mt-8 grid grid-cols-1 gap-4" + (props.hub ? " max-w-xl" : " lg:grid-cols-[minmax(0,1.25fr)_1fr]")}>
+          {/* Play now and open rooms match readers from a school: never in the hubs. */}
+          {!props.hub && <div>
             <button disabled={busy} onClick={props.onQuick} className="pb-btn group relative flex min-h-[86px] w-full items-center justify-center gap-3 overflow-hidden rounded-3xl bg-gradient-to-r from-yellow-300 via-amber-300 to-orange-400 text-2xl font-black italic uppercase text-slate-950 shadow-[0_12px_0_#b45309,0_30px_60px_rgba(251,191,36,.35)] disabled:opacity-60 sm:text-3xl">
               {busy ? <Loader2 className="h-8 w-8 animate-spin" /> : <Play className="h-8 w-8 fill-current" />} Play now
             </button>
@@ -285,7 +290,7 @@ function Menu(props: {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
           <div className="rounded-3xl border border-white/10 bg-white/[.06] p-4 backdrop-blur">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black uppercase tracking-[.2em] text-violet-200">Practice difficulty</span>
@@ -296,6 +301,7 @@ function Menu(props: {
               </div>
             </div>
             <button disabled={busy} onClick={props.onPractice} className="pb-btn mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-violet-500 font-black uppercase shadow-[0_6px_0_#5b21b6]"><Gamepad2 className="h-5 w-5" /> Practice vs bots</button>
+            {!props.hub && <>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button disabled={busy} onClick={() => props.onCreate(true)} className="pb-btn min-h-12 rounded-2xl border border-white/15 bg-white/5 text-sm font-black uppercase">Open room</button>
               <button disabled={busy} onClick={() => props.onCreate(false)} className="pb-btn min-h-12 rounded-2xl border border-white/15 bg-white/5 text-sm font-black uppercase">Private room</button>
@@ -304,6 +310,7 @@ function Menu(props: {
               <input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit room code" className="min-h-12 min-w-0 flex-1 rounded-2xl border border-white/10 bg-black/40 px-4 font-black tracking-widest outline-none placeholder:font-bold placeholder:tracking-normal placeholder:text-slate-500 focus:border-cyan-300" />
               <button disabled={busy || code.length !== 6} onClick={() => props.onJoin(code)} className="pb-btn rounded-2xl bg-cyan-300 px-5 font-black text-slate-950 disabled:opacity-40">Join</button>
             </div>
+            </>}
           </div>
         </div>
         {error && <p className="relative mt-5 rounded-2xl border border-red-400/30 bg-red-500/15 p-3 font-bold text-red-100">{error}</p>}
