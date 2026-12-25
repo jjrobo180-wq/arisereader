@@ -52,6 +52,15 @@
 .hub-night .sx-tab[aria-selected="true"], .dark .sx-tab[aria-selected="true"] { background: var(--an-card, #2a2740); color: var(--an-ink, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 .hub-night .sx-edit, .dark .sx-edit { color: var(--an-violet, #b7a9ff); }
 
+/* LifeHub and WorkHub's night mode (.todo-night): the heading and tabs in light colours even where the plugin set its
+   own day ink (the audit, Dec 25, 2026: Cooked's "Food Diary" was dark grey on the dark page). */
+.todo-night .sx-head-name { color: #f4f3fa; }
+.todo-night .sx-tabs, .todo-night .sx-icon-btn { background: rgba(255, 255, 255, .07); }
+.todo-night .sx-tab, .todo-night .sx-icon-btn { color: #a9a6bd; }
+.todo-night .sx-tab:hover { color: #fff; }
+.todo-night .sx-tab[aria-selected="true"] { background: #2a2740; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.todo-night .sx-edit { color: #b7a9ff; }
+
 /* Red dot: something in this tab is waiting to be tracked today (shared/pluginDots.ts). */
 .sx-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; flex: none; margin-left: 2px; }
 /* Cooked PT's name is its page heading inside To Do, the same size as other plugins' titles, with the open page's

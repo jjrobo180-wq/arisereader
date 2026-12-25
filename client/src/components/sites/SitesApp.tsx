@@ -357,7 +357,7 @@ function SettingsTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) 
       <Field label="Venmo username"><input value={site.pay.venmo} maxLength={40} placeholder="maya-hair" onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, venmo: e.target.value } }))} /></Field>
       <Field label="Cash App $cashtag"><input value={site.pay.cashapp} maxLength={30} placeholder="$mayahair" onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, cashapp: e.target.value } }))} /></Field>
       <Field label="PayPal.me name"><input value={site.pay.paypal} maxLength={40} onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, paypal: e.target.value } }))} /></Field>
-      <Field label="Your own payment link" hint="A Stripe, Square or Shopify payment link (https)"><input value={site.pay.link} maxLength={500} inputMode="url" onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, link: e.target.value } }))} /></Field>
+      <Field label="Your own payment link" hint="Your payment link (https)"><input value={site.pay.link} maxLength={500} inputMode="url" onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, link: e.target.value } }))} /></Field>
       <label className="as-check as-wide"><input type="checkbox" checked={site.pay.inPerson} onChange={(e) => setSite((s) => ({ ...s, pay: { ...s.pay, inPerson: e.target.checked } }))} />People can pay in person</label>
     </div>
     {ways.length > 0 && <p className="as-faint">Shown after an order or booking: {ways.map((w) => w.label).join(", ")}{site.pay.inPerson ? ", or in person" : ""}. Mark it paid in your Inbox to log it in Money.</p>}

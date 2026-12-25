@@ -2700,7 +2700,7 @@ function MarkSheet({ draft, shared, onChange, onPreview, onSave, onClose }: { dr
       <div className="flex flex-col gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-white/45">Ad starts</span><Nudge edge="s" /></div>
       <div className="flex flex-col gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-white/45">Show comes back</span><Nudge edge="e" /></div>
       <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-widest text-white/45">Sponsor (optional)
-        <input value={draft.label} onChange={(e) => set({ label: e.target.value.slice(0, 60) })} placeholder="e.g. Squarespace" className="min-h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#ffd23f]" />
+        <input value={draft.label} onChange={(e) => set({ label: e.target.value.slice(0, 60) })} placeholder="e.g. Sponsor name" className="min-h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#ffd23f]" />
       </label>
       {len > 300 && <p className="text-xs text-[#ffd23f]">That's over 5 minutes. Make sure it's one ad break, not part of the show.</p>}
       <p className="text-xs text-white/45">{shared ? "It'll be skipped for everyone listening to this same version of the episode, and the show learns its sponsors and how its ads start." : "Sharing marks with everyone isn't switched on yet, so this is saved for you."}</p>

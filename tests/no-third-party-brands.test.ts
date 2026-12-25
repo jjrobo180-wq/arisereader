@@ -43,3 +43,16 @@ test("no screen compares the app to another company's product", () => {
   for (const f of ["client/src/components/plugin-store/PluginStore.tsx", "client/src/components/templates/HubTables.tsx", "client/src/components/templates/TableView.tsx", "client/src/components/arise-notes/notesAppsCatalog.tsx", "client/src/pages/LiveQuiz.tsx", "client/src/components/bank/BankApp.tsx"])
     assert.doesNotMatch(read(f), /like (Notion|Canva|Excel|Venmo)|(Kahoot|Quizlet|Teams|Canvas)-style/, f);
 });
+
+// The audit, Dec 25, 2026: the new plugins compared themselves to other products in their store descriptions.
+test("no plugin's description or features compares it to another company's product", () => {
+  const like = /\b(like|unlike|similar to|alternative to|instead of)\s+(Typeform|Jotform|Pocket|Readwise|Calendly|Pipedrive|HubSpot|Salesforce|Smoke Free|Google|Microsoft|Notion|Canva|Kahoot|Quizlet|Excel|Teams|Trello|Asana|Todoist|Evernote|Duolingo|MyFitnessPal|Headspace|Linktree|Squarespace|Wix|Shopify|Netflix|Spotify|TikTok|Instagram|YouTube|DocuSign|CapCut|ChatGPT)\b/i;
+  const named = /\b(Typeform|Jotform|Readwise|Calendly|Pipedrive|HubSpot|Smoke Free|Google Forms|Microsoft Teams|Venmo|PayPal|Cash App|OpenAI|ChatGPT|Spotify|YouTube)\b/;
+  for (const hub of ["life", "work"] as const) for (const p of pluginsFor(hub, { teacher: true, arise: true })) {
+    for (const t of [p.description, ...(p.features || [])]) {
+      if (!t) continue;
+      assert.doesNotMatch(t, like, `${p.id}: ${t.slice(0, 80)}`);
+      assert.doesNotMatch(t, named, `${p.id}: ${t.slice(0, 80)}`);
+    }
+  }
+});

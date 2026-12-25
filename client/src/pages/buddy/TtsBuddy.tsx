@@ -20,7 +20,7 @@ export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m:
   if (mode === "kid") return <Suspense fallback={fallback}><BuddyLaptop /></Suspense>;
   // On a laptop the student button comes first; on a phone, the teacher's.
   const wide = typeof window !== "undefined" && window.innerWidth >= 820;
-  const student = <a key="kid" href="#/buddy/kid" onClick={pick("kid")} data-testid="buddy-pick-kid" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.accent, color: "#fff", boxShadow: `0 6px 0 ${B.accentDeep}` }}>
+  const student = <a key="kid" href="#/buddy/kid" onClick={pick("kid")} data-testid="buddy-pick-kid" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.accentDeep, color: "#fff", boxShadow: `0 6px 0 color-mix(in srgb, ${B.accentDeep} 70%, #000)` }}>
     <Laptop className="h-12 w-12 shrink-0" /><span><span className="block text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>I'm a student</span><span className="text-[16px] opacity-90">On my school laptop</span></span></a>;
   const teacher = <a key="teach" href="#/buddy/teach" onClick={pick("teach")} data-testid="buddy-pick-teacher" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.card, color: B.ink, border: `3px solid ${B.ink}`, boxShadow: `0 6px 0 ${B.ink}` }}>
     <GraduationCap className="h-12 w-12 shrink-0" /><span><span className="block text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>I'm a teacher</span><span className="text-[16px]" style={{ color: B.dim }}>On my phone, to snap worksheets</span></span></a>;

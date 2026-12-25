@@ -65,14 +65,38 @@ export function Card({ children, className = "", title, right, tint }: { childre
   </section>;
 }
 export function Stat({ label, value, sub, color }: { label: string; value: ReactNode; sub?: ReactNode; color?: string }) {
-  return <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100"><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-0.5 text-xl font-black" style={{ color }}>{value}</p>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div>;
+  const night = useNight("life");
+  return <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100"><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-0.5 text-xl font-black" style={{ color: readableText(color, night) }}>{value}</p>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
+
+// Colours an app picks for text, made readable on the card behind them (the audit, Dec 25, 2026): at night a dark
+// colour is lifted toward white, and in the day a light one is deepened toward black.
+const lumOf = (hex: string): number | null => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return null;
+  const n = parseInt(m[1], 16), f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+};
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.replace("#", ""), 16), pb = parseInt(b.replace("#", ""), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0")}`;
+};
+/** A text colour that reads on the app's card: the card is #202020 at night and white in the day. */
+export function readableText(color: string | undefined, night: boolean): string | undefined {
+  if (!color) return color;
+  const l = lumOf(color);
+  if (l === null) return color;
+  if (night) return l < 0.05 ? "#e5e7eb" : l < 0.3 ? mixHex(color, "#ffffff", 0.45) : color;
+  return l > 0.3 ? mixHex(color, "#000000", 0.32) : color;
+}
 
 type BtnKind = "primary" | "ghost" | "danger" | "soft";
 export function Btn({ children, onClick, kind = "ghost", color, disabled, className = "", type = "button", title, big }: { children: ReactNode; onClick?: () => void; kind?: BtnKind; color?: string; disabled?: boolean; className?: string; type?: "button" | "submit"; title?: string; big?: boolean }) {
   const base = `inline-flex ${big ? "min-h-12 px-5 text-base" : "min-h-10 px-3.5 text-sm"} items-center justify-center gap-1.5 rounded-xl font-bold transition active:scale-[.98] disabled:opacity-40`;
-  const style = kind === "primary" ? { background: color || "#0f172a" } : kind === "soft" ? { background: `${color || "#0f172a"}14`, color: color || "#0f172a" } : undefined;
+  const night = useNight("life");
+  const soft = color || "#0f172a";
+  const style = kind === "primary" ? { background: color || "#0f172a" } : kind === "soft" ? { background: `${soft}${night ? "33" : "14"}`, color: readableText(soft, night) } : undefined;
   const cls = kind === "primary" ? "text-white shadow-sm hover:brightness-110" : kind === "danger" ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100" : kind === "soft" ? "hover:brightness-95" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50";
   return <button type={type} title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`${base} ${cls} ${className}`} style={style}>{children}</button>;
 }
@@ -86,7 +110,9 @@ export function NumIn({ value, onChange, min, max, step, placeholder, className 
   return <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step ?? "any"} placeholder={placeholder} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} className={/\bw-/.test(className) ? `${fit("")} ${className}` : `${inputCls} ${className}`} />;
 }
 export function Tabs<T extends string>({ value, onChange, items, color }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[]; color?: string }) {
-  return <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">{items.map((it) => <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${value === it.id ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`} style={value === it.id && color ? { color } : undefined}>{it.label}</button>)}</div>;
+  const night = useNight("life");
+  const picked = readableText(color, night);
+  return <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">{items.map((it) => <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${value === it.id ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`} style={value === it.id ? (picked ? { color: picked, ...(night ? { background: "#3a3a3a" } : {}) } : night ? { background: "#3a3a3a", color: "#ffffff" } : undefined) : undefined}>{it.label}</button>)}</div>;
 }
 export function Ring({ value, max, size = 132, color = "#0ea5e9", children, stroke = 12 }: { value: number; max: number; size?: number; color?: string; children?: ReactNode; stroke?: number }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;

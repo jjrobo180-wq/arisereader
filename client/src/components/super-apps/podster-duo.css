@@ -116,6 +116,8 @@
 .pod-duo h2.text-base, .pod-duo h2.text-lg, .pod-duo h2.text-xl { color: #191919; }
 /* Night: the same, on To Do's dark. */
 .pod-duo.pod-duo-night .sx-head-name, .pod-duo.pod-duo-night .sx-tab[aria-selected="true"] { color: #ededeb; }
+/* Headings in night mode (the audit, Dec 25, 2026: "What are you into?" was #191919 on the dark page). */
+.pod-duo.pod-duo-night h2.text-base, .pod-duo.pod-duo-night h2.text-lg, .pod-duo.pod-duo-night h2.text-xl, .pod-duo.pod-duo-night .text-\[\#0f0f0f\] { color: #ededeb !important; }
 .pod-duo.pod-duo-night .sx-tabs { border-bottom-color: #2f2f2f; }
 .pod-duo.pod-duo-night .sx-tab { color: #9b9a97; }
 .pod-duo.pod-duo-night .pod-quiet-mode, .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] button.border { background: #202020 !important; border-color: #2f2f2f !important; }

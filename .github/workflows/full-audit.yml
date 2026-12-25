@@ -10,6 +10,10 @@ on:
         description: 'Modes (JSON list): ["day","night"]'
         required: false
         default: '["day","night"]'
+      debug:
+        description: 'Debug one part instead (e.g. "work-plugins 0 40"): part, shard, shards; day mode, with logs'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -32,8 +36,33 @@ jobs:
           name: built-app
           path: dist/public/
           retention-days: 2
+  debug:
+    needs: build
+    if: github.event.inputs.debug != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: built-app
+          path: dist/public/
+      - name: Install a browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          timeout 600 npx playwright install --with-deps webkit || { sleep 20; timeout 600 npx playwright install --with-deps webkit; }
+      - name: Open the pages, with logs
+        run: |
+          set -- ${{ github.event.inputs.debug }}
+          MODE=day PART=$1 SHARD=$2 SHARDS=$3 DEBUG=1 OUT=audit npx tsx script/fullAudit.ts
   audit:
     needs: build
+    if: github.event.inputs.debug == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
@@ -71,7 +100,7 @@ jobs:
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps webkit || { sleep 20; npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps webkit; }
+          timeout 600 npx playwright install --with-deps webkit || { sleep 20; timeout 600 npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; timeout 600 npx playwright install --with-deps webkit; }
       - name: Open every page
         timeout-minutes: 45
         env:
@@ -95,7 +124,7 @@ jobs:
           retention-days: 7
   merge:
     needs: audit
-    if: always()
+    if: always() && github.event.inputs.debug == ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

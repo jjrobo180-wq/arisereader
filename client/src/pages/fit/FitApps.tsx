@@ -210,7 +210,7 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
   return <Sheet title={k.title} onClose={onClose} inline={inline} testId={`fit-guided-${kind}`}>
     <p className="-mt-1 mb-3 px-1 text-[14px]" style={{ color: C.dim }}>{k.intro}</p>
     {today && <CoverCard art={k.art} tall className="fit-in !p-5" testId={`fit-guided-${kind}-today`}>
-      <span className="text-[12px] tracking-[.16em]" style={{ ...display, fontWeight: 700, color: k.color }}>{kind === "c25k" ? `${c25kDone} of ${list.length} runs done` : "Right now"}</span>
+      <span className="text-[12px] tracking-[.16em]" style={{ ...display, fontWeight: 700, color: `color-mix(in srgb, ${k.color} 70%, ${C.text})` }}>{kind === "c25k" ? `${c25kDone} of ${list.length} runs done` : "Right now"}</span>
       <span className="mt-1 block text-[30px] leading-none" style={display}>{today.name}</span>
       <span className="mt-1 block text-[14px]" style={{ color: C.steel }}>{today.blurb} {sessionMins(today)} min.</span>
       <Btn className="relative z-[1] mt-4 w-full" onClick={() => { haptic("medium"); setPlaying(today); }} testId={`fit-guided-${kind}-start`}><Play className="h-5 w-5" fill="currentColor" />Start</Btn>

@@ -60,6 +60,7 @@ async function serve(ctx: BrowserContext) {
         return json({ workspace: saved, updatedAt });
       }
       if (p === "/api/teacher-hub/workspace") {
+        if (req.method() === "PUT" && process.env.DEBUG) console.log(`  PUT work: sheetsInstalled=${JSON.stringify(((req.postDataJSON() as any)?.workspace as any)?.sheetsInstalled)} base=${(req.postDataJSON() as any)?.baseUpdatedAt ?? (req.postDataJSON() as any)?.updatedAt}`);
         if (req.method() === "PUT") { work = (req.postDataJSON() as { workspace: unknown }).workspace; workAt = new Date(Date.parse(workAt) + 1000).toISOString(); return json({ success: true, updatedAt: workAt }); }
         if (url.searchParams.get("since") === workAt) return json({ unchanged: true, updatedAt: workAt });
         return json({ workspace: work, updatedAt: workAt, seats: null });
@@ -221,7 +222,11 @@ for (const it of items) {
       await page.evaluate(([h, id, t]) => { location.hash = `#/${h}?go=store&plugin=${id}&t=${t}`; }, [hubPath(it.hub), it.id, t] as const);
       await page.waitForTimeout(1600);
       const add = page.locator(`[data-testid="plugin-add-${it.id}"]`).last();
-      if (await add.isVisible().catch(() => false)) { await add.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(900); }
+      if (await add.isVisible().catch(() => false)) {
+        await add.click({ timeout: 3000 }).catch((e) => { if (process.env.DEBUG) console.log(`  add click failed: ${String(e).slice(0, 200)}`); });
+        await page.waitForTimeout(900);
+        if (process.env.DEBUG) console.log(`  after Add: open=${await page.getByTestId("plugin-open").first().isVisible().catch(() => false)} text="${(await page.locator("[role=status], [role=alert], [role=dialog]").allInnerTexts().catch(() => [])).join(" | ").replace(/\s+/g, " ").slice(0, 300)}"`);
+      } else if (process.env.DEBUG) console.log(`  no Add button for ${it.id}`);
       const open = page.getByTestId("plugin-open").first();
       if (await open.isVisible().catch(() => false)) {
         await open.click({ timeout: 3000 }).catch((e) => { note = `Open didn't click: ${String(e).slice(0, 120)}`; });

@@ -183,7 +183,7 @@ function Goals() {
 }
 
 // ─── Priority matrix ───
-const QUADS = [{ k: "do", t: "Do now", s: "Urgent & important", c: "#dc2626" }, { k: "plan", t: "Schedule", s: "Important, not urgent", c: "#2563eb" }, { k: "delegate", t: "Delegate", s: "Urgent, not important", c: "#f59e0b" }, { k: "drop", t: "Drop", s: "Neither", c: "#64748b" }] as const;
+const QUADS = [{ k: "do", t: "Do now", s: "Urgent & important", c: "#dc2626" }, { k: "plan", t: "Schedule", s: "Important, not urgent", c: "#2563eb" }, { k: "delegate", t: "Delegate", s: "Urgent, not important", c: "#b45309" }, { k: "drop", t: "Drop", s: "Neither", c: "#64748b" }] as const;
 type QK = (typeof QUADS)[number]["k"];
 function Matrix() {
   const { data, setData } = usePro<{ items: { id: string; t: string; q: QK; done: boolean }[] }>("matrix", { items: [] });

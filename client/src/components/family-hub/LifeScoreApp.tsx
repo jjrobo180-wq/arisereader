@@ -46,6 +46,8 @@ export function useExtra(token: string | null | undefined, familySpace: boolean)
 }
 
 const scoreColor = (s: number | null) => (s === null ? "#cbd5e1" : s >= 85 ? "#10b981" : s >= 70 ? "#22c55e" : s >= 50 ? "#f59e0b" : "#ef4444");
+/** The same colours deep enough to read as words on white (the audit, Dec 25, 2026: "No data yet" was pale grey). */
+const scoreText = (s: number | null) => (s === null ? "#64748b" : s >= 85 ? "#047857" : s >= 70 ? "#15803d" : s >= 50 ? "#b45309" : "#dc2626");
 const areaOf = (id: AreaId) => AREAS.find((a) => a.id === id)!;
 const metricDef = (id: MetricId) => METRICS.find((m) => m.id === id)!;
 const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -315,7 +317,7 @@ function Overview({ data, result, insights, today, go, syncing, sync, connect, a
             <div className="absolute inset-0 grid place-items-center text-center">
               <div>
                 <p className="text-[54px] font-extrabold leading-none tracking-[-0.04em] text-slate-900 tabular-nums" data-testid="life-score-number">{result.score ?? "—"}</p>
-                <p className="mt-1 text-sm font-semibold" style={{ color: scoreColor(result.score) }}>{result.label}</p>
+                <p className="mt-1 text-sm font-semibold" style={{ color: scoreText(result.score) }}>{result.label}</p>
               </div>
             </div>
           </div>

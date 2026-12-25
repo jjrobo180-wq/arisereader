@@ -29,7 +29,7 @@ export default function QuizGeneratingOverlay({ bookTitle, author, ready, onComp
   const steps: Step[] = [
     { label: isEyeGaze ? "Analyzing topic" : "Analyzing book content", icon: BookOpen, detail: isEyeGaze ? `Creating visual quiz about "${bookTitle}"` : `Reading "${bookTitle}" by ${author}` },
     { label: "Applying educator guidelines", icon: GraduationCap, detail: "Questions shaped by standards set by real teachers in the admin panel" },
-    { label: "Generating with premium AI", icon: Brain, detail: "Not ChatGPT or Google — a premium model trained by actual educators" },
+    { label: "Generating with premium AI", icon: Brain, detail: "A premium AI model set up for teaching" },
     { label: "Checking responsible AI policies", icon: ShieldCheck, detail: "Following school AI responsibility guidelines set by your educators" },
     { label: "Verifying fairness and accuracy", icon: ClipboardCheck, detail: "Questions checked for grade-level appropriateness and clarity" },
     { label: "Queueing for educator review", icon: Eye, detail: "Educators can review quiz questions and adjust scoring after students complete quizzes" },

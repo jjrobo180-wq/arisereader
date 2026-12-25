@@ -148,7 +148,7 @@ export const SX_CSS = `
 .sx-composer-media{display:grid;place-items:center;width:39px;height:39px;border-radius:10px;background:var(--elev);color:var(--fg)}
 .sx-composer-media:hover{background:var(--elev2)}
 .sx-join{padding:28px 23px;border-bottom:1px solid var(--line)}
-.sx-join-eyebrow{color:var(--accent);font-size:10px;letter-spacing:.18em;font-weight:800;margin-bottom:10px}
+.sx-join-eyebrow{color:color-mix(in srgb,var(--accent) 82%,#000);font-size:10px;letter-spacing:.18em;font-weight:800;margin-bottom:10px}
 .sx-mobile-nav{box-sizing:content-box;display:flex;position:absolute;bottom:0;left:0;right:0;z-index:40;height:58px;padding-bottom:var(--ps-safe-b,0px);border-top:1px solid var(--line)}
 .sx-mobile-nav button{color:var(--muted)}
 .sx-mobile-nav button[aria-current="page"]{color:var(--fg)}

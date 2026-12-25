@@ -32,8 +32,8 @@ export default function FitHomeCard({ onOpen }: { onOpen: () => void }) {
   const s = useStats();
   const items = [
     { icon: <Droplets size={15} />, label: "Water", value: s.water?.value ?? "0", sub: s.water?.detail ?? "", color: "#1b8ef2" },
-    { icon: <Beef size={15} />, label: "Protein", value: s.protein?.value ?? "0g", sub: s.protein?.detail ?? "", color: "#c2410c" },
-    { icon: <Dumbbell size={15} />, label: "Workouts", value: s.workouts?.value ?? "0", sub: "this week", color: "#6e5ae0" },
+    { icon: <Beef size={15} />, label: "Protein", value: s.protein?.value ?? "0g", sub: s.protein?.detail ?? "", color: "#ea580c" },
+    { icon: <Dumbbell size={15} />, label: "Workouts", value: s.workouts?.value ?? "0", sub: "this week", color: "#7c6cf0" },
     { icon: <Flame size={15} />, label: "Streak", value: s.streak?.value ?? "0", sub: s.streak?.detail ?? "", color: "#e11d48" },
   ];
   return (
