@@ -41,9 +41,12 @@ const ScanApp = lazy(() => import("@/components/scan/ScanApp"));
 const ReadLaterApp = lazy(() => import("@/components/read-later/ReadLaterApp"));
 const BookingsApp = lazy(() => import("@/components/bookings/BookingsApp"));
 const QuitApp = lazy(() => import("@/components/quit/QuitApp"));
+// Arise CRM (Dec 24, 2026): the owner's "Executive" Home, refined.
+const CrmApp = lazy(() => import("@/components/crm/CrmApp"));
 const PREMIUM_20: Record<string, { App: typeof FormsApp; name: string }> = {
   forms: { App: FormsApp, name: "Arise Forms" }, pdf: { App: PdfApp, name: "Arise PDF" }, scan: { App: ScanApp, name: "Arise Scan" },
   readlater: { App: ReadLaterApp, name: "Arise Read Later" }, bookings: { App: BookingsApp, name: "Arise Bookings" }, quit: { App: QuitApp, name: "Arise Quit Coach" },
+  crm: { App: CrmApp, name: "Arise CRM" },
 };
 const BankApp = lazy(() => import("@/components/bank/BankApp"));
 const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
