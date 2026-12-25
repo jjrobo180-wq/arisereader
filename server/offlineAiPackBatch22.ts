@@ -3,24 +3,6 @@
 // are kept specific: "water" is left out (watering reminders), jam is "fruit jam", and ham radio has its own entry.
 // Probed first. Rows: "name|other names, comma separated|answer".
 import { entryLines, rows, ASK_FOOD } from "./offlineAiPackBatch3";
-import { ANIMALS, FOODS, JOBS } from "./offlineAiPackBatch3";
-import * as B4 from "./offlineAiPackBatch4";
-import * as B5 from "./offlineAiPackBatch5";
-import { BATCH6 } from "./offlineAiPackBatch6";
-import { BATCH7 } from "./offlineAiPackBatch7";
-import { BATCH8 } from "./offlineAiPackBatch8";
-import { BATCH9 } from "./offlineAiPackBatch9";
-import { BATCH11 } from "./offlineAiPackBatch11";
-import { BATCH12 } from "./offlineAiPackBatch12";
-import { BATCH13 } from "./offlineAiPackBatch13";
-import { BATCH14 } from "./offlineAiPackBatch14";
-import { BATCH15 } from "./offlineAiPackBatch15";
-import { BATCH16 } from "./offlineAiPackBatch16";
-import { BATCH17 } from "./offlineAiPackBatch17";
-import { BATCH18 } from "./offlineAiPackBatch18";
-import { HISTORY3 } from "./offlineAiPackBatch19";
-import { BATCH20 } from "./offlineAiPackBatch20";
-import { BATCH21 } from "./offlineAiPackBatch21";
 import { DICT1 } from "../shared/offlineAi/dict1";
 import { DICT2 } from "../shared/offlineAi/dict2";
 import { DICT3 } from "../shared/offlineAi/dict3";
@@ -86,30 +68,30 @@ meal replacement|meal replacement shake|Meal replacement shakes and bars are mad
 // ("reminder" into "reindeer", "speaker" into "sneakers", "starting" into "starling"). These lines make ordinary
 // English words known, so they're left as typed; real typos are still fixed. Their first word, "arisespellguard", is
 // never in a question, so the lines never answer anything.
-const GUARD_EXTRA = "affidavit algorithm alliteration altruism ambiguous ambivert amortization antagonist asset aura benevolent biodiversity bipartisan bitcoin blockchain bussin candid catalyst climate collateral conundrum copay cryptocurrency deductible defendant delulu democracy dichotomy ecosystem eloquent empathy encryption entrepreneur entropy ephemeral epitome equality equity escrow esoteric extrovert facetious felony fiduciary filibuster gaslighting gerrymandering ghosting gyatt highkey hyperbole hypocrite hypothesis idiom inflation integrity introvert irony juxtaposition labubu liability lowkey malevolent metaphor metaverse meticulous mindfulness misdemeanor momentum monarchy mortgage mundane narcissist nostalgia onomatopoeia osmosis oxymoron paradigm periodt photosynthesis plaintiff plot pragmatic premium procrastinate protagonist quantum quintessential receipts recession republic resilience resilient rizz salty sarcasm serendipity simile simp situationship skibidi slay stan subpoena sympathy theme theory ubiquitous velocity verdict vibe weather yeet bitter causing click education magazine reminder reminders screw screws speaker speakers starting staying chart charts reception receptions";
-const rowLists = (m: Record<string, unknown>) => Object.values(m).filter((v): v is string[][] => Array.isArray(v) && Array.isArray(v[0]));
-export function spellGuardWords(): string[] {
+const GUARD_EXTRA = "precheck affidavit algorithm alliteration altruism ambiguous ambivert amortization antagonist asset aura benevolent biodiversity bipartisan bitcoin blockchain bussin candid catalyst climate collateral conundrum copay cryptocurrency deductible defendant delulu democracy dichotomy ecosystem eloquent empathy encryption entrepreneur entropy ephemeral epitome equality equity escrow esoteric extrovert facetious felony fiduciary filibuster gaslighting gerrymandering ghosting gyatt highkey hyperbole hypocrite hypothesis idiom inflation integrity introvert irony juxtaposition labubu liability lowkey malevolent metaphor metaverse meticulous mindfulness misdemeanor momentum monarchy mortgage mundane narcissist nostalgia onomatopoeia osmosis oxymoron paradigm periodt photosynthesis plaintiff plot pragmatic premium procrastinate protagonist quantum quintessential receipts recession republic resilience resilient rizz salty sarcasm serendipity simile simp situationship skibidi slay stan subpoena sympathy theme theory ubiquitous velocity verdict vibe weather yeet bitter causing click education magazine reminder reminders screw screws speaker speakers starting staying chart charts reception receptions";
+/** The guard's words: the app dictionary's English words, the real word forms used in the pack's own answers (pass the
+ *  pack's Q&A text), and a few words that were being corrected wrongly. */
+export function spellGuardWords(packQa = ""): string[] {
   const out = new Set<string>();
   const add = (text: string) => { for (const w of text.toLowerCase().split(/[^a-z]+/)) if (w.length >= 5 && w.length <= 16) out.add(w); };
-  // The English words of the app's dictionary, and the real word forms (plurals, -ing, -ed) used in the answers here.
   for (const d of [DICT1, DICT2, DICT3, DICT4, DICT5, DICT6, DICT7]) for (const line of d.split("\n")) add(line.split("|")[0] ?? "");
-  const lists = [ANIMALS, FOODS, JOBS, ...rowLists(B4), ...rowLists(B5), ...[BATCH6, BATCH7, BATCH8, BATCH9, BATCH11, BATCH12, BATCH13, BATCH14, BATCH15, BATCH16, BATCH17, BATCH18, { HISTORY3 }, BATCH20, BATCH21, { BASICS }].flatMap((b) => Object.values(b) as string[][][])];
-  for (const list of lists) for (const r of list) add(r[2] ?? "");
+  for (const line of packQa.split("\n")) { const i = line.indexOf(" => "); if (i > 0) add(line.slice(i + 4)); }
+  for (const r of BASICS) add(r[2] ?? "");
   add(GUARD_EXTRA);
   return [...out].sort();
 }
 /** The guard as Q&A lines under the pack's 1,500-character line limit. */
-export function spellGuardLines(): string[] {
+export function spellGuardLines(packQa = ""): string[] {
   const lines: string[] = []; let cur: string[] = [];
   const flush = () => { if (cur.length) lines.push(`arisespellguard ${cur.join("|")} => (spelling guard)`); cur = []; };
-  for (const w of spellGuardWords()) { if (`arisespellguard ${[...cur, w].join("|")} => (spelling guard)`.length > 1400) flush(); cur.push(w); }
+  for (const w of spellGuardWords(packQa)) { if (`arisespellguard ${[...cur, w].join("|")} => (spelling guard)`.length > 1400) flush(); cur.push(w); }
   flush();
   return lines;
 }
 
 /** The Q&A lines for batch 22. */
 export function batch22Lines(): string {
-  return [...entryLines(BASICS, ASK_FOOD), ...spellGuardLines()].join("\n");
+  return entryLines(BASICS, ASK_FOOD).join("\n");
 }
 export const BATCH22 = { BASICS };
 export const batch22Count = () => BASICS.length;
