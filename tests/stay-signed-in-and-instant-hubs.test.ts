@@ -90,7 +90,7 @@ test("every hub is made ready ahead, in the app too, your own hubs included", ()
 // Leaving Lilac kept its purple behind the clock (Dec 5, 2026): the strip is repainted when the style changes.
 test("the strip behind the clock follows a change of style", () => {
   const bd = read("client/src/lib/nativeBackdrop.ts");
-  assert.match(bd, /attributeFilter: \["class", "style", "data-phone-look", "data-quiet-look"\]/);
+  assert.match(bd, /attributeFilter: \["class", "style", "data-phone-look", "data-quiet-look", "data-spot-top"\]/);
   assert.match(bd, /html\.style\.backgroundColor = before\[0\]; body\.style\.backgroundColor = before\[1\];\n\s+const hex = shownBackground\(el\) \|\| solidBackground\(el\);/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(f), /useNativeBackdrop\(hubRootRef, \[night, layout\.theme, layout\.menuLook,/, f);
 });

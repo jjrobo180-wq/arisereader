@@ -6,6 +6,7 @@ import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
 import { useAiOff } from "@/lib/aiOff";
+import { initialsOf } from "@shared/spotlight";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
@@ -52,8 +53,26 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   // Home and Tasks close the Plugins menu and the You sheet if one is open (the owner, Dec 6, 2026).
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
+  // Spotlight (the canvas "Spotlight theme", Dec 25, 2026): a flat bar across the bottom, white by day and near-black
+  // at night, six even spots with a round black + in the middle and no word under it, and you as initials.
+  const spot = look === "spotlight";
+  const initials = initialsOf(name);
+  const sIcon = (d: ReactNode) => <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+  const spotBar = <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome="" data-phone-bar="spotlight" data-spot-night={night ? "" : undefined}
+    className={`spot-bar ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} ${phoneOnly}`}>
+    <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} data-testid={id("tab-home")}>{sIcon(<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />)}Home</button>
+    <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} data-testid={id("tab-tasks")}>{sIcon(<><rect x="4" y="4" width="16" height="16" rx="1.5" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>)}Tasks</button>
+    <button type="button" onClick={onAdd} aria-label="Quick add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")} className="spot-bar-add">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg>
+    </button>
+    <button type="button" onClick={() => (onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="0.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="0.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="0.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="0.8" /></>)}Plugins</button>
+    {ai && !aiOff ? <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" data-testid={id("tab-ai")}>{sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}AI</button> : <span aria-hidden />}
+    <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-you")}>
+      <span className="spot-bar-me" aria-hidden>{initials}</span>You
+    </button>
+  </nav>;
   return <>
-    <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
+    {spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
@@ -73,7 +92,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(look ? !youOpen : true); /* the Plugin Store closes first: You opened under it (Dec 20, 2026) */ }} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
       </button>
-    </nav>
+    </nav>}
     {youOpen && look === "finder" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0" onClick={() => setYouOpen(false)} aria-hidden />
       <div role="menu" aria-label="You" className="plm-you-finder" data-testid="phone-you-finder">

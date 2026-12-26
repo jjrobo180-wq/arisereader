@@ -1,0 +1,86 @@
+// Spotlight on a phone (Dec 25, 2026; the owner: the first Spotlight was "trash", build the canvas "Spotlight theme"
+// exactly). Home's top, the same in LifeHub, FamilyHub and WorkHub, each with its own numbers:
+//   a dark band: the app's icon and name with the hub pill, the date, a big hello, one line on the day, today's
+//   events, and New task / Quick note;
+//   then Overview (This week, the bell, you), search, four cards of the hub's real numbers, and Up next.
+// The rest of Home (whatever else the person keeps there) follows below. Styles: spotlight.css (.spot-*).
+import type { ReactNode } from "react";
+import { HUBS_OPEN_EVENT } from "@/lib/hubSpaces";
+
+export type SpotEvent = { id: string; title: string; when: string; color: string; onClick?: () => void };
+export type SpotStat = {
+  id: string; label: string; value: string; unit?: string;
+  /** A small chip under the number ("↑ 3", "On budget"), with words after it ("vs last week"). */
+  chip?: { text: string; tone?: "plain" | "good" | "bad" }; note?: string;
+  /** A thin bar under the number (steps toward a goal), 0 to 1. */ bar?: number;
+  onClick?: () => void;
+};
+export type SpotTask = { id: string; title: string; when: string; late?: boolean; onToggle: () => void; onOpen?: () => void };
+
+export default function SpotlightHome(p: {
+  hubLabel: string; date: string; hello: string; summary: string;
+  events: SpotEvent[]; onAddEvent: () => void;
+  onNewTask: () => void; onQuickNote: () => void;
+  bell: ReactNode; initials: string; onYou: () => void; onSearch: () => void;
+  stats: SpotStat[]; upNext: SpotTask[]; onSeeAll: () => void;
+  /** Right under the band (the trial note), when there is one. */
+  below?: ReactNode;
+}) {
+  return <div className="spot-home spot-bleed" data-testid="spot-home">
+    <section className="spot-band" data-testid="home-greeting">
+      <div className="spot-row">
+        <img src="/app-icons/todo.svg" alt="" className="spot-appicon" />
+        <p className="spot-appname">Todo Super App</p>
+        <button type="button" className="spot-pill" aria-label={`Switch hub, now ${p.hubLabel}`} onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT))} data-testid="spot-hub">
+          {p.hubLabel}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+      </div>
+      <p className="spot-date">{p.date}</p>
+      <h1 className="spot-hello">{p.hello}</h1>
+      <p className="spot-summary" data-testid="spot-summary">{p.summary}</p>
+      <div className="spot-today-head"><h2>Today</h2><button type="button" onClick={p.onAddEvent} data-testid="spot-add-event">Add an event</button></div>
+      <div className="spot-events" data-testid="spot-events">
+        {p.events.length === 0 && <p className="spot-none">Nothing on the calendar.</p>}
+        {p.events.slice(0, 3).map((e) => <button key={e.id} type="button" className="spot-event" onClick={e.onClick}>
+          <span className="spot-event-bar" style={{ background: e.color }} aria-hidden="true" />
+          <span className="min-w-0 flex-1"><span className="spot-event-title">{e.title}</span><span className="spot-event-when">{e.when}</span></span>
+        </button>)}
+      </div>
+      <div className="spot-actions">
+        <button type="button" className="spot-btn-light" onClick={p.onNewTask} data-testid="spot-new-task">New task</button>
+        <button type="button" className="spot-btn-dark" onClick={p.onQuickNote} data-testid="spot-quick-note">Quick note</button>
+      </div>
+    </section>
+    {p.below && <div className="spot-below">{p.below}</div>}
+
+    <section className="spot-over">
+      <div className="spot-over-head">
+        <h2>Overview</h2><p>This week</p>
+        <span className="spot-bell">{p.bell}</span>
+        <button type="button" className="spot-avatar" aria-label="You" onClick={p.onYou} data-testid="spot-you">{p.initials}</button>
+      </div>
+      <button type="button" className="spot-search" onClick={p.onSearch} data-testid="spot-search">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <span>Search tasks, notes and plugins</span>
+      </button>
+      <div className="spot-stats" data-testid="spot-stats">
+        {p.stats.slice(0, 4).map((s) => <button key={s.id} type="button" className="spot-stat" onClick={s.onClick} data-testid={`spot-stat-${s.id}`}>
+          <span className="spot-stat-label">{s.label}</span>
+          <span className="spot-stat-value">{s.value}{s.unit && <span> {s.unit}</span>}</span>
+          {s.bar !== undefined
+            ? <span className="spot-stat-bar" aria-hidden="true"><span style={{ width: `${Math.round(Math.min(1, Math.max(0, s.bar)) * 100)}%` }} /></span>
+            : (s.chip || s.note) && <span className="spot-stat-foot">{s.chip && <span className={`spot-chip spot-chip-${s.chip.tone ?? "plain"}`}>{s.chip.text}</span>}{s.note && <span className="spot-stat-note">{s.note}</span>}</span>}
+        </button>)}
+      </div>
+      <div className="spot-next-head"><h2>Up next</h2><button type="button" onClick={p.onSeeAll} data-testid="spot-see-all">See all</button></div>
+      <div className="spot-card spot-list" data-testid="spot-up-next">
+        {p.upNext.length === 0 && <p className="spot-empty">Nothing left for today.</p>}
+        {p.upNext.slice(0, 3).map((t) => <div key={t.id} className="spot-task">
+          <button type="button" className="spot-circle" aria-label={`Done: ${t.title}`} onClick={t.onToggle} />
+          <button type="button" className="spot-task-title" onClick={t.onOpen}>{t.title}</button>
+          <span className={t.late ? "spot-late" : "spot-when"}>{t.when}</span>
+        </div>)}
+      </div>
+    </section>
+  </div>;
+}

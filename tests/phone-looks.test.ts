@@ -70,7 +70,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     const src = readFileSync(page, "utf8");
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
 
-    assert.match(src, /\{\(quiet \|\| phoneLook\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
+    assert.match(src, /\{\(quiet \|\| phoneLook\) && (!spotHome && !spotTasks && )?<div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
     assert.ok(!src.includes("<HubBanner "), page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
@@ -311,7 +311,7 @@ test("Lilac on a phone has no lilac or violet left, day or night (the owner, Dec
 // The owner picked "B · Big title" for the phone store (Dec 17, 2026): white and thin, plugins on the first screen.
 test("the phone store is B · Big title: one thin row, the big title, sections as words, plugins first", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  assert.match(store, /\{phoneStore \? phoneHeader\(\) : wide \? deskHeader\(\) : <div className="mx-auto max-w-\[1100px\]/);
+  assert.match(store, /\{spotStore \? spotHeader\(\) : phoneStore \? phoneHeader\(\) : wide \? deskHeader\(\) : <div className="mx-auto max-w-\[1100px\]/);
   // Back, then a search button and the hub button with Work, Life, Family and the sub-hubs in its menu.
   assert.match(store, /data-testid="phone-store-search-btn"/);
   assert.match(store, /aria-haspopup="menu" aria-expanded=\{phoneHubs\}/);

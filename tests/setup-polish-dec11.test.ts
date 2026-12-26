@@ -70,5 +70,5 @@ test("sign-in meets the strip behind the clock with no band, and the strip comes
   assert.match(signIn, /radial-gradient\(70%_42%_at_50%_42%/);
   const backdrop = read("client/src/lib/nativeBackdrop.ts");
   assert.match(backdrop, /document\.addEventListener\("visibilitychange"/);
-  assert.match(backdrop, /const again = last; last = "";\n  sendBackdrop\(again\);/);
+  assert.match(backdrop, /const \[hex, clock\] = last\.split\("\/"\); last = "";\n  sendBackdrop\(hex, clock\);/);
 });

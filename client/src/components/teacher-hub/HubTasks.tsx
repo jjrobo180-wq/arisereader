@@ -26,6 +26,9 @@ import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
 import { TaggedYou } from "@/components/teacher-hub/TaskTags";
 import SharedSection from "@/components/collab/SharedSection";
+import SpotlightTasks from "@/components/spotlight/SpotlightTasks";
+import { usePhoneLook } from "@/lib/usePhoneLook";
+import type { SpotFilter } from "@shared/spotlight";
 
 /** "Julian Sikora + 2 more" for a to-do's links (the things still there). */
 function linkSummary(workspace: Workspace, links: HubLink[]): string {
@@ -112,7 +115,9 @@ export function patchTask(t: Task, fields: Partial<Task>): Task {
   return out as Task;
 }
 
-export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls, plain = false, arise, extra, daily, riseCard = false }: SectionProps & {
+export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls, plain = false, arise, extra, daily, riseCard = false, onBack }: SectionProps & {
+  /** Spotlight's Back button (to Home). */
+  onBack?: () => void;
   /** The Daily Check-in plugin is added (off until someone adds it, Nov 30, 2026): its card shows at the top of Today. */
   riseCard?: boolean;
   /** LifeHub: the daily check-ins (components/daily/), rows of the list next to the to-dos. */
@@ -222,6 +227,39 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     archive: (id) => { if (!isCheckinTask(id)) designActs.archive(id); } };
   // Customize is gone: Simple list is the only design (the owner, Dec 13, 2026).
   const lookMenu = (_dark = false) => null;
+  // Spotlight on a phone (components/spotlight/SpotlightTasks.tsx): its own dark header and list cards, in every hub.
+  const spotlight = usePhoneLook() === "spotlight";
+  const [spotFilter, setSpotFilter] = useSavedChoice<SpotFilter>(plain ? "life-spot-filter" : "hub-spot-filter", "today", ["today", "upcoming", "shared", "done"]);
+  const spotAdd = (title: string) => {
+    if (sendAsk(title, listId !== "all" ? { listId } : {})) return;
+    const id = makeId();
+    setWorkspace((p) => ({ ...p, tasks: [...p.tasks, { id, title: title.slice(0, 200), dueDate: spotFilter === "today" ? today : "", recurring: "", done: false, ...(listId !== "all" ? { listId } : {}) }] }));
+  };
+  const shared = <SharedSection kind="list"
+    seeds={lists.map((l) => ({ id: l.id, title: l.name,
+      data: () => ({ tasks: workspace.tasks.filter((t) => t.listId === l.id).map((t) => ({ id: t.id, title: t.title, done: t.done, due: t.dueDate || "", assignee: null, notes: t.notes || "", doneBy: null })) }),
+      moved: () => setWorkspace((p) => ({ ...p, tasks: p.tasks.filter((t) => t.listId !== l.id), taskLists: cleanTaskLists(p.taskLists).filter((x) => x.id !== l.id) })) }))}
+    onKeep={(title, data) => { const listId = makeId(); setWorkspace((p) => ({ ...p, taskLists: [...cleanTaskLists(p.taskLists), { id: listId, name: title.slice(0, 60), color: TASK_LIST_COLORS[cleanTaskLists(p.taskLists).length % TASK_LIST_COLORS.length] }],
+      tasks: [...data.tasks.map((t) => ({ id: makeId(), title: t.title, dueDate: t.due, recurring: "", done: t.done, listId, ...(t.notes ? { notes: t.notes } : {}) })), ...p.tasks] })); }} />;
+  if (spotlight && !(aiTab && arise)) return (
+    <div data-testid="hub-todo">
+      <SpotlightTasks tasks={workspace.tasks} lists={lists} today={today} listId={listId} setList={setListPick} filter={spotFilter} setFilter={setSpotFilter} search={search}
+        toggle={(t) => toggle(t as Task)} edit={(id) => setEditing({ id })} add={spotAdd} placeholder={arise ? "Add a task, or type @arise" : "Add a task…"} onBack={onBack}>
+        {spotFilter === "today" && riseCard && daily && <RiseCard d={daily} />}
+        {(spotFilter === "shared" || spotFilter === "today") && <TaggedYou design={design} view={spotFilter === "today" ? "today" : "all"} today={today} search={search} toast={(t) => toast(t)} />}
+        {spotFilter === "shared" && shared}
+        {spotFilter === "today" && extra && <div>{extra}</div>}
+      </SpotlightTasks>
+      {daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
+      {editing && <TaskModal task={editing.id ? workspace.tasks.find((t) => t.id === editing.id) || null : null} startTitle="" today={today} lists={lists} startList={listId === "all" ? "" : listId}
+        onSave={(fields) => {
+          const [y, m, d] = (fields.dueDate || "").split("-").map(Number);
+          const text = fields.dueDate && !/\b(by|before|on|due)\b/i.test(fields.title) ? `${fields.title} by ${m}/${d}/${y}` : fields.title;
+          if (sendAsk(text, { listId: fields.listId, priority: fields.priority, ...(editing.id ? { existingId: editing.id } : {}) })) { setEditing(null); return; }
+          setWorkspace((p) => ({ ...p, tasks: saveTask(p.tasks, editing.id, fields, makeId) }));
+        }} onClose={() => setEditing(null)} onDelete={editing.id ? () => remove("tasks", editing.id!) : undefined} />}
+    </div>
+  );
   return (
     <div className="space-y-3" data-testid="hub-todo">
     {aiTab && arise ? <AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} onBack={() => { setAiTab(false); openAsk(null); }} />

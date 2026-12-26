@@ -28,11 +28,25 @@ import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
 import FamilyBulletins from "./FamilyBulletins";
 import { cleanWidgets } from "@shared/widgets";
 import { Avatar, Bar, Panel, Stat, clock12, memberOf, primary, shortDate, type SectionProps } from "./ui";
+import SpotlightHome from "@/components/spotlight/SpotlightHome";
+import { familyCards, spotHello, spotSummary, spotWhen, tasksLeft, type SpotTaskLike } from "@shared/spotlight";
 
 const PART_ICONS: Record<LifePart, HomePart["icon"]> = { bulletins: Megaphone, recap: History, fitness: Flame, greeting: Sun, widgets: AlarmClock, "stat-tasks": ListTodo, "stat-chores": Sparkles, "stat-events": CalendarDays, "stat-bills": Receipt, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
 const CATALOG: HomePart[] = LIFE_PARTS.map((p) => ({ id: p.id, label: p.label, icon: PART_ICONS[p.id] }));
 
-export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null }: SectionProps & {
+/** Spotlight on a phone (components/spotlight/SpotlightHome.tsx): what the hub hands Home for its top. */
+export type FamilySpot = {
+  hubLabel: string; initials: string; bell: () => ReactNode; onYou: () => void; onSearch: () => void;
+  onNewTask: () => void; onQuickNote: () => void; onAddEvent: () => void;
+  /** The to-dos with what the cards need (when each was checked off, its list). */
+  tasks: SpotTaskLike[]; onOpenTask: (id: string) => void;
+  /** Shown right under the band (the trial note). */
+  below?: () => ReactNode;
+};
+
+export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null }: SectionProps & {
+  /** Spotlight's Home top in place of the hello, the counts and the agenda (the rest of Home stays below it). */
+  spot?: FamilySpot | null;
   /** The recap card (Yesterday / Last 7 days, components/family-hub/Recaps.tsx): one more card of Home to move. */
   recap?: ReactNode;
   /** Health & Fitness is on in this space (LifeHub in To Do): Home shows its stats card, and opens it on a tap. */
@@ -214,7 +228,31 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     const shots = key === "drive-app" ? photos : undefined;
     return { ...t, faces: faces[key], photos: shots?.length ? shots : undefined };
   });
+  if (spot && !tileMode) for (const k of ["greeting", "stat-tasks", "stat-chores", "stat-events", "stat-bills", "agenda"]) part[k] = null;
+  const spotTop = spot && !tileMode ? (() => {
+    const now = new Date();
+    const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const calName = (id: string) => family.calendars.find((c) => c.id === id)?.name || "";
+    const left = tasksLeft(spot.tasks, today);
+    const next = events.find((e) => e.time && e.time >= nowHm) || null;
+    const people = family.health.days.filter((d) => d.date === today && d.steps > 0);
+    const best = people.sort((a, b) => b.steps - a.steps)[0];
+    const cards = familyCards({
+      on: (sec) => on(sec as FamilySection), expenses: family.expenses, budget: family.budget,
+      steps: best ? { today: best.steps, goal: family.health.goals[best.memberId]?.steps || 10000 } : null,
+      groceries: family.groceries, choresLeft: choresLeft.length, eventsToday: events.length, billsThisWeek: bills.length, notes: family.notes.length,
+    }, spot.tasks, today);
+    return { left, next, cards, calName };
+  })() : null;
   return <WidgetLinksProvider page={family.linkPage} open={() => go("links")}><div className="space-y-4 sm:space-y-6">
+    {spot && spotTop && <SpotlightHome hubLabel={spot.hubLabel} date={shortDate(today, { weekday: "long", month: "long", day: "numeric" })}
+      hello={spotHello(new Date().getHours(), name)} summary={spotSummary(spotTop.left.length, spotTop.next ? { title: spotTop.next.title, time: spotTop.next.time } : null)}
+      events={events.map((e) => ({ id: e.id, title: e.title, when: [e.time ? clock12(e.time) : "All day", e.location || spotTop.calName(e.calendarId)].filter(Boolean).join(" · "), color: family.calendars.find((c) => c.id === e.calendarId)?.color || "#a1a1aa", onClick: () => go("calendar") }))}
+      onAddEvent={spot.onAddEvent} onNewTask={spot.onNewTask} onQuickNote={spot.onQuickNote}
+      bell={spot.bell()} initials={spot.initials} onYou={spot.onYou} onSearch={spot.onSearch}
+      stats={spotTop.cards.map((c) => ({ ...c, onClick: () => go(c.go as FamilySection) }))}
+      upNext={spotTop.left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today, onToggle: () => onToggleTask(t.id), onOpen: () => spot.onOpenTask(t.id) }))}
+      onSeeAll={() => go("tasks")} below={spot.below?.()} />}
     {setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
       <span className="self-start rounded-2xl bg-white/10 p-3 text-[#bcb2ff] sm:self-auto"><UserPlus size={26} /></span>
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>

@@ -141,7 +141,9 @@ function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left
 /** The Plugin Store's id in each hub's list: LifeHub and FamilyHub ("app-store"), WorkHub ("store"). */
 const STORE_IDS = new Set(["app-store", "store"]);
 
-export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore }: {
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore, onLook, onSettings, initials = "" }: {
+  /** Spotlight's foot: Look (the hub's looks) and Settings (the You sheet), and its avatar's letters. */
+  onLook?: () => void; onSettings?: () => void; initials?: string;
   look: PhoneLook; open: boolean; onClose: () => void;
   /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
   /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
@@ -316,17 +318,46 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page" />
   </div>;
 
-  // Spotlight: the dark menu behind the page; each row fades in a moment after the one above it (--i).
+  // Spotlight (the canvas "Spotlight theme", Menu screen): the dark menu behind the page; each row fades in a moment
+  // after the one above it (--i). You and the hub on top, Life / Family / Work, the essentials with their icons, your
+  // plugins as colored squares, the Plugin Store, and Look and Settings at the foot.
   if (look === "spotlight") {
     let n = 0;
-    const step = (node: ReactNode) => <div className="plm-spot-step" style={{ "--i": n++ } as CSSProperties}>{node}</div>;
+    const step = (node: ReactNode, cls = "") => <div className={`plm-spot-step ${cls}`} style={{ "--i": n++ } as CSSProperties}>{node}</div>;
+    const ESS: Record<string, ReactNode> = {
+      home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
+      tasks: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
+      calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
+      notes: <><path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" /></>,
+    };
+    const ic = (d: ReactNode) => <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+    const ess = ["tasks", "calendar", "notes"].map((id) => items.find((i) => i.id === id)).filter((x): x is PhoneMenuItem => !!x);
+    const rest = plugins.filter((i) => !ess.includes(i));
+    const bigRow = (item: PhoneMenuItem, d: ReactNode) => <button key={item.id} type="button" className="plm-spot-row" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+      {ic(d)}<span className="min-w-0 flex-1 truncate">{item.label}</span>{!!item.badge && <span className="plm-spot-count">{item.badge}</span>}</button>;
+    const seg = hubs.filter((h) => ["life", "family", "work"].includes(h.id));
+    const segOrder = ["life", "family", "work"];
+    const hubLine = `${hubName} · ${plugins.length} plugin${plugins.length === 1 ? "" : "s"}`;
     return <div className={`plm plm-spot${closing ? " plm-closing" : ""}`} data-quiet-look="spotlight" data-testid={testId}>
       <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
-        {step(hubTitle("plm-spot-title"))}
-        {step(<>{home && row(home, 0)}{searchRow}{aiRow}</>)}
-        {step(inboxAndStore("quiet-row"))}
-        {step(label("Plugins"))}
-        {step(grouped(plugins, (item, i) => row(item, i + 1)))}
+        {step(<div className="plm-spot-me"><span className="plm-spot-avatar" aria-hidden>{initials || (owner || hubName).slice(0, 1).toUpperCase()}</span>
+          <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={hubsOpen} onClick={() => setHubsOpen((v) => !v)} data-testid="phone-look-hub-title">
+            <span className="plm-spot-name">{owner || hubName}</span><span className="plm-spot-sub">{hubLine}</span></button>
+          {hubsOpen && <div className="plm-hub-drop plm-spot-drop" data-testid="phone-look-hub-drop"><HubSwitch current={current} list /></div>}</div>)}
+        {canSwitch && seg.length > 1 && step(<div role="group" aria-label="Hubs" className="plm-spot-seg" data-testid="phone-look-hub-seg">
+          {[...seg].sort((x, y) => segOrder.indexOf(x.id) - segOrder.indexOf(y.id)).map((h) => <a key={h.id} href={h.href} onClick={(e) => { onClose(); go(h.href, e); }} aria-current={h.on ? "page" : undefined}>{h.name.replace(/^Arise\s+/i, "").replace(/Hub$/i, "") || h.name}</a>)}
+        </div>)}
+        {step(<>{home && bigRow(home, ESS.home)}{ess.map((item) => bigRow(item, ESS[item.id]))}
+          <button type="button" className="plm-spot-row" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">{ic(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}<span className="flex-1">Ask AI</span></button></>)}
+        {step(<p className="plm-spot-label">Your plugins</p>)}
+        {step(<>{rest.map((item, i) => <button key={item.id} type="button" className="plm-spot-plugin" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+          <span aria-hidden className="plm-spot-sq" style={{ background: dot(item, i + 1) }} /><span className="min-w-0 flex-1 truncate">{item.label}</span>{!!item.badge && <span className="plm-spot-count">{item.badge}</span>}</button>)}
+          {openStore && <button type="button" className="plm-spot-plugin plm-spot-store" onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><span aria-hidden className="plm-spot-sq plm-spot-sq-add" />Plugin Store</button>}
+          {tipsItem && <button type="button" className="plm-spot-plugin" aria-current={tipsItem.active ? "page" : undefined} onClick={() => pick(tipsItem)} data-testid="phone-look-tips"><span aria-hidden className="plm-spot-sq" style={{ background: "#eab308" }} />{tipsItem.label}</button>}</>, "plm-spot-plugins")}
+        {step(<div className="plm-spot-foot">
+          {onLook && <button type="button" className="plm-spot-plugin" onClick={() => { onClose(); onLook(); }} data-testid="phone-look-look"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /></svg>Look</button>}
+          {onSettings && <button type="button" className="plm-spot-plugin" onClick={() => { onClose(); onSettings(); }} data-testid="phone-look-settings"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></svg>Settings</button>}
+        </div>)}
       </aside>
       {/* The page itself sits here, slid aside: tapping it closes the menu. */}
       <button type="button" className="plm-spot-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-spotlight-page" />

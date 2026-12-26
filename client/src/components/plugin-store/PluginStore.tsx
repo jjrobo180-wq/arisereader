@@ -695,6 +695,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const phoneStore = !wide && !!phoneLook;
   const quietStore = (wide && !!quietLook) || phoneStore;
   const storeLook = phoneStore ? (phoneLook === "night" ? "quiet" : phoneLook) : quietLook;
+  // Spotlight on a phone (the canvas "Spotlight theme", Plugin Store screen): a dark header with Back, the title, a big
+  // line and search always open; the sections as pills, the plugin of the day as a dark "Pick of the week" card, and
+  // plugins in one white card.
+  const spotStore = phoneStore && storeLook === "spotlight";
   // The quiet store's way back to the hub is the hub's own side menu beside it on a computer, and Back on a phone. The
   // "Hubs strip" (Home and the hubs down the far left) is gone on both (the owner, Dec 12, 2026: "get rid of the hub
   // strip"); the hub and sub-hub switches in the header pick where plugins go instead.
@@ -1135,6 +1139,43 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>}
     <div className="pt-1.5">{quietChips()}</div>
   </div>;
+  const spotHeader = () => <div className="spot-store-head" data-testid="plugin-store-bar">
+    <section className="spot-band">
+      <div className="spot-row">
+        <button ref={closeRef} type="button" onClick={close} className="spot-round" aria-label={`Back to ${hubLong(here)}`} data-testid="plugin-store-close">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <p className="spot-screen">{STORE_NAME}</p>
+        {(hubChoices.length > 1 || subKids.length > 0) && <span className="relative">
+          <button type="button" onClick={() => setPhoneHubs((o) => !o)} aria-haspopup="menu" aria-expanded={phoneHubs} aria-label={`Adding to ${whereName}. Change hub`} className="spot-pill spot-pill-store" data-testid="phone-store-hub-btn">
+            <span className="max-w-[8.5rem] truncate">{whereName}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          {phoneHubs && <>
+            <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setPhoneHubs(false)} className="fixed inset-0 z-[1] cursor-default bg-black/10" />
+            {hubMenu(() => setPhoneHubs(false), "absolute right-0 top-11")}
+          </>}
+        </span>}
+      </div>
+      <h1 className="spot-store-title">{PLUGIN_COUNT_LABEL} plugins. Add what you need.</h1>
+      <label className="spot-store-search">
+        <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} aria-hidden />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+          aria-label="Search plugins" placeholder="Search plugins" onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} data-testid="plugin-search" />
+        {!!query && <button type="button" onClick={() => setQuery("")} className="shrink-0 text-[15px] text-[#e4e4e7]">Cancel</button>}
+      </label>
+    </section>
+    <div className="spot-store-chips">{quietChips()}</div>
+  </div>;
+  /** Spotlight's Today: the plugin of the day as a dark card, then the first plugins in one white card. */
+  const spotDiscover = (p: Plugin | null | undefined, getting: Plugin[]) => <>
+    {p && <div onClick={() => setOpenId(p.id)} className="spot-pick" data-testid="spot-store-pick">
+      <p className="spot-pick-eyebrow">Pick of the week</p>
+      <p className="spot-pick-name">{p.name}</p>
+      <p className="spot-pick-line">{p.tagline || p.description}</p>
+      <span className="spot-pick-act" onClick={(e) => e.stopPropagation()}>{action(p, true, true)}</span>
+    </div>}
+    {getting.length > 0 && <div className="spot-store-list" data-testid="quiet-store-getting-started">{rows(getting)}</div>}
+  </>;
   /** The phone's Today: plugins first, in rows, then Marketplace as one white row, Premium, and every shelf. */
   const phoneHome = (getting: Plugin[]) => {
     const head = (title: string, seeAll?: () => void) => <div className="flex items-baseline justify-between">
@@ -1144,8 +1185,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     return <div className="space-y-7" data-testid="phone-store-home">
       {/* Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling on Arise, this month's collections,
           a Premium spotlight and the Arcade come first; Premium and every shelf follow. */}
-      {discoverPhone(spotlight)}
-      {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}
+      {spotStore ? spotDiscover(spotlight, (getting.length ? getting : todayPicks).slice(0, 6)) : <>{discoverPhone(spotlight)}
+      {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}</>}
       {madeRow()}
       {creators && !sellOn && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
         className={`flex w-full items-center gap-3.5 border-y border-[var(--s-line)] py-3.5 text-left ${ring}`}>
@@ -1233,8 +1274,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
     style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
-    <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
-      {phoneStore ? phoneHeader() : wide ? deskHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
+    <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${spotStore ? "relative z-10 bg-[#18181b]" : phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
+      {spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
         {/* Back to the hub, top left like every iPhone screen, always below the clock (pt above uses --sat). */}
         <div className="flex h-14 items-center gap-2 lg:contents">
           <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`}

@@ -242,6 +242,9 @@ import { appLocked } from "@shared/privacyLock";
 import HubLifeScreen from "@/components/teacher-hub/HubLifeScreens";
 import StudentProfileView from "@/components/teacher-hub/HubStudentProfile";
 import HubAgenda from "@/components/teacher-hub/HubAgenda";
+import SpotlightHome from "@/components/spotlight/SpotlightHome";
+import { initialsOf, spotHello, spotSummary, spotWhen, tasksLeft, workCards, type SpotTaskLike } from "@shared/spotlight";
+import { startQuickNote } from "@/lib/quickNote";
 import HubPageHead from "@/components/teacher-hub/HubPageHead";
 import { PrepChecklist } from "@/components/teacher-hub/HubPrep";
 import { weekStart, weeklyMinutes } from "@shared/hubProgress";
@@ -1618,12 +1621,17 @@ function TeacherHubPage() {
   const drawerNow = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? []);
   const phoneLookItems: PhoneMenuItem[] = [...drawerNow.filter((d) => d.id === "home"), ...sortByUse(drawerNow.filter((d) => d.id !== "home"), (d) => d.label, menuUse, layout.menuSort)]
     .map((d) => ({ id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick }));
+  // Spotlight on a phone (components/spotlight/): Home's dark band and Overview, and Tasks' dark header, as in LifeHub.
+  const spotOn = phoneLook === "spotlight";
+  const noAppOverW = !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !store;
+  const spotHome = spotOn && tab === "overview" && layout.theme !== "feed" && noAppOverW;
+  const spotTasks = spotOn && tab === "tasks" && noAppOverW;
   return (
     <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
       const sid = student ? workspace.students.find((x) => x.name === student)?.id : undefined;
       setAdding({ start: "file", preload: { text: student ? `These are ${student}'s documents (IEP, goal pages, progress reports). Pull out ${student}'s IEP goals with the baseline, target, unit and dates, any progress-monitoring or meeting dates as reminders or meetings, and anything else worth keeping.` : READ_DOC_ASK }, links: sid ? [{ kind: "student", id: sid }] : [] });
     }}><WidgetLinksProvider page={workLinks} open={() => openKit("link-page")}>
-    <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
+    <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-spot-top={spotHome || spotTasks || (spotOn && store) ? "" : undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
       <UpgradeHost hub="work" free={{
         // Free's 3 here, for the "Make room" sheet: every plugin that counts (shared/todoPlan.ts), installed in WorkHub.
@@ -2104,9 +2112,9 @@ function TeacherHubPage() {
         <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
           {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-          {!osOn && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
+          {!osOn && !spotHome && !spotTasks && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
-          {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+          {(quiet || phoneLook) && !spotHome && !spotTasks && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
             <div className="quiet-crumbs"><span className="flex-1" />
               <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
@@ -2196,7 +2204,7 @@ function TeacherHubPage() {
               <DropApp say={(m) => toasts.show(m, [])} token={token} />
             </div>
           )}
-          <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />
+          {!spotHome && <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />}
           <HubSetupBanner token={token} isAdmin={!!user.isAdmin} />
           <PinBanners workspace={workspace} setWorkspace={setWorkspace} />
           <SizeNotice bytes={bytes} onDownload={() => downloadHubCopy(workspace)} />
@@ -2464,7 +2472,35 @@ function TeacherHubPage() {
                   calendar: { faces: [{ big: String(new Date().getDate()), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long" }) }] },
                   meetings: { faces: nextM ? [{ big: new Date(`${nextM.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), text: `${nextM.type} · ${nextM.student}` }] : [{ text: "No meetings coming up" }] },
                 };
-                return <div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} counts={WORK_STATS} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div>;
+                if (spotHome) for (const k of ["day", "stat-tasks", "stat-events", "stat-people", "stat-goals", "agenda"]) part[k] = null;
+                const spotTop = spotHome ? (() => {
+                  const today = TODAY();
+                  const now = new Date();
+                  const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+                  const evs = [
+                    ...workspace.events.filter((e) => e.date === today).map((e) => ({ id: `e-${e.id}`, title: e.title || "Untitled", time: e.start || "", where: e.location || "", color: "#6d5dfc", go: () => setTab("calendar") })),
+                    ...workspace.meetings.filter((m) => !m.done && m.date === today).map((m) => ({ id: `m-${m.id}`, title: [m.type, m.student].filter(Boolean).join(" · ") || "Meeting", time: m.time || "", where: m.room || "", color: "#f59e0b", go: () => setTab(isTabOn("iep", visible, seeAll) ? "iep" : "calendar") })),
+                  ].sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+                  const spotTasksData = workspace.tasks as SpotTaskLike[];
+                  const left = tasksLeft(spotTasksData, today);
+                  const next = evs.find((e) => e.time && e.time >= nowHm) || null;
+                  const sunday = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+                  const weekM = workspace.meetings.filter((m) => !m.done && m.date >= today && m.date <= sunday).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+                  const cards = workCards({ meetingsThisWeek: weekM.length, nextMeeting: weekM[0] ? `Next: ${new Date(`${weekM[0].date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}${weekM[0].time ? ` ${clock12(weekM[0].time)}` : ""}` : "",
+                    eventsToday: evs.length, students: isTabOn("caseload", visible, seeAll) ? workspace.students.length : null, notes: workspace.notes.length, unread: workspace.emails.filter((e) => (e as { unread?: boolean }).unread).length }, spotTasksData, today);
+                  const goCard: Record<string, () => void> = { tasks: () => goTab("tasks"), iep: () => setTab(isTabOn("iep", visible, seeAll) ? "iep" : "calendar"), calendar: () => setTab("calendar"), caseload: () => setTab("caseload"), notes: () => setTab("notes") };
+                  return <SpotlightHome hubLabel={space?.name ?? "Work"} date={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                    hello={spotHello(now.getHours(), (user.displayName || "").split(" ")[0])} summary={spotSummary(left.length, next ? { title: next.title, time: next.time } : null)}
+                    events={evs.map((e) => ({ id: e.id, title: e.title, when: [e.time ? clock12(e.time) : "All day", e.where].filter(Boolean).join(" · "), color: e.color, onClick: e.go }))}
+                    onAddEvent={() => setQuickEvent(true)} onNewTask={() => { setHomeQuick(""); setHomeTask(NEW_TASK); }} onQuickNote={() => { startQuickNote(); setTab("notes"); }}
+                    bell={bellFor("relative inline-flex items-center justify-center")} initials={initialsOf(user.displayName || user.username || "")}
+                    onYou={() => { setAddMenu(false); setLookMenu(false); setYouOpen(true); }} onSearch={() => setSearching(true)}
+                    stats={cards.map((c) => ({ ...c, onClick: goCard[c.go] }))}
+                    upNext={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today,
+                      onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })), onOpen: () => setHomeTask(t.id) }))}
+                    onSeeAll={() => goTab("tasks")} below={<HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                })() : null;
+                return <>{spotTop}<div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} counts={WORK_STATS} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div></>;
               })()}
             </>
           )}
@@ -2486,7 +2522,7 @@ function TeacherHubPage() {
             goals={<>{boardGoals(workspace).length > 0 && <HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />}<GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} /></>}
             minutes={<MinutesTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} token={token} />} />}
           {tab === "lessons" && <HubLessons workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(text) => toasts.show(text, [])} />}
-          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily></>}
+          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} onBack={() => goTab("overview")} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily></>}
           {tab === "notes" && <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "journal" && <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "admin" && user.isAdmin && adminSection === "updates" && <WhatsNew embedded />}
@@ -2627,7 +2663,8 @@ function TeacherHubPage() {
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
       {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
-        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")} />}
+        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
+        initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomize(true); }} onSettings={() => setYouOpen(true)} />}
       {quickEvent && <AddEventModal onClose={() => setQuickEvent(false)} onAdd={(items) => { setWorkspace((p) => addQuickItems(p, items, id)); if (items.task) reminderAdded(items); }} />}
       {homeTask === NEW_TASK && <TaskModal task={null} startTitle={homeQuick} today={TODAY()} lists={cleanTaskLists(workspace.taskLists)}
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}

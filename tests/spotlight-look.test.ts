@@ -38,10 +38,10 @@ test("Spotlight's menu slides the real page aside, softly, in every hub", () => 
   const css = read("client/src/spotlight.css");
   assert.match(css, /html\.plm-spot-on \[data-phone-look="spotlight"\] main\[data-tour\] \{ transform: translateX\(262px\) scale\(\.84\)/);
   assert.match(css, /cubic-bezier\(\.2, \.8, \.2, 1\)/);
-  assert.match(css, /\.plm-spot-step \{[^}]*animation-delay: calc\(70ms \+ var\(--i, 0\) \* 35ms\)/, "the rows fade in one after another");
+  assert.match(css, /\.plm-spot-step \{[^}]*animation-delay: calc\(60ms \+ var\(--i, 0\) \* 18ms\)/, "the rows fade in one after another");
   assert.match(css, /prefers-reduced-motion: reduce\) \{ html\.plm-spot-lift/, "no slide with Reduce Motion");
   assert.match(css, /\[data-quiet-page\]\[data-quiet-look="spotlight"\]/, "a computer has it too");
-  assert.match(css, /\[data-phone-look="spotlight"\] \[data-testid="home-greeting"\]/, "Home's hello card");
+  assert.match(css, /\.spot-band \{ background: var\(--spot-dark\)/, "Home's dark band (components/spotlight/SpotlightHome.tsx)");
   // LifeHub and FamilyHub (FamilyHome) and WorkHub (TeacherHub) all mark their hello the same way.
   assert.match(read("client/src/components/family-hub/FamilyHome.tsx"), /data-testid="home-greeting"/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /data-testid="home-greeting"/);

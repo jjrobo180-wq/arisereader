@@ -41,6 +41,6 @@ test("every look has the hub line, and no hub has the All / sub-hub tabs or the 
     assert.ok(!s.includes("<HubBanner "), f);
     assert.ok(!/phoneLook === "rail" && (<div[^>]*>)?<PhoneRailStrip/.test(s), f);
   }
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /\{!osCore && <div className="flex items-start gap-2"><PhoneRailStrip/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!osOn && <PhoneRailStrip current=/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /\{!osCore && !spotHome && !spotTasks && <div className="flex items-start gap-2"><PhoneRailStrip/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!osOn && !spotHome && !spotTasks && <PhoneRailStrip current=/);
 });

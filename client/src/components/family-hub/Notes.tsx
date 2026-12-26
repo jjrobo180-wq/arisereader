@@ -5,6 +5,7 @@ import { Pin, Plus, Search, StickyNote } from "lucide-react";
 import { NOTE_COLORS, type Note } from "@shared/familyHub";
 import { NoteTemplatesButton } from "@/components/NoteTemplatePicker";
 import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
+import { QUICK_NOTE_EVENT, takeQuickNote } from "@/lib/quickNote";
 import FullNoteEditor from "@/components/notes/FullNoteEditor";
 import { LockBadge, useLock } from "@/components/lock/PrivacyLock";
 import { useActiveLook } from "@/components/HubLook";
@@ -28,6 +29,13 @@ export default function Notes({ family, setFamily, makeId, say, heading }: Secti
   const notes = family.notes.filter((n) => !q || (n.title + " " + (hidden(n) ? "" : n.body)).toLowerCase().includes(q))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   const blank = (title = ""): Note => ({ id: makeId(), title, body: "", color: NOTE_COLORS[family.notes.length % NOTE_COLORS.length], pinned: false, updatedAt: "" });
+  // "Quick note" on Spotlight's Home (lib/quickNote.ts): straight into a new note.
+  useEffect(() => {
+    const start = () => { if (takeQuickNote()) setEditing(blank()); };
+    start();
+    window.addEventListener(QUICK_NOTE_EVENT, start);
+    return () => window.removeEventListener(QUICK_NOTE_EVENT, start);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Saves as you type (the editor calls this). A note with nothing in it is never kept. */
   const upsert = (note: Note) => {

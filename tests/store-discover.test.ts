@@ -39,7 +39,7 @@ test("every hub gets at least one collection, each with two or more plugins", ()
 test("on a computer the store opens on design 1 (Dec 20, 2026): Discover wide, Categories, and the hub picked on the spot", async () => {
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
-  assert.ok(s.includes('{phoneStore ? phoneHeader() : wide ? deskHeader() :'), "the computer's own header");
+  assert.ok(s.includes('{spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() :'), "the computer's own header");
   assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}'));
   for (const id of ["plugin-discover-desktop", "discover-categories", "desk-store-hub-btn", "discover-sell-desk", "discover-premium-desk", "discover-arcade-desk", "plugin-spotlight-desk"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   assert.ok(s.includes('{shelvesOf("mini").map(categoryTile)}</div>\n    </section>'), "every shelf in Categories");
