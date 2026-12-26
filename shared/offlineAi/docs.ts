@@ -14,7 +14,7 @@ const words = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’
 const keyWords = (s: string) => words(s).filter((w) => !STOP.has(w) && w.length > 1).map(stem);
 const clip = (s: string, n = 260) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 const plural = (n: number, w: string) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
-const KIND: Record<FileDoc["kind"], string> = { text: "text file", table: "table", doc: "document", slides: "slide deck", pdf: "PDF", sheet: "spreadsheet", web: "web page" };
+const KIND: Record<FileDoc["kind"], string> = { text: "text file", table: "table", doc: "document", slides: "slide deck", pdf: "PDF", sheet: "spreadsheet", web: "web page", photo: "picture" };
 
 /** The file's sentences and list lines, in order. */
 export function sentences(text: string): string[] {

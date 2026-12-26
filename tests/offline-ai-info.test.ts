@@ -11,11 +11,11 @@ const pic = { text: "", refs: {}, more: {} } as any;
 test("every ability is filled in, and only what works offline is marked as working", () => {
   assert.ok(ABILITIES.length >= 10);
   for (const a of ABILITIES) { assert.ok(a.title && a.line && a.detail.length > 40, a.id); if (a.status === "online") assert.equal(a.tries.length, 0, a.id); }
-  assert.deepEqual(ABILITIES.filter((a) => a.status === "online").map((a) => a.id).sort(), ["images", "photos", "writing"]);
+  assert.deepEqual(ABILITIES.filter((a) => a.status === "online").map((a) => a.id).sort(), ["images", "writing"]);
 });
 
 test("the examples to try (not about a file) get a real offline answer", () => {
-  const fileIds = new Set(["files", "ask-files", "sheets", "actions", "summaries"]);
+  const fileIds = new Set(["files", "ask-files", "sheets", "actions", "summaries", "photos"]);
   for (const a of ABILITIES.filter((x) => x.status !== "online" && !fileIds.has(x.id))) for (const t of a.tries.filter((x) => !/^Chart the/.test(x))) {
     const r = offlineAnswer(t, { pic, now: new Date("2026-12-24T10:00:00"), history: [] });
     assert.ok(r.confident || r.actions.length, `${a.id}: "${t}" -> ${r.reply}`);

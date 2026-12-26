@@ -16,6 +16,12 @@ import Speech
 import AVFoundation
 import Photos
 import UIKit
+import Vision
+import PDFKit
+// Reading words in pictures for offline Ari (Dec 25, 2026): Apple's text recognition (the Vision framework), on the
+// iPhone itself, with no internet. Photos, receipts and scanned PDF pages.
+//   readText({ image (base64 or data URL) })        -> { text, lines }                 rejects when there's no picture
+//   readPdfText({ pdf (base64), maxPages = 20 })    -> { text, pages }                 each page drawn and read
 //   saveFile({ name, data (base64), photo }) -> { saved: "photos" | "shared" | "cancelled" }
 //     A file made in the app (a design, a PDF, a spreadsheet): pictures go straight to Photos; other files open the
 //     share sheet, where "Save to Files" keeps them. (A web page's download link does nothing in the iPhone app.)
@@ -34,8 +40,64 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
         CAPPluginMethod(name: "stopListening", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopSpeaking", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "saveFile", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "saveFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readText", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readPdfText", returnType: CAPPluginReturnPromise)
     ]
+
+    // MARK: Reading words in pictures (Vision, on the iPhone)
+
+    /// The lines of text Apple's text recognition finds in a picture, top to bottom.
+    private func recognizeLines(_ cg: CGImage) -> [String] {
+        var lines: [String] = []
+        let request = VNRecognizeTextRequest { req, _ in
+            lines = (req.results as? [VNRecognizedTextObservation] ?? []).compactMap { $0.topCandidates(1).first?.string }
+        }
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        if #available(iOS 16.0, *) { request.automaticallyDetectsLanguage = true }
+        try? VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
+        return lines
+    }
+
+    private func base64Data(_ raw: String?) -> Data? {
+        guard let raw = raw, !raw.isEmpty else { return nil }
+        return Data(base64Encoded: raw.components(separatedBy: ",").last ?? raw, options: .ignoreUnknownCharacters)
+    }
+
+    @objc func readText(_ call: CAPPluginCall) {
+        guard let data = base64Data(call.getString("image")), let image = UIImage(data: data) else { call.reject("No picture to read."); return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            // Photos from the camera carry their rotation separately: draw it upright first so the lines read right.
+            let upright: UIImage
+            if image.imageOrientation == .up { upright = image } else {
+                let renderer = UIGraphicsImageRenderer(size: image.size)
+                upright = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: image.size)) }
+            }
+            guard let cg = upright.cgImage else { call.reject("No picture to read."); return }
+            let lines = self.recognizeLines(cg)
+            call.resolve(["text": lines.joined(separator: "\n"), "lines": lines.count])
+        }
+    }
+
+    @objc func readPdfText(_ call: CAPPluginCall) {
+        guard let data = base64Data(call.getString("pdf")), let doc = PDFDocument(data: data) else { call.reject("No PDF to read."); return }
+        let maxPages = max(1, min(call.getInt("maxPages") ?? 20, 60))
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            var pages: [String] = []
+            for i in 0..<min(doc.pageCount, maxPages) {
+                guard let page = doc.page(at: i) else { continue }
+                let box = page.bounds(for: .mediaBox)
+                let scale = min(2.0, 2000.0 / max(box.width, box.height, 1))
+                let picture = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
+                guard let cg = picture.cgImage else { continue }
+                pages.append(self.recognizeLines(cg).joined(separator: "\n"))
+            }
+            call.resolve(["text": pages.joined(separator: "\n\n"), "pages": pages.count])
+        }
+    }
 
     // MARK: Saving files
 

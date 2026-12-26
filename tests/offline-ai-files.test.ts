@@ -152,9 +152,9 @@ test("reads PDFs: plain ones and ones saved from Word (packed, with a font map)"
 
 test("says plainly what it can't read offline", async () => {
   const photo = await readFileBytes("receipt.jpg", "image/jpeg", new Uint8Array([255, 216, 255]));
-  assert.match((photo as any).error, /picture/);
+  assert.match((photo as any).error, /works in the Arise iPhone app/);
   const scan = await readFileBytes("scan.pdf", "application/pdf", enc("%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF"));
-  assert.match((scan as any).error, /couldn't read the words in scan\.pdf offline/);
+  assert.match((scan as any).error, /couldn't read the words in scan\.pdf offline.*iPhone app can read those offline/);
   const bin = await readFileBytes("thing.bin", "", new Uint8Array(Array.from({ length: 400 }, (_, i) => (i * 37) % 256)));
   assert.match((bin as any).error, /can't read thing\.bin offline/);
 });
@@ -168,4 +168,47 @@ test("Ari's chat reads files on the device in offline mode and answers follow-up
   assert.match(s, /const newChat = \(\) => \{ abort\.current\?\.abort\(\); offDocs\.current = \[\];/);
   const lib = readFileSync(new URL("../client/src/lib/offlineAi.ts", import.meta.url), "utf8");
   assert.match(lib, /export async function readUploadsOffline/);
+});
+
+// Words in pictures (Dec 25, 2026): the iPhone app reads them with Apple's text recognition on the phone. Here a stand-in
+// gives the words back, the way native/arise-local-ai's readText and readPdfText do.
+const RECEIPT = "FRESH MART\n123 Main St\nBananas 1.29\nMilk 2% 3.49\nBread 2.99\nSubtotal $20.40\nTax $1.63\nTOTAL $22.03\nVisa ****4411\nThank you for shopping!";
+
+test("reads a photo of a receipt on the phone, and answers what the total is", async () => {
+  const r = await readFileBytes("IMG_2041.jpg", "image/jpeg", new Uint8Array([255, 216, 255]), { ocrImage: async () => RECEIPT });
+  assert.ok(!("error" in r));
+  const d = r as FileDoc;
+  assert.equal(d.kind, "photo");
+  assert.match(describeDocs([d]), /\*\*IMG_2041\.jpg\*\*: a picture/);
+  assert.match(docAnswer([d], "what's the total", now, true)!.reply, /^- TOTAL \$22\.03/);
+  assert.match(docAnswer([d], "how much was the tax on this receipt", now)!.reply, /Tax \$1\.63/);
+  const blank = await readFileBytes("sky.png", "image/png", new Uint8Array([1]), { ocrImage: async () => "" });
+  assert.match((blank as any).error, /didn't find any words in sky\.png/);
+});
+
+test("a scanned PDF is read page by page as pictures when its text can't be read directly", async () => {
+  const scan = new TextEncoder().encode("%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n%%EOF");
+  let asked = 0;
+  const r = await readFileBytes("lease.pdf", "application/pdf", scan, { ocrPdf: async () => { asked++; return { text: "RESIDENTIAL LEASE\nRent is $1,450 per month, due on the 1st.\nLease ends July 31, 2027.", pages: 3 }; } });
+  assert.equal(asked, 1);
+  const d = r as FileDoc;
+  assert.equal(d.kind, "pdf"); assert.equal(d.parts, 3);
+  assert.match(docAnswer([d], "when does the lease end", now, true)!.reply, /July 31, 2027/);
+  // A PDF with real text never goes to the pictures route.
+  asked = 0;
+  await readFileBytes("invoice.pdf", "application/pdf", pdf(["Invoice 7 from Bright Plumbing", "Total due: $480.00 by January 31, 2027"], false), { ocrPdf: async () => { asked++; return null; } });
+  assert.equal(asked, 0);
+});
+
+test("the iPhone app's plugin reads pictures with Apple's Vision framework, and the app uses it offline", async () => {
+  const { readFileSync } = await import("node:fs");
+  const swift = readFileSync(new URL("../native/arise-local-ai/ios/Sources/AriseLocalAIPlugin/AriseLocalAIPlugin.swift", import.meta.url), "utf8");
+  assert.match(swift, /import Vision/); assert.match(swift, /import PDFKit/);
+  assert.match(swift, /CAPPluginMethod\(name: "readText", returnType: CAPPluginReturnPromise\)/);
+  assert.match(swift, /CAPPluginMethod\(name: "readPdfText", returnType: CAPPluginReturnPromise\)/);
+  assert.match(swift, /VNRecognizeTextRequest/);
+  assert.match(swift, /request\.recognitionLevel = \.accurate/);
+  const lib = readFileSync(new URL("../client/src/lib/offlineAi.ts", import.meta.url), "utf8");
+  assert.match(lib, /nativeCall\(\/AriseLocalAI\/, "AriseLocalAI", "readText", \{ image: f\.data \}\)/);
+  assert.match(lib, /nativeCall\(\/AriseLocalAI\/, "AriseLocalAI", "readPdfText", \{ pdf: f\.data, maxPages: 20 \}\)/);
 });

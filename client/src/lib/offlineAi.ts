@@ -3,7 +3,7 @@
 // So does the knowledge pack (more Q&A and news, shared/offlineAi/pack.ts): data only, so it needs no app build. It's
 // kept in the phone's database storage (./packStore), not the small space the app's other saves share.
 import { API_BASE } from "@/lib/queryClient";
-import { isNativeApp } from "@/lib/nativeApp";
+import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
 import type { Action, AppInfo, Picture } from "@shared/lifeAssistant";
 import { getStoredPack, packDbAvailable, putStoredPack } from "@/lib/packStore";
 
@@ -140,7 +140,12 @@ export async function readUploadsOffline(files: { name: string; type: string; da
       const bin = atob(f.data);
       const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const r = await m.readFileBytes(f.name, f.type, bytes);
+      // Words in pictures and scanned PDFs: Apple's text recognition in the iPhone app (native/arise-local-ai), on the phone.
+      const native = hasNativePlugin(/AriseLocalAI/);
+      const r = await m.readFileBytes(f.name, f.type, bytes, native ? {
+        ocrImage: async () => String((await nativeCall(/AriseLocalAI/, "AriseLocalAI", "readText", { image: f.data }))?.text ?? ""),
+        ocrPdf: async () => { const x = await nativeCall(/AriseLocalAI/, "AriseLocalAI", "readPdfText", { pdf: f.data, maxPages: 20 }); return { text: String(x?.text ?? ""), pages: Number(x?.pages) || 0 }; },
+      } : {});
       if ("error" in r) problems.push(r.error); else docs.push(r);
     } catch { problems.push(`I couldn't read ${f.name} offline.`); }
   }
