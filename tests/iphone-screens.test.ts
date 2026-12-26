@@ -51,7 +51,7 @@ test("the strip behind the clock copies what's below it, over everything, in Tod
   for (const part of ["elementsFromPoint", "pointer-events:auto!important", "linear-gradient(to right", "contentDocument", "StatusBar", "MutationObserver", '"scroll"'])
     assert.ok(strip.includes(part), part);
   assert.match(strip, /if \(pinned\(el\)\) return r\.top <= y && \(r\.width >= vw \* 0\.6 \|\| r\.height >= vh \* 0\.5\);/, "headers, full-screen pages, sheets and side panels count");
-  assert.match(strip, /return r\.width >= pageWidth\(el, vw, vh\) \* 0\.97 && pageTop\(el, win\) <= stripH \+ 2;/, "a band that starts at the top counts; cards scrolling under don't");
+  assert.match(strip, /\n  return pageTop\(el, win\) <= stripH \+ 2;\n/, "what starts at the top counts, however wide; cards scrolling under don't");
   // No look forces the strip to a color of its own any more.
   for (const f of readdirSync(new URL("../client/src", import.meta.url), { recursive: true }) as string[]) {
     if (!f.endsWith(".css") || f === "todo-app.css") continue;

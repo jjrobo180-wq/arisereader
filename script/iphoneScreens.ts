@@ -217,7 +217,10 @@ const findBoxes = (p: Page) => p.evaluate(() => {
       const bg = parse(cs.backgroundColor), page = under(el);
       if (!bg || bg[3] < 0.9 || !page) continue;
       const framed = parseFloat(cs.borderTopLeftRadius) > 4 || cs.boxShadow !== "none" || parseFloat(cs.borderTopWidth) > 0;
-      if (dist(bg, page) > 9 && framed && !el.closest("[data-testid^='earshot'], video, canvas, iframe")) {
+      // The whole plugin in a box: the panel holds the plugin's own title (a big heading near its top), as Sleep
+      // Score, Accountability and Chores did. A tall card inside a plugin (a form, a calendar) isn't one.
+      const title = Array.from(el.querySelectorAll<HTMLElement>("h1, h2, [class*='title']")).find((h) => { const hr = h.getBoundingClientRect(); return hr.top - r.top < 140 && parseFloat(getComputedStyle(h).fontSize) >= 22 && (h.textContent || "").trim().length > 1; });
+      if (dist(bg, page) > 9 && framed && title && !el.closest("[data-testid^='earshot'], video, canvas, iframe")) {
         boxes.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 90)} ${cs.backgroundColor} on rgb(${page.slice(0, 3).join(",")})`);
         if (boxes.length >= 3) break;
       }
@@ -232,7 +235,10 @@ const findBoxes = (p: Page) => p.evaluate(() => {
     if (!set) continue;
     const r = el.getBoundingClientRect();
     if (r.height < 300 || r.width < innerWidth * 0.6) continue;
-    if (r.bottom > barTop + 6 && r.top < barTop) { cut.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} ends ${Math.round(r.bottom - barTop)}px under the bar`); if (cut.length >= 2) break; }
+    // Only when the bar really covers it there (a pop-up over the bar isn't cut off).
+    const at = document.elementFromPoint(Math.max(2, Math.min(innerWidth - 2, r.left + r.width / 2)), Math.min(innerHeight - 2, barTop + 8));
+    const covered = !!at && !!bar && bar.contains(at) && !el.contains(at);
+    if (covered && r.bottom > barTop + 6 && r.top < barTop) { cut.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} ends ${Math.round(r.bottom - barTop)}px under the bar`); if (cut.length >= 2) break; }
   }
   return { boxes, cut };
 });

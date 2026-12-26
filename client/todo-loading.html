@@ -1,8 +1,9 @@
 <!-- Todo Super App's loading screen (the iPhone app's build only, added by vite.todo.config.ts).
      The native splash (arisetodo/ios-app/splash-2732.png) is its first frame: navy, with the app icon.
-     It plays once, then fades out as soon as the app has drawn its first screen. -->
+     It plays once, then fades out as soon as the app has drawn its first screen. It sits over everything, the strip
+     behind the clock too (todo-app.css), so its own navy reaches the top of the screen while the app starts. -->
 <style id="todo-boot-style">
-#todo-boot{position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:#211c55;color:#fff;font-family:'DM Sans',-apple-system,system-ui,sans-serif;transition:opacity .35s ease}
+#todo-boot{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:#211c55;color:#fff;font-family:'DM Sans',-apple-system,system-ui,sans-serif;transition:opacity .35s ease}
 #todo-boot.out{opacity:0;pointer-events:none}
 #todo-boot .tb-half{position:absolute;left:0;right:0;height:50%}
 #todo-boot .tb-top{top:0;background:#211c55;animation:tbDown .8s cubic-bezier(.7,0,.2,1) both}

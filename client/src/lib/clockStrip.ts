@@ -8,7 +8,7 @@
 //   - anything pinned to the screen (a header, a full-screen plugin, a sheet's dimmed backdrop, a side panel) that
 //     reaches the top and is wide or tall;
 //   - a page-sized part (the hub, a plugin's page);
-//   - a band that starts at the very top of the page and runs edge to edge (Spotlight's dark band).
+//   - anything that starts at the very top of the page (Spotlight's dark band, a header that scrolls away).
 // Cards and rows that scroll up under the clock don't count: the strip keeps the page's color over them, as it always
 // has, so nothing scrolls under the time. See-through layers are mixed with what's below them; a photo, video or
 // drawing at the top leaves the strip see-through, so it shows itself. The clock's text turns white on dark.
@@ -94,7 +94,7 @@ const MEDIA = new Set(["IMG", "VIDEO", "CANVAS", "PICTURE", "OBJECT", "EMBED"]);
 
 // One look at the screen at a time: what's been worked out about each part, so the parts every point shares (the hub,
 // its page) are read once per look, not once per point.
-let memo = new Map<Element, { pinned?: boolean; width?: number }>();
+let memo = new Map<Element, { pinned?: boolean }>();
 const note = (el: Element) => { let m = memo.get(el); if (!m) { m = {}; memo.set(el, m); } return m; };
 
 /** True when `el` or something around it is pinned to the screen (fixed or sticky). */
@@ -112,24 +112,15 @@ function pageTop(el: Element, win: Window): number {
   return y;
 }
 
-/** How wide the page around `el` is (its nearest page-sized part), for telling a full-width band from a card. */
-function pageWidth(el: Element, vw: number, vh: number): number {
-  const m = note(el);
-  if (m.width !== undefined) return m.width;
-  const up = el.parentElement;
-  let w = vw;
-  if (up && up.tagName !== "BODY" && up.tagName !== "HTML") { const r = up.getBoundingClientRect(); w = r.height >= vh * 0.9 ? r.width : pageWidth(up, vw, vh); }
-  m.width = w;
-  return w;
-}
-
 /** Whether `el`, drawn at the point just under the strip, is part of "the page" there (see the top of this file). */
 function isSurface(el: Element, y: number, stripH: number, win: Window): boolean {
   const r = el.getBoundingClientRect(), vw = win.innerWidth, vh = win.innerHeight;
   if (r.width < 2 || r.height < 2) return false;
   if (pinned(el)) return r.top <= y && (r.width >= vw * 0.6 || r.height >= vh * 0.5);
   if (r.height >= vh * 0.9) return true;
-  return r.width >= pageWidth(el, vw, vh) * 0.97 && pageTop(el, win) <= stripH + 2;
+  // Something that starts at the very top of the page (a band, a header that scrolls away), however wide: the strip
+  // copies each part across, so a band narrower than the screen is matched where it is and the page beside it.
+  return pageTop(el, win) <= stripH + 2;
 }
 
 function opacityOf(el: Element): number {
