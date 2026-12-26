@@ -14,7 +14,7 @@ test("no 'Arise To Do' is left in the app, the website or the native apps", () =
 });
 
 test("the name with its small 'by Arise' line", () => {
-  assert.ok(read("client/todo-loading.html").includes('<div class="tb-name">Todo <span>Super App</span><small class="tb-by">by Arise</small></div>'));
+  assert.ok(read("client/todo-loading.html").includes('<p class="tb-name">Todo <span>Super App</span><small class="tb-by">by Arise</small></p>'));
   assert.ok(read("client/src/pages/SignIn.tsx").includes(">by Arise</small>"));
   assert.ok(read("client/public/educator.html").includes('Todo <span class="todo">Super App</span> <span class="sa"'));
   assert.ok(read("client/public/educator.html").includes(">by Arise</span>"));

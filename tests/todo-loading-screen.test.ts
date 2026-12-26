@@ -11,11 +11,16 @@ test("the To Do build adds the loading screen; the websites don't", () => {
   assert.doesNotMatch(readFileSync("client/index.html", "utf8"), /todo-boot/);
 });
 
-test("the loading screen: navy, the app icon, Work, Life and Family tick off, then it leaves", () => {
+test("the loading screen: navy with the icon, then it opens onto the app's page, then it leaves", () => {
   const html = readFileSync("client/todo-loading.html", "utf8");
   assert.match(html, /id="todo-boot"/);
-  assert.match(html, /#211c55/);
-  for (const w of ["Work", "Life", "Family"]) assert.ok(html.includes(`</span>${w}</div>`), w);
+  assert.match(html, /#211c55/, "the navy of the iPhone's launch screen");
+  assert.match(html, /class="tb-half tb-top"/);
+  assert.match(html, /class="tb-half tb-bot"/);
+  assert.match(html, /#f4f4f7/, "it opens onto the light page");
+  assert.match(html, /#191919/, "or the dark page in night mode");
+  assert.match(html, /arise-night-auto/);
+  assert.match(html, /Your hubs are ready\./);
   assert.match(html, /data:image\/png;base64,/);
   assert.match(html, /> 12000\) hide\(\)/, "never stays more than 12 seconds");
   assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org)/, "nothing downloaded (no live updates)");
