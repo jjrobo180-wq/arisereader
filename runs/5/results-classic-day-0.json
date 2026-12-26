@@ -1,0 +1,652 @@
+[
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "signin",
+  "name": "signin/welcome",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#211c55"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "signin",
+  "name": "signin/account",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "signin",
+  "name": "signin/create",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "signin",
+  "name": "signin/email",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "signin",
+  "name": "signin/forgot",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "setup",
+  "name": "setup/1",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f6fa"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#a1a3ac"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/search",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/settings",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "linear-gradient(to right, #706f7e 0px, #706f7e 2px, #ffffff 2px, #ffffff 400px, #706f7e 400px, #706f7e 100%)"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f6fa"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#a1a3ac"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/search",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/settings",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/search",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/settings",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "family/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "chrome",
+  "name": "work/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/notes",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/sleep",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/sleepfinder",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/accountability",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/homehub",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/arisenotes",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/podster",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/studypod",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-inventory",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/kid-chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-maintenance-log",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/sleepovers",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/thank-you-notes",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-safety",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/sleepover-host",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/homework-time",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-meals",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/chores-count",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-experiments",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/sleep-tips",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/home-dates",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "life-sections",
+  "name": "life/homework-tips",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "family",
+  "name": "family/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "family",
+  "name": "family/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "family",
+  "name": "family/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "family",
+  "name": "family/chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "family",
+  "name": "family/accountability",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "work-tabs",
+  "name": "work/overview",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "work-tabs",
+  "name": "work/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "work-tabs",
+  "name": "work/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "work-tabs",
+  "name": "work/notes",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ },
+ {
+  "look": "classic",
+  "mode": "day",
+  "part": "work-tabs",
+  "name": "work/email",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f6f7fc"
+ }
+]
