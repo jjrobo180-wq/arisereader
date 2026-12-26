@@ -42,6 +42,8 @@ export const TODO_LEFT_OUT_FILES = [
   // Arise Reader's overlays and the eye-gaze and game wrappers.
   ...["EyeGazeCelebrations", "EyeGazeSiteShell", "EyeGazeAccessGate", "ClubPlayGate", "ReaderFirstRun", "AssessmentPopup",
     "PointsSideTab", "AvatarWorldSideTab", "AdvisoryChallenge"].map((p) => `client/src/components/${p}`),
+  // Arise Reader's eye gaze mode (Dec 26, 2026): only the Reader turns it on.
+  "client/src/components/eye-gaze/ReaderEyeGaze",
 ];
 
 /** Files inside a left-out folder that To Do itself uses (the Plugin Store's Bookstore uses the reading fonts). */

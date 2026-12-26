@@ -2,6 +2,7 @@ import { OPEN_INBOX } from "@/lib/readerNative";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { updateReaderWidget } from "@/lib/readerWidget";
 import { isReaderApp } from "@/lib/nativeApp";
+import { openGazeSettings } from "@/lib/eyeGazeMode";
 import GetReaderApp from "@/components/GetReaderApp";
 import { BookTitleSuggest, DidYouMeanList, type PickedBook } from "@/components/BookTitleSuggest";
 import type { BookCandidate } from "@shared/bookMatch";
@@ -21,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpen, LogOut, User, Settings, Trophy, PlusCircle, X, Search, Inbox, ChevronDown, Send, MoreVertical, Brain, Sparkles, BarChart3, Clock, GraduationCap, Bookmark, ShieldCheck, CheckCircle2, Gift, Target, TrendingUp, Gamepad2, Users, Calculator, Landmark } from "lucide-react";
+import { BookOpen, LogOut, User, Settings, Trophy, PlusCircle, X, Search, Inbox, ChevronDown, Send, MoreVertical, Brain, Sparkles, BarChart3, Clock, GraduationCap, Bookmark, ShieldCheck, CheckCircle2, Gift, Target, TrendingUp, Gamepad2, Users, Calculator, Landmark, Eye } from "lucide-react";
 import { NotificationBell } from "@/components/NotificationBell";
 import { BrandText } from "@/components/BrandText";
 import { getMascotEmoji } from "@/lib/schoolTheme";
@@ -1431,6 +1432,9 @@ export default function Library() {
                         
                         
                         
+                        <button data-testid="menu-eye-gaze" onClick={() => { setShowMobileMenu(false); openGazeSettings(); }} className="rounded-xl border border-border bg-muted/25 p-3 text-left hover:bg-muted">
+                          <Eye className="mb-1.5 h-4 w-4 text-sky-400" /><span className="block text-xs font-black">Eye gaze mode</span>
+                        </button>
                         <button onClick={() => { navigate("/progress"); setShowMobileMenu(false); }} className="rounded-xl border border-border bg-muted/25 p-3 text-left hover:bg-muted">
                           <Brain className="mb-1.5 h-4 w-4 text-violet-500" /><span className="block text-xs font-black">Growth Check</span>
                         </button>

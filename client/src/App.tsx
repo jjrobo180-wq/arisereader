@@ -1,5 +1,6 @@
 import EyeGazeCelebrations from "@/components/EyeGazeCelebrations";
 import { isTodoHostName } from "@shared/todoHosts";
+import { useEyeGaze } from "@/lib/eyeGazeMode";
 import NativeBack from "@/components/NativeBack";
 import { useHubAutoOpen } from "@/lib/hubAutoOpen";
 
@@ -25,6 +26,8 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { lastKnownLocked, readerLocked, teacherLocked, usePlan } from "@/lib/plan";
 import { useState, useEffect, lazy, Suspense, type ComponentType } from "react";
 const PageStickies = lazy(() => import("./components/PageStickies"));
+// Eye gaze mode for Arise Reader (shared/eyeGazeMode.ts): bigger, look to press, Up and Down, letter keys.
+const ReaderEyeGaze = lazy(() => import("./components/eye-gaze/ReaderEyeGaze"));
 const FitApp = lazy(() => import("@/pages/fit/FitApp"));
 // Not on anyone's first screen, so not in the code every app loads at start (tests/startup-size.test.ts).
 const ReaderFirstRun = lazy(() => import("@/components/ReaderFirstRun"));
@@ -1319,6 +1322,8 @@ function AppInner() {
     !!user?.username?.startsWith('sample') || user?.username === 'tutorial-eye'
   );
   const isAdminPreview = !!realUser?.isAdmin && !!adminPreviewMode;
+  // Eye gaze mode (shared/eyeGazeMode.ts) keeps the screen clear: no tabs on the right edge to press by looking.
+  const [gazeSetting] = useEyeGaze(user?.id, !!user?.is_eye_gaze_user);
 
   // A student a teacher just bulk-added signs in with a default password (their
   // student number) and must replace it before doing anything else in the app.
@@ -1339,8 +1344,8 @@ function AppInner() {
     <>
       {/* The Reader iPhone app keeps the screen clean: no tabs on the right edge (points, Avatar World). */}
       <Suspense fallback={null}>
-      {overlays && isStudent && !isEyeGazeStudent && !isReaderApp() && <PointsSideTab />}
-      {overlays && isStudent && !isEyeGazeStudent && !isReaderApp() && <AvatarWorldSideTab />}
+      {overlays && isStudent && !isEyeGazeStudent && !isReaderApp() && !gazeSetting.on && <PointsSideTab />}
+      {overlays && isStudent && !isEyeGazeStudent && !isReaderApp() && !gazeSetting.on && <AvatarWorldSideTab />}
       {/* The Advisory Challenge pop-up replaces the Halloread welcome and the "your standing" pop-up
           (which still shows for students whose school has no challenge). */}
       {overlays && isStudent && !isEyeGazeStudent && !isAdminPreview && !isDemoStudent && <AdvisoryChallengePopup onNavigate={(path) => { window.location.hash = path; }} />}
@@ -1359,6 +1364,8 @@ function AppInner() {
         <EyeGazeSiteShell>
           <ClubPlayGate><AppRoutes /></ClubPlayGate>
           <EyeGazeCelebrations />
+          {/* Eye gaze mode: Arise Reader only, for whoever turns it on in the Library's menu (on by default for an eye gaze account). */}
+          {user && !isTodoHostName(window.location.hostname.toLowerCase()) && !(window.location.protocol === "capacitor:" && !isReaderApp()) && <Suspense fallback={null}><ReaderEyeGaze /></Suspense>}
           {/* Sticky notes on any page, LifeHub and FamilyHub too, for everyone signed in to Todo Super App (not students, not in a game). */}
           {stickiesHere && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
         </EyeGazeSiteShell>
