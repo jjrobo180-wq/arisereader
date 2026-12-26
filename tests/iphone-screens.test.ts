@@ -42,7 +42,12 @@ test("a gradient at the top gives the strip its top color", () => {
 
 test("the strip behind the clock copies what's below it, over everything, in Todo Super App", () => {
   const css = read("client/src/todo-app.css");
-  assert.match(css, /html\.todo-edge body::after \{ content: ""; position: fixed; inset: 0 0 auto; height: var\(--sat\); background-color: inherit; z-index: 2147483600; pointer-events: none; \}/);
+  assert.match(css, /html\.todo-edge body::after \{ content: ""; position: fixed; inset: 0 0 auto; height: calc\(var\(--sat\) \+ min\(1px, var\(--sat\)\)\); background-color: inherit; z-index: 2147483600; pointer-events: none; \}/);
+  // No empty side menu left as a line right under the clock (Spotlight's Tasks draws its own lists, IMG_0961).
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /<aside data-hub-side="" className=\{`w-full border-b border-\[#e4e6f0\] bg-white lg:\[&>\*\]:shrink-0 \$\{shown === "tasks" && !spotTasks \? \(/);
+  // The check looks at the phone's own pixels and for a hairline where the strip meets the page.
+  assert.match(read("script/iphoneScreens.ts"), /const DSF = 3;/);
+  assert.match(read("script/iphoneScreens.ts"), /if \(cols\.length > 40 && off \/ cols\.length > 0\.3\) line =/);
   assert.match(css, /html\.todo-edge\.clock-painted body::after \{ background: var\(--clock-strip\) !important; \}/);
   assert.doesNotMatch(css, /::after \{ display: none; \}/, "never hidden: a sheet's dimmed backdrop is copied instead");
   const main = read("client/src/main.tsx");

@@ -30,6 +30,8 @@ const SELFTEST = process.env.SELFTEST === "1";
 const THEMES = new Set(["desktop", "tile"]);
 const look = THEMES.has(LOOK) ? { theme: LOOK } : { theme: "classic", menuLook: LOOK };
 const W = 402, H = 874;
+/** The iPhone's own pixels (3 to a point), so a hairline under the clock shows as it does on the phone. */
+const DSF = 3;
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg", ".wasm": "application/wasm" };
 const user = { id: 1, username: "jermaine", displayName: "Jermaine Robinson", role: "todo", isAdmin: false, email: "test@example.com" };
@@ -145,7 +147,7 @@ async function closeIntro(p: Page) {
 const browser = await webkit.launch();
 async function context(signedIn: boolean, setupDone: boolean) {
   const ctx = await browser.newContext({
-    viewport: { width: W, height: H }, screen: { width: W, height: H }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
+    viewport: { width: W, height: H }, screen: { width: W, height: H }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true,
     userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
     serviceWorkers: "block", timezoneId: "America/Chicago", colorScheme: MODE === "night" ? "dark" : "light",
   });
@@ -177,7 +179,7 @@ await lab.setContent("<script>window.__name = function (f) { return f; };</scrip
 
 /** The top of the screen, from its picture: the strip behind the clock against what's drawn right below it. */
 async function topCheck(png: Buffer, sat: number) {
-  return lab.evaluate(async ([b64, sat]) => {
+  return lab.evaluate(async ([b64, sat, S]) => {
     const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
     const c = document.getElementById("c") as HTMLCanvasElement; c.width = img.width; c.height = img.height;
     const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(img, 0, 0);
@@ -185,18 +187,29 @@ async function topCheck(png: Buffer, sat: number) {
     const px = (x: number, y: number) => { const i = (y * img.width + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
     const dist = (a: number[], b: number[]) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
     const hex = (a: number[]) => "#" + a.map((v) => v.toString(16).padStart(2, "0")).join("");
-    const yIn = Math.max(0, sat - 3), y1 = sat + 2, y2 = Math.min(img.height - 1, sat + 5);
+    // Rows in the phone's own pixels (S to a point): the strip's, and two just below it.
+    const yIn = Math.max(0, (sat - 3) * S), y1 = (sat + 2) * S, y2 = Math.min(img.height - 1, (sat + 5) * S);
     let n = 0, bad = 0; const strip = new Map<string, number>(), below = new Map<string, number>();
+    const cols: number[] = [];
     for (let x = 2; x < img.width - 2; x++) {
       const a = px(x, yIn), b1 = px(x, y1), b2 = px(x, y2);
       if (dist(b1, b2) > 12) continue; // an edge or a letter right there
       n++;
       if (dist(a, b1) > 9) { bad++; strip.set(hex(a), (strip.get(hex(a)) || 0) + 1); below.set(hex(b1), (below.get(hex(b1)) || 0) + 1); }
+      else cols.push(x);
     }
     const top = (m: Map<string, number>) => [...m.entries()].sort((p, q) => q[1] - p[1])[0]?.[0] || "";
     const share = n ? bad / n : 0;
-    return { two: bad >= 8 && share > 0.03, share: Math.round(share * 100) / 100, strip: top(strip), below: top(below) };
-  }, [png.toString("base64"), sat] as const);
+    // A hairline where the strip meets the page (a border, a sliver of another color): a row in between that's
+    // neither, across much of the width (IMG_0961, Dec 26, 2026: a light line under the clock above Spotlight's Tasks).
+    let line = "";
+    for (let yr = sat * S - 2; yr < (sat + 2) * S && !line; yr++) {
+      let off = 0; const seen = new Map<string, number>();
+      for (const x of cols) { const c = px(x, yr); if (dist(c, px(x, yIn)) > 24 && dist(c, px(x, y1)) > 24) { off++; seen.set(hex(c), (seen.get(hex(c)) || 0) + 1); } }
+      if (cols.length > 40 && off / cols.length > 0.3) line = `${top(seen)} at ${(yr / S).toFixed(1)}px`;
+    }
+    return { two: bad >= 8 && share > 0.03, share: Math.round(share * 100) / 100, strip: top(strip), below: top(below), line };
+  }, [png.toString("base64"), sat, DSF] as const);
 }
 
 /** Boxes and cut-off panels, from the page itself. */
@@ -305,6 +318,7 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
     const png = await p.screenshot({ clip: { x: 0, y: 0, width: W, height: Math.ceil(sat + 10) }, type: "png" });
     const t = await topCheck(png, Math.round(sat));
     r.top = t.two ? "two-tone" : "ok";
+    if (!t.two && t.line) { r.top = "two-tone"; r.strip = t.strip || "(same above and below)"; r.below = `a line: ${t.line}`; r.share = 1; r.stack = await stackAt(p, Math.round(sat) - 1).catch(() => []); }
     if (t.two && painted === "transparent") {
       // The strip lets the page show itself there (a game's own drawing reaching up under the clock): what's under the
       // clock is the page's own picture, not a color laid over it.
