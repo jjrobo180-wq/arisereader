@@ -1,0 +1,613 @@
+[
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "signin",
+  "name": "signin/welcome",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "signin",
+  "name": "signin/account",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "signin",
+  "name": "signin/create",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#211c55"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "signin",
+  "name": "signin/email",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": ""
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "signin",
+  "name": "signin/forgot",
+  "top": "none",
+  "boxes": [],
+  "cut": [],
+  "painted": "",
+  "note": "no strip behind the clock"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "setup",
+  "name": "setup/1",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#ffffff"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#0e0e0e"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "linear-gradient(to right, #191919 0px, #191919 16px, #2a2a2a 16px, #2a2a2a 386px, #191919 386px, #191919 100%)"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#162036"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#0c121e"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "linear-gradient(to right, #191919 0px, #191919 16px, #2a2a2a 16px, #2a2a2a 386px, #191919 386px, #191919 100%)"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#162036"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "family/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "family/store",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "family/you",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "family/menu",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "family/add",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "life/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "chrome",
+  "name": "work/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/calendar",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_calendar.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/sleep",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/sleepfinder",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/accountability",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/homehub",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_homehub.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/podster",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/studypod",
+  "top": "ok",
+  "boxes": [
+   "div.mt-4 rounded-2xl border border-[#e5e5e5] bg-white p-3 sm:p-4 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_studypod.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-inventory",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_home-inventory.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/would-you-rather",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/kid-chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-maintenance-log",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_home-maintenance-log.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/sleepovers",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_sleepovers.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/takeout-menus",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_takeout-menus.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/thank-you-notes",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/new-home",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_new-home.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-safety",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_home-safety.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/sleepover-host",
+  "top": "ok",
+  "boxes": [
+   "section.min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08 rgb(32, 32, 32) on rgb(25,25,25)"
+  ],
+  "cut": [],
+  "painted": "#191919",
+  "shot": "quiet-night-life_sleepover-host.jpg"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/homework-time",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-meals",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/chores-count",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-experiments",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/sleep-tips",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/home-dates",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "life-sections",
+  "name": "life/homework-tips",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "family",
+  "name": "family/home",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "family",
+  "name": "family/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "family",
+  "name": "family/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "family",
+  "name": "family/chores",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "family",
+  "name": "family/accountability",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#191919"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "work-tabs",
+  "name": "work/overview",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#162036"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "work-tabs",
+  "name": "work/calendar",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#162036"
+ },
+ {
+  "look": "quiet",
+  "mode": "night",
+  "part": "work-tabs",
+  "name": "work/tasks",
+  "top": "ok",
+  "boxes": [],
+  "cut": [],
+  "painted": "#162036"
+ }
+]
