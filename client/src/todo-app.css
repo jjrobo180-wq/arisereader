@@ -11,9 +11,11 @@ html.todo-edge { --sat: max(env(safe-area-inset-top, 0px), var(--sat-device, 44p
 html.todo-edge[data-duo-pane] { --sat: 0px; --sab: 0px; }
 /* The hub's own header grows up behind the clock: its color reaches the top of the screen, its buttons stay below it. */
 html.todo-edge header.sticky.top-0:not([role="dialog"] *):not(.fixed *):not(.an-root *):not([data-own-sat]) { box-sizing: content-box; padding-top: var(--sat); }
-/* A strip in the page's color sits behind the clock, so nothing scrolls under the time when the header slides away.
-   Not over an open sheet: its dimmed backdrop reaches the clock (Dec 13, 2026). */
-html.todo-edge body::after { content: ""; position: fixed; inset: 0 0 auto; height: var(--sat); background-color: inherit; z-index: 39; pointer-events: none; }
-html.todo-edge body:has(.kb-sheet,[aria-modal="true"])::after { display: none; }
+/* A strip behind the clock, so nothing scrolls under the time. It is the color of whatever is right below it, on
+   every screen, look and plugin, day and night (lib/clockStrip.ts paints --clock-strip; the owner, Dec 26, 2026: "the
+   color of the page / plugin goes all the way to the top of the phone … FIX IT FOR GOOD"). Over everything, so a
+   full-screen page or a sheet's dimmed backdrop is copied too, never left in two tones. */
+html.todo-edge body::after { content: ""; position: fixed; inset: 0 0 auto; height: var(--sat); background-color: inherit; z-index: 2147483600; pointer-events: none; }
+html.todo-edge.clock-painted body::after { background: var(--clock-strip) !important; }
 /* A page with no such header (sign-in, plain pages) starts below the clock. */
 html.todo-edge body:not(:has(header.sticky.top-0)):not(:has(.los)):not(:has(.an-root)) #root { padding-top: var(--sat); }

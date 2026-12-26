@@ -34,7 +34,7 @@
 html:has([data-phone-look="spotlight"]:not([data-phone-night]):not([data-spot-top])), html:has([data-phone-look="spotlight"]:not([data-phone-night]):not([data-spot-top])) body { background: #f2f2f5 !important; }
 html:has([data-phone-look="spotlight"][data-phone-night]:not([data-spot-top])), html:has([data-phone-look="spotlight"][data-phone-night]:not([data-spot-top])) body { background: #0b0b0c !important; }
 /* Home, Tasks and the Store: behind the clock is the band's own color, never the page's gray (the owner, Dec 25, 2026). */
-html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-look="spotlight"][data-spot-top]) body, html.todo-edge:has([data-phone-look="spotlight"][data-spot-top]) body::after { background-color: var(--spot-dark) !important; }
+html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-look="spotlight"][data-spot-top]) body { background-color: var(--spot-dark) !important; }
 [data-phone-look="spotlight"] main { font-family: Inter, var(--quiet-apple); }
 [data-phone-look="spotlight"] .plm-pagehead .quiet-title { font: 700 34px/1.15 Inter, var(--quiet-apple); letter-spacing: -0.02em; color: var(--sp-ink); }
 /* Soft white cards, no outlines (the owner: "the insane lines"), on every other screen. */

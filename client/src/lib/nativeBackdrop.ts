@@ -39,7 +39,9 @@ export function sendBackdrop(hex: string, clock = hex): void {
   try { if (window.self !== window.top) return; } catch { return; }
   last = key;
   void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: hex }).catch(() => { last = ""; });
-  // "DARK" is Capacitor's name for the style made for dark backgrounds (white text).
+  // "DARK" is Capacitor's name for the style made for dark backgrounds (white text). In Todo Super App the clock's
+  // text follows the strip behind it instead (lib/clockStrip.ts), which knows what is really drawn there.
+  if (document.documentElement.classList.contains("clock-painted")) return;
   void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: isDarkHex(clock) ? "DARK" : "LIGHT" }).catch(() => {});
 }
 
@@ -117,7 +119,8 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       const hex = shownBackground(el) || solidBackground(el);
       html.style.backgroundColor = keep[0]; body.style.backgroundColor = keep[1];
       if (!hex) return;
-      // Spotlight's Home, Tasks and Store: the band's own dark color behind the clock and in the strips.
+      // Spotlight's Home, Tasks and Store: the band's own dark color around the page (the strip behind the clock copies
+      // the band by itself, lib/clockStrip.ts).
       if (el.hasAttribute("data-spot-top")) { paint("#18181b"); return; }
       paint(hex);
     }

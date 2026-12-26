@@ -5,6 +5,7 @@
 //   then Overview (This week, the bell, you), search, four cards of the hub's real numbers, and Up next.
 // The rest of Home (whatever else the person keeps there) follows below. Styles: spotlight.css (.spot-*).
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { screenRect, zoomOf } from "@/lib/zoomRect";
 import { HUBS_OPEN_EVENT } from "@/lib/hubSpaces";
 import { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { useHubChips } from "@/components/family-hub/PhoneLookMenu";
@@ -137,9 +138,11 @@ export function useBleed<T extends HTMLElement>() {
     if (!el.closest("[data-phone-look]")) return;
     const fit = () => {
       el.style.marginLeft = "0px"; el.style.marginRight = "0px";
-      const r = el.getBoundingClientRect();
       if (!el.offsetWidth) return;
-      const z = r.width / el.offsetWidth || 1;
+      // In the screen's own pixels: the page around Spotlight is zoomed (.88, quiet-menu.css), and iPhone Safari reports
+      // positions inside it in its zoomed units, so the band stopped 48px short of the right edge, a grey corner beside
+      // it at the top (the iPhone screen check, Dec 26, 2026). The margins are in the band's own zoomed units.
+      const r = screenRect(el), z = zoomOf(el) || 1;
       el.style.marginLeft = `${-r.left / z}px`;
       el.style.marginRight = `${-(document.documentElement.clientWidth - r.right) / z}px`;
     };

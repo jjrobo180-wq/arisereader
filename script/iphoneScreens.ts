@@ -88,7 +88,7 @@ if (ONLY.length) items = items.filter((it) => ONLY.some((o) => it.name.includes(
 items = items.filter((_, i) => i % SHARDS === SHARD);
 
 await mkdir(`${OUT}/shots`, { recursive: true });
-type Result = { look: string; mode: string; part: string; name: string; top: "ok" | "two-tone" | "none"; strip?: string; below?: string; share?: number; boxes: string[]; cut: string[]; note?: string; shot?: string; painted?: string };
+type Result = { look: string; mode: string; part: string; name: string; top: "ok" | "two-tone" | "none"; strip?: string; below?: string; share?: number; boxes: string[]; cut: string[]; under?: string[]; stack?: string[]; note?: string; shot?: string; painted?: string };
 const results: Result[] = [];
 
 async function serve(ctx: BrowserContext, signedIn: boolean) {
@@ -217,7 +217,10 @@ const findBoxes = (p: Page) => p.evaluate(() => {
       const bg = parse(cs.backgroundColor), page = under(el);
       if (!bg || bg[3] < 0.9 || !page) continue;
       const framed = parseFloat(cs.borderTopLeftRadius) > 4 || cs.boxShadow !== "none" || parseFloat(cs.borderTopWidth) > 0;
-      if (dist(bg, page) > 9 && framed && !el.closest("[data-testid^='earshot'], video, canvas, iframe")) {
+      // The whole plugin in a box: the panel holds the plugin's own title (a big heading near its top), as Sleep
+      // Score, Accountability and Chores did. A tall card inside a plugin (a form, a calendar) isn't one.
+      const title = Array.from(el.querySelectorAll<HTMLElement>("h1, h2, [class*='title']")).find((h) => { const hr = h.getBoundingClientRect(); return hr.top - r.top < 140 && parseFloat(getComputedStyle(h).fontSize) >= 22 && (h.textContent || "").trim().length > 1; });
+      if (dist(bg, page) > 9 && framed && title && !el.closest("[data-testid^='earshot'], video, canvas, iframe")) {
         boxes.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 90)} ${cs.backgroundColor} on rgb(${page.slice(0, 3).join(",")})`);
         if (boxes.length >= 3) break;
       }
@@ -232,7 +235,10 @@ const findBoxes = (p: Page) => p.evaluate(() => {
     if (!set) continue;
     const r = el.getBoundingClientRect();
     if (r.height < 300 || r.width < innerWidth * 0.6) continue;
-    if (r.bottom > barTop + 6 && r.top < barTop) { cut.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} ends ${Math.round(r.bottom - barTop)}px under the bar`); if (cut.length >= 2) break; }
+    // Only when the bar really covers it there (a pop-up over the bar isn't cut off).
+    const at = document.elementFromPoint(Math.max(2, Math.min(innerWidth - 2, r.left + r.width / 2)), Math.min(innerHeight - 2, barTop + 8));
+    const covered = !!at && !!bar && bar.contains(at) && !el.contains(at);
+    if (covered && r.bottom > barTop + 6 && r.top < barTop) { cut.push(`${el.getAttribute("data-testid") ? `[${el.getAttribute("data-testid")}] ` : ""}${el.tagName.toLowerCase()}.${String(el.className).slice(0, 80)} ends ${Math.round(r.bottom - barTop)}px under the bar`); if (cut.length >= 2) break; }
   }
   return { boxes, cut };
 });
@@ -243,6 +249,38 @@ async function measure(p: Page, it: Pick<Item, "part" | "name">) {
     console.log(`! ${it.name}: ${String(e).slice(0, 160)}`);
   }
 }
+/** Words or buttons the strip behind the clock covers (a title starting under the time). */
+const underClock = (p: Page, sat: number) => p.evaluate((sat) => {
+  // Inside zoomed parts iPhone Safari reports positions in their own units (lib/zoomRect.ts): into the screen's.
+  const t = document.createElement("div"); t.style.cssText = "position:absolute;left:-9999px;width:100px;height:1px;zoom:.5"; document.body.appendChild(t);
+  const local = Math.abs(t.getBoundingClientRect().width - 100) < 25; t.remove();
+  const zoomOf = (e: Element | null) => { let z = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0 && v !== 1) z *= v; } return local ? z : 1; };
+  const out: string[] = [];
+  const seen = new Set<Element>();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n && out.length < 3; n = walker.nextNode()) {
+    const text = (n.textContent || "").trim();
+    const el = n.parentElement;
+    if (!el || text.length < 2 || seen.has(el)) continue;
+    seen.add(el);
+    const range = document.createRange(); range.selectNodeContents(n);
+    const raw = range.getBoundingClientRect(), z = zoomOf(el);
+    const r = { top: raw.top * z, bottom: raw.bottom * z, left: raw.left * z, right: raw.right * z, width: raw.width * z, height: raw.height * z };
+    if (r.width < 4 || r.height < 6 || r.bottom <= 2 || r.top >= sat - 3 || r.right < 0 || r.left > innerWidth) continue;
+    let o = 1; for (let e: Element | null = el; e; e = e.parentElement) { const cs = getComputedStyle(e); o *= Number(cs.opacity); if (cs.visibility === "hidden") o = 0; } if (o < 0.3) continue;
+    if (el.closest("[aria-hidden='true'], .sr-only, #todo-boot")) continue;
+    out.push(`"${text.slice(0, 40)}" ${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} at ${Math.round(r.top)}-${Math.round(r.bottom)}px`);
+  }
+  return out;
+}, sat);
+
+/** What's drawn at the measuring point, top first, for a screen that failed. */
+const stackAt = (p: Page, sat: number) => p.evaluate((sat) => Array.from(document.elementsFromPoint(100, sat + 1)).slice(0, 10).map((el) => {
+  const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+  let pin = ""; for (let n: Element | null = el; n && n !== document.body; n = n.parentElement) { const q = getComputedStyle(n).position; if (q === "fixed" || q === "sticky") { pin = q; break; } }
+  return `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} [${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}] bg ${cs.backgroundColor}${cs.backgroundImage !== "none" ? " img" : ""} ${pin} pe:${cs.pointerEvents} z:${cs.zoom}`;
+}), sat);
+
 async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
   await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
   await p.waitForTimeout(350);
@@ -255,17 +293,20 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
     const png = await p.screenshot({ clip: { x: 0, y: 0, width: W, height: Math.ceil(sat + 10) }, type: "png" });
     const t = await topCheck(png, Math.round(sat));
     r.top = t.two ? "two-tone" : "ok";
-    if (t.two) { r.strip = t.strip; r.below = t.below; r.share = t.share; }
+    if (t.two) { r.strip = t.strip; r.below = t.below; r.share = t.share; r.stack = await stackAt(p, Math.round(sat)).catch(() => []); }
+    r.under = await underClock(p, Math.round(sat)).catch(() => []);
   } else r.note = "no strip behind the clock";
   const b = await findBoxes(p).catch(() => ({ boxes: [] as string[], cut: [] as string[] }));
   r.boxes = it.part.includes("plugin") || it.part.includes("section") || it.part === "family" ? b.boxes : [];
   r.cut = b.cut;
-  if (r.top === "two-tone" || r.boxes.length || r.cut.length) {
+  if (r.top === "two-tone" || r.boxes.length || r.cut.length || r.under?.length) {
     r.shot = `${file}.jpg`;
     await p.screenshot({ path: `${OUT}/shots/${r.shot}`, type: "jpeg", quality: 60 }).catch(() => {});
   }
   results.push(r);
-  console.log(`${r.top === "two-tone" ? "✗ TOP" : "·"} ${it.name}${r.top === "two-tone" ? ` strip ${r.strip} / below ${r.below} (${Math.round((r.share || 0) * 100)}%)` : ""}${r.boxes.length ? ` BOX ${r.boxes[0]}` : ""}${r.cut.length ? ` CUT ${r.cut[0]}` : ""}`);
+  console.log(`${r.top === "two-tone" ? "✗ TOP" : "·"} ${it.name}${r.top === "two-tone" ? ` strip ${r.strip} / below ${r.below} (${Math.round((r.share || 0) * 100)}%) painted ${painted}` : ""}${r.boxes.length ? ` BOX ${r.boxes[0]}` : ""}${r.cut.length ? ` CUT ${r.cut[0]}` : ""}${r.under?.length ? ` UNDER ${r.under[0]}` : ""}`);
+  if (r.stack?.length) for (const line of r.stack) console.log(`    ${line}`);
+  if (process.env.DIAG && ONLY.length) console.log(`    diag: ${await p.evaluate(process.env.DIAG).catch((e) => String(e))}`);
 }
 
 // Signed out: the iPhone sign-in screens.
@@ -331,5 +372,5 @@ if (work.length) {
 }
 await browser.close();
 await writeFile(`${OUT}/results-${LOOK}-${MODE}-${SHARD}.json`, JSON.stringify(results, null, 1));
-const bad = results.filter((r) => r.top === "two-tone"), boxes = results.filter((r) => r.boxes.length), cut = results.filter((r) => r.cut.length);
-console.log(`Done: ${results.length} screens in ${LOOK} ${MODE}. Two tones at the top: ${bad.length}. Boxes: ${boxes.length}. Cut off: ${cut.length}.`);
+const bad = results.filter((r) => r.top === "two-tone"), boxes = results.filter((r) => r.boxes.length), cut = results.filter((r) => r.cut.length), under = results.filter((r) => r.under?.length);
+console.log(`Done: ${results.length} screens in ${LOOK} ${MODE}. Two tones at the top: ${bad.length}. Boxes: ${boxes.length}. Cut off: ${cut.length}. Under the clock: ${under.length}.`);

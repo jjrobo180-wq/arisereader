@@ -2,12 +2,33 @@
 // chips, cards, rows, checks, fields, sheets, rings and bars. Plain React, no state of their own beyond what each
 // piece needs, so every plugin (Accountability, Chores, Sleep Score, Arise Local, Arise Design) looks the same.
 import { NativeSheet } from "@/components/NativeSheet";
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import "./qp.css";
+import { lum, qpSurfaces, rgbOf, type RGB } from "./qpSurfaces";
 
 export function QpPage({ children, className = "", testId, style }: { children: ReactNode; className?: string; testId?: string; style?: CSSProperties }) {
-  return <div className={`qp ${className}`} data-testid={testId} style={style}>{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ key: string; style: CSSProperties | null }>({ key: "", style: null });
+  // What the page behind the plugin is, looked at again whenever the hub's look, theme or night mode changes.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const look = () => {
+      let page: RGB | null = null;
+      for (let n = el.parentElement; n && !page; n = n.parentElement) page = rgbOf(getComputedStyle(n).backgroundColor);
+      const nightCss = lum(rgbOf(getComputedStyle(el).color) ?? [0, 0, 0]) > 150 && !el.style.getPropertyValue("--q-text");
+      const key = `${page?.join(",") ?? ""}/${nightCss}`;
+      setFit((f) => (f.key === key ? f : { key, style: qpSurfaces(page, nightCss) }));
+    };
+    look();
+    const hub = el.closest("[data-phone-look], [data-quiet-page], [data-hub-theme]") || document.documentElement;
+    const watch = new MutationObserver(look);
+    watch.observe(hub, { attributes: true, attributeFilter: ["class", "style", "data-phone-look", "data-phone-night", "data-quiet-look", "data-quiet-night"] });
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-hub-theme", "data-hub-night"] });
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={ref} className={`qp ${className}`} data-testid={testId} style={fit.style || style ? { ...fit.style, ...style } : undefined}>{children}</div>;
 }
 
 export function QpHead({ trail, title, sub, actions }: { trail?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {

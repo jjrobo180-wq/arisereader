@@ -10,8 +10,10 @@
   --q-accent: #2383e2; --q-accent-soft: #e7f0fb; --q-ok: #448361; --q-ok-soft: #e8f1ec; --q-warn: #cb912f; --q-warn-soft: #fbf3db;
   --q-bad: #d44c47; --q-bad-soft: #fbe9e8; --q-radius: 10px; --q-shadow: 0 12px 36px rgba(15, 15, 15, .14), 0 0 0 1px rgba(15, 15, 15, .06);
   --q-font: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  color: var(--q-text); font: 14px/1.45 var(--q-font); -webkit-font-smoothing: antialiased; background: var(--q-bg);
-  border-radius: 14px; padding: 4px 2px 28px; color-scheme: light;
+  color: var(--q-text); font: 14px/1.45 var(--q-font); -webkit-font-smoothing: antialiased;
+  /* No box of its own: the plugin sits right on the hub's page, whatever its color (the owner, Dec 26, 2026: "the box
+     around it should not exist, it should just blend in"). QpPage sets the surfaces to suit that page. */
+  background: none; border-radius: 0; padding: 4px 2px 28px; color-scheme: light;
 }
 [data-quiet-look="finder"] .qp, .qp[data-qp-look="finder"] { --q-accent: #0a84ff; --q-accent-soft: #e6f1ff; --q-radius: 10px; --q-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; }
 [data-quiet-look="ipad"] .qp, .qp[data-qp-look="ipad"] { --q-accent: #007aff; --q-accent-soft: #e6f1ff; --q-radius: 12px; --q-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; }
