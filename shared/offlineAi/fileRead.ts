@@ -4,7 +4,9 @@
 // (their text drawing commands, with the fonts' own Unicode maps), which works for most PDFs made from documents but
 // not for scans, which are pictures. Nothing here runs anything from the file: it's read as text and numbers only.
 export type Sheet = { name: string; rows: string[][] };
-export type FileDoc = { name: string; kind: "text" | "table" | "doc" | "slides" | "pdf" | "sheet" | "web"; text: string; sheets?: Sheet[]; parts?: number };
+export type FileDoc = { name: string; kind: "text" | "table" | "doc" | "slides" | "pdf" | "sheet" | "web" | "photo"; text: string; sheets?: Sheet[]; parts?: number };
+/** Reading words in pictures, when the device can (the iPhone app: Apple's text recognition, on the phone). */
+export type ReadHelp = { ocrImage?: () => Promise<string | null>; ocrPdf?: () => Promise<{ text: string; pages: number } | null> };
 export type FileRead = FileDoc | { error: string };
 
 const MAX_TEXT = 400_000, MAX_ROWS = 5000, MAX_COLS = 60;
@@ -264,11 +266,15 @@ export async function readPdf(b: Uint8Array): Promise<{ text: string; parts: num
 export const looksReadable = (t: string) => { const s = t.slice(0, 20000); if (s.replace(/\s/g, "").length < 20) return false; const good = (s.match(/[\p{L}\p{N}\s.,;:!?'"()$%&@#\-–—/]/gu) ?? []).length; return good / s.length > 0.85 && /[a-z]{3,}/i.test(s); };
 
 /** Reads an upload on the device. */
-export async function readFileBytes(name: string, type: string, b: Uint8Array): Promise<FileRead> {
+export async function readFileBytes(name: string, type: string, b: Uint8Array, help: ReadHelp = {}): Promise<FileRead> {
   const e = ext(name);
   const doc = (kind: FileDoc["kind"], text: string, more: Partial<FileDoc> = {}): FileDoc => ({ name, kind, text: tidy(text), ...more });
   try {
-    if (type.startsWith("image/") || /^(jpe?g|png|gif|heic|heif|webp|bmp|tiff?)$/.test(e)) return { error: `${name} is a picture. Reading words in pictures offline is coming in a later update; go online and I can read it now.` };
+    if (type.startsWith("image/") || /^(jpe?g|png|gif|heic|heif|webp|bmp|tiff?)$/.test(e)) {
+      if (!help.ocrImage) return { error: `${name} is a picture. Reading words in pictures offline works in the Arise iPhone app; go online and I can read it here.` };
+      const text = (await help.ocrImage().catch(() => null))?.trim() ?? "";
+      return text.length >= 3 ? doc("photo", text) : { error: `I didn't find any words in ${name}.` };
+    }
     if (/^(docx|xlsx|pptx|docm|xlsm|pptm)$/.test(e) || /officedocument/.test(type)) {
       if (!(globalThis as any).DecompressionStream) return { error: `This phone can't unpack ${name} offline (it needs iOS 16.4 or newer).` };
       const z = unzip(b);
@@ -279,8 +285,11 @@ export async function readFileBytes(name: string, type: string, b: Uint8Array): 
     }
     if (e === "pdf" || type === "application/pdf") {
       const r = await readPdf(b);
-      if (!looksReadable(r.text)) return { error: `I couldn't read the words in ${name} offline. It may be a scan (a picture of pages) or use a font I can't decode. Go online and I can read it.` };
-      return doc("pdf", r.text, { parts: r.parts });
+      if (looksReadable(r.text)) return doc("pdf", r.text, { parts: r.parts });
+      // A scan (pictures of pages) or a font with no text map: read the pages as pictures, when the device can.
+      const seen = help.ocrPdf ? await help.ocrPdf().catch(() => null) : null;
+      if (seen && seen.text.replace(/\s/g, "").length >= 20) return doc("pdf", seen.text, { parts: seen.pages || r.parts });
+      return { error: help.ocrPdf ? `I couldn't find words in ${name}, even reading its pages as pictures.` : `I couldn't read the words in ${name} offline. It may be a scan (a picture of pages); the Arise iPhone app can read those offline, or go online and I can read it.` };
     }
     const text = utf8(b);
     if (e === "csv" || e === "tsv" || type === "text/csv") { const rows = parseCsv(text); const sheets = [{ name: name.replace(/\.[^.]+$/, ""), rows }]; return doc("table", sheetText(sheets), { sheets, parts: 1 }); }
