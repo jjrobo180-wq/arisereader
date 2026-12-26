@@ -127,7 +127,7 @@ test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHu
   const css = readFileSync("client/src/spotlight.css", "utf8");
   assert.match(css, /html\.todo-edge:has\(\[data-phone-look="spotlight"\]\[data-spot-top\]\) body::after \{ background-color: var\(--spot-dark\) !important; \}/, "behind the clock: the band's color");
   assert.match(css, /html:has\(\[data-phone-look="spotlight"\]:not\(\[data-phone-night\]\):not\(\[data-spot-top\]\)\)/, "the gray page color never wins over the band");
-  assert.match(readFileSync("client/src/lib/nativeBackdrop.ts", "utf8"), /hasAttribute\("data-spot-top"\) \? \(hex = "#18181b"\)/, "the iPhone's own strips take the band's color too");
+  assert.match(readFileSync("client/src/lib/nativeBackdrop.ts", "utf8"), /hasAttribute\("data-spot-top"\)\) \{ paint\("#18181b"\); return; \}/, "the iPhone's own strips take the band's color too");
   assert.match(readFileSync("client/src/components/spotlight/SpotlightTasks.tsx", "utf8"), /ref=\{bleed\}/, "edge to edge on every phone");
   assert.doesNotMatch(css, /\[data-testid="home-greeting"\] \{ display: block; padding: 22px/, "the old dark card skin is gone");
 });
