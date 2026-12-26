@@ -116,8 +116,9 @@ test("offline, Ari's suggestion cards are only things Arise Offline AI does on t
 });
 
 test("Welcome and Create your account draw above the clock strip (Dec 24, 2026)", () => {
-  // todo-app.css lays a strip behind the clock at z-index 39 on plain pages; these screens sit above it.
-  assert.match(read("client/src/todo-app.css"), /body::after \{[^}]*z-index: 39;/);
+  // todo-app.css lays a strip behind the clock over everything, in the color right below it (lib/clockStrip.ts,
+  // Dec 26, 2026), so these screens' own top color reaches the clock too.
+  assert.match(read("client/src/todo-app.css"), /body::after \{[^}]*z-index: 2147483600;/);
   assert.match(start, /className="fixed inset-0 z-\[45\] overflow-hidden bg-white/);
   assert.match(unlimited, /This Apple ID has already used its \{offerDays\}-day free trial\./);
 });

@@ -59,6 +59,8 @@ if (isNativeApp() && nativeFlavor() === "todo") {
   const html = document.documentElement;
   html.classList.add("todo-app");
   html.classList.add("todo-edge"); // the app now always draws edge to edge (capacitor.config.json)
+  // The strip behind the clock copies whatever is right below it (lib/clockStrip.ts).
+  void import("./lib/clockStrip").then((m) => m.installClockStrip()).catch(() => {});
 }
 // Todo Super App on a phone: everything a touch smaller, so more fits on screen. Done with the type size
 // (html.todo-compact in todo-app.css: 93.75%), never with the viewport. Any viewport below 100% (even locked at 93%)

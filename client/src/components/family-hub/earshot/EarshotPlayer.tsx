@@ -1979,7 +1979,28 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
   };
 
   // ---------------- layout ----------------
-  const shell = standalone ? "fixed inset-0" : full ? "fixed inset-0 z-[60]" : "relative h-[min(84dvh,880px)] min-h-[560px] rounded-3xl";
+  // In a hub on a phone the feed fits between where it starts and the bottom bar, so all of it shows: the cover, the
+  // words, the progress and the buttons down the side (the owner, Dec 26, 2026: "I can't see the whole podcast"). It
+  // used to be 84% of the screen wherever it started, so on a phone its bottom sat behind the bar.
+  const [fitH, setFitH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (standalone || full) { setFitH(null); return; }
+    const measure = () => {
+      const el = shellRef.current;
+      const bar = document.querySelector<HTMLElement>("[data-phone-bar]");
+      if (!el || !bar || getComputedStyle(bar).display === "none") { setFitH(null); return; }
+      // Where the feed starts on its page, with the page scrolled to its top.
+      let top = el.getBoundingClientRect().top + window.scrollY;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) top += n.scrollTop;
+      const room = Math.round(bar.getBoundingClientRect().top - top - 12);
+      setFitH(room >= 380 ? room : 380);
+    };
+    measure();
+    const again = window.setTimeout(measure, 400);
+    window.addEventListener("resize", measure);
+    return () => { window.clearTimeout(again); window.removeEventListener("resize", measure); };
+  }, [standalone, full, tab]);
+  const shell = standalone ? "fixed inset-0" : full ? "fixed inset-0 z-[60]" : fitH ? "relative rounded-3xl" : "relative h-[min(84dvh,880px)] min-h-[560px] rounded-3xl";
   const TAB_NAMES: Record<Tab, string> = { foryou: "For You", following: "Following", openmic: "Open Mic", social: "Social", explore: "Explore", library: "Library" };
   const allTabs: [Tab, string][] = student ? [["foryou", "For You"], ["following", "Following"], ["explore", "Explore"], ["library", "Library"]] : [["foryou", "For You"], ["following", "Following"], ["openmic", "Open Mic"], ["social", "Social"], ["explore", "Explore"], ["library", "Library"]];
   const tabs: [Tab, string][] = !onHome ? allTabs : tab === "foryou" || tab === "following" ? [["foryou", "For You"], ["following", "Following"]] : [[tab, TAB_NAMES[tab]]];
@@ -2016,7 +2037,7 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
     : <div className={`h-full ${site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} ${miniPad}`} style={siteFont}>{pad(n)}</div>;
   const chip = light ? "bg-black/[.05] text-[#0f1419]" : "bg-black/45";
   const below = standalone ? "top-[calc(4rem+var(--sat,env(safe-area-inset-top,0px)))]" : "top-16";
-  return <div ref={shellRef} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white shadow-2xl`}>
+  return <div ref={shellRef} style={!standalone && !full && fitH ? { height: fitH } : undefined} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white shadow-2xl`}>
     {site
       ? <header className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 ${standalone ? "pt-[var(--sat,env(safe-area-inset-top,0px))]" : ""} ${light ? "bg-white text-[#0f0f0f]" : "bg-[#0f0f0f] text-[#f1f1f1]"}`} style={siteFont}>
         <div className="flex h-14 w-full items-center gap-2">

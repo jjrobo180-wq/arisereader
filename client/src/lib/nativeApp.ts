@@ -10,8 +10,10 @@ type Bridge = {
 
 const bridge = (): Bridge | null => (typeof window !== "undefined" ? ((window as any).Capacitor as Bridge) || null : null);
 
-/** True inside the iPhone app (the bundled page, not the website in Safari). */
-export const isNativeApp = (): boolean => typeof window !== "undefined" && window.location.protocol === "capacitor:";
+/** True inside the iPhone app (the bundled page, not the website in Safari). The iPhone screen check
+ *  (.github/workflows/iphone-screens.yml) builds the app with VITE_IPHONE_CHECK=1 to run it as the iPhone app does in a
+ *  test browser; the App Store and website builds never set it. */
+export const isNativeApp = (): boolean => typeof window !== "undefined" && (window.location.protocol === "capacitor:" || (import.meta as any).env?.VITE_IPHONE_CHECK === "1");
 /** Opens a website outside the app, once. In the iPhone apps the app hands the address to Safari; it must
  *  not also be loaded a second way, or a one-use sign-in link is spent before the visible tab uses it. */
 export function openOutside(url: string): void {

@@ -125,7 +125,10 @@ test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHu
   assert.match(bar, /data-phone-bar="spotlight"/);
   assert.match(menu, /plm-spot-seg/);
   const css = readFileSync("client/src/spotlight.css", "utf8");
-  assert.match(css, /html\.todo-edge:has\(\[data-phone-look="spotlight"\]\[data-spot-top\]\) body::after \{ background-color: var\(--spot-dark\) !important; \}/, "behind the clock: the band's color");
+  // Behind the clock: the band's color. The strip copies whatever is right below it (lib/clockStrip.ts, Dec 26, 2026),
+  // so it needs no rule of Spotlight's own any more, and none forcing it.
+  assert.doesNotMatch(css, /body::after/, "the strip is never forced to a color here");
+  assert.match(css, /html:has\(\[data-phone-look="spotlight"\]\[data-spot-top\]\) body \{ background-color: var\(--spot-dark\) !important; \}/, "around the page: the band's color");
   assert.match(css, /html:has\(\[data-phone-look="spotlight"\]:not\(\[data-phone-night\]\):not\(\[data-spot-top\]\)\)/, "the gray page color never wins over the band");
   assert.match(readFileSync("client/src/lib/nativeBackdrop.ts", "utf8"), /hasAttribute\("data-spot-top"\)\) \{ paint\("#18181b"\); return; \}/, "the iPhone's own strips take the band's color too");
   assert.match(readFileSync("client/src/components/spotlight/SpotlightTasks.tsx", "utf8"), /ref=\{bleed\}/, "edge to edge on every phone");
