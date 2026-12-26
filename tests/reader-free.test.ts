@@ -61,5 +61,5 @@ test("the pricing page: free for students and parents, school and district licen
   assert.doesNotMatch(p, /familyPlan|\/ month/, "no monthly family or class price");
   const landing = readFileSync(join(new URL("..", import.meta.url).pathname, "client/public/reader-landing.html"), "utf8");
   assert.doesNotMatch(landing, /\$7 a month|\$20 a month/);
-  assert.match(landing, /@media\(min-width:901px\) and \(max-width:1480px\)\{\.adult-signin \.lbl-long\{display:none!important\}/, "the menu fits on laptop screens");
+  assert.match(landing, /@media \(max-width:1340px\)\{\.lnk\{display:none\}\.lnk1\{display:inline-block!important\}\}/, "the menu fits on laptop screens: the two sign-in links become one");
 });
