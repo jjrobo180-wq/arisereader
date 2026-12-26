@@ -45,9 +45,9 @@ type Item = { part: string; name: string; hub: Hub; open: (p: Page) => Promise<v
 const hubPath = (hub: Hub) => (hub === "work" ? "workhub" : hub === "family" ? "familyhub" : "lifehub");
 const go = (hub: Hub, q: string) => async (p: Page) => {
   await p.evaluate(([h, q, t]) => { location.hash = `#/${h}?go=home&t=${t - 1}`; }, [hubPath(hub), q, Date.now()] as const);
-  await p.waitForTimeout(250);
+  await p.waitForTimeout(200);
   await p.evaluate(([h, q, t]) => { location.hash = `#/${h}?${q}&t=${t}`; }, [hubPath(hub), q, Date.now()] as const);
-  await p.waitForTimeout(1500);
+  await p.waitForTimeout(1200);
 };
 const tap = (testId: string) => async (p: Page) => { await p.getByTestId(testId).first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(900); };
 
@@ -57,9 +57,9 @@ const plugin = (hub: Hub, id: string, href: string) => async (p: Page) => {
   if (pro) return go(hub, `go=pro&app=${pro}`)(p);
   await go(hub, `go=store&plugin=${id}`)(p);
   const add = p.locator(`[data-testid="plugin-add-${id}"]`).last();
-  if (await add.isVisible().catch(() => false)) { await add.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(700); }
+  if (await add.isVisible().catch(() => false)) { await add.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(600); }
   const open = p.getByTestId("plugin-open").first();
-  if (await open.isVisible().catch(() => false)) { await open.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(1800); }
+  if (await open.isVisible().catch(() => false)) { await open.click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(1500); }
 };
 
 let items: Item[] = [];
