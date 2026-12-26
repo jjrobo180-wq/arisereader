@@ -5,6 +5,7 @@
 import "./crm.css";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import CrmPhone from "./CrmPhone";
 import { useAuth } from "@/context/AuthContext";
 import { useAppData } from "@/lib/cloudDocs";
 import { Sheet, newId, useToast } from "@/components/premium-kit/kit";
@@ -27,8 +28,22 @@ function useMinute() {
 
 /** Full screen (Dec 24, 2026; the owner: "open this in to full screen when a user taps it and also make sure to fill
  *  in the whole screen"): over the whole hub, edge to edge, on its own layer so nothing in the hub can clip it. */
-export default function CrmApp({ start = "overview", onClose, inline }: { start?: View; onClose?: () => void; inline?: boolean } = {}) {
-  const body = <CrmScreen start={start} onClose={onClose} />;
+/** Below 1024px wide (phones, and iPads held upright) the CRM is the phone design (CrmPhone.tsx); above it, the
+ *  prototype's two columns. `layout` fixes one (the screenshot renderer); otherwise it follows the screen. */
+function useIsPhone(layout?: "phone" | "wide") {
+  const q = "(max-width: 1023px)";
+  const [phone, setPhone] = useState(() => (layout ? layout === "phone" : typeof window !== "undefined" && !!window.matchMedia?.(q).matches));
+  useEffect(() => {
+    if (layout || typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia(q), on = () => setPhone(mq.matches);
+    on(); mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, [layout]);
+  return phone;
+}
+
+export default function CrmApp({ start = "overview", onClose, inline, layout }: { start?: View; onClose?: () => void; inline?: boolean; layout?: "phone" | "wide" } = {}) {
+  const body = <CrmScreen start={start} onClose={onClose} layout={layout} />;
   useEffect(() => {
     if (inline) return;
     const html = document.documentElement, was = html.style.overflow;
@@ -39,7 +54,8 @@ export default function CrmApp({ start = "overview", onClose, inline }: { start?
   return createPortal(body, document.body);
 }
 
-function CrmScreen({ start, onClose }: { start: View; onClose?: () => void }) {
+function CrmScreen({ start, onClose, layout }: { start: View; onClose?: () => void; layout?: "phone" | "wide" }) {
+  const phone = useIsPhone(layout);
   const { data, setData, loaded } = useAppData<CrmData>("crm", cleanCrm);
   const { user } = useAuth();
   const now = useMinute();
@@ -66,8 +82,14 @@ function CrmScreen({ start, onClose }: { start: View; onClose?: () => void }) {
   };
   const searching = q.trim().length > 0;
 
-  return <div className="crm-root crm-full pk-root" style={{ ["--pk-accent" as any]: "#5b3df5" }} role="dialog" aria-modal="true" aria-label="Arise CRM" data-testid="crm-app">
-    <Panel first={first} data={data} today={today} nowMin={nowMin} hour={now.getHours()} view={view} onView={(v) => { setView(v); setQ(""); }} onClose={onClose}
+  const sample = () => { update(() => sampleCrm(today, new Date().toISOString())); say("Sample deals added. Clear them any time in Deals."); };
+  const clear = () => { if (window.confirm("Clear everything in your CRM? Deals, contacts, tasks, meetings and activity are all removed.")) { update(() => emptyCrm()); setView("overview"); say("Your CRM is empty again."); } };
+
+  return <div className={`crm-root crm-full pk-root${phone ? " crm-phone" : ""}`} style={{ ["--pk-accent" as any]: "#5b3df5" }} role="dialog" aria-modal="true" aria-label="Arise CRM" data-testid="crm-app">
+    {phone ? <CrmPhone data={data} today={today} nowMin={nowMin} hour={now.getHours()} first={first} fullName={fullName} empty={empty} view={view} onView={(v) => { setView(v); setQ(""); }} onClose={onClose}
+      onOpenDeal={(id) => setOpen({ kind: "deal", id })} onOpenContact={(id) => setOpen({ kind: "contact", id })} onNewDeal={(stage) => setOpen({ kind: "deal", id: null, stage })}
+      onAdd={(w) => setOpen(w === "contact" ? { kind: "contact", id: null } : w === "deal" ? { kind: "deal", id: null } : { kind: w })} onToggleTask={(id) => update((x) => toggleTask(x, id, today))} onSample={sample} onClear={clear} />
+    : <><Panel first={first} data={data} today={today} nowMin={nowMin} hour={now.getHours()} view={view} onView={(v) => { setView(v); setQ(""); }} onClose={onClose}
       onNewDeal={() => setOpen({ kind: "deal", id: null })} onLog={() => setOpen({ kind: "log" })} onAddMeeting={() => setOpen({ kind: "meeting" })} />
     <main className="crm-main">
       <div className="crm-head">
@@ -84,13 +106,13 @@ function CrmScreen({ start, onClose }: { start: View; onClose?: () => void }) {
         ? <Results data={data} q={q} onDeal={(id) => setOpen({ kind: "deal", id })} onContact={(id) => setOpen({ kind: "contact", id })} />
         : <>
           {view === "overview" && (empty
-            ? <Welcome onSample={() => { update(() => sampleCrm(today, new Date().toISOString())); say("Sample deals added. Clear them any time in Deals."); }} onNewDeal={() => setOpen({ kind: "deal", id: null })} onContact={() => setOpen({ kind: "contact", id: null })} />
+            ? <Welcome onSample={sample} onNewDeal={() => setOpen({ kind: "deal", id: null })} onContact={() => setOpen({ kind: "contact", id: null })} />
             : <Overview data={data} today={today} onToggle={(id) => update((x) => toggleTask(x, id, today))} onOpenDeal={(id) => setOpen({ kind: "deal", id })} onAddTask={() => setOpen({ kind: "task" })} onAllDeals={() => setView("deals")} />)}
           {view === "deals" && <Board data={data} q="" onOpen={(id) => setOpen({ kind: "deal", id })} onNew={(stage) => setOpen({ kind: "deal", id: null, stage })} onMove={move}
-            onClear={() => { if (window.confirm("Clear everything in your CRM? Deals, contacts, tasks, meetings and activity are all removed.")) { update(() => emptyCrm()); setView("overview"); say("Your CRM is empty again."); } }} />}
+            onClear={clear} />}
           {view === "contacts" && <Contacts data={data} q="" onOpen={(id) => setOpen({ kind: "contact", id })} onNew={() => setOpen({ kind: "contact", id: null })} />}
         </>}
-    </main>
+    </main></>}
 
     {open?.kind === "deal" && <DealSheet data={data} id={open.id} stage={open.stage} onClose={() => setOpen(null)} onMove={move}
       onSave={(d, isNew) => {
@@ -164,14 +186,14 @@ function Panel({ first, data, today, nowMin, hour, view, onView, onClose, onNewD
 }
 
 /** The bell: what needs you (overdue tasks, deals past their close date), in a small list. */
-function Bell({ data, today, nowMin, onOpenDeal }: { data: CrmData; today: string; nowMin: number; onOpenDeal: (id: string) => void }) {
+export function Bell({ data, today, nowMin, onOpenDeal, dark }: { data: CrmData; today: string; nowMin: number; onOpenDeal: (id: string) => void; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   const late = data.tasks.filter((t) => !t.done && t.due && t.due < today);
   const stale = data.deals.filter((d) => d.stage !== "won" && d.stage !== "lost" && d.closeOn && d.closeOn < today);
   const next = agenda(data, today, nowMin).find((m) => m.state === "next");
   const n = late.length + stale.length;
   return <div className="crm-bellwrap relative">
-    <button type="button" className="crm-bell" aria-label={n ? `Notifications, ${n} need you` : "Notifications"} aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="crm-bell">
+    <button type="button" className={`crm-bell${dark ? " crm-bell-dark" : ""}`} aria-label={n ? `Notifications, ${n} need you` : "Notifications"} aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="crm-bell">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 20a2 2 0 003.4 0" /></svg>
       {n > 0 && <span className="crm-dot" aria-hidden="true" />}
     </button>
@@ -240,7 +262,7 @@ function Overview({ data, today, onToggle, onOpenDeal, onAddTask, onAllDeals }: 
   </div>;
 }
 
-function TaskRow({ t, today, onToggle }: { t: Task; today: string; onToggle: () => void }) {
+export function TaskRow({ t, today, onToggle }: { t: Task; today: string; onToggle: () => void }) {
   const late = !t.done && t.due < today;
   return <label className="crm-row h-11 cursor-pointer" data-testid="crm-task">
     <span className="crm-circle" data-on={t.done}>
@@ -252,7 +274,7 @@ function TaskRow({ t, today, onToggle }: { t: Task; today: string; onToggle: () 
   </label>;
 }
 
-function RevenueChart({ months }: { months: { month: string; label: string; value: number }[] }) {
+export function RevenueChart({ months }: { months: { month: string; label: string; value: number }[] }) {
   const values = months.map((m) => m.value);
   const p = useMemo(() => chartPaths(values), [values.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const last = values[values.length - 1], before = values[values.length - 2] ?? 0;
@@ -282,7 +304,7 @@ function RevenueChart({ months }: { months: { month: string; label: string; valu
 }
 const monthLong = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" });
 
-function Welcome({ onSample, onNewDeal, onContact }: { onSample: () => void; onNewDeal: () => void; onContact: () => void }) {
+export function Welcome({ onSample, onNewDeal, onContact }: { onSample: () => void; onNewDeal: () => void; onContact: () => void }) {
   return <div className="crm-card crm-fade mt-[22px] px-6 py-12 text-center" data-testid="crm-welcome">
     <img src="/app-icons/todo.svg" alt="" className="mx-auto h-14 w-14 rounded-2xl" />
     <h3 className="mt-4 text-xl font-semibold tracking-[-0.02em]">Your sales, all in one place</h3>
@@ -346,7 +368,7 @@ function Contacts({ data, q, onOpen, onNew }: { data: CrmData; q: string; onOpen
   </div>;
 }
 
-const Chevron = () => <svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="#c7c7cc" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2 1.5L6.5 6 2 10.5" /></svg>;
+export const Chevron = () => <svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="#c7c7cc" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M2 1.5L6.5 6 2 10.5" /></svg>;
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="block"><span className="pk-label">{label}</span>{children}</label>;
 
 // ─── Sheets ─────────────────────────────────────────────────────────────────

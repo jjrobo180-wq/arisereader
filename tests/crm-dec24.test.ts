@@ -61,6 +61,21 @@ test("the Home is the Executive design: dark agenda panel, four numbers, revenue
   assert.match(css, /prefers-reduced-motion/);
 });
 
+test("on a phone it is built for the phone (Dec 25, 2026): dark header, 2x2 numbers, a tab bar and a + for adding", () => {
+  const app = readFileSync("client/src/components/crm/CrmApp.tsx", "utf8");
+  assert.match(app, /const q = "\(max-width: 1023px\)"/, "phones and iPads held upright get the phone design");
+  assert.match(app, /\{phone \? <CrmPhone /);
+  const phone = readFileSync("client/src/components/crm/CrmPhone.tsx", "utf8");
+  for (const id of ["crm-phone", "crm-greeting", "crm-summary", "crm-agenda", "crm-m-agenda-toggle", "crm-new-deal", "crm-log", "crm-kpis", "crm-m-add", "crm-close", "crm-board", "crm-contact", "crm-search"]) assert.match(phone, new RegExp(`data-testid="${id}"`), id);
+  assert.match(phone, /data-testid=\{`crm-m-tab-\$\{v\}`\}/, "Home, Deals and Contacts in a tab bar");
+  assert.match(phone, /data-testid=\{`crm-m-stage-\$\{s\}`\}/, "deals one stage at a time, with a stage picker");
+  assert.match(phone, /grid grid-cols-1 gap-4/, "a column never grows wider than the screen");
+  const css = readFileSync("client/src/components/crm/crm.css", "utf8");
+  assert.match(css, /\.crm-root\.crm-full\.crm-phone \{ display: block; overflow-y: auto; overflow-x: hidden; \}/);
+  assert.match(css, /\.crm-root \.crm-m-tabs \{ position: fixed;[^}]*safe-area-inset-bottom/s);
+  assert.match(css, /\.crm-root \.crm-m-hero \{[^}]*safe-area-inset-top/s);
+});
+
 test("cleanCrm keeps only what's safe, and drops links to things that are gone", () => {
   const c = cleanCrm({
     deals: [{ id: "d1", title: "A", company: "Co", value: "1200.5", stage: "won", closedOn: "2026-12-02", contactId: "gone" }, { id: "d1", title: "dupe" }, { id: "d2", title: "", company: "" }, { id: "d3", title: "B", stage: "nope", value: -5, closedOn: "2026-12-01" }],
