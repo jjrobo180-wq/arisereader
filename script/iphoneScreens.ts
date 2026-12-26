@@ -170,8 +170,10 @@ async function context(signedIn: boolean, setupDone: boolean) {
 }
 
 // A blank page that reads the pictures' pixels (canvas), so the app's own page is never touched to measure it.
-const lab = await (await browser.newContext()).newPage();
-await lab.setContent("<canvas id=c></canvas>");
+const labCtx = await browser.newContext();
+await labCtx.addInitScript({ content: "window.__name = function (f) { return f; };" });
+const lab = await labCtx.newPage();
+await lab.setContent("<script>window.__name = function (f) { return f; };</script><canvas id=c></canvas>");
 
 /** The top of the screen, from its picture: the strip behind the clock against what's drawn right below it. */
 async function topCheck(png: Buffer, sat: number) {
@@ -236,6 +238,12 @@ const findBoxes = (p: Page) => p.evaluate(() => {
 });
 
 async function measure(p: Page, it: Pick<Item, "part" | "name">) {
+  try { await measureOnce(p, it); } catch (e) {
+    results.push({ look: LOOK, mode: MODE, part: it.part, name: it.name, top: "none", boxes: [], cut: [], note: `not measured: ${String(e).slice(0, 200)}` });
+    console.log(`! ${it.name}: ${String(e).slice(0, 160)}`);
+  }
+}
+async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
   await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
   await p.waitForTimeout(350);
   const sat = await p.evaluate(() => parseFloat(getComputedStyle(document.body, "::after").height) || 0).catch(() => 0);
@@ -261,7 +269,7 @@ async function measure(p: Page, it: Pick<Item, "part" | "name">) {
 }
 
 // Signed out: the iPhone sign-in screens.
-if (PARTS.includes("signin") && SHARD === 0) {
+if (PARTS.includes("signin") && SHARD === 0) try {
   const ctx = await context(false, true), p = await ctx.newPage();
   await p.goto("https://arisetodo.com/", { waitUntil: "domcontentloaded", timeout: 45000 });
   await p.waitForTimeout(5000);
@@ -274,9 +282,9 @@ if (PARTS.includes("signin") && SHARD === 0) {
   await p.getByRole("button", { name: /forgot/i }).first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(900);
   await measure(p, { part: "signin", name: "signin/forgot" });
   await ctx.close();
-}
+} catch (e) { console.log(`! sign-in: ${String(e).slice(0, 200)}`); }
 // Signed in for the first time: the setup screens, one after another.
-if (PARTS.includes("setup") && SHARD === 0) {
+if (PARTS.includes("setup") && SHARD === 0) try {
   const ctx = await context(true, false), p = await ctx.newPage();
   await p.goto("https://arisetodo.com/#/lifehub", { waitUntil: "domcontentloaded", timeout: 45000 });
   await p.waitForTimeout(6500);
@@ -293,7 +301,7 @@ if (PARTS.includes("setup") && SHARD === 0) {
     await p.waitForTimeout(1100);
   }
   await ctx.close();
-}
+} catch (e) { console.log(`! setup: ${String(e).slice(0, 200)}`); }
 
 // Signed in: every screen in the parts asked for.
 const work = items.filter((it) => !["signin", "setup"].includes(it.part));
