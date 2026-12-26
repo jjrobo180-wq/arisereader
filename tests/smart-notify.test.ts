@@ -74,6 +74,6 @@ test("on every hub's Notifications page", () => {
   assert.match(readFileSync("client/src/components/family-hub/NotificationSettings.tsx", "utf8"), /<SmartNotifications family=\{family\} setFamily=\{setFamily\} today=\{today\} \/>/);
   assert.match(readFileSync("client/src/components/teacher-hub/HubNotifySettings.tsx", "utf8"), /<WorkSmartNotifications workspace=\{workspace\}/);
   const ui = readFileSync("client/src/components/family-hub/SmartNotifications.tsx", "utf8");
-  for (const id of ["smart-timeline", "smart-count"]) assert.ok(ui.includes(`data-testid="${id}"`), id);
+  for (const id of ["smart-today", "smart-count", "smart-days"]) assert.ok(ui.includes(`data-testid="${id}"`), id);
   for (const id of ["smart-plan", "smart-checkins"]) assert.ok(ui.includes(`testid="${id}"`), id);
 });

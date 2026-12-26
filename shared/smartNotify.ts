@@ -9,7 +9,7 @@
 //   · Check-ins: food, workouts, weigh-ins, habits, routines and your own (family.daily, shared/dailySettings.ts):
 //     each one's time and whether it reminds (`mute`), and check-in reminders on or off (`remind`).
 import { isOn, type Family } from "./familyHub";
-import { dailyReminderPlan } from "./dailyCheckins";
+import { ANYTIME_REMIND, dailyReminderPlan } from "./dailyCheckins";
 import { fillDaily, type DailySettings } from "./dailySettings";
 import { fitTrackersOn } from "./fitGroups";
 import { PLAN_AREAS, busyClash, toMinutes, type LifePlan, type PlanArea } from "./lifePlan";
@@ -27,7 +27,8 @@ export type SmartItem = {
   on: boolean;
   /** Its own switch, whatever its group's is. */
   own: boolean;
-  /** Weekdays (0 Sunday) for plan reminders; check-ins come every day they're due. */
+  /** Weekdays (0 Sunday) it reminds on: a plan reminder's days, a check-in's days (every day but its rest days,
+   *  or a hand-made one's own days). */
   days: number[];
   /** Arise Intelligence's reason, for plan reminders. */
   why: string;
@@ -56,6 +57,13 @@ const emojiFor = (id: string) => EMOJI[id] ?? (id.startsWith("habit:") ? "🔥" 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const byTime = (a: SmartItem, b: SmartItem) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title);
 
+/** The weekdays a check-in reminds on: a hand-made one's own days, any other's every day but its rest days. */
+function checkinDays(s: DailySettings, id: string): number[] {
+  const own = id.startsWith("custom:") ? s.custom.find((c) => `custom:${c.id}` === id)?.days ?? ALL : ALL;
+  const rest = s.restDays?.[id] ?? [];
+  return own.filter((d) => !rest.includes(d));
+}
+
 /** WorkHub's side (its workspace has check-ins you make yourself, and no AI Reminders plan). */
 export type WorkSmart = { daily?: DailySettings };
 
@@ -73,13 +81,17 @@ export function smartView(f: Family | WorkSmart, date: string, work = false): Sm
   // Every check-in that could remind, as the sender works them out (shared/todoReminders.ts), before mutes and
   // today's done list, so a switched-off one can be switched back on here.
   const all = fam
-    ? dailyReminderPlan({ settings: { ...s, on: true, remind: true, mute: [], done: undefined }, cooked: fitTrackersOn(fam), family: fam, habits: isOn("habits", fam), routines: isOn("routines", fam) }, date)
-    : dailyReminderPlan({ settings: { ...s, on: true, remind: true, mute: [], done: undefined }, cooked: false, family: { habits: [], routines: [], notify: undefined as never }, habits: false, routines: false }, date);
-  const checkins: SmartItem[] = all.map((r) => ({
-    id: r.id, source: "checkin" as const, title: r.title.replace(/^Time for: /, "").replace(/^Log your /, "Log "), emoji: emojiFor(r.id), time: r.time,
-    on: s.on && s.remind && !s.mute.includes(r.id), own: !s.mute.includes(r.id), days: ALL, why: "", clash: "",
+    ? dailyReminderPlan({ settings: { ...s, on: true, remind: true, mute: [], done: undefined, restDays: {} }, cooked: fitTrackersOn(fam), family: fam, habits: isOn("habits", fam), routines: isOn("routines", fam) }, date)
+    : dailyReminderPlan({ settings: { ...s, on: true, remind: true, mute: [], done: undefined, restDays: {} }, cooked: false, family: { habits: [], routines: [], notify: undefined as never }, habits: false, routines: false }, date);
+  // Hand-made check-ins not due today (or already ticked) are listed too, so their days can be changed any day.
+  const listed = new Set(all.map((r) => r.id));
+  const rows = [...all.map((r) => ({ id: r.id, title: r.title, time: r.time })),
+    ...s.custom.filter((c) => !listed.has(`custom:${c.id}`)).map((c) => ({ id: `custom:${c.id}`, title: c.title, time: s.times[`custom:${c.id}`] || c.time || ANYTIME_REMIND }))];
+  const checkins: SmartItem[] = rows.map((r) => ({
+    id: r.id, source: "checkin" as const, title: r.title.replace(/^Time for: /, "").replace(/^Log your /, "Log ").replace(/^Still to do today: /, ""), emoji: emojiFor(r.id), time: r.time,
+    on: s.on && s.remind && !s.mute.includes(r.id), own: !s.mute.includes(r.id), days: checkinDays(s, r.id), why: "", clash: "",
   })).sort(byTime);
-  const today = [...planItems.filter((x) => x.on && x.days.includes(weekday)), ...checkins.filter((x) => x.on)].sort(byTime);
+  const today = [...planItems.filter((x) => x.on && x.days.includes(weekday)), ...checkins.filter((x) => x.on && x.days.includes(weekday))].sort(byTime);
   return { hasPlan: !!plan && plan.reminders.length > 0, planOn: !!plan?.on, checkinsShown: s.on, checkinsOn: s.on && s.remind, plan: planItems, checkins, today };
 }
 
@@ -88,7 +100,8 @@ export type SmartEdit =
   | { kind: "checkins-on"; on: boolean }
   | { kind: "item-on"; source: SmartSource; id: string; on: boolean }
   | { kind: "time"; source: SmartSource; id: string; time: string }
-  | { kind: "days"; id: string; days: number[] };
+  /** The weekdays it reminds on (at least one). `source` is the AI Reminders plan when left out. */
+  | { kind: "days"; source?: SmartSource; id: string; days: number[] };
 
 /** Changes the AI Reminders plan or the check-in settings themselves (the same data the apps and senders read). */
 export function applySmartEdit<T extends { daily?: DailySettings; lifePlan?: LifePlan }>(f: T, e: SmartEdit): T {
@@ -100,7 +113,19 @@ export function applySmartEdit<T extends { daily?: DailySettings; lifePlan?: Lif
       return { ...f, daily: { ...fillDaily(f.daily), remind: e.on } };
     case "days": {
       const days = [...new Set(e.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
-      if (!plan || !days.length) return f;
+      if (!days.length) return f;
+      if (e.source === "checkin") {
+        const s = fillDaily(f.daily);
+        const { [e.id]: _gone, ...rest } = s.restDays ?? {};
+        if (e.id.startsWith("custom:")) {
+          const cid = e.id.slice(7);
+          if (!s.custom.some((c) => c.id === cid)) return f;
+          return { ...f, daily: { ...s, restDays: rest, custom: s.custom.map((c) => (c.id === cid ? { ...c, days } : c)) } };
+        }
+        const off = ALL.filter((d) => !days.includes(d));
+        return { ...f, daily: { ...s, restDays: off.length ? { ...rest, [e.id]: off } : rest } };
+      }
+      if (!plan) return f;
       return { ...f, lifePlan: { ...plan, reminders: plan.reminders.map((r) => (r.id === e.id ? { ...r, days } : r)) } };
     }
     case "time": {

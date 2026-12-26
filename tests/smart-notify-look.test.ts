@@ -13,8 +13,12 @@ test("times are neat chips we draw ourselves, opening the iPhone's picker, not t
   assert.doesNotMatch(src, /const timeInput/);
 });
 
-test("timeline bubbles sit a whole bubble apart, each with a stem to its time", () => {
-  assert.match(src, /bottom = 36 \+ r \* 42/);
-  assert.match(src, /h-\[10\.5rem\] overflow-hidden/);
-  assert.doesNotMatch(src, /opacity-60/);
+test("Days of the week look (Dec 26, 2026): Monday-first day dots on every reminder, plain icons, no gradient or emoji", () => {
+  assert.match(src, /const WEEK = \[1, 2, 3, 4, 5, 6, 0\];/);
+  assert.match(src, /data-testid="smart-days"/);
+  assert.match(src, /onEdit\(\{ kind: "days", source: x\.source, id: x\.id/);
+  assert.match(src, /disabled=\{last\}/);
+  assert.doesNotMatch(src, /gradient/);
+  assert.doesNotMatch(src, /\{x\.emoji\}/);
+  assert.doesNotMatch(src, /Sparkles/);
 });

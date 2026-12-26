@@ -378,7 +378,8 @@ export function dailyReminderPlan(input: { settings?: DailySettings; cooked: boo
   const off = new Set([...s.off, ...s.mute]);
   const done = s.done?.date === date ? new Set(s.done.ids) : new Set<string>();
   const out: DailyReminder[] = [];
-  const add = (r: DailyReminder) => { if (r.time && !off.has(r.id) && !done.has(r.id)) out.push(r); };
+  const resting = (id: string) => (s.restDays?.[id] ?? []).includes(dow(date));
+  const add = (r: DailyReminder) => { if (r.time && !off.has(r.id) && !done.has(r.id) && !resting(r.id)) out.push(r); };
   if (input.cooked) {
     const t = input.family.notify?.meals?.times;
     for (const m of MEALS) {
