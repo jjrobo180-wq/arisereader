@@ -84,10 +84,10 @@ export default function ReadingRunnerPro({ onBack }: { onBack: () => void }) {
           <Backdrop mission={MISSIONS[world]} quality={settings.quality} audio={audio} />
           <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/45 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-slate-950/70 to-transparent" />
-          <div className="absolute left-3 top-3 z-10 flex gap-2 sm:left-5 sm:top-5" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <div className="absolute left-3 top-3 z-10 flex gap-2 sm:left-5 sm:top-5" style={{ paddingTop: "var(--sat,env(safe-area-inset-top))" }}>
             <Dwell dwell={dw} onSelect={exit} onHover={hover} className="flex min-h-12 items-center gap-1.5 rounded-full bg-[#ffd34d] pl-2.5 pr-4 text-[17px] font-extrabold text-[#14102a] shadow-lg" label="Back"><ArrowLeft className="h-5 w-5" strokeWidth={3} />Back</Dwell>
           </div>
-          <div className="absolute right-3 top-3 z-10 flex gap-2 sm:right-5 sm:top-5" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <div className="absolute right-3 top-3 z-10 flex gap-2 sm:right-5 sm:top-5" style={{ paddingTop: "var(--sat,env(safe-area-inset-top))" }}>
             <Dwell dwell={dw} onSelect={() => { click(); setPanel("how"); }} onHover={hover} className="grid h-12 w-12 place-items-center rounded-2xl bg-black/40 backdrop-blur" label="How to play"><HelpCircle className="h-6 w-6" /></Dwell>
             <Dwell dwell={dw} onSelect={() => { click(); setPanel("settings"); }} onHover={hover} className="grid h-12 w-12 place-items-center rounded-2xl bg-black/40 backdrop-blur" label="Settings"><Settings className="h-6 w-6" /></Dwell>
           </div>
@@ -128,7 +128,7 @@ function WorldsScreen({ settings, progress, dwell, onHover, onBack, onPlay, onSp
     <section data-runner-ui className="rr-scroll absolute inset-0 overflow-y-auto" style={{ background: "radial-gradient(circle at 80% -10%, #3b5bdb 0%, #172554 40%, #0b1022 100%)" }}>
       <div className="pointer-events-none absolute inset-0 opacity-[.07]" style={{ backgroundImage: "linear-gradient(90deg,#fff 1px,transparent 1px),linear-gradient(#fff 1px,transparent 1px)", backgroundSize: "48px 48px" }} />
       <div className="sticky top-0 z-10 bg-gradient-to-b from-[#121c44] via-[#121c44]/90 to-transparent">
-        <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 pb-5 pt-3 sm:px-6" style={{ paddingTop: "max(.75rem, env(safe-area-inset-top))" }}>
+        <header className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-3 pb-5 pt-3 sm:px-6" style={{ paddingTop: "max(.75rem, var(--sat,env(safe-area-inset-top)))" }}>
           <Dwell dwell={dwell} onSelect={onBack} onHover={onHover} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10" label="Back"><ArrowLeft className="h-6 w-6" /></Dwell>
           <div className="mr-auto min-w-0"><p className="text-[10px] font-black uppercase tracking-[.3em] text-amber-300">Reading Runner</p><h2 className="text-2xl font-black sm:text-3xl">Choose a world</h2></div>
           <div className="order-last flex w-full gap-1.5 rounded-2xl bg-black/30 p-1.5 sm:order-none sm:w-auto" role="radiogroup" aria-label="Speed">
@@ -248,7 +248,7 @@ function PlayView({ index, settings, audio, say, dwell, onHover, onRecord, onRep
       </div>}
 
       {/* HUD */}
-      {phase !== "intro" && !end && <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+      {phase !== "intro" && !end && <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, var(--sat,env(safe-area-inset-top)))" }}>
         <Dwell dwell={dwell} onSelect={pause} onHover={onHover} className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/45 backdrop-blur" label="Pause"><Pause className="h-6 w-6" /></Dwell>
         <div className="flex flex-1 justify-center">
           <button type="button" onClick={intro} className="pointer-events-auto flex items-center gap-2 rounded-2xl bg-white/95 py-1.5 pl-1.5 pr-3 text-slate-950 shadow-xl sm:gap-3" aria-label={`Mission: ${mission.action}. ${hud?.caught ?? 0} of ${goal}`}>

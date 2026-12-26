@@ -182,7 +182,7 @@
 .city-menu b { font-size: 17px; }
 .city-menu span { font-size: 13px; color: var(--dim); font-weight: 600; }
 @media (max-width: 520px) { .city-ride, .city-eat { font-size: 14px; gap: 10px; } .city-eat i { width: 90px; } }
-@media (max-width: 520px) { .city-energy { position: absolute; top: calc(66px + env(safe-area-inset-top, 0px)); left: 12px; min-height: 36px; padding: 0 10px; } }
+@media (max-width: 520px) { .city-energy { position: absolute; top: calc(66px + var(--sat,env(safe-area-inset-top, 0px))); left: 12px; min-height: 36px; padding: 0 10px; } }
 
 /* directions */
 .city-nav { position: absolute; left: 50%; top: 66px; z-index: 32; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px; border-radius: 18px; background: rgba(8, 30, 40, 0.88); border: 1px solid rgba(62, 230, 255, 0.5); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); max-width: calc(100vw - 24px); }
@@ -223,5 +223,5 @@
 /* Haven City in the hubs (game/city/CityPage.tsx, mode "hub"): the whole screen, over the hub's menu, clear of the
    phone's notch and home bar. Back returns to the hub. */
 .city-root.city-hub { position: fixed; inset: 0; z-index: 90; height: auto; }
-.city-hub .city-top { top: calc(12px + env(safe-area-inset-top, 0px)); }
-.city-hub .city-map { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.city-hub .city-top { top: calc(12px + var(--sat,env(safe-area-inset-top, 0px))); }
+.city-hub .city-map { top: calc(12px + var(--sat,env(safe-area-inset-top, 0px))); }

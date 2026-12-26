@@ -41,7 +41,7 @@ export default function ShareNews({ token }: { token: string | null | undefined 
     return () => { live = false; window.clearInterval(t); document.removeEventListener("visibilitychange", vis); };
   }, [token]);
   if (!news) return null;
-  return <div role="status" className="fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[90] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-slate-900 p-3 text-white shadow-2xl" data-testid="share-news">
+  return <div role="status" className="fixed inset-x-3 top-[max(0.75rem,var(--sat,env(safe-area-inset-top)))] z-[90] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-slate-900 p-3 text-white shadow-2xl" data-testid="share-news">
     <p className="min-w-0 flex-1 text-sm"><b>{news.who}</b> shared {news.what} with you.</p>
     <button type="button" onClick={() => { setNews(null); window.location.hash = "#/lifehub?go=linked"; }} className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-slate-900">{news.pending ? "Accept" : "Open"}</button>
     <button type="button" onClick={() => setNews(null)} aria-label="Dismiss" className="min-h-11 px-2 text-slate-300">✕</button>

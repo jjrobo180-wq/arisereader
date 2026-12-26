@@ -214,7 +214,7 @@ export default function DuoSplit() {
   const onHandleUp = () => { const d = handleDrag.current; handleDrag.current = null; if (d && !d.moved) setFoldMenu(true); };
 
   return (
-    <div className="fixed inset-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]" style={{ background: strip }} data-testid="duo-split-safe">
+    <div className="fixed inset-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[var(--sat,env(safe-area-inset-top))]" style={{ background: strip }} data-testid="duo-split-safe">
     <div ref={area} className={`relative flex h-full w-full bg-[#292446] ${dir === "book" ? "flex-row" : "flex-col"}`} data-testid="duo-split">
       {/* Every view opened here, kept loaded; each is placed over its side (or hidden). */}
       {loaded.map((id) => { const o = options.find((x) => x.id === id); if (!o) return null; const side = picks.left === id ? "left" : picks.right === id ? "right" : "hidden";

@@ -26,7 +26,7 @@ export default function AdventureGame({ gameId, onExit }: { gameId: string; onEx
     : null;
   const body = <div className="fixed inset-0 z-[700] overflow-y-auto overflow-x-hidden bg-[#0b0a16] text-white" style={{ overscrollBehavior: "contain" }} role="dialog" aria-modal="true" aria-label={g?.title ?? "Game"} data-testid={`adventure-${gameId}`}>
     {/* The standalone games bring their own Back; the others have Back on their first screen. This one is always there. */}
-    {file && <button type="button" onClick={exit} className="fixed z-10 rounded-full bg-black/45 px-4 py-2 text-sm font-bold text-white backdrop-blur" style={{ top: "max(12px, env(safe-area-inset-top))", left: "max(12px, env(safe-area-inset-left))" }} data-testid="adventure-back">← Back</button>}
+    {file && <button type="button" onClick={exit} className="fixed z-10 rounded-full bg-black/45 px-4 py-2 text-sm font-bold text-white backdrop-blur" style={{ top: "max(12px, var(--sat,env(safe-area-inset-top)))", left: "max(12px, env(safe-area-inset-left))" }} data-testid="adventure-back">← Back</button>}
     <Suspense fallback={<p className="grid h-[100dvh] place-items-center text-base font-semibold text-white/70">Opening {g?.title ?? "the game"}…</p>}>{game ?? <p className="grid h-[100dvh] place-items-center">That game isn't here.</p>}</Suspense>
   </div>;
   return createPortal(body, document.body);

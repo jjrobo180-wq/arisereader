@@ -202,7 +202,7 @@ interface OnlineSession { net: RacingNet; code: string }
 function Menu({ hub, save, cc, setCc, onBack, onSettings, onGp, onRace, onTt, onGarage, onOnline, storage }: { hub?: boolean; save: SaveData; cc: number; setCc: (c: number) => void; onBack: () => void; onSettings: () => void; onGp: () => void; onRace: () => void; onTt: () => void; onGarage: () => void; onOnline: () => void; storage: "server" | "local" | "loading" }) {
   const cup = save.cups["aurora-" + cc];
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
         <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> {hub ? "Back" : "Games"}</button>
         <div className="flex items-center gap-2">
@@ -284,7 +284,7 @@ function Garage({ save, act, notice, onBack }: { save: SaveData; act: (fn: (p: P
   const buyBody = (b: BodyDef) => act((p) => p.buyKart(b.id));
   const buyUp = (u: UpgradeId) => act((p) => p.upgrade(body.id, u));
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between">
         <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
         <span className="flex items-center gap-2 rounded-2xl border border-yellow-300/30 bg-yellow-400/15 px-4 py-3 font-black text-yellow-200"><Coins className="h-5 w-5" /> {save.coins}</span>
@@ -353,7 +353,7 @@ function Garage({ save, act, notice, onBack }: { save: SaveData; act: (fn: (p: P
 
 function TrackSelect({ save, mode, onBack, onPick }: { save: SaveData; mode: Mode; onBack: () => void; onPick: (id: string) => void }) {
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
       <h1 className="ar-glow mx-auto mt-4 max-w-6xl text-5xl font-black italic">{mode === "tt" ? "Time Trial" : "Quick Race"} — pick a track</h1>
       <div className="mx-auto mt-5 grid grid-cols-1 max-w-6xl gap-4 sm:grid-cols-2">
@@ -631,7 +631,7 @@ function OnlineMenu({ token, notice, onBack, onEnter }: { token: string; notice:
   }, [token]);
   const go = async (k: "quick" | "create" | "private" | "join", c?: string) => { if (busy) return; setBusy(true); await onEnter(k, c); setBusy(false); };
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
       <section className="mx-auto mt-5 max-w-4xl rounded-[2rem] border border-white/10 bg-black/35 p-6 shadow-2xl">
         <p className="text-xs font-black uppercase tracking-[.3em] text-fuchsia-300">Online</p>
@@ -718,7 +718,7 @@ function OnlineRoom({ session, myId, token, settings, onSettings, onLeave, onRac
   const host = meta.hostId === myId;
   const copy = async () => { try { await navigator.clipboard.writeText(meta.code); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-5xl items-center justify-between">
         <button onClick={onLeave} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Leave room</button>
         <button onClick={copy} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><Copy className="h-4 w-4" /> Code <span className="tracking-[.25em] text-fuchsia-300">{meta.code}</span>{copied && <span className="text-xs text-emerald-300">copied!</span>}</button>

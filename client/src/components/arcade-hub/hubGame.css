@@ -71,7 +71,7 @@
 
 /* ─── Full screen: over everything, edge to edge ─── */
 .axg-portal { position: fixed; inset: 0; z-index: 2147483000; }
-.axg.axg-full { position: fixed; inset: 0; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.axg.axg-full { position: fixed; inset: 0; height: 100dvh; padding: var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 
 /* ─── Hints under the board: quiet, like a list's footnote ─── */
 .axg .ax-hint, .axg .ax-log, .axg .ax-pile { color: var(--hm); font-weight: 500; font-size: 14px; }

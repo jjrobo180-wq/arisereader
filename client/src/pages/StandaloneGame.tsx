@@ -23,6 +23,26 @@ export default function StandaloneGame({ file, title, onExit }: { file: string; 
     return () => window.removeEventListener("message", onMessage);
   }, [navigate, onExit]);
 
+  // The game's own page can't see the phone's clock room (a frame has none), so its top row is told how much to leave:
+  // in Todo Super App that's --sat (todo-app.css), the strip behind the clock.
+  useEffect(() => {
+    const tell = () => {
+      const doc = frame.current?.contentDocument;
+      if (!doc?.documentElement) return;
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:var(--sat,env(safe-area-inset-top,0px));visibility:hidden;pointer-events:none";
+      document.body.appendChild(probe);
+      const h = probe.offsetHeight;
+      probe.remove();
+      doc.documentElement.style.setProperty("--host-sat", `${h}px`);
+    };
+    const el = frame.current;
+    el?.addEventListener("load", tell);
+    window.addEventListener("resize", tell);
+    tell();
+    return () => { el?.removeEventListener("load", tell); window.removeEventListener("resize", tell); };
+  }, [file]);
+
   const src = `/standalone/${file}.html?host=arise&u=${encodeURIComponent(String(user?.id ?? ""))}`;
   return (
     <main className="club-world-root relative h-[100dvh] overflow-hidden bg-[#0b0a16]" aria-label={title}>

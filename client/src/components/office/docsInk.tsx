@@ -50,7 +50,7 @@ export function InkEditor({ start, onCancel, onDone }: { start: InkPage; onCance
   const change = (p: InkPage) => { undo.current.push(page); if (undo.current.length > 80) undo.current.shift(); redo.current = []; setPage(p); tick((n) => n + 1); };
   useEffect(() => { const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden"; return () => { b.style.overflow = prev; }; }, []);
   const addPhoto = async () => { try { const bg = await photoForInk(); if (bg) change({ ...page, bg }); } catch { /* nothing picked */ } };
-  return createPortal(<div className="fixed inset-0 z-[800] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]" style={NOTES_VARS} role="dialog" aria-modal="true" aria-label="Handwriting" data-testid="docs-ink-editor">
+  return createPortal(<div className="fixed inset-0 z-[800] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[var(--sat,env(safe-area-inset-top))]" style={NOTES_VARS} role="dialog" aria-modal="true" aria-label="Handwriting" data-testid="docs-ink-editor">
     <div className="flex items-center gap-2 border-b border-slate-200 px-2 py-1.5">
       <button type="button" onClick={onCancel} aria-label="Cancel" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><X size={20} /></button>
       <select value={page.paper} onChange={(e) => change({ ...page, paper: e.target.value as InkPaper })} aria-label="Paper" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700" data-testid="docs-ink-paper">

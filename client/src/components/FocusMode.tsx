@@ -40,7 +40,7 @@ export function FocusExit({ hub = "" }: { hub?: string }) {
     return () => { document.removeEventListener("keydown", esc); watch.disconnect(); };
   }, [on]);
   if (!on) return null;
-  return <header className="fixed inset-x-0 top-0 z-[640] bg-slate-50/90 pt-[env(safe-area-inset-top)] backdrop-blur" data-testid="focus-header">
+  return <header className="fixed inset-x-0 top-0 z-[640] bg-slate-50/90 pt-[var(--sat,env(safe-area-inset-top))] backdrop-blur" data-testid="focus-header">
     <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
       <button type="button" onClick={() => setFocusMode(false)} aria-label="Exit full screen" title="Exit full screen" data-testid="focus-off"
         className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-slate-950">

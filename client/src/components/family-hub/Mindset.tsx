@@ -130,7 +130,7 @@ function Questionnaire({ start, today, onDone, onCancel }: { start?: MindProfile
       a.dream.trim() ? { title: a.dream.trim(), emoji: a.dreamEmoji } : null);
   };
   return <div className="fixed inset-0 z-[450] flex flex-col bg-[radial-gradient(120%_80%_at_50%_0%,#5b33d6_0%,#1b1240_55%,#0b0818_100%)] text-white" role="dialog" aria-modal="true" aria-label="Mindset questions">
-    <div className="flex items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="flex items-center gap-3 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
       {step > 0 ? <button onClick={() => setStep(step - 1)} aria-label="Back" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"><ArrowLeft size={20} /></button> : <span className="w-11" />}
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${((step + 1) / visible.length) * 100}%` }} /></div>
       {onCancel ? <button onClick={onCancel} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"><X size={20} /></button> : <span className="w-11" />}

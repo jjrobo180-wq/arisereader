@@ -8,7 +8,7 @@ import { NATIVE_NO_PURCHASE } from "@/lib/nativeApp";
 export default function NativePlans() {
   const { user } = useAuth();
   const home = user?.role === "teacher" || user?.isAdmin ? "#/workhub" : "#/lifehub";
-  return <main className="min-h-[100dvh] bg-[#f6f7fb] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]" data-testid="native-plans">
+  return <main className="min-h-[100dvh] bg-[#f6f7fb] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,var(--sat,env(safe-area-inset-top)))]" data-testid="native-plans">
     <div className="mx-auto max-w-md">
       <a href={user ? home : "#/signin"} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-semibold text-slate-700 hover:bg-white"><ArrowLeft className="h-4 w-4" />Back</a>
       <section className="mt-3 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">

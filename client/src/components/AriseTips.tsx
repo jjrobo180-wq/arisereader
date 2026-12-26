@@ -90,7 +90,7 @@ export function AriseTips({ hub, onClose, onShow }: { hub: "work" | "life"; onCl
     });
     return <div role="dialog" aria-modal="true" aria-label={`Tip ${story.at + 1} of ${story.list.length}`} data-testid="tips-story"
       className="fixed inset-0 z-[80] flex flex-col overflow-hidden text-white transition-colors duration-300" style={{ background: shade(t.color, 0.22) }}>
-      <div className="flex gap-1.5 px-3.5 pt-[max(1rem,env(safe-area-inset-top))]" aria-hidden>
+      <div className="flex gap-1.5 px-3.5 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]" aria-hidden>
         {story.list.map((x, i) => <span key={x.id} className="h-[3px] flex-1 rounded-full" style={{ background: i <= story.at ? "#ffffff" : "rgba(255,255,255,.35)" }} />)}
       </div>
       <div className="flex items-center justify-between px-4 pt-3">
@@ -125,7 +125,7 @@ export function AriseTips({ hub, onClose, onShow }: { hub: "work" | "life"; onCl
 
   return <div role="dialog" aria-modal="true" aria-labelledby="tips-title" data-testid="arise-tips"
     className="fixed inset-0 z-[80] overflow-y-auto bg-[#f6f6f4] text-[#18171d] dark:bg-[#121117] dark:text-[#f3f2f7]">
-    <div className="mx-auto w-full max-w-2xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="mx-auto w-full max-w-2xl px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
       <div className="flex items-center justify-between">
         <button type="button" onClick={onClose} data-testid="tips-close" className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-[17px] hover:bg-black/5 dark:hover:bg-white/10"><ChevronLeft className="h-5 w-5" aria-hidden />Back</button>
       </div>

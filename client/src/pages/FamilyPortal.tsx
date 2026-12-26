@@ -56,7 +56,7 @@ export default function FamilyPortal() {
   const forget = () => { try { localStorage.removeItem(SAVED); } catch { /* fine */ } setLink(null); window.location.hash = "#/family"; };
 
   return (
-    <div className="min-h-[100dvh] bg-[#f7f7fb] text-slate-900 dark:bg-[#0f0e1a] dark:text-white" style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <div className="min-h-[100dvh] bg-[#f7f7fb] text-slate-900 dark:bg-[#0f0e1a] dark:text-white" style={{ paddingTop: "var(--sat,env(safe-area-inset-top))", paddingBottom: "env(safe-area-inset-bottom)" }}>
       <header className="border-b border-slate-200 bg-white dark:border-white/10 dark:bg-white/[.03]">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-[#5b47d6]">Family page</p><h1 className="truncate text-lg font-bold">{view ? view.child.name : kids?.length === 1 ? kids[0].name : "Your child's class"}</h1></div>

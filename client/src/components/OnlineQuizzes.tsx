@@ -334,7 +334,7 @@ function QuizDetail({ token, quiz, onBack, onChange, onDelete }: { token: string
       </section>}
 
       {bigQr && <div className="fixed inset-0 z-[600] flex flex-col items-center justify-center gap-4 bg-white p-6" role="dialog" aria-modal="true" aria-label="QR code" data-testid="quiz-qr-screen">
-        <button type="button" onClick={() => setBigQr(false)} className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-700" aria-label="Close"><X className="h-6 w-6" /></button>
+        <button type="button" onClick={() => setBigQr(false)} className="absolute right-4 top-[max(1rem,var(--sat,env(safe-area-inset-top)))] grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-700" aria-label="Close"><X className="h-6 w-6" /></button>
         <h2 className="text-center text-3xl font-extrabold text-slate-950">{q.title}</h2>
         <div className="aspect-square w-[min(70vh,80vw)]" dangerouslySetInnerHTML={{ __html: qrSvg(link, "M", { px: 10, margin: 2 }).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') }} />
         <p className="text-center text-xl text-slate-700">Scan it, or go to <b className="font-mono">{link.replace(/^https?:\/\//, "").replace(/\/q\/.*$/, "/q")}</b> and type <b className="font-mono tracking-[.15em]">{q.code}</b></p>

@@ -107,8 +107,8 @@ function TitleScreen({ onPlay, onHow, onSettings, onBack, shards, backLabel = "G
   return (
     <Sky>
       <div className="flex min-h-[100dvh] flex-col items-center justify-center px-5 py-10 text-center">
-        <button onClick={onBack} className="sk-btn absolute left-4 top-4 flex items-center gap-2 rounded-2xl bg-black/25 px-4 py-2.5 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" />{backLabel}</button>
-        <button onClick={onSettings} className="sk-btn absolute right-4 top-4 grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-black/25 backdrop-blur" aria-label="Settings"><Settings className="h-5 w-5" /></button>
+        <button onClick={onBack} className="sk-btn absolute left-4 top-[calc(1rem+var(--sat,0px))] flex items-center gap-2 rounded-2xl bg-black/25 px-4 py-2.5 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" />{backLabel}</button>
+        <button onClick={onSettings} className="sk-btn absolute right-4 top-[calc(1rem+var(--sat,0px))] grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-black/25 backdrop-blur" aria-label="Settings"><Settings className="h-5 w-5" /></button>
         <div className="sk-bob text-7xl sm:text-8xl">🪂</div>
         <h1 className="sk-title mt-2 text-6xl font-black italic leading-[.9] tracking-tight sm:text-8xl"><span className="text-yellow-300">SKYBOUND</span><br /><span className="text-white">SPRINT</span></h1>
         <p className="mt-4 max-w-md rounded-2xl bg-indigo-950/35 px-4 py-2 text-lg font-bold text-white backdrop-blur-sm">Run, jump, glide and ground-pound across 8 sky worlds. Find every Star Shard and beat the Storm King!</p>
@@ -128,7 +128,7 @@ function WorldMap({ levels, progress, onPlay, onBack, onSettings, onHow }: { lev
   return (
     <Sky bg="linear-gradient(180deg,#2b6fd6 0%,#6fb8ff 50%,#c9e9ff 100%)">
       <div className="mx-auto max-w-6xl px-3 pb-10 pt-3 sm:px-5">
-        <header className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-gradient-to-b from-[#2b6fd6] via-[#2b6fd6]/90 to-transparent px-3 pb-4 pt-1 sm:-mx-5 sm:px-5">
+        <header className="sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-gradient-to-b from-[#2b6fd6] via-[#2b6fd6]/90 to-transparent px-3 pb-4 pt-[calc(.25rem+var(--sat,0px))] sm:-mx-5 sm:px-5">
           <button onClick={onBack} className="sk-btn grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-black/25" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>
           <div className="min-w-0 flex-1"><p className="text-[10px] font-black uppercase tracking-[.3em] text-yellow-200">Skybound Sprint</p><h2 className="truncate text-2xl font-black sm:text-3xl">World Map</h2></div>
           <span className="flex items-center gap-1.5 rounded-2xl bg-black/25 px-3 py-2 text-sm font-black"><Star className="h-4 w-4 fill-yellow-300 text-yellow-300" />{save ? totalShards(save) : 0}/21</span>
@@ -211,7 +211,7 @@ function PlayView({ level, settings, audio, onWin, onQuit, onSettings }: { level
       <div ref={hostRef} className="absolute inset-0" />
       {error && <div className="absolute inset-0 grid grid-cols-1 place-items-center bg-slate-950 p-6 text-center"><div><p className="text-lg font-black">{error}</p><button onClick={onQuit} className="mt-4 rounded-2xl bg-white px-5 py-3 font-black text-slate-950">Back to map</button></div></div>}
       {/* HUD */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, var(--sat,env(safe-area-inset-top)))" }}>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-1 rounded-2xl bg-black/35 px-2.5 py-1.5 backdrop-blur">{Array.from({ length: Math.max(3, hud?.hearts || 3) }, (_, i) => <Heart key={i} className={"h-5 w-5 sm:h-6 sm:w-6 " + (i < (hud?.hearts ?? 3) ? "fill-rose-500 text-rose-300" : "text-white/35")} />)}{hud?.power ? <span className="ml-1 text-lg" title="Sky Feather: double-jump">🪶</span> : null}{hud && hud.star > 0 ? <span className="ml-1 text-lg">🌟</span> : null}</div>
           <div className="flex items-center gap-2 rounded-2xl bg-black/35 px-2.5 py-1 text-sm font-black backdrop-blur sm:text-base"><Gem className="h-4 w-4 text-cyan-300" />{hud?.gems ?? 0}<span className="text-white/60">/{hud?.gemsTotal ?? totalGems(level)}</span><span className="ml-1 flex">{[0, 1, 2].map(k => <Star key={k} className={"h-4 w-4 " + (((hud?.shards || 0) >> k) & 1 ? "fill-yellow-300 text-yellow-300" : "text-white/40")} />)}</span></div>

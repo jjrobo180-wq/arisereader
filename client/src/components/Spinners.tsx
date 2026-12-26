@@ -134,7 +134,7 @@ function FullScreen({ start, light, onClose }: { start: number; light: boolean; 
 
   // On the page itself (a portal), so no hub layout around it can clip or shift the full screen.
   return createPortal(<div className="fixed inset-0 z-[700] flex flex-col" style={{ background: ground, color: ink }} role="dialog" aria-modal="true" aria-label={`${s.name} fidget spinner`} data-testid="spinner-full">
-    <div className="flex items-center justify-between px-4 pt-[max(env(safe-area-inset-top),12px)]">
+    <div className="flex items-center justify-between px-4 pt-[max(var(--sat,env(safe-area-inset-top)),12px)]">
       <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full" style={{ color: ink }}><X className="h-6 w-6" /></button>
       <p className="text-sm tabular-nums" style={{ color: soft }} aria-live="off"><span ref={rpmEl}>0</span> RPM</p>
       <span className="h-11 w-11" />

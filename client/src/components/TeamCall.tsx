@@ -284,7 +284,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose,
   const selfShows = !!selfStream && (flags.cam || flags.screen);
 
   return <div className="fixed inset-0 z-[700] flex flex-col bg-[#0f1019] text-white" role="dialog" aria-modal="true" aria-label={`Call: ${title}`} data-testid="team-call">
-    <header className="flex items-center gap-3 px-4 pb-2 pt-[max(.75rem,env(safe-area-inset-top))]">
+    <header className="flex items-center gap-3 px-4 pb-2 pt-[max(.75rem,var(--sat,env(safe-area-inset-top)))]">
       {onMinimize && <button type="button" onClick={onMinimize} aria-label="Back to the app (the call keeps going)" title="Back to the app (the call keeps going)" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/15" data-testid="call-minimize"><ChevronDown className="h-5 w-5" /></button>}
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10">{video ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}</span>
       <div className="min-w-0 flex-1">
@@ -376,7 +376,7 @@ export function CallRinger({ token, hub, answer }: { token: string | null; hub: 
     setRing(null);
   };
   const name = ring.name || "Someone";
-  return <div className="fixed inset-x-3 top-[max(.75rem,env(safe-area-inset-top))] z-[690] mx-auto max-w-sm rounded-3xl bg-[#14152a] p-4 text-white shadow-2xl" role="alertdialog" aria-label={`${name} is calling`} data-testid="call-ringing">
+  return <div className="fixed inset-x-3 top-[max(.75rem,var(--sat,env(safe-area-inset-top)))] z-[690] mx-auto max-w-sm rounded-3xl bg-[#14152a] p-4 text-white shadow-2xl" role="alertdialog" aria-label={`${name} is calling`} data-testid="call-ringing">
     <div className="flex items-center gap-3">
       <span className="grid h-12 w-12 shrink-0 animate-pulse place-items-center rounded-full text-lg font-black" style={{ background: personColor(ring.from ?? 0) }}>{initials(name)}</span>
       <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-extrabold">{name}</p><p className="text-[13px] text-white/70">{ring.video ? "Video call" : "Calling"}{ring.hub && ring.hub !== hub ? ` · ${ring.hub === "work" ? "WorkHub" : ring.hub === "family" ? "FamilyHub" : "LifeHub"}` : ""}</p></div>

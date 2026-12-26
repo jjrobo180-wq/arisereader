@@ -68,7 +68,7 @@ function FullScreen({ children }: { children: ReactNode }) {
     const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden";
     return () => { b.style.overflow = prev; };
   }, []);
-  return createPortal(<div className="fixed inset-0 z-[700] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]" data-testid="office-fullscreen">
+  return createPortal(<div className="fixed inset-0 z-[700] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[var(--sat,env(safe-area-inset-top))]" data-testid="office-fullscreen">
     <div className="min-h-0 flex-1">{children}</div>
   </div>, document.body);
 }

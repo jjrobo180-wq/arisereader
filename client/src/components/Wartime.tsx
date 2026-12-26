@@ -308,7 +308,7 @@ function Reader({ story, level, pics, life, onClose, onDone, onSaveNote }: { sto
     <div className="absolute inset-0" style={{ background: COVER[lead?.f ?? "home"] }} aria-hidden />
     {pic && <img src={pic} alt="" className="absolute inset-0 h-full w-full object-cover" />}
     <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.15) 30%, rgba(0,0,0,.75) 62%, rgba(0,0,0,.92) 100%)" }} aria-hidden />
-    <div className="relative flex gap-1 px-3 pt-[max(14px,env(safe-area-inset-top))]">{slides.map((_, k) => <span key={k} className="h-[3px] flex-1 rounded" style={{ background: k <= i ? "#fff" : "rgba(255,255,255,.35)" }} />)}</div>
+    <div className="relative flex gap-1 px-3 pt-[max(14px,var(--sat,env(safe-area-inset-top)))]">{slides.map((_, k) => <span key={k} className="h-[3px] flex-1 rounded" style={{ background: k <= i ? "#fff" : "rgba(255,255,255,.35)" }} />)}</div>
     <div className="relative flex items-center justify-between px-4 pt-2">
       <p className="text-[14px] font-semibold" style={W}>{longDate(story.date)} <span className="font-normal" style={dim}>· Day {fmt(story.day)}</span></p>
       <button type="button" onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center" style={W}><X className="h-5 w-5" /></button>

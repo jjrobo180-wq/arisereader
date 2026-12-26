@@ -20,7 +20,8 @@ test("a split-screen side takes the sign-in from the app around it, and never wr
 
 test("the split screen stays below the clock and above the Home bar, in the hubs' color", () => {
   const split = read("client/src/pages/DuoSplit.tsx");
-  assert.match(split, /pt-\[env\(safe-area-inset-top\)\]/);
+  // The app's own clock room (--sat): the phone's env() can read 0 in the edge-to-edge app (tests/iphone-screens.test.ts).
+  assert.match(split, /pt-\[var\(--sat,env\(safe-area-inset-top\)\)\]/);
   assert.match(split, /pb-\[env\(safe-area-inset-bottom\)\]/);
   assert.match(split, /const strip = night \? "#111a2e" : "#f6f7fc";/);
   assert.match(read("client/src/lib/nativeBackdrop.ts"), /if \(window\.self !== window\.top\) return;/, "a side doesn't paint the strips");

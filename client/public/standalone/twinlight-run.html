@@ -14,6 +14,8 @@
   --display:'Mochiy Pop One','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif;
   --body:'M PLUS Rounded 1c','Trebuchet MS',system-ui,sans-serif;
   color-scheme:dark;
+  /* The clock's room at the top: the hubs pass it in (StandaloneGame.tsx), on its own the phone gives it. */
+  --top:var(--host-sat,env(safe-area-inset-top,0px));
 }
 html,body{height:100%;overflow:hidden;background:#0d0a24;color:var(--paper);font-family:var(--body);font-weight:500}
 #app{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -23,12 +25,12 @@ button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
 
 /* ---- HUD ---- */
 #hud{position:absolute;inset:0;pointer-events:none;padding:14px 16px}
-.tl{position:absolute;left:16px;top:14px;display:flex;align-items:flex-end;gap:10px}
+.tl{position:absolute;left:16px;top:calc(14px + var(--top));display:flex;align-items:flex-end;gap:10px}
 .lbl{font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:.85;font-weight:800;text-shadow:0 2px 0 rgba(27,20,54,.55)}
 #score{font-family:var(--display);font-size:clamp(28px,6vw,44px);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 var(--ink),0 0 18px rgba(27,20,54,.35);-webkit-text-stroke:1px var(--ink)}
 #mult{font-family:var(--display);font-size:16px;padding:3px 9px 4px;border-radius:999px;background:rgba(27,20,54,.55);margin-bottom:4px;transition:transform .15s}
 #mult.hot{background:var(--rose);color:#fff;transform:rotate(-6deg) scale(1.1)}
-.tr{position:absolute;right:16px;top:14px;display:flex;align-items:center;gap:8px;pointer-events:auto}
+.tr{position:absolute;right:16px;top:calc(14px + var(--top));display:flex;align-items:center;gap:8px;pointer-events:auto}
 .count{display:flex;align-items:center;gap:6px;background:rgba(27,20,54,.55);border-radius:999px;padding:5px 11px 5px 6px;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
 .dot{width:18px;height:18px;border-radius:50%;flex:none}
 .dot.sun{background:radial-gradient(circle at 35% 35%,#fff7c4,var(--sun) 60%,var(--sun-deep));box-shadow:0 0 10px var(--sun)}
@@ -40,7 +42,7 @@ button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
 #soundBtn::before{content:"";width:0;height:0;border:7px solid transparent;border-right:10px solid var(--paper);position:absolute;left:5px}
 #soundBtn::after{content:"";width:8px;height:14px;border:3px solid var(--paper);border-left:0;border-radius:0 10px 10px 0;position:absolute;left:22px;box-sizing:border-box}
 #soundBtn.off::after{border:0;width:14px;height:3px;background:var(--rose);transform:rotate(45deg);left:21px;border-radius:2px}
-#realm{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--sun),var(--sun-deep));color:var(--ink);font-family:var(--display);font-size:13px;letter-spacing:.08em;padding:6px 14px 7px 8px;border-radius:999px;box-shadow:0 3px 0 rgba(27,20,54,.5);transition:background .3s}
+#realm{position:absolute;left:50%;top:calc(14px + var(--top));transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--sun),var(--sun-deep));color:var(--ink);font-family:var(--display);font-size:13px;letter-spacing:.08em;padding:6px 14px 7px 8px;border-radius:999px;box-shadow:0 3px 0 rgba(27,20,54,.5);transition:background .3s}
 #realm i{width:20px;height:20px;border-radius:50%;background:#fff7c4;box-shadow:0 0 0 3px rgba(255,255,255,.45);display:block;transition:all .3s}
 #realm .n{display:none}
 #realm.night{background:linear-gradient(90deg,var(--moon-deep),#6a5cff);color:#fff}
@@ -51,7 +53,7 @@ button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
 #flowFill{height:100%;width:100%;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,var(--sun),var(--rose),var(--moon));border-radius:999px}
 #flow.on .bar{box-shadow:0 0 0 2px #fff,0 0 22px var(--rose)}
 #flow .lbl{display:block;margin-bottom:5px}
-#badges{position:absolute;left:16px;top:74px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#badges{position:absolute;left:16px;top:calc(74px + var(--top));display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .bd{font-weight:800;font-size:12px;letter-spacing:.06em;padding:4px 10px;border-radius:999px;color:var(--ink)}
 .bd.sh{background:var(--mint)} .bd.mg{background:#ff8cc3}
 #hint{position:absolute;left:50%;top:27%;transform:translate(-50%,8px);max-width:min(86vw,460px);text-align:center;background:rgba(27,20,54,.78);padding:10px 18px;border-radius:16px;font-weight:800;font-size:16px;opacity:0;transition:opacity .25s,transform .25s;text-wrap:balance}
@@ -66,7 +68,7 @@ button:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
 #flipBtn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink),0 0 0 4px #fff}
 .touch #flipBtn{display:block}
 .keys.tc{display:none} .touch .keys.tc{display:flex} .touch .keys.kb{display:none}
-@media (max-width:620px){#realm{top:62px} #badges{top:104px;left:auto;right:16px;align-items:flex-end}}
+@media (max-width:620px){#realm{top:calc(62px + var(--top))} #badges{top:calc(104px + var(--top));left:auto;right:16px;align-items:flex-end}}
 .touch #flow{left:16px;transform:none;width:min(220px,46vw);text-align:left}
 
 /* ---- panels ---- */

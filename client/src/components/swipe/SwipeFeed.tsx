@@ -73,7 +73,7 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
     <div ref={box} onScroll={scrolled} className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {pages.map((p, i) => <section key={i} className="relative h-[100dvh] w-full snap-start snap-always overflow-hidden">{p}</section>)}
     </div>
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
       <button type="button" onClick={() => onClose?.()} aria-label="Close" className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur"><X size={22} /></button>
       <div className="pointer-events-auto min-w-0">{top}</div>
     </div>

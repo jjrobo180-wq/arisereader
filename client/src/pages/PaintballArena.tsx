@@ -250,7 +250,7 @@ function Menu(props: {
 }) {
   const { busy, error, lobbies, code, setCode, botLevel, setBotLevel } = props;
   return (
-    <main className="pb-bg min-h-[100dvh] overflow-x-hidden px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="pb-bg min-h-[100dvh] overflow-x-hidden px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between">
         <button onClick={props.onBack} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> {props.hub ? "Back" : "Games"}</button>
         <button onClick={props.onSettings} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><Settings className="h-5 w-5" /> Settings</button>
@@ -356,7 +356,7 @@ function LobbyView({ meta, myId, error, onAction, onLeave }: { meta: RoomMeta; m
   const hasBots = meta.players.some((p) => p.bot);
   const copy = async () => { try { await navigator.clipboard.writeText(meta.code); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
   return (
-    <main className="pb-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="pb-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-5xl items-center justify-between">
         <button onClick={onLeave} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Leave room</button>
         <button onClick={copy} className="pb-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black">

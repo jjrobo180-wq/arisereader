@@ -40,7 +40,7 @@ const safeTopNow = (): number => {
   if (!probe) {
     probe = document.createElement("div");
     probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none";
+    probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:var(--sat,env(safe-area-inset-top));visibility:hidden;pointer-events:none";
     document.body.appendChild(probe);
   }
   return probe.offsetHeight || 0;
@@ -111,7 +111,7 @@ export function installToastSpot(): void {
           for (const k of ["top", "bottom", "z-index", "pointer-events"]) keep[k] = t.style.getPropertyValue(k);
           t.dataset[MOVED] = JSON.stringify(keep);
         }
-        if (spot === "top") { t.style.setProperty("top", "max(.75rem, env(safe-area-inset-top))"); t.style.setProperty("bottom", "auto"); }
+        if (spot === "top") { t.style.setProperty("top", "max(.75rem, var(--sat,env(safe-area-inset-top)))"); t.style.setProperty("bottom", "auto"); }
         else { t.style.setProperty("top", "auto"); t.style.setProperty("bottom", `${spot}px`); }
         t.style.setProperty("z-index", "2147483000");
         // Nothing to tap: taps go through it. A toast with Undo or Close keeps its own setting, so it stays tappable.

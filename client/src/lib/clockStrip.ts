@@ -10,22 +10,31 @@
 //   - a page-sized part (the hub, a plugin's page);
 //   - anything that starts at the very top of the page (Spotlight's dark band, a header that scrolls away).
 // Cards and rows that scroll up under the clock don't count: the strip keeps the page's color over them, as it always
-// has, so nothing scrolls under the time. See-through layers are mixed with what's below them; a photo, video or
-// drawing at the top leaves the strip see-through, so it shows itself. The clock's text turns white on dark.
+// has, so nothing scrolls under the time. See-through layers are mixed with what's below them, every layer of a
+// background is worked out at that very spot (linear, radial and conic gradients, as CSS draws them), and so are the
+// ::before and ::after layers laid over a page. A photo, video or drawing (a game's canvas) that fills the top leaves
+// the strip see-through, so it shows itself. The clock's text turns white on dark.
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { screenRect, zoomReportsLocal, type ScreenRect } from "@/lib/zoomRect";
 
 type RGBA = [number, number, number, number];
-/** What a point under the strip shows: a color, or "see-through" (a photo or video there shows itself). */
-type Paint = RGBA | "clear";
+/** A spot the strip leaves see-through (a photo, video or drawing there shows itself), with that spot's color when
+ *  it can be read (for the clock's text). */
+type Clear = { clear: RGBA | null };
+/** What a point under the strip shows: a color, or see-through. */
+type Paint = RGBA | Clear;
+const isClear = (p: Paint): p is Clear => !Array.isArray(p);
 
 const clamp = (v: number) => Math.max(0, Math.min(255, v));
 const gamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** A computed CSS color (rgb, rgba, color(srgb …), oklch, oklab, hex) as 0-255 channels and 0-1 alpha. */
+const NAMED: Record<string, RGBA> = { white: [255, 255, 255, 1], black: [0, 0, 0, 1], red: [255, 0, 0, 1], green: [0, 128, 0, 1], blue: [0, 0, 255, 1], gray: [128, 128, 128, 1], grey: [128, 128, 128, 1], silver: [192, 192, 192, 1], yellow: [255, 255, 0, 1], orange: [255, 165, 0, 1], purple: [128, 0, 128, 1], pink: [255, 192, 203, 1], navy: [0, 0, 128, 1] };
+
+/** A computed CSS color (rgb, rgba, hsl, color(srgb …), lab, lch, oklch, oklab, hex) as 0-255 channels and 0-1 alpha. */
 export function parseColor(raw: string): RGBA | null {
   const s = (raw || "").trim().toLowerCase();
   if (!s || s === "transparent" || s === "none") return [0, 0, 0, 0];
+  if (NAMED[s]) return [...NAMED[s]] as RGBA;
   let m = /^#([0-9a-f]{3,8})$/.exec(s);
   if (m) {
     const h = m[1].length <= 4 ? m[1].split("").map((c) => c + c).join("") : m[1];
@@ -45,6 +54,36 @@ export function parseColor(raw: string): RGBA | null {
     if (p.length < 3 || p.some((v) => Number.isNaN(v))) return null;
     const f = m[1] === "srgb-linear" ? gamma : (v: number) => v;
     return [clamp(f(p[0]) * 255), clamp(f(p[1]) * 255), clamp(f(p[2]) * 255), p[3] ?? 1];
+  }
+  m = /^hsla?\(([^)]*)\)$/.exec(s);
+  if (m) {
+    const p = m[1].split(/[\s,/]+/).filter(Boolean);
+    if (p.length < 3) return null;
+    const hue = p[0].endsWith("turn") ? parseFloat(p[0]) * 360 : p[0].endsWith("rad") && !p[0].endsWith("grad") ? (parseFloat(p[0]) * 180) / Math.PI : parseFloat(p[0]);
+    const sat = parseFloat(p[1]) / 100, light = parseFloat(p[2]) / 100, alpha = p[3] !== undefined ? num(p[3], 1) : 1;
+    const k = (n: number) => (n + hue / 30) % 12, amp = sat * Math.min(light, 1 - light);
+    const f = (n: number) => (light - amp * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))) * 255;
+    const c: RGBA = [clamp(f(0)), clamp(f(8)), clamp(f(4)), alpha];
+    return c.some((v) => Number.isNaN(v)) ? null : c;
+  }
+  m = /^(lab|lch)\(([^)]*)\)$/.exec(s);
+  if (m) {
+    // CIE Lab (D50), as browsers write lab() and lch(), to sRGB.
+    const p = m[2].split(/[\s/]+/).filter(Boolean);
+    if (p.length < 3) return null;
+    const L = parseFloat(p[0]);
+    let a: number, b: number;
+    if (m[1] === "lch") { const C = parseFloat(p[1]), h = (parseFloat(p[2]) * Math.PI) / 180; a = C * Math.cos(h); b = C * Math.sin(h); }
+    else { a = parseFloat(p[1]); b = parseFloat(p[2]); }
+    const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200, e = 216 / 24389, k = 24389 / 27;
+    const xr = fx ** 3 > e ? fx ** 3 : (116 * fx - 16) / k, yr = L > k * e ? fy ** 3 : L / k, zr = fz ** 3 > e ? fz ** 3 : (116 * fz - 16) / k;
+    const X = xr * 0.96429, Y = yr, Z = zr * 0.8251;
+    // D50 to D65 (Bradford), then to linear sRGB.
+    const X6 = 0.9554734527 * X - 0.0230985369 * Y + 0.0632593087 * Z, Y6 = -0.028369707 * X + 1.009995458 * Y + 0.021041399 * Z, Z6 = 0.0123140017 * X - 0.0205076964 * Y + 1.3303659366 * Z;
+    const lin = [3.2409699419 * X6 - 1.5373831776 * Y6 - 0.4986107603 * Z6, -0.9692436363 * X6 + 1.8759675015 * Y6 + 0.0415550574 * Z6, 0.0556300797 * X6 - 0.2039769589 * Y6 + 1.0569715142 * Z6];
+    const out = lin.map((v) => clamp(gamma(Math.max(0, v)) * 255));
+    const alpha = p[3] !== undefined ? num(p[3], 1) : 1;
+    return out.some((v) => Number.isNaN(v)) ? null : [out[0], out[1], out[2], alpha];
   }
   m = /^ok(lch|lab)\(([^)]*)\)$/.exec(s);
   if (m) {
@@ -88,64 +127,189 @@ function topLevel(list: string): string[] {
   return out;
 }
 
-const COLOR = /^(rgba?\([^)]*\)|color\([^)]*\)|ok(?:lch|lab)\([^)]*\)|#[0-9a-f]{3,8}\b|transparent)/i;
+const COLOR = new RegExp(String.raw`^(rgba?\([^)]*\)|hsla?\([^)]*\)|color\([^)]*\)|(?:ok)?(?:lch|lab)\([^)]*\)|#[0-9a-f]{3,8}\b|transparent\b|(?:${Object.keys(NAMED).join("|")})\b)`, "i");
 
-/** The color a gradient shows at a point in its box: `tx`, `ty` are 0-1 across and down, `w`×`h` the box's size.
- *  Null for a picture (url). Linear gradients at any angle, with their color stops where they're set; a radial or
- *  conic one gives its first color. */
+/** A stop's place: a fraction of the gradient line `full` px long (or of a turn, for angles). NaN when not set. */
+function place(v: string, full: number): number {
+  const n = parseFloat(v);
+  if (Number.isNaN(n)) return NaN;
+  if (v.endsWith("%")) return n / 100;
+  if (v.endsWith("px")) return full > 0 ? n / full : NaN;
+  if (v.endsWith("deg")) return n / 360;
+  if (v.endsWith("turn")) return n;
+  if (v.endsWith("grad")) return n / 400;
+  if (v.endsWith("rad")) return n / (2 * Math.PI);
+  return n === 0 ? 0 : NaN;
+}
+
+/** `a` and `b` mixed `f` of the way, the way gradients mix (see-through colors fade without going grey). */
+function mix(a: RGBA, b: RGBA, f: number): RGBA {
+  const al = a[3] * (1 - f) + b[3] * f;
+  if (al <= 0) return [0, 0, 0, 0];
+  return [0, 1, 2].map((i) => (a[i] * a[3] * (1 - f) + b[i] * b[3] * f) / al).concat(al) as RGBA;
+}
+
+/** Where a gradient's centre is: "at 10% -10%", "at left top", "at center". */
+function centre(tokens: string[], w: number, h: number): [number, number] {
+  let x: number | null = null, y: number | null = null;
+  const rest: string[] = [];
+  for (const t of tokens) {
+    if (t === "left") x = 0; else if (t === "right") x = w; else if (t === "top") y = 0; else if (t === "bottom") y = h; else rest.push(t);
+  }
+  for (const t of rest) {
+    const v = (full: number) => (t === "center" ? full / 2 : t.endsWith("%") ? (parseFloat(t) / 100) * full : parseFloat(t));
+    if (x === null) x = v(w); else if (y === null) y = v(h);
+  }
+  return [x ?? w / 2, y ?? h / 2];
+}
+
+/** The color a gradient shows at a point in its box: `tx`, `ty` are 0-1 across and down, `w`×`h` the box's size in
+ *  CSS pixels. Null for a picture (url). Linear gradients at any angle, radial ones (circles and ellipses, any size
+ *  and centre) and conic ones, repeating or not, with their color stops where they're set (in % or px). */
 export function gradientAt(css: string, tx: number, ty: number, w: number, h: number): RGBA | null {
-  if (/url\(/.test(css)) return null;
+  if (/url\(|image-set\(|cross-fade\(|element\(/.test(css)) return null;
   const g = /(?:-webkit-)?(repeating-)?(linear|radial|conic)-gradient\((.*)\)/.exec(css);
   if (!g) return null;
   const parts = topLevel(g[3]);
   let head = "";
-  if (parts.length && !COLOR.test(parts[0])) head = parts.shift()!.toLowerCase();
-  const stops = parts.map((part) => {
+  if (parts.length && !COLOR.test(parts[0])) head = parts.shift()!.toLowerCase().trim();
+  const X = tx * w, Y = ty * h;
+  // Where the point falls along the gradient (0 at its start, 1 at its end), and how long that is in px.
+  let p: number, full: number;
+  if (g[2] === "linear") {
+    const deg = (() => {
+      const corner = Math.atan2(h, w) * (180 / Math.PI);
+      if (!head || head === "to bottom") return 180;
+      if (head === "to top") return 0;
+      if (head === "to right") return 90;
+      if (head === "to left") return 270;
+      if (head === "to top right" || head === "to right top") return corner;
+      if (head === "to bottom right" || head === "to right bottom") return 180 - corner;
+      if (head === "to bottom left" || head === "to left bottom") return 180 + corner;
+      if (head === "to top left" || head === "to left top") return 360 - corner;
+      const n = parseFloat(head);
+      if (head.endsWith("turn")) return n * 360;
+      if (head.endsWith("grad")) return n * 0.9;
+      if (head.endsWith("rad")) return (n * 180) / Math.PI;
+      return Number.isNaN(n) ? 180 : n;
+    })();
+    const a = (deg * Math.PI) / 180;
+    full = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)) || 1;
+    p = ((X - w / 2) * Math.sin(a) - (Y - h / 2) * Math.cos(a)) / full + 0.5;
+  } else if (g[2] === "radial") {
+    const [shapePart, posPart = ""] = head.split(/(?:^|\s)at\s/);
+    const toks = shapePart.trim().split(/\s+/).filter(Boolean);
+    const lens = toks.filter((t) => /^-?[\d.]/.test(t));
+    const circle = toks.includes("circle") || (!toks.includes("ellipse") && lens.length === 1);
+    const [cx, cy] = centre(posPart.trim().split(/\s+/).filter(Boolean), w, h);
+    let rx: number, ry: number;
+    if (lens.length) {
+      rx = lens[0].endsWith("%") ? (parseFloat(lens[0]) / 100) * w : parseFloat(lens[0]);
+      ry = lens.length > 1 ? (lens[1].endsWith("%") ? (parseFloat(lens[1]) / 100) * h : parseFloat(lens[1])) : rx;
+    } else {
+      const kw = toks.find((t) => /side|corner/.test(t)) || "farthest-corner", near = kw.startsWith("closest");
+      const sx = [Math.abs(cx), Math.abs(w - cx)], sy = [Math.abs(cy), Math.abs(h - cy)];
+      const ax = near ? Math.min(...sx) : Math.max(...sx), ay = near ? Math.min(...sy) : Math.max(...sy);
+      if (circle) {
+        const r = kw.endsWith("side") ? (near ? Math.min(ax, ay) : Math.max(ax, ay)) : Math.hypot(ax, ay);
+        rx = ry = r;
+      } else if (kw.endsWith("side")) { rx = ax; ry = ay; }
+      else { rx = ax * Math.SQRT2; ry = ay * Math.SQRT2; } // through the corner, shaped like the sides
+    }
+    rx = Math.max(rx, 0.01); ry = Math.max(ry, 0.01);
+    full = rx;
+    p = Math.hypot((X - cx) / rx, (Y - cy) / ry);
+  } else {
+    const from = /from\s+(-?[\d.]+)(deg|turn|rad|grad)?/.exec(head);
+    const start = from ? place(from[1] + (from[2] || "deg"), 1) * 360 : 0;
+    const [cx, cy] = centre((head.split(/(?:^|\s)at\s/)[1] || "").trim().split(/\s+/).filter(Boolean), w, h);
+    const ang = (Math.atan2(X - cx, -(Y - cy)) * 180) / Math.PI;
+    p = ((((ang - start) % 360) + 360) % 360) / 360;
+    full = 0;
+  }
+  // The stops, each in its place: as set (a stop can have two), else spread evenly between its neighbours.
+  const stops: { c: RGBA; at: number }[] = [];
+  for (const part of parts) {
     const m = COLOR.exec(part);
     const c = m ? parseColor(m[1]) : null;
-    const rest = m ? part.slice(m[1].length).trim().split(/\s+/).filter(Boolean) : [];
-    return { c, at: rest.map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : NaN)).filter((v) => !Number.isNaN(v)) };
-  }).filter((s): s is { c: RGBA; at: number[] } => !!s.c);
-  if (!stops.length) return null;
-  if (g[2] !== "linear" || stops.length === 1) return stops[0].c;
-  // Where the point falls along the gradient line (0 at its start, 1 at its end), as CSS draws it.
-  const deg = (() => {
-    const corner = Math.atan2(h, w) * (180 / Math.PI);
-    if (!head || head === "to bottom") return 180;
-    if (head === "to top") return 0;
-    if (head === "to right") return 90;
-    if (head === "to left") return 270;
-    if (head === "to top right" || head === "to right top") return corner;
-    if (head === "to bottom right" || head === "to right bottom") return 180 - corner;
-    if (head === "to bottom left" || head === "to left bottom") return 180 + corner;
-    if (head === "to top left" || head === "to left top") return 360 - corner;
-    const n = parseFloat(head);
-    if (head.endsWith("turn")) return n * 360;
-    if (head.endsWith("grad")) return n * 0.9;
-    if (head.endsWith("rad")) return (n * 180) / Math.PI;
-    return Number.isNaN(n) ? 180 : n;
-  })();
-  const a = (deg * Math.PI) / 180, len = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)) || 1;
-  let p = ((tx * w - w / 2) * Math.sin(a) - (ty * h - h / 2) * Math.cos(a)) / len + 0.5;
-  // The stops' places: as set, else spread evenly between their neighbours (the first at 0, the last at 1).
-  const at: number[] = stops.map((s) => (s.at.length ? s.at[0] : NaN));
-  if (Number.isNaN(at[0])) at[0] = 0;
-  if (Number.isNaN(at[at.length - 1])) at[at.length - 1] = 1;
-  for (let i = 1; i < at.length; i++) {
-    if (!Number.isNaN(at[i])) { at[i] = Math.max(at[i], at[i - 1]); continue; }
-    let j = i; while (Number.isNaN(at[j])) j++;
-    for (let k = i; k < j; k++) at[k] = at[i - 1] + ((at[j] - at[i - 1]) * (k - i + 1)) / (j - i + 1);
+    if (!c) continue; // a lone position between two stops (a hint): left out
+    const at = part.slice(m![1].length).trim().split(/\s+/).filter(Boolean).map((v) => place(v, full));
+    if (!at.length) stops.push({ c, at: NaN });
+    for (const v of at.slice(0, 2)) stops.push({ c, at: v });
   }
-  if (g[1] && at[at.length - 1] > at[0]) { const span = at[at.length - 1] - at[0]; p = at[0] + ((((p - at[0]) % span) + span) % span); }
-  if (p <= at[0]) return stops[0].c;
-  if (p >= at[at.length - 1]) return stops[stops.length - 1].c;
-  let i = 0; while (i < at.length - 2 && p > at[i + 1]) i++;
-  const f = at[i + 1] > at[i] ? (p - at[i]) / (at[i + 1] - at[i]) : 0;
-  return [0, 1, 2, 3].map((k) => stops[i].c[k] * (1 - f) + stops[i + 1].c[k] * f) as RGBA;
+  if (!stops.length) return null;
+  if (stops.length === 1) return stops[0].c;
+  if (Number.isNaN(stops[0].at)) stops[0].at = 0;
+  if (Number.isNaN(stops[stops.length - 1].at)) stops[stops.length - 1].at = 1;
+  for (let i = 1; i < stops.length; i++) {
+    if (!Number.isNaN(stops[i].at)) { stops[i].at = Math.max(stops[i].at, stops[i - 1].at); continue; }
+    let j = i; while (Number.isNaN(stops[j].at)) j++;
+    const a = stops[i - 1].at, b = Math.max(stops[j].at, a);
+    for (let k = i; k < j; k++) stops[k].at = a + ((b - a) * (k - i + 1)) / (j - i + 1);
+  }
+  const first = stops[0].at, last = stops[stops.length - 1].at;
+  if (g[1] && last > first) { const span = last - first; p = first + ((((p - first) % span) + span) % span); }
+  if (p <= first) return stops[0].c;
+  if (p >= last) return stops[stops.length - 1].c;
+  let i = 0; while (i < stops.length - 2 && p > stops[i + 1].at) i++;
+  const f = stops[i + 1].at > stops[i].at ? (p - stops[i].at) / (stops[i + 1].at - stops[i].at) : 1;
+  return mix(stops[i].c, stops[i + 1].c, f);
 }
 
 /** The color a gradient shows at its top edge, at `t` (0-1) across. Null for a picture. */
 export const gradientTop = (css: string, t: number): RGBA | null => gradientAt(css, t, 0, 100, 100);
+
+/** A length in a background (`10px`, `50%`, `calc(100% - 10px)`), `of` being what 100% is. */
+function lengthIn(v: string, of: number): number {
+  const t = (v || "").trim();
+  if (t.endsWith("%")) return (parseFloat(t) / 100) * of;
+  const c = /^calc\(\s*(-?[\d.]+)%\s*([+-])\s*(-?[\d.]+)px\s*\)$/.exec(t);
+  if (c) return (parseFloat(c[1]) / 100) * of + (c[2] === "-" ? -1 : 1) * parseFloat(c[3]);
+  const n = parseFloat(t);
+  return Number.isNaN(n) ? 0 : n;
+}
+
+/** A box's background at a screen point, its top layer first: each gradient worked out there, as it's sized,
+ *  placed and repeated, then the color. `add` takes each layer; "picture" when a picture shows there (nothing opaque
+ *  above it), "opaque" once nothing below can show. `area` is the box on the screen, `z` its zoom. */
+export function backgroundAt(cs: CSSStyleDeclaration, area: ScreenRect, z: number, x: number, y: number, add: (c: RGBA) => boolean): "picture" | "opaque" | "" {
+  const clip = cs.backgroundClip || (cs as unknown as { webkitBackgroundClip?: string }).webkitBackgroundClip || "";
+  if (/\btext\b/.test(clip)) return ""; // a gradient in the letters only
+  const img = cs.backgroundImage;
+  if (img && img !== "none") {
+    const list = topLevel(img), sizes = topLevel(cs.backgroundSize || "auto"), reps = topLevel(cs.backgroundRepeat || "repeat"), att = topLevel(cs.backgroundAttachment || "scroll");
+    const both = topLevel(cs.backgroundPosition || "0% 0%");
+    const px = cs.backgroundPositionX ? topLevel(cs.backgroundPositionX) : both.map((b) => b.split(/\s+(?![^(]*\))/)[0]);
+    const py = cs.backgroundPositionY ? topLevel(cs.backgroundPositionY) : both.map((b) => b.split(/\s+(?![^(]*\))/)[1] || "50%");
+    for (let i = 0; i < list.length; i++) {
+      const layer = list[i];
+      if (!layer || layer === "none") continue;
+      const fixed = att[i % att.length] === "fixed";
+      const box = fixed ? { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight } : area, zz = fixed ? 1 : z || 1;
+      const aw = box.width / zz, ah = box.height / zz, lx = (x - box.left) / zz, ly = (y - box.top) / zz;
+      const size = (sizes[i % sizes.length] || "auto").split(/\s+/);
+      let tw = aw, th = ah;
+      if (size[0] !== "cover" && size[0] !== "contain") {
+        if (size[0] !== "auto") tw = lengthIn(size[0], aw);
+        if (size[1] && size[1] !== "auto") th = lengthIn(size[1], ah);
+      }
+      if (!(tw > 0) || !(th > 0)) continue;
+      const x0 = lengthIn(px[i % px.length] || "0%", aw - tw), y0 = lengthIn(py[i % py.length] || "0%", ah - th);
+      const rep = (reps[i % reps.length] || "repeat").split(/\s+/);
+      const repX = rep[0] === "repeat-x" ? "repeat" : rep[0] === "repeat-y" ? "no-repeat" : rep[0];
+      const repY = rep[0] === "repeat-x" ? "no-repeat" : rep[0] === "repeat-y" ? "repeat" : rep[1] || rep[0];
+      let u = lx - x0, v = ly - y0;
+      if (repX === "no-repeat") { if (u < 0 || u > tw) continue; } else u = ((u % tw) + tw) % tw;
+      if (repY === "no-repeat") { if (v < 0 || v > th) continue; } else v = ((v % th) + th) % th;
+      const g = gradientAt(layer, u / tw, v / th, tw, th);
+      if (!g) return "picture";
+      if (add(g)) return "opaque";
+    }
+  }
+  const c = parseColor(cs.backgroundColor);
+  if (c && c[3] > 0 && add(c)) return "opaque";
+  return "";
+}
 
 const MEDIA = new Set(["IMG", "VIDEO", "CANVAS", "PICTURE", "OBJECT", "EMBED"]);
 
@@ -201,12 +365,67 @@ function opacityOf(el: Element): number {
   return o;
 }
 
+/** Where a ::before or ::after laid over `el` is on the screen, when it's placed over it (absolute or fixed). */
+function pseudoBox(el: Element, ps: CSSStyleDeclaration, win: Window): ScreenRect | null {
+  if (ps.position !== "absolute" && ps.position !== "fixed") return null;
+  const z = zoomAt(el);
+  let cb: ScreenRect;
+  if (ps.position === "fixed") cb = { left: 0, top: 0, right: win.innerWidth, bottom: win.innerHeight, width: win.innerWidth, height: win.innerHeight };
+  else {
+    let n: Element | null = el;
+    while (n && n.tagName !== "BODY" && getComputedStyle(n).position === "static" && getComputedStyle(n).transform === "none") n = n.parentElement;
+    cb = rectOf(n && n.tagName !== "BODY" ? n : el);
+  }
+  const v = (t: string) => (t && t.endsWith("px") ? parseFloat(t) * z : NaN);
+  const L = v(ps.left), R = v(ps.right), T = v(ps.top), B = v(ps.bottom), W = v(ps.width), H = v(ps.height);
+  const width = !Number.isNaN(W) ? W : cb.width - (Number.isNaN(L) ? 0 : L) - (Number.isNaN(R) ? 0 : R);
+  const height = !Number.isNaN(H) ? H : cb.height - (Number.isNaN(T) ? 0 : T) - (Number.isNaN(B) ? 0 : B);
+  const left = !Number.isNaN(L) ? cb.left + L : !Number.isNaN(R) ? cb.right - R - width : cb.left;
+  const top = !Number.isNaN(T) ? cb.top + T : !Number.isNaN(B) ? cb.bottom - B - height : cb.top;
+  if (!(width > 0) || !(height > 0)) return null;
+  return { left, top, right: left + width, bottom: top + height, width, height };
+}
+
+/** One spot of a canvas, video or picture, when the page may read it (for the clock's text over it). */
+let reader: CanvasRenderingContext2D | null | undefined;
+function mediaPixel(el: Element, x: number, y: number): RGBA | null {
+  try {
+    const src = el as HTMLCanvasElement & HTMLImageElement & HTMLVideoElement;
+    const w = el.tagName === "CANVAS" ? src.width : el.tagName === "VIDEO" ? src.videoWidth : el.tagName === "IMG" ? src.naturalWidth : 0;
+    const h = el.tagName === "CANVAS" ? src.height : el.tagName === "VIDEO" ? src.videoHeight : el.tagName === "IMG" ? src.naturalHeight : 0;
+    const r = rectOf(el);
+    if (!w || !h || !r.width || !r.height) return null;
+    if (reader === undefined) { const c = document.createElement("canvas"); c.width = c.height = 1; reader = c.getContext("2d", { willReadFrequently: true }); }
+    if (!reader) return null;
+    reader.clearRect(0, 0, 1, 1);
+    reader.drawImage(src, Math.max(0, Math.min(w - 1, Math.floor(((x - r.left) / r.width) * w))), Math.max(0, Math.min(h - 1, Math.floor(((y - r.top) / r.height) * h))), 1, 1, 0, 0, 1, 1);
+    const d = reader.getImageData(0, 0, 1, 1).data; // throws for another site's picture: then it isn't known
+    return d[3] ? [d[0], d[1], d[2], d[3] / 255] : null;
+  } catch { return null; }
+}
+
+/** The last thing that went wrong while looking (the iPhone screen check prints it). */
+let lastError = "";
+
 /** What `doc` shows at (x, y), as the strip should copy it. */
 function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0): Paint {
   const win = doc.defaultView || window;
+  const vw = win.innerWidth, vh = win.innerHeight;
   const layers: RGBA[] = [];
-  const settle = (): Paint => {
-    let out: RGBA = [0, 0, 0, 0];
+  let cover = 0, through = false, alpha = 1;
+  // Takes one layer (top first); true once nothing below it can show.
+  const add = (c: RGBA): boolean => {
+    const a = c[3] * alpha;
+    if (a > 0.002) {
+      layers.push([c[0], c[1], c[2], a]);
+      cover = 1 - (1 - cover) * (1 - a);
+      // Under something see-through (a sheet's dimmed backdrop, a frosted header) everything drawn there shows, cards too.
+      if (a < 0.995) through = true;
+    }
+    return cover >= 0.995;
+  };
+  const settle = (under?: RGBA): RGBA => {
+    let out: RGBA = under ? [...under] as RGBA : [0, 0, 0, 0];
     for (let i = layers.length - 1; i >= 0; i--) out = over(layers[i], out);
     // What's left showing through: the page's own background, then the app's (white if nothing is painted).
     for (const el of [doc.body, doc.documentElement]) {
@@ -217,50 +436,62 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
     if (out[3] < 0.995) out = over(out, [255, 255, 255, 1]);
     return out;
   };
-  // Under something see-through (a sheet's dimmed backdrop, a frosted header) everything drawn there shows, cards too.
-  let through = false;
   for (const el of doc.elementsFromPoint(x, y)) {
     if (el === doc.body || el === doc.documentElement) break;
-    if (!through && !isSurface(el, y, stripH, win)) continue;
-    const cs = getComputedStyle(el);
-    if (cs.visibility === "hidden" || cs.display === "contents") continue;
-    const alpha = opacityOf(el);
-    if (alpha < 0.03) continue;
-    if (el.tagName === "IFRAME" && depth < 2) {
-      let inner: Document | null = null;
-      try { inner = (el as HTMLIFrameElement).contentDocument; } catch { inner = null; }
-      if (inner?.body) {
+    try {
+      const surface = isSurface(el, y, stripH, win);
+      if (!through && !surface) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || cs.display === "contents") continue;
+      alpha = opacityOf(el);
+      if (alpha < 0.03) continue;
+      if (el.tagName === "IFRAME" && depth < 2) {
+        let inner: Document | null = null;
+        try { inner = (el as HTMLIFrameElement).contentDocument; } catch { inner = null; }
+        if (inner?.body) {
+          const r = rectOf(el);
+          const p = paintAt(inner, x - r.left, Math.max(0, y - r.top), stripH, depth + 1);
+          if (isClear(p)) return { clear: p.clear ? settle(p.clear) : null };
+          if (add(p)) break;
+          continue;
+        }
+      }
+      const tag = el.tagName.toUpperCase();
+      if (MEDIA.has(tag) || tag === "SVG") {
+        // A photo, video or drawing that fills the top (a game's canvas, a cover picture): the strip lets it show.
+        // A small one (an icon, a card's picture under a dimmed backdrop) is passed over.
         const r = rectOf(el);
-        const p = paintAt(inner, x - r.left, Math.max(0, y - r.top), stripH, depth + 1);
-        if (p === "clear") return "clear";
-        layers.push([p[0], p[1], p[2], p[3] * alpha]);
-        if (p[3] * alpha >= 0.995) break;
+        if (surface && r.width >= vw * 0.5 && r.height >= Math.min(120, vh * 0.15)) { const px = mediaPixel(el, x, y); return { clear: px ? settle(px) : null }; }
         continue;
       }
-    }
-    if (MEDIA.has(el.tagName) || el.tagName.toLowerCase() === "svg") { if (through) continue; return "clear"; }
-    const img = cs.backgroundImage;
-    if (img && img !== "none") {
-      const r = rectOf(el);
-      // Several layers (a gradient over a picture): the top one decides, unless it's see-through.
-      const g = gradientAt(topLevel(img)[0], r.width ? (x - r.left) / r.width : 0, r.height ? (y - r.top) / r.height : 0, r.width || 1, r.height || 1);
-      if (!g) return "clear"; // a picture: let it show under the clock
-      layers.push([g[0], g[1], g[2], g[3] * alpha]);
-      if (g[3] * alpha >= 0.995) break;
-      through = true;
-    }
-    const c = parseColor(cs.backgroundColor);
-    if (c && c[3] > 0) {
-      layers.push([c[0], c[1], c[2], c[3] * alpha]);
-      if (c[3] * alpha >= 0.995) break;
-      through = true;
+      // What's laid over the box (::after, then ::before), then the box's own background.
+      let done = false;
+      for (const which of ["::after", "::before"]) {
+        const ps = getComputedStyle(el, which);
+        if (!ps.content || ps.content === "none" || ps.content === "normal" || ps.display === "none") continue;
+        if ((!ps.backgroundImage || ps.backgroundImage === "none") && !(parseColor(ps.backgroundColor)?.[3])) continue;
+        const box = pseudoBox(el, ps, win);
+        if (!box || x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
+        const own = alpha;
+        alpha = own * Number(ps.opacity || 1);
+        const res = backgroundAt(ps, box, zoomAt(el), x, y, add);
+        alpha = own;
+        if (res === "picture" && surface) return { clear: null };
+        if (res === "opaque") { done = true; break; }
+      }
+      if (done) break;
+      const res = backgroundAt(cs, rectOf(el), zoomAt(el), x, y, add);
+      if (res === "picture" && surface) return { clear: null }; // a picture: let it show under the clock
+      if (res === "opaque") break;
+    } catch (e) {
+      lastError = `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className || "").slice(0, 40)}: ${String(e).slice(0, 120)}`;
     }
   }
   return settle();
 }
 
-const same = (a: Paint, b: Paint) => (a === "clear" || b === "clear" ? a === b : Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 4);
-const css = (p: Paint) => (p === "clear" ? "transparent" : toHex(p));
+const same = (a: Paint, b: Paint) => (isClear(a) || isClear(b) ? isClear(a) && isClear(b) : Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 4);
+const css = (p: Paint) => (isClear(p) ? "transparent" : toHex(p));
 
 /** The strip's background: one color, or hard-edged bands where the screen under it changes color (a side panel,
  *  a slide-aside menu, a split screen). */
@@ -306,20 +537,38 @@ function stripHeight(doc: Document): number {
   return h;
 }
 
+/** The iPhone screen check's build (iphone-screens.yml), never the App Store's: it can ask the strip what it sees. */
+const CHECK = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_IPHONE_CHECK === "1";
+
 let installed = false;
 /** Starts painting the strip (main.tsx, Todo Super App only). Safe to call twice. */
 export function installClockStrip(): void {
   if (installed || typeof document === "undefined") return;
   try { if (window.self !== window.top) return; } catch { return; } // a side of the split screen: the split screen paints it
   installed = true;
+  if (CHECK) (window as unknown as { __clockStrip?: unknown }).__clockStrip = { measure: () => measureStrip(), error: () => lastError };
   const html = document.documentElement;
   let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0;
-  const probe = document.createElement("style");
-  // While measuring, decorations that ignore taps (pointer-events: none) still count as what's drawn there.
-  probe.textContent = "html.todo-edge *{pointer-events:auto!important}";
-  probe.media = "not all";
-  document.head.appendChild(probe);
-  const full = () => { probe.media = "all"; try { return measureStrip(); } finally { probe.media = "not all"; } };
+  // While measuring, decorations that ignore taps (pointer-events: none) still count as what's drawn there, in the
+  // page and in the frames on it (a game's own page).
+  const probes = new WeakMap<Document, HTMLStyleElement>();
+  const probe = (doc: Document, on: boolean) => {
+    let st = probes.get(doc);
+    if (!st) {
+      if (!on || !(doc.head || doc.documentElement)) return;
+      st = doc.createElement("style");
+      st.textContent = doc === document ? "html.todo-edge *{pointer-events:auto!important}" : "*{pointer-events:auto!important}";
+      (doc.head || doc.documentElement).appendChild(st);
+      probes.set(doc, st);
+    }
+    st.media = on ? "all" : "not all";
+  };
+  const docs = () => {
+    const out: Document[] = [document];
+    for (const f of Array.from(document.getElementsByTagName("iframe"))) { try { const d = f.contentDocument; if (d?.documentElement) out.push(d); } catch { /* another site's frame */ } }
+    return out;
+  };
+  const full = () => { const ds = docs(); ds.forEach((d) => probe(d, true)); try { return measureStrip(); } finally { ds.forEach((d) => probe(d, false)); } };
   const run = () => {
     timer = 0;
     if (busy) { again = true; return; }
@@ -330,11 +579,12 @@ export function installClockStrip(): void {
       // sees the decorations too; a screen where they make a difference gets the full look while it scrolls as well.
       let m: ReturnType<typeof measureStrip>;
       if ((seeThrough || changed) && last - lastFull > 900) {
+        // Marked first, so a screen that can't be read is tried again after a while, not over and over.
+        lastFull = last;
+        changed = false;
         const quick = measureStrip();
         m = full();
-        lastFull = last;
         seeThrough = !!m && !!quick && m.background !== quick.background;
-        changed = false;
       } else if (seeThrough) {
         // A screen whose decorations change the color: it keeps the full look's color until the next full look.
         window.setTimeout(schedule, lastFull + 920 - last);
@@ -350,13 +600,19 @@ export function installClockStrip(): void {
         html.setAttribute("data-clock-strip", m.background);
         html.classList.add("clock-painted");
       }
-      const next = m.clock === "clear" ? style : isDark(m.clock) ? "DARK" : "LIGHT";
+      const tone = isClear(m.clock) ? m.clock.clear : m.clock;
+      const next = !tone ? style : isDark(tone) ? "DARK" : "LIGHT";
+      if (CHECK) html.setAttribute("data-clock-error", lastError);
       if (next && next !== style) {
         style = next;
         // "DARK" is Capacitor's name for the style made for dark backgrounds (white text).
         if (isNativeApp()) void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: next }).catch(() => { style = ""; });
       }
-    } catch { /* the next look tries again */ } finally {
+    } catch (e) {
+      // The next look tries again.
+      lastError = String(e).slice(0, 160);
+      if (CHECK) html.setAttribute("data-clock-error", lastError);
+    } finally {
       busy = false;
       if (again) { again = false; schedule(); }
     }

@@ -46,7 +46,7 @@ export default function CallHost() {
         onClose={(why) => endCall(why)} onMinimize={shrinkCall} />
     </div>
     {call.small && <div role="status" aria-label={`Call in progress with ${call.title}`} data-testid="call-pill"
-      className="fixed left-1/2 top-[max(.5rem,env(safe-area-inset-top))] z-[695] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-[#16a34a] p-1 text-white shadow-[0_10px_30px_rgba(22,163,74,.35)]">
+      className="fixed left-1/2 top-[max(.5rem,var(--sat,env(safe-area-inset-top)))] z-[695] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-[#16a34a] p-1 text-white shadow-[0_10px_30px_rgba(22,163,74,.35)]">
       <button type="button" onClick={showCall} className="flex min-h-11 min-w-0 items-center gap-2 rounded-full pl-3 pr-3 text-left text-sm font-bold hover:bg-white/10" data-testid="call-pill-return">
         <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/20">
           {call.video ? <Video className="h-4 w-4" aria-hidden /> : <Phone className="h-4 w-4" aria-hidden />}

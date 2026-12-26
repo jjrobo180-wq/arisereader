@@ -120,3 +120,64 @@ test("the podcast card's cover fits the card's own height, so its buttons show",
   assert.match(src, /className="relative h-full snap-start overflow-hidden \[container-type:size\] \[scroll-snap-stop:always\]"/);
   assert.match(src, /w-\[min\(calc\(100vw-1\.5rem\),60svh,680px,calc\(100cqh-19rem\)\)\]/);
 });
+
+test("every layer of a background is worked out right under the clock: radial, conic, sized and repeated", async () => {
+  const { gradientAt, backgroundAt } = await import("../client/src/lib/clockStrip");
+  // Aurora Racers' menu (Dec 26, 2026: the strip took the first glow's color, #65234a, over a page of #2e2956). A glow
+  // fades out without going grey, the way the browser mixes see-through colors.
+  const glow = "radial-gradient(1000px 520px at 10% -10%, rgba(236, 72, 153, 0.4), rgba(0, 0, 0, 0) 60%)";
+  const c = gradientAt(glow, 0.1, 0, 402, 1404)!;
+  assert.deepEqual(c.slice(0, 3).map(Math.round), [236, 72, 153]);
+  assert.ok(Math.abs(c[3] - 0.4 * (1 - 140.4 / 520 / 0.6)) < 0.01, String(c[3]));
+  assert.deepEqual(gradientAt(glow, 0.9, 0.5, 402, 1404), [0, 0, 0, 0], "outside the glow: nothing");
+  // A circle to its farthest corner, and an ellipse's own size in %.
+  assert.equal(toHex(gradientAt("radial-gradient(circle, rgb(0, 0, 0), rgb(200, 200, 200))", 1, 1, 100, 100)!), "#c8c8c8");
+  assert.equal(toHex(gradientAt("radial-gradient(120% 80% at 50% 0%, rgb(91, 51, 214) 0%, rgb(27, 18, 64) 55%, rgb(11, 8, 24) 100%)", 0.5, 0, 402, 874)!), "#5b33d6");
+  // Conic, from a quarter turn: right of the centre is where it starts.
+  const pie = "conic-gradient(from 90deg, rgb(255, 0, 0) 0% 50%, rgb(0, 0, 255) 50% 100%)";
+  assert.equal(toHex(gradientAt(pie, 0.5, 0.9, 100, 100)!), "#ff0000");
+  assert.equal(toHex(gradientAt(pie, 0.9, 0.4, 100, 100)!), "#0000ff");
+  // Stops in px, and repeating stripes.
+  assert.equal(toHex(gradientAt("linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 64px, rgb(255, 255, 255) 64px)", 0.5, 70 / 874, 402, 874)!), "#ffffff");
+  assert.equal(toHex(gradientAt("repeating-linear-gradient(90deg, rgb(0, 0, 0) 0px, rgb(0, 0, 0) 10px, rgb(255, 255, 255) 10px, rgb(255, 255, 255) 20px)", 25 / 100, 0.5, 100, 100)!), "#000000");
+  // Every layer, top first, as each is sized, placed and repeated; then the color.
+  const box = { left: 0, top: 0, right: 402, bottom: 874, width: 402, height: 874 };
+  const style = (o: Record<string, string>) => ({ backgroundImage: "none", backgroundSize: "auto", backgroundRepeat: "repeat", backgroundAttachment: "scroll", backgroundPosition: "0% 0%", backgroundPositionX: "0%", backgroundPositionY: "0%", backgroundColor: "rgba(0, 0, 0, 0)", backgroundClip: "border-box", ...o }) as unknown as CSSStyleDeclaration;
+  const layers = (cs: CSSStyleDeclaration, x: number, y: number) => { const out: number[][] = []; const res = backgroundAt(cs, box, 1, x, y, (l) => { out.push(l.map((v) => Math.round(v * 100) / 100)); return false; }); return { res, out }; };
+  assert.deepEqual(layers(style({ backgroundImage: "linear-gradient(rgba(255, 0, 0, 0.5), rgba(255, 0, 0, 0.5)), linear-gradient(rgb(0, 0, 255), rgb(0, 0, 255))" }), 100, 63).out, [[255, 0, 0, 0.5], [0, 0, 255, 1]]);
+  const tile = style({ backgroundImage: "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))", backgroundSize: "100% 200px", backgroundRepeat: "no-repeat", backgroundColor: "rgb(0, 255, 0)" });
+  assert.deepEqual(layers(tile, 100, 300).out, [[0, 255, 0, 1]], "below a 200px band: the color");
+  assert.equal(layers(tile, 100, 100).out.length, 2);
+  assert.deepEqual(layers(style({ backgroundImage: "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))", backgroundClip: "text" }), 100, 63).out, [], "a gradient in the letters only");
+  assert.equal(layers(style({ backgroundImage: "linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url(\"photo.jpg\")" }), 100, 63).res, "picture");
+  // What lies over a page counts too (::before and ::after), and a canvas or photo that fills the top shows itself.
+  const strip = read("client/src/lib/clockStrip.ts");
+  assert.match(strip, /for \(const which of \["::after", "::before"\]\)/);
+  assert.match(strip, /if \(surface && r\.width >= vw \* 0\.5 && r\.height >= Math\.min\(120, vh \* 0\.15\)\)/);
+  assert.match(strip, /"\*\{pointer-events:auto!important\}"/, "in a game's own page (a frame) too");
+});
+
+test("everything that leaves room for the clock leaves the app's room (--sat), never the 0 the phone can report", async () => {
+  // In the edge-to-edge iPhone app the web view can say there's no room at the top (env(safe-area-inset-top) reads 0,
+  // lib/deviceInsets.ts), and the strip behind the clock now lies over everything: a Back button or a title placed
+  // with env() alone sat under the clock, hidden (the iPhone screen check, Dec 26, 2026: the kits' Back, the CRM's and
+  // the plugin maker's top bars, the games, Mindset's questions).
+  const bare = /(?<!var\(--sat,\s?)env\(\s*safe-area-inset-top/;
+  // Todo Super App's files: the other products' own apps (left out of To Do, or apps of their own) keep their rules.
+  const { todoLeavesOut } = await import("../script/todoBundle.mjs");
+  const other = [/^pages\/trainer\//, /^notes\/main\.tsx$/, /^reader-app\.css$/, /^scholar\//, /^components\/eye-gaze\//, /^pages\/EyeGaze/];
+  for (const f of readdirSync(new URL("../client/src", import.meta.url), { recursive: true }) as string[]) {
+    if (!/\.(tsx?|css)$/.test(f) || todoLeavesOut(`client/src/${f}`) || other.some((r) => r.test(f))) continue;
+    read(`client/src/${f}`).replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).split("\n").forEach((line, i) => {
+      if (/--sat\s*:/.test(line) || /^\s*\/\//.test(line)) return; // where --sat is set; notes
+      if (f.endsWith("EarshotPlayer.tsx") && line.includes("probe.style.cssText")) return; // the home-screen web app's own reading
+      assert.doesNotMatch(line, bare, `${f}:${i + 1}`);
+    });
+  }
+  // The arcade's games leave it too: their menus, Skybound's title and map, and the games in a frame (told by the hub).
+  assert.match(read("client/src/pages/AuroraRally.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);
+  assert.match(read("client/src/pages/PaintballArena.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);
+  assert.match(read("client/src/pages/SkyboundSprint.tsx"), /sk-btn absolute left-4 top-\[calc\(1rem\+var\(--sat,0px\)\)\]/);
+  assert.match(read("client/src/pages/StandaloneGame.tsx"), /doc\.documentElement\.style\.setProperty\("--host-sat", `\$\{h\}px`\)/);
+  for (const g of ["twinlight-run", "chime-of-aoren"]) assert.match(read(`client/standalone-games/${g}.html`), /--top:var\(--host-sat,env\(safe-area-inset-top,0px\)\);/, g);
+});

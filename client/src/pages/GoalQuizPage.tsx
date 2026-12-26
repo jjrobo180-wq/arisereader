@@ -36,7 +36,7 @@ export default function GoalQuizPage() {
   const q = qs[at];
   return (
     <main className="min-h-screen bg-white text-slate-900" data-testid="goal-quiz-page">
-      <header className="sticky top-0 border-b border-slate-100 bg-white/90 px-5 pb-3 pt-[max(0.9rem,env(safe-area-inset-top))] backdrop-blur">
+      <header className="sticky top-0 border-b border-slate-100 bg-white/90 px-5 pb-3 pt-[max(0.9rem,var(--sat,env(safe-area-inset-top)))] backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3"><span className="min-w-0 flex-1 truncate text-lg font-semibold">{quiz?.title || "Quiz"}</span>{quiz && !result && <span className="text-sm font-semibold text-slate-500">{at + 1} of {qs.length}</span>}</div>
       </header>
       {quiz && !result && <div className="h-1 bg-slate-100"><div className="h-full bg-slate-900 transition-[width]" style={{ width: `${(at / Math.max(1, qs.length)) * 100}%` }} /></div>}

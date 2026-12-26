@@ -196,7 +196,7 @@ export default function MakerAI({ spec, save, records, setRecords, today, say: s
     const preview = <div className="space-y-3 p-3 sm:p-6" data-testid="maker-trying">
       <button type="button" className={ghostBtn} onClick={() => setTrying(false)}><ChevronLeft className="h-4 w-4" />Back to editing</button>
       <MakerRun spec={spec} records={records} setRecords={setRecords} today={today} say={say} /></div>;
-    return full ? createPortal(<div className="fixed inset-0 z-[1000] overflow-y-auto bg-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>{preview}</div>, document.body) : preview;
+    return full ? createPortal(<div className="fixed inset-0 z-[1000] overflow-y-auto bg-white" style={{ paddingTop: "var(--sat,env(safe-area-inset-top))" }}>{preview}</div>, document.body) : preview;
   }
 
   const chat = <div className="flex h-full min-h-0 flex-col" data-testid="maker-chat">
@@ -367,7 +367,7 @@ export default function MakerAI({ spec, save, records, setRecords, today, say: s
       </div></div>}
   </div>;
 
-  return full ? createPortal(<div className="fixed inset-0 z-[1000] bg-white" style={{ paddingTop: "env(safe-area-inset-top)" }} data-testid="maker-full-screen">{body}</div>, document.body) : body;
+  return full ? createPortal(<div className="fixed inset-0 z-[1000] bg-white" style={{ paddingTop: "var(--sat,env(safe-area-inset-top))" }} data-testid="maker-full-screen">{body}</div>, document.body) : body;
 }
 
 /** A button on the phone's toolbar. */

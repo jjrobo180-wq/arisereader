@@ -101,7 +101,7 @@ export function NotesOverlay({ screen, onClose }: { screen: NotesScreen; onClose
   const start = "note" in screen ? `note:${screen.note}` : screen.page;
   const label = "note" in screen ? "Recording" : screen.page === "upload" ? "Upload a recording" : screen.page === "memo" ? "Voice memo" : "Ask your recordings";
   const duo = useMemo<NotesDuo>(() => ({ night: false, start, top: () => null }), [start]);
-  return createPortal(<div className="fixed inset-0 z-[800] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]" role="dialog" aria-modal="true" aria-label={label} data-testid="docs-notes-overlay">
+  return createPortal(<div className="fixed inset-0 z-[800] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[var(--sat,env(safe-area-inset-top))]" role="dialog" aria-modal="true" aria-label={label} data-testid="docs-notes-overlay">
     <div className="flex items-center gap-2 border-b border-slate-200 px-2 py-1.5">
       <button type="button" onClick={onClose} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-bold text-slate-700 hover:bg-slate-100" data-testid="docs-notes-back"><ArrowLeft size={18} />Back to your document</button>
       <span className="ml-auto truncate pr-2 text-sm font-semibold text-slate-500">{label}</span>

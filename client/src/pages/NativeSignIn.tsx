@@ -313,7 +313,7 @@ function Shell({ children, anim = "welcome", dir = "fwd" }: { children: ReactNod
     document.body.style.backgroundColor = "#f6f5fb"; sendBackdrop("#f6f5fb");
     return () => { document.documentElement.style.background = was; window.dispatchEvent(new Event(BACKDROP_REFRESH)); };
   }, []);
-  return <main onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 flex flex-col overflow-hidden bg-[#f6f5fb] pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[#111018]" style={font} data-testid="native-signin">
+  return <main onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 flex flex-col overflow-hidden bg-[#f6f5fb] pb-[max(12px,env(safe-area-inset-bottom))] pt-[var(--sat,env(safe-area-inset-top))] text-[#111018]" style={font} data-testid="native-signin">
     {/* The glow sits behind the icon and fades out before the top edge, so the page meets the strip the app paints behind
         the clock (#f6f5fb) with no line (the owner, Dec 11, 2026: a lighter band showed at the top). */}
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(70%_42%_at_50%_42%,rgba(122,104,235,.14),transparent_100%)]" />

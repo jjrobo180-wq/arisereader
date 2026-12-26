@@ -381,7 +381,7 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
           {bigPic ? <div className="relative w-full overflow-hidden" style={{ height: heroH + 56 }}>
             <img src={c.image} alt={c.title} className="h-full w-full object-cover" loading={active ? "eager" : "lazy"} draggable={false} />
             <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-[#100e1c]" />
-          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(env(safe-area-inset-top)+4rem))]" style={{ minHeight: heroH + 76 }}>
+          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(var(--sat,env(safe-area-inset-top))+4rem))]" style={{ minHeight: heroH + 76 }}>
             <img src={c.image} alt={c.title} className="h-[150px] max-w-[70%] rounded-2xl object-cover shadow-[0_20px_40px_-14px_rgba(0,0,0,.8)] ring-1 ring-white/10" loading={active ? "eager" : "lazy"} draggable={false} />
           </div> : <div style={{ height: 96 }} />}
           <div className={`relative mx-auto max-w-[700px] ${pad} ${bigPic ? "-mt-14" : framed ? "mt-4" : ""}`}>{head}</div>
@@ -389,7 +389,7 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
       </section>
       {/* The rest of the article, a page per card. */}
       {pages?.slice(1).map((blocks, i) => <section key={i} className="relative h-full w-full shrink-0 snap-start snap-always" aria-label={`${c.title}, page ${i + 2} of ${count}`}>
-        <div className={`mx-auto h-full ${pad} pt-[max(5.5rem,calc(env(safe-area-inset-top)+4.5rem))]`} style={{ maxWidth: wide ? textW + 120 : 700 }}>
+        <div className={`mx-auto h-full ${pad} pt-[max(5.5rem,calc(var(--sat,env(safe-area-inset-top))+4.5rem))]`} style={{ maxWidth: wide ? textW + 120 : 700 }}>
           <p className="mb-3 truncate text-[12px] font-extrabold uppercase tracking-[.12em] text-white/45">{c.title}</p>
           <div className={`wk-text ${wide ? "wk-wide" : ""}`}><PageBlocks blocks={blocks} /></div>
           {i + 2 === count && <div className="mt-6 border-t border-white/10 pt-4">
@@ -760,7 +760,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
     </div>
 
     {open && <SwipeFeed key={modeKey(mode)} ref={feedRef} pages={pages} label="Arise Wiki" onClose={close} onIndex={onIndex} onNearEnd={() => void more(8)} top={top} />}
-    {open && searching && <div className="fixed inset-0 z-[540] bg-[#0d0b1a]/95 px-4 pt-[max(1rem,env(safe-area-inset-top))] text-white backdrop-blur" role="dialog" aria-modal="true" aria-label="Search">
+    {open && searching && <div className="fixed inset-0 z-[540] bg-[#0d0b1a]/95 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))] text-white backdrop-blur" role="dialog" aria-modal="true" aria-label="Search">
       <div className="mx-auto max-w-xl">
         <div className="mb-3 flex items-center justify-between"><p className="text-[15px] font-extrabold">Search and swipe</p><button type="button" onClick={() => setSearching(false)} aria-label="Close search" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10"><X size={18} /></button></div>
         <SearchBox dark autoFocus onSearch={searchFor} onPick={pickTitle} />

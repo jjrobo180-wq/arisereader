@@ -13,7 +13,7 @@ function safeAreaTop(): number {
   if (safeTopCache !== null) return safeTopCache;
   if (typeof document === "undefined") return 0;
   const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none";
+  probe.style.cssText = "position:fixed;top:0;left:0;height:var(--sat,env(safe-area-inset-top,0px));visibility:hidden;pointer-events:none";
   document.body.appendChild(probe);
   safeTopCache = probe.offsetHeight || 0;
   probe.remove();

@@ -94,7 +94,7 @@ export default function ReaderSubscribe() {
   ];
 
   return (
-    <main className="min-h-[100dvh] bg-[#0f1020] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))] text-white" data-testid="reader-subscribe">
+    <main className="min-h-[100dvh] bg-[#0f1020] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,var(--sat,env(safe-area-inset-top)))] text-white" data-testid="reader-subscribe">
       <div className="mx-auto max-w-md">
         <div className="flex items-center justify-between">
           <span className="text-lg font-black tracking-tight">Arise <span className="text-violet-400">Reader</span></span>
