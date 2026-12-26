@@ -6,7 +6,7 @@
 // change repaints the whole app at once. Shared by Cooked and Cooked PT.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Moon, Smartphone, Sun, X } from "lucide-react";
+import { ArrowLeft, Check, Moon, Smartphone, Sun, X } from "lucide-react";
 import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { DRAG_START, dragOffset, shouldDismiss } from "@shared/sheetDrag";
@@ -49,10 +49,10 @@ const LAYOUT_CSS = `:root{--fit-display:${LAYOUTS.athletic.display};--fit-font:$
     return head + mode("light") + mode("dark"); }).join("")
   + ROUND_CSS;
 
-// ——— Inside Arise To Duo ——————————————————————————————————————————————————————————————————————————
-// Cooked and Cooked PT are also plugins inside Arise To Duo (shared/superApps.ts). There they wear To Duo's
-// look, over whatever was picked in the app itself: To Duo's page color, white cards with a hairline edge,
-// its violet and its Barlow type, in To Duo's Day or Night (pages/todoNight.css). Set on the page only
+// ——— Inside Todo Super App ——————————————————————————————————————————————————————————————————————————
+// Cooked and Cooked PT are also plugins inside Todo Super App (shared/superApps.ts). There they wear To Do's
+// look, over whatever was picked in the app itself: To Do's page color, white cards with a hairline edge,
+// its violet and its Barlow type, in To Do's Day or Night (pages/todoNight.css). Set on the page only
 // while one of them is showing (useDuoLook), so the Cooked apps keep their own look everywhere else.
 const DUO_TOKENS = {
   light: {
@@ -62,35 +62,68 @@ const DUO_TOKENS = {
     nav: "rgba(255,255,255,.96)", "nav-border": "#e7e8f0", "nav-shadow": "0 10px 30px rgba(23,21,43,.10)", body: "#e9eaf2", muscle: "#d4d6e2", gap: "#ffffff",
   },
   dark: {
-    bg: "#0e0d1a", glow: "linear-gradient(#0e0d1a, #0e0d1a)", card: "#191730", "card-bg": "#191730", "card-shadow": "0 0 0 1px #2c2a4c",
-    card2: "#1f1d38", line: "#2c2a4c", text: "#f1effa", dim: "#9a97b8", steel: "#cfcce3", track: "rgba(255,255,255,.09)",
-    accent: "#a99cf5", "on-accent": "#16132a", "accent-rgb": "169,156,245", "accent-deep": "#6e5ae0", "accent-hi": "#c6bdfa", "ember-soft": "#26234a", tint: "rgba(169,156,245,.16)", "glow-tint": "#26234a",
-    nav: "rgba(25,23,48,.96)", "nav-border": "#2c2a4c", "nav-shadow": "0 12px 32px rgba(0,0,0,.5)", body: "#26234a", muscle: "#36325e", gap: "#191730",
+    bg: "#191919", glow: "linear-gradient(#191919, #191919)", card: "#202020", "card-bg": "#202020", "card-shadow": "0 0 0 1px #2f2f2f",
+    card2: "#262626", line: "#2f2f2f", text: "#ededeb", dim: "#9b9a97", steel: "#c9c9c6", track: "rgba(255,255,255,.09)",
+    accent: "#a99cf5", "on-accent": "#16132a", "accent-rgb": "169,156,245", "accent-deep": "#6e5ae0", "accent-hi": "#c6bdfa", "ember-soft": "#2c2c2c", tint: "rgba(169,156,245,.16)", "glow-tint": "#2c2c2c",
+    nav: "rgba(32,32,32,.96)", "nav-border": "#2f2f2f", "nav-shadow": "0 12px 32px rgba(0,0,0,.5)", body: "#2c2c2c", muscle: "#3a3a3a", gap: "#202020",
   },
 } as const;
-/** To Duo's type: Barlow throughout, headings heavy but not shouting (no capitals, no condensed face). */
+/** To Do's type: Barlow throughout, headings heavy but not shouting (no capitals, no condensed face). */
 const DUO_TYPE = {
   display: "'Barlow', Arial, Helvetica, sans-serif", font: "'Barlow', Arial, Helvetica, sans-serif", "display-w": "800", "display-case": "none", "display-ls": "-.01em",
   rk: "1", "btn-font": "var(--fit-font)", "btn-case": "none", "btn-size": "16px", num: "'Barlow', Arial, Helvetica, sans-serif",
 };
+/** Workouts in a hub (Dec 7, 2026): its screens open in the page; only the newest shows, and the page hides under it.
+ *  A full-screen layer (the live workout, its report) lies in the page's flow instead of over everything. And the
+ *  plain hub look: the hub's Inter type, white cards with a hairline, no cover art (FitPlainCtx). */
+const PAGES_CSS = `[data-fit-subpages]:empty{display:none}[data-fit-subpages]>[data-fit-subpage]:not(:last-child){display:none}`
+  + `[data-fit-pages]:has(>[data-fit-subpages]>[data-fit-subpage])>[data-fit-pagebody]{display:none}`
+  + `[data-fit-subpages]>[data-fit-subpage]>.fixed.inset-0{position:relative!important;inset:auto!important;z-index:auto!important;min-height:70vh;padding-top:0!important;background:transparent!important}`
+  + `[data-fit-subpages]>[data-fit-subpage]>.fixed.inset-0>.absolute.inset-0{display:none}`
+  + `[data-fit-workouts]{--fit-font:'Inter',system-ui,sans-serif;--fit-display:'Inter',system-ui,sans-serif;--fit-num:'Inter',system-ui,sans-serif;--fit-display-w:700;--fit-display-case:none;--fit-display-ls:-.01em;--fit-btn-font:'Inter',system-ui,sans-serif;--fit-btn-case:none;--fit-btn-size:15px;font-family:'Inter',system-ui,sans-serif}`
+  + `html[data-fit-duo="light"] [data-fit-workouts]{--fit-bg:#ffffff;--fit-glow:linear-gradient(#fff,#fff);--fit-card:#ffffff;--fit-card-bg:#ffffff;--fit-card-shadow:0 0 0 1px #ebebea;--fit-card2:#f7f7f5;--fit-line:#ebebea;--fit-text:#191919;--fit-dim:#787774;--fit-steel:#55534e;--fit-track:#efefed}`
+  + `html[data-fit-duo="dark"] [data-fit-workouts]{--fit-card-shadow:0 0 0 1px var(--fit-line)}`
+  + `[data-fit-workouts] .rounded-\\[1\\.5rem\\]{border-radius:14px}`
+  // The plain look's labels: no wide-spaced capitals in lilac (a level, a program's goal) and quieter big numbers.
+  + `[data-fit-workouts] .tracking-\\[\\.14em\\],[data-fit-workouts] .tracking-\\[\\.16em\\]{letter-spacing:.02em!important;text-transform:none!important}`
+  // Settings and Edit tabs as a page (FitSettingsFrame.tsx): hairline groups, the icons in lilac, the hub's sizes.
+  + `.fit-native-plain section>div.divide-y{box-shadow:0 0 0 1px var(--fit-line);background:var(--fit-card)!important}`
+  + `.fit-native-plain .rounded-\\[7px\\]{background:var(--fit-tint)!important;color:var(--fit-accent)!important}`
+  + `.fit-native-plain .text-\\[17px\\]{font-size:15px!important}.fit-native-plain h3{font-size:12px!important;font-weight:600;letter-spacing:.06em;color:var(--fit-dim)!important;padding-left:2px!important}`;
 /** Wins over every Cooked theme and layout (they set the same variables on the same element). */
 const important = (t: Record<string, string>) => Object.entries(t).map(([k, x]) => `--fit-${k}:${x} !important`).join(";");
 export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.light, ...DUO_TYPE })}}html[data-fit-duo="dark"]{${important({ ...DUO_TOKENS.dark, ...DUO_TYPE })}}`
-  // To Duo is calm: no shine sweeping across cards, nothing popping, wiggling or sliding in. Rings and bars still fill.
+  // Sideways rows of chips and days scroll by swipe without a gray scrollbar under them, as on the phone (the owner's audit, Dec 13, 2026).
+  + `html[data-fit-duo] [data-fit-embed] .overflow-x-auto{scrollbar-width:none}html[data-fit-duo] [data-fit-embed] .overflow-x-auto::-webkit-scrollbar{display:none}`
+  // In the phone's plain (Lilac) look the fitness pages take the same charcoal and grays as the page around them,
+  // at night and by day, not their own navy-violet (the owner's audit, Dec 13, 2026). Kept here, not in the startup CSS.
+  + `html:has([data-phone-look="lilac"][data-phone-night])[data-fit-duo="dark"]{--fit-bg:#191919!important;--fit-glow:linear-gradient(#191919,#191919)!important;--fit-card:#202020!important;--fit-card-bg:#202020!important;--fit-card-shadow:0 0 0 1px #2f2f2f!important;--fit-card2:#2c2c2c!important;--fit-line:#2f2f2f!important;--fit-text:#e3e3e1!important;--fit-dim:#9b9a97!important;--fit-steel:#d4d4d2!important;--fit-ember-soft:#2a2a2a!important;--fit-glow-tint:#2a2a2a!important;--fit-tint:#2a2a2a!important;--fit-nav:rgba(32,32,32,.96)!important;--fit-nav-border:#2f2f2f!important;--fit-body:#2a2a2a!important;--fit-muscle:#3a3a3a!important;--fit-gap:#202020!important;}html:has([data-phone-look="lilac"]:not([data-phone-night]))[data-fit-duo="light"]{--fit-bg:#ffffff!important;--fit-glow:linear-gradient(#ffffff,#ffffff)!important;--fit-card-shadow:0 0 0 1px #e9e9e7!important;--fit-card2:#f1f1ef!important;--fit-line:#e9e9e7!important;--fit-text:#37352f!important;--fit-dim:#787774!important;--fit-steel:#55534e!important;--fit-track:#efefed!important;--fit-body:#e9e9e7!important;--fit-muscle:#d6d6d3!important;--fit-tint:#f1f1ef!important;--fit-ember-soft:#f1f1ef!important;--fit-glow-tint:#f1f1ef!important;}`
+  // To Do is calm: no shine sweeping across cards, nothing popping, wiggling or sliding in. Rings and bars still fill.
   + `html[data-fit-duo] .fit-shine::after{display:none!important}html[data-fit-duo] .fit-in,html[data-fit-duo] .fit-slide,html[data-fit-duo] .fit-pop,html[data-fit-duo] .fit-wiggle,html[data-fit-duo] .fit-pulse{animation:none!important}`
-  // To Duo's shapes: rounder cards and boxes, its text fields (white with a hairline edge).
+  // To Do's shapes: rounder cards and boxes, its text fields (white with a hairline edge).
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[14px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[16px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[18px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[20px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[14px\\]{border-radius:1.25rem}`
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[12px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[12px\\]{border-radius:.75rem}`
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
-/** True inside Arise To Duo (Cooked and Cooked PT as plugins): pieces draw in To Duo's own way. Given by the To Duo wrapper. */
+/** True inside Todo Super App (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
-/** The app's name where people read it: "Arise Health & Fitness" inside Arise To Duo (Nov 24, 2026), "Cooked" in the
+/** The app's name as the person sees it: "Todo Super App" inside To Do, "Cooked" in the Cooked app. */
+export function AppName() { return <>{useContext(InDuoCtx) ? "Todo Super App" : "Cooked"}</>; }
+/** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
+ *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
+ *  closes (FitApp.tsx); null everywhere else, so every other screen keeps its sheets. */
+export const FitPagesCtx = createContext<HTMLElement | null>(null);
+/** The plain hub look for Workouts (Dec 7, 2026): no cover art, plain cards, the hub's type and lilac. */
+export const FitPlainCtx = createContext(false);
+/** The tracker's own name when it opens as its own app (Water, Steps…): its heading is already at the top, so a
+ *  screen of the same name doesn't say it a second time (the owner's audit, Dec 13, 2026). */
+export const FitTitleCtx = createContext("");
+/** The app's name where people read it: "Arise Health & Fitness" inside Todo Super App (Nov 24, 2026), "Cooked" in the
  *  Cooked app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
   const duo = useContext(InDuoCtx);
   return duo ? { name: "Arise Health & Fitness", short: "Health & Fitness", duo } : { name: "Cooked", short: "Cooked", duo };
 }
-/** To Duo's Day or Night while Cooked or Cooked PT shows inside it; null on their own. */
+/** To Do's Day or Night while Cooked or Cooked PT shows inside it; null on their own. */
 let duoLook: "light" | "dark" | null = null;
 export const inDuo = () => duoLook !== null;
 
@@ -104,7 +137,7 @@ export const THEME_CSS = BASE_CSS + PALETTE_IDS.map((id) =>
   `[data-fit-theme="dark"][data-fit-black="1"][data-fit-palette="${id}"]{${vars({ ...BLACK, ...paletteTokens(id, "dark", true) })}}`).join("")
   // Before a theme is set (or on pages without one), Ember's extras are the defaults.
   + `:root{${vars(paletteTokens("ember", "light"))}}[data-fit-theme="dark"]{${vars(paletteTokens("ember", "dark"))}}`
-  + LAYOUT_CSS + DUO_CSS;
+  + LAYOUT_CSS + DUO_CSS + PAGES_CSS;
 
 // "lime" is the accent's old name (it was lime green); every screen uses it, so it keeps the name.
 export const C = { bg: v("bg"), card: v("card"), card2: v("card2"), line: v("line"), text: v("text"), dim: v("dim"), lime: v("accent"), orange: v("amber"), blue: v("blue"), pink: v("pink"), red: v("red"), steel: v("steel"), green: v("green"), track: v("track"), emberSoft: v("ember-soft"), tint: v("tint"), body: v("body"), muscle: v("muscle"), gap: v("gap"), nav: v("nav"), navBorder: v("nav-border"), navShadow: v("nav-shadow"), ink: "var(--fit-on-accent)", deep: "var(--fit-accent-deep)", hi: "var(--fit-accent-hi)" };
@@ -134,7 +167,7 @@ function ensureStyles() {
 export function applyTheme() {
   if (typeof document === "undefined" || !document.documentElement) return;
   ensureStyles();
-  // Inside To Duo, To Duo's Day or Night decides (and To Duo looks after the clock's color itself).
+  // Inside To Do, To Do's Day or Night decides (and To Do looks after the clock's color itself).
   const t = duoLook ?? resolvedTheme();
   document.documentElement.setAttribute("data-fit-theme", t);
   document.documentElement.setAttribute("data-fit-palette", paletteChoice());
@@ -172,7 +205,7 @@ export function setPalette(p: PaletteId) { try { localStorage.setItem(PALETTE_KE
 export function setTrueBlack(on: boolean) { try { localStorage.setItem(BLACK_KEY, on ? "1" : "0"); } catch { /* private mode */ } applyTheme(); }
 /** The accent showing now as #rrggbb, for things that can't take a CSS variable (map lines, canvas). */
 export const accentNow = () => duoLook ? DUO_TOKENS[duoLook].accent : PALETTES[paletteChoice()][resolvedTheme()][0];
-/** Cooked or Cooked PT inside Arise To Duo: To Duo's look on the page while it shows (null: their own). */
+/** Cooked or Cooked PT inside Todo Super App: To Do's look on the page while it shows (null: their own). */
 export function useDuoLook(mode: "light" | "dark" | null) {
   useEffect(() => {
     if (!mode) return;
@@ -250,7 +283,7 @@ export const FIT_CSS = `
 @keyframes fitSlide{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:none}}
 .fit-sheet{animation:fitSheet .38s cubic-bezier(.2,.9,.2,1) backwards}
 @keyframes fitSheet{from{opacity:.4;transform:translateX(100%)}to{opacity:1;transform:none}}
-/* The bottom sheet inside To Duo: slides up from the bottom of the phone (or fades in on a computer) over a fading scrim. */
+/* The bottom sheet inside To Do: slides up from the bottom of the phone (or fades in on a computer) over a fading scrim. */
 .fit-duo-scrim{animation:fitDuoScrim .22s ease-out backwards}
 @keyframes fitDuoScrim{from{opacity:0}to{opacity:1}}
 .fit-duo-sheet{animation:fitDuoSheet .36s cubic-bezier(.32,.72,0,1) backwards}
@@ -319,7 +352,7 @@ export function Title({ children, right }: { children: ReactNode; right?: ReactN
 
 export function Btn({ children, onClick, kind = "primary", className = "", disabled, testId, type = "button", form }: { children: ReactNode; onClick?: () => void; kind?: "primary" | "ghost" | "soft" | "danger"; className?: string; disabled?: boolean; testId?: string; type?: "button" | "submit"; /** The id of the form a submit button sends, when the button sits outside it (in a sheet's pinned footer). */ form?: string }) {
   const st = kind === "primary" ? { background: C.lime, color: "var(--fit-on-accent)" } : kind === "soft" ? { background: C.card2, color: C.text } : kind === "danger" ? { background: "rgba(255,77,77,.14)", color: C.red } : { background: "transparent", color: C.lime };
-  // To Duo's buttons: sentence case, its type, a little smaller and softer.
+  // To Do's buttons: sentence case, its type, a little smaller and softer.
   if (useContext(InDuoCtx)) return <button type={type} form={form} onClick={onClick} disabled={disabled} data-testid={testId} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition active:scale-[.98] disabled:opacity-40 ${className}`}
     style={{ ...st, ...(kind === "soft" ? { boxShadow: `inset 0 0 0 1px ${C.line}`, background: C.card } : {}) }}>{children}</button>;
   return <button type={type} form={form} onClick={onClick} disabled={disabled} data-testid={testId} className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-[10px] px-5 tracking-[.04em] transition active:scale-[.97] disabled:opacity-40 ${className}`} style={{ ...st, fontFamily: "var(--fit-btn-font)", fontSize: "var(--fit-btn-size)", textTransform: "var(--fit-btn-case)" as React.CSSProperties["textTransform"], fontWeight: 800 }}>{children}</button>;
@@ -380,6 +413,9 @@ export function Columns({ items, color = C.lime }: { items: { label: string; val
  *  "fixed" screen inside it: it opened partway down the list, with the screen behind showing at its
  *  sides. On the body nothing can. */
 export function Layer({ children }: { children: ReactNode }) {
+  const host = useContext(FitPagesCtx);
+  // In Workouts' page (FitPagesCtx): in the page, as the newest page, never over it.
+  if (host) return createPortal(<div data-fit-subpage="">{children}</div>, host);
   if (typeof document === "undefined" || !document.body) return <>{children}</>;
   return createPortal(children, document.body);
 }
@@ -432,7 +468,7 @@ function useSheetDrag(onClose: () => void) {
 /** A screen that slides in from the right over the app (full height on phones). With `inline`, the
  *  same content is drawn as a tab instead: a big heading, no close button.
  *
- *  Inside To Duo it is an iPhone-style bottom sheet instead: a grab handle you can swipe down, a pinned title
+ *  Inside To Do it is an iPhone-style bottom sheet instead: a grab handle you can swipe down, a pinned title
  *  bar, optional pinned `top` (a search box and its tabs) and `footer` (the main button) so only the list
  *  or form between them scrolls, and it rests on top of the keyboard instead of behind it (.kb-sheet,
  *  lib/keyboardInset.ts). `tall` gives it a steady height for long lists so it doesn't jump as they change.
@@ -440,18 +476,30 @@ function useSheetDrag(onClose: () => void) {
 export function Sheet({ title, onClose, children, testId, right, inline, top, footer, tall }: { title: string; onClose: () => void; children: ReactNode; testId?: string; right?: ReactNode; inline?: boolean; top?: ReactNode; footer?: ReactNode; tall?: boolean }) {
   useEffect(() => { if (inline) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, inline]);
   const duo = useContext(InDuoCtx);
+  const pages = useContext(FitPagesCtx);
+  // Inside a tracker opened as its own app, its name (or the tab picked under it) already says which screen this is.
+  const sameTitle = !!useContext(FitTitleCtx);
   // The page behind a bottom sheet stays put while the sheet is open (it used to scroll along under your finger).
-  useEffect(() => (duo && !inline ? lockPageScroll({ fixed: true }) : undefined), [duo, inline]);
+  useEffect(() => (duo && !inline && !pages ? lockPageScroll({ fixed: true }) : undefined), [duo, inline, pages]);
   const sheet = useSheetDrag(onClose);
   const plainFooter = footer ? <div className="mt-6">{footer}</div> : null;
-  // On its own (not inside To Duo) a screen's main button sticks to the bottom of what scrolls, as it did before.
+  // On its own (not inside To Do) a screen's main button sticks to the bottom of what scrolls, as it did before.
   const stuckFooter = footer ? <div className="sticky bottom-0 mt-6 pb-2 pt-3" style={{ background: C.bg }}>{footer}</div> : null;
   if (inline) return <div data-testid={testId}>
-    {duo ? <div className="mb-3 flex items-end justify-between gap-3 px-1"><h2 className="text-xl font-bold" style={{ color: C.text }}>{title}</h2>{right}</div>
+    {duo ? (sameTitle ? (right ? <div className="mb-3 flex justify-end px-1">{right}</div> : null) : <div className="mb-3 flex items-end justify-between gap-3 px-1"><h2 className="text-xl font-bold" style={{ color: C.text }}>{title}</h2>{right}</div>)
       : <div className="mb-3 flex items-end justify-between px-1"><h1 className="text-[46px] leading-[.95]" style={display}>{title}</h1>{right}</div>}
     {top}{children}{plainFooter}
   </div>;
-  // Inside To Duo: To Duo's own box (from the bottom on a phone, centered on a computer) over a dimmed page,
+  // Workouts in a hub: a page of its own in the page, with Back, its title and its buttons (no pop-up).
+  if (pages) return <Layer><section aria-label={title} data-testid={testId} data-fit-page="">
+    <div className="flex min-h-11 items-center justify-between gap-3">
+      <button type="button" onClick={onClose} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[14px] font-medium hover:bg-black/5" style={{ color: C.dim }} data-testid="fit-page-back"><ArrowLeft className="h-4 w-4" />Back</button>
+      {right && <div className="flex items-center gap-2">{right}</div>}
+    </div>
+    <h2 className="mb-4 mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]" style={{ color: C.text }}>{title}</h2>
+    {top}{children}{plainFooter}
+  </section></Layer>;
+  // Inside To Do: To Do's own box (from the bottom on a phone, centered on a computer) over a dimmed page,
   // not a screen sliding over everything, so the menu and the app stay where they were.
   if (duo) return <Layer><div className="kb-sheet fit-duo-scrim fixed inset-0 z-[80] flex items-end justify-center bg-[#16152a]/65 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div ref={sheet.box} role="dialog" aria-modal="true" aria-label={title} data-testid={testId} data-fit-duo-modal data-sheet-tall={tall ? "" : undefined}

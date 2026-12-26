@@ -11,7 +11,7 @@ const apps = () => read("client/src/components/arise-notes/NotesApps.tsx");
 
 test("the App Gallery offers sticky notes, Sheets, Slides, Docs and more", () => {
   const c = catalog();
-  for (const [id, name] of [["stickies", "Sticky Notes"], ["sheets", "A.R.I.S.E. Sheets"], ["slides", "A.R.I.S.E. Slides"], ["docs", "A.R.I.S.E. Docs"], ["flashcards", "Flashcards"], ["lists", "Checklists"], ["focus", "Focus Timer"], ["whiteboard", "Whiteboard"]]) {
+  for (const [id, name] of [["stickies", "Sticky Notes"], ["sheets", "Arise Sheets"], ["slides", "Arise Slides"], ["docs", "Arise Docs"], ["flashcards", "Flashcards"], ["lists", "Checklists"], ["focus", "Focus Timer"], ["whiteboard", "Whiteboard"]]) {
     assert.match(c, new RegExp(`\\{ id: "${id}", name: "${name.replace(/\./g, "\\.")}"`), `${name} is in the gallery`);
   }
 });
@@ -19,7 +19,7 @@ test("the App Gallery offers sticky notes, Sheets, Slides, Docs and more", () =>
 test("every app in the gallery opens to something", () => {
   const a = apps();
   for (const id of ["stickies", "lists", "whiteboard", "flashcards", "focus"]) assert.match(a, new RegExp(`app\\.id === "${id}" && <`), `${id} has a screen`);
-  // Sheets, Slides, Docs and Design are A.R.I.S.E. Office, whose files live in the account.
+  // Sheets, Slides, Docs and Design are Arise WorkHub Essentials, whose files live in the account.
   assert.match(a, /<OfficeApp config=\{OFFICE_KINDS\[app\.id === "sheets" \? "sheet" : app\.id === "slides" \? "slides" : app\.id === "design" \? "design" : "doc"\]\} \/>/);
 });
 

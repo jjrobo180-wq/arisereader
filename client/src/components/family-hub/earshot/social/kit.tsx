@@ -38,6 +38,8 @@ export const ACCENT = "#ff6a1f";
 /** What every screen gets: the server, the signed-in person, and ways to move around the app. */
 export type SCtx = {
   api: Api; say: (m: string) => void; me: Profile | null;
+  /** Arise Social (a social network for everyone, not podcast talk): no episode posts (Dec 12, 2026). */
+  general?: boolean;
   openProfile: (handle: string) => void; openPost: (p: Post | string) => void; openTag: (tag: string) => void;
   openChatWith: (handle: string) => void; compose: (o?: { quote?: Post }) => void; sharePost: (p: Post) => void;
   /** True (and the profile maker opens) when they need a profile first. */
@@ -146,7 +148,7 @@ export const SX_CSS = `
 .sx-composer-media{display:grid;place-items:center;width:39px;height:39px;border-radius:10px;background:var(--elev);color:var(--fg)}
 .sx-composer-media:hover{background:var(--elev2)}
 .sx-join{padding:28px 23px;border-bottom:1px solid var(--line)}
-.sx-join-eyebrow{color:var(--accent);font-size:10px;letter-spacing:.18em;font-weight:800;margin-bottom:10px}
+.sx-join-eyebrow{color:color-mix(in srgb,var(--accent) 82%,#000);font-size:10px;letter-spacing:.18em;font-weight:800;margin-bottom:10px}
 .sx-mobile-nav{box-sizing:content-box;display:flex;position:absolute;bottom:0;left:0;right:0;z-index:40;height:58px;padding-bottom:var(--ps-safe-b,0px);border-top:1px solid var(--line)}
 .sx-mobile-nav button{color:var(--muted)}
 .sx-mobile-nav button[aria-current="page"]{color:var(--fg)}

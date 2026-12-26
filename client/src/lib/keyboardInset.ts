@@ -8,7 +8,14 @@
 // being typed in visible inside its sheet. A box inside an element marked data-keyboard-top (like
 // the food search) is brought to the top instead, so what it finds shows in the room below it.
 
+import { isNativeApp, nativeListen } from "./nativeApp";
+
 const OPEN = "kb-open";
+/** In the iPhone app the page itself is made shorter only after the keyboard has finished coming up (the
+ *  native keyboard plugin waits for its animation), so a sheet sat behind the keyboard and then jumped up.
+ *  There the keyboard's "will show" (with its height) lifts the sheets right away, sliding with the keyboard
+ *  (keyboard-inset.css, html.kb-lift), and the later resize changes nothing on screen (Dec 5, 2026). */
+const LIFT = "kb-lift", LIFT_ON = "kb-lift-on", SNAP = "kb-lift-snap";
 let watching = false;
 
 /** Whether the focused element brings up the keyboard. */
@@ -54,7 +61,9 @@ export function watchKeyboard(): void {
   // After the sheet has been resized: two frames, so the new layout is in place.
   const reveal = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => revealInSheet(document.activeElement)); }); };
 
+  let lifted = false;
   const update = () => {
+    if (lifted) return; // the keyboard plugin's events decide while it is up
     const full = Math.max(window.innerHeight, root.clientHeight);
     const up = full - vv.height > 120 && Math.abs(vv.scale - 1) < 0.05 && typing();
     if (up) {
@@ -71,6 +80,35 @@ export function watchKeyboard(): void {
       open = false;
     }
   };
+
+  if (isNativeApp()) {
+    // The sheet keeps its full size and its background (no page showing under it); what's inside it rises by the
+    // keyboard's height, sliding with the keyboard. When the app's page is made shorter a moment later, the rise
+    // drops by exactly as much, in the same frame, so nothing on screen moves (Dec 5, 2026).
+    root.classList.add(LIFT);
+    let kh = 0, startH = 0;
+    const setLift = (px: number, snap: boolean) => {
+      if (snap) root.classList.add(SNAP);
+      root.style.setProperty("--kb-lift", `${Math.max(0, Math.round(px))}px`);
+      if (snap) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove(SNAP)));
+    };
+    void nativeListen("Keyboard", "keyboardWillShow", (info: { keyboardHeight?: number }) => {
+      const h = Number(info?.keyboardHeight) || 0;
+      if (h < 120 || !typing()) return;
+      if (!lifted) startH = window.innerHeight;
+      kh = h; lifted = true;
+      root.classList.add(LIFT_ON);
+      setLift(kh - (startH - window.innerHeight), false);
+      window.setTimeout(() => revealInSheet(document.activeElement), 320);
+    });
+    window.addEventListener("resize", () => { if (lifted) setLift(kh - (startH - window.innerHeight), true); });
+    void nativeListen("Keyboard", "keyboardWillHide", () => {
+      if (!lifted) return;
+      lifted = false; kh = 0;
+      root.classList.remove(LIFT_ON);
+      root.style.removeProperty("--kb-lift");
+    });
+  }
 
   vv.addEventListener("resize", update);
   vv.addEventListener("scroll", update);

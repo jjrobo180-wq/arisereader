@@ -1,22 +1,38 @@
 // Family & settings: who's in the family, and which parts of the hub are switched on.
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Rocket, BadgeCheck as BadgeCheckIcon4 } from "lucide-react";
+import { BookCopy as StudyCopy } from "lucide-react";
+import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { Share2, Apple, BookMarked, CalendarDays, Check, Droplets, History, Hourglass, NotebookPen, Pill, Newspaper, Quote, ShoppingCart, SmilePlus, Target, Pencil, Plane, Plus, Smile, Sparkles, StickyNote, Trash2, TrendingUp, UserPlus, Vote, Wallet, Wind, Shuffle, HeartHandshake, BookOpen, Link2, Users } from "lucide-react";
 import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member } from "@shared/familyHub";
 import { Avatar, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, type SectionProps } from "./ui";
 import { KIT_DEFS, type KitLifeId } from "@shared/pluginKit";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
-import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3 } from "lucide-react";
+import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3, ShieldCheck as SafetyShield, Trophy as SportsTrophy } from "lucide-react";
+import { BookOpen as BookOpenIcon5, GraduationCap as GradIcon5, MessageCircle as SocialIcon5, Music as MusicIcon5, Radio as RadioIcon5 } from "lucide-react";
 import { Coins as CoinsIcon2, CreditCard as CreditCardIcon2, Dumbbell as DumbbellIcon2, Gauge as GaugeIcon2, Globe as GlobeIcon2, GraduationCap as GraduationCapIcon2, Hammer as HammerIcon2, HandCoins as HandCoinsIcon2, Handshake as HandshakeIcon2, Heart as HeartIcon2, HeartPulse as HeartPulseIcon2, Landmark as LandmarkIcon2, ListChecks as ListChecksIcon2, Moon as MoonIcon2, ShieldCheck as ShieldCheckIcon2, Sparkles as SparklesIcon2, Star as StarIcon2, Stethoscope as StethoscopeIcon2, Timer as TimerIcon2, Utensils as UtensilsIcon2 } from "lucide-react";
 import { ArrowLeftRight as ArrowLeftRightIcon, BookOpen as BookOpenIcon, Cake as CakeIcon, Calculator as CalculatorIcon, Car as CarIcon, ChefHat as ChefHatIcon, CloudSun as CloudSunIcon, CreditCard as CreditCardIcon, Flower2 as Flower2Icon, Gift as GiftIcon, Heart as HeartIcon, Mountain as MountainIcon, PawPrint as PawPrintIcon, Phone as PhoneIcon, PiggyBank as PiggyBankIcon, Repeat as RepeatIcon, Timer as TimerIcon, Tv as TvIcon, UtensilsCrossed as UtensilsCrossedIcon, Wrench as WrenchIcon } from "lucide-react";
 
 const EMOJI = ["🙂", "😎", "🦄", "🦖", "🐱", "🐶", "🌟", "⚽", "🎨", "🎮", "🌸", "🚀", "👑", "🐻", "🦊", "🐢"];
 export const SECTION_INFO: Record<FamilySection, { label: string; detail: string; icon: ReactNode }> = {
   home: { label: "Home", detail: "Today at a glance", icon: null },
-  risescore: { label: "Rise Score", detail: "How you're doing today, this week and this year", icon: <TrendingUp size={17} /> },
+  lifescore: { label: "Life Score", detail: "Every part of your life scored, with the science and how to raise it", icon: <GaugeIcon2 size={17} /> },
+  wiki: { label: "Arise Wiki", detail: "Every Wikipedia article as an endless swipe feed that learns what you like", icon: <WikiGlobe size={17} /> },
+  screen: { label: "Arise Movies", detail: "Movies and shows as a swipe feed of trailers, with a watchlist", icon: <ScreenClapper size={17} /> },
+  healthlite: { label: "Health", detail: "Food, water, steps and weight in one simple page", icon: <HealthLitePulse size={17} /> },
+  checkin: { label: "Daily Check-in", detail: "A 60-second check-in each day: your check-ins, your streak and your why", icon: <CheckinCircle size={17} /> },
+  spinners: { label: "Fidget Spinners", detail: "Ten full-screen fidget spinners you can feel", icon: <SpinnerDisc size={17} /> },
+  quizzes: { label: "Arise Quizzes", detail: "Quizzes kids take on a laptop, graded straight away", icon: <ClipboardCheck size={17} /> },
+  stepquizzes: { label: "Step-by-step quizzes", detail: "A reading part, then its question; right or wrong straight away", icon: <ClipboardCheck size={17} /> },
+  teamchat: { label: "Arise Messenger", detail: "Chat with teams, channels, group chats, files and meetings", icon: <MessagesSquare size={17} /> },
+  wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
+  feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
+  safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
+  sports: { label: "Sports", detail: "Your teams, live scores and game-day to-dos", icon: <SportsTrophy size={17} /> },
+  study: { label: "Study", detail: "Flashcards, Learn and Match for any set, with what to study today", icon: <StudyCopy size={17} /> },
+  mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },
   tasks: { label: "Tasks", detail: "Your to-do lists", icon: null },
   start: { label: "Getting started", detail: "A guide to everything in LifeHub", icon: <Rocket size={17} /> },
-  chores: { label: "Chores", detail: "Chore chart, rotations and stars", icon: <Sparkles size={17} /> },
+  chores: { label: "Chores", detail: "300 chores by room, any schedule, streaks and levels", icon: <Sparkles size={17} /> },
   calendar: { label: "Calendar", detail: "Shared family calendars", icon: <CalendarDays size={17} /> },
   behavior: { label: "Behavior", detail: "Kid behavior tracker and rewards", icon: <Smile size={17} /> },
   goals: { label: "Goals", detail: "Personal and family goals with progress", icon: <Target size={17} /> },
@@ -36,7 +52,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   countdowns: { label: "Countdowns", detail: "Days until the big days", icon: <Hourglass size={17} /> },
   grocery: { label: "Grocery list", detail: "A shopping list sorted by aisle", icon: <ShoppingCart size={17} /> },
   meditate: { label: "Meditation & breathing", detail: "Guided breathing and a quiet timer", icon: <Wind size={17} /> },
-  bible: { label: "Bible", detail: "Verse of the day and any passage", icon: <BookMarked size={17} /> },
+  bible: { label: "Bible", detail: "Today's reading, your streak and any passage", icon: <BookMarked size={17} /> },
   quotes: { label: "Daily quote", detail: "A motivational quote every day", icon: <Quote size={17} /> },
   history: { label: "Today in history", detail: "What happened on this day", icon: <History size={17} /> },
   trending: { label: "What's trending", detail: "Top searches and most-read stories", icon: <TrendingUp size={17} /> },
@@ -97,17 +113,23 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   dailyhub: { label: "Daily Reads", detail: "News, history, dictionary", icon: <BookOpenIcon size={17} /> },
   listhub: { label: "Lists", detail: "Reading, watchlist, bucket list", icon: <BookOpenIcon size={17} /> },
   focushub: { label: "Focus & Routines", detail: "Focus timer, clocks, routines", icon: <Wallet size={17} /> },
-  // Cooked, Cooked PT, Arise Notes and Podster, inside To Duo (shared/superApps.ts).
+  // Cooked, Cooked PT, Arise Notes and Podster, inside To Do (shared/superApps.ts).
   cooked: { label: "Arise Health & Fitness", detail: "Workouts, food, sleep and a coach", icon: <DumbbellIcon2 size={17} /> },
   cookedpt: { label: "Cooked PT", detail: "Coach your clients", icon: <HeartHandshake size={17} /> },
   arisenotes: { label: "Arise Notes", detail: "AI notes: record, transcribe, summarize", icon: <NotebookPen size={17} /> },
-  podster: { label: "Arise Podcasts", detail: "Podcasts, audiobooks, radio and music", icon: <PodcastIcon3 size={17} /> },
+  podster: { label: "Arise Podcasts", detail: "Podcasts picked for you, news and live audio", icon: <PodcastIcon3 size={17} /> },
+  audiobooks: { label: "Arise Audiobooks", detail: "Free classic audiobooks", icon: <BookOpenIcon5 size={17} /> },
+  music: { label: "Arise Music", detail: "Free music to play any time", icon: <MusicIcon5 size={17} /> },
+  radio: { label: "Arise Radio", detail: "Live radio stations", icon: <RadioIcon5 size={17} /> },
+  studypod: { label: "Study Podster", detail: "Your notes, turned into an episode", icon: <GradIcon5 size={17} /> },
+  arisesocial: { label: "Arise Social", detail: "Posts, photos and stories with your people", icon: <SocialIcon5 size={17} /> },
   // The Plugin Kit's LifeHub plugins (shared/pluginKit.ts).
   ...(Object.fromEntries(KIT_DEFS.filter((d) => d.hub === "life").map((d) => { const Icon = kitIcon(d.icon); return [d.id, { label: d.name, detail: d.tagline, icon: <Icon size={17} /> }]; })) as Record<KitLifeId, { label: string; detail: string; icon: ReactNode }>),
 };
 const blank = (id: string, n: number): Member => ({ id, name: "", emoji: EMOJI[n % EMOJI.length], color: MEMBER_COLORS[n % MEMBER_COLORS.length], kind: "kid" });
 
-export default function Members({ family, setFamily, makeId, say }: SectionProps) {
+/** `personal` is LifeHub, which is yours alone: it is titled for you, not "your family". */
+export default function Members({ family, setFamily, makeId, say, personal }: SectionProps & { personal?: boolean }) {
   const [editing, setEditing] = useState<Member | null>(null);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -135,7 +157,7 @@ export default function Members({ family, setFamily, makeId, say }: SectionProps
   };
 
   return <div className="space-y-6">
-    <PageHead eyebrow="Family & settings" title="Your family" blurb="Add everyone once, then assign tasks, chores, events and votes to them. Turn off any part of the hub you don't need." />
+    <PageHead eyebrow={personal ? "People & settings" : "Family & settings"} title={personal ? "Your people" : "Your family"} blurb={personal ? "Add the people in your life once, then share tasks, events and plans with them. Turn off any part of the hub you don't need." : "Add everyone once, then assign tasks, chores, events and votes to them. Turn off any part of the hub you don't need."} />
     {/* Sharing with other people (their own accounts) is all on one page, the Sharing page. */}
     <a href="#/lifehub?go=linked" className="flex items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm hover:border-violet-300" data-testid="settings-sharing">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white"><Users size={20} /></span>

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SwipeItem } from "./SwipeItem";
 import type { ListNote } from "../api";
 import { AudioLines, CheckCircle2, Circle, FolderInput, PinOff, X, Upload, ChevronLeft, ChevronRight, FileText, LayoutGrid, Mic, Folder as FolderIcon, FolderPlus, Grid2X2, Hash, LayoutTemplate, List as ListIcon, Lock, LockOpen, MoreHorizontal, PenLine, Pin, Plus, RotateCcw, Search, Settings as SettingsIcon, Settings2, MessageCircle, SquarePen, Trash2 } from "lucide-react";
-import { DEFAULT_LOOK, PAGE_TEMPLATES, PAPER_THEMES, TRASH_DAYS, blankInkPage, cleanLook, pageTitle, type Folder, type Page, type PageMeta, type PageTemplate } from "@shared/arisePages";
+import { DEFAULT_LOOK, PAGE_TEMPLATES, PAPER_THEMES, paperColors, TRASH_DAYS, blankInkPage, cleanLook, pageTitle, type Folder, type Page, type PageMeta, type PageTemplate } from "@shared/arisePages";
 import { api } from "../api";
 import { Btn, Notice, Sheet, Spinner, Toggle, shortDate, useToast } from "../ui";
 import type { AppCtx } from "../NotesApp";
@@ -15,6 +15,8 @@ import PageScreen from "./PageScreen";
 import { drafts } from "./drafts";
 import { lockNow } from "./pagesLock";
 import { FolderSheet, SYNC_WORDS, VaultSheet, usePages, useUnlocked } from "./pagesUi";
+import { openSubHub } from "@/lib/hubScope";
+import { inSubHub } from "@shared/subHubScope";
 import { newPageId } from "./pagesSync";
 import { groupNotes } from "./pagesGroups";
 import "./pages-pro.css";
@@ -26,7 +28,10 @@ const FKEY = "arise-pages-filter", PKEY = "arise-pages-pane";
 export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: AppCtx; openId: string | null; tabs: React.ReactNode; /** Meetings recorded or uploaded for AI notes (they used to be on the Recordings page). */ recorded?: ListNote[] }) {
   const userId = ctx.me.user.id;
   const say = useToast();
-  const { sync, metas, settings, state, message } = usePages(userId);
+  const { sync, metas: allMetas, settings, state, message } = usePages(userId);
+  // A sub hub's notes are its own (shared/subHubScope.ts): only the ones made where we are.
+  const here = openSubHub();
+  const metas = useMemo(() => allMetas.filter((m) => inSubHub(m.sub, here)), [allMetas, here]);
   const key = useUnlocked(settings.vault);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Set<string> | null>(null);
@@ -42,7 +47,7 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
   /** Notes waiting to go into the folder being made from "Move to › New folder…". */
   const [moveAfterFolder, setMoveAfterFolder] = useState<string[] | null>(null);
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1000);
-  // Inside To Duo the notes sit beside the hub's menu, so the room they have is the box's width, not the window's.
+  // Inside To Do the notes sit beside the hub's menu, so the room they have is the box's width, not the window's.
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const f = () => setWide(ctx.duo && boxRef.current ? boxRef.current.clientWidth >= 860 : window.innerWidth >= 1000);
@@ -103,6 +108,7 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
   };
   // Select mode (like Apple Notes' Edit): pick many notes, then delete, pin or move them together.
   const [selecting, setSelecting] = useState(false);
+  const [more, setMore] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -163,7 +169,7 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
     const page: Page = {
       id, kind: t.kind, folderId: filter.kind === "folder" ? filter.id : "", color: "", pinned: false, tags: [], locked: false,
       content: { title: t.title, html: t.html ?? "", ink: t.kind === "ink" ? [blankInkPage(t.paper ?? "lined")] : [], look }, cipher: null,
-      preview: "", search: "", rev: 0, createdAt: now, updatedAt: now, deletedAt: null,
+      preview: "", search: "", rev: 0, createdAt: now, updatedAt: now, deletedAt: null, ...(here ? { sub: here } : {}),
     };
     drafts.set(id, page);
     setSheet("");
@@ -187,7 +193,7 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
   // Record a meeting straight into a new note (PageScreen records; typing @ariserecord does too).
   const recordMeeting = () => { try { sessionStorage.setItem("arise-pages-record", "1"); } catch { /* opens without recording */ } void create(PAGE_TEMPLATES[0]); };
   const nav = <nav className="pp-nav" aria-label="Folders" data-testid="pages-folders">
-    {/* Inside To Duo, Record, Upload, Plugins, @arise and Settings are on To Duo's row of pages above. */}
+    {/* Inside To Do, Record, Upload, Plugins, @arise and Settings are on To Do's row of pages above. */}
     {!ctx.duo && <>
     <button type="button" onClick={recordMeeting} data-testid="pages-record" className="pp-record" title="Records into a new note. Or type @ariserecord in any note.">
       <span className="pp-record-dot" aria-hidden /><span className="flex-1">Record a meeting</span><Mic className="h-4 w-4 opacity-60" aria-hidden />
@@ -228,28 +234,35 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
     onOpen={(e) => { if (selecting) { toggle(m.id, e); return; } if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) { startWith(m.id); return; } open(m.id); }} onTrash={() => trashNote(m)} onPin={() => void pinNote(m)} onRestore={() => { sync.restore(m.id); say("Restored."); }} onForever={async () => { if (!window.confirm("Delete this note for good?")) return; await sync.forever([m.id]).catch((e) => say(e.message)); }} />;
 
   const list = <div className="relative flex h-full min-h-0 flex-col">
-    <div className="space-y-3.5 px-4 pb-2 pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]">
+    <div className={`space-y-3.5 px-4 pb-2 ${ctx.duo ? "pt-4" : "pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]"}`}>
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           {!wide && <button type="button" className="pp-back" onClick={() => setPane("folders")} data-testid="pages-back-folders"><ChevronLeft className="h-5 w-5" />Folders</button>}
           <h2 className="pp-title truncate" data-testid="pages-filter">{filterName}</h2>
           <p className="mt-1 text-[13px] text-[var(--an-muted)]" aria-live="polite">{shown.length} {shown.length === 1 ? "note" : "notes"}<span className="text-[var(--an-faint)]"> · {SYNC_WORDS[state]}</span></p>
         </div>
-        {wide && filter.kind !== "trash" && <button type="button" className="an-round-btn" aria-label="New note" onClick={() => create(PAGE_TEMPLATES[0])} data-testid="pages-new"><SquarePen className="h-[18px] w-[18px]" /></button>}
-        {settings.vault && key && <button type="button" className="an-round-btn" aria-label="Lock locked notes now" onClick={() => { lockNow(); say("Locked notes are locked."); }}><LockOpen className="h-[18px] w-[18px]" /></button>}
-        {!wide && <button type="button" className="an-round-btn" aria-label={grid ? "Show as a list" : "Show as cards"} onClick={() => sync.saveSettings({ ...settings, prefs: { ...settings.prefs, view: grid ? "list" : "grid" } })}>{grid ? <ListIcon className="h-[18px] w-[18px]" /> : <Grid2X2 className="h-[18px] w-[18px]" />}</button>}
-        {filter.kind !== "trash" && <button type="button" className="an-round-btn" aria-label="Record a meeting into a new note" onClick={recordMeeting} data-testid="pages-record-list"><Mic className="h-[18px] w-[18px]" /></button>}
-        {shown.length > 0 && <button type="button" className="pp-select-btn" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} data-testid="pages-select">{selecting ? "Done" : "Select"}</button>}
-        <button type="button" className="an-round-btn" aria-label="Notes settings" onClick={() => setSheet("settings")}><Settings2 className="h-[18px] w-[18px]" /></button>
+        {selecting ? <button type="button" className="pp-select-btn" aria-pressed onClick={stopSelecting} data-testid="pages-select">Done</button> : <>
+          {filter.kind !== "trash" && <button type="button" className="pp-new" onClick={() => create(PAGE_TEMPLATES[0])} data-testid="pages-new"><Plus className="h-[18px] w-[18px]" />New note</button>}
+          <div className="relative">
+            <button type="button" className="an-round-btn" aria-label="More" aria-expanded={more} aria-haspopup="menu" onClick={() => setMore((v) => !v)} data-testid="pages-more"><MoreHorizontal className="h-[18px] w-[18px]" /></button>
+            {more && <><div className="fixed inset-0 z-40" onClick={() => setMore(false)} aria-hidden />
+              <div className="pp-more" role="menu" data-testid="pages-more-menu" onClick={() => setMore(false)}>
+                {filter.kind !== "trash" && <button type="button" role="menuitem" onClick={recordMeeting} data-testid="pages-record-list"><Mic />Record a meeting</button>}
+                {shown.length > 0 && <button type="button" role="menuitem" onClick={() => setSelecting(true)} data-testid="pages-select-start"><CheckCircle2 />Select notes</button>}
+                {!wide && <button type="button" role="menuitem" onClick={() => sync.saveSettings({ ...settings, prefs: { ...settings.prefs, view: grid ? "list" : "grid" } })}>{grid ? <ListIcon /> : <Grid2X2 />}{grid ? "Show as a list" : "Show as cards"}</button>}
+                {settings.vault && key && <button type="button" role="menuitem" onClick={() => { lockNow(); say("Locked notes are locked."); }}><LockOpen />Lock locked notes</button>}
+                <button type="button" role="menuitem" onClick={() => setSheet("settings")}><Settings2 />Notes settings</button>
+              </div></>}
+          </div>
+        </>}
       </div>
       <label className="an-search block"><span className="sr-only">Search notes</span>
         <Search className="pointer-events-none absolute left-4 top-1/2 z-[1] h-[18px] w-[18px] -translate-y-1/2 text-[var(--an-faint)]" aria-hidden />
         <input className="an-input an-bare an-search-input" style={{ height: "3rem", borderRadius: 999, paddingLeft: "2.9rem" }} placeholder="Search notes and handwriting" value={q} onChange={(e) => setQ(e.target.value)} data-testid="pages-search" />
       </label>
-      {filter.kind !== "trash" && <div className="an-scroll -mx-4 flex gap-2 overflow-x-auto px-4">
-        <button type="button" className="pp-quick" onClick={() => create(PAGE_TEMPLATES[0])} data-testid="pages-new-quick"><SquarePen className="h-4 w-4" />New note</button>
-        <button type="button" className="pp-quick" onClick={() => create(PAGE_TEMPLATES.find((t) => t.id === "ink-lined")!)} data-testid="pages-new-ink"><PenLine className="h-4 w-4" />Handwrite</button>
-        <button type="button" className="pp-quick" onClick={() => setSheet("new")} data-testid="pages-templates"><LayoutTemplate className="h-4 w-4" />Templates</button>
+      {filter.kind !== "trash" && !selecting && <div className="grid grid-cols-2 gap-2">
+        <button type="button" className="pp-start" onClick={() => create(PAGE_TEMPLATES.find((t) => t.id === "ink-lined")!)} data-testid="pages-new-ink"><PenLine className="h-4 w-4" />Handwrite</button>
+        <button type="button" className="pp-start" onClick={() => setSheet("new")} data-testid="pages-templates"><LayoutTemplate className="h-4 w-4" />Templates</button>
       </div>}
       {filter.kind === "trash" && <div className="flex items-center gap-2 text-[13px] text-[var(--an-muted)]"><span className="flex-1">Notes stay here {TRASH_DAYS} days, then they're deleted for good.</span>
         {shown.length > 0 && <button type="button" className="pp-empty-trash" data-testid="pages-empty-trash" onClick={async () => { if (!window.confirm(`Delete ${shown.length} note${shown.length === 1 ? "" : "s"} for good? This can't be undone.`)) return; try { await sync.forever(shown.map((m) => m.id)); say("Deleted for good."); } catch (e: any) { say(e.message); } }}>Empty</button>}</div>}
@@ -287,9 +300,10 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
 
   /** The phone's first screen: your folders, with search across every note. */
   const folderScreen = <div className="relative flex h-full min-h-0 flex-col" data-testid="pages-folder-screen">
-    <div className="space-y-3 px-4 pb-2 pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]">
+    <div className={`space-y-3 px-4 pb-2 ${ctx.duo ? "pt-4" : "pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]"}`}>
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1"><h2 className="pp-title">Notes</h2><p className="pp-sub">{live.length} {live.length === 1 ? "note" : "notes"} · {folders.length} {folders.length === 1 ? "folder" : "folders"}</p></div>
+        <button type="button" className="pp-new" onClick={() => create(PAGE_TEMPLATES[0])} data-testid="pages-new-folders"><Plus className="h-[18px] w-[18px]" />New note</button>
         <button type="button" className="an-round-btn" aria-label="Notes settings" onClick={() => setSheet("settings")}><Settings2 className="h-[18px] w-[18px]" /></button>
       </div>
       <label className="an-search block"><span className="sr-only">Search all notes</span>
@@ -363,7 +377,7 @@ type ClickMods = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
 function PageCard({ m, i, grid, on, folder, trash, selecting, selected, onSelect, onMove, onMenu, onOpen, onTrash, onPin, onRestore, onForever }: { m: PageMeta; i: number; grid: boolean; on: boolean; folder?: Folder; trash: boolean; selecting: boolean; selected: boolean; onSelect: (e?: ClickMods) => void; onMove: () => void; onMenu: (x: number, y: number) => void; onOpen: (e?: ClickMods) => void; onTrash: () => void; onPin: () => void; onRestore: () => void; onForever: () => void }) {
   const look = cleanLook(m.content?.look ?? DEFAULT_LOOK);
   const dark = useAppearance().dark;
-  const paper = PAPER_THEMES[dark && look.theme === "paper" ? "charcoal" : look.theme];
+  const paper = paperColors(look.theme, dark);
   const title = pageTitle(m as any);
   const meta = <span className="flex items-center gap-1.5 text-[12px] text-[var(--an-muted)]">{m.pinned && <Pin className="h-3 w-3" aria-label="Pinned" />}{m.locked && <Lock className="h-3 w-3" aria-label="Locked" />}{shortDate(m.updatedAt)}{folder && <span className="truncate">· {folder.name}</span>}</span>;
   const preview = m.locked ? "Locked" : m.preview || (m.kind === "ink" ? "Handwritten note" : "No text yet");

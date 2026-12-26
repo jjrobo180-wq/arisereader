@@ -1,4 +1,4 @@
-// The focus timer in the Arise To Duo iPhone app: a timer on one task that shows on the Lock Screen and in the
+// The focus timer in the Todo Super App iPhone app: a timer on one task that shows on the Lock Screen and in the
 // Dynamic Island (a Live Activity, drawn by native/widget-extension/AriseWidgets.swift and started by the
 // AriseWidgets plugin). Its Done and Stop buttons open the app with an arisetodo://focus/... link, which
 // listenForFocusLinks hands back here. Outside the iPhone app none of this shows.
@@ -11,12 +11,17 @@ export type FocusNow = { id: string; title: string; startedAt: number; endsAt: n
 /** "add" and "tasks" come from the Home Screen widgets' buttons (native/widget-extension/DuoDesigns.swift). */
 export type FocusLink = { kind: "done"; id: string } | { kind: "stop" } | { kind: "open" } | { kind: "add" } | { kind: "tasks" } | WidgetGo;
 /** A tap on a Home Screen or Lock Screen widget: the hub and the section it's about, and the task when it's about one. */
-export type WidgetGo = { kind: "go"; hub: "work" | "life"; to: string; view: string; task: string };
-const GO_TO = new Set(["tasks", "calendar", "asks", "add", "links", "home"]);
+export type WidgetGo = { kind: "go"; hub: "work" | "life" | "family"; to: string; view: string; task: string; app?: string };
+/** The places a widget tap can open. The full-screen quick launch widgets (Dec 20, 2026, native/widget-extension/
+ *  DuoLaunch.swift) added Messenger ("teamchat"), Notes, a plugin ("pro" with its app: Mail, Notetaker, Classroom,
+ *  Boards), Templates, the Marketplace ("market"), the Plugin Store, Search, You and Settings. */
+const GO_TO = new Set(["tasks", "calendar", "asks", "add", "links", "home", "teamchat", "notes", "pro", "templates", "market", "store", "search", "you", "settings"]);
+/** The plugins a widget may open by name ("pro" links). */
+const GO_APPS = new Set(["mail", "notetaker", "classroom", "kanban"]);
 
 export const FOCUS_MINUTES = [15, 25, 45, 60] as const;
 
-/** True in the Arise To Duo iPhone app (the only app whose Info.plist turns Live Activities on). */
+/** True in the Todo Super App iPhone app (the only app whose Info.plist turns Live Activities on). */
 export const focusSupported = (): boolean => isNativeApp() && nativeFlavor() === "todo" && hasNativePlugin(PLUGIN);
 
 let current: FocusNow | null = null;
@@ -24,7 +29,7 @@ export const currentFocus = () => current;
 
 /** Starts the timer on a task. Resolves with the timer, or rejects with a message to show. */
 export async function startFocus(task: { id: string; title: string }, minutes: number, tint = "#7c6cf0"): Promise<FocusNow> {
-  if (!focusSupported()) throw new Error("The focus timer works in the Arise To Duo iPhone app.");
+  if (!focusSupported()) throw new Error("The focus timer works in the Todo Super App iPhone app.");
   try {
     const r = await nativeCall(PLUGIN, "AriseWidgets", "startFocus", { id: task.id, title: task.title.slice(0, 80) || "Focus", minutes, tint });
     current = { id: task.id, title: task.title, startedAt: Number(r?.startedAt) || Date.now(), endsAt: Number(r?.endsAt) || Date.now() + minutes * 60_000 };
@@ -33,7 +38,7 @@ export async function startFocus(task: { id: string; title: string }, minutes: n
   } catch (e: any) {
     const msg = String(e?.message || e || "");
     // An app from before the focus timer (a live update reached it, the native part didn't).
-    if (/not implemented|unimplemented|not available/i.test(msg)) throw new Error("Update Arise To Duo to use the focus timer.");
+    if (/not implemented|unimplemented|not available/i.test(msg)) throw new Error("Update Todo Super App to use the focus timer.");
     throw new Error(msg || "The focus timer couldn't start.");
   }
 }
@@ -66,7 +71,10 @@ export function readFocusLink(url: string): FocusLink | null {
     const q = new URLSearchParams(m[2] || "");
     const to = (q.get("to") || "").toLowerCase();
     const view = (q.get("view") || "").toLowerCase();
-    return { kind: "go", hub: q.get("hub") === "work" ? "work" : "life", to: GO_TO.has(to) ? to : "tasks", view: /^(today|upcoming|all)$/.test(view) ? view : "", task: (q.get("task") || "").slice(0, 80) };
+    const app = (q.get("app") || "").toLowerCase();
+    const hub = q.get("hub") === "work" ? "work" : q.get("hub") === "family" ? "family" : "life";
+    const place = GO_TO.has(to) ? (to === "pro" && !GO_APPS.has(app) ? "home" : to) : "tasks";
+    return { kind: "go", hub, to: place, view: /^(today|upcoming|all)$/.test(view) ? view : "", task: (q.get("task") || "").slice(0, 80), ...(place === "pro" ? { app } : {}) };
   }
   if (kind === "stop") return { kind: "stop" };
   if (kind === "open") return { kind: "open" };
@@ -103,9 +111,10 @@ export function listenForFocusLinks(handle: (link: FocusLink) => void): void {
 /** Where a widget tap goes in the app: the hub's own "?go=" link (each hub reads it and opens that section or task). */
 export function widgetGoHash(g: WidgetGo): string {
   const q = new URLSearchParams({ go: g.to });
+  if (g.app) q.set("app", g.app);
   if (g.view) q.set("view", g.view);
   if (g.task) q.set("task", g.task);
-  return `#/${g.hub === "work" ? "workhub" : "lifehub"}?${q.toString()}`;
+  return `#/${g.hub === "work" ? "workhub" : g.hub === "family" ? "familyhub" : "lifehub"}?${q.toString()}`;
 }
 
 /**

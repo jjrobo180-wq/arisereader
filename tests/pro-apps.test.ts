@@ -1,4 +1,4 @@
-// Arise premium apps: the app list, the QR maker and the money and fitness maths.
+// Arise premium plugins: the app list, the QR maker and the money and fitness maths.
 // Run with: npx tsx --test tests/pro-apps.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ test("QR codes: right size, finder patterns, Wi-Fi payload", () => {
   assert.equal(wifiPayload("My;Net", "p:w", "WPA"), String.raw`WIFI:T:WPA;S:My\;Net;P:p\:w;;`);
 });
 
-test("Office, the AI tools and the premium apps open for every hub account, not just teachers", () => {
+test("Office, the AI tools and the premium plugins open for every hub account, not just teachers", () => {
   // They're added from both hubs' App Store. ProtectedRoute would send parents to the Reader and
   // teachers without a Reader plan to Billing, and a teacher/parent-only check shut out personal accounts.
   const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");

@@ -18,6 +18,7 @@
 // down on several devices, or again after a download that went wrong. Expired drops are swept
 // (bytes and lookup row both) when the next upload comes in — see sweepExpired.
 import type { Express, RequestHandler } from "express";
+import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { randomUUID } from "node:crypto";
 import { DROP_KEEP, DROP_MAX_BYTES, cleanDropMeta, dropKeepMs, dropPreviewKind, isDropCode, isDropExpired, makeDropCode, type DropMeta } from "@shared/dropApp";
 
@@ -111,6 +112,11 @@ async function sweepExpired(deps: DropDeps) {
 }
 
 export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandler, raw: (opts: { type: string[]; limit: string }) => RequestHandler, deps: DropDeps) {
+  // A drop opens with its 6-letter code alone, so someone typing codes at random could find another
+  // person's file. Wrong codes from one address are counted, and after 30 in 15 minutes it has to wait.
+  const wrongCodes = createAttemptLimiter({ max: 30, windowMs: 15 * 60_000 });
+  const tooMany = (req: any) => wrongCodes.retryAfter(clientAddress(req));
+  const missed = (req: any) => wrongCodes.fail(clientAddress(req));
   // Send: pick a file, get back a code + link. Signed in, so a drop can be attributed to an
   // account for the "mine" list, but the receiving side never needs to be.
   app.post("/api/lifehub/drop/upload", authMiddleware, raw({ type: ["*/*"], limit: "205mb" }), async (req: any, res) => {
@@ -177,9 +183,11 @@ export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandl
     const code = String(req.params.code || "").toUpperCase();
     const send = (status: number, body: string) => res.status(status).type("html").send(dropPage(body));
     try {
-      if (!isDropCode(code)) return send(404, notice("That link isn't a valid Drop code.", "Check the link, or ask the sender for a new one."));
+      const wait = tooMany(req);
+      if (wait) return send(429, notice("Too many codes tried.", `Try again in ${waitWords(wait)}.`));
+      if (!isDropCode(code)) { missed(req); return send(404, notice("That link isn't a valid Drop code.", "Check the link, or ask the sender for a new one.")); }
       const drop = await readDrop(deps, code);
-      if (!drop || isDropExpired(drop)) return send(404, notice("This drop has expired.", "Ask the sender to drop it again."));
+      if (!drop || isDropExpired(drop)) { missed(req); return send(404, notice("This drop has expired.", "Ask the sender to drop it again.")); }
       const adminDb = deps.getAdminSupabase();
       const view = await adminDb.storage.from(BUCKET).createSignedUrl(drop.path, 3600);
       const viewUrl: string = view?.data?.signedUrl || "";
@@ -207,9 +215,9 @@ export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandl
   app.get("/drop/:code/download", async (req, res) => {
     const code = String(req.params.code || "").toUpperCase();
     try {
-      if (!isDropCode(code)) return res.redirect(302, `/drop/${encodeURIComponent(code)}`);
+      if (tooMany(req) || !isDropCode(code)) return res.redirect(302, `/drop/${encodeURIComponent(code)}`);
       const drop = await readDrop(deps, code);
-      if (!drop || isDropExpired(drop)) return res.redirect(302, `/drop/${code}`);
+      if (!drop || isDropExpired(drop)) { missed(req); return res.redirect(302, `/drop/${code}`); }
       const { data, error } = await deps.getAdminSupabase().storage.from(BUCKET).createSignedUrl(drop.path, 300, { download: drop.name });
       if (error || !data?.signedUrl) throw error || new Error("no url");
       await writeDrop(deps, { ...drop, claimed: true }).catch(() => {});
@@ -225,9 +233,11 @@ export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandl
   app.get("/api/lifehub/drop/:code", async (req, res) => {
     try {
       const code = String(req.params.code || "").toUpperCase();
-      if (!isDropCode(code)) return res.status(400).json({ message: "That code isn't valid." });
+      const wait = tooMany(req);
+      if (wait) return res.status(429).json({ message: `Too many codes tried. Try again in ${waitWords(wait)}.` });
+      if (!isDropCode(code)) { missed(req); return res.status(400).json({ message: "That code isn't valid." }); }
       const drop = await readDrop(deps, code);
-      if (!drop || isDropExpired(drop)) return res.status(404).json({ message: "That drop has expired. Drops last one hour." });
+      if (!drop || isDropExpired(drop)) { missed(req); return res.status(404).json({ message: "That drop has expired. Drops last one hour." }); }
       res.json({ code: drop.code, name: drop.name, size: drop.size, contentType: drop.contentType, expiresAt: drop.expiresAt, claimed: drop.claimed });
     } catch {
       res.status(500).json({ message: "Could not look up that drop." });
@@ -240,9 +250,11 @@ export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandl
   app.post("/api/lifehub/drop/:code/claim", async (req, res) => {
     try {
       const code = String(req.params.code || "").toUpperCase();
-      if (!isDropCode(code)) return res.status(400).json({ message: "That code isn't valid." });
+      const wait = tooMany(req);
+      if (wait) return res.status(429).json({ message: `Too many codes tried. Try again in ${waitWords(wait)}.` });
+      if (!isDropCode(code)) { missed(req); return res.status(400).json({ message: "That code isn't valid." }); }
       const drop = await readDrop(deps, code);
-      if (!drop || isDropExpired(drop)) return res.status(404).json({ message: "That drop has expired. Drops last one hour." });
+      if (!drop || isDropExpired(drop)) { missed(req); return res.status(404).json({ message: "That drop has expired. Drops last one hour." }); }
 
       const adminDb = deps.getAdminSupabase();
       const { data, error } = await adminDb.storage.from(BUCKET).createSignedUrl(drop.path, 300, { download: drop.name });

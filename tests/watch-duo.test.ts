@@ -1,4 +1,4 @@
-// Arise To Duo on Apple Watch: Life and Work on one watch, every app the family uses, and what's done on
+// Todo Super App on Apple Watch: Life and Work on one watch, every app the family uses, and what's done on
 // the watch applied back. Run with: npx tsx --test tests/watch-duo.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -25,10 +25,10 @@ const family = (): Family => ({
 
 test("the Life side has every app that's on, and nothing that's off", () => {
   const p = lifeWatchPart(family(), [{ id: "t1", title: "Call mom", due: today, listId: "l", done: false }], [{ id: "l", name: "Home" }], today);
-  assert.deepEqual(p.features, ["calendar", "chores", "grocery", "habits", "pills", "money", "countdowns", "notes"]);
+  // Habits and Pills were retired with the Health & wellness pages (shared/familyHub.ts RETIRED_SECTIONS).
+  assert.deepEqual(p.features, ["calendar", "chores", "grocery", "money", "countdowns", "notes"]);
   assert.equal((p.tasks as any[])[0].list, "Home");
   assert.equal((p.groceries as any[])[0].name, "Milk");
-  assert.equal((p.habits as any[])[0].streak, 2);
   assert.equal((p.countdowns as any[])[0].days, 10);
   assert.equal((p.notes as any[]).length, 1, "locked notes stay off the watch");
   assert.equal((p.bills as any[])[0].left, 60);
@@ -77,5 +77,21 @@ test("the watch app has the Life / Work switch and every Life app", () => {
   for (const f of ["grocery", "habits", "pills", "money", "meals", "countdowns", "notes", "calendar", "chores"]) assert.match(swift, new RegExp(`"${f}"`), f);
   assert.match(swift, /"hub"/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /publishWatchPart\("work"/);
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /publishWatchPart\("life"/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /publishWatchPart\(familySpace \? "family" : "life"/);
+});
+
+test("FamilyHub is its own hub on the watch (Life / Family / Work), not written over Life (Dec 2, 2026)", async () => {
+  const { watchPayload, actionHub } = await import("../shared/watchDuo");
+  const p = watchPayload({ life: { tasks: [{ id: "l" }] }, family: { tasks: [{ id: "f" }] }, work: { tasks: [{ id: "w" }] } }, "2026-12-02", "J") as any;
+  assert.deepEqual(Object.keys(p.hubs), ["life", "family", "work"]);
+  assert.equal(p.hubs.family.tasks[0].id, "f");
+  assert.equal(p.tasks[0].id, "l", "older watch apps still get Life at the top");
+  assert.equal(actionHub({ type: "toggle", hub: "family" }), "family");
+  assert.equal(actionHub({ type: "toggle" }), "life");
+  const page = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(page, /publishWatchPart\(familySpace \? "family" : "life"/);
+  assert.match(page, /\}, familySpace \? "family" : "life"\);/);
+  const swift = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
+  // Rebuilt Dec 13, 2026: Life, then Family and Work once there's something for them, each name on one line.
+  assert.match(swift, /return \["life"\] \+ \(sent\["family"\] != nil \? \["family"\] : \[\]\) \+ \(sent\["work"\] != nil \? \["work"\] : \[\]\)/);
 });

@@ -6,7 +6,8 @@
 // - add parts and plugins back from the tray. Done (or Escape) finishes.
 // The gliding is framer-motion's layout animation. The order, sizes and what is hidden are kept in the workspace
 // layout (shared/hubLayout.ts), the same one Customize sets.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { AlarmClock, Bell, CalendarDays, Check, CheckSquare, Image as ImageIcon, LayoutGrid, ListChecks, Pencil, Plus, Puzzle, School, Sun, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { HubModal } from "./HubModal";
@@ -29,8 +30,13 @@ const isControl = (el: EventTarget | null) => el instanceof HTMLElement && !!el.
 // Columns are doubled (6 on a phone) so a small widget can take half the width while small parts stay a third.
 const GRID = "grid grid-cols-6 gap-3 sm:grid-cols-8 sm:gap-5 md:grid-cols-10 xl:grid-cols-12";
 const SPAN: Record<HomeSize, string> = { small: "col-span-2", medium: "col-span-full", large: "col-span-full" };
+/** A count card (Tasks due, Chores left today and the like) at medium: half the width, two across on a phone and
+ *  four across on a wide screen, the way the quick counts always sat. In half of the open Duo the screen is wide but
+ *  the pane isn't, so there it stays two across (a quarter squeezed its label under its icon). Large is the full
+ *  width; small its tile. */
+const HALF = "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-3 duo-book:xl:col-span-6";
 /** The picture on each part's small tile. */
-const PART_ICON: Record<HomeSection, LucideIcon> = { day: Sun, widgets: AlarmClock, stats: LayoutGrid, picture: ImageIcon, agenda: ListChecks, add: WandSparkles, calendar: CalendarDays, meetings: Users, todo: CheckSquare, profile: School };
+const PART_ICON: Record<HomeSection, LucideIcon> = { day: Sun, widgets: AlarmClock, "stat-tasks": CheckSquare, "stat-events": CalendarDays, "stat-people": Users, "stat-goals": LayoutGrid, picture: ImageIcon, agenda: ListChecks, add: WandSparkles, calendar: CalendarDays, meetings: Users, todo: CheckSquare, profile: School };
 /** One part of a hub's Home: its name and the picture on its small tile. */
 export type HomePart = { id: string; label: string; icon?: LucideIcon };
 /** WorkHub's parts of Home. */
@@ -40,9 +46,9 @@ const CAP: Record<HomeSize, string> = { small: "max-h-[26rem] overflow-y-auto ov
 // Edit mode shows each part at its real size, so every widget in it stays visible while you arrange.
 const PREVIEW: Record<HomeSize, string> = { small: "aspect-square", medium: "h-36", large: "h-52" };
 /** A widget on Home: its width by its own size, and a fixed height like on the Widgets board. */
-const W_SPAN: Record<WidgetSize, string> = { small: "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-4", wide: "col-span-full md:col-span-10 xl:col-span-8", large: "col-span-full md:col-span-10 xl:col-span-8" };
-const W_HEIGHT: Record<WidgetSize, string> = { small: WIDGET_ROW, wide: WIDGET_ROW, large: `calc(2 * ${WIDGET_ROW} + 0.75rem)` };
-const W_TO_HOME: Record<WidgetSize, HomeSize> = { small: "small", wide: "medium", large: "large" };
+const W_SPAN: Record<WidgetSize, string> = { small: "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-4", wide: "col-span-full md:col-span-10 xl:col-span-8", large: "col-span-full md:col-span-10 xl:col-span-8", full: "col-span-full md:col-span-10 xl:col-span-8" };
+const W_HEIGHT: Record<WidgetSize, string> = { small: WIDGET_ROW, wide: WIDGET_ROW, large: `calc(2 * ${WIDGET_ROW} + 0.75rem)`, full: `calc(4 * ${WIDGET_ROW} + 2.25rem)` };
+const W_TO_HOME: Record<WidgetSize, HomeSize> = { small: "small", wide: "medium", large: "large", full: "large" };
 const HOME_TO_W: Record<HomeSize, WidgetSize> = { small: "small", medium: "wide", large: "large" };
 /** The widgets a hub keeps on Home, so each one can be its own part (see shared/hubLayout's widgetHomeId). */
 export type HomeWidgets = { items: unknown; setItems: (update: (items: WidgetItem[]) => WidgetItem[]) => void; makeId: () => string };
@@ -119,7 +125,9 @@ type Drag = {
   last: string | null;
 };
 
-export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugins = [], onOpenStore, catalog = WORK_PARTS, accent = "bg-slate-950", homeLayout = "cards", leadTiles, appTiles, widgets, partLive }: {
+export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugins = [], onOpenStore, catalog = WORK_PARTS, accent = "bg-slate-950", homeLayout = "cards", leadTiles, appTiles, widgets, partLive, counts = [] }: {
+  /** Count cards (see HALF): they start at medium, which is half the width. */
+  counts?: readonly string[];
   /** In the Tiles look: what each part's tile shows live (facts it flips between, or pictures). */
   partLive?: Record<string, { faces?: LiveFace[]; photos?: string[] }>;
   /** Each part's content. null is a part with nothing to show right now: it is left out of Home, and shown as its tile while editing. */
@@ -194,6 +202,9 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const drag = useRef<Drag | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLDivElement>());
+  // The big "Home" title's row, when the hub shows one (AriseTodo.tsx, TeacherHub.tsx): the top Edit button goes there.
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { const el = document.querySelector<HTMLElement>("[data-home-title-slot]"); if (el !== titleSlot) setTitleSlot(el); });
   const press = useRef<{ timer: number; x: number; y: number; id: string | null } | null>(null);
   const scrollLoop = useRef(0);
 
@@ -214,11 +225,11 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const sizeHere = (id: string): HomeSize => {
     const w = widgetOf(id); if (w) return W_TO_HOME[w.size];
     const own = layout.homeSize[id]; if (own) return own;
-    if (!isTiles) return sizeOf(layout, id);
+    if (!isTiles) return counts.includes(id) ? "medium" : sizeOf(layout, id);
     return startSize(Math.max(0, (editing ? order : shownIds()).indexOf(id)));
   };
   /** Where a part sits in the grid. Widgets get their own widths in the usual (cards) layout. */
-  const spanHere = (id: string) => { const w = widgetOf(id); return w && homeLayout === "cards" ? W_SPAN[w.size] : spanOf[sizeHere(id)]; };
+  const spanHere = (id: string) => { const w = widgetOf(id); return w && homeLayout === "cards" ? W_SPAN[w.size] : homeLayout === "cards" && counts.includes(id) && sizeHere(id) === "medium" ? HALF : spanOf[sizeHere(id)]; };
   const widgetBox = (w: WidgetItem, live: boolean) => <div className="min-w-0" style={{ height: W_HEIGHT[w.size] }}><WidgetCell item={w} now={kit.now} onChange={live ? (p) => kit.patch(w.id, p) : undefined} /></div>;
   const emptyWidgets = <button type="button" onClick={kit.openGallery} className="flex w-full flex-col items-center gap-2 rounded-[1.6rem] border-2 border-dashed border-slate-300 bg-white/60 px-6 py-8 text-center transition hover:bg-white" data-testid="widget-empty">
     <span className="text-3xl" aria-hidden>🕰️</span><span className="text-base font-bold text-slate-900">Add your first widget</span>
@@ -354,10 +365,18 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const ref = (id: string) => (el: HTMLDivElement | null) => { if (el) els.current.set(id, el); else els.current.delete(id); };
 
   // ─── Not editing: Home as usual, each part at its size ─────────────────────
+  const editTop = <button type="button" onClick={() => setEditing(true)} aria-label="Edit Home: move, add or remove things" title="Move, add or remove things on Home"
+    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 font-sans text-xs font-semibold leading-none tracking-normal text-slate-600 shadow-sm transition hover:bg-slate-50 active:scale-95" data-testid="home-edit-top"><LayoutGrid className="h-3.5 w-3.5" /> Edit</button>;
   if (!editing) {
     const shown = shownIds();
     return (
       <>
+        {/* A small Edit button at the top of Home (the owner, Dec 12, 2026: "a small widget edit button on the top of the
+            home page to make it easier for users to move and add and delete things"), as well as the one at the bottom. */}
+        {/* Its own row above Home's first card (Dec 13, 2026: it was pulled up under the banner and hidden behind it).
+            Where Home has its big "Home" title (the quiet and phone looks), it sits on the title's row instead, so there's
+            no empty row of space between the title and the first card (Dec 23, 2026: "fix this plain gap extra space"). */}
+        {titleSlot ? createPortal(editTop, titleSlot) : <div className="relative z-10 flex justify-end">{editTop}</div>}
         {frame(<div className={gridClass} data-testid="home-grid">
           {leads.map((t) => tileBtn(t, t.size ?? "large"))}
           {shown.map((id) => (

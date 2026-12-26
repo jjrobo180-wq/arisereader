@@ -1,10 +1,12 @@
-// The building blocks every Arise premium app is made from: saved data, cards and fields, charts,
+// The building blocks every Arise premium plugin is made from: saved data, cards and fields, charts,
 // a calendar heat map, sounds, speech, keeping the screen awake, printing and CSV downloads.
+import { NativeSheet } from "@/components/NativeSheet";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sayAI } from "@/lib/aiVoice";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useAppData } from "@/lib/cloudDocs";
+import { useNight } from "@/lib/useNight";
 import { ChartSvg, type ChartKindName } from "@/components/office/ChartSvg";
 
 // ─── Saved data ──────────────────────────────────────────────────────────────
@@ -58,20 +60,44 @@ export function streak(has: (day: string) => boolean, from = today()): number {
 // ─── Look ────────────────────────────────────────────────────────────────────
 
 export function Card({ children, className = "", title, right, tint }: { children: ReactNode; className?: string; title?: ReactNode; right?: ReactNode; tint?: string }) {
-  return <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 ${className}`} style={tint ? { background: tint } : undefined}>
+  return <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 ${className}`} style={tint ? { background: tint } : undefined} data-card-tint={tint ? "" : undefined}>
     {(title || right) && <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black text-slate-800">{title}</h3>{right}</div>}
     {children}
   </section>;
 }
 export function Stat({ label, value, sub, color }: { label: string; value: ReactNode; sub?: ReactNode; color?: string }) {
-  return <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100"><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-0.5 text-xl font-black" style={{ color }}>{value}</p>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div>;
+  const night = useNight("life");
+  return <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-100"><p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-0.5 text-xl font-black" style={{ color: readableText(color, night) }}>{value}</p>{sub && <p className="text-xs text-slate-500">{sub}</p>}</div>;
 }
 export const Empty = ({ children }: { children: ReactNode }) => <p className="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">{children}</p>;
+
+// Colours an app picks for text, made readable on the card behind them (the audit, Dec 25, 2026): at night a dark
+// colour is lifted toward white, and in the day a light one is deepened toward black.
+const lumOf = (hex: string): number | null => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return null;
+  const n = parseInt(m[1], 16), f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+};
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.replace("#", ""), 16), pb = parseInt(b.replace("#", ""), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, "0")}`;
+};
+/** A text colour that reads on the app's card: the card is #202020 at night and white in the day. */
+export function readableText(color: string | undefined, night: boolean): string | undefined {
+  if (!color) return color;
+  const l = lumOf(color);
+  if (l === null) return color;
+  if (night) return l < 0.05 ? "#e5e7eb" : l < 0.3 ? mixHex(color, "#ffffff", 0.45) : color;
+  return l > 0.3 ? mixHex(color, "#000000", 0.32) : color;
+}
 
 type BtnKind = "primary" | "ghost" | "danger" | "soft";
 export function Btn({ children, onClick, kind = "ghost", color, disabled, className = "", type = "button", title, big }: { children: ReactNode; onClick?: () => void; kind?: BtnKind; color?: string; disabled?: boolean; className?: string; type?: "button" | "submit"; title?: string; big?: boolean }) {
   const base = `inline-flex ${big ? "min-h-12 px-5 text-base" : "min-h-10 px-3.5 text-sm"} items-center justify-center gap-1.5 rounded-xl font-bold transition active:scale-[.98] disabled:opacity-40`;
-  const style = kind === "primary" ? { background: color || "#0f172a" } : kind === "soft" ? { background: `${color || "#0f172a"}14`, color: color || "#0f172a" } : undefined;
+  const night = useNight("life");
+  const soft = color || "#0f172a";
+  const style = kind === "primary" ? { background: color || "#0f172a" } : kind === "soft" ? { background: `${soft}${night ? "33" : "14"}`, color: readableText(soft, night) } : undefined;
   const cls = kind === "primary" ? "text-white shadow-sm hover:brightness-110" : kind === "danger" ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100" : kind === "soft" ? "hover:brightness-95" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50";
   return <button type={type} title={title} aria-label={title} disabled={disabled} onClick={onClick} className={`${base} ${cls} ${className}`} style={style}>{children}</button>;
 }
@@ -85,7 +111,9 @@ export function NumIn({ value, onChange, min, max, step, placeholder, className 
   return <input type="number" inputMode="decimal" value={value} min={min} max={max} step={step ?? "any"} placeholder={placeholder} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} className={/\bw-/.test(className) ? `${fit("")} ${className}` : `${inputCls} ${className}`} />;
 }
 export function Tabs<T extends string>({ value, onChange, items, color }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[]; color?: string }) {
-  return <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">{items.map((it) => <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${value === it.id ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`} style={value === it.id && color ? { color } : undefined}>{it.label}</button>)}</div>;
+  const night = useNight("life");
+  const picked = readableText(color, night);
+  return <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">{items.map((it) => <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)} className={`rounded-lg px-3 py-1.5 text-sm font-bold ${value === it.id ? "bg-white shadow-sm" : "text-slate-600 hover:text-slate-900"}`} style={value === it.id ? (picked ? { color: picked, ...(night ? { background: "#3a3a3a" } : {}) } : night ? { background: "#3a3a3a", color: "#ffffff" } : undefined) : undefined}>{it.label}</button>)}</div>;
 }
 export function Ring({ value, max, size = 132, color = "#0ea5e9", children, stroke = 12 }: { value: number; max: number; size?: number; color?: string; children?: ReactNode; stroke?: number }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
@@ -100,14 +128,8 @@ export function Bar({ value, max, color = "#0ea5e9", className = "" }: { value: 
 }
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  return createPortal(<div className="fixed inset-0 kb-sheet z-[900] flex items-end justify-center bg-slate-900/40 text-slate-900 sm:items-center sm:p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div role="dialog" aria-label={title} className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3"><h2 className="text-base font-black">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} /></button></div>
-      <div className="min-h-0 flex-1 overflow-auto px-5 py-4 text-sm">{children}</div>
-      {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
-    </div>
-  </div>, document.body);
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy footer={footer} wide={wide} zClass="z-[900]">{children}</NativeSheet>;
 }
 
 // ─── Charts ──────────────────────────────────────────────────────────────────
@@ -119,8 +141,9 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] 
   return [ref, w];
 }
 export function Chart({ labels, series, kind = "column", height = 220, colors, title, stacked, legend }: { labels: string[]; series: { name: string; values: number[] }[]; kind?: ChartKindName; height?: number; colors?: string[]; title?: string; stacked?: boolean; legend?: boolean }) {
+  const night = useNight("life"); // at night the chart sits on the card in light lines (it was a white box, Dec 20, 2026)
   const [ref, w] = useWidth<HTMLDivElement>();
-  return <div ref={ref} className="w-full overflow-hidden rounded-xl">{w > 0 && <ChartSvg kind={kind} labels={labels} series={series} width={w} height={height} colors={colors} title={title} stacked={stacked} legend={legend ?? series.length > 1} />}</div>;
+  return <div ref={ref} className="w-full overflow-hidden rounded-xl">{w > 0 && <ChartSvg dark={night} bg={night ? "#202020" : undefined} kind={kind} labels={labels} series={series} width={w} height={height} colors={colors} title={title} stacked={stacked} legend={legend ?? series.length > 1} />}</div>;
 }
 
 /** A GitHub-style grid of the last weeks, coloured by a value per day. */

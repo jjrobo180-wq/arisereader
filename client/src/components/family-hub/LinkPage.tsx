@@ -1,4 +1,4 @@
-// Links (a Plugin Gallery add-on, in LifeHub and WorkHub): a simple place for your links. Paste an address, name it
+// Links (a Plugin Store add-on, in LifeHub and WorkHub): a simple place for your links. Paste an address, name it
 // if you like, and file it in a folder. Tap a link to open it. The public page (share link, theme, list or grid) is
 // still there, folded away under "Public page", and the Home card and widgets show these same links.
 import { useMemo, useState, type FormEvent } from "react";

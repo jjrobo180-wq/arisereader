@@ -1,10 +1,10 @@
-"""Arise To Duo's App Store Connect page, for the App Review 5.6 resubmission (run by todo-review-fix.yml).
+"""Arise To Do's App Store Connect page, for the App Review 5.6 resubmission (run by todo-review-fix.yml).
 
   PARTS=status   reads and prints everything below. Changes nothing.
   PARTS=age      answers the age rating questions as the app really is (user posts and messages, health and
                  fitness topics; no web browser since the Browser plugin was taken out).
   PARTS=china    takes the app off sale in China mainland (it would need generative-AI filings there).
-  PARTS=iap      renames the subscription "Arise To Duo Unlimited" and rewrites its description and review note
+  PARTS=iap      renames the subscription "Arise To Do Unlimited" and rewrites its description and review note
                  (only while it isn't waiting for or in review: App Store Connect locks it then).
   PARTS=desc     adds what the description must say (Apple Health, Terms of Use, Privacy Policy) if it's missing.
   PARTS=notes    sets the App Review notes and the review sign-in (DEMO_USER, DEMO_PASS).
@@ -26,30 +26,46 @@ AUTH = token()
 BUNDLE = "com.arisereader.arisetodo"
 PARTS = set((os.environ.get("PARTS") or "status").split())
 
-IAP_NAME = "Arise To Duo Unlimited"
-IAP_DESCRIPTION = "Every plugin, unlimited AI, Notes Plus and Cooked Premium."  # 55 characters at most
-IAP_REVIEW_NOTE = ("Arise To Duo Unlimited is the app's one monthly subscription. Inside Arise To Duo it unlocks every plugin in the "
-                   "Plugin Gallery, unlimited AI, Notes Plus (1,500 recording minutes a month) and Cooked Premium. To buy it, sign in "
-                   "with the free review account, then add a fourth plugin in the Plugin Gallery, or open ... > Customize > Plan & more, "
+IAP_NAME = "Arise To Do Unlimited"
+IAP_DESCRIPTION = "Every plugin, unlimited AI, Notes and Fitness extras."  # 55 characters at most
+IAP_REVIEW_NOTE = ("Arise To Do Unlimited is the app's one monthly subscription. Inside Arise To Do it unlocks every plugin in the "
+                   "Plugin Store, unlimited AI, 1,500 Arise Notes recording minutes a month and the premium Arise Health & Fitness features. To buy it, sign in "
+                   "with the free review account, then add a fourth plugin in the Plugin Store, or open ... > Customize > Plan & more, "
                    "and tap Subscribe.")
 
+# What the app does with Apple Health, as configure-ios.py's NSHealthUpdateUsageDescription says (it does write).
+HEALTH_LINE = ("Arise Health & Fitness reads your steps, active calories, weight, heart rate, sleep and mindful minutes from "
+               "Apple Health, with your permission, to fill in your food and fitness diary. If you allow it, it saves your "
+               "weigh-ins, active calories, workout distance and mindful minutes to Apple Health.")
+# Lines in the description that were wrong, and what they say now (App Review 2.3.1: the listing matches the app).
+DESC_FIXES = [
+    ("Health & Fitness reads your steps, active calories and weight from Apple Health, with your permission, to fill in your food and fitness diary. It never writes to Apple Health.", HEALTH_LINE),
+    ("Cooked reads your steps, active calories and weight from Apple Health, with your permission, to fill in your food and fitness diary. It never writes to Apple Health.", HEALTH_LINE),
+    ("Bills, budget, calendar, meals, habits, health, notes, journal and Rise Score.", "Bills, budget, calendar, meals, habits, health, notes, journal and Life Score."),
+    ("Daily brief and StandBy support keep your day in front of you.", "A daily brief and a bedside clock display keep your day in front of you."),
+    ("Arise is free with 3 plugins. Arise Unlimited (monthly subscription) unlocks every plugin and the AI features.",
+     "Arise To Do is free with 3 plugins. Arise To Do Unlimited, an auto-renewing monthly subscription, unlocks every plugin and the AI features."),
+    ("- Health & Fitness: food, workouts, water and sleep", "- Arise Health & Fitness: food, workouts, water and sleep"),
+    ("- Podcasts: podcasts and audiobooks.", "- Arise Podcasts: podcasts and public-domain audiobooks."),
+]
 # (What the description must mention, the line added when it doesn't.)
 DESC_LINES = [
-    ("Apple Health", "APPLE HEALTH\nCooked reads your steps, active calories and weight from Apple Health, with your permission, to fill in your food and fitness diary. It never writes to Apple Health."),
+    ("Apple Health", "APPLE HEALTH\n" + HEALTH_LINE),
     ("arisetodo.com/terms", "Terms of Use: https://arisetodo.com/terms/"),
     ("arisetodo.com/privacy", "Privacy Policy: https://arisetodo.com/privacy/"),
 ]
 
-NOTES = """Arise To Duo contains no live-update code: everything it does is in this binary, and changes ship only as App Store updates.
+NOTES = """Arise To Do contains no live-update code: everything it does is in this binary, and changes ship only as App Store updates.
 
 Demo accounts
-- Free account (no subscription): the sign-in above. It shows the free app and the purchase: add a fourth plugin in the Plugin Gallery (... menu), or ... > Customize > Plan & more, then Subscribe (sandbox).
+- Free account (no subscription): the sign-in above. It shows the free app and the purchase: add a fourth plugin in the Plugin Store (... menu), or ... > Customize > Plan & more, then Subscribe (sandbox).
 {subscribed}
 What is in the app
 - LifeHub (your own tasks, calendar, notes), FamilyHub (shared with family members you invite by code) and WorkHub (work tasks), switched at the top.
-- Plugins from the Plugin Gallery: Notes (record, transcribe, and an "Ask AI" chat), Cooked (fitness diary; reads steps, active calories and weight from Apple Health), Cooked PT (coaching), Podster (podcasts, public-domain audiobooks and music, radio), Rise Score and more. There is no web browser in the app.
+- Plugins from the Plugin Store: Arise Notes (record, transcribe, and an "Ask AI" chat), Arise Health & Fitness (food and fitness diary; reads from Apple Health and, if allowed, saves weigh-ins, active calories, distance and mindful minutes to it), Cooked PT (coaching), Arise Podcasts (podcasts, public-domain audiobooks and music, radio), Life Score and more. There is no web browser in the app.
+- Permissions: the app never shows its own screen before an iOS permission prompt. Calendar and Reminders are asked for only when you tap to connect them (... > iPhone connections); notifications, Apple Health, location, camera and microphone only when you tap a feature that needs them.
 - WorkHub's extra teacher tools (classes and students) are for teachers whose school has an Arise license, sold to schools outside the app (3.1.3(c)); nothing in the app sells them. Both accounts above show everything else.
-- Arise To Duo Unlimited: auto-renewing monthly subscription through Apple in-app purchase. It unlocks every plugin and unlimited AI. On the US storefront only, the app also shows a link to buy on our website, as 3.1.1(a) allows.
+- Arise To Do Unlimited: auto-renewing monthly subscription through Apple in-app purchase. It unlocks every plugin and unlimited AI. On the US storefront only, the app also shows a link to buy on our website, as 3.1.1(a) allows.
 
 Privacy and safety
 - AI features ask permission, naming OpenAI, Groq and Perplexity, before the first request.
@@ -222,16 +238,19 @@ def iap():
 
 def desc():
     for loc in every(f"appStoreVersions/{VID}/appStoreVersionLocalizations"):
-        text = loc["attributes"].get("description") or ""
+        old = loc["attributes"].get("description") or ""
+        text = old
+        for was, now in DESC_FIXES:
+            text = text.replace(was, now)
         add = [line for key, line in DESC_LINES if key.lower() not in text.lower()]
-        if not add:
+        if not add and text == old:
             print(f"     [{loc['attributes']['locale']}] already says it all")
             continue
-        new = text.rstrip() + "\n\n" + "\n".join(add)
+        new = text.rstrip() + ("\n\n" + "\n".join(add) if add else "")
         if len(new) > 4000:
             raise RuntimeError("the description would be over 4,000 characters")
         api(f"appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"description": new}}}, method="PATCH")
-        print(f"     [{loc['attributes']['locale']}] added: " + " | ".join(add))
+        print(f"     [{loc['attributes']['locale']}] corrected and added: " + " | ".join(add))
 
 
 def notes():
@@ -239,7 +258,7 @@ def notes():
     if not (user and pw):
         raise RuntimeError("DEMO_USER and DEMO_PASS are needed")
     sub_user, sub_pass = os.environ.get("SUB_USER", ""), os.environ.get("SUB_PASS", "")
-    subscribed = f"- Subscribed account (Arise To Duo Unlimited active): {sub_user} / {sub_pass}\n" if sub_user and sub_pass else ""
+    subscribed = f"- Subscribed account (Arise To Do Unlimited active): {sub_user} / {sub_pass}\n" if sub_user and sub_pass else ""
     attrs = {"demoAccountRequired": True, "demoAccountName": user, "demoAccountPassword": pw, "notes": NOTES.format(subscribed=subscribed)}
     rd = q(f"appStoreVersions/{VID}/appStoreReviewDetail")["data"]
     api(f"appStoreReviewDetails/{rd['id']}", {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": attrs}}, method="PATCH")

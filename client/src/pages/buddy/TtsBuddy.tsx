@@ -9,7 +9,7 @@ import { HELPS, InfoButton, STEPS } from "./BuddyInfo";
 const BuddyTeacher = lazy(() => import("./BuddyTeacher"));
 const BuddyLaptop = lazy(() => import("./BuddyLaptop"));
 
-/** `onPick`: inside To Duo (components/super-apps/BuddyInDuo.tsx), picking teacher or student switches in place
+/** `onPick`: inside To Do (components/super-apps/BuddyInDuo.tsx), picking teacher or student switches in place
  *  instead of going to #/buddy/…, so the hub's menus stay. */
 export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m: "teach" | "kid") => void }) {
   useBuddyFont();
@@ -20,7 +20,7 @@ export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m:
   if (mode === "kid") return <Suspense fallback={fallback}><BuddyLaptop /></Suspense>;
   // On a laptop the student button comes first; on a phone, the teacher's.
   const wide = typeof window !== "undefined" && window.innerWidth >= 820;
-  const student = <a key="kid" href="#/buddy/kid" onClick={pick("kid")} data-testid="buddy-pick-kid" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.accent, color: "#fff", boxShadow: `0 6px 0 ${B.accentDeep}` }}>
+  const student = <a key="kid" href="#/buddy/kid" onClick={pick("kid")} data-testid="buddy-pick-kid" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.accentDeep, color: "#fff", boxShadow: `0 6px 0 color-mix(in srgb, ${B.accentDeep} 70%, #000)` }}>
     <Laptop className="h-12 w-12 shrink-0" /><span><span className="block text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>I'm a student</span><span className="text-[16px] opacity-90">On my school laptop</span></span></a>;
   const teacher = <a key="teach" href="#/buddy/teach" onClick={pick("teach")} data-testid="buddy-pick-teacher" className="flex items-center gap-4 rounded-[22px] p-5 text-left" style={{ background: B.card, color: B.ink, border: `3px solid ${B.ink}`, boxShadow: `0 6px 0 ${B.ink}` }}>
     <GraduationCap className="h-12 w-12 shrink-0" /><span><span className="block text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>I'm a teacher</span><span className="text-[16px]" style={{ color: B.dim }}>On my phone, to snap worksheets</span></span></a>;
@@ -39,7 +39,7 @@ export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m:
           <p className="text-[18px] font-bold">{t}</p><p className="mt-1 text-[15px] leading-relaxed" style={{ color: B.dim }}>{d}</p></div>)}
         <p className="pt-3 text-[14px] font-bold uppercase tracking-wide" style={{ color: B.dim }}>How it works</p>
         <ol className="space-y-2">{STEPS.map(([t], i) => <li key={t} className="flex items-center gap-3 text-[17px] font-bold">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] text-white" style={{ background: B.ink, fontFamily: BRAND_FONT }}>{i + 1}</span>{t}</li>)}</ol>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] text-white" style={{ background: B.solid, fontFamily: BRAND_FONT }}>{i + 1}</span>{t}</li>)}</ol>
       </div>
     </div>
   </div>;

@@ -1,13 +1,13 @@
 // Family Hub home: today across every switched-on part of the hub.
 // Its parts can be arranged right here, like WorkHub's Home: press and hold (or Edit Home) to drag, resize or remove them.
-import { AlarmClock, Apple, CalendarDays, Check, ChevronRight, Clock, CloudSun, LayoutGrid, Link2, ListTodo, Plane, Receipt, Smile, Sparkles, Star, StickyNote, Sun, Target, UserPlus, Vote } from "lucide-react";
+import { AlarmClock, Apple, CalendarDays, Check, History, Megaphone, ChevronRight, Clock, CloudSun, LayoutGrid, Link2, ListTodo, Plane, Receipt, Smile, Sparkles, Star, StickyNote, Sun, Target, UserPlus, Vote } from "lucide-react";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Flame } from "lucide-react";
 const FitHomeCard = lazy(() => import("@/components/super-apps/FitHomeCard"));
 const FitTileBody = lazy(() => import("@/components/super-apps/FitHomeCard").then((m) => ({ default: m.FitTileBody })));
 import { HomeParts, type HomePart, type StartTile } from "@/components/teacher-hub/HubHomeEdit";
 import { LinkPageCard } from "./LinkPageCard";
-import { LIFE_PARTS, cleanLifeLayout, type LifePart } from "@shared/lifeLayout";
+import { LIFE_PARTS, LIFE_STATS, cleanLifeLayout, hidePart, keepPart, type LifePart } from "@shared/lifeLayout";
 import { withSharedLook } from "@/lib/sharedLook";
 import { pinId, type HomeSize } from "@shared/hubLayout";
 import { addDays, billDue, billState, choreDoneOn, choreDueOn, choreOwner, daysBetween, eventsOn, isOn, money, starBalance, tally, toggleChore, type FamilySection } from "@shared/familyHub";
@@ -25,14 +25,32 @@ import { caloriesLeft, dayTotals, goalsFor, healthPeople } from "@shared/familyH
 import type { CalendarTask } from "./FamilyCalendar";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
 import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
+import FamilyBulletins from "./FamilyBulletins";
 import { cleanWidgets } from "@shared/widgets";
 import { Avatar, Bar, Panel, Stat, clock12, memberOf, primary, shortDate, type SectionProps } from "./ui";
+import SpotlightHome from "@/components/spotlight/SpotlightHome";
+import type { HubSwitchCurrent } from "@/components/HubSwitch";
+import { familyCards, spotHello, spotSummary, spotWhen, tasksLeft, type SpotTaskLike } from "@shared/spotlight";
 
-const PART_ICONS: Record<LifePart, HomePart["icon"]> = { greeting: Sun, widgets: AlarmClock, stats: LayoutGrid, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
+const PART_ICONS: Record<LifePart, HomePart["icon"]> = { bulletins: Megaphone, recap: History, fitness: Flame, greeting: Sun, widgets: AlarmClock, "stat-tasks": ListTodo, "stat-chores": Sparkles, "stat-events": CalendarDays, "stat-bills": Receipt, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
 const CATALOG: HomePart[] = LIFE_PARTS.map((p) => ({ id: p.id, label: p.label, icon: PART_ICONS[p.id] }));
 
-export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false }: SectionProps & {
-  /** Health & Fitness is on in this space (LifeHub in To Duo): Home shows its stats card, and opens it on a tap. */
+/** Spotlight on a phone (components/spotlight/SpotlightHome.tsx): what the hub hands Home for its top. */
+export type FamilySpot = {
+  hubLabel: string; current: HubSwitchCurrent; initials: string; bell: () => ReactNode; onYou: () => void; onSearch: () => void;
+  onNewTask: () => void; onQuickNote: () => void; onAddEvent: () => void;
+  /** The to-dos with what the cards need (when each was checked off, its list). */
+  tasks: SpotTaskLike[]; onOpenTask: (id: string) => void;
+  /** Shown right under the band (the trial note). */
+  below?: () => ReactNode;
+};
+
+export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null }: SectionProps & {
+  /** Spotlight's Home top in place of the hello, the counts and the agenda (the rest of Home stays below it). */
+  spot?: FamilySpot | null;
+  /** The recap card (Yesterday / Last 7 days, components/family-hub/Recaps.tsx): one more card of Home to move. */
+  recap?: ReactNode;
+  /** Health & Fitness is on in this space (LifeHub in To Do): Home shows its stats card, and opens it on a tap. */
   openFitness?: () => void;
   /** Show "Set up your family" while nobody is added: FamilyHub only (Nov 23, 2026). LifeHub is one
    *  person's own space, so it doesn't ask. */
@@ -48,7 +66,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const events = on("calendar") ? eventsOn(family, today, true) : [];
   const dueTasks = tasks.filter((t) => !t.done && t.due && t.due <= today).sort((a, b) => (a.due + a.time).localeCompare(b.due + b.time));
-  const chores = on("chores") ? family.chores.filter((c) => choreDueOn(c, today)) : [];
+  const chores = on("chores") ? family.chores.filter((c) => choreDueOn(c, today, family.choreDone)) : [];
   const choresLeft = chores.filter((c) => !choreDoneOn(family, c.id, today));
   const month = today.slice(0, 7);
   const nextMonth = addDays(`${month}-28`, 7).slice(0, 7);
@@ -64,23 +82,32 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
   // The look the whole hub is showing, which can come from the other hub (lib/sharedLook.ts). Home read only
   // this hub's saved one, so after Tile was picked in WorkHub the hub hid its menu for Tile's start screen
   // while Home still drew the ordinary page, without the app tiles: no way to get anywhere.
-  const layout = withSharedLook(cleanLifeLayout(family.layout, myNotesApps.map((p) => p.id)), "life");
+  // In FamilyHub the layout is the family's: it never sets your light/dark (Dec 1, 2026).
+  const layout = withSharedLook(cleanLifeLayout(family.layout, myNotesApps.map((p) => p.id)), setupFamily ? undefined : "life");
   // Widened past Record<LifePart, ...> below so a pinned Notes app (see pinId) can add its own entry.
   const look = useActiveLook();
+  const tileMode = hubThemeOf(layout.theme).homeLayout === "tiles";
   const part: Record<string, ReactNode | null> = {
     greeting: look ? <HubLookHero look={look} date={shortDate(today, { weekday: "long", month: "long", day: "numeric" })} greeting={`${greeting}${name ? `, ${name}` : ""}.`}
       primary={{ label: dueTasks.length ? `${dueTasks.length} task${dueTasks.length === 1 ? "" : "s"} due` : "See your tasks", onClick: () => go("tasks") }}
-      links={[on("calendar") && { label: "Calendar", onClick: () => go("calendar") }, on("chores") && { label: "Chores", onClick: () => go("chores") }, on("notes") && { label: "Notes", onClick: () => go("notes") }].filter((x): x is { label: string; onClick: () => void } => !!x)} /> : <><header className="flex flex-wrap items-start justify-between gap-4">
-      <div><p className="mb-1.5 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7] sm:mb-2">{shortDate(today, { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="text-2xl font-black tracking-tight text-[#232139] sm:text-4xl">{greeting}{name ? `, ${name}` : ""}<span className="text-[#7866e1]">.</span></h1><p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">Here's what's happening with your family today.</p></div>
+      links={[on("calendar") && { label: "Calendar", onClick: () => go("calendar") }, on("chores") && { label: "Chores", onClick: () => go("chores") }, on("notes") && { label: "Notes", onClick: () => go("notes") }].filter((x): x is { label: string; onClick: () => void } => !!x)} /> : <><header className="flex flex-wrap items-start justify-between gap-4" data-testid="home-greeting">
+      <div><p className="mb-1.5 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7] sm:mb-2">{shortDate(today, { weekday: "long", month: "long", day: "numeric" })}</p><h1 className="text-2xl font-black tracking-tight text-[#232139] sm:text-4xl">{greeting}{name ? `, ${name}` : ""}<span className="text-[#7866e1]">.</span></h1><p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">{setupFamily ? "Here's what's happening with your family today." : "Here's what's on your plate today."}</p></div>
     </header></>,
     widgets: family.widgets.board ? <WidgetBoard items={family.widgetBoard} makeId={makeId} accent="bg-[#292446]"
       setItems={(update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) }))} /> : null,
-    stats: <><div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
-      <button onClick={() => go("tasks")} className="text-left"><Stat label="Tasks due" value={dueTasks.length} icon={<ListTodo size={17} />} tint="bg-violet-50 text-violet-600" /></button>
-      {on("chores") && <button onClick={() => go("chores")} className="text-left"><Stat label="Chores left today" value={choresLeft.length} icon={<Sparkles size={17} />} tint="bg-emerald-50 text-emerald-600" /></button>}
-      {on("calendar") && <button onClick={() => go("calendar")} className="text-left"><Stat label="Events today" value={events.length} icon={<CalendarDays size={17} />} tint="bg-sky-50 text-sky-600" /></button>}
-      {on("money") && <button onClick={() => go("money")} className="text-left"><Stat label="Bills due this week" value={bills.length} icon={<Receipt size={17} />} tint="bg-rose-50 text-rose-600" /></button>}
-    </div></>,
+    // As many columns as there are tiles (two tiles were squeezed into half of a four-column row), and two in
+    // half of the open iPhone Duo, where the screen is wide but the pane isn't.
+    // FamilyHub only: the family's bulletin board, at the top of Home to start with (Dec 2, 2026).
+    bulletins: setupFamily && !tileMode ? <FamilyBulletins family={family} setFamily={setFamily} today={today} makeId={makeId} say={say} name={name} /> : null,
+    // Nothing when recaps are switched off (its gear's "Show recaps on Home"), so no empty space is left for it.
+    recap: family.recaps?.on === false ? null : recap,
+    // Health & Fitness: in the Tiles look it is the live tile up front instead (see startLeads).
+    fitness: openFitness && !tileMode ? <Suspense fallback={null}><FitHomeCard onOpen={openFitness} /></Suspense> : null,
+    // The quick counts, each its own card (half the width to start with, see HomeParts' counts), so each moves on its own.
+    "stat-tasks": <button onClick={() => go("tasks")} className="block w-full text-left"><Stat label="Tasks due" value={dueTasks.length} icon={<ListTodo size={17} />} tint="bg-violet-50 text-violet-600" /></button>,
+    "stat-chores": on("chores") ? <button onClick={() => go("chores")} className="block w-full text-left"><Stat label="Chores left today" value={choresLeft.length} icon={<Sparkles size={17} />} tint="bg-emerald-50 text-emerald-600" /></button> : null,
+    "stat-events": on("calendar") ? <button onClick={() => go("calendar")} className="block w-full text-left"><Stat label="Events today" value={events.length} icon={<CalendarDays size={17} />} tint="bg-sky-50 text-sky-600" /></button> : null,
+    "stat-bills": on("money") ? <button onClick={() => go("money")} className="block w-full text-left"><Stat label="Bills due this week" value={bills.length} icon={<Receipt size={17} />} tint="bg-rose-50 text-rose-600" /></button> : null,
     agenda: <><Panel eyebrow="Today" title="Agenda" right={<Sun size={18} className="text-amber-500" />} collapseKey="home-agenda">
           {events.length || dueTasks.length ? <ul className="space-y-2">
             {events.map((e) => <li key={e.id}><button onClick={() => go("calendar")} className="flex w-full items-center gap-3 rounded-xl border border-slate-100 p-3 text-left hover:border-violet-200">
@@ -178,7 +205,6 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     </button>
   );
   const pinnedCatalog: HomePart[] = myNotesApps.map((p) => ({ id: pinId(p.id), label: p.name, icon: StickyNote }));
-  const tileMode = hubThemeOf(layout.theme).homeLayout === "tiles";
   // ─── The Tile theme's live tiles ───
   // A beat each minute keeps "next event" and the like current; the clock inside its tile ticks by itself.
   const [, beat] = useState(0);
@@ -203,15 +229,38 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     const shots = key === "drive-app" ? photos : undefined;
     return { ...t, faces: faces[key], photos: shots?.length ? shots : undefined };
   });
+  if (spot && !tileMode) for (const k of ["greeting", "stat-tasks", "stat-chores", "stat-events", "stat-bills", "agenda"]) part[k] = null;
+  const spotTop = spot && !tileMode ? (() => {
+    const now = new Date();
+    const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const calName = (id: string) => family.calendars.find((c) => c.id === id)?.name || "";
+    const left = tasksLeft(spot.tasks, today);
+    const next = events.find((e) => e.time && e.time >= nowHm) || null;
+    const people = family.health.days.filter((d) => d.date === today && d.steps > 0);
+    const best = people.sort((a, b) => b.steps - a.steps)[0];
+    const cards = familyCards({
+      on: (sec) => on(sec as FamilySection), expenses: family.expenses, budget: family.budget,
+      steps: best ? { today: best.steps, goal: family.health.goals[best.memberId]?.steps || 10000 } : null,
+      groceries: family.groceries, choresLeft: choresLeft.length, eventsToday: events.length, billsThisWeek: bills.length, notes: family.notes.length,
+    }, spot.tasks, today);
+    return { left, next, cards, calName };
+  })() : null;
   return <WidgetLinksProvider page={family.linkPage} open={() => go("links")}><div className="space-y-4 sm:space-y-6">
+    {spot && spotTop && <SpotlightHome hubLabel={spot.hubLabel} current={spot.current} date={shortDate(today, { weekday: "long", month: "long", day: "numeric" })}
+      hello={spotHello(new Date().getHours(), name)} summary={spotSummary(spotTop.left.length, spotTop.next ? { title: spotTop.next.title, time: spotTop.next.time } : null)}
+      events={events.map((e) => ({ id: e.id, title: e.title, when: [e.time ? clock12(e.time) : "All day", e.location || spotTop.calName(e.calendarId)].filter(Boolean).join(" · "), color: family.calendars.find((c) => c.id === e.calendarId)?.color || "#a1a1aa", onClick: () => go("calendar") }))}
+      onAddEvent={spot.onAddEvent} onNewTask={spot.onNewTask} onQuickNote={spot.onQuickNote}
+      bell={spot.bell()} initials={spot.initials} onYou={spot.onYou} onSearch={spot.onSearch}
+      stats={spotTop.cards.map((c) => ({ ...c, onClick: () => go(c.go as FamilySection) }))}
+      upNext={spotTop.left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today, onToggle: () => onToggleTask(t.id), onOpen: () => spot.onOpenTask(t.id) }))}
+      onSeeAll={() => go("tasks")} below={spot.below?.()} />}
     {setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
       <span className="self-start rounded-2xl bg-white/10 p-3 text-[#bcb2ff] sm:self-auto"><UserPlus size={26} /></span>
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>
       <button onClick={() => go("family")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#a38cfa] px-5 text-sm font-bold text-[#1d1838] hover:bg-[#b6a4ff]">Add your family <ChevronRight size={16} /></button>
     </section>}
-    {openFitness && !tileMode && <Suspense fallback={null}><FitHomeCard onOpen={openFitness} /></Suspense>}
-    <HomeParts parts={part} layout={layout} onChange={(next) => setFamily((f) => ({ ...f, layout: next }))} widgets={{ items: family.widgetBoard, makeId, setItems: (update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) })) }} catalog={[...CATALOG, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout}
+    <HomeParts parts={part} layout={setupFamily ? layout : hidePart(layout, "bulletins")} onChange={(next) => setFamily((f) => ({ ...f, layout: setupFamily ? next : keepPart(layout, next, "bulletins") }))} widgets={{ items: family.widgetBoard, makeId, setItems: (update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) })) }} catalog={[...CATALOG, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} counts={LIFE_STATS}
       leadTiles={tileMode ? startLeads : undefined} appTiles={tileMode ? liveApps : undefined}
-      partLive={tileMode ? { greeting: { faces: [{ big: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }] }, stats: { faces: faces.tasks }, agenda: { faces: faces.calendar }, chores: { faces: faces.chores }, bills: { faces: faces.money } } : undefined} />
+      partLive={tileMode ? { greeting: { faces: [{ big: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }] }, "stat-tasks": { faces: faces.tasks }, "stat-chores": { faces: faces.chores }, "stat-events": { faces: faces.calendar }, "stat-bills": { faces: faces.money }, agenda: { faces: faces.calendar }, chores: { faces: faces.chores }, bills: { faces: faces.money } } : undefined} />
   </div></WidgetLinksProvider>;
 }

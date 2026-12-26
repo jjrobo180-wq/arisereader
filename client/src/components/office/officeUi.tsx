@@ -1,24 +1,60 @@
 // Pieces shared by Arise Sheets, Docs and Slides: menus, toolbar buttons, colour pickers, dialogs.
+import { NativeSheet } from "@/components/NativeSheet";
+import { isNativeApp } from "@/lib/nativeApp";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 
 // ─── Floating panels ────────────────────────────────────────────────────────
 
+/** The iPhone's status bar height (env(safe-area-inset-top)), read once. */
+let safeTopCache: number | null = null;
+function safeAreaTop(): number {
+  if (safeTopCache !== null) return safeTopCache;
+  if (typeof document === "undefined") return 0;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;height:var(--sat,env(safe-area-inset-top,0px));visibility:hidden;pointer-events:none";
+  document.body.appendChild(probe);
+  safeTopCache = probe.offsetHeight || 0;
+  probe.remove();
+  return safeTopCache;
+}
+
 /** A panel that floats under (or beside) the element it was opened from, kept on screen. */
 export function Floating({ anchor, onClose, children, side = "below", className = "" }: { anchor: HTMLElement | DOMRect | null; onClose: () => void; children: ReactNode; side?: "below" | "right"; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number } | null>(null);
+  // Kept inside what can be seen: with the iPhone keyboard up the visible area is short, and a menu that flipped
+  // above its button covered the title and the clock (the owner, Dec 13, 2026). Now it stays under its button and
+  // scrolls inside if it's taller than the room left, goes above only when there's more room there, never under
+  // the status bar, and moves again when the keyboard opens or closes.
+  const place = () => {
     if (!anchor || !ref.current) return;
     const a = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor;
-    const w = ref.current.offsetWidth, h = ref.current.offsetHeight;
-    let left = side === "right" ? a.right - 2 : a.left, top = side === "right" ? a.top - 6 : a.bottom + 4;
-    if (left + w > window.innerWidth - 8) left = side === "right" ? Math.max(8, a.left - w + 2) : Math.max(8, window.innerWidth - w - 8);
-    if (top + h > window.innerHeight - 8) top = side === "right" ? Math.max(8, window.innerHeight - h - 8) : Math.max(8, a.top - h - 4);
-    if (top < 8) top = 8;
-    setPos({ left, top });
-  }, [anchor, side]);
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0, viewH = vv ? vv.height : window.innerHeight, viewW = vv ? vv.width : window.innerWidth;
+    const safeTop = Math.max(8, safeAreaTop() + 4);
+    const minTop = viewTop + safeTop, maxBottom = viewTop + viewH - 8;
+    const w = ref.current.offsetWidth, h = ref.current.scrollHeight;
+    let left = side === "right" ? a.right - 2 : a.left;
+    if (left + w > viewW - 8) left = side === "right" ? Math.max(8, a.left - w + 2) : Math.max(8, viewW - w - 8);
+    let top: number, maxH: number;
+    if (side === "right") {
+      top = Math.min(a.top - 6, maxBottom - h); top = Math.max(minTop, top); maxH = maxBottom - top;
+    } else {
+      const below = maxBottom - (a.bottom + 4), above = a.top - 4 - minTop;
+      if (h <= below || below >= above || below >= 220) { top = a.bottom + 4; maxH = below; }
+      else { maxH = above; top = Math.max(minTop, a.top - 4 - Math.min(h, above)); }
+    }
+    setPos({ left, top, maxH: Math.max(120, Math.floor(maxH)) });
+  };
+  useLayoutEffect(place, [anchor, side]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const again = () => place();
+    vv?.addEventListener("resize", again); vv?.addEventListener("scroll", again); window.addEventListener("resize", again);
+    return () => { vv?.removeEventListener("resize", again); vv?.removeEventListener("scroll", again); window.removeEventListener("resize", again); };
+  }, [anchor, side]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -33,7 +69,7 @@ export function Floating({ anchor, onClose, children, side = "below", className 
     return () => { window.clearTimeout(t); document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key, true); };
   }, [anchor, onClose]);
   return createPortal(
-    <div ref={ref} data-office-float="" className={`fixed z-[1000] max-h-[80vh] overflow-auto rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl ${className}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}>{children}</div>,
+    <div ref={ref} data-office-float="" className={`fixed z-[1000] overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl ${className}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, maxHeight: pos ? pos.maxH : "80vh" }}>{children}</div>,
     document.body,
   );
 }
@@ -70,6 +106,8 @@ export function MenuBar({ menus }: { menus: { label: string; items: () => MenuIt
   const [open, setOpen] = useState<{ i: number; el: HTMLElement } | null>(null);
   return <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto text-[13px]" role="menubar">
     {menus.map((m, i) => <button key={m.label} type="button" data-testid={`menu-${m.label.toLowerCase()}`}
+      // Opening a menu keeps the cursor where it was (and the iPhone keyboard up), so Insert puts things there.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => setOpen(open?.i === i ? null : { i, el: e.currentTarget })}
       onMouseEnter={(e) => { if (open && open.i !== i) setOpen({ i, el: e.currentTarget }); }}
       className={`shrink-0 rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100 ${open?.i === i ? "bg-slate-200" : ""}`}>{m.label}</button>)}
@@ -128,24 +166,8 @@ export function ColorGrid({ value, onPick, resetLabel = "Reset" }: { value?: str
 // ─── Dialogs ────────────────────────────────────────────────────────────────
 
 export function Dialog({ title, onClose, children, footer, wide, testId }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; testId?: string }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    document.addEventListener("keydown", k, true);
-    return () => document.removeEventListener("keydown", k, true);
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 kb-sheet z-[900] flex items-end justify-center bg-slate-900/40 p-0 text-slate-900 sm:items-center sm:p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-office-float="">
-      <div role="dialog" aria-label={title} data-testid={testId} className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-md"}`}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h2 className="text-base font-black">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} /></button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto px-5 py-4 text-sm">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
-  );
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy footer={footer} wide={wide} testId={testId} zClass="z-[900]" rootAttrs={{ "data-office-float": "" }}>{children}</NativeSheet>;
 }
 
 export const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold";
@@ -167,7 +189,21 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-export function downloadBlob(name: string, data: BlobPart, type: string) {
+/** Saves a file the app made. In the iPhone app a download link does nothing, so there pictures go to Photos and
+ *  other files open the share sheet (Save to Files); in a browser it downloads. Says what happened. */
+export async function downloadBlob(name: string, data: BlobPart, type: string): Promise<string> {
+  const plugin: any = isNativeApp() ? (window as any).Capacitor?.Plugins?.AriseLocalAI : null;
+  if (plugin?.saveFile) {
+    const blob = new Blob([data], { type });
+    const b64 = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+    const r = await plugin.saveFile({ name, data: b64, photo: /^image\/(png|jpe?g)$/.test(type) }).catch(() => null);
+    if (!r) return "That couldn't be saved. Try again.";
+    return r?.saved === "photos" ? "Saved to Photos." : r?.saved === "shared" ? "Saved." : "";
+  }
+  webDownload(name, data, type);
+  return "Downloaded.";
+}
+function webDownload(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
   a.href = url; a.download = name;

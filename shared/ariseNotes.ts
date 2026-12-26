@@ -1,6 +1,6 @@
 // Arise Notes: the A.R.I.S.E. AI note taker. It records (or takes an uploaded file), writes down what
 // was said with times, and turns it into a summary, key points, decisions and action items that go
-// straight into the Arise To Duo planner after the person checks them.
+// straight into the Todo Super App planner after the person checks them.
 //
 // This file holds the rules both sides share: the plans and what each one allows, minute metering
 // (round up per recording, rollover, the 80% and 100% warnings, the 3,000-minute safety cap), the
@@ -65,6 +65,10 @@ export const NOTES_UPLOAD_MAX_BYTES = 500 * 1024 * 1024;
 export const PIECE_SECS = 5 * 60;
 /** With speaker labels, pieces are longer, so the same voice keeps the same number. */
 export const DIARIZE_PIECE_SECS = 30 * 60;
+/** Live words while recording: the last this-many seconds are written down and shown, then thrown away (Dec 1, 2026). */
+export const PREVIEW_SECS = 25;
+/** The most a live bit of audio may weigh (25 s of speech is about 150 KB). */
+export const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 /** The most one piece may weigh (the speech-to-text services take up to 25 MB). */
 export const PIECE_MAX_BYTES = 24 * 1024 * 1024;
 /** A voice memo (memo to task) is short. */

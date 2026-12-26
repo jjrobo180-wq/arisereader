@@ -1,10 +1,12 @@
 // The Plugin Kit's tools: one screen each for list, checklist, log, cards and calculator plugins,
 // drawn from the plugin's definition in shared/pluginKit.ts. Used by LifeHub sections and by
-// WorkHub's plugins (opened from the Plugin Gallery). Records are passed in and saved by the hub.
+// WorkHub's plugins (opened from the Plugin Store). Records are passed in and saved by the hub.
 import { Suspense, lazy, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Copy, ExternalLink, Eye, Heart, Minus, Phone, Plus, RotateCcw, Shuffle, Trash2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, Heart, Minus, Phone, Plus, RotateCcw, Send, Shuffle, Trash2, Users, X } from "lucide-react";
 import { addDaysTo, daysUntil, forDay, nextYearly } from "@shared/lifePlugins";
-import type { KitCalc, KitCards, KitChecklist, KitDef, KitList, KitLog, KitRecord } from "@shared/pluginKit";
+import { kitDef, type KitCalc, type KitCards, type KitChecklist, type KitDef, type KitList, type KitLog, type KitRecord } from "@shared/pluginKit";
+import { isPersonField, sendRow } from "@shared/ariseLink";
+import { useKitFlow } from "./kitFlow";
 import { Empty, PageHead, Panel, danger, inputClass, plain, primary, soft } from "@/components/family-hub/ui";
 import { kitIcon } from "./kitIcons";
 import { attendanceRate, bedtimeFor, finalNeeded, fuelCost, hourlyFromSalary, letterFor, payFromHourly, savingsPlan, scoreStats, serviceMinutes, unitPrice, weightedGrade } from "@shared/kitCalcs";
@@ -19,6 +21,7 @@ export type KitProps = {
 };
 
 const WeekPlanner = lazy(() => import("./WeekPlanner"));
+const VideoEditor = lazy(() => import("./VideoEditor"));
 
 const money = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD" });
 const niceDay = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -28,6 +31,8 @@ const salt = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
 export default function KitPlugin(props: KitProps) {
   const { def } = props;
   const Icon = kitIcon(def.icon);
+  // Arise Video draws its own header (design 1), so it shows alone.
+  if (def.type === "video") return <Suspense fallback={null}><VideoEditor {...props} /></Suspense>;
   const eyebrow = def.type === "week" ? "Planner" : def.type === "checklist" ? "Checklist" : def.type === "log" ? "Tracker" : def.type === "calc" ? "Calculator" : def.type === "cards" ? "Daily pick" : "List";
   return <div className="space-y-6">
     <div className="flex items-start gap-3">
@@ -35,7 +40,7 @@ export default function KitPlugin(props: KitProps) {
       <div className="min-w-0 flex-1"><PageHead eyebrow={eyebrow} title={def.name} blurb={def.description} /></div>
     </div>
     {def.type === "week" ? <Suspense fallback={null}><WeekPlanner {...props} /></Suspense>
-      : def.type === "list" ? <ListTool {...props} def={def} />
+      : def.type === "list" ? (def.fields?.length ? <ListTool key={def.fields.map((f) => f.key + f.type).join()} {...props} def={def} /> : <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Add a field and the list shows up here.</p>)
       : def.type === "checklist" ? <ChecklistTool {...props} def={def} />
       : def.type === "log" ? <LogTool {...props} def={def} />
       : def.type === "cards" ? <CardsTool {...props} def={def} />
@@ -53,6 +58,18 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
   const mine = records.filter((r) => r.plugin === def.id);
   const first = def.fields[0];
   const status = (r: KitRecord) => String(r.data.status || def.statuses?.[0] || "");
+  // Arise Link (Dec 2, 2026): the hub's people for a Student box, and the other list plugins to send rows to.
+  const { people, lists } = useKitFlow();
+  const targets = lists.filter((id) => id !== def.id).map((id) => kitDef(id)).filter((d): d is KitList => !!d && d.type === "list" && !!d.fields?.length);
+  const send = (rows: KitRecord[], toId: string) => {
+    const to = targets.find((t) => t.id === toId);
+    if (!to || !rows.length) return;
+    setRecords((all) => [...all, ...rows.map((r) => ({ id: makeId(), plugin: to.id, date: "", data: { ...sendRow(def, to, r.data), ...(to.statuses ? { status: to.statuses[0] } : {}) } }))]);
+    say(`${rows.length === 1 ? "Sent" : `${rows.length} sent`} to ${to.name}.`);
+  };
+  /** A native picker laid over a small button: the iPhone's own wheel, a menu on a computer. */
+  const picker = (label: string, options: { v: string; t: string }[], pick: (v: string) => void, face: ReactNode, cls: string) =>
+    <span className={`relative inline-flex shrink-0 ${cls}`}>{face}<select aria-label={label} value="" onChange={(e) => { if (e.target.value) pick(e.target.value); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"><option value="">{label}</option>{options.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></span>;
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -88,13 +105,17 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
       <form onSubmit={add} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {def.fields.map((fl) => fl.type === "select"
           ? <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<select value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} className={inputClass + " mt-1"}>{fl.options!.map((o) => <option key={o} value={o}>{o || "—"}</option>)}</select></label>
-          : <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<input value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} type={fl.type === "date" ? "date" : fl.type === "time" ? "time" : "text"} inputMode={fl.type === "number" || fl.type === "money" ? "decimal" : fl.type === "phone" ? "tel" : fl.type === "url" ? "url" : undefined} maxLength={fl.type === "url" ? 1000 : 300} placeholder={fl.placeholder} className={inputClass + " mt-1"} /></label>)}
+          : <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<span className="relative mt-1 block"><input value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} type={fl.type === "date" ? "date" : fl.type === "time" ? "time" : "text"} inputMode={fl.type === "number" || fl.type === "money" ? "decimal" : fl.type === "phone" ? "tel" : fl.type === "url" ? "url" : undefined} maxLength={fl.type === "url" ? 1000 : 300} placeholder={fl.placeholder} className={inputClass + (people.length && isPersonField(fl) ? " pr-11" : "")} />
+            {people.length > 0 && isPersonField(fl) && picker(`Pick a ${fl.label.toLowerCase()}`, people.map((n) => ({ v: n, t: n })), (n) => setForm((f) => ({ ...f, [fl.key]: n })),
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Users size={15} /></span>, "absolute right-1.5 top-1/2 -translate-y-1/2")}</span></label>)}
         <button type="submit" className={primary + " self-end"} disabled={!form[first.key]?.trim()}><Plus size={15} />Add{def.statuses ? ` to ${tab}` : ""}</button>
       </form>
       {def.hint && <p className="mt-3 text-xs text-slate-500">{def.hint}</p>}
     </Panel>
-    {(def.statuses || sumField || def.random) && <div className="flex flex-wrap items-center gap-1.5">
+    {(def.statuses || sumField || def.random || (targets.length > 0 && shown.length > 1)) && <div className="flex flex-wrap items-center gap-1.5">
       {def.statuses?.map((s) => <button key={s} type="button" onClick={() => setTab(s)} aria-pressed={tab === s} className={`min-h-10 rounded-xl px-4 text-sm font-bold ${tab === s ? "bg-[#292446] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"}`}>{s} · {mine.filter((r) => status(r) === s).length}</button>)}
+      {targets.length > 0 && shown.length > 1 && picker(`Send all ${shown.length} to…`, targets.map((t) => ({ v: t.id, t: t.name })), (id) => send(shown, id),
+        <span className={soft}><Send size={15} />Send all to…</span>, "")}
       {def.random && shown.length > 1 && <button type="button" onClick={() => { const r = shown[Math.floor(Math.random() * shown.length)]; setPicked(r.id); say(`Picked: ${r.data[first.key]}`); }} className={soft}><Shuffle size={15} />Pick one</button>}
       {sumField && shown.length > 0 && <span className="ml-auto text-sm font-bold text-slate-500">Total: <span className="text-base font-black text-slate-900">{sumField.type === "money" ? money(total) : total.toLocaleString()}</span></span>}
     </div>}
@@ -108,6 +129,8 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
           </span>
           {due !== null && <span className={`rounded-full px-2.5 py-1 text-xs font-black ${due < 0 ? "bg-rose-50 text-rose-600" : due <= 7 ? "bg-amber-50 text-amber-700" : "bg-slate-50 text-slate-500"}`}>{due < 0 ? `${-due}d ago` : due === 0 ? "Today" : `${niceDay(String(r.data[def.dueField!]))}`}</span>}
           {def.statuses && <select value={status(r)} onChange={(e) => patch(r.id, { status: e.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-600" aria-label="Move">{def.statuses.map((s) => <option key={s}>{s}</option>)}</select>}
+          {targets.length > 0 && picker("Send to…", targets.map((t) => ({ v: t.id, t: t.name })), (id) => send([r], id),
+            <span className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-indigo-600 hover:bg-indigo-50" title="Send to another plugin"><Send size={14} /></span>, "")}
           <button type="button" onClick={() => setRecords((all) => all.filter((x) => x.id !== r.id))} className={danger + " px-2"} aria-label="Delete"><Trash2 size={14} /></button>
         </li>; })}</ul> : <Empty icon={(() => { const I = kitIcon(def.icon); return <I />; })()} title="Nothing here yet.">Add the first one above.</Empty>}
     </Panel>
@@ -197,7 +220,14 @@ function LogTool({ def, records, setRecords, today, makeId }: KitProps & { def: 
 
 // ── Cards ────────────────────────────────────────────────────────────────────
 
-function CardsTool({ def, records, setRecords, today, makeId, say }: KitProps & { def: KitCards }) {
+/** A deck with no cards yet (a plugin being made in Creator Studio, Nov 29, 2026) shows a note instead of crashing. */
+function CardsTool(props: KitProps & { def: KitCards }) {
+  const items = (props.def.items ?? []).filter((c) => c && typeof c.t === "string" && c.t.trim());
+  if (!items.length) return <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No {props.def.noun || "card"}s yet. Add some and they show up here.</p>;
+  return <CardsDeck key={items.length} {...props} def={{ ...props.def, items }} />;
+}
+
+function CardsDeck({ def, records, setRecords, today, makeId, say }: KitProps & { def: KitCards }) {
   const daily = forDay(def.items, today, salt(def.id));
   const [shown, setShown] = useState(daily);
   const [revealed, setRevealed] = useState(false);
@@ -231,8 +261,8 @@ function CardsTool({ def, records, setRecords, today, makeId, say }: KitProps & 
 
 const num = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const Field = ({ label, value, onChange, suffix, type = "number" }: { label: string; value: string; onChange: (v: string) => void; suffix?: string; type?: string }) =>
-  <label className="block text-xs font-bold text-slate-500">{label}<span className="mt-1 flex items-center gap-2"><input type={type} inputMode={type === "number" ? "decimal" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass + " text-lg font-black"} />{suffix && <span className="text-sm text-slate-400">{suffix}</span>}</span></label>;
-const Result = ({ children }: { children: ReactNode }) => <section className="flex flex-col justify-center rounded-[1.5rem] bg-gradient-to-br from-[#2d2555] to-[#6d5ce7] p-7 text-white shadow-[0_18px_40px_#4b3fa033]" aria-live="polite">{children}</section>;
+  <label className="block text-xs font-bold text-slate-500">{label}<span className="mt-1 flex items-center gap-2"><input type={type} inputMode={type === "number" ? "decimal" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass + " text-lg font-black"} />{suffix && <span className="text-sm text-slate-500">{suffix}</span>}</span></label>;
+const Result = ({ children }: { children: ReactNode }) => <section data-kit-result className="flex flex-col justify-center rounded-[1.5rem] bg-gradient-to-br from-[#2d2555] to-[#6d5ce7] p-7 text-white shadow-[0_18px_40px_#4b3fa033]" aria-live="polite">{children}</section>;
 const Big = ({ label, value }: { label: string; value: ReactNode }) => <div><p className="text-sm font-bold text-violet-200">{label}</p><p className="text-4xl font-black tracking-tight">{value}</p></div>;
 
 /** Reads "1 1/2", "1/2", "½", "2.5" at the start of an ingredient line. */

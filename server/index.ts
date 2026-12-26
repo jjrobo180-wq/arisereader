@@ -1,6 +1,7 @@
 import "dotenv/config";
-import { installGrok } from "./aiProvider";
-installGrok();
+import { isTodoHostName, isTodoRedirectHost } from "@shared/todoHosts";
+import { installAi } from "./aiProvider";
+installAi();
 import express, { Response, NextFunction } from 'express';
 import type { Request } from 'express';
 import { authMiddleware, registerRoutes } from "./routes";
@@ -13,9 +14,17 @@ import { readFile } from "node:fs/promises";
 import { postJson, sitemapPages, submitChanged } from "./indexNow";
 import { readerSitemapXml, registerReaderSeo } from "./readerSeo";
 import { nativeAppCors } from "./nativeAppCors";
+import { sendLanding } from "./siteEdits";
 
 const app = express();
 const httpServer = createServer(app);
+
+// todosuperapp.com (and www) sends everyone to arisetodo.com, the same address and page (the owner, Dec 20, 2026: "the new
+// url should go to the old one"). Sign-ins, links and the iPhone app all stay on arisetodo.com.
+app.use((req, res, next) => {
+  if (!isTodoRedirectHost(req.headers.host)) return next();
+  res.redirect(req.method === "GET" || req.method === "HEAD" ? 301 : 308, `https://arisetodo.com${req.originalUrl || "/"}`);
+});
 
 // The A.R.I.S.E. To-Do iPhone app (capacitor://localhost) calling the API, sign-in included.
 app.use(nativeAppCors);
@@ -24,7 +33,7 @@ app.use(nativeAppCors);
 // this server but must not share a sitemap or cross-domain discovery directives.
 function isAriseTodoHostname(req: Request): boolean {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  return host === "arisetodo.com" || host === "www.arisetodo.com";
+  return isTodoHostName(host);
 }
 
 // The 5-Minute Reads as pages search engines can read (arisereader.com/5-minute-reads/), and the Reader sitemap
@@ -45,21 +54,32 @@ app.get("/robots.txt", (req, res, next) => {
   ].join("\n"));
 });
 
-// The Arise To Duo pages search engines should know about (all static pages in client/public).
+// The Todo Super App pages search engines should know about (all static pages in client/public).
 // Update `lastmod` when a page's content changes.
 const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
-  { path: "/", lastmod: "2026-11-22", priority: "1.0" },
-  { path: "/iphone-duo/", lastmod: "2026-11-22", priority: "0.9" },
+  { path: "/", lastmod: "2026-12-22", priority: "1.0" },
+  { path: "/plugin-store/", lastmod: "2026-12-10", priority: "0.9" },
+  // All features, compared with Notion and ClickUp (Dec 13, 2026), linked from the homepage's footer.
+  { path: "/features/", lastmod: "2026-12-13", priority: "0.9" },
+  { path: "/teams/", lastmod: "2026-12-12", priority: "0.8" },
+  // The announcement and the founder's story (Dec 13 and 15, 2026), linked from the homepage.
+  { path: "/introducing/", lastmod: "2026-12-13", priority: "0.8" },
+  { path: "/about/", lastmod: "2026-12-15", priority: "0.8" },
+  // The Arise Notes homepage (served below for visitors; its own app links keep working on both sites).
+  { path: "/notes/", lastmod: "2026-12-10", priority: "0.8" },
   { path: "/iphone-duo-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/split-screen-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/iphone-duo-split-screen-guide/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
-  { path: "/teacher-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
+  // The desktop download page and the Cooked Fitness / Cooked PT homepages (Dec 2026), linked from the footer.
+  { path: "/download/", lastmod: "2026-12-20", priority: "0.7" },
+  { path: "/cooked/", lastmod: "2026-12-20", priority: "0.8" },
+  { path: "/cooked-pt/", lastmod: "2026-12-20", priority: "0.8" },
 ];
-/** Arise To Duo's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
-const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
+/** Todo Super App's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
+const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/" && p.path !== "/notes/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
 
 app.get("/sitemap.xml", (req, res, next) => {
   if (!isAriseTodoHostname(req)) return next();
@@ -80,16 +100,18 @@ app.use((req, res, next) => {
   res.redirect(301, "https://arisetodo.com" + path);
 });
 
-// The Arise To Duo custom domain gets the educator marketing page at its root.
+// The Todo Super App custom domain gets the educator marketing page at its root.
 // Keep the existing Arise Reader homepage unchanged on its own hostname.
 // The HTML is a self-contained public page; static assets and API routes are unaffected.
 app.get("/", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "educator.html")
     : path.resolve(process.cwd(), "client", "public", "educator.html");
-  res.type("html").sendFile(page);
+  // With the admin's website edits in it (server/siteEdits.ts).
+  res.setHeader("Cache-Control", "no-store");
+  void sendLanding(res, "home", page);
 });
 
 // The Arise Reader homepage. Visitors who aren't signed in (and search engines) get the real
@@ -101,7 +123,8 @@ app.get("/", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
   if (host !== "arisereader.com" && host !== "www.arisereader.com") return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return next();
+  // ?edit: the website editor, even for a signed-in admin (shared/siteEdits.ts).
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return next();
   // A sign-in code from the iPhone app (?signin=…, opened in Safari by a plan button) goes straight to the
   // app, which signs the person in. The landing page would flash first and then lose the code.
   if (typeof req.query.signin === "string" && req.query.signin) return next();
@@ -109,7 +132,7 @@ app.get("/", (req, res, next) => {
     ? path.resolve(__dirname, "public", "reader-landing.html")
     : path.resolve(process.cwd(), "client", "public", "reader-landing.html");
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, "reader", page);
 });
 
 // The Arise Notes homepage. arisetodo.com/notes/ shows the Notes landing page to visitors who aren't
@@ -120,21 +143,21 @@ app.get("/", (req, res, next) => {
 app.get("/notes/", (req, res, next) => {
   if (!req.originalUrl.split("?")[0].endsWith("/notes/")) return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return next();
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return next();
   if (req.query.app !== undefined || (typeof req.query.signin === "string" && req.query.signin)) return next();
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "notes-landing.html")
     : path.resolve(process.cwd(), "client", "public", "notes-landing.html");
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, "notes", page);
 });
 
 // Cooked Fitness by Arise and Cooked PT homepages. Signed-out visitors (and search engines) get the
 // landing page; anyone already signed in goes straight into the app. /cooked and /cooked-pt without
 // the slash land on the page too.
-const COOKED_SITES: Record<string, { file: string; app: string }> = {
-  "/cooked/": { file: "cooked-landing.html", app: "/app#/fit" },
-  "/cooked-pt/": { file: "cooked-pt-landing.html", app: "/app#/trainer" },
+const COOKED_SITES: Record<string, { file: string; app: string; page: "cooked" | "cookedpt" }> = {
+  "/cooked/": { file: "cooked-landing.html", app: "/app#/fit", page: "cooked" },
+  "/cooked-pt/": { file: "cooked-pt-landing.html", app: "/app#/trainer", page: "cookedpt" },
 };
 app.get(["/cooked", "/cooked-pt"], (req, res, next) => {
   const p = req.originalUrl.split("?")[0];
@@ -146,19 +169,36 @@ app.get(["/cooked/", "/cooked-pt/"], (req, res, next) => {
   const site = COOKED_SITES[req.originalUrl.split("?")[0]];
   if (!site) return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return res.redirect(302, site.app);
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return res.redirect(302, site.app);
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", site.file)
     : path.resolve(process.cwd(), "client", "public", site.file);
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, site.page, page);
+});
+
+// Removed pages (Dec 8, 2026, the owner's call): the old white "Who it's for" pages (/for/ and its job pages), the
+// Teachers page and the iPhone Duo page. Their files stay in client/public, but on arisetodo.com the addresses go
+// to the homepage, so old links and search results still land somewhere.
+export const REMOVED_TODO_PAGES = /^\/(?:for(?:\/.*)?|teacher-to-do-app\/?(?:index\.html)?|iphone-duo\/?(?:index\.html)?)$/i;
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const host = (req.headers.host || "").split(":")[0].toLowerCase();
+  if (!REMOVED_TODO_PAGES.test(req.path)) return next();
+  // On arisereader.com these old files used to be served as pages whose canonical pointed at a
+  // redirect; send them to the Todo Super App homepage there too, so search engines drop them.
+  if (!isTodoHostName(host)) {
+    if (host === "localhost" || host === "127.0.0.1") return next(); // working on it locally
+    return res.redirect(301, "https://arisetodo.com/");
+  }
+  res.redirect(301, "/");
 });
 
 // The light To-Do homepage has an inline pricing section. Old /pricing
 // links must not fall through into the dark React app on this hostname.
 app.get("/pricing", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   res.redirect(302, "/#pricing");
 });
 
@@ -166,7 +206,7 @@ app.get("/pricing", (req, res, next) => {
 // independent educator landing page at /. This keeps Reader's homepage untouched.
 app.get("/app", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   const appIndex = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "index.html")
     : path.resolve(process.cwd(), "client", "index.html");
@@ -238,7 +278,9 @@ app.use(/^\/api\/para-teams\/[^/]+\/apps\/data$/, express.json({ limit: "3mb" })
 // Arise WorkHub: a workspace with a full caseload and connected calendars is bigger than the usual
 // request, and an upload to be read (photos, a spreadsheet, a PDF) is bigger still.
 app.use("/api/teacher-hub/workspace", express.json({ limit: "6mb" }));
-// Arise Office files and premium-app data: big workbooks and documents are saved here whole.
+// Your own hubs' workspaces are as big as WorkHub's and LifeHub's (server/hubSpaces.ts).
+app.use("/api/hub-spaces", express.json({ limit: "6mb" }));
+// Arise WorkHub Essentials files and premium-app data: big workbooks and documents are saved here whole.
 app.use("/api/docs", express.json({ limit: "11mb" }));
 // Podster Studio: notes from a PDF or a photo (JSON with the file inside), and recorded lectures and
 // meetings (raw audio, a few minutes at a time). Before the global JSON parser, for their size.
@@ -247,15 +289,36 @@ app.use(/^\/api\/(podscroll|earshot)\/studio\/transcribe$/, express.raw({ type: 
 // Arise Notes (server/ariseNotes.ts): a piece of a recording or a voice memo arrives as raw audio.
 // The sign-in is checked first, so a stranger can't make the server read 26 MB just to turn them away.
 app.use(/^\/api\/notes\/[^/]+\/pieces$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "26mb" }));
+app.use(/^\/api\/notes\/[^/]+\/preview$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "3mb" }));
 app.use("/api/notes/memo", (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "9mb" }));
 // Arise Talk: a backup with photo buttons, a photo to read, and a short recording to hear.
 // Arise Notes → Notes: a note with pictures or handwritten pages (up to 6 MB, a little more as JSON).
 app.use(/^\/api\/pages\/[0-9a-fA-F-]{36}$/, express.json({ limit: "9mb" }));
 app.use("/api/talk/backup", express.json({ limit: "8mb" }));
+// Arise Sign: a signer's answers carry their signature and initials as pictures (several can pass 100 KB together),
+// and a sender's draft carries their own. Before the global JSON parser, which stops at 100 KB.
+app.use(/^\/api\/sign\//, express.json({ limit: "3mb" }));
 app.use("/api/talk/ai/photo", express.json({ limit: "4mb" }));
+// Arise Mail: an email with its files (up to 15 MB, a third more as base64), and settings with templates and a signature.
+// The sign-in is checked first, so a stranger can't make the server read 22 MB just to turn them away.
+app.use(/^\/api\/mail\/(send|draft)$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.json({ limit: "22mb" }));
+app.use("/api/mail/settings", express.json({ limit: "2mb" }));
 app.use("/api/talk/listen", express.raw({ type: "audio/*", limit: "4mb" }));
 app.use("/api/app-data", express.json({ limit: "2500kb" }));
 app.use("/api/apps/ai", express.json({ limit: "200kb" }));
+// Arise Scan: one scanned page as a JPEG to read its words (signed in first). Arise Read Later: pasted article text.
+// Arise Bookings: the booking page's settings.
+app.use("/api/scan/read", (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.json({ limit: "8mb" }));
+app.use("/api/read-later/save", express.json({ limit: "1mb" }));
+app.use("/api/bookings/me", express.json({ limit: "512kb" }));
+// Arise PDF's and Scan's files saved to the account (server/cloudFiles.ts): read as raw bytes, even a scan's JSON notes,
+// before the global JSON parser takes them. Signed in first, so a stranger can't make the server read 30 MB.
+app.use(/^\/api\/cloud-files\/(pdf|scan)\/[^/]+$/, (req, res, next) => {
+  if (req.method !== "PUT") return next();
+  authMiddleware(req, res, (err?: any) => (err ? next(err) : express.raw({ type: () => true, limit: "30mb" })(req, res, next))).catch(next);
+});
+// Arise Intelligence: the chat, a picture of the person's app, each plugin's detail and attached files (photos, PDFs, documents).
+app.use("/api/assistant", express.json({ limit: "40mb" }));
 // LifeHub workspaces can exceed the default 100 KB JSON request size.
 app.use("/api/arise-todo/workspace", express.json({ limit: "6mb" }));
 app.use("/api/family-space/workspace", express.json({ limit: "6mb" }));
@@ -286,9 +349,14 @@ app.use(/^\/api\/buddy\/teacher\/worksheets\/[^/]+\/pages\/[^/]+$/, express.json
 app.use(/^\/api\/buddy\/teacher\/worksheets\/[^/]+\/pages$/, express.json({ limit: "6mb" }));
 app.use(/^\/api\/buddy\/laptop\/[^/]+\/hear$/, express.json({ limit: "6mb" }));
 // Arise Math "Test Prep": up to 6 photos of practice sheets in one request (each shrunk on the device first).
-// SPED Exemplar Maker and Kha ELA: photos and files (PDF, Word, Excel...) arrive in the request. Without this the 100 KB default of the
+// SPED Exemplar Maker: photos and files (PDF, Word, Excel...) arrive in the request. Without this the 100 KB default of the
 // parser below turns any photo or file away. Signed in people only, and only POST carries a body.
-app.use(/^\/api\/(sped-exemplar|kha-ela|teacher-hub\/lessons\/ai)$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "50mb" }));
+// Grade Plans and Retakes (server/gradePlans.ts): up to 10 files and 10 photos of grades. It was on the 100 KB
+// default, which turned away anything but a small file.
+app.use(/^\/api\/teacher-hub\/grade-plans\/ai$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "60mb" }));
+app.use(/^\/api\/(sped-exemplar|teacher-hub\/lessons\/ai|quizzes\/ai)$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "50mb" }));
+// Arise Chat files (up to 25 MB, sent as base64): room for them, for signed-in people only.
+app.use(/^\/api\/team-chat\/c\/[^/]+\/files$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "40mb" }));
 
 app.use(/^\/api\/math\/prep$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "26mb" }));
 
@@ -340,7 +408,9 @@ app.use((req, res, next) => {
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // A crash's own words can name tables, files or keys, so people only see them for their own
+    // mistakes (a bad request, a file too big). Anything on our side gets a plain message.
+    const message = status < 500 && err.message ? err.message : "Something went wrong on our side. Try again.";
     console.error("Internal Server Error:", err);
     if (res.headersSent) return next(err);
     return res.status(status).json({ message });

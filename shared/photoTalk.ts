@@ -1,3 +1,4 @@
+import { ownedPath } from "./ownedPath";
 // Photo Talk (Arise AAC, Talk shelf): talking with real photos of a child's own things. A grown-up takes or
 // picks the photos in the app; the child uses them four ways:
 //   Swipe       one big photo at a time, swipe up for the next, tap to say it (like a video feed)
@@ -39,7 +40,7 @@ export function normalizePhotoTalk(input: unknown, owner: number): PhotoTalkConf
   const photo = (p: unknown) => {
     if (p == null || p === "") return null;
     const path = String(p);
-    if (!path.startsWith(`${owner}/`) || path.includes("..")) throw new Error("A photo does not belong to this child.");
+    if (!ownedPath(path, `${owner}/`)) throw new Error("A photo does not belong to this child.");
     return path.slice(0, 200);
   };
   const seen = new Set<string>();

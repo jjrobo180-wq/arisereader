@@ -3,11 +3,11 @@
 // the player is sandboxed with no pop-ups and no top-level navigation, so nothing in it (YouTube's logo,
 // its title, the end screen) can leave the app or open the YouTube app. The player runs through /fit-video.html on
 // arisetodo.com, so it also works inside the iPhone app (see that page for why).
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Play, X } from "lucide-react";
 import { isNativeApp, nativeAppInfo } from "@/lib/nativeApp";
 import { longVideoFor, quickClipsUrl, videoFor, videoPlayerUrl, videoThumb, type FitVideo } from "@shared/fitVideos";
-import { C, Layer, cardStyle, display } from "./fitUi";
+import { C, FitPlainCtx, Layer, cardStyle, display } from "./fitUi";
 import { Art, workoutArt, type ArtKind } from "./fitArt";
 
 /** Where the player page lives: this site, or arisetodo.com inside the iPhone app. */
@@ -100,6 +100,12 @@ export function VideoThumb({ exId, className = "h-14 w-[88px] rounded-[8px]", ba
  *  never on top of a picture. `art` picks the art; otherwise it follows the exercise's muscle. */
 export function CoverCard({ exId, art, children, onClick, className = "", testId, tall, style }: { exId?: string; art?: ArtKind; children: ReactNode; onClick?: () => void; className?: string; testId?: string; tall?: boolean; style?: React.CSSProperties }) {
   const kind = art ?? workoutArt("", exId);
+  // Workouts in a hub (Dec 7, 2026): a plain card, no cover art.
+  if (useContext(FitPlainCtx)) {
+    const cls = `relative block min-w-0 overflow-hidden rounded-[14px] p-4 text-left ${onClick ? "w-full transition hover:bg-black/[.02]" : ""} ${className.replace(/!?min-h-\[[^\]]+\]/g, "")}`;
+    return onClick ? <button type="button" onClick={onClick} className={cls} style={{ ...cardStyle, ...style }} data-testid={testId}><span className="flex flex-col">{children}</span></button>
+      : <div className={cls} style={{ ...cardStyle, ...style }} data-testid={testId}><span className="flex flex-col">{children}</span></div>;
+  }
   const h = tall ? 132 : 86;
   const inner = <>
     <span aria-hidden className="absolute inset-x-0 top-0" style={{ height: h }}><Art kind={kind} className="h-full w-full" /></span>

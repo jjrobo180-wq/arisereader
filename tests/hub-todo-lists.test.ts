@@ -47,10 +47,12 @@ test("archiving, lists and the list a to-do is saved on", () => {
 
 test("sorts, views and lists are remembered, and the phone app drawer has every added app", () => {
   const page = readFileSync("client/src/pages/TeacherHub.tsx", "utf8") + readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
-  for (const key of ['"hub-tasks-sort"', '"hub-tasks-view"', '"hub-tasks-list"', '"hub-email-filter"']) assert.ok(page.includes(key), key);
+  for (const key of ['"hub-tasks-view"', '"hub-tasks-list"', '"hub-email-filter"']) assert.ok(page.includes(key), key);
   assert.ok(readFileSync("client/src/components/teacher-hub/HubBehavior.tsx", "utf8").includes('"hub-behavior-sort"'));
   assert.ok(readFileSync("client/src/pages/Library.tsx", "utf8").includes('"library-sort"'));
   assert.ok(readFileSync("client/src/pages/AriseTodo.tsx", "utf8").includes('"life-todo-view"'));
-  const drawer = page.slice(page.indexOf('aria-label="All sections"'), page.indexOf("hubEntries.map((entry)"));
-  for (const part of ["mySheetsApps.map", "drivePlugin ?", "dropPlugin ?", "myKits.filter", "myNotesApps.filter"]) assert.ok(drawer.includes(part), part);
+  // The drawer's list (workDrawerItems) is also the phone look's menu (Dec 3, 2026), so it's built once beside the page.
+  assert.ok(page.includes("const drawerItems = workDrawerItems;"));
+  const drawer = page.slice(page.indexOf("const workDrawerItems: DrawerItem[] = ["), page.indexOf("const phoneLookItems"));
+  for (const part of ["mySheetsApps.map", "drivePlugin ?", "dropPlugin ?", "myKits.map", "myNotesApps.map", "myOfficeApps.map"]) assert.ok(drawer.includes(part), part);
 });

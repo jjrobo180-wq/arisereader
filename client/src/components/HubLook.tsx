@@ -1,4 +1,4 @@
-// Arise To Duo and WorkHub with an Arise Notes look: the hub root's colors and fonts, the areas around
+// Todo Super App and WorkHub with an Arise Notes look: the hub root's colors and fonts, the areas around
 // the page on the iPhone, and each look's own top of Home. Classic, Tile and Old Computer add nothing.
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { rememberHubBackdrop } from "@/lib/hubBackdrop";
@@ -20,8 +20,11 @@ const loadFont = (href?: string) => {
   document.head.appendChild(l);
 };
 
-/** What the hub root needs for its theme. A look replaces night mode, since it has its own colors. */
-export function useHubLook(themeId: unknown, night: boolean): { look: NotesTheme | null; className: string; style?: CSSProperties } {
+/** What the hub root needs for its theme. A look replaces night mode, since it has its own colors.
+ *  `nightClass` is the hub's night class (todo-night for LifeHub and FamilyHub, hub-night for WorkHub): with no look,
+ *  the page body carries it too at night, so pop-ups that open outside the hub (dialogs, sheets, menus, a plugin's
+ *  own windows) turn dark with the page instead of staying white (Dec 11, 2026). */
+export function useHubLook(themeId: unknown, night: boolean, nightClass?: string): { look: NotesTheme | null; className: string; style?: CSSProperties } {
   const base = hubThemeOf(themeId).look ?? null;
   const look = base && night ? nightLook(base) : base;
   const sent = useRef(false);
@@ -36,7 +39,7 @@ export function useHubLook(themeId: unknown, night: boolean): { look: NotesTheme
   // Remembered so a hub that is still arriving shows this background, not a white flash (lib/hubBackdrop).
   useEffect(() => {
     const plain = hubThemeOf(themeId).vars["--hub-bg"];
-    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#14121f" : "#f6f7fc"), look ? !!look.dark : !!plain || night);
+    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#191919" : "#f6f7fc"), look ? !!look.dark : !!plain || night);
   }, [look, themeId, night]);
   useEffect(() => {
     const html = document.documentElement, body = document.body;
@@ -62,11 +65,16 @@ export function useHubLook(themeId: unknown, night: boolean): { look: NotesTheme
     }
     if (sent.current && isNativeApp()) {
       sent.current = false;
-      void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: night ? "#14121f" : "#ffffff" }).catch(() => {});
+      void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: night ? "#191919" : "#ffffff" }).catch(() => {});
       void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: night ? "DARK" : "LIGHT" }).catch(() => {});
     }
     return undefined;
   }, [look, night]);
+  useEffect(() => {
+    if (look || !night || !nightClass) return undefined;
+    document.body.classList.add(nightClass);
+    return () => { document.body.classList.remove(nightClass); };
+  }, [look, night, nightClass]);
   useContrastGuard(true, `${look?.id ?? "plain"}|${night}`, look ? [look.ink, look.bg] : []);
   return look ? { look, className: `hub-look hub-theme-${look.id}${look.dark ? " hub-look-dark" : ""}${archClass(look)}`, style: themeVars(look) as CSSProperties } : { look: null, className: "" };
 }
@@ -88,7 +96,7 @@ export function HubLookHero({ look, date, greeting, primary, links, open, today,
       case "swiss": return <>{main(<b>Today</b>)}{rest}<h1 className="an-l-pad">{greeting}</h1></>;
       case "cassette": return <><div aria-hidden className="an-l-tape"><span>Side A: {date}</span><div><i /><i /></div></div>{title}{main(primary.label)}{rest}</>;
       case "grove": return <>{title}<div className="an-l-pills">{main(primary.label)}{links.slice(0, 2).map((l) => <button key={l.label} type="button" onClick={l.onClick}>{l.label}</button>)}</div></>;
-      case "gazette": return <><header className="an-l-masthead"><h1>The Daily Duo</h1><p>{date}</p></header><h2 className="an-l-headline">{greeting}</h2>{main(primary.label)}{rest}</>;
+      case "gazette": return <><header className="an-l-masthead"><h1>The Daily To Do</h1><p>{date}</p></header><h2 className="an-l-headline">{greeting}</h2>{main(primary.label)}{rest}</>;
       case "punch": return <><h1>{greeting.toUpperCase()}</h1>{main(primary.label.toUpperCase())}{rest}</>;
       case "chatline": return <><h1>{date}</h1><p className="an-l-bubble-them">{greeting}</p><button type="button" className="an-l-bubble-me" onClick={primary.onClick}>{primary.label}</button>{rest}</>;
       default: return <>{title}{main(primary.label)}{rest}</>;

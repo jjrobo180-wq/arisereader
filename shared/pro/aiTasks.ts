@@ -1,4 +1,4 @@
-// What the premium apps may ask the site's AI to make. Each task is a fixed instruction written
+// What the premium plugins may ask the site's AI to make. Each task is a fixed instruction written
 // here; the app only fills in the blanks (the topic, the notes, the numbers), so the AI route can't
 // be used as a general chatbot. Every answer is one JSON object; each app checks what it gets.
 
@@ -33,11 +33,12 @@ export const AI_TASKS: Record<string, AiTask> = {
   "email-rewrite": t("You rewrite emails.", (i) => `Rewrite this email to be ${v(i, "tone", "professional and friendly")}. Keep the facts.\n${v(i, "text")}\nReturn {"subject": string, "body": string}.`, 1500),
   "resume-bullets": t("You are a résumé coach.", (i) => `Job: ${v(i, "role")}. What they did: ${v(i, "text")}\nWrite 4 strong résumé bullets that start with action verbs and include results/numbers where reasonable (don't invent specific numbers; use placeholders like [X]).\nReturn {"bullets": string[]}.`, 800),
   "cover-letter": t("You write cover letters that sound human, specific and confident.", (i) => `Name: ${v(i, "name")}. Job: ${v(i, "role")} at ${v(i, "company")}. Background: ${v(i, "background")}. Why this job: ${v(i, "why")}. Tone: ${v(i, "tone", "warm and professional")}.\nReturn {"letter": string} (about 300 words, plain text with blank lines between paragraphs).`, 1500),
+  // Arise PDF (Dec 20, 2026): questions about a PDF's words.
+  "pdf-ask": t("You answer questions about a document using only its text. If the answer isn't in the text, say so plainly. Mention page numbers (they're marked [Page N]) when it helps.", (i) => `The document's text:\n${v(i, "text")}\n\nQuestion: ${v(i, "question", "Summarize it.")}\nReturn {"answer": string (clear and short, plain text, bullet lines starting with "• " when listing), "quotes": string[] (up to 3 short exact phrases from the text that back the answer)}.`, 1500),
   "brainstorm": t("You brainstorm creatively.", (i) => `Brainstorm ${v(i, "count", "10")} ideas for: ${v(i, "topic")}. ${v(i, "notes")}\nReturn {"ideas": [{"title": string, "detail": string}]}.`, 1500),
 
   // School
   "flashcards": t("You make study flashcards that test one fact each.", (i) => `Make ${v(i, "count", "15")} flashcards about: ${v(i, "topic")}\n${i.text ? `From these notes:\n${i.text}` : ""}\nLevel: ${v(i, "level", "middle school")}.\nReturn {"cards": [{"front": string, "back": string}]}.`, 3000),
-  "quiz": t("You write fair, clear quiz questions.", (i) => `Write ${v(i, "count", "10")} multiple-choice questions about: ${v(i, "topic")}\n${i.text ? `Based on:\n${i.text}` : ""}\nLevel: ${v(i, "level", "middle school")}. 4 choices each, one correct.\nReturn {"questions": [{"q": string, "choices": string[], "answer": number (0-3), "why": string}]}.`, 3500),
   "essay-outline": t("You are a writing teacher.", (i) => `Make an essay outline. Prompt or topic: ${v(i, "topic")}. Type: ${v(i, "type", "argumentative")}. Level: ${v(i, "level", "high school")}.\nReturn {"thesis": string, "hook": string, "body": [{"point": string, "evidence": string[], "explain": string}], "counter": string, "conclusion": string}.`, 2000),
   "study-guide": t("You make clear study guides.", (i) => `Make a study guide on: ${v(i, "topic")}\n${i.text ? `From:\n${i.text}` : ""}\nReturn {"title": string, "keyTerms": [{"term": string, "meaning": string}], "bigIdeas": string[], "practice": string[]}.`, 3000),
   "mnemonic": t("You make memorable mnemonics.", (i) => `Make 3 mnemonics to remember: ${v(i, "topic")}\nReturn {"mnemonics": [{"device": string, "how": string}]}.`, 800),

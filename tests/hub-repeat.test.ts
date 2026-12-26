@@ -169,7 +169,8 @@ test("the screens carry all of it, Home included", () => {
   assert.ok(!/openRanges\(workday, workspace\.events/.test(cal), "free time is worked out without hidden events and with repeating ones");
   // Meeting times are kept off everything booked, read through the same calendarEvents (shared/hubBusy.ts).
   assert.ok(poll.includes("bookedTimes(workspace, today, addDays(today, 120)") && read("shared/hubBusy.ts").includes("for (const e of calendarEvents(ws, from, to))"), "meeting suggestions too");
-  for (const part of ['data-testid="home-task-add"', 'data-testid="home-tasks-all"', 'data-testid="clear-done"', "function TaskRow(", "onToggle={checkTask}", "restoreTasks(p.tasks, cleared)"]) assert.ok(page.includes(part), part);
-  assert.equal(page.split("<TaskRow ").length - 1, 2, "the same to-do row on Home and in Reminders & to-dos");
+  for (const part of ['data-testid="home-task-add"', 'data-testid="home-tasks-all"', "function TaskRow(", "onToggle={checkTask}"]) assert.ok(page.includes(part), part);
+  // Tasks itself is one of the designs now (Dec 5, 2026); Home keeps the to-do row.
+  assert.equal(page.split("<TaskRow ").length - 1, 1, "the to-do row on Home");
   for (const part of ['data-testid="task-delete"', 'label="Notes"']) assert.ok(modal.includes(part), part);
 });

@@ -23,7 +23,9 @@ test("the widget popup has a Links group with the four link widgets", () => {
 });
 
 test("a link widget shows as many links as fit its size, and has example links before any are added", () => {
-  assert.equal(linksShown("links-list", "small"), 3);
+  assert.equal(linksShown("links-list", "small"), 2);
+  assert.equal(linksShown("links-list", "wide"), 2, "two whole rows, not a third cut in half (Dec 3, 2026)");
+  assert.equal(linksShown("links-list", "large"), 5);
   assert.equal(linksShown("links-tiles", "large"), 8);
   assert.equal(linksShown("links-icons", "wide"), 6);
   assert.ok(SAMPLE_LINKS.length >= 8 && SAMPLE_LINKS.every((l) => /^https:\/\//.test(l.url)));
@@ -92,4 +94,14 @@ test("both hubs give their own link page to the widgets, and use the same editor
   // Only the LifeHub's page has a public share link (the public page reads the LifeHub's links only).
   assert.match(editor, /\{where === "life" && <ShareButton /, "sharing is under Public page, in LifeHub");
   assert.match(read("client/src/components/widgets/WidgetFace.tsx"), /case "links-page": case "links-list": case "links-tiles": case "links-icons": return <LinksFace/);
+});
+
+test("links get their own icon (their emoji, or the site's letter on its own colour), not the same 🔗; the day ring uses the widget's colours (Dec 3, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const w = readFileSync(new URL("../client/src/components/widgets/linkWidgets.tsx", import.meta.url), "utf8");
+  assert.match(w, /function LinkIcon\(/);
+  assert.ok(!/\{l\.emoji \|\| "🔗"\}/.test(w.slice(w.indexOf("function Rows"), w.indexOf("export function LinksFace"))), "no default 🔗 in the rows, tiles or icons");
+  const f = readFileSync(new URL("../client/src/components/widgets/WidgetFace.tsx", import.meta.url), "utf8");
+  assert.match(f, /case "day-ring": return <DayRingFace t=\{t\} now=\{now\} size=\{size\} \/>;/);
+  assert.match(f, /style=\{\{ color: t\.fg, fontSize: "1\.55rem" \}\}/);
 });

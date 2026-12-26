@@ -22,6 +22,7 @@
 // new package is needed.
 import type { Express, RequestHandler } from "express";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { ALL_ACCESS } from "../shared/allAccess";
 import { AppleVerifyError, allAccessState, isAllAccessProduct, verifyAppleJws, type AppleTransaction, type VerifyOptions } from "./appleStore";
 import {
   APP_IDS, APP_NAMES, PLANS, PLAN_KINDS, PREMIUM_REQUIRED, appAccessFor, appOfClassKind, classAppCents, classGrantCovers, classKindOf, clampBlocks, isAppId, isClassAppKind, entitlementFor, grantLive, hubAccessFor, isAddonKind, isDemoAccount, isFreeSchoolName, isHubKind, isPlanKind, todoAccessFor,
@@ -31,10 +32,14 @@ import {
   todoUnlimitedFor, stripeMode, cleanVipEmail, cleanVipList, onVipList, VIP_MAX, type VipEntry,
   NOTES_PLAN_KINDS, isNotesKind, notesKindOf, notesProductOf,
   readerAccessFor, READER_FREE_FOR_ALL, type ReaderAccess, type ReaderFacts,
+  isTeamKind,
 } from "../shared/plans";
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
-import { AI_LIMIT, FAIR_USE, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
+import { appleChange, appleDetail, appleNoticeKind, isAppleTrial, type MemberEventKind } from "../shared/memberActivity";
+import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_LEFT, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
+import { PLUGIN_COUNT_LABEL } from "../shared/pluginCount";
+import { TEAM, clampPeople, teamPrice } from "../shared/teams";
 
 /** The Reader's own data, locked for a new account without a Reader plan (see readerGate). */
 export const READER_LOCKED = ["/api/books", "/api/student", "/api/custom-quizzes", "/api/reading-assessment", "/api/quiz-review", "/api/quiz-requests", "/api/instant-quiz", "/api/iarise-course", "/api/fyp", "/api/reading-profile", "/api/avatar-world", "/api/news/books", "/api/reads/books", "/api/leaderboard", "/api/parent", "/api/teacher"];
@@ -62,6 +67,14 @@ export type PlanDeps = {
   /** The signed-in user for a session token, or null. Used to check teachers before a route runs. */
   userForToken(token: string): Promise<AnyUser | null>;
   getUser(id: number): Promise<AnyUser | null | undefined>;
+  /** Todo Super App Team (shared/teams.ts) pays for one of Chat's teams (server/teamChat.ts chatTeamsForPlan): the teams
+   *  this person is in, with their role. Left out, nobody gets All Access from a team. */
+  chatTeamsOf?(userId: number): Promise<{ workspaceId: string; name: string; role: string; canBill?: boolean }[]>;
+  /** A team's people who take seats, the first to join first. */
+  teamSeatOrder?(workspaceId: string): Promise<number[]>;
+  /** A parent account by its email (Reader scholarships). */
+  findParentByEmail?(email: string): Promise<{ id: number; username?: string; display_name?: string } | null>;
+  sendEmail?(to: string, subject: string, html: string): Promise<{ sent: boolean; error?: string }>;
   /** An account by its username, for putting an existing account on the VIP list. */
   findUserByUsername?(username: string): Promise<AnyUser | null | undefined>;
   /** Approved students on a teacher's roster. */
@@ -110,7 +123,7 @@ const KEY = {
 
 /** What a teacher without Premium may still reach: signing in and out, their plan, and paying for it.
  *  Arise Notes has its own plans (and its Notes tab is free), so it stays open, with its notifications. */
-const TEACHER_OPEN = ["/api/social", "/api/addons", "/api/teacher-hub", "/api/arise-todo", "/api/lifehub", "/api/hub-chat", "/api/hub-calendar", "/api/hub-files", "/api/hub-inbox", "/api/me", "/api/login", "/api/logout", "/api/auth", "/api/plan", "/api/billing", "/api/settings", "/api/banners", "/api/notifications", "/api/competition-settings", "/api/schools", "/api/notes", "/api/pages", "/api/pages-settings", "/api/push"];
+const TEACHER_OPEN = ["/api/social", "/api/addons", "/api/teacher-hub", "/api/arise-todo", "/api/lifehub", "/api/hub-chat", "/api/assistant", "/api/hub-calendar", "/api/hub-files", "/api/hub-inbox", "/api/me", "/api/login", "/api/logout", "/api/auth", "/api/plan", "/api/billing", "/api/settings", "/api/banners", "/api/notifications", "/api/competition-settings", "/api/schools", "/api/notes", "/api/pages", "/api/pages-settings", "/api/push"];
 
 // Never 401 or 503 here: the app retries those for several seconds before showing the message.
 export class Refused extends Error { constructor(message: string, readonly status = 400, readonly code?: string) { super(message); } }
@@ -373,7 +386,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if (status === "past_due") endsAt = Math.min(endsAt, at + 7 * DAY);
     return {
       kind: m.kind, ownerId: m.ownerId, source: "stripe", status,
-      seats: priceOf(m.kind).seats(clampBlocks(item?.quantity ?? 1)),
+      seats: isTeamKind(m.kind) ? clampPeople(item?.quantity ?? 1) : priceOf(m.kind).seats(clampBlocks(item?.quantity ?? 1)),
       endsAt: iso(endsAt), updatedAt: iso(at), buyerId: m.buyerId || undefined,
       stripeCustomerId: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
       stripeSubscriptionId: sub.id, stripeItemId: typeof item?.id === "string" ? item.id : undefined,
@@ -582,7 +595,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   /**
    * Arise Reader is paid for accounts made from November 9, 2026. A new student, parent or
    * teacher without a plan is refused the Reader's own data (books, quizzes, points, dashboards);
-   * everything else (signing in, their plan and paying, To Duo, LifeHub, WorkHub, Arise AAC) stays
+   * everything else (signing in, their plan and paying, To Do, LifeHub, WorkHub, Arise AAC) stays
    * open. If the check itself fails the request goes through, so a hiccup never locks out a payer.
    */
   const readerGate: RequestHandler = async (req: any, res: any, next: any) => {
@@ -727,7 +740,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
         const schoolPlan = schoolId ? ((await isFreeSchool(schoolId)) ? freeGrant(schoolId) : await readGrant("school", schoolId)) : null;
         body.school = schoolId ? { id: schoolId, name: await deps.schoolName(schoolId), students: await deps.countSchoolStudents(schoolId), plan: grantView(schoolPlan) } : null;
       }
-      // Personal Arise To Duo accounts have WorkHub too, so their plan page must say so.
+      // Personal Todo Super App accounts have WorkHub too, so their plan page must say so.
       if (user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) {
         const h = await hubAccess(user);
         const isTeacher = user.role === "teacher" && !user.isAdmin;
@@ -748,7 +761,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   app.post("/api/billing/checkout", auth, async (req: any, res: any) => {
     try {
       if (isPlanKind(req.body?.kind) && isAddonKind(req.body.kind)) throw new Refused("Add-ons are bought with their own button.", 400);
-      if (isHubKind(req.body?.kind)) throw new Refused("Arise To Duo Work and Life hubs are free. No payment is required.", 409);
+      if (isHubKind(req.body?.kind)) throw new Refused("Todo Super App Work and Life hubs are free. No payment is required.", 409);
       const teacher = approvedTeacher(req);
       const kind: PlanKind = isPlanKind(req.body?.kind) ? req.body.kind : "teacher";
       const hub = isHubKind(kind);
@@ -898,7 +911,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     // On arisetodo.com the app is served at /app and "/" is the educator landing page, so a
     // hash-routed page has to be sent back to /app — otherwise someone who has just paid lands on
     // marketing, the "?paid=" confirmation never runs, and the app goes on asking them to pay.
-    const onTodoSite = /^https:\/\/(www\.)?arisetodo\.com$/i.test(origin);
+    const onTodoSite = /^https:\/\/(www\.)?(arisetodo|todosuperapp)\.com$/i.test(origin);
     const base = onTodoSite && hash && (path === "" || path === "/") ? "/app" : path;
     return { done: `${origin}${base}?paid={CHECKOUT_SESSION_ID}${hash ? `#${hash}` : ""}`, back: `${origin}${base}${hash ? `#${hash}` : ""}` };
   };
@@ -1030,15 +1043,17 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   };
   /** Runs after a plan is saved. A teacher's new class add-on may take over some families' plans. */
   const afterGrant = async (grant: PlanGrant) => {
+    // A Team plan that started, grew or ended changes who has a seat right away (teamSeatOf remembers for a minute).
+    if (isTeamKind(grant.kind)) { teamCache.clear(); forget(); return; }
     if (grant.kind === "all_access" && grantLive(grant, now()) && grant.source === "stripe") {
-      // To Duo Unlimited includes them: they end at the end of what's already paid (no double billing).
+      // Todo Super App Unlimited includes them: they end at the end of what's already paid (no double billing).
       for (const k of ["todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "fit_plus"] as PlanKind[]) {
         try {
           const g = await readGrant(k, grant.ownerId, true);
           if (!g || !grantLive(g, now()) || g.source !== "stripe" || !g.stripeSubscriptionId || g.cancelAtPeriodEnd || g.buyerId !== grant.ownerId) continue;
           await stripe("POST", subscriptionPath(g.stripeSubscriptionId), { cancel_at_period_end: "true" });
           await syncSubscription(g.stripeSubscriptionId);
-        } catch (e: any) { console.error("[plans] ending an older plan after To Duo Unlimited failed:", k, e?.message); }
+        } catch (e: any) { console.error("[plans] ending an older plan after Todo Super App Unlimited failed:", k, e?.message); }
       }
       return;
     }
@@ -1053,33 +1068,45 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     }
   };
 
-  // ─── Arise To Duo Unlimited: $10 a month, one person, every app's paid tier ──────────────────────────
-  // To Duo Unlimited, Notes Plus, Fit+ (with its guest pass) and ad-free Podster in one plan. It is now
+  // ─── Todo Super App Unlimited: $10 a month, one person, every app's paid tier ──────────────────────────
+  // Todo Super App Unlimited, Notes Plus, Fit+ (with its guest pass) and ad-free Podster in one plan. It is now
   // the only thing those apps sell; anyone already paying for one of the older plans keeps it.
-  /** This account's To Duo Unlimited (paid, or given by the admin). The admin always has it. */
+  /** This account's Todo Super App Unlimited (paid, or given by the admin). The admin always has it. */
   const allAccessOwn = async (userId: number, user?: AnyUser | null): Promise<{ live: boolean; admin: boolean; grant: PlanGrant | null }> => {
     if (user?.isAdmin) return { live: true, admin: true, grant: null };
     const grant = await current("all_access", userId);
     if (grantLive(grant, now())) return { live: true, admin: false, grant };
-    // One paid plan: Arise To Duo Unlimited from before it was one plan (the monthly or yearly To Duo plan,
+    // One paid plan: Todo Super App Unlimited from before it was one plan (the monthly or yearly To Do plan,
     // or a trial given in Admin) unlocks exactly the same things (App Review 2.3.1: one name, one plan).
     for (const kind of ["todo_unlimited", "todo_unlimited_year"] as PlanKind[]) {
       const g = await current(kind, userId);
       if (grantLive(g, now())) return { live: true, admin: false, grant: g };
     }
+    // A seat on a team's Todo Super App Team plan (Dec 12, 2026; Chat's teams since Dec 13).
+    const team = await teamSeatOf(userId).catch((e: any) => { console.error("[plans] team check failed:", e?.message); return null; });
+    if (team) return { live: true, admin: false, grant: team.grant };
     return { live: false, admin: false, grant };
   };
-  const ALL_ACCESS_NAME = "Arise To Duo Unlimited";
-  const ALL_ACCESS_ABOUT = "Everything in Arise To Duo for one person: every plugin and unlimited AI, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
-  /** Opens Stripe's payment page for To Duo Unlimited. `returnPath` (in the body) says which app to come back to. */
+  /** The website's free trial (shared/allAccess.ts ALL_ACCESS.trialDays): only for someone who has never paid for
+   *  Todo Super App Unlimited or one of the plans it replaced, on the website or in the iPhone app. 0 = no trial. */
+  const webTrialDays = async (userId: number): Promise<number> => {
+    for (const k of ["all_access", "todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "notes_family", "fit_plus"] as PlanKind[]) {
+      const g = await readGrant(k, userId).catch(() => null);
+      if (g && (g.source === "stripe" || g.source === "apple")) return 0;
+    }
+    return ALL_ACCESS.trialDays;
+  };
+  const ALL_ACCESS_NAME = "Todo Super App Unlimited";
+  const ALL_ACCESS_ABOUT = `Everything in Todo Super App for one person: all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and every premium plugin, fitness and health included. On the website, Podster is ad-free too.`;
+  /** Opens Stripe's payment page for Todo Super App Unlimited. `returnPath` (in the body) says which app to come back to. */
   const allAccessCheckout = async (req: any): Promise<string> => {
     const buyer: AnyUser = req.user;
     if (req.adminPreview || !buyer) throw new Refused("Sign in to your own account to subscribe.", 403);
-    if (buyer.isAdmin) throw new Refused("The admin account already has To Duo Unlimited.", 409);
-    if (buyer.role === "student" || !buyer.role) throw new Refused("Ask a parent or teacher about To Duo Unlimited.", 403);
+    if (buyer.isAdmin) throw new Refused("The admin account already has Todo Super App Unlimited.", 409);
+    if (buyer.role === "student" || !buyer.role) throw new Refused("Ask a parent or teacher about Todo Super App Unlimited.", 403);
     if (buyer.accountApproved === false) throw new Refused("Your account is still waiting for approval.", 403);
     const kind: PlanKind = "all_access";
-    if ((await allAccessOwn(buyer.id, buyer)).live) throw new Refused("You already have To Duo Unlimited. Use Manage billing to change it.", 409, "has_plan");
+    if ((await allAccessOwn(buyer.id, buyer)).live) throw new Refused("You already have Todo Super App Unlimited. Use Manage billing to change it.", 409, "has_plan");
     const pending = await readPending(kind, buyer.id);
     if (pending && now() - Date.parse(pending.at) < 2 * 60_000) throw new Refused("A payment page for this was just opened. Finish it there, or try again in two minutes.", 409);
     const metadata: Record<string, string> = { kind, ownerId: String(buyer.id), buyerId: String(buyer.id) };
@@ -1087,13 +1114,15 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     let customer: string | undefined;
     for (const k of PLAN_KINDS) { const g = await readGrant(k, buyer.id); if (g?.buyerId === buyer.id && g.stripeCustomerId) { customer = g.stripeCustomerId; break; } }
     const back = addonReturn(req);
+    const trialDays = await webTrialDays(buyer.id);
     const session = await stripe("POST", "/checkout/sessions", {
       mode: "subscription",
       client_reference_id: `${kind}:${buyer.id}`,
       ...(customer ? { customer } : email ? { customer_email: email } : {}),
       line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: priceOf(kind).cents, recurring: { interval: "month" }, product_data: { name: ALL_ACCESS_NAME, description: ALL_ACCESS_ABOUT } } }],
       metadata,
-      subscription_data: { metadata },
+      // A first-time subscriber starts with the free trial; Stripe shows "free for 3 days, then $10 a month".
+      subscription_data: { ...(trialDays ? { trial_period_days: trialDays } : {}), metadata },
       success_url: back.done,
       cancel_url: back.back,
     });
@@ -1113,6 +1142,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
         live: own.live, admin: own.admin, source: own.grant?.source ?? null, priceCents: PLANS.allAccess.monthlyCents, payment: !!(await stripeKey()),
         endsAt: g?.endsAt ?? null, cancelAtPeriodEnd: !!g?.cancelAtPeriodEnd, canManage: !!g?.stripeCustomerId && g.buyerId === user.id,
         canBuy: !user.isAdmin && user.role !== "student" && !!user.role, about: ALL_ACCESS_ABOUT,
+        trialDays: own.live || user.isAdmin ? 0 : await webTrialDays(user.id),
       });
     } catch (e) { fail(res, e, "all access"); }
   });
@@ -1123,7 +1153,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     try {
       const user: AnyUser = req.user;
       const grant = await current("all_access", user.id);
-      if (!grant?.stripeCustomerId) throw new Refused("There is no online payment to manage for To Duo Unlimited.", 409);
+      if (!grant?.stripeCustomerId) throw new Refused("There is no online payment to manage for Todo Super App Unlimited.", 409);
       if (grant.buyerId && grant.buyerId !== user.id) throw new Refused("Only the person who pays for this plan can manage its billing.", 403);
       const session = await stripe("POST", "/billing_portal/sessions", { customer: grant.stripeCustomerId, return_url: addonReturn(req).back });
       if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The billing page could not be opened.", 502);
@@ -1131,7 +1161,173 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     } catch (e) { fail(res, e, "all access portal"); }
   });
 
-  // ─── To Duo Unlimited bought in an iPhone app (Apple in-app purchase; server/appleStore.ts) ───────────
+
+  // ─── Todo Super App Team: a team pays for a number of people (shared/teams.ts) ─────────────────────────────────────
+  // Bought on arisetodo.com/teams/ by the owner of one of Chat's teams (Dec 13, 2026: the Business Hub is gone). The
+  // plan is kept with the buyer (kind "team" monthly, "team_year" yearly); TEAM_KEY.ws says which team it pays for. The team's people
+  // (not guests) take the seats in the order they joined, so a full team's newest person waits for a seat.
+  const TEAM_KEY = { ws: (wsId: string) => `team_ws_${wsId}`, buyer: (buyerId: number) => `team_buyer_${buyerId}` };
+  const WS_ID = /^[A-Za-z0-9_-]{4,64}$/;
+  const teamCache = new Map<number, { at: number; value: { grant: PlanGrant; workspaceId: string } | null }>();
+  /** The buyer's live Team plan, if any, monthly or yearly. */
+  const liveTeamGrant = async (buyerId: number): Promise<PlanGrant | null> => {
+    for (const k of ["team", "team_year"] as PlanKind[]) { const g = await current(k, buyerId); if (grantLive(g, now())) return g; }
+    return null;
+  };
+  /** The buyer's Team plan as it stands, live or not (monthly first). */
+  const teamGrantOf = async (buyerId: number): Promise<PlanGrant | null> => (await liveTeamGrant(buyerId)) ?? (await readGrant("team", buyerId)) ?? (await readGrant("team_year", buyerId));
+  /** Which company a buyer's plan pays for, and who pays for a company. */
+  const teamBuyerOf = async (wsId: string): Promise<number> => posInt(Number(await read(TEAM_KEY.ws(wsId)))) || 0;
+  const teamWsOf = async (buyerId: number): Promise<string> => { const v = await read(TEAM_KEY.buyer(buyerId)); return WS_ID.test(v) ? v : ""; };
+  /** This person's seat on a company's Team plan, if they have one. Remembered for a minute. */
+  const teamSeatOf = async (userId: number): Promise<{ grant: PlanGrant; workspaceId: string } | null> => {
+    if (!deps.chatTeamsOf || !deps.teamSeatOrder) return null;
+    const hit = teamCache.get(userId);
+    if (hit && now() - hit.at < 60_000) return hit.value;
+    let value: { grant: PlanGrant; workspaceId: string } | null = null;
+    for (const m of await deps.chatTeamsOf(userId)) {
+      if (m.role === "guest" || !WS_ID.test(m.workspaceId)) continue;
+      const buyerId = await teamBuyerOf(m.workspaceId);
+      if (!buyerId || (await teamWsOf(buyerId)) !== m.workspaceId) continue;
+      const grant = await liveTeamGrant(buyerId);
+      if (!grant) continue;
+      const order = await deps.teamSeatOrder(m.workspaceId);
+      const at = order.indexOf(userId);
+      if (at >= 0 && at < grant.seats) { value = { grant, workspaceId: m.workspaceId }; break; }
+    }
+    teamCache.set(userId, { at: now(), value });
+    return value;
+  };
+  /** A company this person may buy or manage the Team plan for (its owner or an admin). */
+  const managedWs = async (user: AnyUser, wsId: unknown) => {
+    const id = String(wsId || "");
+    if (!WS_ID.test(id) || !deps.chatTeamsOf) throw new Refused("Pick your team.", 400);
+    const m = (await deps.chatTeamsOf(user.id)).find((x) => x.workspaceId === id);
+    if (!m || !(m.role === "owner" || m.canBill)) throw new Refused("Only the team's owner can buy or change its Team plan.", 403);
+    return m;
+  };
+  app.get("/api/team", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const mine = deps.chatTeamsOf ? (await deps.chatTeamsOf(user.id)).filter((m) => m.role !== "guest") : [];
+      const companies = [];
+      for (const m of mine) {
+        const buyerId = await teamBuyerOf(m.workspaceId);
+        const g = buyerId && (await teamWsOf(buyerId)) === m.workspaceId ? await teamGrantOf(buyerId) : null;
+        const people = deps.teamSeatOrder ? (await deps.teamSeatOrder(m.workspaceId)).length : 0;
+        const manage = m.role === "owner" || !!m.canBill;
+        companies.push({
+          id: m.workspaceId, name: m.name, role: m.role, people, canBuy: manage,
+          plan: g ? { live: grantLive(g, now()), seats: g.seats, interval: g.kind === "team_year" ? "year" : "month", status: g.status, endsAt: g.endsAt, cancelAtPeriodEnd: !!g.cancelAtPeriodEnd, canManage: manage && g.buyerId === user.id, paidBy: g.buyerId === user.id ? "you" : "another admin", test: g.source === "admin" } : null,
+        });
+      }
+      res.set("Cache-Control", "no-store");
+      res.json({ team: TEAM, payment: !!(await stripeKey()), companies, seat: (await teamSeatOf(user.id))?.workspaceId ?? null, admin: !!user.isAdmin });
+    } catch (e) { fail(res, e, "team"); }
+  });
+  app.post("/api/team/checkout", auth, async (req: any, res: any) => {
+    try {
+      const buyer: AnyUser = req.user;
+      if (req.adminPreview || !buyer) throw new Refused("Sign in to your own account to buy a Team plan.", 403);
+      if (buyer.role === "student") throw new Refused("Ask a grown-up on your team to buy the Team plan.", 403);
+      const m = await managedWs(buyer, req.body?.workspaceId);
+      const yearly = req.body?.yearly === true;
+      const kind: PlanKind = yearly ? "team_year" : "team";
+      const people = clampPeople(req.body?.people);
+      const order = deps.teamSeatOrder ? await deps.teamSeatOrder(m.workspaceId) : [];
+      const other = await teamBuyerOf(m.workspaceId);
+      if (other && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This team already has a Team plan. Change its number of people instead.", 409, "has_plan");
+      if (await liveTeamGrant(buyer.id)) throw new Refused("You already pay for a Team plan. One plan per person who pays.", 409, "has_plan");
+      const pending = await readPending(kind, buyer.id);
+      if (pending && now() - Date.parse(pending.at) < 2 * 60_000) throw new Refused("A payment page for this was just opened. Finish it there, or try again in two minutes.", 409);
+      const price = teamPrice(people, yearly ? "year" : "month");
+      const metadata: Record<string, string> = { kind, ownerId: String(buyer.id), buyerId: String(buyer.id), workspaceId: m.workspaceId };
+      const email = typeof buyer.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email) ? buyer.email : undefined;
+      let customer: string | undefined;
+      for (const k of PLAN_KINDS) { const g = await readGrant(k, buyer.id); if (g?.buyerId === buyer.id && g.stripeCustomerId) { customer = g.stripeCustomerId; break; } }
+      const origin = new URL(siteOf(req)).origin;
+      const session = await stripe("POST", "/checkout/sessions", {
+        mode: "subscription",
+        client_reference_id: `${kind}:${buyer.id}`,
+        ...(customer ? { customer } : email ? { customer_email: email } : {}),
+        line_items: [{
+          quantity: people,
+          price_data: { currency: "usd", unit_amount: price.perPerson, recurring: { interval: yearly ? "year" : "month" }, product_data: { name: `${TEAM.name} (${m.name})`.slice(0, 120), description: "Arise All Access for each person on your team: every plugin, AI and 1,500 minutes of AI note taking a month." } },
+          adjustable_quantity: { enabled: true, minimum: Math.max(TEAM.minPeople, order.length), maximum: TEAM.maxPeople },
+        }],
+        metadata,
+        subscription_data: { metadata },
+        allow_promotion_codes: true,
+        success_url: `${origin}/teams/?paid={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/teams/`,
+      });
+      if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The payment page could not be opened. Nothing was charged.", 502);
+      if (typeof session.id === "string" && /^cs_[A-Za-z0-9_]{8,200}$/.test(session.id)) await write(KEY.pending(kind, buyer.id), JSON.stringify({ sessionId: session.id, buyerId: buyer.id, at: iso(now()) }));
+      // Which company it pays for (only counts once the plan is paid and live).
+      await write(TEAM_KEY.ws(m.workspaceId), String(buyer.id));
+      await write(TEAM_KEY.buyer(buyer.id), m.workspaceId);
+      res.json({ url: session.url });
+    } catch (e) { fail(res, e, "team checkout"); }
+  });
+  /** The site admin tries the whole Team plan without paying (the owner, Dec 12, 2026: "give this access to admin so
+   *  i can test it"): a plan with no charge for 30 days on a company the admin runs, seats and all, that the admin can
+   *  end. Nobody else can start one. */
+  app.post("/api/team/test", auth, admin, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const m = await managedWs(user, req.body?.workspaceId);
+      const other = await teamBuyerOf(m.workspaceId);
+      if (other && other !== user.id && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This team already has a paid Team plan.", 409, "has_plan");
+      const held = await liveTeamGrant(user.id);
+      if (held && held.source !== "admin") throw new Refused("You already pay for a Team plan.", 409, "has_plan");
+      const kind: PlanKind = req.body?.yearly === true ? "team_year" : "team";
+      for (const k of ["team", "team_year"] as PlanKind[]) { const g = await readGrant(k, user.id, true); if (g?.source === "admin" && k !== kind) await saveGrant({ ...g, status: "canceled", endsAt: iso(now()), updatedAt: iso(now()) }); }
+      await saveGrant({ kind, ownerId: user.id, buyerId: user.id, source: "admin", status: "active", seats: clampPeople(req.body?.people), endsAt: iso(now() + 30 * DAY), updatedAt: iso(now()), trial: true, note: "Admin test of the Team plan (no charge)" });
+      await write(TEAM_KEY.ws(m.workspaceId), String(user.id));
+      await write(TEAM_KEY.buyer(user.id), m.workspaceId);
+      teamCache.clear(); forget();
+      res.json({ ok: true });
+    } catch (e) { fail(res, e, "team test"); }
+  });
+  app.post("/api/team/test/end", auth, admin, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      for (const k of ["team", "team_year"] as PlanKind[]) { const g = await readGrant(k, user.id, true); if (g?.source === "admin" && grantLive(g, now())) await saveGrant({ ...g, status: "canceled", endsAt: iso(now()), updatedAt: iso(now()) }); }
+      teamCache.clear(); forget();
+      res.json({ ok: true });
+    } catch (e) { fail(res, e, "team test end"); }
+  });
+  /** More or fewer people: Stripe charges or credits the difference for the rest of the period. */
+  app.post("/api/team/seats", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const m = await managedWs(user, req.body?.workspaceId);
+      if ((await teamBuyerOf(m.workspaceId)) !== user.id || (await teamWsOf(user.id)) !== m.workspaceId) throw new Refused("Only the person who pays for the Team plan can change it.", 403);
+      const g = await liveTeamGrant(user.id);
+      const people = clampPeople(req.body?.people);
+      const order = deps.teamSeatOrder ? await deps.teamSeatOrder(m.workspaceId) : [];
+      if (people < order.length) throw new Refused(`Your team has ${order.length} people. Take some off the team in Chat first, or pick ${order.length} or more.`, 409);
+      // The admin's test plan (no charge): just the number changes.
+      if (g?.source === "admin") { await saveGrant({ ...g, seats: people, updatedAt: iso(now()) }); teamCache.clear(); forget(); return res.json({ ok: true, seats: people }); }
+      if (!g?.stripeSubscriptionId || !g.stripeItemId) throw new Refused("There is no Team plan to change.", 409);
+      await stripe("POST", subscriptionPath(g.stripeSubscriptionId), { items: [{ id: g.stripeItemId, quantity: people }], proration_behavior: "create_prorations" });
+      const next = await syncSubscription(g.stripeSubscriptionId);
+      teamCache.clear(); forget();
+      res.json({ ok: true, seats: next?.seats ?? people });
+    } catch (e) { fail(res, e, "team seats"); }
+  });
+  app.post("/api/team/portal", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const g = await teamGrantOf(user.id);
+      if (!g?.stripeCustomerId || g.buyerId !== user.id) throw new Refused("Only the person who pays for the Team plan can manage its billing.", 403);
+      const session = await stripe("POST", "/billing_portal/sessions", { customer: g.stripeCustomerId, return_url: `${new URL(siteOf(req)).origin}/teams/` });
+      if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The billing page could not be opened.", 502);
+      res.json({ url: session.url });
+    } catch (e) { fail(res, e, "team portal"); }
+  });
+
+  // ─── Todo Super App Unlimited bought in an iPhone app (Apple in-app purchase; server/appleStore.ts) ───────────
   // The app asks for this account's purchase token first and hands it to Apple with the purchase, so
   // the signed purchase (and every renewal Apple reports later) names the account it belongs to.
   const APPLE = { tokenKey: "apple_token_key", token: (t: string) => `apple_token_${t}`, tx: (id: string) => `apple_tx_${id}` };
@@ -1143,7 +1339,13 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if ((await read(APPLE.token(token))) !== String(userId)) await write(APPLE.token(token), String(userId));
     return token;
   };
-  /** Saves what an Apple-signed To Duo Unlimited purchase says, for `userId`. A live plan from the website or
+  /** Who hears about sign-ups' memberships changing (server/memberActivity.ts, through the admin's routes). */
+  type MemberChange = { kind: MemberEventKind; userId: number; detail: string; test?: boolean; key?: string };
+  const memberListeners: ((c: MemberChange) => void)[] = [];
+  const memberChanged = (c: MemberChange) => { for (const fn of memberListeners) { try { fn(c); } catch { /* never in the purchase's way */ } } };
+  const appleTest = (t: AppleTransaction) => !!t.environment && t.environment !== "Production";
+
+  /** Saves what an Apple-signed Todo Super App Unlimited purchase says, for `userId`. A live plan from the website or
    *  the admin is never replaced by an Apple one that has ended. */
   const applyAppleTransaction = (userId: number, t: AppleTransaction) => serial(async () => {
     const state = allAccessState(t, now());
@@ -1151,14 +1353,30 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if (held && held.source !== "apple" && grantLive(held, now()) && !state.active) return held;
     if (held && held.source === "apple" && held.appleOriginalTransactionId === t.originalTransactionId && Date.parse(held.updatedAt) > (t.signedDate ?? 0) && held.endsAt && state.endsAt && Date.parse(held.endsAt) > Date.parse(state.endsAt)) return held;
     if (held && held.source === "stripe" && grantLive(held, now())) return held;
+    const prev = held?.source === "apple" ? held : null;
+    const change = appleChange(prev && { originalTransactionId: prev.appleOriginalTransactionId, endsAt: prev.endsAt, status: prev.status, appleTrial: prev.appleTrial }, t, now());
+    // A cancellation (renewal switched off) holds until the period runs out or Apple says it renews.
+    const sameTerm = !!prev && prev.appleOriginalTransactionId === String(t.originalTransactionId) && prev.endsAt === state.endsAt;
     const grant: PlanGrant = {
       kind: "all_access", ownerId: userId, buyerId: userId, source: "apple", status: state.active ? "active" : "canceled", seats: 1,
       endsAt: state.endsAt, updatedAt: iso(t.signedDate ?? now()), appleOriginalTransactionId: String(t.originalTransactionId), appleProductId: t.productId,
-      note: t.environment && t.environment !== "Production" ? `Apple ${t.environment}` : undefined,
+      ...(state.active && isAppleTrial(t) ? { appleTrial: true } : {}),
+      ...(state.active && sameTerm && prev?.cancelAtPeriodEnd ? { cancelAtPeriodEnd: true } : {}),
+      note: appleTest(t) ? `Apple ${t.environment}` : undefined,
     };
     await saveGrant(grant);
     await write(APPLE.tx(String(t.originalTransactionId)), String(userId));
+    if (change) memberChanged({ kind: change, userId, detail: appleDetail(change, t), test: appleTest(t), key: `${change}-${t.transactionId || t.originalTransactionId}` });
     return grant;
+  });
+  /** Apple's word on whether it will renew (from a notice's signed renewal info). */
+  const applyAppleRenewal = (userId: number, originalTransactionId: string, autoRenew: boolean) => serial(async () => {
+    const held = await readGrant("all_access", userId, true);
+    if (!held || held.source !== "apple" || held.appleOriginalTransactionId !== originalTransactionId) return;
+    const cancelling = !autoRenew && grantLive(held, now());
+    if (!!held.cancelAtPeriodEnd === cancelling) return;
+    const { cancelAtPeriodEnd: _was, ...rest } = held;
+    await saveGrant({ ...rest, ...(cancelling ? { cancelAtPeriodEnd: true } : {}), updatedAt: iso(Math.max(now(), Date.parse(held.updatedAt) || 0)) });
   });
   /** Whose purchase this is: the account named by its token, or the one it was first saved for. */
   const appleOwner = async (t: AppleTransaction): Promise<number | null> => {
@@ -1169,7 +1387,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   };
   const appleTransaction = (jws: unknown): AppleTransaction => {
     const t = verifyAppleJws<AppleTransaction>(jws, { now: now(), ...(deps.appleVerify ?? {}) });
-    if (!isAllAccessProduct(t.bundleId, t.productId)) throw new Refused("That purchase isn't Arise To Duo Unlimited.", 400);
+    if (!isAllAccessProduct(t.bundleId, t.productId)) throw new Refused("That purchase isn't Todo Super App Unlimited.", 400);
     if (!t.originalTransactionId) throw new Refused("That purchase is incomplete.", 400);
     return t;
   };
@@ -1177,7 +1395,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   app.get("/api/all-access/apple-token", auth, async (req: any, res: any) => {
     try {
       const user: AnyUser = req.user;
-      if (req.adminPreview || !user || user.role === "student" || !user.role) throw new Refused("Ask a parent or teacher about To Duo Unlimited.", 403);
+      if (req.adminPreview || !user || user.role === "student" || !user.role) throw new Refused("Ask a parent or teacher about Todo Super App Unlimited.", 403);
       res.set("Cache-Control", "no-store");
       res.json({ token: await appleTokenOf(user.id) });
     } catch (e) { fail(res, e, "apple token"); }
@@ -1212,7 +1430,15 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const t = appleTransaction(signed);
       const owner = await appleOwner(t);
       if (!owner) { console.warn("[plans] Apple notification for an unknown purchase:", n?.notificationType, t.originalTransactionId); return void res.json({ ok: true }); }
-      await applyAppleTransaction(owner, t);
+      const saved = await applyAppleTransaction(owner, t);
+      // Whether it will renew: signed separately; a cancellation shows only here.
+      let renewal: { autoRenewStatus?: number; originalTransactionId?: string } | null = null;
+      try { renewal = n?.data?.signedRenewalInfo ? verifyAppleJws<any>(n.data.signedRenewalInfo, { now: now(), ...(deps.appleVerify ?? {}) }) : null; } catch { renewal = null; }
+      if (renewal && (renewal.autoRenewStatus === 0 || renewal.autoRenewStatus === 1) && String(renewal.originalTransactionId ?? t.originalTransactionId) === String(t.originalTransactionId)) {
+        await applyAppleRenewal(owner, String(t.originalTransactionId), renewal.autoRenewStatus === 1);
+      }
+      const notice = appleNoticeKind(n?.notificationType, n?.subtype);
+      if (notice) memberChanged({ kind: notice, userId: owner, detail: appleDetail(notice, t, saved?.endsAt), test: appleTest(t), key: `${notice}-${n?.notificationUUID || `${t.originalTransactionId}-${n?.signedDate || now()}`}` });
       res.json({ ok: true });
     } catch (e: any) {
       if (e instanceof AppleVerifyError) return void res.status(400).json({ message: "Not from Apple." });
@@ -1233,7 +1459,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     }
     if (product === "all_access") return "all_access";
     if (product === "unlimited" || product === "unlimited_year") {
-      if (user.role === "student" || (!user.role && !user.isAdmin)) throw new Refused("Arise To Duo Unlimited is for adult accounts.", 403);
+      if (user.role === "student" || (!user.role && !user.isAdmin)) throw new Refused("Todo Super App Unlimited is for adult accounts.", 403);
       return product === "unlimited_year" ? "todo_unlimited_year" : "todo_unlimited";
     }
     if (product === "bundle") {
@@ -1312,8 +1538,8 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const buyer: AnyUser = req.user;
       if (req.adminPreview || !buyer || buyer.isAdmin) throw new Refused("The admin account already has every add-on.", 409);
       if (buyer.accountApproved === false) throw new Refused("Your account is still waiting for approval.", 403);
-      if (req.body?.product === "todo") throw new Refused("Arise To Duo is free. No checkout is needed.", 409);
-      // To Duo Unlimited is sold as To Duo Unlimited now (it includes Unlimited and every other app's paid tier).
+      if (req.body?.product === "todo") throw new Refused("Todo Super App is free. No checkout is needed.", 409);
+      // Todo Super App Unlimited is sold as Todo Super App Unlimited now (it includes Unlimited and every other app's paid tier).
       if (req.body?.product === "unlimited" || req.body?.product === "unlimited_year" || req.body?.product === "all_access") {
         if ((await todoUnlimited(buyer)).unlimited) throw new Refused("You're already on Unlimited. Use Manage billing to change it.", 409);
         return void res.json({ url: await allAccessCheckout(req) });
@@ -1391,7 +1617,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   const notesPlanOf = async (userId: number, user?: AnyUser | null): Promise<{ plan: NotesPlanId; product: NotesProduct | null; grant: PlanGrant | null }> => {
     if (user?.isAdmin) return { plan: "plus", product: null, grant: null };
     const live = await notesLive(userId);
-    // To Duo Unlimited includes Notes Plus (a Family plan someone already pays for stays Family).
+    // Todo Super App Unlimited includes Notes Plus (a Family plan someone already pays for stays Family).
     if (!live.length || (live[0].kind !== "notes_family" && live[0].kind !== "notes_plus" && live[0].kind !== "notes_plus_year")) {
       const all = await allAccessOwn(userId, user);
       if (all.live) return { plan: "plus", product: null, grant: all.grant };
@@ -1428,7 +1654,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const buyer = notesBuyer(req);
       const product = req.body?.product;
       if (!isNotesProduct(product)) throw new Refused("Choose a plan.", 400);
-      // New Notes plans are sold as To Duo Unlimited (Notes Plus is part of it).
+      // New Notes plans are sold as Todo Super App Unlimited (Notes Plus is part of it).
       if ((await notesLive(buyer.id)).length === 0) return void res.json({ url: await allAccessCheckout(req) });
       if ((await notesLive(buyer.id)).length) throw new Refused("You already have an Arise Notes plan. Change it from the plans page instead.", 409, "has_plan");
       const kind = notesKindOf(product);
@@ -1514,7 +1740,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if (user?.isAdmin) return { live: true, admin: true, grant: null };
     const grant = await current("fit_plus", userId);
     if (grantLive(grant, now())) return { live: true, admin: false, grant };
-    // To Duo Unlimited includes Fit+.
+    // Todo Super App Unlimited includes Fit+.
     const all = await allAccessOwn(userId, user);
     return all.live ? { live: true, admin: false, grant: all.grant } : { live: false, admin: false, grant };
   };
@@ -1526,7 +1752,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       if (buyer.accountApproved === false) throw new Refused("Your account is still waiting for approval.", 403);
       const kind: PlanKind = "fit_plus";
       if (grantLive(await current(kind, buyer.id), now())) throw new Refused("You already have Cooked Fitness by Arise Premium. Use Manage billing to change it.", 409, "has_plan");
-      // Fit+ is sold as To Duo Unlimited now (Fit+ and its guest pass are part of it).
+      // Fit+ is sold as Todo Super App Unlimited now (Fit+ and its guest pass are part of it).
       req.body = { ...(req.body || {}), returnPath: "/fit" };
       return void res.json({ url: await allAccessCheckout(req) });
     } catch (e) { fail(res, e, "fit checkout"); }
@@ -1543,7 +1769,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     } catch (e) { fail(res, e, "fit portal"); }
   });
 
-  // ─── Arise To Duo: Free and the $5 upgrade ────────────────────────────
+  // ─── Todo Super App: Free and the $5 upgrade ────────────────────────────
   // Free: up to 3 App Store apps across both hubs, and no AI. Unlimited ($5 a month): every app,
   // and AI up to a fair-use ceiling. See shared/todoPlan.ts. (The app check is in routes.ts, which
   // can read the hubs.)
@@ -1572,15 +1798,29 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   };
   const AI_KEY = (id: number) => `todo_ai_usage_u${id}`;
   /** This month's AI uses for this person: the allowance, how many are used, and how many are left. */
+  /** Free accounts' tries of the AI, counted for good (FREE_AI_TRIES in all, never reset). */
+  const AI_TRY_KEY = (id: number) => `todo_ai_tries_u${id}`;
   const aiUsage = async (user: AnyUser) => {
     const plan = await todoUnlimited(user);
-    const limit = plan.unlimited ? UNLIMITED_AI_PER_MONTH : 0;
+    if (!plan.unlimited) {
+      const tried = Math.max(0, Number(parse<{ count?: number }>(await read(AI_TRY_KEY(user.id)), {}).count) || 0);
+      return { limit: FREE_AI_TRIES, used: tried, left: Math.max(0, FREE_AI_TRIES - tried), unlimited: false, admin: false, trial: true };
+    }
+    // A paying account's AI has no monthly limit (the owner, Dec 19, 2026: "a paying user gets unlimited AI"). Uses are
+    // still counted each month, for the owner's own numbers; nothing is refused.
     const saved = parse<{ month?: string; count?: number }>(await read(AI_KEY(user.id)), {});
     const used = saved.month === aiMonth(now()) ? Math.max(0, Number(saved.count) || 0) : 0;
-    return { limit, used, left: Math.max(0, limit - used), unlimited: plan.unlimited, admin: plan.via === "admin" };
+    return { limit: 0, used, left: UNLIMITED_AI_LEFT, unlimited: true, admin: plan.via === "admin", trial: false };
   };
-  /** Counts one AI use (after it worked). */
-  const countAiUse = async (user: AnyUser) => {
+  /** Counts one AI use (after it worked): a free try, or one of this month's on Unlimited. */
+  const countAiUse = async (user: AnyUser, trial = false) => {
+    if (trial) {
+      await serial(async () => {
+        const tried = Math.max(0, Number(parse<{ count?: number }>(await read(AI_TRY_KEY(user.id)), {}).count) || 0);
+        await write(AI_TRY_KEY(user.id), JSON.stringify({ count: tried + 1 }));
+      });
+      return;
+    }
     await serial(async () => {
       const month = aiMonth(now());
       const saved = parse<{ month?: string; count?: number }>(await read(AI_KEY(user.id)), {});
@@ -1598,15 +1838,14 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       if (!user) return next();
       const usage = await aiUsage(user);
       if (usage.admin) return next();
+      if (usage.unlimited) { res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user).catch(() => {}); }); return next(); }
       if (usage.left <= 0) {
         return res.status(402).json({
           code: AI_LIMIT, limit: usage.limit, used: usage.used, unlimited: usage.unlimited,
-          message: usage.unlimited
-            ? `You've reached this month's fair-use limit of ${usage.limit} AI uses. It resets on the 1st.`
-            : `AI is part of Arise To Duo Unlimited: $${UNLIMITED_MONTHLY_CENTS / 100} a month for every app and AI.`,
+          message: `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Todo Super App Unlimited, along with every plugin in the Plugin Store.`,
         });
       }
-      res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user).catch(() => {}); });
+      res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user, usage.trial).catch(() => {}); });
       next();
     } catch (e) { next(); }
   };
@@ -1633,6 +1872,48 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   });
 
   // ── Reader scholarships: a family, teacher or school asks for a free plan ──
+  /** How long a family scholarship lasts, in months. */
+  const SCHOLARSHIP_MONTHS = 12;
+  /**
+   * An approved family scholarship: the family plan (bundle_family) on the parent account with the email they
+   * applied with, for SCHOLARSHIP_MONTHS, and an email telling them. Each happens once: approving again only
+   * does what didn't happen before (no account yet, or the email failed).
+   */
+  const approveFamily = async (a: any): Promise<{ message: string; record: Record<string, unknown> }> => {
+    const record: Record<string, unknown> = {};
+    const said: string[] = [];
+    let parentId = Number(a.grantedTo) || 0;
+    if (!a.grantedAt) {
+      const parent = deps.findParentByEmail ? await deps.findParentByEmail(String(a.email || "")).catch(() => null) : null;
+      if (!parent) return { message: `No parent account uses ${a.email} yet. When they sign up as a parent with that email, press Approved again.`, record: {} };
+      parentId = Number(parent.id);
+      const held = await readGrant("bundle_family", parentId, true);
+      if (held && grantLive(held, now())) { record.grantedTo = parentId; record.grantedAt = iso(now()); said.push("They already had the family plan."); }
+      else {
+        const grant: PlanGrant = { kind: "bundle_family", ownerId: parentId, source: "admin", status: "active", seats: priceOf("bundle_family").seats(1),
+          endsAt: iso(now() + SCHOLARSHIP_MONTHS * 30.4375 * DAY), updatedAt: iso(now()), note: "Reader scholarship" };
+        await serial(async () => { await saveGrant(grant); });
+        await afterGrant(grant);
+        record.grantedTo = parentId; record.grantedAt = iso(now()); record.endsAt = grant.endsAt;
+        said.push(`Family plan given for ${SCHOLARSHIP_MONTHS} months.`);
+      }
+    }
+    if (!a.emailedAt && deps.sendEmail) {
+      const first = String(a.name || "").trim().split(/\s+/)[0] || "there";
+      const ends = new Date(String(record.endsAt || a.endsAt || iso(now() + SCHOLARSHIP_MONTHS * 30.4375 * DAY))).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+      const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+      const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:16px;line-height:1.55;color:#111827;max-width:560px">
+<p>Hi ${esc(first)},</p>
+<p>Good news: your Arise Reader scholarship is approved. Your family plan is on now, free, through <b>${esc(ends)}</b>.</p>
+<p>Sign in to your parent account at <a href="${esc(deps.appUrl || "https://www.arisereader.com")}">${esc((deps.appUrl || "https://www.arisereader.com").replace(/^https?:\/\//, ""))}</a> with this email to add your children and get started. There's nothing to pay and no card needed.</p>
+<p>If you have any questions, just reply to this email.</p>
+<p>Happy reading,<br>The Arise Reader team</p></div>`;
+      const r = await deps.sendEmail(String(a.email), "Your Arise Reader scholarship is approved", html).catch((e: any) => ({ sent: false, error: e?.message }));
+      if (r.sent) { record.emailedAt = iso(now()); said.push(`Email sent to ${a.email}.`); }
+      else said.push(`The email to ${a.email} didn't send (${r.error || "unknown error"}). Press Approved again to retry.`);
+    } else if (a.emailedAt) said.push("They were already emailed.");
+    return { message: said.join(" "), record };
+  };
   const SCHOLARSHIP_KEY = "reader_scholarships";
   const lastAsk = new Map<string, number>();
   const clip = (v: unknown, n: number) => String(v ?? "").replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, n);
@@ -1661,14 +1942,27 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   app.post("/api/admin/reader-scholarships/:id", auth, admin, async (req: any, res: any) => {
     try {
       const status = ["new", "approved", "declined"].includes(req.body?.status) ? req.body.status : "new";
+      let entry: any = null;
       await serial(async () => {
         const list = parse<any[]>(await read(SCHOLARSHIP_KEY), []);
         const hit = list.find((x) => x.id === String(req.params.id));
         if (!hit) throw new Refused("That application isn't there any more.", 404);
         hit.status = status;
+        entry = { ...hit };
         await write(SCHOLARSHIP_KEY, JSON.stringify(list));
       });
-      res.json({ ok: true });
+      // Approving a family does the whole job: the family plan on their parent account, and an email saying so.
+      let done = "";
+      if (status === "approved" && entry?.who === "family") {
+        const result = await approveFamily(entry);
+        done = result.message;
+        await serial(async () => {
+          const list = parse<any[]>(await read(SCHOLARSHIP_KEY), []);
+          const hit = list.find((x) => x.id === entry.id);
+          if (hit) { Object.assign(hit, result.record); await write(SCHOLARSHIP_KEY, JSON.stringify(list)); }
+        });
+      } else if (status === "approved") done = "Marked approved. Give their teacher or school plan with \"Give a plan by hand\" above.";
+      res.json({ ok: true, message: done });
     } catch (e) { fail(res, e, "scholarship update"); }
   });
 
@@ -2030,7 +2324,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return { cents: charge.cents - charge.refundedCents, at: charge.at };
   };
 
-  return { notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
+  return { onMember: (fn: (c: MemberChange) => void) => { memberListeners.push(fn); }, notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, webTrialDays, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
 }
 
 export type Plans = ReturnType<typeof registerPlanRoutes>;

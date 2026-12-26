@@ -169,11 +169,11 @@ test("the student leaderboard opens on this month's race, with the Advisory Chal
   assert.match(read("server/routes.ts"), /registerAdvisoryChallengeRoutes\(app, \{/);
 });
 
-test("a teacher who signs in on arisereader.com lands in the teacher Reader, with a banner that opens WorkHub", () => {
+test("a teacher who signs in on arisereader.com lands in their hub (the Reader iPhone apps keep the teacher Reader, with a banner that opens WorkHub)", () => {
   const app = read("client/src/App.tsx");
-  assert.match(app, /if \(onReaderDomain && readerFirst\(user\)\) return <OpenReaderPage \/>;\n    if \(onReaderDomain\) return <ReaderToHubHandoff \/>;/);
+  assert.match(app, /if \(onReaderDomain && readerFirst\(user\)\) return isReaderApp\(\) \? <OpenReaderPage \/> : <ReaderToHubHandoff \/>;\n    if \(onReaderDomain\) return <ReaderToHubHandoff \/>;/);
   assert.match(app, /const readerFirst = \(user[^)]*\) => !!user && \(user\.isAdmin === true \|\| user\.role === "teacher" \|\| user\.role === "parent"\);/);
-  assert.match(app, /onReaderDomain && readerFirst\(user\) \? <OpenReaderPage \/> : isHubAccount\(user\)/, "the home page too");
+  assert.match(app, /onReaderDomain && readerFirst\(user\) \? \(isReaderApp\(\) \? <OpenReaderPage \/> : <ReaderToHubHandoff \/>\) : isHubAccount\(user\)/, "the home page too");
   assert.match(read("client/src/pages/AriseReader.tsx"), /return <TeacherReader tab=\{isParent \? "reader" : tab\} setTab=\{setTab\} workhubHref=\{back\.href\} \/>;/);
   const page = read("client/src/pages/TeacherReader.tsx");
   assert.match(page, /Your whole teaching day, in one place\./);
@@ -190,7 +190,7 @@ test("a teacher who signs in on arisereader.com lands in the teacher Reader, wit
 
 test("the Reader opens the hub in a new tab, signs out to arisereader.com, and has a phone rail with a Hide button", () => {
   const page = read("client/src/pages/TeacherReader.tsx");
-  // In an iPhone app (To Duo opens it from a notification) it goes back in place: a new tab would go nowhere.
+  // In an iPhone app (To Do opens it from a notification) it goes back in place: a new tab would go nowhere.
   assert.match(page, /target=\{inApp \? undefined : "_blank"\} rel="noopener" onClick=\{inApp \? goBack : openHub\} data-testid="reader-open-workhub"/);
   assert.match(page, /export const READER_SIGN_IN = `\$\{READER_APP\}#\/signin`;/);
   assert.match(page, /onClick=\{\(\) => \{ logout\(\); if \(isReaderApp\(\)\) goToSignIn\(\); else window\.location\.assign\(READER_SIGN_IN\); \}\}/);
@@ -205,15 +205,15 @@ test("the Reader opens the hub in a new tab, signs out to arisereader.com, and h
   // The hubs' own default is the same: sidebar left on a computer, left rail with a Hide button on a phone.
   // Both hubs moved to the floating tab bar on a phone, at the owner's request.
   assert.match(read("shared/hubLayout.ts"), /DEFAULT_LAYOUT: HubLayout = \{ menuSide: "tabs", deskSide: "left", folders: \[\], menuClose: "button"/);
-  // LifeHub (Arise To Duo) moved to the floating tab bar on a phone, at the owner's request.
+  // LifeHub (Todo Super App) moved to the floating tab bar on a phone, at the owner's request.
   assert.match(read("shared/lifeLayout.ts"), /\{ menuSide: "tabs", menuClose: "button", homeHidden: \["widgets"\] \}/);
 });
 
-test("the donation banner can't be closed and shows in the Reader; Arise To Duo's hubs have no Support", () => {
+test("the donation banner can't be closed and shows in the Reader; Todo Super App's hubs have no Support", () => {
   const support = read("client/src/components/SupportArise.tsx");
   const banner = support.slice(support.indexOf("export function SupportBanner"), support.indexOf("export function SupportMenuItem"));
   assert.doesNotMatch(banner, /support-banner-close|localStorage/, "no close button, nothing remembered");
-  // November 2026: the owner asked for Support (and its heart) to come off Arise To Duo's desktop.
+  // November 2026: the owner asked for Support (and its heart) to come off Todo Super App's desktop.
   for (const hub of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) assert.doesNotMatch(read(hub), /SupportBanner|SupportMenuItem|SupportButton/, hub);
   const reader = read("client/src/pages/TeacherReader.tsx");
   for (const href of ["/history/", "/math/", "/social/"]) assert.ok(reader.includes(`href: "${href}"`), href);
@@ -238,7 +238,10 @@ test("a student's profile, messages and certificates open as pop-ups; the hub op
 
 test("parents see the prizes, every leaderboard, and their child's school's challenge; banners are slim", () => {
   const reader = read("client/src/pages/TeacherReader.tsx");
-  for (const prize of ["Pizza party", "DoorDash food", "AirPods"]) assert.ok(reader.includes(`title: "${prize}"`), prize);
+  // The prizes and the kit are shared with the Arise Reader plugin (shared/readerKit.ts).
+  const kit = read("shared/readerKit.ts");
+  assert.ok(reader.includes('from "@shared/readerKit"'));
+  for (const prize of ["Pizza party", "DoorDash food", "AirPods"]) assert.ok(kit.includes(`title: "${prize}"`), prize);
   assert.match(reader, /\{isParent && view === "leaderboard" && <ParentLeaderboards token=\{token\} challenge=\{challenge\} topReader=\{topReader\} prizes=\{prizes\} \/>\}/);
   assert.match(reader, /\/api\/leaderboard\?month=\$\{ym\}/);
   assert.match(reader, /\{ id: "whatsnew", label: "What's new", icon: Megaphone \}/);
@@ -286,7 +289,7 @@ test("a parent's Overview has the teacher format: greeting, four counts, a list 
 test("admins have the admin console in the Reader's menu, one item per section", () => {
   const reader = read("client/src/pages/TeacherReader.tsx");
   // One short admin list: the teacher's menu, then just the console's sections, nothing twice.
-  assert.match(reader, /\(\["overview", "people", "schools", "library", "inbox", "stats", "todo", "settings"\] as AdminSection\[\]\)/);
+  assert.match(reader, /\(\["overview", "people", "schools", "library", "competitions", "releases", "builder", "inbox", "stats", "todo", "settings"\] as AdminSection\[\]\)/);
   assert.match(reader, /\{user\.isAdmin && <>\n\s*<p [^>]*>Admin<\/p>/);
   assert.match(reader, /<AdminConsole night bare section=\{adminSection\}/);
   assert.match(reader, /\.\.\.\(user\.isAdmin \? \[null, \.\.\.ADMIN_MENU\] : \[\]\)/, "on a phone too");
@@ -316,7 +319,7 @@ test("teachers and admins get a one-time 'new teacher hub' pop-up and a highligh
   assert.match(reader, /rebuilt from your feedback and made for speed/);
   assert.match(reader, /\{ id: "challenge", label: "Advisory Challenge", icon: Trophy \}/);
   for (const f of ["poster.html", "login-handout.html", "slide.html", "advisory-challenge-slide.pptx"]) {
-    assert.ok(reader.includes(`/advisory-kit/${f}`), f);
+    assert.ok(read("shared/readerKit.ts").includes(`/advisory-kit/${f}`), f);
     assert.ok(readFileSync(join(ROOT, "client/public/advisory-kit", f)).length > 1000, f);
   }
 });

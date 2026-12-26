@@ -1,4 +1,4 @@
-// The Plugin Kit: 400 plugins described as data and drawn by one set of tools, so the Plugin Gallery can
+// The Plugin Kit: 400 plugins described as data and drawn by one set of tools, so the Plugin Store can
 // offer many of them without a hand-built screen each. Five kinds of tool:
 //  - list:      records with a few fields (text, number, date, choice…), optional stages, totals,
 //               due dates and a random pick.
@@ -8,7 +8,7 @@
 //  - cards:     ideas, tips, jokes or questions: one for today, shuffle, browse and save favorites.
 //  - calc:      a small calculator.
 // LifeHub's kit plugins are menu sections (their ids are in FAMILY_SECTIONS); WorkHub's open from
-// the Plugin Gallery. Records are saved with the hub (family.kit in LifeHub, workspace.kitRecords in
+// the Plugin Store. Records are saved with the hub (family.kit in LifeHub, workspace.kitRecords in
 // WorkHub) and cleaned by cleanKit. The tools are client/src/components/plugin-kit/KitPlugin.tsx.
 
 export type KitField = { key: string; label: string; type?: "text" | "number" | "money" | "date" | "time" | "select" | "phone" | "url"; options?: string[]; placeholder?: string };
@@ -21,7 +21,9 @@ export type KitCalc = Base & { type: "calc"; calc: "age" | "datediff" | "percent
   | "unitprice" | "fuel" | "payrate" | "savegoal" | "bedtime" | "average" | "weighted" | "attendance" | "services" | "needed" };
 /** The Week Planner: Monday to Friday tasks, drawn by its own screen (shared/weekPlanner.ts). */
 export type KitWeek = Base & { type: "week" };
-export type KitDef = KitList | KitChecklist | KitLog | KitCards | KitCalc | KitWeek;
+/** Arise Video: a CapCut-style video editor, drawn by its own screen (shared/videoEditor.ts). */
+export type KitVideo = Base & { type: "video" };
+export type KitDef = KitList | KitChecklist | KitLog | KitCards | KitCalc | KitWeek | KitVideo;
 
 /** One saved thing for a kit plugin. `date` is set for logs (one record a day). */
 export type KitRecord = { id: string; plugin: string; date: string; data: Record<string, string | number | boolean> };
@@ -31,6 +33,7 @@ import { KIT_LIFE_DEFS_2, KIT_LIFE_IDS_2 } from "./pluginKitLife2";
 import { KIT_LIFE_DEFS_3, KIT_LIFE_IDS_3 } from "./pluginKitLife3";
 import { KIT_WORK_DEFS_2 } from "./pluginKitWork2";
 import { KIT_WORK_DEFS_3 } from "./pluginKitWork3";
+import { KIT_WORK_DEFS_4 } from "./pluginKitWork4";
 
 const f = (key: string, label: string, type: KitField["type"] = "text", extra: Partial<KitField> = {}): KitField => ({ key, label, type, ...extra });
 const cards = (...lines: string[]) => lines.map((t) => ({ t }));
@@ -45,7 +48,7 @@ export const KIT_LIFE_IDS = [
   "water-log", "steps-log", "screen-time", "coffee-log", "reading-log", "practice-log", "energy-log", "no-spend", "alcohol-free", "veggie-log", "outdoor-log", "pages-log",
   "jokes", "fun-facts", "riddles", "would-you-rather", "dinner-questions", "parenting-tips", "money-tips", "cleaning-hacks", "kindness", "affirmations", "kid-chores", "family-games", "rainy-day", "self-care", "cooking-tips", "organizing-tips",
   "age-calc", "date-diff", "percent-calc", "recipe-scaler", "paint-calc", "discount-calc",
-  "week-planner",
+  "week-planner", "video-editor",
   ...KIT_LIFE_IDS_2, ...KIT_LIFE_IDS_3,
 ] as const;
 export type KitLifeId = (typeof KIT_LIFE_IDS)[number];
@@ -54,6 +57,10 @@ const L = { hub: "life" as const };
 const W = { hub: "work" as const };
 
 const KIT_DEFS_1: readonly KitDef[] = [
+  // Video
+  { ...L, id: "video-editor", type: "video", name: "Arise Video Editor", tagline: "Cut, caption and score a video in minutes", category: "Tools", icon: "Film", color: "#18181b", featured: true,
+    description: "A simple video editor: bring in clips and photos, put them in order on the timeline, split and trim them, add text and music, change the speed, and export the finished video to share. Your clips stay on this device.",
+    features: ["Timeline with video, text and music tracks", "Split, trim, speed, volume and fades", "Text on screen and a music track", "Export a video to save or share"] },
   // Planner
   { ...L, id: "week-planner", type: "week", name: "Week Planner", tagline: "Monday to Friday, everything you need to get done", category: "Everyday", icon: "CalendarRange", color: "#6e5ae0", featured: true,
     description: "Plan the work week day by day. Drag a task to another day when one gets away from you. Every week starts fresh, unless you carry the unfinished ones over, copy a week, or put in a saved template.",
@@ -254,7 +261,7 @@ const KIT_DEFS_1: readonly KitDef[] = [
 ];
 
 /** Every kit plugin: the first 100, then 180 more for LifeHub and 120 more for WorkHub. */
-export const KIT_DEFS: readonly KitDef[] = [...KIT_DEFS_1, ...KIT_LIFE_DEFS_2, ...KIT_LIFE_DEFS_3, ...KIT_WORK_DEFS_2, ...KIT_WORK_DEFS_3];
+export const KIT_DEFS: readonly KitDef[] = [...KIT_DEFS_1, ...KIT_LIFE_DEFS_2, ...KIT_LIFE_DEFS_3, ...KIT_WORK_DEFS_2, ...KIT_WORK_DEFS_3, ...KIT_WORK_DEFS_4];
 const KIT_BY_ID = new Map(KIT_DEFS.map((d) => [d.id, d]));
 
 /** WorkHub kit plugins, by id. */
@@ -272,7 +279,8 @@ export function cleanKit(v: unknown, max = 20000): KitRecord[] {
     const r = raw as Record<string, any>;
     const id = typeof r.id === "string" ? r.id.slice(0, 100) : "";
     const plugin = typeof r.plugin === "string" ? r.plugin.slice(0, 40) : "";
-    if (!id || !plugin || seen.has(id) || !kitDef(plugin)) continue;
+    // A Kit plugin, or one someone made in the Plugin Store (shared/creatorStore.ts, ids "u-…").
+    if (!id || !plugin || seen.has(id) || !(kitDef(plugin) || /^u-[a-z0-9]{8,16}$/.test(plugin))) continue;
     const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : "";
     const data: KitRecord["data"] = {};
     if (r.data && typeof r.data === "object" && !Array.isArray(r.data)) {

@@ -10,8 +10,9 @@ import {
 const at = (h: number, m: number, s = 0) => new Date(2026, 9, 11, h, m, s);
 
 test("the catalog: 34 widgets in five groups, all with real themes", () => {
-  assert.equal(WIDGET_DEFS.length, 38);
-  assert.equal(new Set(WIDGET_DEFS.map((d) => d.id)).size, 38);
+  // 38, and the ten full-screen quick launch widgets (Dec 20, 2026).
+  assert.equal(WIDGET_DEFS.length, 48);
+  assert.equal(new Set(WIDGET_DEFS.map((d) => d.id)).size, 48);
   assert.equal(WIDGET_THEMES.length, 11);
   for (const g of WIDGET_GROUPS) assert.ok(WIDGET_DEFS.some((d) => d.group === g), g);
   for (const d of WIDGET_DEFS) assert.ok(WIDGET_THEMES.some((t) => t.id === d.theme), d.id);
@@ -158,16 +159,16 @@ test("Home has a Widgets part, hidden until the plugin is added", () => {
   assert.ok(DEFAULT_LAYOUT.homeHidden.includes("widgets"));
   assert.ok(!homeShown(cleanLayout(undefined)).includes("widgets"));
   // A layout saved before widgets existed: Widgets slots in after the greeting, hidden, then the
-  // Quick counts (LifeHub's, added later) after it, shown; everything else as saved.
+  // quick counts (LifeHub's, added later, one card each since Dec 13, 2026) after it, shown; everything else as saved.
   const old = cleanLayout({ menuSide: "left", menuClose: "button", home: ["day", "picture", "agenda", "todo"], homeHidden: [], homeSize: { agenda: "small" } });
-  assert.deepEqual(old.home.slice(0, 4), ["day", "widgets", "stats", "picture"]);
+  assert.deepEqual(old.home.slice(0, 7), ["day", "widgets", "stat-tasks", "stat-events", "stat-people", "stat-goals", "picture"]);
   assert.deepEqual(old.homeHidden, ["widgets"]);
   assert.equal(old.homeSize.agenda, "small");
   // Once someone has seen it and chosen to show it, it stays shown.
   const shown = cleanLayout(showSection(old, "widgets", true));
   assert.ok(homeShown(shown).includes("widgets"));
   const life = cleanLifeLayout({ menuSide: "top", menuClose: "button", home: ["greeting", "stats"], homeHidden: [], homeSize: {} });
-  assert.deepEqual(life.home.slice(0, 2), ["greeting", "widgets"]);
+  assert.deepEqual(life.home.slice(3, 5), ["greeting", "widgets"]);
   assert.deepEqual(life.homeHidden, ["widgets"]);
   assert.ok(!homeShown(cleanLifeLayout(undefined)).includes("widgets"));
 });

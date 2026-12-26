@@ -105,7 +105,7 @@ export default function QuickReadsShelf({ newsBookIds, results, onOpen, onSeeAll
       </div>
       <p className="mb-3 ml-7 text-sm text-muted-foreground">Short stories you can finish in 5 minutes, then a 5-question quiz. Pick a kind of read, or scroll every category.</p>
 
-      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-thin" role="group" aria-label="Pick a kind of read">
+      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 scrollbar-thin" role="group" aria-label="Pick a kind of read" data-gaze-wrap>
         {["All", ...cats.map((c) => c.label)].map((label) => {
           const on = cat === label;
           return (

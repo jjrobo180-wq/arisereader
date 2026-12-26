@@ -1,0 +1,14 @@
+{
+  "name": "arise-location",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Family Safety's location sharing for the iPhone app: sends the phone's location to the family, even while the app is closed, only after the person turns sharing on.",
+  "main": "index.js",
+  "files": ["Package.swift", "ios/Sources", "index.js"],
+  "capacitor": {
+    "ios": { "src": "ios" }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  }
+}

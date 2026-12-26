@@ -11,6 +11,7 @@ import { usePhoto, shrinkPhoto, shortDay, downloadCsv } from "@/lib/records";
 import { useRecords, useRecordsSetup, PluginHead, Panel, Btn, Toggle, Avatar, Loading, ErrorNote, ink } from "./records/RecordsUI";
 import { ChildRecords, type ChildView } from "@/components/records/ChildRecords";
 import { POST_KINDS, POST_KIND_NAMES, RECORD_PLUGINS, PLUGIN_NAMES, audienceLabel, type Audience, type Message, type PostKind, type ShareSettings, type WallPost } from "@shared/classRecords";
+import { webOrigin } from "@/lib/nativeApp";
 
 type Tab = "wall" | "messages" | "links" | "sharing" | "lookup" | "school";
 type Student = { id: number; name: string };
@@ -18,7 +19,7 @@ type Inbox = Array<{ studentId: number; last: Message; unread: number }>;
 const MAX_PHOTOS = 8;
 
 export function familyLinkUrl(token: string) {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = webOrigin();
   return `${origin}/#/family?k=${token}`;
 }
 

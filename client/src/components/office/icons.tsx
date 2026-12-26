@@ -1,4 +1,4 @@
-// Toolbar icons for Arise Office drawn here (24 × 24, stroke style matching lucide), so the
+// Toolbar icons for Arise WorkHub Essentials drawn here (24 × 24, stroke style matching lucide), so the
 // editors don't depend on icon names that differ between icon-library versions.
 import type { ReactNode } from "react";
 

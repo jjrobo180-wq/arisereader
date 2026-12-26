@@ -5,7 +5,10 @@
 //   takeActions() -> { actions: [{ id, action, amount, at, item? }] }   (taps on widget buttons and checklists)
 //   startFocus({ id, title, minutes, tint? }) -> { startedAt, endsAt }    (the focus timer's Live Activity)
 //   stopFocus() -> {}     focusState() -> { id?, title?, startedAt?, endsAt? }
+//   setBadge({ count }) -> {}   (the number on the app icon: Life Score's things left to track today; 0 clears it)
 import Foundation
+import Security
+import UserNotifications
 import Capacitor
 import UIKit
 import WidgetKit
@@ -36,10 +39,67 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setBackdrop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startFocus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopFocus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "focusState", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "focusState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise)
     ]
 
-    override public func load() { AriseZoomLock.install(on: bridge?.webView) }
+    // MARK: The sign-in, kept in the iPhone's keychain
+    // The web view's own storage (cookies, localStorage) is written to disk only now and then, so force-closing the
+    // app or installing an update could lose it and sign the person out. The keychain keeps it for sure
+    // (client/src/lib/nativeSession.ts). Signing out clears it.
+
+    private var sessionQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.arisereader.arisetodo.session", kSecAttrAccount as String: "session"]
+    }
+
+    @objc func saveSession(_ call: CAPPluginCall) {
+        guard let value = call.getString("value"), !value.isEmpty, value.count <= 20000, let data = value.data(using: .utf8) else { call.reject("Nothing to save."); return }
+        let query = sessionQuery
+        let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        if status == errSecSuccess { call.resolve() } else { call.reject("The sign-in couldn't be kept (\(status)).") }
+    }
+
+    @objc func readSession(_ call: CAPPluginCall) {
+        var read = sessionQuery
+        read[kSecReturnData as String] = true
+        read[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        if SecItemCopyMatching(read as CFDictionary, &out) == errSecSuccess, let data = out as? Data, let value = String(data: data, encoding: .utf8) {
+            call.resolve(["value": value])
+        } else {
+            call.resolve([:])
+        }
+    }
+
+    @objc func clearSession(_ call: CAPPluginCall) {
+        SecItemDelete(sessionQuery as CFDictionary)
+        call.resolve()
+    }
+
+    /// The red number on the app icon. iOS shows it only if notifications are allowed with badges.
+    @objc func setBadge(_ call: CAPPluginCall) {
+        let count = max(0, call.getInt("count") ?? 0)
+        if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(count) { _ in call.resolve() }
+        } else {
+            DispatchQueue.main.async {
+                UIApplication.shared.applicationIconBadgeNumber = count
+                call.resolve()
+            }
+        }
+    }
+
+    override public func load() { AriseZoomLock.install(on: bridge?.webView); AriseEdgeEffects.install(on: bridge?.webView) }
 
     private var defaults: UserDefaults? { UserDefaults(suiteName: "group." + (Bundle.main.bundleIdentifier ?? "")) }
 
@@ -52,6 +112,9 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             guard let webView = self?.bridge?.webView else { call.reject("The app isn't ready."); return }
             webView.isOpaque = false
+            // iOS draws a soft fade under the clock and the Home bar over scrolling pages; on a dark page it showed as a
+            // grey band (the owner, Dec 5, 2026). The strips are the page's own colour, so the fade is turned off.
+            AriseEdgeEffects.hide(webView.scrollView)
             webView.backgroundColor = color
             webView.scrollView.backgroundColor = color
             webView.underPageBackgroundColor = color
@@ -80,12 +143,28 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
-    /// The buttons tapped on a widget since the app last asked: [{ id, action, amount, at }]. Clears them.
+    /// The buttons tapped on a widget since the app last asked: [{ id, action, amount, at }], and the to-dos shared
+    /// with "Share to Todo Super App" ({ id: "duo.share" or "duo.share.work", action: "add", item: JSON }). Clears them.
     @objc func takeActions(_ call: CAPPluginCall) {
-        guard let defaults = defaults else { call.resolve(["actions": []]); return }
-        let pending = (defaults.array(forKey: "pending") as? [[String: Any]]) ?? []
-        defaults.removeObject(forKey: "pending")
+        var pending: [[String: Any]] = []
+        if let defaults = defaults {
+            pending = (defaults.array(forKey: "pending") as? [[String: Any]]) ?? []
+            defaults.removeObject(forKey: "pending")
+        }
+        pending += takeShared()
         call.resolve(["actions": pending])
+    }
+
+    /// What the share extension (native/share-extension) left in the keychain item the two share.
+    private func takeShared() -> [[String: Any]] {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.arisereader.arisetodo.share", kSecAttrAccount as String: "pending"]
+        var read = query
+        read[kSecReturnData as String] = true
+        read[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(read as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
+        SecItemDelete(query as CFDictionary)
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]) ?? []
     }
 
     // MARK: Focus timer (Live Activity)

@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Mic } from "lucide-react";
 import { TODO_APP } from "@/lib/hubs";
-import { isNativeApp, nativeCall, nativeListen } from "@/lib/nativeApp";
-import { Btn, C, Card, Sheet, Title, display, haptic } from "./fitUi";
+import { isNativeApp, nativeCall, nativeFlavor, nativeListen } from "@/lib/nativeApp";
+import { AppName, Btn, C, Card, Sheet, Title, display, haptic } from "./fitUi";
 import { SIRI_ACTIONS, readLink, type FitLink, type SiriAction } from "@shared/fitLinks";
 export { SIRI_ACTIONS, readLink, type SiriAction };
 
@@ -28,8 +28,9 @@ export function useDeepLinks(handle: (l: FitLink) => void) {
     if (!isNativeApp()) return;
     nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url)).catch(() => {});
     void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));
-    // A tapped reminder (the morning sleep check-in, wind down) carries its link.
-    void nativeListen("LocalNotifications", "localNotificationActionPerformed", (e: any) => run(e?.notification?.extra?.url));
+    // A tapped reminder (the morning sleep check-in, wind down) carries its link. Inside To Do the hub
+    // hears the tap (lib/nativeReminders.ts) and opens this app with "?do=", which is read on opening.
+    if (nativeFlavor() !== "todo") void nativeListen("LocalNotifications", "localNotificationActionPerformed", (e: any) => run(e?.notification?.extra?.url));
   }, []);
 }
 
@@ -52,7 +53,7 @@ export function SiriSheet({ onClose }: { onClose: () => void }) {
     </ol>
       <p className="mt-3 text-[13px]" style={{ color: C.dim }}>Now say "Hey Siri," then the phrase. Shortcuts can also go on your Home Screen, Action button or Back Tap.</p>
       {native && <a href="shortcuts://create-shortcut" className="mt-3 flex min-h-12 items-center justify-center rounded-[12px] text-[15px] font-semibold" style={{ background: C.card2, color: C.text }}>Open Shortcuts</a>}
-      {!native && <p className="mt-3 text-[13px]" style={{ color: C.dim }}>These links open the Cooked iPhone app.</p>}</Card>
+      {!native && <p className="mt-3 text-[13px]" style={{ color: C.dim }}>These links open the <AppName /> iPhone app.</p>}</Card>
     <Title>Phrases</Title>
     <div className="space-y-2">{SIRI_ACTIONS.map((a) => <Card key={a.id} className="flex items-center gap-3 !p-3.5" testId={`fit-siri-${a.id}`}>
       <div className="min-w-0 flex-1"><p className="text-[16px] font-semibold">"{a.phrase}"</p><p className="text-[12px]" style={{ color: C.dim }}>{a.does}</p></div>

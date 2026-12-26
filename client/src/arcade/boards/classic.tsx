@@ -9,7 +9,7 @@ export function ConnectFourBoard({ view, canAct, act }: BoardProps) {
   const win = new Set<number>(view.line || []);
   const full = (c: number) => !!view.board[c];
   return (
-    <div className="ax-c4" role="grid" aria-label="Connect Four board">
+    <div className="ax-c4" role="grid" aria-label="Four in a Row board">
       {Array.from({ length: 7 }, (_, c) => (
         <button key={c} type="button" className="ax-c4-col" disabled={!canAct || full(c)} onClick={() => act({ col: c })} aria-label={`Drop in column ${c + 1}`}>
           {Array.from({ length: 6 }, (_, r) => {

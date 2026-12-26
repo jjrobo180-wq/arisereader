@@ -1,13 +1,14 @@
-// What the Arise To Duo widgets show (client/src/lib/widgets.ts sends it to the iPhone): a simple and a detailed
+// What the Todo Super App widgets show (client/src/lib/widgets.ts sends it to the iPhone): a simple and a detailed
 // widget for each slot. The potty ones are sent from the potty app itself (components/pro/potty/PottyApp.tsx),
 // accountability from its own page. Pure, so it's tested.
+import { checkGroceryFromWidget } from "@shared/homeWidgets";
 import { addDays, billDue, billState, choreDoneOn, choreDueOn, daysBetween, eventsOn, isOn, money, toggleChore, type Family } from "@shared/familyHub";
 import { weatherCode, type Forecast } from "@shared/lifePlugins";
 import type { WidgetSlot, WidgetTap } from "./widgets";
 
 // The widgets themselves (ids and names) are listed in widgets.json next to the app's iOS project; the build reads it.
 
-/** A link that opens a LifeHub section in Arise To Duo (handled by listenForDuoLinks in AriseTodo.tsx). */
+/** A link that opens a LifeHub section in Todo Super App (handled by listenForDuoLinks in AriseTodo.tsx). */
 export const duoOpen = (section: string) => `arisetodo://open?s=${encodeURIComponent(section)}`;
 /** A link that opens a web address from a widget (the app hands it to Safari). */
 export const duoLink = (url: string) => `arisetodo://link?u=${encodeURIComponent(url)}`;
@@ -61,7 +62,7 @@ export function duoWidgetSlots(family: Family, tasks: DuoTask[], today: string, 
   slots.push({ id: "duo.weather", title: forecast ? forecast.place.split(",")[0] : "Weather", value: forecast ? `${forecast.current.temp}°${forecast.unit}` : "Set a town", detail: wx ? `${wx.icon} ${wx.text} · feels ${forecast!.current.feels}°` : "Weather add-on", tint: "#0ea5e9",
     lines: forecast ? forecast.days.slice(0, 7).map((d, i) => `${i === 0 ? "Today" : new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}  ${d.high}° / ${d.low}°  ${weatherCode(d.code).icon}`) : [] });
 
-  const chores = on("chores") ? family.chores.filter((c) => choreDueOn(c, today)) : [], left = chores.filter((c) => !choreDoneOn(family, c.id, today));
+  const chores = on("chores") ? family.chores.filter((c) => choreDueOn(c, today, family.choreDone)) : [], left = chores.filter((c) => !choreDoneOn(family, c.id, today));
   slots.push({ id: "duo.chores", title: "Chores today", value: chores.length ? `${left.length} left` : "None", detail: chores.length ? `${chores.length - left.length} of ${chores.length} done` : "No chores today", tint: "#22c55e", progress: chores.length ? (chores.length - left.length) / chores.length : 0,
     lines: left.slice(0, 8).map((c) => c.title), items: left.slice(0, 12).map((c) => ({ id: c.id, text: c.title })) });
 
@@ -81,9 +82,12 @@ export function applyDuoWidgetTaps(taps: WidgetTap[], tasks: DuoTask[], family: 
     if (t.id === "duo.todos") {
       const task = tasks.find((x) => x.id === t.item);
       if (task && !task.done && !done.includes(task.id)) done.push(task.id);
+    } else if (t.id === "duo.grocery") {
+      // Groceries widget (Family today and Groceries, Dec 13, 2026).
+      next = checkGroceryFromWidget(next, t.item);
     } else if (t.id === "duo.chores") {
       const chore = next.chores.find((c) => c.id === t.item);
-      if (chore && choreDueOn(chore, today) && !choreDoneOn(next, chore.id, today)) next = toggleChore(next, chore, today, makeId);
+      if (chore && choreDueOn(chore, today, next.choreDone) && !choreDoneOn(next, chore.id, today)) next = toggleChore(next, chore, today, makeId);
     }
   }
   return { done, family: next };

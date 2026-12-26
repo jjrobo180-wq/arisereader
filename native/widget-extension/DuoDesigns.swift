@@ -1,5 +1,5 @@
 
-// MARK: - Arise To Duo: the task widgets (40 designs)
+// MARK: - Todo Super App: the task widgets (40 designs)
 // Added to AriseWidgets.swift by .github/scripts/add_widget.rb when the app's widget list has an id ending in
 // ".designs" (arisetodo/ios-app/widgets.json). Forty widgets in the gallery: ten Small, ten Medium, ten Large and
 // ten for the Lock Screen, each design its own widget so all of them show. They all draw one "board" the app
@@ -177,7 +177,7 @@ func loadDuoBoard(_ show: DuoShow = .both) -> DuoBoard {
 /// "Later" on a widget: the task moves to tomorrow (the app saves it when it next opens).
 struct DuoLaterIntent: AppIntent {
     static var title: LocalizedStringResource = "Later"
-    static var description = IntentDescription("Moves a task to tomorrow from an Arise To Duo widget.")
+    static var description = IntentDescription("Moves a task to tomorrow from a Todo Super App widget.")
     static var isDiscoverable: Bool = false
     @Parameter(title: "Task") var item: String
     @Parameter(title: "Widget") var slot: String
@@ -1629,5 +1629,131 @@ struct DuoLinkWidget: Widget {
         .description("Tap a link to open it in Safari. Long-press, then Edit Widget to pick Work, Life or one link.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+// MARK: - Ask Arise Intelligence
+// A Home Screen and Lock Screen button that opens Arise Intelligence's chat (arisetodo://ai). The medium one has quick asks
+// that open the chat with the question typed in (arisetodo://ai?q=...), and an attach button (arisetodo://ai?attach=1).
+
+struct AskAiEntry: TimelineEntry { let date: Date }
+
+struct AskAiProvider: TimelineProvider {
+    func placeholder(in context: Context) -> AskAiEntry { AskAiEntry(date: Date()) }
+    func getSnapshot(in context: Context, completion: @escaping (AskAiEntry) -> Void) { completion(AskAiEntry(date: Date())) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<AskAiEntry>) -> Void) {
+        completion(Timeline(entries: [AskAiEntry(date: Date())], policy: .never))
+    }
+}
+
+func askAiLink(_ q: String = "", attach: Bool = false) -> URL {
+    if attach { return URL(string: "arisetodo://ai?attach=1")! }
+    if q.isEmpty { return URL(string: "arisetodo://ai")! }
+    return URL(string: "arisetodo://ai?q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) ?? URL(string: "arisetodo://ai")!
+}
+
+struct AskAiChip: View {
+    let label: String
+    let symbol: String
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .bold))
+                Text(verbatim: label).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.18)))
+        }
+    }
+}
+
+struct AskAiView: View {
+    @Environment(\.widgetFamily) var family
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack { AccessoryWidgetBackground(); Image(systemName: "sparkles").font(.system(size: 22, weight: .bold)) }
+                .widgetURL(askAiLink())
+        case .accessoryRectangular:
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles").font(.system(size: 16, weight: .bold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: "Arise Intelligence").font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75)
+                    Text(verbatim: "Ask anything").font(.system(size: 12)).opacity(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+            .widgetURL(askAiLink())
+        case .systemMedium:
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Image(systemName: "sparkles").font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    Text(verbatim: "Arise Intelligence").font(.system(size: 17, weight: .heavy, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(.white)
+                    Text(verbatim: "Ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .widgetURL(askAiLink())
+                VStack(spacing: 6) {
+                    AskAiChip(label: "What's left today?", symbol: "checklist", url: askAiLink("What's left for me today?"))
+                    AskAiChip(label: "How did yesterday go?", symbol: "clock.arrow.circlepath", url: askAiLink("How did yesterday go? Food, workouts, sleep and to-dos."))
+                    AskAiChip(label: "Send a photo or file", symbol: "paperclip", url: askAiLink(attach: true))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(14)
+        default:
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Text(verbatim: "Arise Intelligence").font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(.white)
+                Text(verbatim: "Tap to ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .widgetURL(askAiLink())
+        }
+    }
+}
+
+struct AskAiWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Arise.duo.ai", provider: AskAiProvider()) { _ in
+            AskAiView().containerBackground(for: .widget) {
+                LinearGradient(colors: [dc("#7968e5"), dc("#4c3fb8")], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+        .configurationDisplayName("Arise Intelligence")
+        .description("Open Arise Intelligence in one tap, or ask a quick question.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+        .contentMarginsDisabled()
+    }
+}
+
+/// A Control Center and Lock Screen button (iOS 18): opens Arise Intelligence ready to listen. Its intent
+/// (OpenAriseIntelligenceIntent, native/arise-intents/AriseOpenIntent.swift) is in the app too, so it opens the app.
+@available(iOS 18.0, *)
+struct AskAiControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "Arise.duo.ai.control") {
+            ControlWidgetButton(action: OpenAriseIntelligenceIntent()) {
+                Label("Arise Intelligence", systemImage: "sparkles")
+            }
+        }
+        .displayName("Arise Intelligence")
+        .description("Open Arise Intelligence and talk to it.")
+    }
+}
+
+/// The Links and Arise Intelligence widgets together (the app's widget list takes ten at a time).
+struct DuoMoreWidgets: WidgetBundle {
+    var body: some Widget {
+        DuoLinkWidget()
+        AskAiWidget()
+        if #available(iOS 18.0, *) {
+            AskAiControl()
+        }
     }
 }

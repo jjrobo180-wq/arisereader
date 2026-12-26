@@ -4,7 +4,7 @@ import path from "node:path";
 
 export default defineConfig({
   plugins: [react()],
-  // True only in the Arise To Duo iPhone app's own build (vite.todo.config.ts).
+  // True only in the Arise To Do iPhone app's own build (vite.todo.config.ts).
   define: { __TODO_APP__: "false" },
   resolve: {
     alias: {
@@ -23,7 +23,7 @@ export default defineConfig({
     reportCompressedSize: false,
     // Not keeping Rollup's module cache after the build lowers its peak memory on that 2 GB machine (out of memory
     // again on Nov 22, 2026, while rendering chunks).
-    // Two pages: the A.R.I.S.E. / Arise To Duo app, and Arise Notes on its own at /notes/.
+    // Two pages: the A.R.I.S.E. / Arise To Do app, and Arise Notes on its own at /notes/.
     rollupOptions: {
       cache: false,
       input: {

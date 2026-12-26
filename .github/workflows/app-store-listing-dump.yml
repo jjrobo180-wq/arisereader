@@ -1,0 +1,32 @@
+name: App Store listing dump
+# Reads an app's App Store listing (text, screenshots, icon) and keeps it on the store-listing-dump branch. Changes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      bundle:
+        description: Bundle id
+        required: true
+        default: com.arisereader.arisetodo
+permissions:
+  contents: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the listing
+        env:
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          BUNDLE: ${{ github.event.inputs.bundle }}
+        run: python3 .github/scripts/app_store_listing_dump.py
+      - name: Keep it on the store-listing-dump branch
+        working-directory: listing-dump
+        run: |
+          git init -q -b store-listing-dump
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Listing of ${{ github.event.inputs.bundle }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-listing-dump

@@ -1,5 +1,6 @@
 // Ready-made spreadsheets to start from, each with working formulas, formats and colours.
 import { blankSheet, key, type CellStyle, type Sheet, type Workbook } from "./workbook";
+import { MORE_SHEET_TEMPLATES } from "./sheetTemplatesMore";
 
 export type SheetTemplate = { id: string; name: string; blurb: string; emoji: string; color: string; make: () => Workbook };
 
@@ -21,7 +22,7 @@ const H = (bg: string, c = "#ffffff"): CellStyle => ({ b: true, bg, c, v: "middl
 const title = (v: string, color: string): [string, CellStyle] => [v, { b: true, z: 18, c: color }];
 const money: CellStyle = { nf: "$#,##0.00" };
 
-export const SHEET_TEMPLATES: SheetTemplate[] = [
+const BASE_SHEET_TEMPLATES: SheetTemplate[] = [
   {
     id: "budget", name: "Monthly budget", emoji: "💰", color: "#16a34a", blurb: "Plan vs. actual for every category, with totals and what's left.",
     make: () => wb(sheet("Budget", [
@@ -190,3 +191,6 @@ export const SHEET_TEMPLATES: SheetTemplate[] = [
     },
   },
 ];
+
+/** Every template: the first set, then the ones added Nov 29, 2026. */
+export const SHEET_TEMPLATES: SheetTemplate[] = [...BASE_SHEET_TEMPLATES, ...MORE_SHEET_TEMPLATES];

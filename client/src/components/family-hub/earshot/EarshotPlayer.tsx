@@ -56,7 +56,7 @@ const agoWords = (iso: string) => {
 // ===========================================================================
 export type Theme = "system" | "light" | "dark";
 const THEME_KEY = "earshot.theme";
-/** Podster inside Arise To Duo: To Duo's Day or Night decides while it shows (forceTheme), not this device's pick. */
+/** Podster inside Todo Super App: To Do's Day or Night decides while it shows (forceTheme), not this device's pick. */
 let forcedTheme: Theme | null = null;
 const readTheme = (): Theme => { if (forcedTheme) return forcedTheme; try { const v = localStorage.getItem(THEME_KEY); return v === "light" || v === "dark" ? v : "system"; } catch { return "system"; } };
 export function forceTheme(t: Theme | null, quiet = false) { if (forcedTheme === t) return; forcedTheme = t; if (!quiet) window.dispatchEvent(new Event("earshot-theme")); }
@@ -178,7 +178,7 @@ type PrepApi = (path: string, init?: { method?: string; body?: unknown }) => Pro
 let prepApi: PrepApi | null = null;
 const prepAsked = new Set<string>();
 export function setPrepareApi(api: PrepApi | null) { prepApi = api; }
-/** Ad-free copies are for people with ad skipping (Arise To Duo Unlimited); for everyone else none are made or used. */
+/** Ad-free copies are for people with ad skipping (Todo Super App Unlimited); for everyone else none are made or used. */
 let cleanOn = true;
 export function setCleanEnabled(on: boolean) { cleanOn = on; }
 export function prepareClean(eps: (PodEpisode | null | undefined)[], api: PrepApi | null = prepApi) {
@@ -1979,7 +1979,28 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
   };
 
   // ---------------- layout ----------------
-  const shell = standalone ? "fixed inset-0" : full ? "fixed inset-0 z-[60]" : "relative h-[min(84dvh,880px)] min-h-[560px] rounded-3xl";
+  // In a hub on a phone the feed fits between where it starts and the bottom bar, so all of it shows: the cover, the
+  // words, the progress and the buttons down the side (the owner, Dec 26, 2026: "I can't see the whole podcast"). It
+  // used to be 84% of the screen wherever it started, so on a phone its bottom sat behind the bar.
+  const [fitH, setFitH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (standalone || full) { setFitH(null); return; }
+    const measure = () => {
+      const el = shellRef.current;
+      const bar = document.querySelector<HTMLElement>("[data-phone-bar]");
+      if (!el || !bar || getComputedStyle(bar).display === "none") { setFitH(null); return; }
+      // Where the feed starts on its page, with the page scrolled to its top.
+      let top = el.getBoundingClientRect().top + window.scrollY;
+      for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) top += n.scrollTop;
+      const room = Math.round(bar.getBoundingClientRect().top - top - 12);
+      setFitH(room >= 380 ? room : 380);
+    };
+    measure();
+    const again = window.setTimeout(measure, 400);
+    window.addEventListener("resize", measure);
+    return () => { window.clearTimeout(again); window.removeEventListener("resize", measure); };
+  }, [standalone, full, tab]);
+  const shell = standalone ? "fixed inset-0" : full ? "fixed inset-0 z-[60]" : fitH ? "relative rounded-3xl" : "relative h-[min(84dvh,880px)] min-h-[560px] rounded-3xl";
   const TAB_NAMES: Record<Tab, string> = { foryou: "For You", following: "Following", openmic: "Open Mic", social: "Social", explore: "Explore", library: "Library" };
   const allTabs: [Tab, string][] = student ? [["foryou", "For You"], ["following", "Following"], ["explore", "Explore"], ["library", "Library"]] : [["foryou", "For You"], ["following", "Following"], ["openmic", "Open Mic"], ["social", "Social"], ["explore", "Explore"], ["library", "Library"]];
   const tabs: [Tab, string][] = !onHome ? allTabs : tab === "foryou" || tab === "following" ? [["foryou", "For You"], ["following", "Following"]] : [[tab, TAB_NAMES[tab]]];
@@ -2016,7 +2037,7 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
     : <div className={`h-full ${site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} ${miniPad}`} style={siteFont}>{pad(n)}</div>;
   const chip = light ? "bg-black/[.05] text-[#0f1419]" : "bg-black/45";
   const below = standalone ? "top-[calc(4rem+var(--sat,env(safe-area-inset-top,0px)))]" : "top-16";
-  return <div ref={shellRef} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white shadow-2xl`}>
+  return <div ref={shellRef} style={!standalone && !full && fitH ? { height: fitH } : undefined} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white shadow-2xl`}>
     {site
       ? <header className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 ${standalone ? "pt-[var(--sat,env(safe-area-inset-top,0px))]" : ""} ${light ? "bg-white text-[#0f0f0f]" : "bg-[#0f0f0f] text-[#f1f1f1]"}`} style={siteFont}>
         <div className="flex h-14 w-full items-center gap-2">
@@ -2201,7 +2222,9 @@ const APPLE_ART = `.ps-art{-webkit-mask-image:linear-gradient(180deg,#000 66%,tr
 function Cover({ art, alt, eager, playing, children }: { art: string; alt: string; eager: boolean; playing: boolean; children?: ReactNode }) {
   const big = hiRes(art, 1200);
   const run = (a: string) => (playing ? a : "none");
-  return <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px)] max-w-full">
+  // As big as the screen allows, and never so big that the words and buttons under it go past the card's bottom
+  // (19rem: the space above it and everything below it).
+  return <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px,calc(100cqh-19rem))] max-w-full">
     <style>{COVER_MOTION}</style>
     <img src={big} alt="" aria-hidden referrerPolicy="no-referrer" className="es-m pointer-events-none absolute inset-[4%] h-[92%] w-[92%] rounded-[28px] object-cover blur-[60px]" style={{ animation: run("esGlow 7s ease-in-out infinite"), opacity: playing ? undefined : 0.3, transition: "opacity 1s" }} />
     <div className="es-m relative h-full w-full" style={{ animation: run("esBreathe 6s ease-in-out infinite") }}>
@@ -2312,7 +2335,9 @@ function Card(p: CardProps) {
     </article>;
   }
 
-  return <article data-i={p.i} className="relative h-full snap-start overflow-hidden [scroll-snap-stop:always]" aria-label={ep ? `${ep.title}, ${item.show.name}` : item.show.name}>
+  // The card is a size container: its cover fits the card's own height (Cover below), so in a hub, where the card is
+  // shorter than the screen, the title, progress and play buttons all still show (the owner, Dec 26, 2026).
+  return <article data-i={p.i} className="relative h-full snap-start overflow-hidden [container-type:size] [scroll-snap-stop:always]" aria-label={ep ? `${ep.title}, ${item.show.name}` : item.show.name}>
     {p.full ? <>
       {/* Full screen: the art itself fills the page, drifting while it plays. */}
       <div className="absolute inset-0 overflow-hidden">
@@ -2700,7 +2725,7 @@ function MarkSheet({ draft, shared, onChange, onPreview, onSave, onClose }: { dr
       <div className="flex flex-col gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-white/45">Ad starts</span><Nudge edge="s" /></div>
       <div className="flex flex-col gap-2"><span className="text-xs font-semibold uppercase tracking-widest text-white/45">Show comes back</span><Nudge edge="e" /></div>
       <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-widest text-white/45">Sponsor (optional)
-        <input value={draft.label} onChange={(e) => set({ label: e.target.value.slice(0, 60) })} placeholder="e.g. Squarespace" className="min-h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#ffd23f]" />
+        <input value={draft.label} onChange={(e) => set({ label: e.target.value.slice(0, 60) })} placeholder="e.g. Sponsor name" className="min-h-11 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-medium normal-case tracking-normal text-white outline-none placeholder:text-white/30 focus:border-[#ffd23f]" />
       </label>
       {len > 300 && <p className="text-xs text-[#ffd23f]">That's over 5 minutes. Make sure it's one ad break, not part of the show.</p>}
       <p className="text-xs text-white/45">{shared ? "It'll be skipped for everyone listening to this same version of the episode, and the show learns its sponsors and how its ads start." : "Sharing marks with everyone isn't switched on yet, so this is saved for you."}</p>
@@ -2802,7 +2827,7 @@ function SettingsSheet({ es, student, update, onClose, sleepAt, setSleep, apple,
         <div className="flex flex-none rounded-full bg-white/10 p-0.5">{([["light", "Day"], ["dark", "Night"], ["system", "Auto"]] as [Theme, string][]).map(([v, l]) => <button key={v} type="button" aria-pressed={theme === v} onClick={() => setTheme(v)} className={`rounded-full px-2.5 py-1.5 text-xs font-semibold ${theme === v ? "bg-white text-[#120e14]" : "text-white/70"}`}>{l}</button>)}</div>
       </Row>
       {apple && es.settings.adMode !== "auto"
-        ? <Row title="Skip ads" sub="Podster is free to listen, with ads. Arise To Duo Unlimited skips them for you."><span className="flex-none rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80">To Duo Unlimited</span></Row>
+        ? <Row title="Skip ads" sub="Podster is free to listen, with ads. Todo Super App Unlimited skips them for you."><span className="flex-none rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80">Todo Super App Unlimited</span></Row>
         : apple
         ? <Row title="No ads" sub={`Always on. Ads stitched into an episode are cut out, and the rest are skipped the moment they start. Undo any skip${savedWords(adSavedSecs()) ? ` · ${savedWords(adSavedSecs())} of ads skipped so far` : ""}`}>
           <span className="flex-none rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80">On</span>

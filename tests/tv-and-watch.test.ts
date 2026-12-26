@@ -17,7 +17,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 test("arisetodo.com/tv opens the page for typing the TV's code, keeping a code in the address", () => {
   const main = read("client/src/main.tsx");
   assert.match(main, /\} else if \(path === "\/tv"\) \{/);
-  assert.match(main, /const appPath = \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i\.test\(window\.location\.hostname\) \? "\/app" : "\/";/);
+  assert.match(main, /const appPath = \/\^\(www\\\.\)\?\(arisetodo\|todosuperapp\)\\\.com\$\/i\.test\(window\.location\.hostname\) \? "\/app" : "\/";/);
   assert.match(main, /window\.history\.replaceState\(null, "", `\$\{appPath\}#\/tv\$\{code \? `\?code=\$\{encodeURIComponent\(code\)\}` : ""\}`\);/);
   // Signing in first goes to the app's sign-in page (after the "#"), not the bare /signin address.
   assert.match(read("client/src/pages/TvLink.tsx"), /href="#\/signin"/);
@@ -90,12 +90,13 @@ test("Cooked's TV and watch apps have every guided session to play", () => {
 test("the Duo watch gets today's events and chores, and a chore checked off there is saved", () => {
   // Moved into shared/watchDuo.ts (tests/watch-duo.test.ts covers the payload and every action).
   const app = read("client/src/pages/AriseTodo.tsx");
-  assert.match(app, /publishWatchPart\("life", lifeWatchPart\(family, data\.tasks, data\.lists, currentDay\)/);
+  assert.match(app, /publishWatchPart\(familySpace \? "family" : "life", lifeWatchPart\(family, data\.tasks, data\.lists, currentDay\)/);
   assert.match(app, /setFamily\(\(f\) => applyLifeWatch\(f, rest, today\(\), makeId\)\)/);
-  const shared = read("shared/watchDuo.ts");
-  assert.match(shared, /a\.type === "chore" && id/);
-  assert.match(shared, /if \(c && choreDueOn\(c, today\)\) next = toggleChore\(next, c, today, makeId\);/);
-  assert.match(read("native/duo-watch/DuoWatchApp.swift"), /h\.flip\("chores", id: c\.id, type: "chore"\)/);
+  // Chores are changed with the watch's shared edits (shared/watchEdits.ts, Dec 13, 2026), saying which way.
+  const edits = read("shared/watchEdits.ts");
+  assert.match(edits, /case "chore": \{/);
+  assert.match(edits, /if \(!c \|\| !choreDueOn\(c, today, f\.choreDone\)\) return f;/);
+  assert.match(read("native/duo-watch/DuoWatchApp.swift"), /h\.set\("chores", id: c\.id, done: !c\.done, type: "chore"\)/);
 });
 
 test("the Duo TV app reads the new summary fields as optional, so an older server still works", () => {
@@ -136,7 +137,7 @@ test("the TV's LifeHub apps: grocery, meals, countdowns, birthdays, habits and r
   const family = { sections: { grocery: true, countdowns: true, birthdays: true }, groceries: [{ id: "g", name: "Milk", qty: "1", aisle: "Dairy", checked: false }, { id: "h", name: "Got it", qty: "", aisle: "", checked: true }],
     countdowns: [{ id: "c", title: "Trip", date: "2026-11-19", emoji: "🏜️", color: "#ea580c" }], birthdays: [{ id: "b", name: "Grandma", month: 11, day: 12, year: 1948, kind: "birthday" }] };
   const s = tvSummary({ family }, "2026-11-07");
-  assert.deepEqual(s.apps.grocery, [{ name: "Milk", qty: "1", aisle: "Dairy" }]);
+  assert.deepEqual(s.apps.grocery, [{ id: "g", name: "Milk", qty: "1", aisle: "Dairy" }], "with its id, to check it off on Vision Pro (Dec 13, 2026)");
   assert.deepEqual(s.apps.countdowns?.map((c) => c.days), [12]);
   assert.deepEqual(s.apps.birthdays?.map((b) => [b.name, b.days, b.turns]), [["Grandma", 5, 78]]);
   assert.equal(s.apps.habits, null, "Habits is off, so the TV has no page for it");
@@ -200,4 +201,23 @@ test("Cooked on Apple TV: the AI coach voice (never the TV's robot voice) and ea
   assert.doesNotMatch(tv, /AVSpeechSynthesizer|AVSpeechUtterance/);
   assert.match(tv, /youtube:\/\/watch\//);
   assert.match(tv, /FitVideoCard\(video: v, compact: true\)/);
+});
+
+test("FamilyHub on Apple TV: the server serves the family's hub, and the TV switches Life, Family and Work", () => {
+  const link = read("server/tvLink.ts");
+  assert.match(link, /app\.get\("\/api\/tv\/family", auth/);
+  assert.match(link, /if \(!row \|\| !row\.workspace\) return res\.json\(\{ available: false \}\)/);
+  assert.match(link, /act\("\/api\/tv\/family\/act", "changeFamily", "Your FamilyHub"\)/);
+  const routes = read("server/routes.ts");
+  assert.match(routes, /readFamilyWorkspace: readFamilyWorkspace,/);
+  assert.match(routes, /changeFamily: async[\s\S]{0,800}saveFamilyWorkspace\(userId, out\.workspace, row\.updatedAt\)/);
+  assert.match(read("server/familySpace.ts"), /update = baseUpdatedAt \? update\.eq\("updated_at", baseUpdatedAt\) : update\.is\("updated_at", null\)/);
+  const tv = read("native/duo-tv/DuoTVApp.swift");
+  assert.match(tv, /enum DuoHub: String \{ case life, family, work \}/);
+  assert.match(tv, /var summary: DuoTVSummary\? \{ hub == \.family \? \(family \?\? life\) : life \}/);
+  assert.match(tv, /if familyAvailable \{ hubButton\(\.family, "Family", "house\.fill"\) \}/);
+  assert.match(tv, /hub == \.family && family != nil \? "\/api\/tv\/family\/act"/);
+  // The family's workspace makes the same summary as LifeHub's.
+  const s = tvSummary({ version: 2, tasks: [{ id: 1, title: "Pack lunches", due: "2026-12-02" }], lists: [], family: {} }, "2026-12-02", "Sam");
+  assert.equal(s.tasks[0].title, "Pack lunches");
 });

@@ -16,6 +16,7 @@
 // This file is the single place the numbers live: the pricing page, the
 // server's plan checks and billing all read them from here.
 
+import { TEAM, clampPeople } from "./teams";
 import { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS } from "./todoPrices";
 import { productPrice, type NotesProduct } from "./ariseNotes";
 
@@ -100,15 +101,18 @@ export const PLANS = {
     monthlyCents: 1000,
   },
   /**
-   * Arise To Duo Unlimited: one $10-a-month plan for one person that unlocks the paid tier of every app:
-   * Arise To Duo Unlimited, Arise Notes Plus, Cooked+ (with its guest pass) and ad-free Podster.
+   * Todo Super App Unlimited: one $10-a-month plan for one person that unlocks the paid tier of every app:
+   * Todo Super App Unlimited, Arise Notes Plus, Cooked+ (with its guest pass) and ad-free Podster.
    * It replaces selling those separately; people who already pay for one of them keep it.
    */
   allAccess: {
     monthlyCents: 1000,
+    /** The storage it comes with, in all (server/routes.ts storageLimitFor). Free has 1 GB. */
+    storageGb: 50,
   },
   /**
-   * Arise Drive storage tiers: extra cloud storage for the Drive app, on top of the free 500MB
+   * Arise Drive storage tiers: no longer sold (Nov 30, 2026: Todo Super App Unlimited includes 50 GB instead); anyone who has
+   * one keeps its space. Extra cloud storage for the Drive app, on top of the free space
    * (shared/driveApp.ts). Priced against real Supabase Storage cost (~$0.021/GB-month, plus a
    * conservative egress estimate for a personal photo drive) to keep a healthy margin at every
    * tier: roughly 80% / 62% / 40% gross margin as the tiers get bigger and cost scales up.
@@ -158,8 +162,8 @@ export function clampBlocks(blocks: unknown): number {
  * What a plan is for. "teacher" and "school" are A.R.I.S.E. Premium;
  * "hub_teacher" and "hub_school" are the Arise WorkHub add-on.
  */
-export type PlanKind = "teacher" | "school" | "hub_teacher" | "hub_school" | "social" | "bundle_family" | "bundle_teacher" | "todo_family" | "math_class" | "history_class" | "social_class" | "ai_pro" | "storage_20gb" | "storage_100gb" | "storage_500gb" | "todo_unlimited" | "todo_unlimited_year" | "notes_basic" | "notes_plus" | "notes_plus_year" | "notes_family" | "fit_plus" | "all_access";
-export const PLAN_KINDS: readonly PlanKind[] = ["school", "teacher", "hub_school", "hub_teacher", "social", "bundle_family", "bundle_teacher", "todo_family", "math_class", "history_class", "social_class", "ai_pro", "storage_20gb", "storage_100gb", "storage_500gb", "todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "notes_family", "fit_plus", "all_access"];
+export type PlanKind = "teacher" | "school" | "hub_teacher" | "hub_school" | "social" | "bundle_family" | "bundle_teacher" | "todo_family" | "math_class" | "history_class" | "social_class" | "ai_pro" | "storage_20gb" | "storage_100gb" | "storage_500gb" | "todo_unlimited" | "todo_unlimited_year" | "notes_basic" | "notes_plus" | "notes_plus_year" | "notes_family" | "fit_plus" | "all_access" | "team" | "team_year";
+export const PLAN_KINDS: readonly PlanKind[] = ["school", "teacher", "hub_school", "hub_teacher", "social", "bundle_family", "bundle_teacher", "todo_family", "math_class", "history_class", "social_class", "ai_pro", "storage_20gb", "storage_100gb", "storage_500gb", "todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "notes_family", "fit_plus", "all_access", "team", "team_year"];
 /** Arise Notes plans (shared/ariseNotes.ts), one per person (Family: the owner's). */
 export const NOTES_PLAN_KINDS: readonly PlanKind[] = ["notes_basic", "notes_plus", "notes_plus_year", "notes_family"];
 export const isNotesKind = (kind: PlanKind): boolean => (NOTES_PLAN_KINDS as readonly string[]).includes(kind);
@@ -185,6 +189,8 @@ export const isClassAppKind = (kind: PlanKind) => appOfClassKind(kind) !== null;
 export const classAppCents = (app: AppId) => (app === "math" ? PLANS.classApps.mathCents : app === "history" ? PLANS.classApps.historyCents : PLANS.classApps.socialCents);
 /** Plans bought for one person (or one family, or one teacher's class), not sized in blocks of students. */
 export const isAddonKind = (kind: PlanKind) => kind === "social" || kind === "fit_plus" || kind === "all_access" || kind === "bundle_family" || kind === "bundle_teacher" || kind === "todo_family" || kind === "todo_unlimited" || kind === "todo_unlimited_year" || kind === "ai_pro" || isStoragePlanKind(kind) || isClassAppKind(kind) || isNotesKind(kind);
+/** Todo Super App Team plans: monthly or yearly, per person. */
+export const isTeamKind = (kind: unknown): kind is "team" | "team_year" => kind === "team" || kind === "team_year";
 export const isPlanKind = (v: unknown): v is PlanKind => typeof v === "string" && (PLAN_KINDS as readonly string[]).includes(v);
 export const isSchoolKind = (kind: PlanKind) => kind === "school" || kind === "hub_school";
 export const isHubKind = (kind: PlanKind) => kind === "hub_teacher" || kind === "hub_school";
@@ -202,6 +208,9 @@ export function priceOf(kind: PlanKind): { cents: number; interval: "month" | "y
   if (kind === "ai_pro") return { cents: PLANS.aiPro.monthlyCents, interval: "month", seats: () => 1 };
   if (kind === "fit_plus") return { cents: PLANS.fitPlus.monthlyCents, interval: "month", seats: () => 1 };
   if (kind === "all_access") return { cents: PLANS.allAccess.monthlyCents, interval: "month", seats: () => 1 };
+  // Todo Super App Team (shared/teams.ts): a price per person, as many people as the company picked.
+  if (kind === "team") return { cents: TEAM.monthlyCentsPerPerson, interval: "month", seats: (n) => clampPeople(n) };
+  if (kind === "team_year") return { cents: TEAM.yearlyCentsPerPerson, interval: "year", seats: (n) => clampPeople(n) };
   if (kind === "todo_unlimited") return { cents: UNLIMITED_MONTHLY_CENTS, interval: "month", seats: () => 1 };
   if (kind === "todo_unlimited_year") return { cents: UNLIMITED_YEARLY_CENTS, interval: "year", seats: () => 1 };
   { const p = notesProductOf(kind); if (p) { const price = productPrice(p); return { cents: price.cents, interval: price.interval, seats: () => (p === "family" ? 4 : 1) }; } }
@@ -234,6 +243,8 @@ export type PlanGrant = {
   /** Bought in an iPhone app: Apple's id for the subscription (the same through every renewal). */
   appleOriginalTransactionId?: string;
   appleProductId?: string;
+  /** Bought in an iPhone app and still in Apple's free trial (not yet charged). */
+  appleTrial?: boolean;
   note?: string;
   /** A school that is always Premium at no charge: no student limit, no end date, nothing to pay. */
   free?: boolean;
@@ -483,7 +494,7 @@ export type HubAccess = { access: boolean; via: HubVia | null; seats: number | n
 export function hubAccessFor(person: PlanPerson | null | undefined, _facts: { now?: number; teacherGrant?: PlanGrant | null; schoolGrant?: PlanGrant | null }): HubAccess {
   if (!person) return { access: false, via: null, seats: null, endsAt: null };
   if (person.isAdmin || person.role === "admin") return { access: true, via: "admin", seats: null, endsAt: null };
-  // Both hubs are for anyone with an adult account: teachers, parents and personal Arise To Duo accounts.
+  // Both hubs are for anyone with an adult account: teachers, parents and personal Todo Super App accounts.
   if (person.role === "teacher" || person.role === "parent" || person.role === "todo") return { access: true, via: "free", seats: null, endsAt: null };
   return { access: false, via: null, seats: null, endsAt: null };
 }
@@ -584,7 +595,7 @@ export function todoAccessFor(person: PlanPerson | null | undefined, _facts: { n
 }
 
 /**
- * Is this person on Arise To Duo Unlimited ($5 a month or $50 a year: every App Store app, and AI to the fair-use ceiling)?
+ * Is this person on Todo Super App Unlimited ($5 a month or $50 a year: every App Store app, and AI to the fair-use ceiling)?
  * Admins and sample accounts always are; anyone else needs a live Unlimited plan, or a LifeHub
  * plan bought before Unlimited existed.
  */
@@ -657,7 +668,7 @@ export const BUNDLE_REQUIRED = "bundle_required";
 export const TODO_REQUIRED = "todo_required";
 
 export const HUB_REQUIRED = "hub_required";
-export const hubMessage = "Arise To Duo is free for parents and teachers. Please sign in to continue.";
+export const hubMessage = "Todo Super App is free for parents and teachers. Please sign in to continue.";
 
 /** The message shown when something needs Premium. */
 export const PREMIUM_REQUIRED = "premium_required";

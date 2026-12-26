@@ -17,7 +17,7 @@ const MAX_BYTES = 1024 * 1024 * 1024;
 const MAX_REDIRECTS = 6;
 const UA = "Mozilla/5.0 (compatible; PodPlus/1.0; +https://podscroll.app)";
 
-const safeLookup: LookupFunction = (hostname, options, callback) => {
+export const safeLookup: LookupFunction = (hostname, options, callback) => {
   dns.lookup(hostname, { ...(options as object), all: true }, (err, addresses) => {
     if (err) return (callback as any)(err);
     const list = (addresses as unknown as dns.LookupAddress[]) || [];

@@ -1,16 +1,17 @@
-// Google in Arise To Duo: Classroom, Docs, Calendar and Gmail (rules: shared/googleConnect.ts; server:
+// Google in Todo Super App: Classroom, Docs, Calendar and Gmail (rules: shared/googleConnect.ts; server:
 // server/googleConnect.ts). Each part connects on its own. Classroom assignments come into the to-do list by
-// themselves while the Hub is open; the rest are here, under Tasks, and recent Docs show on Home.
+// themselves while the Hub is open; the rest are here, in ⋯ More › Google & Apple Reminders (Dec 5, 2026: no longer under Tasks or on Home).
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { CalendarPlus, ExternalLink, FileText, Loader2, Mail, RefreshCw, School, Search } from "lucide-react";
 import {
-  FEATURE_INFO, GOOGLE_FEATURES, attachDoc, classroomSummary, mergeClassroom, taskFromMail,
+  FEATURE_INFO, OFFERED_FEATURES, attachDoc, classroomSummary, mergeClassroom, taskFromMail,
   type CalendarEvent, type ClassroomItem, type GoogleFeature, type GoogleFile, type GoogleTask, type MailItem,
 } from "@shared/googleConnect";
 import type { Workspace } from "@shared/teacherHub";
 import { api } from "./HubAvailability";
 import { Card, Field, GhostButton, PrimaryButton, Select, TextArea } from "./ui";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
+import type { HubTasksBridge } from "@/lib/hubTasksBridge";
 
 type SetWorkspace = Dispatch<SetStateAction<Workspace>>;
 type Status = { configured: boolean; connected: boolean; email: string; features: GoogleFeature[] };
@@ -62,7 +63,8 @@ export function useClassroomSync(enabled: boolean, token: string | null, setWork
   return () => pull.current();
 }
 
-async function connect(token: string | null, feature: GoogleFeature, setNote: (s: string) => void) {
+/** Starts connecting one part of Google: this tab goes to Google (on the website), or Safari opens (in the app). */
+export async function connectGoogle(token: string | null, feature: GoogleFeature, setNote: (s: string) => void) {
   try {
     const app = isNativeApp();
     const { url } = await api(token, "POST", "/api/google/connect", { feature, app, returnTo: app ? "/" : `${window.location.pathname}${window.location.search.replace(/[?&]google=connected/, "")}` });
@@ -75,26 +77,29 @@ const KIND_LABEL: Record<GoogleFile["kind"], string> = { doc: "Doc", sheet: "She
 const open = (url: string) => (isNativeApp() ? openOutside(url) : window.open(url, "_blank", "noopener"));
 const tz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 
-export default function GoogleCard({ token, workspace, setWorkspace, makeId, syncClassroom, status, check }: {
-  token: string | null; workspace: Workspace; setWorkspace: SetWorkspace; makeId: () => string;
-  syncClassroom: () => Promise<string>; status: Status | null; check: () => Promise<void>;
+export default function GoogleCard({ token, bridge, status, check }: {
+  token: string | null; bridge: HubTasksBridge; status: Status | null; check: () => Promise<void>;
 }) {
   const [note, setNote] = useState("");
-  if (!status) return null;
+  // "Finish in Safari…" is only for while connecting: it goes once Google says the part is on.
+  const featureKey = (status?.features || []).join(",");
+  useEffect(() => { if (featureKey) setNote((n) => (/Safari/.test(n) ? "" : n)); }, [featureKey]);
+  // Without the hub's to-dos (bridge) there is nothing to connect them to: show nothing rather than break the page.
+  if (!status || !bridge) return null;
   const on = new Set(status.features);
   return (
     <div data-plugin-anchor="google" className="mt-4 space-y-4">
       <Card title="Google" right={status.connected ? <span className="max-w-[12rem] truncate rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">{status.email || "Connected"}</span> : undefined}>
         {!status.configured ? (
-          <p className="text-sm leading-6 text-slate-600">Google Classroom, Docs, Calendar and Gmail can connect here once the site owner adds the site's Google sign-in keys (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render).</p>
+          <p className="text-sm leading-6 text-slate-600">Google Classroom, Docs and Calendar can connect here once the site owner adds the site's Google sign-in keys (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Render).</p>
         ) : <>
           <p className="text-sm text-slate-600">Connect only the parts you want. Google asks you to allow each one.</p>
           <ul className="mt-3 divide-y divide-slate-100">
-            {GOOGLE_FEATURES.map((f) => (
+            {OFFERED_FEATURES.filter((f) => bridge.syncClassroom || (f !== "classroom" && f !== "classroomPost")).map((f) => (
               <li key={f} className="flex items-start gap-3 py-3">
                 <div className="min-w-0 flex-1"><div className="font-semibold text-slate-900">{FEATURE_INFO[f].name}</div><p className="text-sm text-slate-600">{FEATURE_INFO[f].does}</p></div>
                 {on.has(f) ? <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">On</span>
-                  : <PrimaryButton onClick={() => void connect(token, f, setNote)}>Connect</PrimaryButton>}
+                  : <PrimaryButton onClick={() => void connectGoogle(token, f, setNote)}>Connect</PrimaryButton>}
               </li>
             ))}
           </ul>
@@ -102,10 +107,10 @@ export default function GoogleCard({ token, workspace, setWorkspace, makeId, syn
           {status.connected && <div className="mt-2"><GhostButton onClick={() => { void api(token, "POST", "/api/google/disconnect").then(check).then(() => setNote("Google is disconnected. To-dos already brought in stay.")); }}>Disconnect Google</GhostButton></div>}
         </>}
       </Card>
-      {on.has("classroom") && <ClassroomPanel token={token} sync={syncClassroom} canPost={on.has("classroomPost")} />}
-      {on.has("docs") && <DocsPanel token={token} workspace={workspace} setWorkspace={setWorkspace} />}
-      {on.has("calendar") && <CalendarPanel token={token} workspace={workspace} />}
-      {on.has("gmail") && <GmailPanel token={token} setWorkspace={setWorkspace} makeId={makeId} />}
+      {on.has("classroom") && bridge.syncClassroom && <ClassroomPanel token={token} sync={bridge.syncClassroom} canPost={on.has("classroomPost")} />}
+      {on.has("docs") && <DocsPanel token={token} bridge={bridge} />}
+      {on.has("calendar") && <CalendarPanel token={token} bridge={bridge} />}
+      {on.has("gmail") && <GmailPanel token={token} bridge={bridge} />}
     </div>
   );
 }
@@ -168,7 +173,7 @@ function ClassroomPanel({ token, sync, canPost }: { token: string | null; sync: 
 }
 
 // ——— Docs ———
-function DocsPanel({ token, workspace, setWorkspace }: { token: string | null; workspace: Workspace; setWorkspace: SetWorkspace }) {
+function DocsPanel({ token, bridge }: { token: string | null; bridge: HubTasksBridge }) {
   const [q, setQ] = useState("");
   const [files, setFiles] = useState<GoogleFile[]>([]);
   const [busy, setBusy] = useState(false);
@@ -177,12 +182,12 @@ function DocsPanel({ token, workspace, setWorkspace }: { token: string | null; w
   const [taskId, setTaskId] = useState("");
   const [add, setAdd] = useState("");
   const [preview, setPreview] = useState("");
-  const open_tasks = workspace.tasks.filter((t) => !t.done);
+  const open_tasks = bridge.tasks.filter((t) => !t.done);
   const search = async (words = q) => { setBusy(true); try { setFiles((await api(token, "GET", `/api/google/drive/files?q=${encodeURIComponent(words)}`)).files || []); } catch (e: any) { setNote(e?.message || ""); } finally { setBusy(false); } };
   useEffect(() => { void search(""); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attach = (file: GoogleFile, id: string) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, notes: attachDoc(t.notes, file) } : t)) }));
+  const attach = (file: GoogleFile, id: string) => bridge.attach(id, file);
   const newDoc = async () => {
-    const task = workspace.tasks.find((t) => t.id === taskId);
+    const task = bridge.tasks.find((t) => t.id === taskId);
     if (!task) return setNote("Pick a to-do first.");
     setBusy(true);
     try { const { file } = await api(token, "POST", "/api/google/docs/create", { title: task.title, text: task.notes || "" }); attach(file, task.id); setNote(`Made "${file.name}" and attached it to the to-do.`); open(file.link); void search(q); }
@@ -199,9 +204,9 @@ function DocsPanel({ token, workspace, setWorkspace }: { token: string | null; w
     catch (e: any) { setNote(e?.message || "Couldn't add to the Doc."); } finally { setBusy(false); }
   };
   return (
-    <Card title="Google Docs" right={<FileText className="h-5 w-5 text-slate-500" aria-hidden />}>
+    <Card title="Docs and to-dos" right={<FileText className="h-5 w-5 text-slate-500" aria-hidden />}>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void search(); }}>
-        <Field aria-label="Search your Docs" placeholder="Search your Docs, Sheets and Slides" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Field aria-label="Search your Docs" placeholder="Search the Docs you made in To Do" value={q} onChange={(e) => setQ(e.target.value)} />
         <PrimaryButton type="submit" disabled={busy}><Busy on={busy} /><Search className="h-4 w-4" aria-hidden /><span className="sr-only sm:not-sr-only">Search</span></PrimaryButton>
       </form>
       <ul className="mt-3 space-y-2">
@@ -252,14 +257,14 @@ export function GoogleRecentDocs({ token, status }: { token: string | null; stat
 }
 
 // ——— Calendar ———
-function CalendarPanel({ token, workspace }: { token: string | null; workspace: Workspace }) {
+function CalendarPanel({ token, bridge }: { token: string | null; bridge: HubTasksBridge }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [taskId, setTaskId] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const load = () => api(token, "GET", "/api/google/calendar/events").then((r) => setEvents(r.events || [])).catch((e) => setNote(e?.message || ""));
   useEffect(() => { void load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dated = workspace.tasks.filter((t) => !t.done && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate));
+  const dated = bridge.tasks.filter((t) => !t.done && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate));
   const push = async () => {
     const t = dated.find((x) => x.id === taskId) as GoogleTask | undefined;
     if (!t) return;
@@ -284,7 +289,7 @@ function CalendarPanel({ token, workspace }: { token: string | null; workspace: 
 }
 
 // ——— Gmail ———
-function GmailPanel({ token, setWorkspace, makeId }: { token: string | null; setWorkspace: SetWorkspace; makeId: () => string }) {
+function GmailPanel({ token, bridge }: { token: string | null; bridge: HubTasksBridge }) {
   const [mail, setMail] = useState<MailItem[]>([]);
   const [q, setQ] = useState("");
   const [made, setMade] = useState<Set<string>>(new Set());
@@ -293,7 +298,7 @@ function GmailPanel({ token, setWorkspace, makeId }: { token: string | null; set
   useEffect(() => { void load(""); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   const toTask = (m: MailItem) => {
     const t = taskFromMail(m);
-    setWorkspace((p) => ({ ...p, tasks: [...p.tasks, { id: makeId(), title: t.title, notes: t.notes, dueDate: "", recurring: "", done: false }] }));
+    bridge.add(t.title, t.notes);
     setMade(new Set(made).add(m.id)); setNote("Made a to-do.");
   };
   return (

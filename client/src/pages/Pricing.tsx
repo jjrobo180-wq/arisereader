@@ -4,18 +4,18 @@ import { useAuth } from "@/context/AuthContext";
 import { PLANS, usd } from "@shared/plans";
 import "./pricing.css";
 
-/** One public pricing page for both Arise Reader and Arise To Duo. */
+/** One public pricing page for both Arise Reader and Todo Super App. */
 export default function Pricing() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
   // Visitors using a saved /app#/pricing link should see the light homepage's
   // pricing section, not this Reader-focused React view.
-  const onTodoDomain = typeof window !== "undefined" && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
+  const onTodoDomain = typeof window !== "undefined" && /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname);
   useEffect(() => {
     if (onTodoDomain) window.location.replace("/#pricing");
   }, [onTodoDomain]);
-  if (onTodoDomain) return <main className="min-h-screen bg-[#f9fafc] p-10 text-center"><a href="/#pricing">Open Arise To Duo pricing</a></main>;
+  if (onTodoDomain) return <main className="min-h-screen bg-[#f9fafc] p-10 text-center"><a href="/#pricing">Open Todo Super App pricing</a></main>;
 
   const home = () => { window.location.assign("https://www.arisereader.com/"); };
   const startReading = () => { window.location.assign("https://www.arisereader.com/#/signin"); };

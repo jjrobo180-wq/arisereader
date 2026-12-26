@@ -1,6 +1,7 @@
 // Cooked's first-open setup and the animated tour of its features. The setup is a short wizard (goal, body,
 // goal weight and pace, activity, diet, gym, calories or Arise Points, then the permissions the app likes to have),
 // ending in a plan and the tour. From Settings it opens again as "Your goals" without the tour or permissions.
+import HealthSources from "@/components/HealthSources";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity, Apple, Bell, Check, ChevronLeft, ChevronRight, Dumbbell, Flame, HeartPulse, MapPin, Moon, Route, Sparkles, Target, Timer, Users, X } from "lucide-react";
 import { dayKey, fromKg, toKg, type FitData, type Goal, type Profile, type Units } from "@shared/fit";
@@ -9,13 +10,15 @@ import { GYM_BY_ID, GYM_TYPES } from "@shared/fitGym";
 import { FEATURE_CHOICES, PACES, appsForFeatures, cmToFtIn, defaultPace, finishDate, ftInToCm, goalWeightFits, planFor, weeksToGoal } from "@shared/fitOnboard";
 import type { Update } from "./fitStore";
 import { latestKg } from "./FitFood";
-import { Btn, C, Layer, display, font, glowBg, haptic, inputCls, inputStyle, useFitBrand } from "./fitUi";
+import { AppName, Btn, C, Layer, display, font, glowBg, haptic, inputCls, inputStyle, useFitBrand } from "./fitUi";
 import { applyReminders, canUseNative, connectHealth, healthConnected, readHealth, readReminders } from "./fitNative";
 import { mergeWeights } from "./FitHealth";
 import { keepPlace, locate } from "./FitRun";
 
 type StepId = "welcome" | "goal" | "features" | "body" | "target" | "activity" | "diet" | "gym" | "track" | "plan" | "access" | "tour";
-const ORDER: StepId[] = ["welcome", "goal", "features", "body", "target", "activity", "diet", "gym", "track", "plan", "access", "tour"];
+// No "access" page in setup (App Review 5.1.1(iv), Nov 27, 2026: a page before iOS's permission prompts must always lead
+// to them). Apple Health, reminders and location are asked for where they're used, when someone taps to turn them on.
+const ORDER: StepId[] = ["welcome", "goal", "features", "body", "target", "activity", "diet", "gym", "track", "plan", "tour"];
 
 /** A number that climbs to its value, for the plan reveal. */
 function useCount(to: number, ms = 900) {
@@ -225,7 +228,6 @@ export function Onboarding({ data, update, onDone, edit = false }: { data: FitDa
       </div>
       <div className="shrink-0 px-5 pb-[max(20px,env(safe-area-inset-bottom))] pt-2">
         <Btn className="w-full !min-h-[56px] !text-[20px]" onClick={next} disabled={!canNext} testId="fit-setup-next">{step === "welcome" ? "Let's go" : step === "plan" ? "Looks good" : step === "access" ? "Continue" : last ? "Finish" : "Continue"}<ChevronRight className="h-5 w-5" /></Btn>
-        {step === "access" && <button type="button" onClick={() => setI((n) => n + 1)} className="mt-2 h-10 w-full text-[14px] font-semibold" style={{ color: C.dim }}>Not now</button>}
       </div>
     </div></Layer>;
 }
@@ -265,6 +267,7 @@ function PlanReveal({ kcal, p, c, f, points, track, goal, weeks, units, curKg, g
       <p className="mt-1 text-[22px] leading-tight" style={display}>{Math.round(fromKg(curKg, units))} → {Math.round(fromKg(goalKg, units))} {units}{weeks ? ` · about ${weeks} weeks` : ""}</p>
       {weeks ? <p className="mt-0.5 text-[13px]" style={{ color: C.steel }}>On pace to get there around {finishDate(weeks).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}. Real progress isn't a straight line; we adjust as you log.</p> : null}
     </div>}
+    <div className="mt-3 px-1"><HealthSources tone={{ link: C.lime, soft: C.dim, ink: C.text }} /></div>
   </div>;
 }
 
@@ -286,7 +289,7 @@ function Access({ update }: { update: Update }) {
     <button type="button" onClick={go} disabled={!native || st === "busy" || st === "ok"} className="h-10 shrink-0 rounded-full px-4 text-[14px] font-bold disabled:opacity-60" style={st === "ok" ? { background: C.green, color: "#fff" } : { background: C.lime, color: "var(--fit-on-accent)" }} data-testid={`fit-allow-${id}`}>{st === "ok" ? "On" : st === "busy" ? "…" : st === "err" ? "Retry" : "Allow"}</button>
   </div>;
   return <div className="mt-4 space-y-2.5">
-    <p className="text-[14px]" style={{ color: C.dim }}>{native ? "Optional, and you can change any of these in iPhone Settings." : "These work in the Cooked iPhone app. You can skip them here."}</p>
+    <p className="text-[14px]" style={{ color: C.dim }}>{native ? "Optional, and you can change any of these in iPhone Settings." : <>These work in the <AppName /> iPhone app. You can skip them here.</>}</p>
     {row(<HeartPulse className="h-5 w-5" style={{ color: "#ff375f" }} />, "Apple Health", "Steps, active calories and weigh-ins in; your workouts and weight back out.", health, askHealth, "health")}
     {row(<Bell className="h-5 w-5" />, "Reminders", "A nudge for workouts. Fasting alerts too. Change them in Settings.", notes, askNotes, "notes")}
     {row(<MapPin className="h-5 w-5" />, "Location", "For food and gyms near you, and for tracking runs.", loc, askLoc, "location")}

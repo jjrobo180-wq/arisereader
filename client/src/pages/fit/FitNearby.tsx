@@ -85,7 +85,7 @@ function useNearby(kind: NearbyKind) {
       </form>
       <Btn kind="soft" onClick={() => here()} className="!px-3" testId={`fit-near-${kind}-here`}><LocateFixed className="h-5 w-5" /><span className="sr-only">Near me</span></Btn>
     </div>
-    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : "Finding you…"}</p>
+    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : err ? "No place set yet" : "Finding you…"}</p>
     {err && <p className="mt-2 px-1 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
   </div>;
   return { list, crowd, setCrowd, busy, bar, token };
@@ -209,12 +209,10 @@ const matches = (m: Macro, { goal, lim, meal }: Filter) => {
   }
 };
 
-/** A restaurant's real logo (from its website), or its first letter while that loads or if it can't. */
-function BrandLogo({ domain, name, size = 40 }: { domain?: string; name: string; size?: number }) {
-  const [bad, setBad] = useState(false);
+/** A restaurant's first letter in a plain badge. No restaurant logos: the app shows only its own artwork (App Store guideline 4.1). */
+function BrandLogo({ name, size = 40 }: { domain?: string; name: string; size?: number }) {
   const box = { width: size, height: size };
-  if (!domain || bad) return <span className="grid shrink-0 place-items-center rounded-[10px] text-[17px] font-bold" style={{ ...box, background: C.card2, color: C.dim }} aria-hidden>{name.slice(0, 1).toUpperCase()}</span>;
-  return <img src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`} alt="" loading="lazy" onError={() => setBad(true)} className="shrink-0 rounded-[10px] bg-white object-contain p-1" style={box} />;
+  return <span className="grid shrink-0 place-items-center rounded-[10px] text-[17px] font-bold" style={{ ...box, background: C.card2, color: C.dim }} aria-hidden>{name.slice(0, 1).toUpperCase()}</span>;
 }
 
 function EatFilters({ goal, setGoal, lim, setLim }: { goal: Goal; setGoal: (g: Goal) => void; lim: Limits; setLim: (l: Limits) => void }) {
@@ -276,7 +274,7 @@ function ChainPicks({ chain, filter, update, say }: { chain: FoodChain; filter: 
   </div>;
 }
 
-export function EatOut({ data, update, onClose, say }: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void }) {
+export function EatOut({ data, update, onClose, say , inline}: { data: FitData; update: Update; inline?: boolean; onClose: () => void; say: (m: string) => void }) {
   const [tab, setTab] = useState<"near" | "chains" | "match">("near");
   const [open, setOpen] = useState<string | null>(null);
   const [goal, setGoal] = useState<Goal>("all");
@@ -285,7 +283,7 @@ export function EatOut({ data, update, onClose, say }: { data: FitData; update: 
   // One meal's share of the day (a third), for "Fits my day".
   const filter: Filter = { goal, lim, meal: { kcal: Math.max(250, g.kcal / 3), p: g.p / 3, c: g.c / 3, f: g.f / 3 } };
   const everything = useMemo(() => FOOD_CHAINS.flatMap((c) => c.picks.map((p) => ({ chain: c, p }))).filter((x) => matches(x.p, filter)).sort((a, b) => (goal === "lowcal" || goal === "lowcarb" || goal === "lowfat" ? a.p.kcal - b.p.kcal : b.p.p / Math.max(1, b.p.kcal) - a.p.p / Math.max(1, a.p.kcal))), [goal, lim.maxKcal, lim.minP, lim.maxC, g.kcal, g.p]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Sheet title="Eat out" onClose={onClose} testId="fit-eat-out">
+  return <Sheet inline={inline} title="Eat out" onClose={onClose} testId="fit-eat-out">
     <p className="px-1 text-[15px]" style={{ color: C.steel }}>Healthier picks at places around you. Tap + to add one to today.</p>
     <div className="mt-3 grid grid-cols-3 gap-1 rounded-[12px] p-1" style={{ background: C.card2 }} role="tablist">
       {([["near", "Near me"], ["chains", "Every chain"], ["match", "Match goals"]] as const).map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className="h-9 rounded-[9px] text-[13px] font-semibold" style={tab === id ? { background: C.card, color: C.text } : { color: C.dim }} data-testid={`fit-eat-${id}`}>{l}</button>)}
@@ -332,16 +330,18 @@ function MenuAi({ data, update, say, place, cuisine = "" }: { data: FitData; upd
       setPicks(r.picks); haptic("success");
     } catch (e: any) { if (isPlusError(e)) ask("eat-out"); else setErr(e.message); } finally { setBusy(false); }
   };
-  return <div className={place ? "mt-3" : "mb-3"} data-testid="fit-menu-ai">
-    {!place && <Card className="!p-4">
-      <p className="flex items-center gap-2 text-[17px] leading-none" style={display}><Sparkles className="h-5 w-5" style={{ color: C.lime }} />What should I order?<PlusTag /></p>
-      <p className="mt-1 text-[13px]" style={{ color: C.dim }}>Any restaurant, even ones that aren't listed. The AI picks what fits what's left of your day.</p>
-      <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder="Olive Garden, a sushi place, Texas Roadhouse…" className={`${inputCls} mt-3`} style={inputStyle} aria-label="Restaurant" data-testid="fit-menu-place" />
-    </Card>}
-    <div className={place ? "" : "mt-2"}>
+  const askRow = <div className={place ? "" : "mt-2"}>
       <input value={wants} onChange={(e) => setWants(e.target.value.slice(0, 160))} placeholder="Anything specific? (high protein, no dairy, under 600…)" className={inputCls} style={inputStyle} aria-label="What you want" onKeyDown={(e) => { if (e.key === "Enter") void run(); }} />
       <Btn kind={place ? "soft" : "primary"} className="mt-2 w-full" onClick={run} disabled={busy} testId="fit-menu-go">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{picks ? "Try again" : place ? "Ask AI what to order here" : "Find my best order"}</Btn>
-    </div>
+    </div>;
+  // The whole question (restaurant, what you want, the button) sits in one card (the owner's audit, Dec 13, 2026).
+  return <div className={place ? "mt-3" : "mb-3"} data-testid="fit-menu-ai">
+    {place ? askRow : <Card className="!p-4">
+      <p className="flex items-center gap-2 text-[17px] leading-none" style={display}><Sparkles className="h-5 w-5" style={{ color: C.lime }} />What should I order?<PlusTag /></p>
+      <p className="mt-1 text-[13px]" style={{ color: C.dim }}>Any restaurant, even ones that aren't listed. The AI picks what fits what's left of your day.</p>
+      <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder="An Italian place, a sushi place, a steakhouse…" className={`${inputCls} mt-3`} style={inputStyle} aria-label="Restaurant" data-testid="fit-menu-place" />
+      {askRow}
+    </Card>}
     {err && <p className="mt-2 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
     {picks && <div className="mt-3 space-y-2" data-testid="fit-menu-picks">
       {picks.map((m, k) => <div key={`${m.name}-${k}`}><PickRow name={m.name} m={m} serving="1 order" logName={`${place ?? name}: ${m.name}`} update={update} say={say} />{m.how && <p className="px-3 pt-1 text-[12px] leading-snug" style={{ color: C.steel }}>{m.how}</p>}</div>)}
@@ -377,7 +377,7 @@ function FoodNear({ data, update, say, filter }: { data: FitData; update: Update
 }
 
 // ——— Recipes ————————————————————————————————————————————————————————————————————————————————————
-export function RecipesSheet({ data, update, onClose, say }: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void }) {
+export function RecipesSheet({ data, update, onClose, say , inline}: { data: FitData; update: Update; inline?: boolean; onClose: () => void; say: (m: string) => void }) {
   const { token } = useAuth();
   const [tag, setTag] = useState<RecipeTag | "all">("all");
   const pts = usePointsMode();
@@ -400,7 +400,7 @@ export function RecipesSheet({ data, update, onClose, say }: { data: FitData; up
     } catch (e: any) { if (isPlusError(e)) ask("ai-recipes"); else setErr(e.message); } finally { setCooking(false); }
   };
   const tags: (RecipeTag | "all")[] = ["all", "high-protein", "post-workout", "quick", "low-cal", "breakfast", "lunch", "dinner", "snack", "vegetarian", "meal-prep"];
-  return <Sheet title="Recipes" onClose={onClose} testId="fit-recipes">
+  return <Sheet inline={inline} title="Recipes" onClose={onClose} testId="fit-recipes">
     <p className="px-1 text-[15px]" style={{ color: C.steel }}>{left.kcal > 0 ? <>You have about <b>{left.kcal} calories</b> and <b>{left.p} g protein</b> left today. Best fits first.</> : "Healthy recipes, most protein per calorie first."}</p>
     <Card className="mt-3 !p-4">
       <p className="flex items-center gap-2 text-[17px] leading-none" style={display}><Sparkles className="h-5 w-5" style={{ color: C.lime }} />Make one from what I have<PlusTag /></p>

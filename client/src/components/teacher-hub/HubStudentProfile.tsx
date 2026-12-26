@@ -96,6 +96,9 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
   const blocks = useMemo(() => schoolBlocks(workspace), [workspace.minuteBlocks]);
   const [noting, setNoting] = useState(false);
   const [quizzing, setQuizzing] = useState(false);
+  /** What the Missing work & retakes tracker just did (it has no toast here). */
+  const [said, setSaidState] = useState("");
+  const setSaid = (t: string) => { setSaidState(t); window.setTimeout(() => setSaidState((x) => (x === t ? "" : x)), 5000); };
   const links = useHubLinks();
   if (!profile) return <Card title="Student profile"><Empty>That student is no longer on your caseload.</Empty><div className="mt-3"><GhostButton onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back to caseload</GhostButton></div></Card>;
   const { student: s } = profile;
@@ -162,15 +165,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
             </div> : <p className="text-sm text-slate-500">Nothing logged yet. In Coach, tap what you tried with {s.name.split(" ")[0]} and whether it worked.</p>}
           </Part>); })()}
 
-        <Part title="Makeup tests" count={profile.makeups.length} tab="makeups" tabLabel="Makeup tests" onOpenTab={onOpenTab}>
-          <Rows rows={profile.makeups} empty="No makeup tests." render={(m) => (
-            <li key={m.id} className={row} data-testid="profile-makeup">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium text-slate-900">{m.test}{m.subject ? ` · ${m.subject}` : ""}</span><span className="text-xs font-semibold text-slate-700">{m.date ? day(m.date) : "No day yet"} · {MAKEUP_STATUS_LABEL[m.status]}</span></div>
-              {(() => { const k = Object.keys(m.scores).find((n) => n.trim().toLowerCase() === s.name.trim().toLowerCase()); return k ? <p className="mt-1 text-xs text-slate-700">Score: {m.scores[k]}</p> : null; })()}
-              {m.notes && <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-slate-600">{m.notes}</p>}
-            </li>
-          )} />
-        </Part>
+        {/* Missing work & retakes and Makeup tests were removed (Dec 2, 2026): Missing and Make up Work Plans covers them. */}
 
         <Part title="1-on-1 meetings" count={profile.oneOnOnes.length} tab="oneonone" tabLabel="1-on-1 meetings" onOpenTab={onOpenTab}>
           <Rows rows={profile.oneOnOnes} empty="No 1-on-1 meetings yet." render={(m) => (
@@ -209,7 +204,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
           )} />
         </Part>
 
-        <Part title="Lessons" count={profile.lessons.length} tab="lessons" tabLabel="Lessons" onOpenTab={onOpenTab}>
+        <Part title="Lessons" count={profile.lessons.length} tab="lessons" tabLabel="Lesson Planning" onOpenTab={onOpenTab}>
           <Rows rows={profile.lessons} empty="Not in any lessons yet." render={({ lesson, mark, className }) => (
             <li key={lesson.id} className={row} data-testid="profile-lesson">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium text-slate-900">{lesson.title || "Lesson"}</span><span className="text-xs font-semibold text-slate-700">{lesson.date ? day(lesson.date) : "No date"}{className ? ` · ${className}` : ""}</span></div>
@@ -220,7 +215,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
           )} />
         </Part>
 
-        <Part title="Worksheets & files" count={profile.files.length} tab="lessons" tabLabel="Lessons" onOpenTab={onOpenTab}>
+        <Part title="Worksheets & files" count={profile.files.length} tab="lessons" tabLabel="Lesson Planning" onOpenTab={onOpenTab}>
           <Rows rows={profile.files} empty="No worksheets or files yet." render={({ material: m, from, date, given }) => (
             <li key={m.id} className={`${row} flex flex-wrap items-center justify-between gap-2`} data-testid="profile-file">
               <span className="min-w-0 break-words">

@@ -1,4 +1,4 @@
-// Widgets: a board of small live things on Home, added from the Plugin Gallery in WorkHub and LifeHub.
+// Widgets: a board of small live things on Home, added from the Plugin Store in WorkHub and LifeHub.
 // Clocks, calendars, countdowns, fun ones and focus tools, each in any theme and in three sizes.
 // This file is the catalog, the themes, the saved shape (cleaned like everything else) and the
 // time math, so it can all be tested. The screens are client/src/components/widgets/.
@@ -31,13 +31,28 @@ export const WIDGET_THEMES: readonly WidgetTheme[] = [
   { id: "bold", name: "Bold", bg: "#ffffff", fg: "#000000", sub: "#3f3f46", accent: "#ef4444", border: "#000000", soft: "#f4f4f5", font: "sans", dark: false },
 ];
 export const themeOf = (id: string | undefined): WidgetTheme => WIDGET_THEMES.find((t) => t.id === id) ?? WIDGET_THEMES[0];
+/** The light themes at night (the owner, Dec 20, 2026: white widgets on the dark Home). Each keeps its accent, typeface
+ *  and character in the hub's night colors; the dark themes are already made for night and stay as they are. */
+const NIGHT_THEMES: Record<string, Partial<WidgetTheme>> = {
+  classic: { bg: "#202020", fg: "#ececea", sub: "#9b9a97", accent: "#5b8def", border: "#2f2f2f", soft: "#2a2a2a" },
+  bold: { bg: "#111111", fg: "#ffffff", sub: "#a1a1aa", accent: "#f87171", border: "#e5e5e5", soft: "#262626" },
+  paper: { bg: "#27221b", fg: "#efe4cf", sub: "#b3a184", accent: "#e0895f", border: "#3a3126", soft: "#322a20" },
+  pastel: { bg: "#221d33", fg: "#ebe3ff", sub: "#a99bd0", accent: "#f472b6", border: "#342b4d", soft: "#2c2541" },
+};
+export const nightTheme = (t: WidgetTheme): WidgetTheme => (t.dark ? t : { ...t, ...(NIGHT_THEMES[t.id] ?? NIGHT_THEMES.classic), dark: true });
+export const widgetThemeOf = (id: string | undefined, night: boolean): WidgetTheme => (night ? nightTheme(themeOf(id)) : themeOf(id));
 
 // ── Catalog ──────────────────────────────────────────────────────────────────
 
-export type WidgetGroup = "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
-export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
-export type WidgetSize = "small" | "wide" | "large";
-export const WIDGET_SIZES: { id: WidgetSize; label: string }[] = [{ id: "small", label: "Small" }, { id: "wide", label: "Wide" }, { id: "large", label: "Large" }];
+export type WidgetGroup = "Quick launch" | "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
+export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Quick launch", "Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
+/** "full" (Tall): two columns, four rows, like the iPhone's full-screen widget; only the quick launch widgets come in it. */
+export type WidgetSize = "small" | "wide" | "large" | "full";
+export const WIDGET_SIZES: { id: WidgetSize; label: string }[] = [{ id: "small", label: "Small" }, { id: "wide", label: "Wide" }, { id: "large", label: "Large" }, { id: "full", label: "Tall" }];
+/** The sizes a kind of widget comes in: the quick launch widgets Wide, Large or Tall; the others Small, Wide or Large. */
+export const sizesFor = (type: string): WidgetSize[] => (type.startsWith("launch-") ? ["wide", "large", "full"] : ["small", "wide", "large"]);
+/** The quick launch widgets (Dec 20, 2026): the iPhone Home Screen's ten full-screen designs, on the app's own Home too. */
+export const isLaunchWidget = (type: string) => type.startsWith("launch-");
 
 /** What a widget can be set up with. */
 export type WidgetOption = "label" | "date" | "tz" | "tz3" | "workday" | "bells" | "text" | "minutes" | "dice";
@@ -52,6 +67,17 @@ export type WidgetDef = {
 };
 
 export const WIDGET_DEFS: readonly WidgetDef[] = [
+  // Quick launch (the iPhone's full-screen widgets, client/src/components/widgets/LaunchFaces.tsx): every button opens its place.
+  { id: "launch-grid", name: "Launcher grid", group: "Quick launch", blurb: "Sixteen apps, Add a task and what's next.", size: "large", theme: "classic", options: [], mood: "both" },
+  { id: "launch-today", name: "Today + shortcuts", group: "Quick launch", blurb: "Today's tasks to tick off, with Task, Mail, Messages and Ask AI.", size: "large", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-command", name: "Command center", group: "Quick launch", blurb: "Ask Arise anything, and eight places with their counts.", size: "large", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-lilac", name: "Lilac list", group: "Quick launch", blurb: "Inbox, tasks, messages and more as a tidy list.", size: "large", theme: "classic", options: [], mood: "both" },
+  { id: "launch-bento", name: "Bento", group: "Quick launch", blurb: "Big tiles: tasks due, mail, chat, what's next and Record.", size: "large", theme: "classic", options: [], mood: "both" },
+  { id: "launch-agenda", name: "Agenda + launcher", group: "Quick launch", blurb: "Today's events with eight apps underneath.", size: "large", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-greeting", name: "Greeting + dock", group: "Quick launch", blurb: "A hello, your counts, the latest mail and a dock.", size: "large", theme: "classic", options: [], mood: "fun" },
+  { id: "launch-type", name: "Minimal type", group: "Quick launch", blurb: "Big words, nothing else. Tap one to open it.", size: "large", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-hubs", name: "Hub switcher", group: "Quick launch", blurb: "Life, Family and Work, and every app in this hub.", size: "large", theme: "classic", options: [], mood: "both" },
+  { id: "launch-focus", name: "Focus", group: "Quick launch", blurb: "Your progress, the next task with Done, and the rest.", size: "large", theme: "classic", options: [], mood: "serious" },
   // Clocks
   { id: "analog", name: "Classic clock", group: "Clocks", blurb: "A clock face with numbers and a sweeping second hand.", size: "small", theme: "classic", options: [], mood: "both" },
   { id: "analog-minimal", name: "Minimal clock", group: "Clocks", blurb: "Clean tick marks, thin hands, no numbers.", size: "small", theme: "midnight", options: [], mood: "serious" },
@@ -143,7 +169,8 @@ export function cleanWidgets(raw: unknown): WidgetItem[] {
     const item: WidgetItem = {
       id, type: def.id,
       theme: WIDGET_THEMES.some((t) => t.id === x.theme) ? String(x.theme) : def.theme,
-      size: WIDGET_SIZES.some((s) => s.id === x.size) ? (x.size as WidgetSize) : def.size,
+      // Each kind only in its own sizes (a quick launch widget is never Small; the others are never Tall).
+      size: sizesFor(def.id).includes(x.size as WidgetSize) ? (x.size as WidgetSize) : def.size,
     };
     if (def.options.includes("label") && text(x.label, 60)) item.label = text(x.label, 60);
     if (def.options.includes("date") && isDate(x.date)) item.date = x.date;

@@ -1,4 +1,4 @@
-"""Arise To Duo's App Store Connect details that can be set by API: the age rating answers (17+: the Browser plugin
+"""Arise To Do's App Store Connect details that can be set by API: the age rating answers (17+: the Browser plugin
 opens the whole web; social posts and messages are user content) and the App Review notes with the sign-in for the
 review account. Run by todo-store-fill.yml. It leaves alone what only the App Store Connect website can set:
 the App Privacy answers, attaching the All Access subscription to the version, and the 13-inch iPad screenshots.

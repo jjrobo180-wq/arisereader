@@ -16,7 +16,9 @@ test("WorkHub: Arise Reader is a way out to its own page; the admin console stan
   assert.equal(HUB_GROUPS[1].label, "Arise Reader");
   assert.deepEqual(HUB_GROUPS[1].tabs, ["reader"], "the Reader group is a link now, not nine tabs");
   const visible = emptyWorkspace().visibleTabs;
-  assert.ok(visibleGroups({ ...visible, arise: false }).some((g) => g.id === "arise"), "it can't be hidden away");
+  // The owner took Arise Reader off every hub's menu on Dec 6, 2026 (it is its own app now).
+  assert.equal(visibleGroups({ ...visible, arise: false }).some((g) => g.id === "arise"), false);
+  assert.equal(visibleGroups({ ...visible, reader: true }).some((g) => g.id === "arise"), false);
 
   // The admin console used to live inside the Reader group, so it needed somewhere of its own.
   const admin = HUB_GROUPS.find((g) => g.id === "admin");
@@ -60,7 +62,7 @@ test("new names across the site, with the old addresses still working", () => {
   const files = ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx", "client/src/components/HubSwitch.tsx", "client/src/components/AddonsCard.tsx", "client/src/pages/Pricing.tsx", "client/src/pages/Billing.tsx"];
   for (const f of files) {
     const text = read(f);
-    // "Arise To Duo" is the current name for the pair of hubs again (Oct 12), so only "Teacher Hub" is old.
+    // "Todo Super App" is the current name for the pair of hubs again (Oct 12), so only "Teacher Hub" is old.
     assert.ok(!/Teacher Hub/.test(text), `${f} still uses an old name`);
   }
 });

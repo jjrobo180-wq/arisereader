@@ -1,5 +1,5 @@
-name: Arise asks in To Duo check (in a browser)
-# "@arise" asks in To Duo's Tasks: the built app, signed in, sends asks, sees them finish, opens the Arise tab and
+name: Arise asks in To Do check (in a browser)
+# "@arise" asks in To Do's Tasks: the built app, signed in, sends asks, sees them finish, opens the Arise tab and
 # a notification's link, on an iPhone and a computer. Screenshots and results go to the arise-asks-check branch.
 on:
   workflow_dispatch:
@@ -30,11 +30,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx vite build
+      - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium webkit
+          npx playwright install --with-deps chromium webkit || { sleep 20; npx playwright install --with-deps chromium webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium webkit; }
       - name: Send asks and open what Arise made
         timeout-minutes: 15
         run: npx tsx script/ariseAsksCheck.ts

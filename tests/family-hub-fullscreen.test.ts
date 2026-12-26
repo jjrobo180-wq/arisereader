@@ -20,12 +20,12 @@ test("family codes: 6 clear letters, typed any way", () => {
 });
 
 test("FamilyHub: its own route, the Family switch, its own shared copy, and no LifeHub reminders or plan count", () => {
-  assert.match(read("client/src/components/HubSwitch.tsx"), /href="#\/familyhub"/);
+  assert.match(read("client/src/components/HubSwitch.tsx"), /builtIn\("family", "family", "#\/familyhub", "family", "hub-switch-family"\)/);
   const app = read("client/src/App.tsx");
   assert.match(app, /<Route path="\/familyhub">/);
   assert.match(app, /<AriseTodo key="life" \/>/);
   const todo = read("client/src/pages/AriseTodo.tsx");
-  assert.match(todo, /useTodoCloud<Data>\(\{ userId: user\?\.id, token: user \? token : null, blank: fresh, isValid: isValidTodo, space \}\)/);
+  assert.match(todo, /useTodoCloud<Data>\(\{ userId: user\?\.id, token: user \? token : null, blank: fresh, isValid: isValidTodo, space(, live: [^}]+)? \}\)/, "each hub its own copy (a mirrored sub-hub also passes live and viewOnly)");
   // FamilyHub schedules its own reminders on the phone (its shared check-ins and chores), apart from LifeHub's.
   assert.match(todo, /scheduleNativeReminders\(familySpace \? "family" : "life", data\)/);
   assert.match(read("client/src/lib/useTodoCloud.ts"), /\/api\/family-space\/workspace/);
@@ -35,12 +35,17 @@ test("FamilyHub: its own route, the Family switch, its own shared copy, and no L
   assert.match(read("server/routes.ts"), /registerFamilySpaceRoutes\(app, authMiddleware\);/);
 });
 
-test("full screen: in the ⋯ menu and the top bar; the hub's bars hide and an Exit button shows", () => {
+test("full screen: in the ⋯ menu and the top bar; the hub's bars hide and a header like WorkHub Essentials' shows", () => {
   assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "fullscreen", label: "Full screen"/);
   assert.match(read("client/src/index.css"), /html\.duo-focus \[data-duo-chrome\] \{ display: none !important; \}/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = read(f);
-    assert.match(s, /<FocusExit \/>/, f);
+    assert.match(s, /<FocusExit hub=\{(?:"WorkHub"|hubTitle)\} \/>/, f);
     assert.ok((s.match(/data-duo-chrome=""/g) ?? []).length >= 4, f);
   }
+  // Dec 2, 2026: a round back button, then "Arise" over the open section's name (read from the hidden side menu).
+  const exit = read("client/src/components/FocusMode.tsx");
+  assert.match(exit, /<ChevronLeft className="h-5 w-5" strokeWidth=\{2\.4\} \/>/);
+  assert.match(exit, /tracking-\[\.16em\] text-slate-500">Arise<\/p>/);
+  assert.match(exit, /aside\[data-duo-chrome\] \[aria-current="page"\]/);
 });

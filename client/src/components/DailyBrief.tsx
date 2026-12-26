@@ -13,14 +13,17 @@ const seenKey = (hub: string) => `arise-brief-seen-${hub}`;
 /** Whether the brief opens by itself today: on unless turned off, once a day, in the morning. */
 export function useMorningBrief(hub: "work" | "life", today: string, ready: boolean) {
   const [open, setOpen] = useState(false);
+  // Opened from a link, a notification or a widget (#/…?go=…): the person came for that, so the brief doesn't cover
+  // it; it shows the next time the hub opens this morning (the audit, Dec 25, 2026: it covered the Plugin Store).
+  const [linked] = useState(() => { try { return /[?&]go=/.test(window.location.hash); } catch { return false; } });
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || linked) return;
     try {
       if (localStorage.getItem(autoKey(hub)) === "off" || localStorage.getItem(seenKey(hub)) === today || new Date().getHours() >= 12) return;
       localStorage.setItem(seenKey(hub), today);
       setOpen(true);
     } catch { /* storage off: don't pop up */ }
-  }, [hub, today, ready]);
+  }, [hub, today, ready, linked]);
   return [open, setOpen] as const;
 }
 
@@ -57,8 +60,8 @@ export function DailyBrief({ brief, hub, onClose, onOpen, tint = "from-[#2b2a8f]
       <div className="mb-3 flex items-center justify-between gap-2 print:hidden">
         <p className="inline-flex items-center gap-2 text-sm font-bold text-slate-600"><Sun className="h-4 w-4 text-amber-500" />Daily brief</p>
         <div className="flex gap-1.5">
-          {canSpeak && <button type="button" onClick={speak} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm">{speaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}<span className="hidden sm:inline">{speaking ? "Stop" : "Read aloud"}</span></button>}
-          <button type="button" onClick={() => void copy()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm"><Copy className="h-4 w-4" /><span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span></button>
+          {canSpeak && <button type="button" onClick={speak} aria-label={speaking ? "Stop reading" : "Read aloud"} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm">{speaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}<span className="hidden sm:inline">{speaking ? "Stop" : "Read aloud"}</span></button>}
+          <button type="button" onClick={() => void copy()} aria-label={copied ? "Copied" : "Copy the brief"} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm"><Copy className="h-4 w-4" /><span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span></button>
           <button type="button" onClick={() => window.print()} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm sm:inline-flex"><Printer className="h-4 w-4" />Print</button>
           <button type="button" onClick={onClose} aria-label="Close the brief" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-600 shadow-sm"><X className="h-5 w-5" /></button>
         </div>

@@ -1,21 +1,45 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { setLaunchHub } from "@/lib/launchBoard";
+import { refreshLaunchWidget } from "@/lib/duoLaunch";
+import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
+import { useAppFeel } from "@/lib/appFeel";
+import { haptic } from "@/lib/haptics";
+import { MenuTile } from "@/components/MenuTile";
+import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
+import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
 import { fillDaily } from "@shared/dailySettings";
 import { EmailWords, ForwardingCard, OPEN_EMAIL_EVENT, openHubEmail, useHubInbox } from "@/components/teacher-hub/HubInbox";
 import { PICTURE_ART } from "@/lib/pictureArt";
 import { useParaTeamAutoAdd } from "@/lib/paraTeam";
 import { markEmailRead } from "@shared/hubInbox";
+import { createPortal } from "react-dom";
+import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
+import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
+import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
-import { Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
+import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
+import { SunMoon, Trophy as SportsTrophy, BookCopy as StudyIcon, BookMarked as BibleIcon, CloudSun as WeatherIcon } from "lucide-react";
+import WeatherPlan, { workWeatherProps } from "@/components/family-hub/weather/WeatherPlan";
+import { Gamepad2 as GamesIcon } from "lucide-react";
+import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
+import { cleanHubNotify, onVacation } from "@shared/hubNotify";
+import { HubTasksContext, type HubTasksBridge } from "@/lib/hubTasksBridge";
+import { expandEvents } from "@shared/hubRepeat";
+import { attachDoc } from "@shared/googleConnect";
 import { hubThemeOf } from "@shared/appThemes";
 import { HubSearch, HubSearchButton, type HubSearchEntry } from "@/components/HubSearch";
 import { STORE_KIND } from "@shared/hubSearch";
 import { DailyBrief, useMorningBrief } from "@/components/DailyBrief";
+import { AriseTips } from "@/components/AriseTips";
+import { Lightbulb as TipsBulb } from "lucide-react";
 import { buildWorkBrief } from "@shared/dailyBrief";
 import { foldMenu, type MenuEntry, type MenuFolder } from "@shared/hubLayout";
+import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -35,7 +59,7 @@ import {
   CheckCheck,
   ChevronDown,
   ChevronUp,
-  ClipboardCheck, ClipboardList,
+  ClipboardCheck, ClipboardList, Calculator,
   Clock3,
   GraduationCap,
   Home,
@@ -66,6 +90,9 @@ import {
   WandSparkles,
   X,
   MoreHorizontal,
+  Swords, Disc3, CircleCheckBig,
+  ArrowUpDown,
+  List as ListIcon,
   ChevronLeft as RailHide, ChevronRight as RailShow, LayoutGrid as AppsIcon, Search as AppsSearch,
   Trophy, Clapperboard, ShoppingBag, Folder as FolderIcon, ChevronRight as FolderChevron,
   Table, FolderOpen, QrCode, ShieldCheck,
@@ -78,8 +105,14 @@ import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
 import DropApp from "@/components/family-hub/DropApp";
 import { cleanSpreadsheets, type Spreadsheet } from "@shared/sheetsApp";
+import HubTables from "@/components/templates/HubTables";
+import { TemplateIcon } from "@/components/templates/templateCatalog";
+import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
-import { OPEN_STORE_KEY, driveAppPlugin, dropAppPlugin, isAddable, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
+import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
+import { FillWithAiButton } from "@/components/FillWithAi";
+import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
+import { OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -88,13 +121,17 @@ import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
 import { cleanLinkPage } from "@shared/familyHub";
 import { workLinkPage } from "@shared/workLinks";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
-import { HubChat } from "@/components/HubChat";
+import { LifeAssistant } from "@/components/LifeAssistant";
+import { applyWorkData, lifeToWork, workPicture, workToLife } from "@shared/workAssistant";
+import { HUB_THEMES as WORK_THEMES_ALL, type HubThemeId } from "@shared/appThemes";
+import { setTheme as setHubTheme } from "@shared/hubLayout";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
 import { cleanWidgets } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
+import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
 import { useAuth } from "@/context/AuthContext";
 import { Redirect, useLocation } from "wouter";
-import { appHref, goToReader, goToSignIn, isHubAccount } from "@/lib/hubs";
+import { appHref, goToReader, goToSignIn, isHubAccount, rememberHub } from "@/lib/hubs";
 import { usePlan } from "@/lib/plan";
 import { PLANS, usd } from "@shared/plans";
 import { addDays, dueState, friendlyDate, relativeDays, type DueState } from "@shared/hubDates";
@@ -107,11 +144,14 @@ import { cleanSenderName } from "@shared/hubMeetings";
 import { deadlineLabel, meetingDeadline } from "@shared/meetingDeadline";
 import { cleanGroupOrder, HUB_GROUPS, SUB_LABELS, groupLabel, groupOf, groupTabs, openGroup, visibleGroups, type HubGroupId } from "@shared/hubTabGroups";
 import "@/components/teacher-hub/hubNight.css";
+import "@/nightGaps.css";
 import "./hubThemes.css";
+import { useLilacColor } from "@/lib/lilacColor";
 import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import { useHubLook } from "@/components/HubLook";
 import { focusTask } from "@/lib/taskFocus";
 import { duoBoard, publishDuoBoard, publishDuoLinks, watchHubWidgetTaps } from "@/lib/duoBoard";
+import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { HubWaiting } from "@/lib/hubBackdrop";
 import { LookDock, LookOS, LookYou, type OsScreen } from "@/components/look-os/LookOS";
 import { calendarEvents } from "@shared/hubHidden";
@@ -124,10 +164,10 @@ import { GoalsTab, MinutesTab } from "@/components/teacher-hub/HubProgress";
 import { IepPage } from "@/components/teacher-hub/HubIep";
 import WorkspaceBanner from "@/components/teacher-hub/HubBanner";
 import { HomeParts, WORK_PARTS, type HomePart } from "@/components/teacher-hub/HubHomeEdit";
-import { HOME_SECTIONS, MENU_CLOSES, MENU_SIDES, cleanLayout, isPinId, moveSection, pinId, showSection, unpinId, type HomeSection, type HubLayout } from "@shared/hubLayout";
+import { HOME_SECTIONS, WORK_STATS, MENU_CLOSES, MENU_SIDES, cleanLayout, isPinId, moveSection, pinId, showSection, unpinId, type HomeSection, type HubLayout } from "@shared/hubLayout";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import {
-  HUB_IMPORT, HUB_IMPORT_KINDS, clock12, cleanHubImport, describeHubAdded, mergeHubImport, updateStudent,
+  HUB_IMPORT, HUB_IMPORT_KINDS, clock12, cleanHubImport, describeHubAdded, mergeHubImport, updateStudent, type HubImportKind,
   WORK_ADD_ON_TABS, type AttendanceEntry, type HubImportItems, type HubTab, type Student, type Task, type Workspace,
   HUB_TABS, isTabOn,
   replaceCalendarEvents,
@@ -149,18 +189,27 @@ import HubQuickAddStudent, { AddStudentButton } from "@/components/teacher-hub/H
 import type { WizardState } from "@/components/teacher-hub/HubMeetingSteps";
 import { STEP_COUNT, resumeStep, stepsDone } from "@shared/meetingSteps";
 import HubNotifySettings from "@/components/teacher-hub/HubNotifySettings";
+import { isWorkRead, type WorkRead } from "@shared/workReads";
+const WorkReadsApp = lazy(() => import("@/components/teacher-hub/WorkReadsApp"));
 import { NotificationBell } from "@/components/NotificationBell";
 import { workAlerts } from "@shared/hubAlerts";
 import HubImport, { localDay } from "@/components/teacher-hub/HubImport";
 import HubParentUpdate from "@/components/teacher-hub/HubParentUpdate";
 import HubSchedulePhoto from "@/components/teacher-hub/HubSchedulePhoto";
+import HubScheduleBoard from "@/components/teacher-hub/HubScheduleBoard";
+import HubRetakes from "@/components/teacher-hub/HubRetakes";
+import HubRecovery from "@/components/teacher-hub/HubRecovery";
+import { scheduleClashes, type ScheduleClash } from "@shared/hubSchedulePhoto";
+import ScheduleClashes from "@/components/teacher-hub/ScheduleClashes";
 import HubIncidents from "@/components/teacher-hub/HubIncidents";
 import HubOneOnOne from "@/components/teacher-hub/HubOneOnOne";
 import HubProfiles from "@/components/teacher-hub/HubProfiles";
 import HubTeachCoach from "@/components/teacher-hub/HubCoach";
 import HubMakeups from "@/components/teacher-hub/HubMakeups";
 import HubGradePlans from "@/components/teacher-hub/HubGradePlans";
+import HubProblemSolver from "@/components/teacher-hub/HubProblemSolver";
 import { addSupplementary, studentsWithoutProfiles } from "@shared/hubSupplementary";
+import { COVERS, coverFor, daysWord, longDate, matchCard, nextReview, sortCards, urgency, type CardSort } from "@shared/hubStudentCards";
 import { FocusTimer } from "@/components/family-hub/Focus";
 import { focusSupported, listenForFocusLinks, stopFocus } from "@/lib/duoFocus";
 import { RecentlyDone, TaskModal, taskChecker } from "@/components/teacher-hub/HubTaskEdit";
@@ -169,12 +218,18 @@ import { onAskFinished, openAsk, startTaskAsk, useAriseAsks } from "@/lib/ariseA
 import { isAskId, parseTaskAsk } from "@shared/ariseAsks";
 import { inDuoPane, useAriseDuo } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
-import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { PhoneLookMenu, PhoneRailStrip, PhoneSideRail, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
+import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
+import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
+import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
+import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { takeGuestPlugin } from "@/lib/guestPlugin";
+import { useReaderAutoAdd } from "@/lib/readerAutoAdd";
+import QuietMenuResizer from "@/components/QuietMenuResizer";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import AllAccessPopup from "@/components/AllAccessPopup";
-import HubCoach from "@/components/HubCoach";
-import { SHARED_LOOK_EVENT, followAccountNight, pushAccountNight, readNight, stampLook, withNight, withSharedLook, writeNight } from "@/lib/sharedLook";
+import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
 import { boardGoals } from "@shared/hubGoalBoard";
 import { HubLinkProvider, ItemConnections } from "@/components/teacher-hub/HubLinks";
 import { API_BASE } from "@/lib/queryClient";
@@ -187,6 +242,9 @@ import { appLocked } from "@shared/privacyLock";
 import HubLifeScreen from "@/components/teacher-hub/HubLifeScreens";
 import StudentProfileView from "@/components/teacher-hub/HubStudentProfile";
 import HubAgenda from "@/components/teacher-hub/HubAgenda";
+import SpotlightHome from "@/components/spotlight/SpotlightHome";
+import { initialsOf, spotHello, spotSummary, spotWhen, tasksLeft, workCards, type SpotTaskLike } from "@shared/spotlight";
+import { startQuickNote } from "@/lib/quickNote";
 import HubPageHead from "@/components/teacher-hub/HubPageHead";
 import { PrepChecklist } from "@/components/teacher-hub/HubPrep";
 import { weekStart, weeklyMinutes } from "@shared/hubProgress";
@@ -210,7 +268,16 @@ import { addQuickItems, quickAddedMessage, type QuickItems } from "@shared/hubQu
 import { addEmailToTasks, arrangeEmails, emailCounts, emailTask, toggleEmailFlag, type EmailFilter } from "@shared/hubEmails";
 import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
+import { useMinWidth } from "@/lib/useMinWidth";
+import { quietMenu } from "@shared/hubLayout";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
+import { AriseLink } from "@/lib/ariseLink";
+import { useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
+import { roleOf } from "@shared/hubMirror";
+import { workSetup } from "@shared/hubSpaces";
+import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
+import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
+import { hubPeople, linkables, setWorkItems, workItems } from "@shared/ariseLink";
 import HeaderShortcut, { type ShortcutChoice } from "@/components/HeaderShortcut";
 import { smartDate } from "@shared/smartDate";
 import { IPHONE_CALENDAR_URL, isIphoneCalendar, readIphoneEvents } from "@/lib/nativeCalendar";
@@ -223,6 +290,23 @@ import { appsIn, countsAsApp } from "@shared/todoPlan";
 import { ADMIN_SECTIONS, SETTINGS_SECTIONS, adminSectionLabel, settingsSectionLabel, type AdminSection, type SettingsSection } from "@/lib/adminSections";
 import HubBehavior from "@/components/teacher-hub/HubBehavior";
 import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
+import ScreenFeed from "@/components/family-hub/ScreenFeed";
+import Wartime from "@/components/Wartime";
+import FamilySafety from "@/components/family-hub/FamilySafety";
+import Sports from "@/components/family-hub/Sports";
+import { emptySports } from "@shared/todoSports";
+import StudyApp from "@/components/study/StudyApp";
+import Bible from "@/components/family-hub/Bible";
+import Spinners from "@/components/Spinners";
+import OnlineQuizzes from "@/components/OnlineQuizzes";
+import TeamChat from "@/components/TeamChat";
+import { CallRinger } from "@/components/TeamCall";
+import { openTeamChat } from "@/lib/teamChatLink";
+import { MessagesSquare as TeamChatIcon } from "lucide-react";
+import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
+import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
+import type { DailyInput } from "@/components/daily/useDailyCheckins";
+import GetTodoApp from "@/components/GetTodoApp";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -233,7 +317,12 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
-// Arise Notes and the premium apps (Potty Training, Water…) open inside WorkHub with the menu beside them, like any
+import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
+import FeedbackHost from "@/components/FeedbackHost";
+import { runOnChange } from "@shared/automations";
+import { hubToast, useAiOff } from "@/lib/aiOff";
+import { AI_OFF_MESSAGE } from "@shared/aiOff";
+// Arise Notes and the premium plugins (Potty Training, Water…) open inside WorkHub with the menu beside them, like any
 // plugin, not on a page of their own.
 const NotesInWork = lazy(() => import("@/components/super-apps/NotesInWork"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
@@ -274,6 +363,18 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "admin", label: "Admin console", icon: <Settings2 className="h-4 w-4" /> },
   { id: "behavior", label: "Behavior", icon: <Sparkles className="h-4 w-4" /> },
   { id: "passes", label: "Hall passes", icon: <DoorOpen className="h-4 w-4" /> },
+  { id: "screen", label: "Arise Movies", icon: <Clapperboard className="h-4 w-4" /> },
+  { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
+  { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
+  { id: "quizzes", label: "Arise Quizzes", icon: <QuizzesMark className="h-4 w-4" /> },
+  { id: "stepquizzes", label: "Step-by-step quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
+  { id: "teamchat", label: "Arise Messenger", icon: <MessengerMark className="h-4 w-4" /> },
+  { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
+  { id: "safety", label: "Family Safety", icon: <ShieldCheck className="h-4 w-4" /> },
+  { id: "sports", label: "Sports", icon: <SportsTrophy className="h-4 w-4" /> },
+  { id: "weather", label: "Weather", icon: <WeatherIcon className="h-4 w-4" /> },
+  { id: "study", label: "Study", icon: <StudyIcon className="h-4 w-4" /> },
+  { id: "bible", label: "Bible", icon: <BibleIcon className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -285,7 +386,9 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "oneonone", label: "1-on-1 meetings", icon: <MessagesSquare className="h-4 w-4" /> },
   { id: "profiles", label: "Student profiles", icon: <Users className="h-4 w-4" /> },
   { id: "makeups", label: "Makeup tests", icon: <FileCheck className="h-4 w-4" /> },
+  { id: "retakes", label: "Missing work & retakes", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradeplans", label: "Grade Plans", icon: <ClipboardList className="h-4 w-4" /> },
+  { id: "solver", label: "Problem Solver", icon: <Calculator className="h-4 w-4" /> },
   { id: "coach", label: "Coach", icon: <Lightbulb className="h-4 w-4" /> },
   { id: "email", label: "Email", icon: <Mail className="h-4 w-4" /> },
 ];
@@ -293,7 +396,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
 /** The icon for each place in the menu (see shared/hubTabGroups.ts for which tabs share a place). */
 const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   start: <Rocket className="h-4 w-4" />,
-  schedules: <Clock3 className="h-4 w-4" />, goals: <Target className="h-4 w-4" />, prep: <ClipboardCheck className="h-4 w-4" />, focus: <Timer className="h-4 w-4" />, incidents: <ShieldAlert className="h-4 w-4" />, oneonone: <MessagesSquare className="h-4 w-4" />, profiles: <Users className="h-4 w-4" />, makeups: <FileCheck className="h-4 w-4" />, gradeplans: <ClipboardList className="h-4 w-4" />, coach: <Lightbulb className="h-4 w-4" />,
+  schedules: <Clock3 className="h-4 w-4" />, goals: <Target className="h-4 w-4" />, prep: <ClipboardCheck className="h-4 w-4" />, focus: <Timer className="h-4 w-4" />, incidents: <ShieldAlert className="h-4 w-4" />, oneonone: <MessagesSquare className="h-4 w-4" />, profiles: <Users className="h-4 w-4" />, makeups: <FileCheck className="h-4 w-4" />, gradeplans: <ClipboardList className="h-4 w-4" />, solver: <Calculator className="h-4 w-4" />, coach: <Lightbulb className="h-4 w-4" />,
   notes: <StickyNote className="h-4 w-4" />, journal: <NotebookPen className="h-4 w-4" />, lessons: <BookOpen className="h-4 w-4" />, gradebook: <GraduationCap className="h-4 w-4" />,
   attendance: <ClipboardCheck className="h-4 w-4" />, parents: <MessageSquare className="h-4 w-4" />, email: <Mail className="h-4 w-4" />,
   home: <Home className="h-4 w-4" />, calendar: <Calendar className="h-4 w-4" />,
@@ -302,6 +405,9 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   arise: <BookHeart className="h-4 w-4" />,
   records: <BookHeart className="h-4 w-4" />,
   admin: <ShieldCheck className="h-4 w-4" />,
+  // Arise's own premium plugins show their mark; the rest use their tab's icon (they were blank in the menu).
+  quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
+  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, sports: <SportsTrophy className="h-4 w-4" />, study: <StudyIcon className="h-4 w-4" />, bible: <BibleIcon className="h-4 w-4" />, weather: <WeatherIcon className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
 const tabIcon = (tab: HubTab) => TAB_META.find((t) => t.id === tab)?.icon;
 
@@ -428,18 +534,26 @@ const NEW_TASK = "__new__";
 
 export default function TeacherHub() {
   const { user } = useAuth();
+  // One of your own hubs that's like WorkHub (pages/HubSpacePage.tsx), or WorkHub itself.
+  const space = useHubSpace();
   // Signing in as someone else starts with a clean page, so one teacher's Hub is never shown to the next.
-  return <TeacherHubPage key={user?.id ?? "signed-out"} />;
+  // Pages opened from here on their own address come back to WorkHub (lib/hubs.ts backToHub).
+  useEffect(() => { if (!inDuoPane() && !space) rememberHub("work"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <TeacherHubPage key={`${user?.id ?? "signed-out"}:${space?.id ?? "work"}`} />;
 }
 
 function TeacherHubPage() {
   const { user, token, logout } = useAuth();
+  /** One of your own hubs (shared/hubSpaces.ts): its own saved things; the phone's reminders, the watch, forwarded
+   *  email, Apple Reminders, Classroom and Arise Link stay with WorkHub itself. */
+  const space = useHubSpace();
+  const { looks: hubLooks } = useHubSpaces();
   // Coming back from connecting a mailbox lands on the meetings tab, where the polls are.
   // The old teacher dashboard address opens the Arise Reader tab (see OpenHubTab in App.tsx).
   // Which tab is showing is remembered per account (sessionStorage key below), so a
   // browser refresh lands back where the teacher/parent actually was instead of
   // always resetting to Overview.
-  const lastTabKey = `workhub_last_tab_${user?.id ?? "x"}`;
+  const lastTabKey = `workhub_last_tab_${user?.id ?? "x"}${space ? `_${space.id}` : ""}`;
   const [tab, setTabState] = useState<HubTab>(() => {
     if (/[?&]mailbox=/.test(window.location.search)) return "iep";
     try {
@@ -480,21 +594,31 @@ function TeacherHubPage() {
     goToReader();
   }, [tab, setTab]);
   const [customize, setCustomize] = useState(false);
-  // Which Customize tab to open on: the header's Duo button opens straight to "Duo & split screen".
+  /** The phone side menu's Edit sheet (move apps up and down, remove them). */
+  const [railEdit, setRailEdit] = useState(false);
+  // Which Customize tab to open on: the header's Duo button opens straight to "Split screen".
   const [customizeTab, setCustomizeTab] = useState<string | undefined>(undefined);
   const [lockSettings, setLockSettings] = useState(false);
   /** Bumped to reopen the notes board on a note a link points at. */
   const [notesKey, setNotesKey] = useState(0);
   // The Arise App Store. It opens straight away when the person switched here from LifeHub's store.
-  const [store, setStore] = useState(() => { try { const on = sessionStorage.getItem(OPEN_STORE_KEY) === "1"; sessionStorage.removeItem(OPEN_STORE_KEY); return on; } catch { return false; } });
-  /** An app to open the App Store on (search's "In the Plugin Gallery" results). */
+  // The key is cleared after the hub has drawn, not while working out the first draw: a first draw that was set aside
+  // and done again lost it, so picking another hub in the store opened that hub without the store (Dec 5, 2026).
+  const [store, setStore] = useState(() => { try { return sessionStorage.getItem(OPEN_STORE_KEY) === "1"; } catch { return false; } });
+  useEffect(() => { try { sessionStorage.removeItem(OPEN_STORE_KEY); } catch { /* nothing kept */ } }, []);
+  /** An app to open the App Store on (search's "In the Plugin Store" results). */
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
+  // A plugin a visitor picked in the public Plugin Store before signing up opens here (lib/guestPlugin.ts).
+  useEffect(() => { const g = takeGuestPlugin("work"); if (!g) return; if (g.id) setStoreOpenApp(g.id); setStore(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The "⋯" menu on one app in the side menu (or press and hold it on a phone): which one is open.
   const [itemMenu, setItemMenu] = useState<string | null>(null);
   const holdTimer = useRef<number | null>(null), held = useRef(false);
+  // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
+  const aiAdd = useRef<() => void>(() => {});
+  useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
   const holdFor = (id: string) => ({
     onContextMenu: (e: { preventDefault: () => void }) => { e.preventDefault(); setItemMenu(id); },
-    onTouchStart: () => { held.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { held.current = true; setItemMenu(id); }, 500); },
+    onTouchStart: () => { held.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { held.current = true; if (window.matchMedia?.("(max-width: 767px)").matches) setRailEdit(true); else setItemMenu(id); }, 500); },
     onTouchEnd: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = null; },
     onTouchMove: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = null; },
   });
@@ -504,10 +628,13 @@ function TeacherHubPage() {
   const [more, setMore] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   /** The menu strip down the left side on a phone: shown, or tucked away behind a small tab. Remembered on this device. */
-  // In a pane of the Arise To Duo split screen the menu starts tucked away (and that isn't remembered).
+  // In a pane of the Todo Super App split screen the menu starts tucked away (and that isn't remembered).
   const [rail, setRailState] = useState(() => { if (inDuoPane()) return false; try { return localStorage.getItem("arise-hub-rail") !== "closed"; } catch { return true; } });
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
+  // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
+  useStickyScreen(`${tab}-${kitOpen ?? ""}`);
+  const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
@@ -515,6 +642,8 @@ function TeacherHubPage() {
   const [sheetsAppOpen, setSheetsAppOpen] = useStayOnRefresh<string | null>("work-sheets-app", null);
   const [driveOpen, setDriveOpen] = useStayOnRefresh("work-drive", false);
   const [dropOpen, setDropOpen] = useStayOnRefresh("work-drop", false);
+  // Haptics and motion for the whole hub (lib/appFeel.ts): the page fades in when a plugin or app opens or closes.
+  useAppFeel(`${kitOpen ?? ""}|${notesAppOpen ?? ""}|${sheetsAppOpen ?? ""}|${driveOpen}|${dropOpen}`);
   /** The app drawer is open (the "App drawer" menu choice). */
   const [apps, setApps] = useState(false);
   const [appsQuery, setAppsQuery] = useState("");
@@ -535,7 +664,7 @@ function TeacherHubPage() {
     return () => window.removeEventListener(OPEN_APPS_EVENT, show);
   }, []);
   const [youOpen, setYouOpen] = useState(false);
-  // Arise To Duo: on the iPhone Duo's inner screen the header keeps its extra buttons in ⋯ More.
+  // Todo Super App: on the iPhone Duo's inner screen the header keeps its extra buttons in ⋯ More.
   const duo = useAriseDuo();
   const setRail = (open: boolean) => { setRailState(open); if (inDuoPane()) return; try { localStorage.setItem("arise-hub-rail", open ? "open" : "closed"); } catch { /* not remembered */ } };
   // The ⋯ menu (components/HubMoreMenu.tsx) closes itself on a tap outside it or Escape.
@@ -543,18 +672,24 @@ function TeacherHubPage() {
   // Night mode is shared with LifeHub until "Same settings in both hubs" is turned off (lib/sharedLook.ts).
   const [night, setNight] = useState(() => readNight("work"));
   useEffect(() => followAccountNight(token, API_BASE), [token]);
-  function toggleNight() { const on = !night; writeNight("work", on); pushAccountNight(token, on, API_BASE); setNight(on); setWorkspace((p) => ({ ...p, layout: withNight((p.layout || {}) as HubLayout, on) })); }
+  // Day, Night, or Automatic (follows the phone's or computer's own light/dark; lib/sharedLook.ts).
+  const [autoNight, setAutoNight] = useState(nightAuto);
+  function setNightMode(mode: "day" | "night" | "auto") {
+    if (mode === "auto") { writeNightAuto(true); const on = systemDark(); pushAccountNight(token, on, API_BASE, true); setNight(on); setAutoNight(true); return; }
+    const on = mode === "night"; writeNight("work", on); pushAccountNight(token, on, API_BASE); setNight(on); setAutoNight(false); setWorkspace((p) => ({ ...p, layout: withNight((p.layout || {}) as HubLayout, on) }));
+  }
+  function toggleNight() { setNightMode(night ? "day" : "night"); }
   const [, setLookTick] = useState(0);
-  useEffect(() => { const f = () => { setNight(readNight("work")); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
+  useEffect(() => { const f = () => { setNight(readNight("work")); setAutoNight(nightAuto()); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
   // "Add with AI": the panel that reads pasted text, photos and files into the Hub.
   /** "Add with AI": how it opens, a document handed to it (from Drive or a student's profile), and what everything it adds gets linked to. */
-  const [adding, setAdding] = useState<{ start?: "photo" | "file"; preload?: { file?: File; text?: string; title?: string }; links?: HubLink[] } | null>(null);
+  const [adding, setAdding] = useState<{ start?: "photo" | "file"; preload?: { file?: File; text?: string; title?: string }; links?: HubLink[]; /** One plugin's "Fill with AI". */ only?: HubImportKind } | null>(null);
   const [added, setAdded] = useState<{ words: string; tab: HubTab | null } | null>(null);
   // The tab used last in each group, so tapping the group opens it again.
   const [lastInGroup, setLastInGroup] = useState<Partial<Record<HubGroupId, HubTab>>>({});
   // Which menu item is being dragged. Must stay with the other hooks: anything
   // below the early returns changes the hook count between renders and React throws.
-  const [draggingGroup, setDraggingGroup] = useState<HubGroupId | null>(null);
+  const [draggingGroup, setDraggingGroup] = useState<string | null>(null);
   // The group's categories dropdown (replaces a second row of sub-tabs). Hooks stay up here:
   // anything below the early returns changes the hook count between renders and React throws.
   const [subMenu, setSubMenu] = useState(false);
@@ -583,47 +718,57 @@ function TeacherHubPage() {
   }, [subMenu]);
   useEffect(() => { setLastInGroup((prev) => (prev[groupOf(tab).id] === tab ? prev : { ...prev, [groupOf(tab).id]: tab })); }, [tab]);
 
-  // WorkHub is for anyone with an adult account, personal Arise To Duo accounts included —
+  // WorkHub is for anyone with an adult account, personal Todo Super App accounts included —
   // which is what the server has always said (hubAccessFor in shared/plans.ts: "Both hubs are for
   // anyone with an adult account"). This gate disagreed and turned those people away at the door.
   // What stays paid is the A.R.I.S.E. programs inside, not the hub itself.
   const canUseHub = isHubAccount(user);
   // Opening the Hub and keeping it saved (see useHubWorkspace).
-  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id });
+  // A mirrored sub-hub (shared/hubMirror.ts) is kept live, and a viewer's changes are never saved.
+  const mirrorRole = space?.mirror && user ? roleOf(space, Number(user.id)) : null;
+  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id, space: space?.id, live: !!mirrorRole, viewOnly: mirrorRole === "viewer" });
   const { workspace, setWorkspace: setWorkspaceRaw, loaded, loadError, needsPlan, seats, view, bytes } = sync;
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {
-    if (!loaded || !isNativeApp()) return;
+    if (!loaded || !isNativeApp() || space) return;
     const t = window.setTimeout(() => { void scheduleNativeReminders("work", workspace).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [workspace, loaded]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
-    if (!user || !isNativeApp()) return;
+    if (!user || !isNativeApp() || space) return;
     installReminderTaps();
     const again = () => { void scheduleNativeReminders("work", remindWorkspace.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
     window.addEventListener(REMINDERS_CHANGED, again); document.addEventListener("visibilitychange", front);
     return () => { window.removeEventListener(REMINDERS_CHANGED, again); document.removeEventListener("visibilitychange", front); };
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arise To Duo Free: up to 3 App Store apps across WorkHub and LifeHub (shared/todoPlan.ts). A
+  // Todo Super App Free: up to 3 App Store apps across WorkHub and LifeHub (shared/todoPlan.ts). A
   // change that would add a 4th is held back here (so a save never fails over it), and the
   // upgrade box opens, at most once every ten minutes so a background refresh can't keep popping it.
   const todoPlan = useTodoPlan();
+  // AI off (lib/aiOff.ts): the assistant, its tab and Fill with AI are hidden, and opening the AI says why.
+  const aiOff = useAiOff();
   const todoPlanRef = useRef(todoPlan);
   todoPlanRef.current = todoPlan;
-  const upgradeShownAt = useRef(0);
   const setWorkspace = useCallback((next: Workspace | ((prev: Workspace) => Workspace)) => setWorkspaceRaw((prev) => {
-    const value = typeof next === "function" ? next(prev) : next;
+    let value = typeof next === "function" ? next(prev) : next;
+    // Automations: a to-do just finished or added runs its rules here, the moment it happens (shared/automations.ts).
+    if (value !== prev) { const ran = runOnChange("work", prev, value, localToday()); if (ran.fired.length) { value = ran.workspace; announceFired(ran.fired); } }
     const plan = todoPlanRef.current;
     if (value === prev || !plan || plan.unlimited) return value;
+    // Held back quietly: the upgrade box opens only when the person taps Add on a 4th plugin, never from a background save.
     if (!appsBlocked(plan, "work", appsIn("work", prev), appsIn("work", value))) return value;
-    if (Date.now() - upgradeShownAt.current > 10 * 60_000) { upgradeShownAt.current = Date.now(); queueMicrotask(() => openUpgrade("apps")); }
     return prev;
   }), [setWorkspaceRaw]);
+  // Tagging people on to-dos (shared/taskTags.ts): kept up to date on the server whichever screen is open.
+  useTaskTagSync({ token, me: user?.id, hub: tagHubKey("work", space?.id), tasks: workspace.tasks, ready: canUseHub && loaded && !loadError && !needsPlan,
+    setTasks: (fn) => setWorkspace((p) => ({ ...p, tasks: fn(p.tasks) })) });
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */
-  const startAdding = (x: { start?: any }) => { if (todoPlan && !todoPlan.unlimited) openUpgrade("ai"); else setAdding(x); };
+  /** The plugin open now, when it can be filled with AI (shared/teacherHub.ts HUB_IMPORT: each list and its screen). */
+  const fillKind: HubImportKind | null = HUB_IMPORT_KINDS.find((k) => k !== "emails" && k !== "tasks" && HUB_IMPORT[k].tab === tab) ?? null; // Tasks has its own, beside Customize
+  const startAdding = (x: { start?: any; only?: HubImportKind; preload?: any; links?: any }) => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
   // The teacher's accent, handed to the stylesheet as a pair of custom properties.
   const accent = cleanAccent(workspace.profile.accent) || DEFAULT_ACCENT;
   // Left for pages outside the hub (the Reader page reads it as ACCENT_KEY) so they can match.
@@ -641,12 +786,12 @@ function TeacherHubPage() {
   // Connected calendars are read again when the Hub opens.
   useCalendarRefresh(loaded && !loadError && !needsPlan && canUseHub, token, workspace.calendars, setWorkspace, id);
   // Reminders sent from the Apple Reminders app (by an iPhone Shortcut) become to-dos.
-  const checkApple = useAppleInbox(loaded && !loadError && !needsPlan && canUseHub, token, TODAY, workspace, setWorkspace, id, (text) => { toasts.show(text, []); });
+  const checkApple = useAppleInbox(loaded && !loadError && !needsPlan && canUseHub && !space, token, TODAY, workspace, setWorkspace, id, (text) => { toasts.show(text, []); });
   // Google: Classroom assignments come into the to-dos by themselves once Classroom is connected.
   const google = useGoogleStatus(loaded && !loadError && !needsPlan && canUseHub ? token : null);
-  const syncClassroom = useClassroomSync(loaded && !loadError && !needsPlan && canUseHub && !!google.status?.features.includes("classroom"), token, setWorkspace, id, (text) => { toasts.show(text, []); });
+  const syncClassroom = useClassroomSync(loaded && !loadError && !needsPlan && canUseHub && !space && !!google.status?.features.includes("classroom"), token, setWorkspace, id, (text) => { toasts.show(text, []); });
   // Work emails forwarded to the teacher's Hub address land in Emails, flagged, and on the to-do list.
-  useHubInbox(loaded && !loadError && !needsPlan && canUseHub, token, workspace, setWorkspace, id, TODAY, (n) => toasts.show(n === 1 ? "A forwarded email was added to your to-do list." : `${n} forwarded emails were added to your to-do list.`, [{ label: "View", run: () => setTab("tasks") }]));
+  useHubInbox(loaded && !loadError && !needsPlan && canUseHub && !space, token, workspace, setWorkspace, id, TODAY, (n) => toasts.show(n === 1 ? "A forwarded email was added to your to-do list." : `${n} forwarded emails were added to your to-do list.`, [{ label: "View", run: () => setTab("tasks") }]));
 
   // "Open email" on a to-do: go to Emails with that email open, and it is no longer new.
   const [openEmailId, setOpenEmailId] = useStayOnRefresh<string | null>("work-email", null);
@@ -686,21 +831,23 @@ function TeacherHubPage() {
   // Apple Watch (native/duo-watch): the Work side of the watch (to-dos, the week's calendar, notes); a to-do
   // checked off or added there comes back here (shared/watchDuo.ts).
   useEffect(() => {
-    if (!loaded || !user) return;
-    const t = window.setTimeout(() => publishWatchPart("work", workWatchPart(workspace, TODAY()), TODAY(), (user.displayName || "").split(" ")[0]), 1000);
+    if (!loaded || !user || space) return;
+    const t = window.setTimeout(() => publishWatchPart("work", workWatchPart(workspace, TODAY()), TODAY(), (user.displayName || "").split(" ")[0], { token, userId: Number(user.id) || 0 }), 1000);
     return () => window.clearTimeout(t);
   }, [workspace.tasks, workspace.events, workspace.notes, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!loaded || !user) return;
+    if (!loaded || !user || space) return;
     return watchActions((actions) => setWorkspace((p) => applyWorkWatch(p, actions, TODAY(), id)), "work");
   }, [loaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const undoCheck = (taskId: string) => setWorkspace((p) => ({ ...p, tasks: undoTask(p.tasks, taskId, Date.now()) }));
   /** The to-do being changed from the To do card on Home. */
   const [homeTask, setHomeTask] = useStayOnRefresh<string | null>("work-home-task", null);
   const [homeQuick, setHomeQuick] = useState("");
-  // "@arise" asks (lib/ariseAsks.ts), the same as in To Duo: typing "@arise ..." in a to-do sends it to Arise's AI.
+  // "@arise" asks (lib/ariseAsks.ts), the same as in To Do: typing "@arise ..." in a to-do sends it to Arise's AI.
   /** The tabs that are off (read by the "?go=" handler below, which is set up once). */
   const workOffNow = useRef<readonly string[]>([]);
+  /** Whether Chat is added (for a chat notification's link). */
+  const teamChatOn = useRef(false);
   // The ones asked from here open here (the notification's link is "#/workhub?go=asks&ask=...").
   const ariseAsks = useAriseAsks(user ? token : null);
   useEffect(() => onAskFinished((a) => toasts.show(a.status === "done" ? `Arise finished: ${a.title || a.ask}. It's in Tasks › Arise asks.` : `Arise couldn't make "${a.ask.slice(0, 60)}". Open Tasks › Arise asks to try again.`, [{ label: a.status === "done" ? "See it" : "Try again", run: () => { setTab("tasks"); openAsk(a.id); } }])), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -710,10 +857,24 @@ function TeacherHubPage() {
       if (q < 0) return;
       const params = new URLSearchParams(hash.slice(q + 1));
       const go = params.get("go");
+      // A link or notification lands on its screen, not behind the phone's open menu (the owner's audit, Dec 13, 2026).
+      if (go) setLookMenu(false);
       if (go === "asks") {
         setTab("tasks");
         const askId = params.get("ask");
         openAsk(askId && isAskId(askId) ? askId : "");
+      } else if (go === "teamchat") {
+        // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
+        closeApps();
+        const c = params.get("c");
+        // "&call=1": a call's notification, or Answer on the ringer: the call opens too.
+        if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1");
+        // Not added yet: the Plugin Store opens on Chat, to add it (then the chat opens).
+        if (!teamChatOn.current) { setStoreOpenApp("work-teamchat"); setStore(true); } else setTab("teamchat");
+      } else if (go === "wartime") {
+        // Wartime's daily reminder (shared/notifyLinks.ts): straight to today's story.
+        closeApps();
+        setTab("wartime");
       } else if (go === "wall") {
         // A family wrote (server/classRecords.ts): the Student wall's messages.
         closeApps();
@@ -729,9 +890,29 @@ function TeacherHubPage() {
         if (go === "add") { setHomeQuick(""); setHomeTask(NEW_TASK); }
         // A to-do on the widget: Tasks scrolls straight to it and lights it up (lib/taskFocus.ts).
         else if (task) { setHomeTask(null); focusTask(task); }
-        if (!task) window.scrollTo({ top: 0 });
+        // A reminder about one item (shared/hubReminders.ts): a check-in or an event, scrolled to and lit up.
+        const focus = params.get("focus");
+        if (focus) scrollToFocus(focus);
+        if (!task && !focus) window.scrollTo({ top: 0 });
+      } else if (go === "search" || go === "you" || go === "settings" || go === "store" || go === "templates" || go === "market" || go === "notes") {
+        // The full-screen quick launch widgets (native/widget-extension/DuoLaunch.swift, Dec 20, 2026).
+        closeApps();
+        if (go === "search") setSearching(true);
+        else if (go === "you") setYouOpen(true);
+        else if (go === "settings") setCustomize(true);
+        else if (go === "notes") guideOpenNow.current("notes");
+        // "&plugin=": a shared plugin or a link straight to one opens the Plugin Store on it, as in LifeHub.
+        else { const plugin = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80); setStoreOpenApp(go === "templates" ? "@templates" : go === "market" ? "@market" : plugin || null); setStore(true); }
+      } else if (go === "notifications") {
+        // News's bell (components/family-hub/reads/ReadsKit.tsx): WorkHub's Notification settings.
+        setNotifyOpen(true);
+      } else if (go === "pro") {
+        // A premium plugin (Para Team, Arise Sign…): opened inside WorkHub, menu and all.
+        const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
+        if (app) { closeApps(); setKitOpen(`in:pro:${app}`); }
+        params.delete("app");
       } else return;
-      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view");
+      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m"); params.delete("plugin");
       const rest = params.toString();
       try { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, q)}${rest ? `?${rest}` : ""}`); } catch { /* fine */ }
     };
@@ -758,8 +939,13 @@ function TeacherHubPage() {
   };
   const openTasks = workspace.tasks.filter((t) => !t.done && !t.archived).length;
   /** The WorkHub apps this teacher added from the App Store, in the order they were added. They get their own place in the menu. */
-  const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.hub === "work");
+  const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d); // WorkHub's own, and any linked in from LifeHub (Arise Link)
   const kitRecords = cleanKit((workspace as any).kitRecords, 8000);
+  // A new hub (the + in the hub switch) made from this one starts with its setup (shared/hubSpaces.ts).
+  useHubSetupSource(loaded ? { hub: space?.id ?? "work", base: "work", name: space?.name ?? "WorkHub", setup: () => workSetup(latest.current as unknown as Record<string, unknown>) } : null);
+  // Arise Link: mini plugins can fill a Student box from the caseload and class rosters, and send rows to each other.
+  useKitFlowSource(useMemo(() => hubPeople(workspace.students, cleanLessonClasses((workspace as any).lessonClasses).flatMap((c) => c.students)), [workspace.students, (workspace as any).lessonClasses]), // eslint-disable-line react-hooks/exhaustive-deps
+    ((workspace as any).kitInstalled as string[] | undefined) ?? []);
   const setKitRecords = (update: (all: KitRecord[]) => KitRecord[]) => setWorkspace((prev) => ({ ...prev, kitRecords: cleanKit(update(cleanKit((prev as any).kitRecords, 8000)), 8000) }));
   const openKit = (k: string | null) => { setKitOpen(k); if (k) window.scrollTo({ top: 0 }); };
   // The WorkHub's own Link page (workspace.linkPage). It is separate from the LifeHub's: nothing is shared between them.
@@ -767,18 +953,38 @@ function TeacherHubPage() {
   const workLinks = useMemo(() => workLinkPage((workspace as any).linkPage, kitRecords), [(workspace as any).linkPage, kitRecords]); // eslint-disable-line react-hooks/exhaustive-deps
   const setWorkLinks = (update: (page: ReturnType<typeof cleanLinkPage>) => ReturnType<typeof cleanLinkPage>) => setWorkspace((prev) => ({ ...prev, linkPage: cleanLinkPage(update(workLinkPage((prev as any).linkPage, cleanKit((prev as any).kitRecords, 8000)))) }));
   /** Notes-app plugins (LifeHub Notes, installed here from the Store) this teacher added, same idea as myKits. */
-  const myNotesApps = ((workspace as any).notesInstalled as string[] | undefined ?? []).map((id) => notesAppPlugin("work", id)).filter((p): p is Plugin => !!p);
+  const myNotesApps = ((workspace as any).notesInstalled as string[] | undefined ?? []).map((id) => notesAppPlugin("work", id)).filter((p): p is Plugin => !!p && !p.retired);
   const notesAppRecords = Object.fromEntries(Object.entries((workspace as any).notesApps ?? {}).map(([pid, list]) => [pid, cleanNotesApp(list)])) as Record<string, ReturnType<typeof cleanNotesApp>>;
   const setNotesAppRecords = (pid: string, update: (all: ReturnType<typeof cleanNotesApp>) => ReturnType<typeof cleanNotesApp>) =>
     setWorkspace((prev) => ({ ...prev, notesApps: { ...(prev as any).notesApps, [pid]: update(cleanNotesApp(((prev as any).notesApps ?? {})[pid])) } }));
   const openNotesApp = (k: string | null) => { setNotesAppOpen(k); if (k) window.scrollTo({ top: 0 }); };
+  /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
+   *  icon and color, like the other plugins (Dec 1, 2026). */
+  const myTables = cleanTables((workspace as any).tables);
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
-  const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p);
+  // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
+  const myAddedApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  // Arise Arcade's games, each its own plugin (Dec 16, 2026), sit together under Games in the menu, not one by one.
+  const myGames = myAddedApps.filter((p) => isGamePluginId(p.id));
+  const myOfficeApps = myAddedApps.filter((p) => !isGamePluginId(p.id));
+  const myGameIds = myGames.map((p) => gameOfPlugin(p.id)!.id);
+  // WorkHub Essentials became four plugins (Dec 11, 2026): anyone who'd added it has Docs, Slides, Sheets and Designs
+  // instead, once (each is one of Free's plugins: shared/todoPlan.ts).
+  const hadEssentials = (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-office-home");
+  useEffect(() => {
+    if (!loaded || loadError || !hadEssentials) return;
+    setWorkspace((prev) => { const next = splitEssentials("work", (prev as any).sheetsInstalled); return next ? ({ ...prev, sheetsInstalled: next } as Workspace) : prev; });
+  }, [loaded, loadError, hadEssentials]); // eslint-disable-line react-hooks/exhaustive-deps
   // Already on a para team: Para Team is added to WorkHub's apps once.
-  useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
+  useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
     const p = officeAppPlugin("work", "work-para-team");
     if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
   });
+  // Arise Reader comes with the account: added when they arrive from arisereader.com, and once otherwise (lib/readerAutoAdd.ts).
+  useReaderAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, user, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-reader"), () => {
+    const p = officeAppPlugin("work", "work-reader");
+    if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
+  }, () => setKitOpen(inHubOf("#/pro?app=reader")));
   const drivePlugin = (workspace as any).driveInstalled ? driveAppPlugin("work") : undefined;
   const dropPlugin = (workspace as any).dropInstalled ? dropAppPlugin("work") : undefined;
   const hubSheets = cleanSpreadsheets(((workspace as any).sheets ?? {})["work-sheets"]);
@@ -805,9 +1011,41 @@ function TeacherHubPage() {
     }, 1500);
     return () => window.clearTimeout(t);
   }, [workspace.tasks, workspace.taskLists]);
+  // The full-screen quick launch widgets (lib/duoLaunch.ts): unread mail, the latest emails and unread chats, when
+  // the app opens or comes back, and every five minutes while it's open.
+  useEffect(() => {
+    if (!user || !token) return;
+    const run = () => { if (document.visibilityState === "visible") void refreshLaunchWidget("work", token); };
+    run();
+    const t = window.setInterval(run, 5 * 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", run); };
+  }, [user?.id, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The quick launch widgets on WorkHub's own Home (Widgets board, components/widgets/LaunchFaces.tsx): WorkHub's board,
+  // today's events, and a way to check a to-do off from the widget.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const live = (workspace.tasks || []).filter((x) => !x.archived);
+      const lists = workspace.taskLists || [];
+      const listName = (lid?: string) => lists.find((l) => l.id === lid)?.name;
+      const today = TODAY();
+      const board = duoBoard(live.map((x) => ({ id: x.id, title: x.title, due: x.dueDate || "", time: x.dueTime || "", done: x.done, listName: listName(x.listId) })),
+        lists.map((l) => ({ name: l.name, color: l.color, count: live.filter((x) => !x.done && x.listId === l.id).length })), today, 0, "work");
+      const nowHm = `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+      const events = (workspace.events || []).filter((e) => e.date === today && (!e.start || (e.end || e.start) >= nowHm))
+        .sort((a, b) => (a.start || "").localeCompare(b.start || ""))
+        .map((e) => ({ time: e.start ? clock12(e.start) : "All day", title: e.title, color: "#6D5DF6" }));
+      setLaunchHub("work", { board, events, check: (tid) => setWorkspace((p) => { const task = p.tasks.find((x) => x.id === tid); return task && !task.done ? { ...p, tasks: toggleTask(p.tasks, tid, TODAY()).tasks } : p; }) });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [workspace.tasks, workspace.taskLists, workspace.events]); // eslint-disable-line react-hooks/exhaustive-deps
   // The Links widget: WorkHub's Link page, each link opening in Safari.
   useEffect(() => { const t = window.setTimeout(() => publishDuoLinks("work", workLinks.links || []), 1500); return () => window.clearTimeout(t); }, [workLinks]);
-  useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos", (taps) => {
+  useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos" || t.id === "duo.share.work", (taps) => {
+    // Share to Todo Super App (the iPhone share sheet), when WorkHub was picked: to-dos read from a screenshot.
+    const shared = sharedTodos(taps, "work");
+    if (shared.length) toasts.show(sharedMessage(shared.length, "work"), [{ label: "View", run: () => setTab("tasks") }]);
+    if (shared.length) setWorkspace((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: id(), title: s.title, dueDate: s.due, ...(s.time ? { dueTime: s.time } : {}), recurring: "", done: false, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Todo Super App` : ""].filter(Boolean).join("\n") }))] }));
     const today = TODAY(), d = new Date(); d.setDate(d.getDate() + 1);
     const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     setWorkspace((p) => {
@@ -820,8 +1058,8 @@ function TeacherHubPage() {
       }
       return tasks === p.tasks ? p : { ...p, tasks };
     });
-  }), [setWorkspace]);
-  const hubLook = useHubLook(layout.theme, night);
+  }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hubLook = useHubLook(layout.theme, night, "hub-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the
   // WorkHub name cut off), because "100vw" counts the scrollbar and anything a pixel too wide let the page move.
@@ -832,8 +1070,11 @@ function TeacherHubPage() {
     if (window.scrollX) window.scrollTo({ left: 0, top: window.scrollY });
     return () => { html.style.overflowX = before[0]; body.style.overflowX = before[1]; };
   }, []);
-  useNativeBackdrop(hubRootRef, [night, layout.theme, hubLook.look?.id]);
+  useLilacColor(layout.lilacBg); // the Lilac panel's background (Dec 13, 2026)
+  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, layout.lilacBg, hubLook.look?.id]);
   const setLayout = (next: HubLayout) => { const stamped = stampLook(layout, next); setWorkspace((p) => ({ ...p, layout: stamped })); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
+  // Stars are saved with this hub (after setLayout, which they use).
+  const [menuPins, toggleMenuPin] = usePinnedPlugins(space ? `space:${space.id}` : "hub", { pins: layout.menuPins, save: (pins) => setLayout({ ...layout, menuPins: pins }) });
   /** A look runs as its own system, everywhere but the Duo's book view and split-screen panes. */
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
   const workHeaderHidden = useAutoHideHeader(true);
@@ -843,8 +1084,15 @@ function TeacherHubPage() {
   /** A menu item's name on a phone: up to two short lines under its icon (one letter and dots told you nothing). On a computer, the full name. */
   const MENU_LABEL = `${across ? "w-[72px]" : "w-[66px]"} line-clamp-2 break-words text-[10px] leading-[1.15] md:w-auto md:max-w-none md:line-clamp-none md:text-sm md:leading-normal`;
   /** The app drawer: no menu on screen, just a button that opens every section as app icons. */
-  /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default. Inside a split-screen pane the app drawer stands in. */
-  const tabBar = side === "tabs" && !inDuoPane();
+  /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default, and the phone look picked with it, inside a
+   *  split-screen side too (the owner, Dec 5, 2026: a side showed the old look). There the split screen's one button
+   *  stands in for the bar's Add and AI (index.css, lib/duoPaneBridge.ts). */
+  const tabBar = side === "tabs";
+  const [lookMenu, setLookMenu] = usePhoneLookMenu();
+  // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device.
+  const useHub = space?.id ?? "work";
+  const byUse = !!layout.menuSort && layout.menuSort !== "set";
+  const menuUse = useMenuUse(useHub, byUse);
   const drawerMenu = side === "drawer" || side === "tabs";
   const menuOpen = (layout.menuClose === "always" && !inDuoPane()) || rail;
   const canHide = layout.menuClose !== "always";
@@ -862,8 +1110,12 @@ function TeacherHubPage() {
   // On a computer the sidebar sits like LifeHub's: full height, flush to the edge, white with a hairline,
   // and the page beside it gets LifeHub's roomy padding. The top bar and app drawer keep the centred page.
   const deskSidebar = !deskDrawer && !deskTop;
-  const deskGrid = deskDrawer || deskTop ? "md:grid-cols-[minmax(0,1fr)]" : deskCompact ? "md:grid-cols-[76px_minmax(0,1fr)]" : desk === "right" ? "md:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_256px] xl:grid-cols-[minmax(0,1fr)_288px]" : "md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)] xl:grid-cols-[288px_minmax(0,1fr)]";
-  const deskAside = deskDrawer ? "md:hidden" : deskTop ? "md:top-[65px] md:h-auto md:self-auto" : `md:top-[65px] md:h-[calc(100vh-65px)] md:self-start ${desk === "right" ? "md:order-2" : ""}`;
+  // Design #19, the quiet side menu (the owner, Dec 3, 2026; everyone's default, Classic in Customize brings the old one back): on a computer with the sidebar, the top bar goes away and
+  // the sidebar holds everything (Search, Ask AI, Inbox, Spaces, every plugin A–Z, Settings). quiet-menu.css has its look.
+  const wideScreen = useMinWidth(768);
+  const quiet = wideScreen && deskSidebar && !deskCompact && !osOn && quietMenu(layout);
+  const deskGrid = quiet ? "md:grid-cols-[var(--quiet-menu-w,260px)_minmax(0,1fr)]" : deskDrawer || deskTop ? "md:grid-cols-[minmax(0,1fr)]" : deskCompact ? "md:grid-cols-[76px_minmax(0,1fr)]" : desk === "right" ? "md:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_256px] xl:grid-cols-[minmax(0,1fr)_288px]" : "md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)] xl:grid-cols-[288px_minmax(0,1fr)]";
+  const deskAside = quiet ? "md:top-0 md:h-screen md:self-start" : deskDrawer ? "md:hidden" : deskTop ? "md:top-[65px] md:h-auto md:self-auto" : `md:top-[65px] md:h-[calc(100vh_-_65px_-_var(--hub-banner-left,0px))] md:self-start ${desk === "right" ? "md:order-2" : ""}`;
   const deskList = deskTop ? "md:h-auto md:flex-row md:items-center md:gap-1 md:overflow-x-auto md:rounded-2xl md:border md:border-slate-200 md:bg-white md:p-1.5 md:shadow-sm" : `md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:rounded-none md:border-0 md:bg-white md:px-3 md:pb-3 md:pt-6 ${desk === "right" ? "md:border-l" : "md:border-r"} md:border-[#e4e6f0]`;
   const [openFolders, setOpenFolders] = useState<string[]>([]);
   /** Whether "Arise Reader" is expanded in the sidebar to show its tabs (Live quiz, Scenes, Students...) nested underneath, folder-style. */
@@ -891,8 +1143,15 @@ function TeacherHubPage() {
   const [searching, setSearching] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  /** The side menu hidden or shown (components/HubMenuToggle.tsx): a button on the menu, kept with the account. */
+  const hubMenu = useHubMenu();
+  /** Google and Apple Reminders, in Settings only (the owner, Dec 5, 2026: not under Tasks or on Home any more). */
+  const [linksOpen, setLinksOpen] = useState(false);
   const hubReady = canUseHub && loaded && !loadError && !needsPlan;
   const pollAnswers = usePollAnswers(token, user?.id, hubReady);
+  // Arise Tips (components/AriseTips.tsx): on in every hub until removed (Dec 20, 2026).
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const tipsOn = !(workspace as any).tipsOff;
   const [briefOpen, setBriefOpen] = useMorningBrief("work", TODAY(), loaded && !loadError && !needsPlan && !(workspace as any).briefOff && !!user && walkthroughDone(user.id));
   const listPhone = across ? "snap-x gap-1 overflow-x-auto" : "h-full touch-pan-y flex-col gap-1 overflow-y-auto overscroll-contain px-1 py-1.5";
   /** A reminder added from the pop-up lands on another screen, so say where it went. */
@@ -941,19 +1200,8 @@ function TeacherHubPage() {
     return totals;
   }, [workspace.behavior]);
 
-  const scheduleWarnings = useMemo(() => {
-    const warnings: string[] = [];
-    const entries = [...workspace.schedules];
-    for (let i = 0; i < entries.length; i++) {
-      for (let j = i + 1; j < entries.length; j++) {
-        const a = entries[i];
-        const b = entries[j];
-        if (a.student !== b.student || a.day !== b.day) continue;
-        if (a.start < b.end && b.start < a.end) warnings.push(`${a.student}: ${a.day} ${a.label} overlaps ${b.label}`);
-      }
-    }
-    return [...new Set(warnings)];
-  }, [workspace.schedules]);
+  // Real clashes only, once per pair for all its days (shared/hubSchedulePhoto.ts scheduleClashes).
+  const scheduleWarnings = useMemo(() => scheduleClashes(workspace.schedules, (workspace as any).scheduleOk ?? []), [workspace.schedules, (workspace as any).scheduleOk]);
 
   function update<K extends keyof Workspace>(key: K, value: Workspace[K]) {
     setWorkspace((prev) => ({ ...prev, [key]: value }));
@@ -1019,6 +1267,9 @@ function TeacherHubPage() {
     goToSignIn();
   }
 
+  /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store.
+   *  Made here, above the early returns: made after them, WorkHub broke on every open with React error 310 (Dec 20, 2026). */
+  const guideOpenNow = useRef<(t: string) => void>(() => {});
   if (!user) return <Redirect to="/signin" replace />;
 
   if (!canUseHub) {
@@ -1027,7 +1278,7 @@ function TeacherHubPage() {
         <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
           <h1 className="mt-4 text-2xl font-bold text-slate-950">This one's for grown-ups</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Arise WorkHub comes with any Arise To Duo account — yours, a parent's or a teacher's. Student accounts are for reading, so sign in with an adult account to open it.</p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Arise WorkHub comes with any Todo Super App account — yours, a parent's or a teacher's. Student accounts are for reading, so sign in with an adult account to open it.</p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <GhostButton onClick={() => { logout(); goToSignIn(); }}><LogOut className="h-4 w-4" /> Sign out</GhostButton>
             <a href="#/signin?mode=signup" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Create an account</a>
@@ -1059,6 +1310,15 @@ function TeacherHubPage() {
 
   // The admin console shows for admins only.
   const visible = { ...workspace.visibleTabs, admin: !!user.isAdmin };
+  /** WorkHub's daily check-ins (components/daily/): the Tasks list's rows, and the Daily Check-in plugin's card. */
+  const workDaily: DailyInput = {
+            // WorkHub: the check-ins you add here, kept with WorkHub. Each hub shows check-ins only from plugins installed in it, and Health & Fitness and Accountability are LifeHub plugins (Nov 25, 2026).
+            family: null, setFamily: () => {}, say: (text) => toasts.show(text),
+            settings: workspace.daily, setSettings: (update) => setWorkspace((p) => ({ ...p, daily: update(fillDaily(p.daily)) })),
+            on: { cooked: false, accountability: false, habits: false, routines: false, pills: false, chores: false },
+            // Cooked and Accountability live in LifeHub, so a row's "Open" goes there.
+            open: (c) => { window.location.hash = c.open.acctTask ? `#/lifehub?go=accountability&task=${encodeURIComponent(c.open.acctTask)}` : `#/lifehub?go=${c.open.section}`; },
+          };
   // An admin sees every plugin page until they remove one: from then on the menu is their own choice, like
   // anyone's (before, an admin's Remove was saved but every page still showed, so nothing could be removed).
   const seeAll = !!user.isAdmin && (workspace as any).adminPicksTabs !== true;
@@ -1074,14 +1334,44 @@ function TeacherHubPage() {
   const isStoreGroup = (entry: (typeof menu)[number]) => entry.tabs.some((t) => WORK_ADD_ON_TABS.includes(t));
   const coreMenu = menu.filter((entry) => !isStoreGroup(entry));
   const installedMenu = menu.filter(isStoreGroup);
-  /** The apps listed with this one (built-in or My plugins), in menu order, the ones you can move. */
-  function sectionOf(id: HubGroupId): HubGroupId[] { return (menu.some((m) => m.id === id && isStoreGroup(m)) ? installedMenu : coreMenu).map((m) => m.id).filter((g) => g !== "home"); }
-  /** Adds or removes a Plugin Gallery app: used by the gallery and by the menu's "Remove app". */
+  // The side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Store apps and the other
+  // plugins (kits, Notes, Sheets and Office apps, Drive, Dropbox) move up and down past each other freely.
+  // Home stays first. Keys: a group's id, or "x:" + the plugin's key.
+  const extraKeys = [...myOfficeApps.map((a) => `office:${a.id}`), ...myGames.map((a) => `game:${a.id}`), ...myKits.map((d) => `kit:${d.id}`), ...myNotesApps.map((p) => `notes:${p.id}`),
+    ...mySheetsApps.map((a) => `sheets:${a.id}`), ...(drivePlugin ? ["drive"] : []), ...(dropPlugin ? ["drop"] : []), ...myTables.map((t) => `table:${t.id}`)];
+  const oldAppsOrder: string[] = Array.isArray((workspace as any).myAppsOrder) ? (workspace as any).myAppsOrder : [];
+  const extraRank = (k: string) => { const i = oldAppsOrder.indexOf(k); return i < 0 ? 1000 + extraKeys.indexOf(k) : i; };
+  const naturalMenu = [...coreMenu, ...installedMenu].map((m) => m.id as string).filter((g) => g !== "home" && g !== "arise" && g !== "admin")
+    .concat([...extraKeys].sort((a, b) => extraRank(a) - extraRank(b)).map((k) => `x:${k}`));
+  const menuOrder = orderMenu(naturalMenu, (workspace as any).menuOrder);
+  // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Store app keeps it outside).
+  // Plus Games, holding every added game (shared/arcade/hubArcade.ts withGamesFolder).
+  const menuFolders = withGamesFolder(layout.folders.map((f) => ({ ...f, items: f.items.filter((id) => coreMenu.some((m) => m.id === id)) }))
+    .filter((f, i) => f.items.length > 0 || layout.folders[i].items.length === 0), myGames.map((a) => `x:game:${a.id}`));
+  const folderOf = (key: string) => menuFolders.find((f) => f.items.includes(key))?.id;
+  /** Saves a new menu order, and keeps the older orders (the app drawer's groupOrder, myAppsOrder) matching it. */
+  const saveMenu = (next: string[]) => setWorkspace((prev) => {
+    const groups = next.filter((k) => !k.startsWith("x:"));
+    const restGroups = cleanGroupOrder(prev.groupOrder).filter((g) => !groups.includes(g));
+    return { ...prev, menuOrder: saveMenuOrder(next, (prev as any).menuOrder), groupOrder: [...groups, ...restGroups],
+      myAppsOrder: next.filter((k) => k.startsWith("x:")).map((k) => k.slice(2)) } as typeof prev;
+  });
+  const canMove = (key: string, dir: -1 | 1) => moveInMenu(menuOrder, key, dir, folderOf) !== null;
+  const moveMenuBy = (key: string, dir: -1 | 1) => { const next = moveInMenu(menuOrder, key, dir, folderOf); if (next) saveMenu(next); };
+  const moveMenuTo = (key: string, before: string | null) => saveMenu(dropInMenu(menuOrder, key, before));
+  /** Adds or removes a Plugin Store app: used by the gallery and by the menu's "Remove app". */
+  // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri while WorkHub doesn't have it yet:
+  // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
+  aiAdd.current = () => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
+  // One "added" message (Dec 23, 2026: the owner saw two): in the Plugin Store, the store says it (and only once the
+  // plugin really is in); from anywhere else (Ari, a pack, a link), the hub does.
+  const sayAdded = (msg: string) => { if (!store) toasts.show(msg, []); };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
-          if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
+          if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps", p); return; }
           // The Widgets board is a part of Home: adding it shows that part, removing it hides it again.
           setWorkspace((prev) => (p.target.kind === "brief" ? { ...prev, briefOff: !on }
+            : p.target.kind === "tips" ? { ...prev, tipsOff: !on }
             : (p.target.kind === "sheetsApp" || p.target.kind === "officeApp") ? { ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, on) }
             : p.target.kind === "driveApp" ? { ...prev, driveInstalled: on }
             : p.target.kind === "dropApp" ? { ...prev, dropInstalled: on }
@@ -1095,26 +1385,41 @@ function TeacherHubPage() {
                 const changed = Object.fromEntries(Object.entries(vt).filter(([t, v]) => v !== prev.visibleTabs[t as HubTab]));
                 return pickTabs(prev, { ...changed, ...(p.target.kind === "tab" ? { [p.target.tab]: false } : {}) });
               })()));
-          if (p.target.kind === "assistant" && on) toasts.show("AI assistant added. Tap the ✦ button at the bottom right to chat.", []);
-          if (p.target.kind === "widget" && on) toasts.show("Widgets added to Home. Tap Add widget to pick your first one.", []);
-          if (p.target.kind === "kit") { if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else if (kitOpen === p.target.id) setKitOpen(null); }
-          if (p.target.kind === "notesApp" && on) toasts.show(`${p.name} added. Find it in your menu.`, []);
+          if (p.target.kind === "assistant" && on) sayAdded("AI assistant added. Tap the ✦ button at the bottom right to chat.");
+          if (p.target.kind === "widget" && on) sayAdded("Widgets added to Home. Tap Add widget to pick your first one.");
+          if (p.target.kind === "kit") { if (on) sayAdded(`${p.name} added. Find it in your menu.`); else if (kitOpen === p.target.id) setKitOpen(null); }
+          if (p.target.kind === "notesApp" && on) sayAdded(`${p.name} added. Find it in your menu.`);
           if (p.target.kind === "sheetsApp" || p.target.kind === "officeApp" || p.target.kind === "driveApp" || p.target.kind === "dropApp") {
-            if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else closeApps();
+            // Adding never leaves the Plugin Store (Dec 13, 2026): it only opens when you tap Open, so you can keep adding.
+            if (on) sayAdded(`${p.name} added. Find it in your menu.`); else closeApps();
           }
         };
   /** "Remove app" on a My plugins item that isn't a menu group (Notes, Sheets and Office apps, Drive, Dropbox), with Undo. */
   const removeWorkApp = (p: Plugin) => {
     toggleWorkPlugin(p, false);
-    toasts.show(`${p.name} removed. Add it back any time from the Plugin Gallery.`, [{ label: "Undo", run: () => toggleWorkPlugin(p, true) }]);
+    toasts.show(`${p.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => toggleWorkPlugin(p, true) }]);
   };
-  /** Hide (a built-in app) or remove (an app from the Plugin Gallery) one app of the menu, with Undo. */
+  /** A template table out of the menu (it goes with its rows), with Undo. */
+  const removeWorkTable = (t: { id: string; name: string }) => {
+    const before = (workspace as any).tables;
+    setWorkspace((prev) => ({ ...prev, tables: cleanTables((prev as any).tables).filter((x) => x.id !== t.id) } as Workspace));
+    if (kitOpen === `tables:${t.id}`) setKitOpen(null);
+    toasts.show(`${t.name} removed.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, tables: before } as Workspace)) }]);
+  };
+  /** A kit out of the menu, with Undo. */
+  const removeWorkKit = (d: { id: string; name: string }) => {
+    const before: string[] | undefined = (workspace as any).kitInstalled;
+    setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
+    if (kitOpen === d.id) setKitOpen(null);
+    toasts.show(`${d.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
+  };
+  /** Hide (a built-in app) or remove (an app from the Plugin Store) one app of the menu, with Undo. */
   const dropGroup = (item: (typeof menu)[number], removing: boolean) => {
     const before = { visibleTabs: workspace.visibleTabs, adminPicksTabs: (workspace as any).adminPicksTabs };
     setWorkspace((prev) => pickTabs(prev, Object.fromEntries(item.tabs.map((t) => [t, false]))));
     if (group.id === item.id) setTab("overview");
     const name = groupLabel(item.id, visible);
-    toasts.show(removing ? `${name} removed. Add it back any time from the Plugin Gallery.` : `${name} hidden. Show it again in Customize.`,
+    toasts.show(removing ? `${name} removed. Add it back any time from the Plugin Store.` : `${name} hidden. Show it again in Customize.`,
       [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, ...before } as Workspace)) }]);
   };
   const hiddenLearning: string[] = Array.isArray((workspace as any).hiddenLearning) ? (workspace as any).hiddenLearning : [];
@@ -1167,6 +1472,7 @@ function TeacherHubPage() {
     // A screen they haven't added yet: its page in the App Store, ready to add.
     else { setStoreOpenApp(`work-${t}`); setStore(true); }
   };
+  guideOpenNow.current = guideOpen;
   /** Everything the header's ⚡ shortcut can open (components/HeaderShortcut.tsx): each menu tab, Arise Reader, and installed apps. */
   const shortcutChoices = (): ShortcutChoice[] => [
     ...menu.flatMap((g): ShortcutChoice[] => g.id === "arise"
@@ -1209,17 +1515,29 @@ function TeacherHubPage() {
     const dateWord = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
     for (const g of menu) for (const t of groupTabs(g.id, visible, seeAll)) out.push({ id: `tab-${t}`, kind: "Section", icon: tabIcon(t), title: TAB_META.find((m) => m.id === t)?.label || t, sub: groupLabel(g.id, visible), open: () => goTab(t) });
     // Only when the Daily Brief app is added (App Store), so searching can't open something removed.
+    if (tipsOn) out.push({ id: "tips", kind: "Section", title: "Arise Tips", sub: "A tip of the day and every tip", keywords: "tips help how to learn tricks", icon: <TipsBulb className="h-4 w-4" />, open: () => setTipsOpen(true) });
     if (!(workspace as any).briefOff) out.push({ id: "brief", kind: "Section", title: "Daily Brief", sub: "Today at a glance", keywords: "morning summary today brief", icon: <Sun className="h-4 w-4" />, open: () => setBriefOpen(true) });
     out.push({ id: "customize", kind: "Section", title: "Customize", sub: "Menu, folders and Home", keywords: "settings layout", icon: <Settings2 className="h-4 w-4" />, open: () => setCustomize(true) });
-    out.push({ id: "notify", kind: "Section", title: "Notification settings", sub: "Morning summary and heads-ups", keywords: "notifications reminders alerts push phone bell", open: () => setNotifyOpen(true) });
+    out.push({ id: "notify", kind: "Section", title: "Notification settings", sub: "Morning summary, heads-ups and vacation mode", keywords: "notifications reminders alerts push phone bell vacation holiday break away out of office pause", icon: <Bell className="h-4 w-4" />, open: () => setNotifyOpen(true) });
     out.push({ id: "passcode", kind: "Section", title: "Passcode & locks", sub: "Lock screens and notes", keywords: "lock passcode password privacy hide secure settings", icon: <Lock className="h-4 w-4" />, open: () => setLockSettings(true) });
-    out.push({ id: "store", kind: "Section", title: "Plugin Gallery", keywords: "add plugins apps store", icon: <ShoppingBag className="h-4 w-4" />, open: () => setStore(true) });
+    out.push({ id: "store", kind: "Section", title: "Plugin Store", keywords: "add plugins apps store", icon: <ShoppingBag className="h-4 w-4" />, open: () => setStore(true) });
     // Installed apps are Apps too (not a separate "Plugins" group), with their icons and colours.
     for (const d of myKits) { const Icon = kitIcon(d.icon); out.push({ id: `kit-${d.id}`, kind: "App", title: d.name, sub: d.tagline, icon: <Icon />, color: d.color, open: () => openKit(d.id) }); }
     for (const p of myNotesApps) out.push({ id: `notes-app-${p.id}`, kind: "App", title: p.name, icon: <StickyNote />, color: p.color, open: () => openNotesApp(p.id) });
-    // Apps not added yet: under "In the Plugin Gallery", opening straight on that app's page.
+    // Every other app in the menu too (Dec 13, 2026: "I clearly have Arise Docs but it doesn't exist in search"): Docs,
+    // Slides, Sign and the other office apps, Sheets apps, tables, Drive and Drop.
+    for (const a of myOfficeApps) { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : "";
+      out.push({ id: `office-${a.id}`, kind: "App", title: a.name, sub: a.tagline, icon: <OfficeAppIcon icon={a.icon} />, color: a.color,
+        open: () => { if (inHub) { closeApps(); setKitOpen(inHub); } else if (a.target.kind === "officeApp") window.location.hash = a.target.href.replace(/^#/, ""); } }); }
+    for (const a of myGames) { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : "";
+      out.push({ id: `game-${a.id}`, kind: "App", title: a.name, sub: a.tagline, icon: <GamesIcon />, color: a.color, open: () => { if (inHub) { closeApps(); setKitOpen(inHub); } } }); }
+    for (const a of mySheetsApps) out.push({ id: `sheets-app-${a.id}`, kind: "App", title: a.name, sub: a.tagline, color: a.color, open: () => { closeApps(); setSheetsAppOpen(a.id); } });
+    for (const t of myTables) out.push({ id: `table-${t.id}`, kind: "App", title: t.name, sub: "Table", color: (t as any).color, open: () => { closeApps(); setKitOpen(`tables:${t.id}`); } });
+    if (drivePlugin) out.push({ id: "drive-app", kind: "App", title: drivePlugin.name, sub: drivePlugin.tagline, color: drivePlugin.color, open: () => { closeApps(); setDriveOpen(true); } });
+    if (dropPlugin) out.push({ id: "drop-app", kind: "App", title: dropPlugin.name, sub: dropPlugin.tagline, color: dropPlugin.color, open: () => { closeApps(); setDropOpen(true); } });
+    // Apps not added yet: under "In the Plugin Store", opening straight on that app's page.
     for (const p of pluginsFor("work", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })) {
-      if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)) continue;
+      if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)) continue;
       const Icon = STORE_ICONS[p.icon] ?? kitIcon(p.icon);
       out.push({ id: `store-${p.id}`, kind: STORE_KIND, title: p.name, sub: p.tagline, keywords: `${p.category} ${p.description}`.slice(0, 300), icon: <Icon />, color: p.color, open: () => { setStoreOpenApp(p.id); setStore(true); } });
     }
@@ -1234,28 +1552,8 @@ function TeacherHubPage() {
     return out;
   })();
   const group = groupOf(tab);
-  // Dragging (or, on a phone, the arrows) a menu item reorders it right where it sits. Home never moves.
-  // Up and down go past the next app you can see. The saved order also holds apps that are hidden or not
-  // yours, and swapping with one of those used to look like nothing happened.
-  const moveGroupBy = (id: HubGroupId, dir: -1 | 1) => {
-    const section = sectionOf(id);
-    const at = section.indexOf(id), neighbor = section[at + dir];
-    if (at < 0 || !neighbor) return;
-    setWorkspace((prev) => {
-      const current = cleanGroupOrder(prev.groupOrder).filter((g) => g !== id);
-      const n = current.indexOf(neighbor);
-      if (n < 0) return prev;
-      current.splice(dir < 0 ? n : n + 1, 0, id);
-      return { ...prev, groupOrder: current };
-    });
-  };
-  const moveGroupTo = (id: HubGroupId, beforeId: HubGroupId | null) => setWorkspace((prev) => {
-    const current = cleanGroupOrder(prev.groupOrder).filter((g) => g !== id);
-    const at = beforeId ? current.indexOf(beforeId) : current.length;
-    if (at < 0) return prev;
-    current.splice(at, 0, id);
-    return { ...prev, groupOrder: current };
-  });
+  // Dragging (or the ⋯ menu's Move up / Move down, or the arrows on hover) reorders the menu: one list,
+  // so an app moves past any other app you can see (moveMenuBy / moveMenuTo above). Home never moves.
   const subTabs = groupTabs(group.id, visible, seeAll);
 
   // Passcode lock (components/lock/PrivacyLock.tsx): the screens that can be locked.
@@ -1265,6 +1563,8 @@ function TeacherHubPage() {
     openNotifications: openNotificationBell, notificationSettings: () => setNotifyOpen(true),
     customize: () => setCustomize(true), night, toggleNight, lock: () => setLockSettings(true),
     gallery: () => setStore(true), privacy: () => setPrivacy(true), signOut: () => void signOut(),
+    connections: () => { setStoreOpenApp("@connections"); setStore(true); },
+    googleApple: () => setLinksOpen(true),
     // The admin console is on the website only, never in the iPhone app.
     extra: user.isAdmin && !isNativeApp() ? [{ id: "admin", label: "To-Do admin", icon: <ShieldCheck />, onClick: () => { window.location.hash = "/todo-admin"; } }] : [],
   });
@@ -1276,6 +1576,7 @@ function TeacherHubPage() {
   const osApps = () => setApps(true);
   const osOff = (["tasks", "calendar", "notes"] as const).filter((t) => !isTabOn(t, visible, seeAll));
   workOffNow.current = osOff;
+  teamChatOn.current = isTabOn("teamchat", visible, seeAll);
   const osFirst = (user.displayName || "").split(" ")[0];
   const osToday = TODAY();
   const osEvents = osCore ? calendarEvents(workspace, osToday, addDays(osToday, 34)) : [];
@@ -1291,22 +1592,89 @@ function TeacherHubPage() {
   // Notes about a student show only their title outside the Notes app, so nothing private sits on Home.
   const osNotes = [...workspace.notes].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((n) => ({ id: n.id, title: n.title || n.type || "Note", body: n.student ? "" : n.body, locked: n.locked, when: n.date }));
   const osShortcuts = [{ id: "classes", label: "Classes", onClick: () => setClassesOpen(true) }, ...(["caseload", "lessons", "iep", "goals"] as const).filter((t) => isTabOn(t, visible, seeAll)).map((t) => ({ id: t, label: TAB_META.find((m) => m.id === t)?.label || t, onClick: () => goTab(t) }))];
+  // Vacation mode (shared/hubNotify.ts): the bell goes quiet too, not just the phone notifications.
+  const workVacation = (() => { const v = cleanHubNotify(workspace.notify).vacation; return onVacation({ vacation: v }, osToday) ? (v.until ? `WorkHub notifications are paused through ${new Date(`${v.until}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}.` : "WorkHub notifications are paused until you turn vacation off.") : ""; })();
+  // WorkHub's to-dos for plugins outside its own code, like Google (lib/hubTasksBridge.ts).
+  const tasksBridge: HubTasksBridge = {
+    hub: "work",
+    tasks: workspace.tasks.filter((t) => !t.archived).map((t) => ({ id: t.id, title: t.title, done: t.done, dueDate: t.dueDate, dueTime: (t as any).dueTime, notes: t.notes, completedAt: t.done ? (t as any).lastDone || undefined : undefined })),
+    add: (title, notes, due) => { const nid = id(); setWorkspace((p) => ({ ...p, tasks: [...p.tasks, { id: nid, title, notes, dueDate: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : "", recurring: "", done: false }] })); return nid; },
+    toggle: (taskId) => { const t = workspace.tasks.find((x) => x.id === taskId); if (t) checkTask(t); },
+    eventsBetween: (from, to) => expandEvents(workspace.events, from, to).sort((a, b) => `${a.date}${a.start || "99"}`.localeCompare(`${b.date}${b.start || "99"}`)).slice(0, 200).map((e) => ({ id: `${e.id}-${e.date}`, title: e.title, date: e.date, time: e.start || undefined })),
+    attach: (taskId, file) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, notes: attachDoc(t.notes, file) } : t)) })),
+    syncClassroom,
+  };
   // The bell: in the header, or in the themed top bar beside the Work/Life switch.
-  const workBell = <NotificationBell
+  const bellFor = (triggerClassName: string, label?: string) => <NotificationBell label={label}
               extraItems={hubReady ? workAlerts(workspace, TODAY(), Date.now(), pollAnswers.unread, pollAnswers.replies.filter((r) => r.unread).map((r) => r.at).sort().pop() || "") : undefined}
               onNavigate={openAlert}
               onSettings={() => setNotifyOpen(true)}
-              triggerClassName="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50" />;
+              paused={workVacation ? { note: workVacation, onResume: () => setWorkspace((w) => ({ ...w, notify: { ...cleanHubNotify(w.notify), vacation: { on: false, until: "" } } })) } : undefined}
+              triggerClassName={triggerClassName} />;
+  const workBell = bellFor("relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50");
+  // Every app in the drawer (and in the phone look's menu), in one list, so they can all be arranged.
+  const workDrawerItems: DrawerItem[] = [
+                      ...((user.role === "teacher" || !!user.isAdmin) ? LEARNING_APPS.map((a) => { const Icon = a.icon; const has = learningAccess[a.id]; return { id: `learning-${a.id}`, label: a.label, icon: <Icon />, background: `linear-gradient(135deg, ${a.color}, ${a.color}cc)`,
+                        corner: !has ? <span className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-[9px] font-bold shadow" style={{ color: a.color }}>Add</span> : undefined, onClick: () => openLearning(a.id, has) }; }) : []),
+                      { id: "store", label: "Plugin Store", icon: <ShoppingBag />, background: "var(--hub-accent, #5b3be0)", fixed: true, onClick: () => setStore(true) },
+                      ...menu.map((m) => ({ id: m.id, label: groupLabel(m.id, visible), icon: GROUP_ICON[m.id], active: group.id === m.id, fixed: m.id === "home",
+                        corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
+                      ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
+                      ...(tipsOn ? [{ id: "arise-tips", label: "Arise Tips", icon: <TipsBulb />, background: "#6a55dc", onClick: () => setTipsOpen(true) }] : []),
+                      ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
+                      ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
+                      ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
+                      ...myGames.map((a) => ({ id: `game-app-${a.id}`, label: a.name, icon: <GamesIcon />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); } })),
+                      ...myOfficeApps.map((a) => ({ id: `office-app-${a.id}`, label: a.name, icon: <OfficeAppIcon icon={a.icon} />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = a.target.href; } })),
+                      ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, background: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
+                      ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, background: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
+                    ];
+  // The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): the bottom bar's menus opened the way the computer's
+  // menu style does on a phone, with the same items as the app drawer. Classic and the older themes keep the phone as it was.
+  const phoneLook = tabBar && !osOn && !wideScreen ? phoneLookOf(layout.menuLook, night) : null;
+  const drawerNow = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? []);
+  /** Taking a plugin out right in the phone menu (swipe its row left, or Edit; the menu asks first, Dec 26, 2026): the
+   *  same as the computer menu's ×, with Undo. Built-in apps (Home, Tasks…), the Plugin Store and Arise Learning stay. */
+  const workPhoneRemove = (id: string): { run: () => void; note?: string } | null => {
+    const entry = menu.find((m) => m.id === id);
+    if (entry) return isStoreGroup(entry) ? { run: () => dropGroup(entry, true) } : null;
+    const closeIn = (p: Plugin) => { if (p.target.kind !== "officeApp") return; const inHub = inHubOf(p.target.href); if (inHub && kitOpen === inHub) setKitOpen(null); };
+    const app = (p: Plugin | undefined, after?: (p: Plugin) => void) => p ? { run: () => { removeWorkApp(p); after?.(p); } } : null;
+    if (id === "arise-tips") return app(PLUGINS.find((x) => x.hub === "work" && x.target.kind === "tips"), () => setTipsOpen(false));
+    if (id.startsWith("notes-app-")) return app(myNotesApps.find((x) => `notes-app-${x.id}` === id));
+    if (id.startsWith("sheets-app-")) return app(mySheetsApps.find((x) => `sheets-app-${x.id}` === id));
+    if (id.startsWith("game-app-")) return app(myGames.find((x) => `game-app-${x.id}` === id), closeIn);
+    if (id.startsWith("office-app-")) return app(myOfficeApps.find((x) => `office-app-${x.id}` === id), closeIn);
+    if (id === "drive-app") return app(drivePlugin, () => setDriveOpen(false));
+    if (id === "drop-app") return app(dropPlugin, () => setDropOpen(false));
+    if (id.startsWith("kit-tables:")) { const t = myTables.find((x) => `kit-tables:${x.id}` === id); return t ? { note: "This deletes the table and everything in it.", run: () => removeWorkTable(t) } : null; }
+    if (id.startsWith("kit-")) { const d = myKits.find((x) => `kit-${x.id}` === id); return d ? { run: () => removeWorkKit(d) } : null; }
+    return null;
+  };
+  const phoneLookItems: PhoneMenuItem[] = [...drawerNow.filter((d) => d.id === "home"), ...sortByUse(drawerNow.filter((d) => d.id !== "home"), (d) => d.label, menuUse, layout.menuSort)]
+    .map((d) => { const r = workPhoneRemove(d.id); return { id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick, ...(r ? { onRemove: r.run, removeNote: r.note } : {}) }; });
+  // Spotlight (components/spotlight/): Home's dark band and Overview, and Tasks' dark header, as in LifeHub, on a phone
+  // and on a computer (in the white panel beside the dark menu).
+  const spotOn = phoneLook === "spotlight" || (quiet && layout.menuLook === "spotlight");
+  const noAppOverW = !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !store;
+  const spotHome = spotOn && tab === "overview" && layout.theme !== "feed" && noAppOverW;
+  const spotTasks = spotOn && tab === "tasks" && noAppOverW;
   return (
-    <PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
+    <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
       const sid = student ? workspace.students.find((x) => x.name === student)?.id : undefined;
       setAdding({ start: "file", preload: { text: student ? `These are ${student}'s documents (IEP, goal pages, progress reports). Pull out ${student}'s IEP goals with the baseline, target, unit and dates, any progress-monitoring or meeting dates as reminders or meetings, and anything else worth keeping.` : READ_DOC_ASK }, links: sid ? [{ kind: "student", id: sid }] : [] });
     }}><WidgetLinksProvider page={workLinks} open={() => openKit("link-page")}>
-    <div ref={hubRootRef} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
+    <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-spot-top={phoneLook && (spotHome || spotTasks || (spotOn && store)) ? "" : undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
-      <UpgradeHost hub="work" />
-      {canUseHub && loaded && !loadError && !needsPlan && <HubCoach userId={user.id} hub="work" />}
-      {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" arise={user.role === "teacher" || user.role === "parent"}
+      <UpgradeHost hub="work" free={{
+        // Free's 3 here, for the "Make room" sheet: every plugin that counts (shared/todoPlan.ts), installed in WorkHub.
+        mine: PLUGINS.filter((p) => p.hub === "work" && countsAsApp("work", p) && workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)),
+        here: appsIn("work", workspace), remove: (p) => toggleWorkPlugin(p, false),
+        add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) toggleWorkPlugin(p, true); } }} />
+      <FeedbackHost hub={space?.name ?? "WorkHub"} />
+      <AutomationsHost hub="work" lists={workspace.taskLists ?? []} set={(workspace as any).automations} onChange={(automations) => setWorkspace((prev) => ({ ...prev, automations }))} />
+      {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}
+        place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : tab === "overview" ? "home" : `tab:${tab}`}
         onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomize(true); }} onNotificationSettings={() => setNotifyOpen(true)}
         onConnectCalendar={async () => {
           // Same as Calendar → Connect iPhone Calendar (teacher-hub/HubCalendar.tsx).
@@ -1314,17 +1682,18 @@ function TeacherHubPage() {
           setWorkspace((prev) => { const had = prev.calendars.find((c) => isIphoneCalendar(c.url)); return replaceCalendarEvents(prev, { id: had?.id || id(), name: "iPhone Calendar", url: IPHONE_CALENDAR_URL, syncedAt: new Date().toISOString() }, events, id); });
           return events.length;
         }} />}
-      {/* After the first-run walkthrough: the To Duo Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="To Duo is free with 3 plugins from the Plugin Gallery. Arise To Duo Unlimited unlocks every plugin and the AI, plus the extras in Notes, Cooked Fitness by Arise and Podster." />}
+      {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
-        initialOpen={storeOpenApp ?? undefined}
+        onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
+        initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : storeOpenApp === "@templates" ? "templates" : storeOpenApp === "@market" ? "market" : undefined}
         night={night}
         accent={accent}
         teacher
         teacherApps={user.role === "teacher" || !!user.isAdmin}
         arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
-        isInstalled={(p: Plugin) => workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)}
+        isInstalled={(p: Plugin) => workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)}
         onToggle={toggleWorkPlugin}
         kit={{
           records: kitRecords,
@@ -1337,21 +1706,23 @@ function TeacherHubPage() {
           setNotes: setNotesAppRecords,
           makeId: id,
         }}
-        onOpen={(p: Plugin) => { const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
+        onOpen={(p: Plugin) => { const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
         onClose={() => { setStore(false); setStoreOpenApp(null); }}
+        onUseTemplate={(t) => { const copy = tableFromTemplate(t); setWorkspace((p) => ({ ...p, tables: [copy, ...cleanTables((p as any).tables)] } as Workspace)); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); toasts.show(`${t.name} added. It's yours to change.`, []); }}
       />}
       {/* Blends into the page (no white bar or line), and slides away as you scroll down on a phone. */}
-      <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} bg-slate-100 py-1 transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && workHeaderHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-duo-chrome="" data-header-hidden={!osCore && workHeaderHidden ? "true" : undefined}>
+      {!quiet && !phoneLook && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} bg-slate-100 py-1 transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && workHeaderHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-duo-chrome="" data-header-hidden={!osCore && workHeaderHidden ? "true" : undefined}>
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
           <a href="#/workhub" onClick={(e) => { e.preventDefault(); setTab("overview"); }} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label="WorkHub home" title="WorkHub home">
-            <span className="flex h-7 w-7 shrink-0 overflow-hidden rounded-lg sm:h-8 sm:w-8"><HubMark tone="work" className="h-full w-full" /></span>
-            <span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">WorkHub</span>
+            <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="work" accent={space ? space.color : hubLooks.work?.color || undefined} className="h-full w-full" /></span>
+            <span className="min-w-0 truncate whitespace-nowrap text-[12.5px] font-extrabold tracking-tight text-slate-700 sm:text-[15px]" data-testid="hub-name">{space?.name ?? "WorkHub"}</span>
           </a>
+          {/* The same spacing as LifeHub's and FamilyHub's header, so the hub switch sits in the same spot in every hub. */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* The To-Do Admin (people, plans, payments) lives in WorkHub's header, not LifeHub's. */}
             {user.isAdmin && !isNativeApp() && <a href="#/todo-admin" aria-label="To-Do Admin" title="To-Do Admin" className="hidden sm:inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 text-sm font-bold text-violet-800 transition hover:bg-violet-100 duo:hidden" data-testid="todo-admin-link"><ShieldCheck className="h-4 w-4" /> <span className="hidden lg:inline">Admin</span></a>}
             <DuoHeaderButton onOpen={() => { setCustomizeTab("duo"); setCustomize(true); }} />
-            <HubSwitch current="hub" night={night} />
+            <HubSwitch current={space ? `space:${space.id}` : "hub"} night={night} />
             {/* The ⚡ shortcut: on a phone only once one is set, so the name "WorkHub" fits in the header. */}
             <div className={layout.shortcut ? "contents" : "hidden sm:contents duo:hidden"}>
             {/* Not in the iPhone app: the app is the real thing, no Shortcut. */}{!isNativeApp() && <HeaderShortcut shortcut={layout.shortcut} choices={shortcutChoices()} say={(m) => toasts.show(m, [])}
@@ -1361,20 +1732,21 @@ function TeacherHubPage() {
             <span className="hidden sm:contents duo:hidden"><SaveBadge view={view} /></span>
             {!osCore && workBell}
 
-            {/* On a phone this lives in the floating add button instead, so the header stays clear. */}
-            <button type="button" onClick={() => startAdding({})} className="hidden min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 sm:inline-flex sm:px-4 duo:hidden" data-testid="hub-add-with-ai">
-              <WandSparkles className="h-4 w-4" /> <span>Add<span className="hidden sm:inline"> with AI</span></span>
-            </button>
             <LockButton className="hidden sm:inline-flex duo:hidden" />
             <FocusButton className="hidden lg:inline-flex duo:hidden" />
+            <PluginStoreButton onClick={() => setStore(true)} testId="hub-store-top" className="hidden sm:inline-flex" />
+            {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
+            <div className={tabBar && !osOn ? "hidden md:contents" : "contents"}>
             <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
               buttonClass="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
               status={view.kind === "retrying" || view.kind === "blocked" ? <span className="inline-flex items-center gap-2 font-semibold text-red-700"><AlertTriangle className="h-4 w-4 text-red-600" />Not saved</span>
                 : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                 : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
+            </div>
           </div>
         </div>
-      </header>
+      </header>}
+      {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
 
       <div data-duo-grid="" className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-3 py-3 transition-[padding] duration-200 sm:gap-4 sm:py-4 ${pagePad} ${deskGrid} ${deskSidebar ? "md:!gap-0 md:!px-0 md:!py-0" : "max-w-[1500px] md:px-6"}`}>
         {!menuOpen && !drawerMenu && <button type="button" onClick={() => setRail(true)} aria-label="Show menu" data-testid="hub-rail-show" data-duo-chrome=""
@@ -1397,15 +1769,8 @@ function TeacherHubPage() {
               <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
               {(() => {
                 const hubSearching = appsQuery.trim().length > 0;
-                const hubOpenFolder: MenuFolder | null = !hubSearching && hubGridFolder ? layout.folders.find((f) => f.id === hubGridFolder) ?? null : null;
-                // Searching looks across every group, folders included (flattened), so nothing tucked away becomes unfindable.
-                // Not searching, at the top level: a folder collapses to one tile, via foldMenu, until tapped open.
-                // Inside a folder: just its own groups.
-                const hubEntries: MenuEntry<(typeof menu)[number]>[] = hubSearching
-                  ? menu.filter((item) => groupLabel(item.id, visible).toLowerCase().includes(appsQuery.trim().toLowerCase())).map((item) => ({ kind: "item" as const, item }))
-                  : hubOpenFolder
-                  ? hubOpenFolder.items.map((id) => menu.find((m) => m.id === id)).filter((m): m is (typeof menu)[number] => !!m).map((item) => ({ kind: "item" as const, item }))
-                  : foldMenu(menu, layout.folders);
+                const drawerFolders = withGamesFolder(layout.folders, myGames.map((a) => `game-app-${a.id}`));
+                const hubOpenFolder: MenuFolder | null = !hubSearching && hubGridFolder ? drawerFolders.find((f) => f.id === hubGridFolder) ?? null : null;
                 return (<>
                   <div className="flex items-center gap-2 px-4 pb-3 pt-3">
                     {hubOpenFolder && <button type="button" onClick={() => setHubGridFolder(null)} aria-label="Back to all sections" tabIndex={apps ? 0 : -1} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" data-testid="hub-apps-back"><ArrowLeft className="h-5 w-5" /></button>}
@@ -1415,86 +1780,43 @@ function TeacherHubPage() {
                     </label>
                     <button type="button" onClick={() => setApps(false)} aria-label="Close" tabIndex={apps ? 0 : -1} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
                   </div>
-                  {hubOpenFolder && <p className="-mt-1 px-4 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{hubOpenFolder.name}</p>}
-                  <ul id="hub-apps-list" className="grid flex-1 grid-cols-4 content-start sm:grid-cols-6 gap-x-2 gap-y-5 overflow-y-auto overscroll-contain px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1">
-                    {!hubOpenFolder && (user.role === "teacher" || !!user.isAdmin) && LEARNING_APPS.filter((a) => a.label.toLowerCase().includes(appsQuery.trim().toLowerCase())).map((a) => { const Icon = a.icon; const has = learningAccess[a.id]; return (
-                      <li key={`learn-${a.id}`}>
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { setApps(false); openLearning(a.id, has); }} data-testid={`hub-app-learning-${a.id}`}
-                          className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="relative inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm" style={{ background: `linear-gradient(135deg, ${a.color}, ${a.color}cc)` }}><Icon className="h-7 w-7" />{!has && <span className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-[9px] font-bold shadow" style={{ color: a.color }}>Add</span>}</span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{a.label}</span>
-                        </button>
-                      </li>
-                    ); })}
-                    {!hubOpenFolder && "app store".includes(appsQuery.trim().toLowerCase()) && (
-                      <li>
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { setApps(false); setStore(true); }} data-testid="hub-app-store"
-                          className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm" style={{ backgroundColor: "var(--hub-accent, #5b3be0)" }}><ShoppingBag className="h-7 w-7" /></span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">Plugin Gallery</span>
-                        </button>
-                      </li>
-                    )}
-                    {!hubOpenFolder && myKits.filter((d) => d.name.toLowerCase().includes(appsQuery.trim().toLowerCase())).map((d) => { const Icon = kitIcon(d.icon); return (
-                      <li key={`kit-${d.id}`} className="order-last">
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { openKit(d.id); setApps(false); }} data-testid={`hub-app-kit-${d.id}`} className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm" style={{ backgroundColor: d.color }}><Icon className="h-7 w-7" /></span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{d.name}</span>
-                        </button>
-                      </li>
-                    ); })}
-                    {!hubOpenFolder && myNotesApps.filter((p) => p.name.toLowerCase().includes(appsQuery.trim().toLowerCase())).map((p) => (
-                      <li key={`notes-app-${p.id}`} className="order-last">
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { openNotesApp(p.id); setApps(false); }} data-testid={`hub-app-notes-app-${p.id}`} className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm" style={{ backgroundColor: p.color }}><StickyNote className="h-7 w-7" /></span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{p.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                    {!hubOpenFolder && [
-                      ...mySheetsApps.map((a) => ({ key: `sheets-app-${a.id}`, name: a.name, color: a.color, icon: <Table className="h-7 w-7" />, open: () => setSheetsAppOpen(a.id) })),
-                      ...myOfficeApps.map((a) => ({ key: `office-app-${a.id}`, name: a.name, color: a.color, icon: <OfficeAppIcon icon={a.icon} className="h-7 w-7" />, open: () => { if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) { closeApps(); setKitOpen(inHub); } else window.location.hash = a.target.href; } })),
-                      ...(drivePlugin ? [{ key: "drive-app", name: drivePlugin.name, color: drivePlugin.color, icon: <FolderOpen className="h-7 w-7" />, open: () => setDriveOpen(true) }] : []),
-                      ...(dropPlugin ? [{ key: "drop-app", name: dropPlugin.name, color: dropPlugin.color, icon: <QrCode className="h-7 w-7" />, open: () => setDropOpen(true) }] : []),
-                    ].filter((a) => a.name.toLowerCase().includes(appsQuery.trim().toLowerCase())).map((a) => (
-                      // Every app added from the App Store shows here too, not only in the sidebar.
-                      <li key={a.key} className="order-last">
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { closeApps(); a.open(); setApps(false); }} data-testid={`hub-app-${a.key}`} className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm" style={{ backgroundColor: a.color }}>{a.icon}</span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{a.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                    {hubEntries.map((entry) => entry.kind === "item" ? (
-                      <li key={entry.item.id}>
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => { goGroup(entry.item.id); setApps(false); }} data-testid={`hub-app-${entry.item.id}`}
-                          className="flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className={`relative inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] shadow-sm [&_svg]:h-7 [&_svg]:w-7 ${group.id === entry.item.id ? "bg-teal-700 text-white" : "bg-slate-950 text-white"}`}>{GROUP_ICON[entry.item.id]}{entry.item.id === "arise" && readerNeedsPremium && <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span>}</span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{groupLabel(entry.item.id, visible)}</span>
-                        </button>
-                      </li>
-                    ) : (
-                      <li key={`folder-${entry.folder.id}`}>
-                        <button type="button" tabIndex={apps ? 0 : -1} onClick={() => setHubGridFolder(entry.folder.id)} data-testid={`hub-app-folder-${entry.folder.id}`} aria-label={`Open folder ${entry.folder.name}`} className="relative flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                          <span className="grid h-14 w-14 grid-cols-2 gap-0.5 rounded-[1.1rem] bg-slate-200 p-2 shadow-sm">{Array.from({ length: 4 }, (_, i) => <span key={i} className="flex items-center justify-center rounded-[5px] bg-white text-slate-400 [&_svg]:h-3 [&_svg]:w-3">{entry.items[i] ? GROUP_ICON[entry.items[i].id] : null}</span>)}</span>
-                          <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800"><FolderIcon className="mr-0.5 -mt-0.5 inline h-2.5 w-2.5 text-slate-400" />{entry.folder.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                    {!hubEntries.length && hubOpenFolder && <li className="col-span-full py-10 text-center text-sm text-slate-400">This folder is empty.</li>}
-                  </ul>
+                  {(() => {
+                    // Every app in the drawer, in one list, so they can all be arranged: the learning apps, the Plugin Store,
+                    // the hub's sections, then every app added from the App Store (components/family-hub/AppDrawerGrid.tsx).
+                    const drawerItems = workDrawerItems;
+                    return <AppDrawerGrid items={drawerItems} folders={drawerFolders} onFolders={(next) => setLayout({ ...layout, folders: withoutGamesFolder(next) })}
+                      order={layout.drawerOrder} hidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })}
+                      open={apps} onClose={() => setApps(false)} query={appsQuery} gridFolder={hubGridFolder} setGridFolder={setHubGridFolder}
+                      prefix="hub" base="#020617" activeBg="#0f766e" listId="hub-apps-list" />;
+                  })()}
                 </>);
               })()}
             </div>
           </div>
         )}
-        <aside data-tour="hub-menu" data-duo-chrome="" className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
+        <aside data-tour="hub-menu" data-hub-side="" data-duo-chrome="" data-quiet-menu={quiet ? "work" : undefined} onScroll={keepMenuStill} onClickCapture={quiet && store ? (e) => { if (!(e.target as HTMLElement).closest?.("[data-testid=\"hub-menu-hide\"]")) setStore(false); } : undefined} className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
+          {quiet && <QuietMenuResizer />}
           <div className={`flex ${listPhone} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${deskList}`}>
             {canHide && <button type="button" onClick={() => setRail(false)} aria-label="Hide menu" className={`flex min-h-11 ${across ? "min-w-11 px-2" : "w-full"} shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-semibold text-slate-500 hover:bg-slate-100 md:hidden`} data-testid="hub-rail-hide">{side === "top" ? <ChevronUp className="h-5 w-5" /> : side === "bottom" ? <ChevronDown className="h-5 w-5" /> : side === "right" ? <RailShow className="h-5 w-5" /> : <RailHide className="h-5 w-5" />}Hide</button>}
-            <div className={`hidden px-3 py-3 ${deskTop || deskCompact ? "" : "md:block"}`}>
+            {!quiet && <div className={`hidden px-3 py-3 ${deskTop || deskCompact ? "" : "md:block"}`}>
               <p className="truncate text-sm font-semibold text-slate-900">{user.displayName}</p>
               <p className="truncate text-xs text-slate-500">@{user.username}</p>
-            </div>
+            </div>}
+            {quiet && <div className="quiet-top" data-testid="quiet-top">
+              <div className="quiet-ws-row"><a href="#/workhub" onClick={(e) => { e.preventDefault(); closeApps(); setTab("overview"); }} className="quiet-ws" data-testid="quiet-workspace">
+                <span className="quiet-ws-mark" aria-hidden>{(space?.name ?? "WorkHub").slice(0, 1).toUpperCase()}</span>
+                <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{space?.name ?? "WorkHub"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              </a>
+              <HubMenuHide onHide={hubMenu.hide} /></div>
+              <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
+              <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
+              {!osCore && bellFor("quiet-row", "Notifications")}
+          {/* The Plugin Store, pinned for good right under the Inbox (the owner, Dec 11, 2026). */}
+          <button type="button" onClick={() => setStore(true)} className="quiet-row" data-testid="hub-quiet-store"><ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />Plugin Store</button>
+              <div className="quiet-label quiet-spaces-label">Hubs</div>
+              <HubSwitch current={space ? `space:${space.id}` : "hub"} list />
+              <div className="quiet-label">{space?.name ?? "Work"}</div>
+            </div>}
             {(() => {
               const navItem = (item: (typeof menu)[number], i: number, nested = false) => {
               const movable = item.id !== "home";
@@ -1505,7 +1827,7 @@ function TeacherHubPage() {
                   onDragStart={movable ? (e) => { setDraggingGroup(item.id); e.dataTransfer.effectAllowed = "move"; } : undefined}
                   onDragEnd={movable ? () => setDraggingGroup(null) : undefined}
                   onDragOver={movable && draggingGroup && draggingGroup !== item.id ? (e) => e.preventDefault() : undefined}
-                  onDrop={movable && draggingGroup && draggingGroup !== item.id ? (e) => { e.preventDefault(); moveGroupTo(draggingGroup, item.id); setDraggingGroup(null); } : undefined}
+                  onDrop={movable && draggingGroup && draggingGroup !== item.id ? (e) => { e.preventDefault(); moveMenuTo(draggingGroup, item.id); setDraggingGroup(null); } : undefined}
                   className={`group/navitem flex ${across ? "snap-start" : "w-full"} shrink-0 items-stretch ${deskTop ? "md:w-auto" : "md:w-full"} ${nested && !deskTop && !deskCompact ? "md:pl-4" : ""} gap-0.5 rounded-xl transition ${draggingGroup === item.id ? "opacity-40" : ""}`}
                 >
                   <button
@@ -1517,15 +1839,17 @@ function TeacherHubPage() {
                     data-hub-nav
                     className={`flex min-h-[52px] min-w-0 flex-1 cursor-grab flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition active:cursor-grabbing md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${group.id === item.id && !kitOpen ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}
                   >
-                    {GROUP_ICON[item.id]}
+                    <MenuTile id={item.id}>{GROUP_ICON[item.id]}</MenuTile>
                     <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{groupLabel(item.id, visible)}</span>
                   </button>
                   {movable && <AppItemMenu name={groupLabel(item.id, visible)} open={itemMenu === `g:${item.id}`} setOpen={(o) => setItemMenu(o ? `g:${item.id}` : null)}
                     className={deskTop || deskCompact ? "md:hidden" : ""}
                     actions={[
                       { label: "Open", onPick: () => { goGroup(item.id); afterPick(); } },
-                      ...(sectionOf(item.id).indexOf(item.id) > 0 ? [{ label: "Move up", onPick: () => moveGroupBy(item.id, -1) }] : []),
-                      ...(sectionOf(item.id).indexOf(item.id) < sectionOf(item.id).length - 1 ? [{ label: "Move down", onPick: () => moveGroupBy(item.id, 1) }] : []),
+                      // Pin from the ⋯ too, in every hub (Dec 11, 2026), so it's there wherever the star isn't.
+                      { label: menuPins.includes(item.id) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(item.id) },
+                      ...(canMove(item.id, -1) ? [{ label: "Move up", onPick: () => moveMenuBy(item.id, -1) }] : []),
+                      ...(canMove(item.id, 1) ? [{ label: "Move down", onPick: () => moveMenuBy(item.id, 1) }] : []),
                       isStoreGroup(item) ? { label: "Remove app", danger: true, onPick: () => dropGroup(item, true) } : { label: "Hide from menu", onPick: () => dropGroup(item, false) },
                       { label: "Customize menu", onPick: () => setCustomize(true) },
                     ]} />}
@@ -1533,8 +1857,8 @@ function TeacherHubPage() {
                     className="hidden shrink-0 items-center justify-center self-center rounded-lg px-1.5 py-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover/navitem:opacity-100 focus:opacity-100 md:flex"><X className="h-4 w-4" /></button>}
                   {movable && (
                     <span className={`hidden shrink-0 flex-col justify-center opacity-0 transition group-hover/navitem:opacity-100 focus-within:opacity-100 ${deskTop || deskCompact || nested ? "" : "md:flex"}`}>
-                      <button type="button" onClick={() => moveGroupBy(item.id, -1)} disabled={sectionOf(item.id).indexOf(item.id) <= 0} aria-label={`Move ${groupLabel(item.id, visible)} up`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><ChevronUp className="h-3 w-3" /></button>
-                      <button type="button" onClick={() => moveGroupBy(item.id, 1)} disabled={sectionOf(item.id).indexOf(item.id) >= sectionOf(item.id).length - 1} aria-label={`Move ${groupLabel(item.id, visible)} down`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><ChevronDown className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => moveMenuBy(item.id, -1)} disabled={!canMove(item.id, -1)} aria-label={`Move ${groupLabel(item.id, visible)} up`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><ChevronUp className="h-3 w-3" /></button>
+                      <button type="button" onClick={() => moveMenuBy(item.id, 1)} disabled={!canMove(item.id, 1)} aria-label={`Move ${groupLabel(item.id, visible)} down`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"><ChevronDown className="h-3 w-3" /></button>
                     </span>
                   )}
                 </div>
@@ -1545,7 +1869,7 @@ function TeacherHubPage() {
                 <div key={t} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"} ${nested && !deskTop && !deskCompact ? "md:pl-4" : ""}`}>
                   <button type="button" onClick={() => { setTab(t); closeApps(); afterPick(); }} aria-current={tab === t && !kitOpen ? "page" : undefined} data-testid={`hub-menu-${t}`} data-hub-nav
                     className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${tab === t && !kitOpen ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                    {tabIcon(t)}
+                    <MenuTile id={groupOf(t).id}>{tabIcon(t)}</MenuTile>
                     <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{SUB_LABELS[t] ?? TAB_META.find((m) => m.id === t)?.label ?? t}</span>
                   </button>
                 </div>
@@ -1584,7 +1908,7 @@ function TeacherHubPage() {
               const adminBlock = null;
               // Para Team (pages/ParaTeam.tsx): the teacher's shared space with their paras and 1:1s.
               // Everyone gets it: teachers make a team, paras (often free To-Do accounts) join one.
-              // Para Team is in the Plugin Gallery now (it shows under My apps once added).
+              // Para Team is in the Plugin Store now (it shows under My apps once added).
               const _paraBlock = <div key="para-team" className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { afterPick(); navigate("/para-team"); }} data-testid="hub-para-team" data-hub-nav title="Para Team: your paras and 1:1s, all in one place"
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-700 transition hover:text-slate-950 md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2.5 md:px-3 md:py-1.5 md:text-left md:text-sm md:hover:bg-slate-100`}>
@@ -1593,15 +1917,16 @@ function TeacherHubPage() {
                   <span className={`hidden truncate md:inline ${deskCompact ? "md:sr-only" : ""}`}>Para Team</span>
                 </button>
               </div>;
+              // Arise Reader is off every hub's menu (the owner, Dec 6, 2026).
+              const learningRows: { label: string; node: ReactNode }[] = []; void readerBlock;
               const learning = <Fragment key="learning">
                 <div className={`hidden items-center gap-2 px-3 pb-1 pt-4 ${deskTop || deskCompact ? "" : "md:flex"}`} data-testid="hub-learning-heading">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Arise Learning</span>
                   <span className="h-px flex-1 bg-gradient-to-r from-sky-300 via-amber-300 to-pink-300" aria-hidden />
                 </div>
-                {readerBlock}
                 {LEARNING_APPS.filter((a) => !hiddenLearning.includes(a.id)).map((a) => {
                   const has = learningAccess[a.id];
-                  return (
+                  const row = (
                     <div key={`learn-${a.id}`} className={`group/navitem flex items-center ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                       <button type="button" onClick={() => { if (wasHeld()) return; afterPick(); openLearning(a.id, has); }} {...holdFor(`l:${a.id}`)} data-testid={`hub-learning-${a.id}`} data-hub-nav
                         title={has ? `Open ${a.label}` : `${a.label}: add it from your plan page`}
@@ -1615,133 +1940,249 @@ function TeacherHubPage() {
                         actions={[{ label: "Open", onPick: () => { afterPick(); openLearning(a.id, has); } }, { label: "Hide from menu", onPick: () => { setLearningHidden(a.id, true); toasts.show(`${a.label} hidden. Show it again in Customize.`, [{ label: "Undo", run: () => setLearningHidden(a.id, false) }]); } }]} />
                     </div>
                   );
+                  learningRows.push({ label: a.label, node: row });
+                  return row;
                 })}
               </Fragment>;
-              const renderSidebarGroups = (groups: typeof menu, keepFolders: boolean) => foldMenu(groups, keepFolders ? layout.folders : [])
-                .filter((entry) => entry.kind === "item" || entry.items.length > 0 || entry.folder.items.length === 0)
-                .map((entry) => {
-                // Arise Reader lives in the Arise Learning section, right below Home.
-                if (entry.kind === "item" && entry.item.id === "arise") return null;
-                // Drawn right below Arise Learning instead, not wherever the saved order put it.
-                if (entry.kind === "item" && entry.item.id === "admin") return null;
-                // Teachers and admins get Arise Learning here, right below Home (parents have it in LifeHub).
-                if (entry.kind === "item" && entry.item.id === "home") return <Fragment key="home-and-learning">{navItem(entry.item, menu.indexOf(entry.item))}{(user.role === "teacher" || user.isAdmin) && learning}{adminBlock}</Fragment>;
-                if (entry.kind === "item") return navItem(entry.item, menu.indexOf(entry.item));
-                const f = entry.folder, here = entry.items.some((x) => x.id === group.id) && !kitOpen;
-                const open = openFolders.includes(f.id) || here;
-                return <Fragment key={`folder-${f.id}`}>
-                  <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
-                    <button type="button" onClick={() => setOpenFolders((x) => (x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id]))} aria-expanded={open} data-testid={`hub-folder-${f.id}`} data-hub-nav
-                      className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${here ? "text-slate-950" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                      <FolderIcon className="h-4 w-4" />
-                      <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{f.name}</span>
-                      <FolderChevron className={`hidden h-3.5 w-3.5 shrink-0 transition md:ml-auto ${deskCompact || deskTop ? "" : "md:block"} ${open ? "rotate-90" : ""}`} />
-                    </button>
-                  </div>
-                  {open && entry.items.filter((item) => item.id !== "arise" && item.id !== "admin").map((item) => navItem(item, menu.indexOf(item), true))}
-                </Fragment>;
-              });
-              const hasMyApps = installedMenu.length > 0 || myKits.length > 0 || myNotesApps.length > 0 || mySheetsApps.length > 0 || myOfficeApps.length > 0 || !!drivePlugin || !!dropPlugin;
-              return <>
-                {renderSidebarGroups(coreMenu, true)}
-                {hasMyApps && <p className={`px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${deskCompact ? "md:sr-only" : ""}`} data-testid="hub-my-apps-heading">My plugins</p>}
-                {renderSidebarGroups(installedMenu, false)}
-              </>;
-            })()}
-            {(() => {
-              // Everything else under My plugins (kits like IEP, Notes, Sheets and Office apps, Drive, Dropbox),
-              // in the order you set: ⋯ (or press and hold) → Move up / Move down.
+              // Every plugin besides the menu groups (kits like IEP, Notes, Sheets and Office apps, Drive, Dropbox).
               const extras: { key: string; label: string; node: any; remove?: () => void }[] = [];
-              myOfficeApps.forEach((a) => { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : ""; const cls = `flex min-h-[52px] min-w-0 ${across ? "snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:text-left md:text-sm ${inHub && kitOpen === inHub ? "bg-indigo-600 text-white md:bg-indigo-600" : "text-slate-600 hover:text-indigo-700 md:hover:bg-slate-100"}`; const inner = <><OfficeAppIcon icon={a.icon} className="h-4 w-4 shrink-0" /><span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span></>;
+              myOfficeApps.forEach((a) => { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : ""; const cls = `flex min-h-[52px] min-w-0 ${across ? "snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:text-left md:text-sm ${inHub && kitOpen === inHub ? "bg-indigo-600 text-white md:bg-indigo-600" : "text-slate-600 hover:text-indigo-700 md:hover:bg-slate-100"}`; const inner = <><MenuTile id={a.id}><OfficeAppIcon icon={a.icon} className="h-4 w-4 shrink-0" /></MenuTile><span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span></>;
                 extras.push({ key: `office:${a.id}`, label: a.name, remove: () => { removeWorkApp(a); if (inHub && kitOpen === inHub) setKitOpen(null); }, node: inHub
                   ? <button key={a.id} type="button" onClick={() => { closeApps(); setKitOpen(inHub); afterPick(); }} aria-current={kitOpen === inHub ? "page" : undefined} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</button>
                   : <a key={a.id} href={a.target.kind === "officeApp" ? a.target.href : "#/workhub"} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</a> }); });
-              myKits.forEach((d) => { const Icon = kitIcon(d.icon); extras.push({ key: `kit:${d.id}`, label: d.name, remove: () => {
-                const before: string[] | undefined = (workspace as any).kitInstalled;
-                setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
-                if (kitOpen === d.id) setKitOpen(null);
-                toasts.show(`${d.name} removed. Add it back any time from the Plugin Gallery.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
-              }, node: (<div key={`kit-${d.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+              myGames.forEach((a) => { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : ""; const on = !!inHub && kitOpen === inHub;
+                extras.push({ key: `game:${a.id}`, label: a.name, remove: () => { removeWorkApp(a); if (on) setKitOpen(null); }, node: <button key={a.id} type="button" onClick={() => { closeApps(); if (inHub) setKitOpen(inHub); afterPick(); }} aria-current={on ? "page" : undefined} data-testid={`hub-game-${a.id}`} data-hub-nav title={a.name}
+                  className={`flex min-h-[52px] min-w-0 ${across ? "snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:text-left md:text-sm ${on ? "bg-indigo-600 text-white md:bg-indigo-600" : "text-slate-600 hover:text-indigo-700 md:hover:bg-slate-100"}`}>
+                  <MenuTile id={a.id} color={a.color}><GamesIcon className="h-4 w-4 shrink-0" /></MenuTile><span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span>
+                </button> }); });
+              myTables.forEach((t) => { const on = kitOpen === `tables:${t.id}`; extras.push({ key: `table:${t.id}`, label: t.name, remove: () => removeWorkTable(t), node: (<div key={`table-${t.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+                <button type="button" onClick={() => { closeApps(); setKitOpen(`tables:${t.id}`); afterPick(); }} aria-current={on ? "page" : undefined} data-testid={`hub-table-${t.id}`} data-hub-nav title={t.name}
+                  className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${on ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: t.color }}><TemplateIcon name={t.icon} className="h-3.5 w-3.5" /></span>
+                  <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{t.name}</span>
+                </button>
+              </div>) }); });
+              myKits.forEach((d) => { const Icon = kitIcon(d.icon); extras.push({ key: `kit:${d.id}`, label: d.name, remove: () => removeWorkKit(d), node: (<div key={`kit-${d.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                   <button type="button" onClick={() => { closeApps(); openKit(d.id); afterPick(); }} aria-current={kitOpen === d.id ? "page" : undefined} data-testid={`hub-kit-${d.id}`} data-hub-nav
                     className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${kitOpen === d.id ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: d.color }}><Icon className="h-3.5 w-3.5" /></span>
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: d.color }}><Icon className="h-3.5 w-3.5" /></span>
                     <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{d.name}</span>
                   </button>
                 </div>) }); });
               myNotesApps.forEach((p) => extras.push({ key: `notes:${p.id}`, label: p.name, remove: () => removeWorkApp(p), node: (<div key={`notes-app-${p.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { closeApps(); openNotesApp(p.id); afterPick(); }} aria-current={notesAppOpen === p.id ? "page" : undefined} data-testid={`hub-notes-app-${p.id}`} data-hub-nav
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${notesAppOpen === p.id ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: p.color }}><StickyNote className="h-3.5 w-3.5" /></span>
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: p.color }}><StickyNote className="h-3.5 w-3.5" /></span>
                   <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{p.name}</span>
                 </button>
               </div>) }));
               mySheetsApps.forEach((a) => extras.push({ key: `sheets:${a.id}`, label: a.name, remove: () => removeWorkApp(a), node: (<div key={`sheets-app-${a.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { closeApps(); setSheetsAppOpen(a.id); afterPick(); }} aria-current={sheetsAppOpen === a.id ? "page" : undefined} data-testid={`hub-sheets-app-${a.id}`} data-hub-nav
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${sheetsAppOpen === a.id ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: a.color }}><Table className="h-3.5 w-3.5" /></span>
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: a.color }}><Table className="h-3.5 w-3.5" /></span>
                   <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span>
                 </button>
               </div>) }));
               if (drivePlugin) extras.push({ key: "drive", label: drivePlugin.name, remove: () => removeWorkApp(drivePlugin), node: (<div key={"drive-app"} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { closeApps(); setDriveOpen(true); afterPick(); }} aria-current={driveOpen ? "page" : undefined} data-testid={"hub-drive-app"} data-hub-nav
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${driveOpen ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: drivePlugin.color }}><FolderOpen className="h-3.5 w-3.5" /></span>
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: drivePlugin.color }}><FolderOpen className="h-3.5 w-3.5" /></span>
                   <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{drivePlugin.name}</span>
                 </button>
               </div>) });
               if (dropPlugin) extras.push({ key: "drop", label: dropPlugin.name, remove: () => removeWorkApp(dropPlugin), node: (<div key={"drop-app"} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { closeApps(); setDropOpen(true); afterPick(); }} aria-current={dropOpen ? "page" : undefined} data-testid={"hub-drop-app"} data-hub-nav
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${dropOpen ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: dropPlugin.color }}><QrCode className="h-3.5 w-3.5" /></span>
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: dropPlugin.color }}><QrCode className="h-3.5 w-3.5" /></span>
                   <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{dropPlugin.name}</span>
                 </button>
               </div>) });
-              const order: string[] = Array.isArray((workspace as any).myAppsOrder) ? (workspace as any).myAppsOrder : [];
-              const rank = (k: string) => { const i = order.indexOf(k); return i < 0 ? 1000 + extras.findIndex((x) => x.key === k) : i; };
-              const sorted = [...extras].sort((a, b) => rank(a.key) - rank(b.key));
-              const move = (key: string, dir: -1 | 1) => {
-                const keys = sorted.map((x) => x.key); const at = keys.indexOf(key), to = at + dir;
-                if (at < 0 || to < 0 || to >= keys.length) return;
-                [keys[at], keys[to]] = [keys[to], keys[at]];
-                setWorkspace((prev) => ({ ...prev, myAppsOrder: keys } as typeof prev));
-              };
-              return sorted.map((x, i) => <div key={x.key} className={`group/navitem relative flex items-center ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`} {...holdFor(`x:${x.key}`)}>
+              const extraRow = (x: (typeof extras)[number]) => { const k = `x:${x.key}`; return <div key={x.key} className={`group/navitem relative flex items-center ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"} ${draggingGroup === k ? "opacity-40" : ""}`} {...holdFor(`x:${x.key}`)}
+                draggable onDragStart={(e) => { setDraggingGroup(k); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDraggingGroup(null)}
+                onDragOver={draggingGroup && draggingGroup !== k ? (e) => e.preventDefault() : undefined}
+                onDrop={draggingGroup && draggingGroup !== k ? (e) => { e.preventDefault(); moveMenuTo(draggingGroup, k); setDraggingGroup(null); } : undefined}>
                 <div className="min-w-0 flex-1" onClickCapture={(e) => { if (wasHeld()) { e.stopPropagation(); e.preventDefault(); } }}>{x.node}</div>
                 <AppItemMenu name={x.label} open={itemMenu === `x:${x.key}`} setOpen={(o) => setItemMenu(o ? `x:${x.key}` : null)} className={deskTop || deskCompact ? "md:hidden" : ""}
-                  actions={[...(i > 0 ? [{ label: "Move up", onPick: () => move(x.key, -1) }] : []), ...(i < sorted.length - 1 ? [{ label: "Move down", onPick: () => move(x.key, 1) }] : []), ...(x.remove ? [{ label: "Remove app", danger: true, onPick: x.remove }] : []), { label: "Customize menu", onPick: () => setCustomize(true) }]} />
+                  actions={[{ label: menuPins.includes(k) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(k) }, ...(canMove(k, -1) ? [{ label: "Move up", onPick: () => moveMenuBy(k, -1) }] : []), ...(canMove(k, 1) ? [{ label: "Move down", onPick: () => moveMenuBy(k, 1) }] : []), ...(x.remove ? [{ label: "Remove app", danger: true, onPick: x.remove }] : []), { label: "Customize menu", onPick: () => setCustomize(true) }]} />
                 {x.remove && !deskTop && !deskCompact && <button type="button" onClick={x.remove} aria-label={`Remove ${x.label} from the menu`} title="Remove from the menu" data-testid={`hub-remove-${x.key}`}
                   className="hidden shrink-0 items-center justify-center self-center rounded-lg px-1.5 py-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover/navitem:opacity-100 focus:opacity-100 md:flex"><X className="h-4 w-4" /></button>}
                 {!deskTop && !deskCompact && <span className="hidden shrink-0 flex-col justify-center opacity-0 transition group-hover/navitem:opacity-100 focus-within:opacity-100 md:flex">
-                  <button type="button" onClick={() => move(x.key, -1)} disabled={i === 0} aria-label={`Move ${x.label} up`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
-                  <button type="button" onClick={() => move(x.key, 1)} disabled={i === sorted.length - 1} aria-label={`Move ${x.label} down`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => moveMenuBy(k, -1)} disabled={!canMove(k, -1)} aria-label={`Move ${x.label} up`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><ChevronUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" onClick={() => moveMenuBy(k, 1)} disabled={!canMove(k, 1)} aria-label={`Move ${x.label} down`} className="flex h-[18px] w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30"><ChevronDown className="h-3.5 w-3.5" /></button>
                 </span>}
-              </div>);
+              </div>; };
+              const byId = new Map(menu.map((m) => [m.id as string, m]));
+              const extraByKey = new Map(extras.map((x) => [`x:${x.key}`, x]));
+              const home = byId.get("home");
+              // The phone's Edit sheet (and press-and-hold): move apps up and down and remove them, like the app drawer.
+              const railLabel = (k: string) => extraByKey.get(k)?.label ?? (byId.get(k) ? groupLabel(k as any, visible) : k);
+              const railRemove = (k: string): (() => void) | null => { const x = extraByKey.get(k); if (x) return x.remove ?? null; const g = byId.get(k); return g ? () => dropGroup(g, isStoreGroup(g)) : null; };
+              const railEditor = railEdit && createPortal(<div className="fixed inset-0 kb-sheet z-[490] flex items-end justify-center bg-slate-950/40 md:hidden" onClick={() => setRailEdit(false)}>
+                <div role="dialog" aria-modal="true" aria-label="Edit the menu" data-testid="hub-rail-editor" onClick={(e) => e.stopPropagation()}
+                  className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
+                  <div className="flex items-center gap-2 px-5 pb-2 pt-4"><h2 className="flex-1 text-lg font-extrabold text-slate-900">Edit the menu</h2>
+                    <button type="button" onClick={() => setRailEdit(false)} className="min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Done</button></div>
+                  <p className="px-5 pb-2 text-sm text-slate-500">Move apps up and down, or remove them. Hidden apps come back from Customize menu.</p>
+                  <ul className="flex-1 overflow-y-auto overscroll-contain px-3">
+                    {menuOrder.filter((k) => byId.has(k) || extraByKey.has(k)).map((k) => { const rm = railRemove(k); return <li key={k} className="flex min-h-14 items-center gap-2 rounded-2xl px-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{railLabel(k)}</span>
+                      <button type="button" onClick={() => moveMenuBy(k, -1)} disabled={!canMove(k, -1)} aria-label={`Move ${railLabel(k)} up`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronUp className="h-5 w-5" /></button>
+                      <button type="button" onClick={() => moveMenuBy(k, 1)} disabled={!canMove(k, 1)} aria-label={`Move ${railLabel(k)} down`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronDown className="h-5 w-5" /></button>
+                      {rm && <button type="button" onClick={rm} aria-label={`Remove ${railLabel(k)} from the menu`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50"><X className="h-4 w-4" /></button>}
+                    </li>; })}
+                  </ul>
+                  <button type="button" onClick={() => { setRailEdit(false); setCustomize(true); }} className="mx-5 mt-2 min-h-11 rounded-xl bg-slate-100 text-sm font-semibold text-slate-800">Customize menu</button>
+                </div>
+              </div>, document.body);
+              // The quiet side menu (design #19): Home, then every plugin A–Z, folders opened out, Arise Learning among them.
+              if (quiet) {
+                const rows: { label: string; node: ReactNode; id?: string; on?: boolean }[] = [];
+                if (user.role === "teacher" || user.isAdmin) { void learning; rows.push(...learningRows); }
+                foldMenu(menuOrder.map((id) => ({ id })), menuFolders).forEach((entry) => {
+                  const ids = entry.kind === "item" ? [entry.item.id] : entry.items.map((x) => x.id);
+                  ids.forEach((mid) => {
+                    const x = extraByKey.get(mid);
+                    if (x) { rows.push({ id: mid, label: x.label, node: extraRow(x) }); return; }
+                    const g = byId.get(mid);
+                    if (g && g.id !== "home") rows.push({ id: g.id, label: groupLabel(g.id, visible), node: navItem(g, menu.indexOf(g)), on: g.id === group.id && !kitOpen });
+                  });
+                });
+                rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+                // Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026).
+                const { essentials, rest } = splitMenuEssentials(rows, (r) => r.id ?? "");
+                return <>
+                  {home && navItem(home, menu.indexOf(home))}
+                  {essentials.length > 0 && <>
+                    <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
+                    {essentials.map((r) => <div key={`ess-${r.id}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on={menuPins.includes(r.id ?? r.label)} label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
+                  </>}
+                  {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its
+                      name (shared/menuGroups.ts, Dec 7, 2026). */}
+                  {(() => { const pinned = menuPins.map((id) => rows.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
+                    <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
+                    {pinned.map((r) => <div key={`pin-${r.id ?? r.label}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
+                  </>; })()}
+                  {groupMenu(sortByUse(rest, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
+                    const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
+                    return <Fragment key={name}>
+                      <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(name)} data-testid={`quiet-group-${name}`}>
+                        <span className="truncate">{name}</span><span className="plm-group-count">{inGroup.length}</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
+                      </button>
+                      {on && inGroup.map((r, i) => <div key={`az-${r.label}-${i}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on={menuPins.includes(r.id ?? r.label)} label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
+                    </Fragment>;
+                  })}
+                  {railEditor}
+                </>;
+              }
+              // Home, then Arise Learning (teachers and admins; parents have it in LifeHub), then everything else in
+              // one list, in the order you set: no line between built-in apps and plugins.
+              // Classic menu on a computer: starred plugins in their own Pinned list on top too (Dec 13, 2026).
+              const classicPins = !across && !deskTop && !deskCompact ? menuPins.filter((k) => k !== "home" && (extraByKey.has(k) || byId.has(k))) : [];
+              return <>
+                {home && <Fragment key="home-and-learning">{navItem(home, menu.indexOf(home))}{(user.role === "teacher" || user.isAdmin) && learning}{adminBlock}</Fragment>}
+                {classicPins.length > 0 && <div key="classic-pinned" className="hidden w-full md:block" data-testid="classic-pinned">
+                  <div className="classic-pinned-head">Pinned</div>
+                  {classicPins.map((k) => { const x = extraByKey.get(k); const g = byId.get(k); const label = x ? x.label : g ? groupLabel(g.id, visible) : k;
+                    return <div key={`cpin-${k}`} className="classic-pinrow">{x ? extraRow(x) : g ? navItem(g, menu.indexOf(g)) : null}<PinStar on label={label} onToggle={() => toggleMenuPin(k)} /></div>; })}
+                  <div className="classic-pinned-head">All plugins</div>
+                </div>}
+                {foldMenu(menuOrder.map((id) => ({ id })), menuFolders)
+                  .filter((entry) => entry.kind === "item" || entry.items.length > 0 || entry.folder.items.length === 0)
+                  .map((entry) => {
+                    if (entry.kind === "item") {
+                      const x = extraByKey.get(entry.item.id);
+                      if (x) return extraRow(x);
+                      const g = byId.get(entry.item.id);
+                      return g ? navItem(g, menu.indexOf(g)) : null;
+                    }
+                    const f = entry.folder, games = f.id === GAMES_FOLDER_ID;
+                    const here = games ? !!kitOpen && myGames.some((a) => a.target.kind === "officeApp" && inHubOf(a.target.href) === kitOpen) : entry.items.some((x) => x.id === group.id) && !kitOpen;
+                    const open = openFolders.includes(f.id) || here;
+                    return <Fragment key={`folder-${f.id}`}>
+                      <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+                        <button type="button" onClick={() => setOpenFolders((x) => (x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id]))} aria-expanded={open} data-testid={`hub-folder-${f.id}`} data-hub-nav
+                          className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${here ? "text-slate-950" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
+                          {games ? <GamesIcon className="h-4 w-4" /> : <FolderIcon className="h-4 w-4" />}
+                          <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{f.name}</span>
+                          <FolderChevron className={`hidden h-3.5 w-3.5 shrink-0 transition md:ml-auto ${deskCompact || deskTop ? "" : "md:block"} ${open ? "rotate-90" : ""}`} />
+                        </button>
+                      </div>
+                      {open && entry.items.map((x) => { const e = extraByKey.get(x.id); if (e) return <div key={`in-${x.id}`} className={`${across ? "" : "w-full"} ${deskTop || deskCompact ? "" : "md:pl-4"}`}>{extraRow(e)}</div>;
+                        const item = byId.get(x.id); return item ? navItem(item, menu.indexOf(item), true) : null; })}
+                    </Fragment>;
+                  })}
+                <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 md:hidden`}>
+                  <button type="button" onClick={() => setRailEdit(true)} aria-label="Edit the menu" data-testid="hub-rail-edit"
+                    className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-500 hover:bg-slate-100"><Pencil className="h-5 w-5" /><span className={MENU_LABEL}>Edit</span></button>
+                </div>
+                {railEditor}
+              </>;
             })()}
-            <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 md:mt-2 md:w-full md:border-t md:border-slate-100 md:pt-2`}>
+            {quiet && <div className="quiet-label">Settings</div>}
+            {quiet && user.isAdmin && !isNativeApp() && <a href="#/todo-admin" className="quiet-row" data-testid="quiet-admin"><ShieldCheck className="h-4 w-4 shrink-0" />Admin</a>}
+            <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${quiet ? "" : "md:mt-2 md:border-t md:border-slate-100 md:pt-2"} md:w-full`}>
               <button type="button" onClick={() => { setStore(true); afterPick(); }} data-testid="hub-menu-app-store" data-hub-store
                 className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium">
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: "var(--hub-accent, #5b3be0)" }}><ShoppingBag className="h-3.5 w-3.5" /></span>
-                <span className={`${MENU_LABEL}`}>Plugin Gallery</span>
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: "var(--hub-accent, #5b3be0)" }}><ShoppingBag className="h-3.5 w-3.5" /></span>
+                <span className={`${MENU_LABEL}`}>Plugin Store</span>
               </button>
             </div>
           </div>
         </aside>
+        {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
 
-        <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
+        <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
+          {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
+          {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
+          {!osOn && !spotHome && !spotTasks && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
+          {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
+          {(quiet || phoneLook) && !spotHome && !spotTasks && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+            {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
+            <div className="quiet-crumbs"><span className="flex-1" />
+              <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
+              <SaveBadge view={view} /><LockButton /><FocusButton />
+              <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
+                buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
+                status={view.kind === "retrying" || view.kind === "blocked" ? <span className="inline-flex items-center gap-2 font-semibold text-red-700"><AlertTriangle className="h-4 w-4 text-red-600" />Not saved</span>
+                  : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
+                  : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
+            </div>
+            {tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
+          </div>}
+          {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
+              file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}
+          {fillKind && !aiOff && tab !== "calendar" && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row"><FillWithAiButton onClick={() => startAdding({ only: fillKind })} label={HUB_IMPORT[fillKind].label} /></div>}
+          {/* Vacation mode (shared/hubNotify.ts): a quiet note while WorkHub's notifications are paused. */}
+          {(() => { const v = cleanHubNotify(workspace.notify).vacation; const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            if (!v.on || (v.until && v.until < today)) return null;
+            return <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-teal-50 px-4 py-3 text-sm text-teal-900 ring-1 ring-teal-100" data-testid="hub-vacation-banner">
+              <Palmtree className="h-5 w-5 shrink-0 text-teal-600" aria-hidden />
+              <span className="min-w-0 flex-1"><b>On vacation.</b> No WorkHub notifications{v.until ? ` through ${new Date(`${v.until}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}` : " until you turn it off"}.</span>
+              <button type="button" onClick={() => setWorkspace((w) => ({ ...w, notify: { ...cleanHubNotify(w.notify), vacation: { on: false, until: "" } } }))} className="min-h-9 rounded-full bg-white px-3 font-semibold text-teal-700 ring-1 ring-teal-200">I'm back</button>
+            </div>; })()}
           {kitOpen?.startsWith("in:") && (
             <div data-kit-view data-testid="hub-in-app-view">
               <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}>
                 {kitOpen === "in:notes"
                   ? <NotesInWork night={night} picked={(workspace as any).superPages?.arisenotes} savePicked={(ids) => setWorkspace((p) => ({ ...p, superPages: { ...((p as any).superPages ?? {}), arisenotes: ids } } as any))} />
-                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} />}
+                  // News, Today in history, What's trending and Dictionary (Dec 16, 2026), on WorkHub's own copy.
+                  : isWorkRead(kitOpen.slice("in:pro:".length)) ? <WorkReadsApp id={kitOpen.slice("in:pro:".length) as WorkRead} workspace={workspace} setWorkspace={setWorkspace} say={(m) => toasts.show(m, [])} />
+                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} onClose={closeApps} games={myGameIds} onMoreGames={() => { closeApps(); setStoreOpenApp("@arcade"); setStore(true); }} />}
               </Suspense>
+            </div>
+          )}
+          {(kitOpen === "tables" || kitOpen?.startsWith("tables:")) && (
+            <div data-kit-view data-testid="hub-tables-view">
+              <HubTables hub="work" tables={(workspace as any).tables} setTables={(update) => setWorkspace((p) => ({ ...p, tables: update(cleanTables((p as any).tables)) } as Workspace))}
+                openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(tid) => setKitOpen(tid ? `tables:${tid}` : null)} asApp />
             </div>
           )}
           {kitOpen && kitDef(kitOpen) && (
             <div data-kit-view className="space-y-3" data-testid="hub-kit-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => setKitOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               {kitOpen === "link-page"
                 ? <LinkPageEditor page={workLinks} update={setWorkLinks} makeId={id} say={(m) => toasts.show(m, [])} where="work" />
@@ -1752,7 +2193,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-notes-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => setNotesAppOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <NotesKitApp key={notesAppOpen} name={notesAppPlugin("work", notesAppOpen)!.name} blurb={notesAppPlugin("work", notesAppOpen)!.description}
                 notes={notesAppRecords[notesAppOpen] ?? []} setNotes={(update) => setNotesAppRecords(notesAppOpen, update)} makeId={id} say={(m) => toasts.show(m, [])} />
@@ -1762,7 +2203,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-sheets-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <OfficeApp config={SHEETS} legacy={legacySheets(hubSheets, (sid) => setHubSheets((all) => all.filter((x) => x.id !== sid)))} say={(m) => toasts.show(m, [])} />
             </div>
@@ -1771,7 +2212,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-drive-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <DriveApp files={hubDrive} setFiles={setHubDrive} say={(m) => toasts.show(m, [])} token={token}
                 onReadWithAI={(f, blob) => setAdding({ preload: { file: new File([blob], f.name, { type: f.contentType || blob.type }), text: READ_DOC_ASK }, links: [{ kind: "file", id: f.id }] })} />
@@ -1781,12 +2222,12 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-drop-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <DropApp say={(m) => toasts.show(m, [])} token={token} />
             </div>
           )}
-          <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />
+          {!spotHome && <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />}
           <HubSetupBanner token={token} isAdmin={!!user.isAdmin} />
           <PinBanners workspace={workspace} setWorkspace={setWorkspace} />
           <SizeNotice bytes={bytes} onDownload={() => downloadHubCopy(workspace)} />
@@ -1807,10 +2248,10 @@ function TeacherHubPage() {
             onClose={() => { setCustomize(false); setCustomizeTab(undefined); }}
             tabs={[
               { id: "look", label: "Look", icon: <Palette />, content: <>
-                <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark.">
-                  <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2">
-                    {([[false, "Day", <Sun key="d" className="h-4 w-4" />], [true, "Night", <Moon key="n" className="h-4 w-4" />]] as const).map(([value, label, icon]) => <button key={label} type="button" role="radio" aria-checked={night === value} onClick={() => { if (night !== value) toggleNight(); }}
-                      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${night === value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{icon}{label}</button>)}
+                <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark. Automatic follows your phone or computer's own light or dark setting.">
+                  <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2" data-testid="night-mode-choice">
+                    {([["day", "Day", <Sun key="d" className="h-4 w-4" />], ["night", "Night", <Moon key="n" className="h-4 w-4" />], ["auto", "Automatic", <SunMoon key="a" className="h-4 w-4" />]] as const).map(([value, label, icon]) => { const picked = autoNight ? value === "auto" : value === (night ? "night" : "day"); return <button key={label} type="button" role="radio" aria-checked={picked} onClick={() => { if (!picked) setNightMode(value); }} data-testid={`night-mode-${value}`}
+                      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${picked ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{icon}{label}</button>; })}
                   </div>
                 </CustomizeGroup>
                 <CustomizeGroup title="Accent colour" help="The one colour the Hub is tinted with: buttons, links, today's bar and anything chosen.">
@@ -1856,7 +2297,7 @@ function TeacherHubPage() {
                   })}
               </div>
               </CustomizeGroup> },
-              { id: "duo", label: "Duo & split screen", icon: <Columns2 />, content: <DuoControls canWork onClose={() => { setCustomize(false); setCustomizeTab(undefined); }} dark="#020617" /> },
+              { id: "duo", label: "Split screen", icon: <Columns2 />, content: <DuoControls canWork onClose={() => { setCustomize(false); setCustomizeTab(undefined); }} dark="#020617" /> },
               { id: "layout", label: "Layout", icon: <PanelLeft />, content: <>
                 <SameBothHubs testId="hub-same-both" />
                 <CustomizeGroup title="Menu on your phone" help="Where it sits, and how it closes.">
@@ -1874,12 +2315,13 @@ function TeacherHubPage() {
                   </div>}
                 </CustomizeGroup>
                 <DeskSidePicker layout={layout} setLayout={setLayout} dark="#020617" />
+                <MenuSortPicker layout={layout} setLayout={setLayout} dark="#020617" />
                 <FolderEditor layout={layout} setLayout={setLayout} makeId={id} items={menu.filter((m) => m.id !== "home").map((m) => ({ id: m.id, label: groupLabel(m.id, visible) }))} />
               </> },
               { id: "more", label: "Plan & data", icon: <Sparkles />, content: <>
                 <PlanCard hub="work" hubApps={appsIn("work", workspace)} />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button type="button" onClick={() => { setStore(true); setCustomize(false); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 text-left text-sm text-slate-600 hover:bg-slate-50" data-testid="customize-plugin-store"><ShoppingBag className="h-5 w-5 shrink-0 text-slate-500" /><span><span className="block font-semibold text-slate-900">Browse the Plugin Gallery</span>Add plugins, tabs and connections.</span></button>
+                  <button type="button" onClick={() => { setStore(true); setCustomize(false); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 text-left text-sm text-slate-600 hover:bg-slate-50" data-testid="customize-plugin-store"><ShoppingBag className="h-5 w-5 shrink-0 text-slate-500" /><span><span className="block font-semibold text-slate-900">Browse the Plugin Store</span>Add plugins, tabs and connections.</span></button>
                   <button type="button" onClick={() => { setCustomize(false); window.dispatchEvent(new Event("arise:walkthrough")); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left text-sm font-semibold text-violet-900 hover:bg-violet-100" data-testid="hub-take-tour"><Sparkles className="h-4 w-4 shrink-0" /> Take the tour again</button>
                 </div>
                 <HubDataPanel workspace={workspace} bytes={bytes} token={token} onAdopt={sync.adopt} />
@@ -1914,7 +2356,16 @@ function TeacherHubPage() {
           )}
 
           {!osCore && <LockedApp locked={tab !== "overview" && appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>
-          {tab === "overview" && (
+          {/* The Arise Feed theme: Home is the swipe feed of WorkHub's to-dos, notes and the rest. */}
+          {/* The App Store app, on the website only (components/GetTodoApp.tsx; same card in LifeHub and FamilyHub). */}
+          {tab === "overview" && !quiet && <GetTodoApp className="mb-4" />}
+          {tab === "overview" && layout.theme === "feed" && (() => { const life = workToLife(workspace); return <AriseFeed family={life.family} today={TODAY()} makeId={id} say={(m) => toasts.show(m)}
+            setFamily={(fn: any) => setWorkspace((p) => { const l = workToLife(p); return lifeToWork(p, { ...l, family: typeof fn === "function" ? fn(l.family) : fn }); })}
+            token={token} lifeTasks={life.tasks as any} lists={life.lists} userName={(user.displayName || "").split(" ")[0]}
+            onToggleTask={(tid) => { const was = workspace.tasks.find((t) => t.id === tid)?.done; haptic(was ? "light" : "success"); setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, done: !t.done, ...(t.done ? {} : { doneAt: new Date().toISOString() }) } : t)) }))}}
+            onMoveTask={(tid, due) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, dueDate: due } : t)) }))}
+            go={() => goTab("tasks")} onEditTheme={() => { setCustomizeTab("look"); setCustomize(true); }} />; })()}
+          {tab === "overview" && layout.theme !== "feed" && (
             <>
               {(() => {
                 // Home in the teacher's order. Press and hold (or Edit Home) to arrange it right here; Customize sets the same order.
@@ -1931,23 +2382,23 @@ function TeacherHubPage() {
                         <p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">Here's what's happening in your workspace today.</p></div>
                     </header>;
                   })(),
-                  // LifeHub's quick counts, with WorkHub's numbers. Each one opens its screen.
-                  stats: (() => {
+                  // LifeHub's quick counts, with WorkHub's numbers, each its own card to move (Dec 13, 2026). Each one opens its screen.
+                  ...(() => {
                     const today = TODAY();
                     const eventsToday = workspace.events.filter((e) => e.date === today).length + workspace.meetings.filter((m) => !m.done && m.date === today).length;
                     const tile = (label: string, value: number, icon: ReactNode, tint: string, go: () => void, testid: string) =>
-                      <button type="button" onClick={go} className="text-left" data-testid={testid}><LifeStat label={label} value={value} icon={icon} tint={tint} /></button>;
-                    return <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
-                      {tile("To-dos open", openTasks, <CheckSquare size={17} />, "bg-violet-50 text-violet-600", () => setTab("tasks"), "home-stat-tasks")}
-                      {tile("Events today", eventsToday, <CalendarDays size={17} />, "bg-sky-50 text-sky-600", () => setTab("calendar"), "home-stat-events")}
-                      {/* Students and meetings only once those screens are added (nothing assumes a teacher). */}
-                      {isTabOn("caseload", visible, seeAll)
+                      <button type="button" onClick={go} className="block w-full text-left" data-testid={testid}><LifeStat label={label} value={value} icon={icon} tint={tint} /></button>;
+                    return {
+                      "stat-tasks": tile("To-dos open", openTasks, <CheckSquare size={17} />, "bg-violet-50 text-violet-600", () => setTab("tasks"), "home-stat-tasks"),
+                      "stat-events": tile("Events today", eventsToday, <CalendarDays size={17} />, "bg-sky-50 text-sky-600", () => setTab("calendar"), "home-stat-events"),
+                      // Students and meetings only once those screens are added (nothing assumes a teacher).
+                      "stat-people": isTabOn("caseload", visible, seeAll)
                         ? tile("Students", workspace.students.length, <Users size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("caseload"), "home-stat-students")
-                        : tile("Notes", workspace.notes.length, <StickyNote size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("notes"), "home-stat-notes")}
-                      {isTabOn("iep", visible, seeAll)
+                        : tile("Notes", workspace.notes.length, <StickyNote size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("notes"), "home-stat-notes"),
+                      "stat-goals": isTabOn("iep", visible, seeAll)
                         ? tile("Meetings ahead", workspace.meetings.filter((m) => !m.done).length, <Calendar size={17} />, "bg-rose-50 text-rose-600", () => setTab("iep"), "home-stat-meetings")
-                        : tile("Goals", boardGoals(workspace).length + workspace.goals.length, <Target size={17} />, "bg-rose-50 text-rose-600", () => setTab("goals"), "home-stat-goals")}
-                    </div>;
+                        : tile("Goals", boardGoals(workspace).length + workspace.goals.length, <Target size={17} />, "bg-rose-50 text-rose-600", () => setTab("goals"), "home-stat-goals"),
+                    };
                   })(),
                   picture: (
               <WorkspaceBanner workspace={workspace} setWorkspace={setWorkspace} firstName={(user.displayName || "").split(" ")[0]} stats={isTabOn("caseload", visible, seeAll) ? [{ label: "Students", value: workspace.students.length }, { label: "Open to-dos", value: openTasks }, { label: "Meetings ahead", value: upcomingMeetings.length }] : [{ label: "Open to-dos", value: openTasks }, { label: "Notes", value: workspace.notes.length }, { label: "Events", value: workspace.events.length }]} />
@@ -1955,22 +2406,14 @@ function TeacherHubPage() {
                   agenda: (
               <HubAgenda workspace={workspace} onOpenCalendar={() => setTab("calendar")} onOpenMeetings={() => setTab("iep")} />
                   ),
-                  add: (
-              <Card title="Add things fast" collapseKey="home-add">
-                <p className="mb-4 text-sm text-slate-600">Skip the typing. AI reads what you give it and sorts it into your Hub, and you check it before anything is saved.</p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                  <QuickAdd icon={<WandSparkles className="h-5 w-5" />} title="Paste or ask" detail="A list, notes, an email, or “plan my week”" onClick={() => startAdding({})} />
-                  <QuickAdd icon={<ImagePlus className="h-5 w-5" />} title="Photo or screenshot" detail="Reminders, notes or a calendar" onClick={() => startAdding({ start: "photo" })} />
-                  <QuickAdd icon={<Upload className="h-5 w-5" />} title="Upload a file" detail="Excel, Word, PDF or CSV" onClick={() => startAdding({ start: "file" })} />
-                  <QuickAdd icon={<Link2 className="h-5 w-5" />} title="Connect a calendar" detail="Google, Outlook or Apple" onClick={() => setTab("calendar")} />
-                </div>
-              </Card>
-                  ),
+                  // "Add things fast" (Add with AI) is gone (the owner, Dec 5, 2026): each plugin that can be filled has its own Fill with AI.
+                  add: null,
                   calendar: (
               // The same calendar as the Calendar tab (Home still showed the older one).
               <div data-testid="home-calendar"><HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} /></div>
                   ),
-                  meetings: (
+                  // IEP meetings and the school profile are for teachers: off for everyone else, unless they already use them.
+                  meetings: !(user.role === "teacher" || user.isAdmin || upcomingMeetings.length) ? null : (
               <Card title="Upcoming IEP / reevaluation meetings" collapseKey="home-meetings">
                 {upcomingMeetings.length ? (
                   <div className="space-y-2">
@@ -2003,7 +2446,7 @@ function TeacherHubPage() {
               <WidgetBoard items={(workspace as any).widgetItems} makeId={id} accent="bg-slate-950"
                 setItems={(update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) }))} />
                   ) : null,
-                  profile: (
+                  profile: !(user.role === "teacher" || user.isAdmin || workspace.profile.school || workspace.profile.gradeBand || workspace.profile.subject) ? null : (
               <Card title="Workspace profile" collapseKey="home-profile">
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <Field placeholder="School" value={workspace.profile.school} onChange={(e) => setWorkspace((p) => ({ ...p, profile: { ...p.profile, school: e.target.value } }))} />
@@ -2045,42 +2488,64 @@ function TeacherHubPage() {
                 const partLive: Record<string, { faces?: { big?: string; text: string }[]; photos?: string[] }> = {
                   picture: { photos: bannerImg ? [bannerImg] : PICTURE_ART },
                   day: { faces: [{ big: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }] },
-                  stats: { faces: [{ big: String(openT.length), text: openT.length === 1 ? "open task" : "open tasks" }, { big: String(workspace.students.length), text: workspace.students.length === 1 ? "student" : "students" }] },
+                  "stat-tasks": { faces: [{ big: String(openT.length), text: openT.length === 1 ? "open task" : "open tasks" }] },
+                  "stat-people": { faces: [{ big: String(workspace.students.length), text: workspace.students.length === 1 ? "student" : "students" }] },
                   todo: { faces: [{ big: String(openT.length), text: "to do" }, ...(dueT.length ? [{ big: String(dueT.length), text: "due today or late" }] : []), ...openT.slice(0, 2).map((t) => ({ text: t.title }))] },
                   agenda: { faces: [{ big: String(dueT.length), text: dueT.length ? `due today: ${dueT[0].title}` : "nothing due today" }] },
                   calendar: { faces: [{ big: String(new Date().getDate()), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long" }) }] },
                   meetings: { faces: nextM ? [{ big: new Date(`${nextM.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), text: `${nextM.type} · ${nextM.student}` }] : [{ text: "No meetings coming up" }] },
                 };
-                return <div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div>;
+                if (spotHome) for (const k of ["day", "stat-tasks", "stat-events", "stat-people", "stat-goals", "agenda"]) part[k] = null;
+                const spotTop = spotHome ? (() => {
+                  const today = TODAY();
+                  const now = new Date();
+                  const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+                  const evs = [
+                    ...workspace.events.filter((e) => e.date === today).map((e) => ({ id: `e-${e.id}`, title: e.title || "Untitled", time: e.start || "", where: e.location || "", color: "#6d5dfc", go: () => setTab("calendar") })),
+                    ...workspace.meetings.filter((m) => !m.done && m.date === today).map((m) => ({ id: `m-${m.id}`, title: [m.type, m.student].filter(Boolean).join(" · ") || "Meeting", time: m.time || "", where: m.room || "", color: "#f59e0b", go: () => setTab(isTabOn("iep", visible, seeAll) ? "iep" : "calendar") })),
+                  ].sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+                  const spotTasksData = workspace.tasks as SpotTaskLike[];
+                  const left = tasksLeft(spotTasksData, today);
+                  const next = evs.find((e) => e.time && e.time >= nowHm) || null;
+                  const sunday = (() => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+                  const weekM = workspace.meetings.filter((m) => !m.done && m.date >= today && m.date <= sunday).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+                  const cards = workCards({ meetingsThisWeek: weekM.length, nextMeeting: weekM[0] ? `Next: ${new Date(`${weekM[0].date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}${weekM[0].time ? ` ${clock12(weekM[0].time)}` : ""}` : "",
+                    eventsToday: evs.length, students: isTabOn("caseload", visible, seeAll) ? workspace.students.length : null, notes: workspace.notes.length, unread: workspace.emails.filter((e) => (e as { unread?: boolean }).unread).length }, spotTasksData, today);
+                  const goCard: Record<string, () => void> = { tasks: () => goTab("tasks"), iep: () => setTab(isTabOn("iep", visible, seeAll) ? "iep" : "calendar"), calendar: () => setTab("calendar"), caseload: () => setTab("caseload"), notes: () => setTab("notes") };
+                  return <SpotlightHome hubLabel={space?.name ?? "Work"} current={space ? `space:${space.id}` : "hub"} date={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                    hello={spotHello(now.getHours(), (user.displayName || "").split(" ")[0])} summary={spotSummary(left.length, next ? { title: next.title, time: next.time } : null)}
+                    events={evs.map((e) => ({ id: e.id, title: e.title, when: [e.time ? clock12(e.time) : "All day", e.where].filter(Boolean).join(" · "), color: e.color, onClick: e.go }))}
+                    onAddEvent={() => setQuickEvent(true)} onNewTask={() => { setHomeQuick(""); setHomeTask(NEW_TASK); }} onQuickNote={() => { startQuickNote(); setTab("notes"); }}
+                    bell={bellFor("relative inline-flex items-center justify-center")} initials={initialsOf(user.displayName || user.username || "")}
+                    onYou={() => { setAddMenu(false); setLookMenu(false); setYouOpen(true); }} onSearch={() => setSearching(true)}
+                    stats={cards.map((c) => ({ ...c, onClick: goCard[c.go] }))}
+                    upNext={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today,
+                      onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })), onOpen: () => setHomeTask(t.id) }))}
+                    onSeeAll={() => goTab("tasks")} below={<HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                })() : null;
+                return <>{spotTop}<div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} counts={WORK_STATS} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div></>;
               })()}
             </>
           )}
 
-          {/* No big title on Tasks (its look has its own top) or on the class-records plugins (each has its own). */}
+          {/* No big title on Tasks (its look has its own top), the class-records plugins, Grade Plans and Online quizzes
+              (each has its own title, so it showed twice). */}
           {tab !== "overview" && tab !== "caseload" && tab !== "minutes" && tab !== "calendar" && tab !== "notes" && tab !== "journal" && !isReaderTab(tab) && tab !== "admin"
-            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && (
+            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && tab !== "stepquizzes" && tab !== "teamchat" && (
             <HubPageHead tab={tab} title={TAB_META.find((m) => m.id === tab)?.label ?? groupLabel(group.id, visible)} workspace={workspace} />
           )}
 
           {false && tab === "start" && <GettingStarted hub="work" startRole={startingRole(user, "work")} canOpen={guideCanOpen} onOpen={guideOpen}
-            onRemove={() => { setWorkspace((p) => ({ ...p, visibleTabs: { ...p.visibleTabs, start: false } })); setTab("overview"); toasts.show("Getting started removed. Add it back any time from the Plugin Gallery.", [{ label: "Open Plugin Gallery", run: () => setStore(true) }]); }} />}
-          {tab === "calendar" && <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} />}
-          {tab === "goals" && <><HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />{(isTabOn("caseload", visible, seeAll) || workspace.goals.length > 0) && <GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} />}</>}
+            onRemove={() => { setWorkspace((p) => ({ ...p, visibleTabs: { ...p.visibleTabs, start: false } })); setTab("overview"); toasts.show("Getting started removed. Add it back any time from the Plugin Store.", [{ label: "Open Plugin Store", run: () => setStore(true) }]); }} />}
+          {tab === "calendar" && <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind && !aiOff ? () => startAdding({ only: fillKind }) : undefined} />}
+          {tab === "goals" && <>{boardGoals(workspace).length > 0 && <HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />}{(isTabOn("caseload", visible, seeAll) || workspace.goals.length > 0 || !boardGoals(workspace).length) && <GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} />}</>}
           {(tab === "iep" || tab === "caseload" || tab === "minutes") && <IepPage key={tab} start={tab === "caseload" ? "profile" : tab === "minutes" ? "minutes" : "overview"} startStudent={tab === "caseload" ? profileStudent : null} workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} token={token}
             meetings={<Meetings workspace={workspace} setWorkspace={setWorkspace} remove={remove} seats={seats} studentOptions={studentOptions} token={token} makeId={id} account={{ name: cleanSenderName(String((user as any)?.displayName || (user as any)?.username || "")), email: String((user as any)?.email || "") }} />}
             caseload={(studentId, onPick) => <Caseload workspace={workspace} setWorkspace={setWorkspace} remove={remove} seats={seats} profileId={studentId} setProfileId={onPick} openTab={setTab} />}
-            goals={<><HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} /><GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} /></>}
+            goals={<>{boardGoals(workspace).length > 0 && <HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />}<GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} /></>}
             minutes={<MinutesTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} token={token} />} />}
           {tab === "lessons" && <HubLessons workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(text) => toasts.show(text, [])} />}
-          {tab === "tasks" && <><WithDaily input={{
-            // WorkHub: your own check-ins (Cooked once you've used it, Accountability, and ones you add), kept with WorkHub.
-            family: null, setFamily: () => {}, say: (text) => toasts.show(text),
-            settings: workspace.daily, setSettings: (update) => setWorkspace((p) => ({ ...p, daily: update(fillDaily(p.daily)) })),
-            on: { cooked: true, accountability: true, habits: false, routines: false, pills: false, chores: false }, cookedIfUsed: true,
-            // Cooked and Accountability live in LifeHub, so a row's "Open" goes there.
-            open: (c) => { window.location.hash = c.open.acctTask ? `#/lifehub?go=accountability&task=${encodeURIComponent(c.open.acctTask)}` : `#/lifehub?go=${c.open.section}`; },
-          }}>{(daily) => <Tasks workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily><AppleRemindersCard token={token} check={checkApple} /><GoogleCard token={token} workspace={workspace} setWorkspace={setWorkspace} makeId={id} syncClassroom={syncClassroom} status={google.status} check={google.check} /></>}
-          {tab === "overview" && <GoogleRecentDocs token={token} status={google.status} />}
+          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} onBack={() => goTab("overview")} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily></>}
           {tab === "notes" && <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "journal" && <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "admin" && user.isAdmin && adminSection === "updates" && <WhatsNew embedded />}
@@ -2088,6 +2553,21 @@ function TeacherHubPage() {
           {tab === "arise" && <Arise workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} />}
           {tab === "behavior" && <HubBehavior legacy={<Behavior workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} totals={behaviorTotals} />} />}
           {tab === "passes" && <HubHallPasses />}
+          {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
+          {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
+          {tab === "spinners" && <Spinners />}
+          {tab === "quizzes" && <><HubRecovery say={(t) => toasts.show(t, [])} /><OnlineQuizzes token={token} /></>}
+          {tab === "stepquizzes" && <OnlineQuizzes token={token} variant="steps" />}
+          {tab === "teamchat" && <TeamChat token={token} hub="work" />}
+          {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
+          {tab === "safety" && <FamilySafety inHub say={(t) => toasts.show(t, [])} />}
+          {tab === "sports" && <Sports data={workspace.sports ?? emptySports()} say={(t) => toasts.show(t, [])} today={TODAY()} makeId={id}
+            setData={(fn) => setWorkspace((w) => ({ ...w, sports: fn(w.sports ?? emptySports()) }))}
+            addEvent={(e) => setWorkspace((w) => ({ ...w, events: [...w.events, { id: id(), title: e.title, date: e.date, start: e.time, end: e.end, location: e.location, notes: e.notes }] }))} />}
+          {tab === "study" && <StudyApp say={(t) => toasts.show(t, [])} today={TODAY()} />}
+          {tab === "bible" && <Bible today={TODAY()} say={(t) => toasts.show(t, [])} />}
+          {tab === "weather" && <WeatherPlan {...workWeatherProps(workspace.weather, (weather) => setWorkspace((w) => ({ ...w, weather })), (t) => toasts.show(t, []), TODAY())} />}
+          {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
           {tab === "wall" && <HubStudentWall />}
@@ -2097,7 +2577,9 @@ function TeacherHubPage() {
             students={[...workspace.students.map((s) => s.name)].sort((a, b) => a.localeCompare(b))}
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "coach" && <HubTeachCoach workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} token={token} />}
+          {tab === "solver" && <HubProblemSolver workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(t) => toasts.show(t, [])} />}
           {tab === "gradeplans" && <HubGradePlans workspace={workspace} setWorkspace={setWorkspace} token={token} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
+          {tab === "retakes" && <><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} /></>}
           {tab === "makeups" && <HubMakeups workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])}
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "profiles" && <HubProfiles workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} seats={seats} onOpenTab={goTab} onEdit={() => goTab("caseload")} />}
@@ -2106,30 +2588,63 @@ function TeacherHubPage() {
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "focus" && <FocusTimer log={Array.isArray((workspace as any).focusLog) ? (workspace as any).focusLog : []} today={TODAY()} say={(t) => toasts.show(t, [])}
             onFocused={(minutes) => setWorkspace((p) => ({ ...p, focusLog: [...(Array.isArray((p as any).focusLog) ? (p as any).focusLog : []), { id: id(), date: TODAY(), minutes }].slice(-500) } as typeof p))} />}
-          {tab === "schedules" && <><HubSchedulePhoto workspace={workspace} setWorkspace={setWorkspace} token={token} seats={seats} makeId={id} say={(t) => toasts.show(t, [])} students={[...new Set([...workspace.students.map((s) => s.name), ...workspace.schedules.map((s) => s.student)].filter(Boolean))].sort((a, b) => a.localeCompare(b))} />
-            <Schedules workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} warnings={scheduleWarnings} seats={seats} /></>}
+          {tab === "schedules" && <Schedules workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} warnings={scheduleWarnings} seats={seats}
+            reader={<HubSchedulePhoto workspace={workspace} setWorkspace={setWorkspace} token={token} seats={seats} makeId={id} say={(t) => toasts.show(t, [])} students={[...new Set([...workspace.students.map((s) => s.name), ...workspace.schedules.map((s) => s.student)].filter(Boolean))].sort((a, b) => a.localeCompare(b))} />} />}
           {tab === "email" && <ForwardingCard token={token} isAdmin={!!user?.isAdmin} />}
           {tab === "email" && <Emails workspace={workspace} setWorkspace={setWorkspace} remove={remove} toast={(text, actions) => { toasts.show(text, actions); }} onViewTasks={() => setTab("tasks")} openId={openEmailId} />}
           </LockedApp>}
         </main>
       </div>
-      <FocusExit />
-      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <HubChat hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0} />}
+      <FocusExit hub={"WorkHub"} />
+      {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
+      {canUseHub && !needsPlan && !space && <AriseLink hub="work" ready={loaded && !loadError} doc={workspace} setDoc={(u) => setWorkspace((p) => u(p))}
+        get={workItems as any} set={(w: any, k, items) => setWorkItems(w, k, items, TODAY()) as any}
+        things={linkables(((workspace as any).kitInstalled as string[] | undefined) ?? [], Array.isArray((workspace as any).tables) ? (workspace as any).tables : [])} say={(t) => toasts.show(t, [])} />}
+      {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
+          only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
+      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && !aiOff && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}
+        name={user?.displayName || ""} data={workToLife(workspace) as any} syncNow={sync.syncNow}
+        setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
+        app={{
+          info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, nightAuto: autoNight, plan: "WorkHub" },
+          setPlugin: () => ({ ok: false, label: "Add WorkHub plugins from the Plugin Store" }),
+          setTheme: (tid) => setLayout(setHubTheme(layout, tid as HubThemeId)),
+          setNight: (on) => setNightMode(on ? "night" : "day"),
+          setNightAuto: () => setNightMode("auto"),
+          open: (tid) => { if (!TAB_META.some((t) => t.id === tid)) return false; goTab(tid as HubTab); return true; },
+        }}
+        extra={{
+          picture: (prefs) => workPicture(workspace, TODAY(), prefs),
+          apply: (a, refs, prefs) => {
+            // The same new id both times, so what's shown and what's saved are the same item.
+            const nid = id(), mk = () => nid;
+            const d = applyWorkData(workspace, a as any, refs, prefs, mk);
+            if (!d) return null;
+            setWorkspace((p) => applyWorkData(p, a as any, refs, prefs, mk)?.ws ?? p);
+            return { label: d.label, undo: () => setWorkspace((p) => d.undo(p)) };
+          },
+        }} />}
       {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" onClose={() => setSearching(false)} />}
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}
       {classesOpen && <HubModal title="Classes, subjects & teachers" size="lg" closeOnBackdrop onClose={() => setClassesOpen(false)}><HubClassesCard workspace={workspace} setWorkspace={setWorkspace} makeId={id} /></HubModal>}
+      {linksOpen && <HubModal title="Connected accounts" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="google-apple-settings">
+        <AppleRemindersCard token={token} check={checkApple} />
+        <GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} />
+        <GoogleRecentDocs token={token} status={google.status} />
+      </div></HubModal>}
       {notifyOpen && <HubModal title="Notification settings" onClose={() => setNotifyOpen(false)} closeOnBackdrop size="lg"><HubNotifySettings token={token} workspace={workspace} setWorkspace={setWorkspace} inModal /></HubModal>}
+      {tipsOpen && <AriseTips hub="work" onClose={() => setTipsOpen(false)} onShow={(where) => { if (where === "store") setStore(true); else if (where === "ai") openAi(); else setTab(where as any); }} />}
       {briefOpen && canUseHub && loaded && !loadError && <DailyBrief hub="work" brief={buildWorkBrief(workspace, TODAY(), new Date().getHours(), (user.displayName || "").split(" ")[0])} onClose={() => setBriefOpen(false)} onOpen={(t) => goTab(t as HubTab)} tint="from-teal-900 via-teal-700 to-amber-500" />}
       {canUseHub && loaded && !loadError && !needsPlan && (
         <div ref={addRef} data-duo-chrome="" className={`${osOn ? "los-addwrap " : ""}fixed z-50 md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:right-4 ${tabBar ? "max-md:bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] max-md:left-1/2 max-md:right-auto md:left-auto" : side === "bottom" && menuOpen ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"} ${tabBar ? "" : side === "right" && menuOpen ? "right-[88px]" : "right-4"}`}>
           {addMenu && (
-            <div role="menu" aria-label="Add to your Hub" data-testid="quick-add-menu"
-              className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-md:bottom-0 max-md:right-auto max-md:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
-              {[
+            (() => {
+              // The + menu, which the person can edit (components/hub-pieces/QuickAddMenu.tsx): WorkHub's own items, and
+              // any app in the menu as an "Open" shortcut.
+              const own = [
                 // On a phone the AI assistant opens from here, so only one round button sits over the page.
-                ...((workspace as any).aiChat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Ask AI", detail: "The AI assistant", icon: <Sparkles className="h-4 w-4" />, go: () => document.querySelector<HTMLElement>('[data-testid="hub-chat-open"]')?.click() }] : []),
-                { key: "ai", label: "With AI", detail: "Paste, photo or file", icon: <WandSparkles className="h-4 w-4" />, go: () => startAdding({}) },
+                ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Arise Intelligence", detail: "Knows your work, updates WorkHub", icon: <Sparkles className="h-4 w-4" />, go: () => openAi() }] : []),
                 { key: "event", label: "Event or reminder", detail: "", icon: <Calendar className="h-4 w-4" />, go: () => setQuickEvent(true) },
                 { key: "task", label: "To-do", detail: "", icon: <CheckSquare className="h-4 w-4" />, go: () => setTab("tasks"), tab: "tasks" as HubTab },
                 { key: "student", label: "Student", detail: "", icon: <Users className="h-4 w-4" />, go: () => setTab("caseload"), tab: "caseload" as HubTab },
@@ -2137,18 +2652,13 @@ function TeacherHubPage() {
                 { key: "meeting", label: "Meeting", detail: "", icon: <CalendarDays className="h-4 w-4" />, go: () => setTab("iep"), tab: "iep" as HubTab },
                 { key: "goal", label: "Goal", detail: "", icon: <Target className="h-4 w-4" />, go: () => setTab("goals"), tab: "goals" as HubTab },
                 { key: "note", label: "Note", detail: "", icon: <StickyNote className="h-4 w-4" />, go: () => setTab("notes"), tab: "notes" as HubTab },
-              ].filter((item) => !item.tab || visible[item.tab] !== false).map((item) => (
-                <button key={item.key} type="button" role="menuitem" data-testid={`quick-add-${item.key}`}
-                  onClick={() => { setAddMenu(false); item.go(); }}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
-                  <span className="text-slate-500">{item.icon}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate">{item.label}</span>
-                    {item.detail && <span className="block truncate text-xs text-slate-500">{item.detail}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
+                { key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere", icon: <StickyNote className="h-4 w-4" />, go: () => addPageSticky() },
+              ].filter((item) => !item.tab || visible[item.tab] !== false);
+              const all: QuickItem[] = [...own.map(({ tab: _t, ...i }: any) => i), ...menu.filter((m) => m.id !== "home").map((m) => ({ key: `app:${m.id}`, label: groupLabel(m.id, visible), detail: "Open it", icon: GROUP_ICON[m.id], go: () => goGroup(m.id) }))];
+              return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}
+                onPick={(item) => { setAddMenu(false); item.go(); }} label="Add to your Hub" testId="quick-add-menu" prefix="quick"
+                className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-64 ${tabBar ? "max-md:bottom-0 max-md:right-auto max-md:-translate-x-1/2" : ""} rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`} />;
+            })()
           )}
           <button type="button" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}
             aria-label="Add to your Hub" data-testid="quick-add-event"
@@ -2157,10 +2667,10 @@ function TeacherHubPage() {
           </button>
         </div>
       )}
-      {osCore && hubLook.look && <LookOS bell={workBell} hubName="WorkHub" hubSwitch={<HubSwitch current="hub" night={night} />} look={hubLook.look} name={osFirst} dateLabel={new Date(`${osToday}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+      {osCore && hubLook.look && <LookOS bell={workBell} hubName={space?.name ?? "WorkHub"} hubSwitch={<HubSwitch current={space ? `space:${space.id}` : "hub"} night={night} />} look={hubLook.look} name={osFirst} dateLabel={new Date(`${osToday}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         screen={osTab!} go={osGo} openApps={osApps} add={osAdd} addTask={() => { setHomeQuick(""); setHomeTask(NEW_TASK); }} tasks={osTasks} days={osDays} notes={osNotes} shortcuts={osShortcuts} off={osOff} lockedApps={workspace.lock?.apps} onYou={() => setYouOpen(true)}
         toggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, TODAY()).tasks }))} openTask={setHomeTask}
-        content={<LockedApp locked={appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>{tab === "calendar" ? <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} /> : tab === "notes" ? <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : tab === "journal" ? <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : null}</LockedApp>} />}
+        content={<LockedApp locked={appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>{tab === "calendar" ? <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind && !aiOff ? () => startAdding({ only: fillKind }) : undefined} /> : tab === "notes" ? <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : tab === "journal" ? <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : null}</LockedApp>} />}
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
@@ -2168,18 +2678,28 @@ function TeacherHubPage() {
         home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
-        youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) setAddMenu(false); }}
-        you={moreGroups.flatMap((g) => g.items)} />}
+        youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
+        you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
+        look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}
+        lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
+        onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
+        status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
+        hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
+        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
+        initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomize(true); }} onSettings={() => setYouOpen(true)} />}
       {quickEvent && <AddEventModal onClose={() => setQuickEvent(false)} onAdd={(items) => { setWorkspace((p) => addQuickItems(p, items, id)); if (items.task) reminderAdded(items); }} />}
       {homeTask === NEW_TASK && <TaskModal task={null} startTitle={homeQuick} today={TODAY()} lists={cleanTaskLists(workspace.taskLists)}
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}
       {homeTask && workspace.tasks.some((t) => t.id === homeTask) && <TaskModal task={workspace.tasks.find((t) => t.id === homeTask) || null} today={TODAY()}
         onSave={(fields) => { const [y, m, d] = (fields.dueDate || "").split("-").map(Number); if (sendHomeAsk(fields.dueDate && !/\b(by|before|on|due)\b/i.test(fields.title) ? `${fields.title} by ${m}/${d}/${y}` : fields.title, fields.priority, homeTask)) return; setWorkspace((p) => ({ ...p, tasks: saveTask(p.tasks, homeTask, fields, id) })); }} onClose={() => setHomeTask(null)} onDelete={() => remove("tasks", homeTask)} />}
-      {adding && <HubImport token={token} students={workspace.students.map((s) => s.name)} start={adding.start} preload={adding.preload} onAdd={addFound} onClose={() => setAdding(null)} />}
+      {adding && <HubImport token={token} students={workspace.students.map((s) => s.name)} start={adding.start} preload={adding.preload} only={adding.only} onAdd={addFound} onClose={() => setAdding(null)} />}
       {view.kind === "blocked" && view.block === "conflict" && <ConflictDialog onUseNewest={sync.useNewest} onKeepMine={sync.keepMine} onDownload={() => downloadHubCopy(workspace)} />}
       <SnoozeBar />
+      {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in WorkHub while the app is open. */}
+      {teamChatOn.current && <CallRinger token={token} hub="work" answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
       <BottomStack toasts={toasts}><SaveNotice view={view} onRetry={sync.retryNow} onDownload={() => downloadHubCopy(workspace)} /></BottomStack>
-    </div></WidgetLinksProvider></HubLinkProvider></PrivacyLockProvider>
+    </div></WidgetLinksProvider></HubLinkProvider></PrivacyLockProvider></HubTasksContext.Provider>
   );
 }
 
@@ -2276,6 +2796,41 @@ function Caseload({ workspace, setWorkspace, remove, seats, profileId, setProfil
   const roster = workspace.students.filter((s) => (area === "all" || mOf(s.name).area === area) && (kind === "all" || (kind === "supplementary") === !!s.supplementary));
   const pill = (on: boolean) => `inline-flex min-h-[34px] items-center rounded-full border px-3.5 text-xs font-semibold transition ${on ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 text-slate-900 hover:bg-slate-50"}`;
 
+  // Cards (a cover, the next review and how many days away it is) or the plain list.
+  const today = TODAY();
+  const [view, setView] = useState<"cards" | "list">(() => { try { return localStorage.getItem("hub:caseloadView") === "list" ? "list" : "cards"; } catch { return "cards"; } });
+  const pickView = (v: "cards" | "list") => { setView(v); try { localStorage.setItem("hub:caseloadView", v); } catch { /* private mode */ } };
+  const [sort, setSort] = useState<CardSort>("soonest");
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const shown = sortCards(roster.filter((s) => matchCard(s, query, today)), sort, today);
+  const SORT_WORD: Record<CardSort, string> = { soonest: "Soonest first", latest: "Latest first", name: "A to Z" };
+  // A student's details, edit and delete: inline under a list row, or in a pop-up from a card's "..." button.
+  const quick = (s: Student) => (
+            <div className="pb-4">
+            <div className="-mt-1 mb-3 flex items-center gap-1">
+              <button type="button" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950" onClick={() => startEdit(s)} data-testid="hub-student-edit"><Pencil className="h-4 w-4" /> Edit</button>
+              <button type="button" aria-label="Delete" className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => remove("students", s.id)}><Trash2 className="h-4 w-4" /></button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+              <Info label="Grade" value={s.grade || "—"} />
+              <Info label="Reading" value={s.readingLevel ? levelLabel(s.readingLevel) : "—"} />
+              <Info label="Math" value={s.mathLevel ? levelLabel(s.mathLevel) : "—"} />
+              <Info label="IEP deadline" value={s.iepDate || "—"} />
+              <Info label="Reeval deadline" value={s.reevalDate || "—"} />
+              <Info label="Accommodations" value={s.accommodations || "—"} />
+              {s.disability1 && <Info label="Disability 1" value={s.disability1} />}
+              {s.disability2 && <Info label="Disability 2" value={s.disability2} />}
+            </div>
+            <StudentTeamSummary workspace={workspace} student={s.name} />
+            {!s.disability1 && !s.disability2 && teamMembers(workspace, s.name).length === 0 && (
+              <button type="button" onClick={() => startEdit(s, "team")} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50" data-testid="hub-student-add-team"><Plus className="h-4 w-4" /> Add disabilities and IEP team</button>
+            )}
+            {s.notes && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{s.notes}</div>}
+            <button type="button" onClick={() => setProfileId(s.id)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-900 hover:bg-teal-100" data-testid="hub-student-profile"><Users className="h-4 w-4" /> See everything for {s.name.split(/\s+/)[0]}</button>
+            </div>
+  );
+
   // One student's whole picture takes the place of the list until the teacher goes back.
   if (profileId && workspace.students.some((s) => s.id === profileId)) {
     return <StudentProfileView workspace={workspace} setWorkspace={setWorkspace} studentId={profileId} today={TODAY()} makeId={id} onBack={() => setProfileId(null)} onPick={setProfileId} onOpenTab={openTab}
@@ -2290,8 +2845,20 @@ function Caseload({ workspace, setWorkspace, remove, seats, profileId, setProfil
             <h1 className="hub-figure text-[40px] leading-none sm:text-[46px]">Caseload</h1>
             <span className="hub-figure text-[20px] text-slate-500">{workspace.students.length}</span>
           </div>
-          <div className="flex items-center gap-3 pb-1">
+          <div className="flex flex-wrap items-center gap-2 pb-1 sm:gap-3">
             {seats !== null && <span className="text-xs font-medium text-slate-500">{workspace.students.length} of {seats.toLocaleString("en-US")} seats</span>}
+            {searching || query ? (
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => { if (!query) setSearching(false); }} onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); setSearching(false); } }}
+                placeholder="Search students" aria-label="Search students" data-testid="caseload-search" className="h-11 w-44 rounded-full border border-slate-200 px-4 text-sm outline-none focus:border-slate-400" />
+            ) : (
+              <button type="button" onClick={() => setSearching(true)} aria-label="Search students" title="Search" data-testid="caseload-search" className="grid h-11 w-11 place-items-center rounded-full text-sky-700 hover:bg-slate-100"><Search className="h-[18px] w-[18px]" /></button>
+            )}
+            <button type="button" onClick={() => setSort(sort === "soonest" ? "latest" : sort === "latest" ? "name" : "soonest")} title={`Sort: ${SORT_WORD[sort]}`} data-testid="caseload-sort"
+              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-sky-700 hover:bg-slate-100"><ArrowUpDown className="h-[18px] w-[18px]" /><span className="hidden sm:inline">{SORT_WORD[sort]}</span></button>
+            <div className="inline-flex rounded-full border border-slate-200 p-0.5" role="group" aria-label="Show as">
+              <button type="button" onClick={() => pickView("cards")} aria-pressed={view === "cards"} aria-label="Cards" title="Cards" className={`grid h-10 w-10 place-items-center rounded-full ${view === "cards" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}><LayoutGrid className="h-4 w-4" /></button>
+              <button type="button" onClick={() => pickView("list")} aria-pressed={view === "list"} aria-label="List" title="List" className={`grid h-10 w-10 place-items-center rounded-full ${view === "list" ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}><ListIcon className="h-4 w-4" /></button>
+            </div>
             {unlisted.length > 0 && <button type="button" onClick={() => setFromClasses(unlisted)} data-testid="caseload-from-classes"
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:bg-slate-50">
               <Users className="h-4 w-4" /> Add students from my classes ({unlisted.length})
@@ -2374,8 +2941,8 @@ function Caseload({ workspace, setWorkspace, remove, seats, profileId, setProfil
         </form>
         </HubModal>
       )}
-      <div className="min-w-0">
-        {roster.length ? roster.map((s) => editing?.id === s.id ? (
+      {editing && (() => { const s = workspace.students.find((x) => x.id === editing.id); return s ? (
+        <div className="mt-6 min-w-0">
           <Card key={s.id} title={`Edit ${s.name}`}>
             <form onSubmit={saveEdit} onKeyDown={(e) => { if (e.key === "Escape") setEditing(null); }} className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="hub-student-edit-form">
               <Labeled label="Student name"><Field value={editing.form.name} onChange={(e) => typed({ name: e.target.value })} required autoFocus={editing.start === "name"} /></Labeled>
@@ -2407,7 +2974,48 @@ function Caseload({ workspace, setWorkspace, remove, seats, profileId, setProfil
               </div>
             </form>
           </Card>
-        ) : (
+        </div>) : null; })()}
+      {view === "cards" ? (
+        <div className="mt-6 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" data-testid="caseload-cards">
+          {shown.length ? shown.map((s) => { const r = nextReview(s, today); const u = urgency(r ? r.days : null); return (
+            <div key={s.id} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:shadow-[0_6px_18px_rgba(15,23,42,0.10)]" data-focus={`student:${s.id}`}>
+              <button type="button" onClick={() => setProfileId(s.id)} aria-label={`Open everything for ${s.name}`} data-testid={`hub-student-row-${s.id}`} className="block w-full text-left">
+                <span aria-hidden="true" className="block h-[118px] w-full" style={{ background: COVERS[coverFor(s)].css }} />
+                <span className="block px-4 pb-4 pt-3">
+                  <span className="block text-[17px] font-semibold leading-snug text-slate-900">
+                    {s.name}{r ? ` ${r.kind}` : ""}
+                    {s.supplementary && <span className="ml-2 inline-block rounded-full bg-sky-50 px-2 py-0.5 align-middle text-[10.5px] font-bold uppercase tracking-wide text-sky-700 ring-1 ring-sky-200">Supplementary</span>}
+                  </span>
+                  {r ? <>
+                    <span className={`mt-3 flex items-center gap-2 text-[14px] ${u === "overdue" ? "font-semibold text-red-700" : u === "soon" ? "font-semibold text-amber-800" : "text-slate-700"}`}>
+                      <span aria-hidden="true" className={`h-2 w-2 flex-none rounded-full ${u === "overdue" ? "bg-red-600" : u === "soon" ? "bg-amber-500" : u === "near" ? "bg-sky-500" : "bg-emerald-500"}`} />
+                      {daysWord(r.days)}
+                    </span>
+                    <span className="mt-2 block text-[14px] text-slate-700">{longDate(r.date)}</span>
+                  </> : <span className="mt-3 block text-[14px] text-slate-500">No IEP or reevaluation date yet</span>}
+                  {mOf(s.name).owed > 0 && <span className="mt-3 block h-[4px] overflow-hidden rounded-full bg-slate-100" title={`${mOf(s.name).met} of ${mOf(s.name).owed} minutes this week`}><span className="block h-full rounded-full" style={{ width: `${mOf(s.name).pct}%`, background: mOf(s.name).short ? "#c2410c" : "var(--hub-accent, #5b3be0)" }} /></span>}
+                </span>
+              </button>
+              <button type="button" onClick={() => setOpenId(s.id)} aria-label={`Quick details for ${s.name}`} title="More" data-testid={`hub-student-quick-${s.id}`}
+                className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg bg-white/90 text-slate-700 shadow-sm opacity-100 transition hover:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </div>); }) : <div className="col-span-full"><Empty>{query ? `No students match "${query}".` : "Add students to start your caseload."}</Empty></div>}
+          {(() => { const s = workspace.students.find((x) => x.id === openId); return s && !editing ? (
+            <HubModal title={s.name} size="lg" closeOnBackdrop onClose={() => setOpenId(null)}>
+              <div className="mb-4">
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Cover</div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Cover">
+                  {COVERS.map((c, i) => <button key={c.name} type="button" title={c.name} aria-label={c.name} aria-pressed={coverFor(s) === i} onClick={() => setWorkspace((p) => ({ ...p, students: p.students.map((x) => x.id === s.id ? { ...x, cover: i } : x) }))}
+                    className={`h-10 w-14 rounded-lg ring-offset-2 ${coverFor(s) === i ? "ring-2 ring-slate-900" : "ring-1 ring-slate-200"}`} style={{ background: c.css }} />)}
+                </div>
+              </div>
+              {quick(s)}
+            </HubModal>) : null; })()}
+        </div>
+      ) : (
+      <div className="mt-4 min-w-0">
+        {shown.length ? shown.map((s) => (
           <div key={s.id} className="border-b border-slate-100">
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setProfileId(s.id)} aria-label={`Open everything for ${s.name}`}
@@ -2437,33 +3045,11 @@ function Caseload({ workspace, setWorkspace, remove, seats, profileId, setProfil
                 <ChevronDown className={`h-4 w-4 transition-transform ${openId === s.id ? "" : "-rotate-90"}`} />
               </button>
             </div>
-            {openId === s.id && (
-            <div className="pb-4">
-            <div className="-mt-1 mb-3 flex items-center gap-1">
-              <button type="button" className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950" onClick={() => startEdit(s)} data-testid="hub-student-edit"><Pencil className="h-4 w-4" /> Edit</button>
-              <button type="button" aria-label="Delete" className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => remove("students", s.id)}><Trash2 className="h-4 w-4" /></button>
-            </div>
-            <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-              <Info label="Grade" value={s.grade || "—"} />
-              <Info label="Reading" value={s.readingLevel ? levelLabel(s.readingLevel) : "—"} />
-              <Info label="Math" value={s.mathLevel ? levelLabel(s.mathLevel) : "—"} />
-              <Info label="IEP deadline" value={s.iepDate || "—"} />
-              <Info label="Reeval deadline" value={s.reevalDate || "—"} />
-              <Info label="Accommodations" value={s.accommodations || "—"} />
-              {s.disability1 && <Info label="Disability 1" value={s.disability1} />}
-              {s.disability2 && <Info label="Disability 2" value={s.disability2} />}
-            </div>
-            <StudentTeamSummary workspace={workspace} student={s.name} />
-            {!s.disability1 && !s.disability2 && teamMembers(workspace, s.name).length === 0 && (
-              <button type="button" onClick={() => startEdit(s, "team")} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-medium text-slate-600 hover:bg-slate-50" data-testid="hub-student-add-team"><Plus className="h-4 w-4" /> Add disabilities and IEP team</button>
-            )}
-            {s.notes && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{s.notes}</div>}
-            <button type="button" onClick={() => setProfileId(s.id)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-semibold text-teal-900 hover:bg-teal-100" data-testid="hub-student-profile"><Users className="h-4 w-4" /> See everything for {s.name.split(/\s+/)[0]}</button>
-            </div>
-            )}
+            {openId === s.id && quick(s)}
           </div>
-        )) : <Empty>Add students to start your caseload.</Empty>}
+        )) : <Empty>{query ? `No students match "${query}".` : "Add students to start your caseload."}</Empty>}
       </div>
+      )}
     </>
   );
 }
@@ -2712,16 +3298,25 @@ function Parents({ workspace, setWorkspace, remove, studentOptions }: SectionPro
   );
 }
 
-function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats }: SectionProps & { studentOptions: () => ReactNode; warnings: string[]; seats: number | null }) {
+// Student schedules: the schedules first; reading one with AI and adding a class are two buttons that open above them.
+function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats, reader }: SectionProps & { studentOptions: () => ReactNode; warnings: ScheduleClash[]; seats: number | null; reader: ReactNode }) {
   const [form, setForm] = useState({ student: "", day: "Monday", start: "08:00", end: "08:30", label: "" });
+  const [panel, setPanel] = useState<"" | "ai" | "add">(() => (workspace.schedules.length ? "" : "ai"));
   function add(e: FormEvent) {
     e.preventDefault();
     setWorkspace((p) => ({ ...p, schedules: [...p.schedules, { id: id(), ...form }] }));
     setForm({ student: "", day: "Monday", start: "08:00", end: "08:30", label: "" });
   }
+  const pill = (v: "ai" | "add", icon: ReactNode, label: string) => <button type="button" onClick={() => setPanel(panel === v ? "" : v)} aria-expanded={panel === v} data-testid={`schedules-${v}`}
+    className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold ${panel === v ? "bg-slate-950 text-white" : "bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{icon}{label}</button>;
   return (
     <>
-      <AddCard title="Weekly student schedules" label="Add schedule">
+      <div className="flex flex-wrap gap-2">
+        {pill("ai", <Sparkles className="h-4 w-4" />, "Read a schedule with AI")}
+        {pill("add", <Plus className="h-4 w-4" />, "Add a class")}
+      </div>
+      {panel === "ai" && reader}
+      {panel === "add" && <Card title="Add a class yourself">
         <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-6">
           <div className="flex gap-1.5 md:col-span-1"><Select value={form.student} onChange={(e) => setForm({ ...form, student: e.target.value })} required>{studentOptions()}</Select>
             <AddStudentButton workspace={workspace} setWorkspace={setWorkspace} makeId={id} seats={seats} label="" className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" onAdded={(name) => setForm((f) => ({ ...f, student: name }))} /></div>
@@ -2731,11 +3326,12 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
           <Field placeholder="Class / service" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           <PrimaryButton type="submit"><Plus className="h-4 w-4" /> Add block</PrimaryButton>
         </form>
-      </AddCard>
-      {warnings.length > 0 && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex gap-2 font-semibold text-amber-900"><AlertTriangle className="h-5 w-5" /> Schedule overlap</div><div className="mt-2 space-y-1 text-sm text-amber-800">{warnings.map((w) => <div key={w}>{w}</div>)}</div></div>}
-      <Card title="Schedule blocks">
-        {workspace.schedules.length ? <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{workspace.schedules.map((s) => <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div><div className="font-medium">{s.student} · {s.label || "Schedule block"}</div><div className="text-xs text-slate-500">{s.day} · {s.start}–{s.end}</div></div><button aria-label="Delete" className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => remove("schedules", s.id)}><Trash2 className="h-4 w-4" /></button></div>)}</div> : <Empty>No schedule blocks yet.</Empty>}
-      </Card>
+      </Card>}
+      {/* Closed with X: stays closed until a clash shows up that wasn't there when it was closed. */}
+      {warnings.some((c) => !(((workspace as any).scheduleClashHide as string[] | undefined) ?? []).includes(c.key)) && <ScheduleClashes clashes={warnings}
+        onFine={(key) => setWorkspace((w) => ({ ...w, scheduleOk: [...(((w as any).scheduleOk as string[]) ?? []), key].slice(-300) } as any))}
+        onClose={() => setWorkspace((w) => ({ ...w, scheduleClashHide: warnings.map((c) => c.key).slice(-300) } as any))} />}
+      <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
     </>
   );
 }

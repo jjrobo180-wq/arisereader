@@ -75,7 +75,7 @@ function sampleTodo() {
       { id: "family", name: "Family", color: "#36b6a5" },
     ],
     tasks: [
-      t("s1", "Try the split screen from the Duo menu", "personal", day(0), { priority: "high" }),
+      t("s1", "Try the split screen from the Split menu", "personal", day(0), { priority: "high" }),
       t("s2", "Pick up groceries", "family", day(0), { time: "17:30" }),
       t("s3", "Send the weekly update", "work", day(1)),
       t("s4", "Book a dentist appointment", "personal", day(2)),
@@ -105,6 +105,22 @@ function workspaceRoute(kind: "todo" | "work", method: string, url: URL, body: s
   return json(200, { workspace: kind === "todo" ? sampleTodo() : {}, updatedAt: null, seats: null });
 }
 
+/** The sample's name: "Sample", or the one this tab gave it (the App Store pictures, script/storeRawShots.mjs, show
+ *  "Jordan"). Only this tab's sample space can hold one, so it never touches anyone's account. */
+export function sampleName(): string {
+  try { const v = (sessionStorage.getItem(`${PREFIX}display-name`) || "").trim(); if (/^[\p{L} .'-]{1,40}$/u.test(v)) return v; } catch { /* the default */ }
+  return SAMPLE_USER.displayName;
+}
+
+/** A demo answer this tab holds for a path (sessionStorage "arise-sample:demo-api", { "/api/bank": {...} }), if any. */
+export function sampleDemo(path: string): unknown {
+  try {
+    const all = JSON.parse(sessionStorage.getItem(`${PREFIX}demo-api`) || "null");
+    if (all && typeof all === "object" && !Array.isArray(all) && Object.prototype.hasOwnProperty.call(all, path)) return all[path];
+  } catch { /* none */ }
+  return undefined;
+}
+
 /** Called first thing (main.tsx imports lib/sampleBoot.ts before anything else). */
 export function installSampleMode(): void {
   if (!isSampleMode()) return;
@@ -122,9 +138,13 @@ export function installSampleMode(): void {
     const body = typeof init?.body === "string" ? init.body : null;
     if (url.pathname === "/api/arise-todo/workspace") return workspaceRoute("todo", method, url, body);
     if (url.pathname === "/api/teacher-hub/workspace") return workspaceRoute("work", method, url, body);
-    if (url.pathname === "/api/me") return json(200, SAMPLE_USER);
+    if (url.pathname === "/api/me") return json(200, { ...SAMPLE_USER, displayName: sampleName() });
     // Spoken lines: the real AI voice (nothing about anyone is sent, only the words on screen).
     if (url.pathname === "/api/voice/say") return network(input, init);
+    // Demo answers this tab was given for screens that need an account, like Arise Bank in the App Store pictures
+    // (script/storeRawShots.mjs): reading only, by exact path, kept in this tab and never sent anywhere.
+    const demo = method === "GET" ? sampleDemo(url.pathname) : undefined;
+    if (demo !== undefined) return json(200, demo);
     // Anything else needs a real account: a quiet "not here" instead of a call to the server.
     return json(method === "GET" ? 404 : 403, { message: "This is a sample — create a free account to use this." });
   };

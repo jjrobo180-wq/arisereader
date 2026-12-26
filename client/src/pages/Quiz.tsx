@@ -17,6 +17,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { speakCharacterAI, stopSpeaking as stopAiSpeaking } from "@/lib/tts";
 import NoProctorGate, { type CameraSession } from "@/components/NoProctorGate";
 import ComprehensionQuestions, { ComprehensionPreview } from "@/components/ComprehensionQuestions";
+import { useGazeMode } from "@/components/eye-gaze/useGazeMode";
+import { gazeQuizSteps } from "@shared/eyeGazeMode";
 import { COMPREHENSION, EMPTY_ANSWERS, comprehensionState, type ComprehensionAnswers } from "@shared/comprehension";
 import { AutoTurnInNote, CameraBubble, CameraOffDialog, LeaveWarning, OnYourOwnStrip, StopDialog, TurningIn } from "@/components/NoProctorParts";
 import { CAMERA_CONSTRAINTS, NoProctorMonitor, cameraErrorMessage, canUseCamera, type MonitorEvent } from "@/lib/noProctorMonitor";
@@ -97,6 +99,9 @@ export default function Quiz() {
   const [proctorIdentity, setProctorIdentity] = useState<{ type: "parent" | "teacher"; name: string } | null>(null);
   // Written comprehension answers at the end (with a proctor code or on a camera quiz).
   const [comprehension, setComprehension] = useState<ComprehensionAnswers>(EMPTY_ANSWERS);
+  // Eye gaze mode (shared/eyeGazeMode.ts): one question on each page, then each written answer, then hand in.
+  const gazeOn = useGazeMode();
+  const [gazeAt, setGazeAt] = useState(0);
   const [showReviewRequest, setShowReviewRequest] = useState(false);
   const [reviewReason, setReviewReason] = useState("");
   const [speakingQId, setSpeakingQId] = useState<number | null>(null);
@@ -543,6 +548,11 @@ export default function Quiz() {
   // With a proctor code or on a camera quiz (not for previews or sample accounts).
   const offerComprehension = proctorVerified || !!camera;
   const writing = offerComprehension ? comprehensionState(comprehension) : "empty";
+  const gazeSteps = gazeQuizSteps(questions.length, offerComprehension ? 3 : 0);
+  const gazeStep = gazeSteps[Math.min(gazeAt, gazeSteps.length - 1)];
+  const gazeGo = (n: number) => { setGazeAt(Math.max(0, Math.min(gazeSteps.length - 1, n))); window.scrollTo({ top: 0 }); };
+  const gazeShows = (kind: "question" | "written" | "hand-in", index?: number) => !gazeOn || (gazeStep.kind === kind && (index === undefined || ("index" in gazeStep && gazeStep.index === index)));
+  const gazeNextReady = gazeStep.kind !== "question" || !!answers[String(questions[gazeStep.index]?.id)];
 
   const handleSubmit = async () => {
     if (!token || !id) return;
@@ -874,8 +884,8 @@ export default function Quiz() {
             <p className="text-xs text-muted-foreground mt-1">This is the full quiz experience. Your score is shown, but demo attempts and points are not saved to student rankings.</p>
           </div>
         )}
-        {/* Book cover and info */}
-        <div className="flex gap-4 mb-8 items-start">
+        {/* Book cover and info (not in eye gaze mode: the title is at the top, and the question needs the room) */}
+        {!gazeOn && <div className="flex gap-4 mb-8 items-start">
           <div className="w-24 sm:w-32 flex-shrink-0">
             {book?.coverUrl ? (
               <img
@@ -910,18 +920,25 @@ export default function Quiz() {
               </button>
             )}
           </div>
-        </div>
+        </div>}
+
+        {gazeOn && (
+          <div className="eg-step" data-testid="gaze-step">
+            <span>{gazeStep.kind === "question" ? `Question ${gazeStep.index + 1} of ${questions.length}` : gazeStep.kind === "written" ? `Written answer ${gazeStep.index + 1} of 3` : "Ready to hand it in?"}</span>
+            <span className="eg-dots" aria-hidden="true">{gazeSteps.map((st, i) => <span key={i} className={i === gazeAt ? "here" : st.kind === "question" && answers[String(questions[st.index]?.id)] ? "done" : ""} />)}</span>
+          </div>
+        )}
 
         {/* Questions */}
         <div className="space-y-4">
-          {questions.map((q, idx) => (
+          {questions.map((q, idx) => !gazeShows("question", idx) ? null : (
             <Card key={q.id} className="overflow-hidden">
               <CardContent className="p-5">
-                <div className="flex gap-3 mb-4">
+                <div className="eg-qrow flex gap-3 mb-4">
                   <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold flex-shrink-0">
                     {idx + 1}
                   </div>
-                  <p className="font-medium text-base flex-1">{q.questionText}</p>
+                  <p className="eg-question font-medium text-base flex-1">{q.questionText}</p>
                   <button
                     onClick={() => speakQuestion(q, idx)}
                     className="flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors bg-muted hover:bg-primary/10 text-primary"
@@ -947,7 +964,7 @@ export default function Quiz() {
                       <Label
                         key={letter}
                         htmlFor={`q${q.id}-${letter}`}
-                        className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${
+                        className={`eg-option flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-colors ${
                           isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
                         }`}
                       >
@@ -962,12 +979,19 @@ export default function Quiz() {
           ))}
         </div>
 
-        {offerComprehension && (
-          <ComprehensionQuestions value={comprehension} onChange={setComprehension} startNumber={questions.length + 1} />
+        {offerComprehension && (!gazeOn || gazeStep.kind === "written") && (
+          <ComprehensionQuestions value={comprehension} onChange={setComprehension} startNumber={questions.length + 1} only={gazeOn && gazeStep.kind === "written" ? gazeStep.index : undefined} />
+        )}
+
+        {gazeOn && gazeStep.kind !== "hand-in" && (
+          <div className="eg-nav" data-testid="gaze-nav">
+            <button type="button" className="eg-back" disabled={gazeAt === 0} onClick={() => gazeGo(gazeAt - 1)}>‹ Back</button>
+            <button type="button" className="eg-next" disabled={!gazeNextReady} onClick={() => gazeGo(gazeAt + 1)}>{gazeAt === gazeSteps.length - 2 ? "Finish ›" : "Next ›"}</button>
+          </div>
         )}
 
         {/* Submit (extra room at the bottom so the camera picture doesn't cover it) */}
-        <div className={camera ? "mt-6 pb-48" : "mt-6 pb-12"}>
+        {gazeShows("hand-in") && <div className={camera ? "mt-6 pb-48" : "mt-6 pb-12"}>
           {submitError && <p className="text-sm text-red-400 mb-3 text-center" role="alert">{submitError}</p>}
           {writing === "incomplete" && allAnswered && (
             <p className="text-sm text-amber-500 mb-3 text-center" role="status">Finish all 3 written answers, or clear them to skip the extra points.</p>
@@ -981,7 +1005,8 @@ export default function Quiz() {
           >
             {submitting ? "Submitting..." : !allAnswered ? `Answer all questions (${Object.keys(answers).length}/${questions.length})` : writing === "incomplete" ? "Finish the written answers" : writing === "ready" ? "Submit Quiz and written answers" : "Submit Quiz"}
           </Button>
-        </div>
+          {gazeOn && <button type="button" className="mt-4 w-full rounded-2xl border-2 border-border bg-card py-6 text-xl font-extrabold" onClick={() => gazeGo(gazeAt - 1)}>‹ Go back</button>}
+        </div>}
       </main>
 
       {camera && monitorRef.current && <CameraBubble monitor={monitorRef.current} cameraOn={cameraOn} />}

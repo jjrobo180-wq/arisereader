@@ -20,13 +20,15 @@ type Ep = { id: string; showId: string; title: string; show: string; art: string
 const ep = (e: SavedEpisode): Ep => ({ id: e.id, showId: e.showId, title: e.title, show: e.show, art: e.art, audio: e.audio || "", secs: e.secs || 0, ...(e.date ? { date: e.date } : {}) });
 
 /** What the car is handed: small, and only what its screens use. */
-export function carPlayLibrary(es: Earshot, o: { api: string; device: string; session: string; spots: Record<string, CarSpot>; now?: number }) {
+export function carPlayLibrary(es: Earshot, o: { api: string; device: string; session: string; auth?: string; spots: Record<string, CarSpot>; now?: number }) {
   const spots = Object.entries(o.spots || {})
     .filter(([, s]) => s && Number.isFinite(s.t) && s.t > 0 && s.title)
     .sort((a, b) => (b[1].at || 0) - (a[1].at || 0))
     .slice(0, 40);
   return {
     api: o.api, device: o.device, session: o.session || "",
+    // Inside Arise To Do: the To Do sign-in (the server takes it as the same Podster account).
+    ...(o.auth ? { auth: o.auth } : {}),
     speed: es.settings?.speed ?? 1, skipIntro: es.settings?.skipIntro !== false,
     genres: es.genres.slice(0, 12),
     follows: es.follows.slice(0, 100).map((f) => ({ id: f.id, name: f.name, author: f.author, art: f.art })),
@@ -55,19 +57,23 @@ export function mergeCarSpots(mine: Record<string, CarSpot>, car: Record<string,
 
 const readSpots = (): Record<string, CarSpot> => { try { const v = JSON.parse(localStorage.getItem(SPOTS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 
-let installed = false;
+type CarSource = { api: string; device: () => string; session: () => string; auth?: () => string; es: () => Earshot };
+let installed: { publish: () => void } | null = null;
+let source: CarSource | null = null;
 
-/** Starts keeping the car in step. `library()` gives what to hand over right now. */
-export function installCarPlay(o: { api: string; device: () => string; session: () => string; es: () => Earshot }): { publish: () => void } {
-  const none = { publish: () => {} };
-  if (installed || !isNativeApp() || !hasNativePlugin(PLUGIN)) return none;
-  installed = true;
+/** Starts keeping the car in step. Called again (Arise Podcasts opened again in To Do), it points the same
+ *  link at the newer source and gives back the same handle. */
+export function installCarPlay(given: CarSource): { publish: () => void } {
+  source = given;
+  if (installed) return installed;
+  if (!isNativeApp() || !hasNativePlugin(PLUGIN)) return { publish: () => {} };
+  const o: CarSource = { get api() { return source!.api; }, device: () => source!.device(), session: () => source!.session(), auth: () => source!.auth?.() || "", es: () => source!.es() };
 
   let last = "";
   let timer: ReturnType<typeof setTimeout> | null = null;
   const send = () => {
     timer = null;
-    const library = carPlayLibrary(o.es(), { api: o.api, device: o.device(), session: o.session(), spots: readSpots() });
+    const library = carPlayLibrary(o.es(), { api: o.api, device: o.device(), session: o.session(), auth: o.auth?.() || "", spots: readSpots() });
     const key = JSON.stringify({ ...library, at: 0 });
     if (key === last) return;
     last = key;
@@ -102,7 +108,8 @@ export function installCarPlay(o: { api: string; device: () => string; session: 
   onOtherSound("carplay", () => { if (!fromCar) void nativeCall(PLUGIN, NAME, "stop").catch(() => {}); });
 
   publish();
-  return { publish };
+  installed = { publish };
+  return installed;
 }
 
 /** Signed in: the library is saved to the account too (a little while after it changes), so the Apple

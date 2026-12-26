@@ -4,17 +4,18 @@
 // the device), each written down by speech-to-text (server/ariseNotesAi.ts) and charged against the
 // month's minutes, rounded up per recording. Before each piece the minutes left are checked; when they
 // run out the audio is still saved, so it can be written down once minutes come back. Then the AI
-// writes the summary in the chosen template. Action items and dates go to Arise To Duo after the
+// writes the summary in the chosen template. Action items and dates go to Todo Super App after the
 // person checks them (server/ariseNotesHubs.ts).
 //
 // Privacy: audio is deleted once it's written down unless the person chose to keep it (30 days, or
 // always). Each note is only ever read by its owner (or, if they share it with their Family plan or
 // turn on a view-only link, by those people). "Delete everything" removes all of it.
+import { subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  DEFAULT_SETTINGS, DIARIZE_PIECE_SECS, MEMO_MAX_SECS, NOTES_PLANS, NOTES_TEMPLATES, PIECE_MAX_BYTES, PIECE_SECS, PROVIDER_CENTS_PER_MIN,
+  DEFAULT_SETTINGS, DIARIZE_PIECE_SECS, MEMO_MAX_SECS, NOTES_PLANS, NOTES_TEMPLATES, PIECE_MAX_BYTES, PIECE_SECS, PREVIEW_MAX_BYTES, PREVIEW_SECS, PROVIDER_CENTS_PER_MIN,
   aiCents, allows, capText, cleanFamilyCode, cleanIep, cleanSettings, dayWords, familyCode, fmtClock, isTemplateId, monthStartOf, nextMonthStart, noteHtml, noteText,
   planFor, rollAccount, searchQuery, segmentIdx, speakerName, templateAllowed, templateOf, transcribeCheck, transcriptForAi, usageView, warningDue,
   type IepDraft, type NoteForExport, type NoteSummary, type NotesFeature, type NotesPlanId, type NotesTemplateId, type Segment, type UsageView,
@@ -77,6 +78,10 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
   const now = deps.now ?? Date.now;
   const ais = createAttemptLimiter({ max: 60, windowMs: 3600_000, now });
   const pieceLimit = createAttemptLimiter({ max: 400, windowMs: 3600_000, now });
+  // Live words while recording: about two a minute (PREVIEW_SECS), so room for a long meeting and a retry or two.
+  const previewLimit = createAttemptLimiter({ max: 260, windowMs: 3600_000, now });
+  /** Seconds of live words heard per note, so one recording can't be heard twice over (kept a day). */
+  const previewed = new Map<string, { secs: number; at: number }>();
   const shareViews = createAttemptLimiter({ max: 120, windowMs: 600_000, now });
   const joins = createAttemptLimiter({ max: 10, windowMs: 3600_000, now });
 
@@ -288,10 +293,12 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const q = cut(req.query?.q, 120);
       let ids: string[] | undefined;
       if (q) ids = await store.findNotes(user.id, searchQuery([q]) || q);
-      const mine = await store.listNotes([user.id], { ids, limit: 300 });
+      // In a sub hub, only the notes made there; in the main hubs, only theirs (shared/subHubScope.ts).
+      const sub = subHubOf(req.query?.sub);
+      const mine = await store.listNotes([user.id], { ids, limit: 300, sub });
       // Notes family members shared with everyone on the plan.
       const group = (await familyGroup(user.id)).filter((id) => id !== user.id);
-      const shared = group.length && !q ? await store.listNotes(group, { sharedOnly: true, limit: 100 }) : [];
+      const shared = group.length && !q ? await store.listNotes(group, { sharedOnly: true, limit: 100, sub }) : [];
       const names = new Map<number, string>();
       for (const n of shared) if (!names.has(n.ownerId)) names.set(n.ownerId, cut((await deps.getUser(n.ownerId).catch(() => null))?.displayName, 60) || "Family");
       res.set("Cache-Control", "no-store");
@@ -321,7 +328,7 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const privateMode = req.body?.privacy === "private";
       const note = await store.createNote({
         ownerId: user.id, title: typed || cut(req.body?.defaultTitle, 140) || (source === "upload" ? "Uploaded recording" : "New recording"),
-        template, source, status: source === "upload" ? "processing" : "recording", audioKeep: privateMode ? "delete" : ctx.me.settings.audio, folder: cut(req.body?.folder, 40),
+        template, source, status: source === "upload" ? "processing" : "recording", audioKeep: privateMode ? "delete" : ctx.me.settings.audio, folder: cut(req.body?.folder, 40), sub: subHubOf(req.query?.sub),
         extras: { autoTitle: !typed, speakers: !privateMode && allows(ctx.plan, "speakers") && req.body?.speakers !== false, ...(privateMode ? { privacy: "private" } : {}) },
       });
       res.status(201).json({ note: await noteView(note, user), usage: ctx.usage, limits: { pieceSecs: allows(ctx.plan, "speakers") && deps.hear.speakersAvailable() && req.body?.speakers !== false ? DIARIZE_PIECE_SECS : PIECE_SECS, maxSecs: ctx.usage.maxSecs } });
@@ -419,6 +426,39 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const out = await transcribePiece(ctx, note, piece, audio, String(req.headers?.["content-type"] || ""));
       res.status(out.ok ? 200 : out.code === "failed" ? 502 : 402).json(out);
     } catch (e) { fail(res, e, "piece"); }
+  });
+
+  // Live words while recording (Dec 1, 2026: "no transcript is showing"). With speaker labels a piece is 30 minutes, so
+  // nothing showed until then. Every PREVIEW_SECS the phone or browser sends the last few seconds; they're written down
+  // and sent straight back to show on the screen, and nothing is kept: the real transcript still comes from the pieces,
+  // with speakers. It doesn't use the person's minutes, but it needs some left, and only up to the recording's length.
+  app.post("/api/notes/:id/preview", auth, async (req: any, res) => {
+    try {
+      const user = await who(req, res);
+      if (!user) return;
+      if (limited(previewLimit, `u${user.id}`, res)) return;
+      const note = await noteFor(user, req.params.id, res);
+      if (!note) return;
+      if (note.status !== "recording") return res.json({ lines: [] });
+      const audio: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!audio?.length) return res.json({ lines: [] });
+      if (audio.length > PREVIEW_MAX_BYTES) return res.status(413).json({ message: "That bit of audio is too big." });
+      const start = Number(req.query?.start), secs = Number(req.query?.secs) || 0;
+      const ext = String(req.query?.ext || "").toLowerCase();
+      if (!Number.isFinite(start) || start < 0 || secs <= 0 || secs > PREVIEW_SECS * 3 || !EXTS.has(ext)) return res.status(400).json({ message: "That bit of audio doesn't look right." });
+      const ctx = await ctxOf(user);
+      if (ctx.usage.left <= 0 || !deps.hear.available()) return res.json({ lines: [] });
+      const t = now();
+      for (const [k, v] of previewed) if (t - v.at > 86_400_000) previewed.delete(k);
+      const used = previewed.get(note.id)?.secs ?? 0;
+      if (used + secs > ctx.usage.maxSecs + 120) return res.json({ lines: [] });
+      previewed.set(note.id, { secs: used + secs, at: t });
+      const heard = await deps.hear.hear({ audio, ext, mime: String(req.headers?.["content-type"] || "") || MIME[ext] || "", speakers: false, prompt: WHISPER_HINT[note.template] });
+      res.json({ lines: heard.lines.map((l) => ({ start: r2(start + l.start), end: r2(start + Math.max(l.end, l.start)), text: l.text.slice(0, 2000) })).filter((l) => l.text.trim()) });
+    } catch (e: any) {
+      console.error("[notes] preview:", e?.message);
+      if (!res.headersSent) res.json({ lines: [] }); // live words are a nicety: the transcript still comes
+    }
   });
 
   // Private mode: a piece the iPhone already wrote down. Only its text and times arrive, never audio.
@@ -640,7 +680,7 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
     } catch (e) { fail(res, e, "quiz to reader"); }
   });
 
-  // ─── Arise To Duo ──────────────────────────────────────────────────────────
+  // ─── Todo Super App ──────────────────────────────────────────────────────────
   const workAllowed = (u: User) => !!u.isAdmin || ["teacher", "parent", "todo"].includes(String(u.role));
 
   app.get("/api/notes/hubs/targets", auth, async (req: any, res) => {
@@ -723,7 +763,7 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const ext = String(req.query?.ext || "").toLowerCase();
       if (!audio?.length || !EXTS.has(ext)) return res.status(400).json({ message: "No voice memo arrived. Try again." });
       if (secs > MEMO_MAX_SECS + 10 || audio.length > 8_000_000) return res.status(413).json({ message: "Voice memos can be up to 2 minutes." });
-      const note = await store.createNote({ ownerId: user.id, title: "Voice memo", source: "memo", status: "processing", audioKeep: ctx.me.settings.audio, extras: { autoTitle: true, speakers: false } });
+      const note = await store.createNote({ ownerId: user.id, sub: subHubOf(req.query?.sub), title: "Voice memo", source: "memo", status: "processing", audioKeep: ctx.me.settings.audio, extras: { autoTitle: true, speakers: false } });
       const piece: PieceRow = { noteId: note.id, idx: 0, ownerId: user.id, startSecs: 0, secs: r2(secs), ext, state: "new", path: null, provider: "", error: "", bytes: audio.length, createdAt: new Date(now()).toISOString(), updatedAt: new Date(now()).toISOString() };
       await store.savePiece(piece);
       const out = await transcribePiece(ctx, note, piece, audio, String(req.headers?.["content-type"] || ""));

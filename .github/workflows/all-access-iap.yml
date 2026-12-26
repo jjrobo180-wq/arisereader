@@ -1,5 +1,5 @@
 name: All Access in-app subscription (App Store Connect)
-# Sets up Arise All Access ($9.99 a month) as an in-app subscription for To Duo, Fit and Notes.
+# Sets up Arise All Access ($9.99 a month) as an in-app subscription for To Do, Fit and Notes.
 # Safe to run again. See .github/scripts/all_access_iap.py for what it can't do (the website steps).
 on:
   workflow_dispatch:

@@ -1,4 +1,4 @@
-// Arise WorkHub: Makeup tests (a Plugin Gallery plugin). One makeup is a test or quiz for one or more students:
+// Arise WorkHub: Makeup tests (a Plugin Store plugin). One makeup is a test or quiz for one or more students:
 // missed when and why, made up when and where (and who proctors), their accommodations, each score, notes, and
 // attached photos, PDFs and links. It goes on the calendar and the to-do list, its notes save to Notes (where the
 // AI note tools are), and it shows on each student's profile. The rules are shared/hubMakeups.ts.

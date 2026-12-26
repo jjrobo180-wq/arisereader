@@ -55,9 +55,12 @@ const CSS = `
 
 type View = "menu" | "garage" | "tracks" | "race" | "gpStandings" | "online" | "lobby";
 
-export default function AuroraRally() {
+/** `hub`: opened from Arise Arcade in LifeHub, FamilyHub or WorkHub (shared/arcade/adventure.ts), where it is played
+ *  alone against the computer; `onExit` goes back to the hub. */
+export default function AuroraRally({ hub = false, onExit }: { hub?: boolean; onExit?: () => void } = {}) {
   const { user, token } = useAuth();
   const [, navigate] = useLocation();
+  const exit = () => (onExit ? onExit() : navigate("/games"));
   const uid = user?.id ?? "guest";
   const [profile, setProfile] = useState<Profile | null>(null);
   const [save, setSave] = useState<SaveData>(() => loadSave(uid));
@@ -165,7 +168,7 @@ export default function AuroraRally() {
     <div className="ar-font">
       <style>{CSS}</style>
       {view === "menu" && (
-        <Menu save={save} cc={cc} setCc={setCc} onBack={() => navigate("/games")} onSettings={() => setShowSettings(true)} storage={profile ? profile.mode : "loading"}
+        <Menu hub={hub} save={save} cc={cc} setCc={setCc} onBack={exit} onSettings={() => setShowSettings(true)} storage={profile ? profile.mode : "loading"}
           onGp={startGp} onRace={() => { setMode("race"); setView("tracks"); }} onTt={() => { setMode("tt"); setView("tracks"); }} onGarage={() => setView("garage")} onOnline={() => setView("online")} />
       )}
       {view === "garage" && <Garage save={save} act={act} notice={notice} onBack={() => { setNotice(""); setView("menu"); }} />}
@@ -180,8 +183,8 @@ export default function AuroraRally() {
         />
       )}
       {view === "gpStandings" && gp && <GpStandings gp={gp} racers={racers} cc={cc} onDone={finishGpCup} />}
-      {view === "online" && <OnlineMenu token={token || ""} notice={notice} onBack={() => { setNotice(""); setView("menu"); }} onEnter={enterOnline} />}
-      {view === "lobby" && online && (
+      {view === "online" && !hub && <OnlineMenu token={token || ""} notice={notice} onBack={() => { setNotice(""); setView("menu"); }} onEnter={enterOnline} />}
+      {view === "lobby" && online && !hub && (
         <OnlineRoom session={online} myId={String(uid)} token={token || ""} settings={settings} onSettings={setSettings} onLeave={leaveOnline}
           onRaceDone={() => { if (profile) void profile.refresh().then((s2) => setSave({ ...s2 })); }} />
       )}
@@ -196,12 +199,12 @@ interface OnlineSession { net: RacingNet; code: string }
 // Menu
 // ===========================================================================
 
-function Menu({ save, cc, setCc, onBack, onSettings, onGp, onRace, onTt, onGarage, onOnline, storage }: { save: SaveData; cc: number; setCc: (c: number) => void; onBack: () => void; onSettings: () => void; onGp: () => void; onRace: () => void; onTt: () => void; onGarage: () => void; onOnline: () => void; storage: "server" | "local" | "loading" }) {
+function Menu({ hub, save, cc, setCc, onBack, onSettings, onGp, onRace, onTt, onGarage, onOnline, storage }: { hub?: boolean; save: SaveData; cc: number; setCc: (c: number) => void; onBack: () => void; onSettings: () => void; onGp: () => void; onRace: () => void; onTt: () => void; onGarage: () => void; onOnline: () => void; storage: "server" | "local" | "loading" }) {
   const cup = save.cups["aurora-" + cc];
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
-        <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> Games</button>
+        <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black backdrop-blur"><ArrowLeft className="h-5 w-5" /> {hub ? "Back" : "Games"}</button>
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-2 rounded-2xl border border-yellow-300/30 bg-yellow-400/15 px-4 py-3 font-black text-yellow-200"><Coins className="h-5 w-5" /> {save.coins}</span>
           <button onClick={onSettings} className="ar-btn rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur"><Settings className="h-5 w-5" /></button>
@@ -217,11 +220,12 @@ function Menu({ save, cc, setCc, onBack, onSettings, onGp, onRace, onTt, onGarag
             <button key={c.id} onClick={() => setCc(c.id)} className={"ar-btn rounded-xl px-4 py-2 text-sm font-black " + (cc === c.id ? "bg-white text-slate-950" : "bg-white/10 text-white")}>{c.label}<span className="ml-1 text-[10px] opacity-70">{c.sub}</span></button>
           ))}
         </div>
-        <button onClick={onOnline} className="ar-btn mt-6 flex w-full items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 p-5 text-left" style={{ boxShadow: "0 8px 0 #6b21a8" }}>
+        {/* Race online matches readers from a school: never in the hubs. */}
+        {!hub && <button onClick={onOnline} className="ar-btn mt-6 flex w-full items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 p-5 text-left" style={{ boxShadow: "0 8px 0 #6b21a8" }}>
           <span className="flex items-center gap-3"><Globe className="h-9 w-9" /><span><span className="block text-3xl font-black italic uppercase">Race online</span><span className="text-sm font-black opacity-90">Live races against readers from your school · win bonus coins</span></span></span>
           <Play className="h-8 w-8 fill-current" />
-        </button>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        </button>}
+        <div className={(hub ? "mt-6" : "mt-3") + " grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
           <BigButton onClick={onGp} color="from-yellow-300 to-orange-500" shadow="#b45309" icon={<Trophy className="h-7 w-7" />} title="Grand Prix" sub={cup ? `Best: ${ordinal(cup)} place` : "4 races · win the Aurora Cup"} />
           <BigButton onClick={onRace} color="from-pink-400 to-fuchsia-600" shadow="#86198f" icon={<Flag className="h-7 w-7" />} title="Quick Race" sub="Pick any track" />
           <BigButton onClick={onTt} color="from-sky-400 to-blue-600" shadow="#1e3a8a" icon={<Gauge className="h-7 w-7" />} title="Time Trial" sub="Beat your best time" />
@@ -280,7 +284,7 @@ function Garage({ save, act, notice, onBack }: { save: SaveData; act: (fn: (p: P
   const buyBody = (b: BodyDef) => act((p) => p.buyKart(b.id));
   const buyUp = (u: UpgradeId) => act((p) => p.upgrade(body.id, u));
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-6xl items-center justify-between">
         <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
         <span className="flex items-center gap-2 rounded-2xl border border-yellow-300/30 bg-yellow-400/15 px-4 py-3 font-black text-yellow-200"><Coins className="h-5 w-5" /> {save.coins}</span>
@@ -349,7 +353,7 @@ function Garage({ save, act, notice, onBack }: { save: SaveData; act: (fn: (p: P
 
 function TrackSelect({ save, mode, onBack, onPick }: { save: SaveData; mode: Mode; onBack: () => void; onPick: (id: string) => void }) {
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
       <h1 className="ar-glow mx-auto mt-4 max-w-6xl text-5xl font-black italic">{mode === "tt" ? "Time Trial" : "Quick Race"} — pick a track</h1>
       <div className="mx-auto mt-5 grid grid-cols-1 max-w-6xl gap-4 sm:grid-cols-2">
@@ -627,7 +631,7 @@ function OnlineMenu({ token, notice, onBack, onEnter }: { token: string; notice:
   }, [token]);
   const go = async (k: "quick" | "create" | "private" | "join", c?: string) => { if (busy) return; setBusy(true); await onEnter(k, c); setBusy(false); };
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <button onClick={onBack} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Back</button>
       <section className="mx-auto mt-5 max-w-4xl rounded-[2rem] border border-white/10 bg-black/35 p-6 shadow-2xl">
         <p className="text-xs font-black uppercase tracking-[.3em] text-fuchsia-300">Online</p>
@@ -714,7 +718,7 @@ function OnlineRoom({ session, myId, token, settings, onSettings, onLeave, onRac
   const host = meta.hostId === myId;
   const copy = async () => { try { await navigator.clipboard.writeText(meta.code); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
   return (
-    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-4 text-white sm:px-8">
+    <main className="ar-bg min-h-[100dvh] px-4 pb-10 pt-[calc(1rem+var(--sat,0px))] text-white sm:px-8">
       <div className="mx-auto flex max-w-5xl items-center justify-between">
         <button onClick={onLeave} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><ArrowLeft className="h-5 w-5" /> Leave room</button>
         <button onClick={copy} className="ar-btn flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 font-black"><Copy className="h-4 w-4" /> Code <span className="tracking-[.25em] text-fuchsia-300">{meta.code}</span>{copied && <span className="text-xs text-emerald-300">copied!</span>}</button>

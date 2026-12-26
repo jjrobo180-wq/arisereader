@@ -1,4 +1,4 @@
-// Arise WorkHub: 1-on-1 meetings (a Plugin Gallery plugin). Schedule a meeting with a student (once or as a run),
+// Arise WorkHub: 1-on-1 meetings (a Plugin Store plugin). Schedule a meeting with a student (once or as a run),
 // then hold it here: agenda, notes, what the student said, how they're feeling, and next steps that fill your
 // to-do list. Last time's open next steps come up first. Every meeting shows on the student's profile.
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";

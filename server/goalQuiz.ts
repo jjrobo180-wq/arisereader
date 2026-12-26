@@ -6,6 +6,7 @@
 // for goals measured in percent, into the goal's progress
 // (client/src/components/teacher-hub/HubGoalQuiz.tsx).
 import type { Express, RequestHandler } from "express";
+import { plainError } from "./plainError";
 
 
 type Goal = { area?: string; text?: string; baseline?: number; target?: number; unit?: string };
@@ -63,7 +64,7 @@ export function registerGoalQuizRoutes(app: Express, authMiddleware: RequestHand
       if (!process.env.OPENAI_API_KEY && !deps.askAI) return res.status(503).json({ message: "AI is not set up on this site yet." });
       const goalLines = goals.map((g, i) => `${i + 1}. ${clip(g.area, 40) || "Goal"}: ${clip(g.text, 500)} (starts at ${Number(g.baseline) || 0}${g.unit ? ` ${clip(g.unit, 30)}` : ""}, target ${Number(g.target) || 0}${g.unit ? ` ${clip(g.unit, 30)}` : ""})`).join("\n");
       let parsed: any = null;
-      try { parsed = JSON.parse(await askAI(goalQuizPrompt(clip(req.body?.grade, 10), count), `The goals:\n${goalLines}`)); } catch (e: any) { return res.status(502).json({ message: e?.message || "The AI could not write the quiz. Try again." }); }
+      try { parsed = JSON.parse(await askAI(goalQuizPrompt(clip(req.body?.grade, 10), count), `The goals:\n${goalLines}`)); } catch (e: any) { return res.status(502).json({ message: plainError(e, "The AI could not write the quiz. Try again.") }); }
       const questions = cleanGoalQuestions(parsed).map((q) => ({ prompt: q.prompt, options: [q.option_a_text, q.option_b_text, q.option_c_text, q.option_d_text], correct: "ABCD".indexOf(q.correct_answer) }));
       if (questions.length < 2) return res.status(502).json({ message: "The AI's quiz didn't come out right. Try again." });
       return res.json({ title: clip(parsed?.title, 80) || "Skill check", questions });

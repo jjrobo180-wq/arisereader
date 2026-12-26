@@ -1,4 +1,4 @@
-// Arise WorkHub: Incident reports (a Plugin Gallery plugin). Write up what happened with a student, what was done,
+// Arise WorkHub: Incident reports (a Plugin Store plugin). Write up what happened with a student, what was done,
 // and a check-in plan (who to check with, on which days, until when). Today's check-ins are at the top to log.
 // The reports and their check-ins show on the student's profile. The rules are shared/hubIncidents.ts.
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";

@@ -1,5 +1,5 @@
-/* The heading row and page tabs of the plugins inside Arise To Duo (Health & Fitness, Notes, Podcasts, Cooked PT).
-   Colours come from the hub's look (--an-* from shared/notesThemes.ts themeVars), with To Duo's own as the default,
+/* The heading row and page tabs of the plugins inside Todo Super App (Health & Fitness, Notes, Podcasts, Cooked PT).
+   Colours come from the hub's look (--an-* from shared/notesThemes.ts themeVars), with To Do's own as the default,
    and night mode is handled here, so the bar never shows a light outline on a dark page. */
 .sx-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name right" "tabs tabs"; align-items: center; column-gap: 12px; row-gap: 8px; margin: 0 0 12px; }
 .sx-head-tabs { grid-area: tabs; min-width: 0; }
@@ -34,6 +34,16 @@
   background: transparent; font-size: 14px; font-weight: 600; color: var(--an-violet, #6e5ae0); }
 .sx-edit:hover { background: var(--an-card, #fff); }
 
+/* On a phone the heading row stays one tidy line (Dec 2, 2026): Move to FamilyHub and Edit become icons, and the tabs
+   are a little tighter so more of them fit before the row scrolls. */
+@media (max-width: 640px) {
+  .sx-head-extra .move-label, .sx-edit-label { display: none; }
+  .sx-head-extra button { padding: 0 !important; width: 36px; justify-content: center; border-radius: 11px !important; }
+  .sx-edit { padding: 0 10px; }
+  .sx-tab { padding: 0 10px; font-size: 13.5px; gap: 5px; }
+  .sx-tabs-row { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
+}
+
 /* Night mode and dark looks without their own colours */
 .hub-night .sx-head-name, .dark .sx-head-name { color: var(--an-ink, #f4f3fa); }
 .hub-night .sx-tabs, .dark .sx-tabs, .hub-night .sx-icon-btn, .dark .sx-icon-btn { background: color-mix(in srgb, var(--an-ink, #ffffff) 7%, transparent); }
@@ -41,3 +51,18 @@
 .hub-night .sx-tab:hover, .dark .sx-tab:hover { color: var(--an-ink, #fff); }
 .hub-night .sx-tab[aria-selected="true"], .dark .sx-tab[aria-selected="true"] { background: var(--an-card, #2a2740); color: var(--an-ink, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.4); }
 .hub-night .sx-edit, .dark .sx-edit { color: var(--an-violet, #b7a9ff); }
+
+/* LifeHub and WorkHub's night mode (.todo-night): the heading and tabs in light colours even where the plugin set its
+   own day ink (the audit, Dec 25, 2026: Cooked's "Food Diary" was dark grey on the dark page). */
+.todo-night .sx-head-name { color: #f4f3fa; }
+.todo-night .sx-tabs, .todo-night .sx-icon-btn { background: rgba(255, 255, 255, .07); }
+.todo-night .sx-tab, .todo-night .sx-icon-btn { color: #a9a6bd; }
+.todo-night .sx-tab:hover { color: #fff; }
+.todo-night .sx-tab[aria-selected="true"] { background: #2a2740; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.todo-night .sx-edit { color: #b7a9ff; }
+
+/* Red dot: something in this tab is waiting to be tracked today (shared/pluginDots.ts). */
+.sx-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; flex: none; margin-left: 2px; }
+/* Cooked PT's name is its page heading inside To Do, the same size as other plugins' titles, with the open page's
+   own title smaller under the tabs (Dec 13, 2026). */
+.super-cookedpt .sx-head-name { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }

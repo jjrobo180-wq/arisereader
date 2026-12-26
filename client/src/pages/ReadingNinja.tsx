@@ -198,7 +198,7 @@ function PlayView({ index, settings, audio, say, dwell, onHover, onRecord, onRep
       <div ref={host} className="absolute inset-0" style={{ cursor: look ? "none" : "crosshair" }} />
       {error && <div data-ninja-ui className="absolute inset-0 grid place-items-center bg-slate-950 p-6 text-center"><div><p className="text-xl font-black">{error}</p><GazeButton dwell={dwell} onSelect={onLevels} className="mt-5 min-h-14 rounded-2xl bg-white px-6 font-black text-slate-950">Back to levels</GazeButton></div></div>}
 
-      {phase !== "intro" && !end && <div data-ninja-ui className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+      {phase !== "intro" && !end && <div data-ninja-ui className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, var(--sat,env(safe-area-inset-top)))" }}>
         <GazeButton dwell={dwell} onSelect={pause} onHover={onHover} className="pointer-events-auto grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black/45 backdrop-blur" label="Pause"><Pause className="h-6 w-6" /></GazeButton>
         <div className="flex min-w-0 flex-1 justify-center">
           <button type="button" onClick={intro} className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl bg-white/95 py-1.5 pl-1.5 pr-2.5 text-slate-950 shadow-xl sm:gap-3 sm:pr-3">

@@ -2,16 +2,20 @@
 // The iPhone apps ask once per account, before the first AI request. "Allow" is remembered; "Not now" sends
 // nothing and asks again the next time. localStorage is already kept per signed-in account
 // (client/src/lib/accountStorage.ts), so the saved answer follows the account, not the phone.
-/** True only in the Arise To Duo iPhone app's own build (vite.todo.config.ts); unset in tests. */
+/** True only in the Todo Super App iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 
 /** The server's AI routes (the AI-metered list in server/routes.ts, and /api/apps/ai). */
 const AI_PATHS = [
   /\/api\/teacher-hub\/import(\/minutes)?$/,
+  /\/api\/teacher-hub\/parent-email\/ai$/,
   /\/api\/hub-chat$/,
+  /\/api\/assistant$/,
   /\/api\/arise-todo\/food\/estimate$/,
   /\/api\/life-plan\/build$/,
   /\/api\/accountability\/ai\/(worksheet|quiz)$/,
+  /\/api\/quizzes\/ai$/,
+  /\/api\/team-chat\/ai$/,
   /\/api\/sleep-finder\/ask$/,
   /\/api\/comprehension\/review\/[^/]+\/suggest$/,
   /\/api\/apps\/ai$/,
@@ -20,7 +24,8 @@ const AI_PATHS = [
 ];
 
 const KEY = "arise-ai-consent-v1";
-export const AI_PROVIDERS = "OpenAI, Groq and Perplexity";
+/** Who the AI providers are (named in the privacy policy; the consent sheet says "third-party AI providers"). */
+export const AI_PROVIDERS = "OpenAI and Groq (and Google for web look-ups, which get only your question)";
 export const AI_OFF_MESSAGE = "AI is off because you chose not to send text to our AI providers. You can allow it the next time you use an AI feature.";
 
 export function isAiRequest(method: string, url: string): boolean {

@@ -1,0 +1,54 @@
+/* Sleep Score in the To Do look (QuietSleep.tsx). Colors come from qp.css (--q-*), so night and the Finder, iPad
+   and Lilac looks follow by themselves. */
+.qp .qs-gap { margin-top: 14px; }
+.qp .qs-after { margin-top: 10px; }
+.qp .qs-big { margin: 4px 0; font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--q-strong); text-align: center; font-variant-numeric: tabular-nums; }
+.qp .qs-mid { margin: 4px 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; color: var(--q-strong); font-variant-numeric: tabular-nums; }
+.qp .qs-hero { display: flex; align-items: center; gap: 16px; }
+.qp .qs-hero .qp-btn { align-self: flex-start; }
+.qp .qs-part { display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 10px; font-size: 12.5px; }
+.qp .qs-part > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.qp .qs-stages { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--q-sunk); }
+.qp .qs-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.qp .qs-actions .qp-btn:first-child { flex: 1 1 100%; }
+.qp .qs-actions .qp-btn:not(:first-child) { flex: 1 1 0; }
+@media (min-width: 640px) { .qp .qs-actions .qp-btn:first-child { flex: 0 1 auto; } .qp .qs-actions .qp-btn:not(:first-child) { flex: 0 1 auto; } }
+/* While you sleep: a dark card, the same in day and night. */
+.qp .qs-night { margin-top: 14px; text-align: center; background: #191919; color: #e9e9e7; box-shadow: none; padding: 28px 18px; }
+.qp .qs-night .qs-big { color: #fff; font-size: 44px; }
+.qp .qs-night .qp-muted { color: #9b9a97; }
+.qp .qs-night .qp-btn:not(.is-main) { background: #2f2f2f; color: #e9e9e7; }
+.qp .qs-night .qp-btn.is-main { background: #fff; color: #191919; }
+/* Hours bars. */
+.qp .qs-bars { position: relative; display: flex; align-items: stretch; gap: 3px; height: 140px; padding-top: 6px; }
+.qp .qs-bar-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.qp .qs-bar-col i { display: block; width: 100%; max-width: 34px; border-radius: 4px 4px 2px 2px; background: var(--q-muted); opacity: .45; transition: height .4s ease; }
+.qp .qs-bar-col i.is-met { background: var(--q-strong); opacity: 1; }
+.qp .qs-bar-col i.is-none { background: var(--q-sunk); opacity: 1; }
+.qp .qs-bar-col span { height: 12px; font-size: 10.5px; color: var(--q-faint); }
+.qp .qs-goal { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--q-faint); pointer-events: none; }
+.qp .qs-goal span { position: absolute; right: 0; top: -15px; font-size: 10px; color: var(--q-faint); background: var(--q-card); padding: 0 3px; }
+/* Month calendar. */
+.qp .qs-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.qp .qs-cal > b { font-size: 11px; font-weight: 500; color: var(--q-faint); text-align: center; padding-bottom: 2px; }
+.qp .qs-cal > button { height: 50px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: var(--q-raised); color: var(--q-faint); font-size: 12px; }
+.qp .qs-cal > button:disabled { cursor: default; opacity: .7; }
+.qp .qs-cal > button em { font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--q-strong); }
+.qp .qs-cal > button span { font-size: 10px; }
+.qp .qs-cal > button.is-today { box-shadow: inset 0 0 0 1.5px var(--q-strong); }
+.qp .qs-cal > button.is-ok { background: var(--q-ok-soft); }
+.qp .qs-cal > button.is-accent { background: var(--q-accent-soft); }
+.qp .qs-cal > button.is-warn { background: var(--q-warn-soft); }
+.qp .qs-cal > button.is-bad { background: var(--q-bad-soft); }
+/* Bedtime calculator picks. */
+.qp .qs-pick { display: flex; flex-direction: column; gap: 2px; padding: 10px 10px; min-width: 0; border-radius: 8px; background: var(--q-raised); }
+.qp .qs-pick b { white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--q-strong); font-variant-numeric: tabular-nums; }
+.qp .qs-pick span { font-size: 11.5px; color: var(--q-muted); }
+/* Sleep sounds. */
+.qp .qs-sound { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 104px; padding: 12px; border-radius: var(--q-radius, 8px); background: var(--q-raised); text-align: left; }
+.qp .qs-sound b { margin-top: auto; font-size: 15px; font-weight: 600; color: var(--q-strong); }
+.qp .qs-sound > span:last-child { font-size: 12px; color: var(--q-muted); }
+.qp .qs-sound-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 15px; background: var(--q-card); color: var(--q-strong); }
+.qp .qs-sound.is-on { background: var(--q-ink); }
+.qp .qs-sound.is-on b, .qp .qs-sound.is-on > span:last-child { color: var(--q-ink-text); }
+.qp .qs-sound.is-on .qs-sound-icon { background: rgba(255,255,255,.16); color: var(--q-ink-text); }

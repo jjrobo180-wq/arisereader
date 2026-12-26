@@ -1,22 +1,24 @@
-// Podster inside Arise To Duo: Podster's own pages (its home page, the swipe feed, audiobooks, music, radio,
-// news, Study Podster, Social, the library…) as To Duo's row of pages instead of Podster's side menu and tab
-// bar, in To Duo's look. Signed in with the To Duo account: the server turns the To Duo sign-in into the same
+// Podster inside Todo Super App: Podster's own pages (its home page, the swipe feed, audiobooks, music, radio,
+// news, Study Podster, Social, the library…) as To Do's row of pages instead of Podster's side menu and tab
+// bar, in To Do's look. Signed in with the To Do account: the server turns the To Do sign-in into the same
 // Podster account the Podster app uses (server/earshot.ts, the podscroll gate), so there's no second sign-in.
-// What the person follows, likes and saves is kept with the rest of their To Duo (family.earshot).
+// What the person follows, likes and saves is kept with the rest of their To Do (family.earshot).
 import { isNativeApp } from "@/lib/nativeApp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/lib/queryClient";
 import { applySignal, emptyEarshot, type Earshot, type PodEpisode, type Signal } from "@shared/earshot";
-import { superAppOf } from "@shared/superApps";
+import { duoAppHash, superAppOf } from "@shared/superApps";
+import { MEDIA_PLUGIN_BY_ID, mediaAsApp, type MediaPluginId } from "@shared/mediaPlugins";
+import { SocialApp } from "@/components/family-hub/earshot/social/SocialApp";
 import type { Family } from "@shared/familyHub";
 import { LIGHT_SHEETS_CSS, Player, Setup, forceTheme, setCleanEnabled, type NowPlaying, type PlayerControl } from "@/components/family-hub/earshot/EarshotPlayer";
 import { LIGHT_CSS } from "@/components/family-hub/earshot/EarshotSocial";
 import { Home, type View } from "../../../../podscroll/Home";
 import { setWikiMeter } from "../../../../podscroll/wikiPlayer";
 import { downloads, installDownloads } from "../../../../podscroll/downloads";
+import { installCarPlay } from "../../../../podscroll/carplay";
 import { PagePicker, PageStrip, SuperHead, useSuperPages } from "./SuperShell";
-import { podDevice, syncDuoPodPush } from "./podsterLink";
+import { podDevice, podsterBase, syncDuoPodPush } from "./podsterLink";
 import "./podster-duo.css";
 
 type PlayerTab = "openmic" | "social" | "library";
@@ -38,27 +40,35 @@ const STARTER_GENRES = ["comedy", "news", "science", "tech", "truecrime", "histo
 
 export type PodsterStart = { page?: string | null; s?: string | null; e?: string | null };
 
-export default function PodsterInDuo({ family, setFamily, say, night, start }: { family: Family; setFamily: (update: (f: Family) => Family) => void; say: (m: string) => void; night: boolean; start?: PodsterStart | null }) {
+/** `only`: one part of Podster as its own plugin (Audiobooks, Music, Radio, Study Podster, Arise Social: shared/superApps.ts
+ *  MEDIA_PLUGINS, Dec 12, 2026): its own name at the top, just its own screen, no row of Podster's pages. */
+export default function PodsterInDuo({ family, setFamily, say, night, start, only }: { family: Family; setFamily: (update: (f: Family) => Family) => void; say: (m: string) => void; night: boolean; start?: PodsterStart | null; only?: MediaPluginId }) {
+  const media = only ? MEDIA_PLUGIN_BY_ID.get(only) ?? null : null;
   const app = superAppOf("podster")!;
+  const headApp = media ? mediaAsApp(media) : app;
+  const social = media?.page === "social";
   const { token, user } = useAuth();
   const { pages, save } = useSuperPages(app, family, setFamily);
   const [picking, setPicking] = useState(false);
-  const base = (API_BASE || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
+  // In the iPhone app the page's own address is capacitor://localhost, where there's no server: Podster's requests,
+  // audio and live rooms go to the app's server instead. (They went to the app itself, so the home page's podcast
+  // cards stayed grey placeholders forever: the owner, Dec 11, 2026.)
+  const base = podsterBase();
   const device = useMemo(podDevice, []);
   const student = user?.role === "student";
 
-  // To Duo's Day or Night, before anything draws (and given back when Podster closes).
+  // To Do's Day or Night, before anything draws (and given back when Podster closes).
   const themed = useRef(false);
   if (!themed.current) { forceTheme(night ? "dark" : "light", true); themed.current = true; }
   useEffect(() => { forceTheme(night ? "dark" : "light"); }, [night]);
   useEffect(() => () => forceTheme(null), []);
 
-  // What's followed, liked and saved: kept in To Duo with the rest of the person's things.
+  // What's followed, liked and saved: kept in To Do with the rest of the person's things.
   const es: Earshot = family.earshot ?? emptyEarshot();
   const esRef = useRef(es); esRef.current = es;
   const update = useCallback((fn: (e: Earshot) => Earshot) => setFamily((f) => ({ ...f, earshot: fn(f.earshot ?? emptyEarshot()) })), [setFamily]);
 
-  // The To Duo sign-in on every request; the server answers as this person's Podster account.
+  // The To Do sign-in on every request; the server answers as this person's Podster account.
   const api = useCallback(async (path: string, init?: { method?: string; body?: unknown }) => {
     const url = base + path.replace(/^\/api\/earshot/, "/api/podscroll");
     let res!: Response;
@@ -88,12 +98,12 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const liveBase = base.replace(/^http/, "ws");
   const shareLink = useCallback((show: { id: string }, ep: { id: string }) => `https://arisetodo.com/podster/app/?s=${show.id}&e=${ep.id}`, []);
 
-  // Signed in to Podster as the To Duo account (anyone with an email on their account).
+  // Signed in to Podster as the To Do account (anyone with an email on their account).
   const [acct, setAcct] = useState<{ signedIn: boolean; email: string | null }>({ signedIn: false, email: null });
   useEffect(() => { api("/api/earshot/account").then((b) => setAcct({ signedIn: !!b?.signedIn, email: b?.email ?? null })).catch(() => {}); }, [api]);
   const pro = acct.signedIn;
   const proRef = useRef(pro); proRef.current = pro;
-  // Ad-free listening is Arise To Duo Unlimited, the same as in the Podster app.
+  // Ad-free listening is Todo Super App Unlimited, the same as in the Podster app.
   const [paid, setPaid] = useState(false);
   useEffect(() => { if (!pro) { setPaid(false); return; } let alive = true; api("/api/earshot/ad-free").then((j) => { if (alive) setPaid(!!j?.adFree); }).catch(() => {}); return () => { alive = false; }; }, [pro, api]);
   // In the iPhone app episodes play exactly as their publishers made them: no ad skipping and no ad-free
@@ -103,7 +113,7 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const adMode = adFreeHere ? ("auto" as const) : ("off" as const);
   const shown = useMemo(() => ({ ...es, settings: { ...es.settings, adMode } }), [es, adMode]);
   const shownRef = useRef(shown); shownRef.current = shown;
-  const join = useCallback(() => say(pro ? "You're signed in to Podster with your To Duo account." : "Podster uses your To Duo account. Add an email to your account in To Duo's settings to post and keep your place."), [pro, say]);
+  const join = useCallback(() => say(pro ? "You're signed in to Podster with your To Do account." : "Podster uses your To Do account. Add an email to your account in To Do's settings to post and keep your place."), [pro, say]);
 
   // The AI reader for Wiki podcasts spends AI minutes (shared with Arise Notes), and downloads for later.
   useEffect(() => {
@@ -126,15 +136,22 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const signal = useCallback((genre: string, s: Signal) => { pending.current.push({ genre, signal: s }); if (!flushT.current) flushT.current = setTimeout(flush, 5000); }, [flush]);
   useEffect(() => () => flush(), [flush]);
 
-  // New-episode alerts on this iPhone, through To Duo's notifications (server/podPush.ts sends them to To Duo).
+  // New-episode alerts on this iPhone, through To Do's notifications (server/podPush.ts sends them to To Do).
   const followKey = es.follows.map((f) => f.id).join(",");
   useEffect(() => {
     const t = setTimeout(() => syncDuoPodPush(token, es.follows.map((f) => f.id)), 1500);
     return () => clearTimeout(t);
   }, [followKey, token]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // CarPlay (native/arise-carplay): the car gets this person's shows, saved and liked episodes and where they
+  // are in each, signed in as the To Do account. Outside the iPhone app, or a build without CarPlay, nothing.
+  const tokenRef = useRef(token); tokenRef.current = token;
+  const car = useRef<{ publish: () => void } | null>(null);
+  useEffect(() => { car.current = installCarPlay({ api: base || "https://arisereader.onrender.com", device: () => device, session: () => "", auth: () => tokenRef.current || "", es: () => esRef.current }); }, [base, device]);
+  useEffect(() => { car.current?.publish(); }, [es, token]);
+
   // ── Pages ──
-  const first = start?.page && (HOME_VIEWS[start.page] || isPlayerPage(start.page)) ? start.page : start?.s && start?.e ? "feed" : "home";
+  const first = media ? (social ? "home" : media.page) : start?.page && (HOME_VIEWS[start.page] || isPlayerPage(start.page)) ? start.page : start?.s && start?.e ? "feed" : "home";
   const [page, setPage] = useState<string>(first);
   const [view, setView] = useState<View>(HOME_VIEWS[first] ?? { kind: "home" });
   const onPlayer = isPlayerPage(page);
@@ -160,12 +177,14 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
     if (mode?.id === "__newsradio" && feedSeenRef.current && nowPodRef.current?.live) { setFeedTab(undefined); setTabNonce((n) => n + 1); setPage("feed"); return; }
     setFeedStart(at ?? null); setFeedTab(tab); setFeedMode(mode ?? null); setFeedKey((k) => k + 1); setFeedSeen(true); setPage(to);
   }, [update]);
-  const pick = (id: string) => {
+  const pick = (to: string) => {
+    const id = media && to === "home" ? media.page : to;
     setEditing(false);
     if (isPlayerPage(id)) { openFeed(undefined, PLAYER_PAGES[id]); return; }
     setView(HOME_VIEWS[id] ?? { kind: "home" }); setPage(id); window.scrollTo({ top: 0 });
   };
-  const onView = useCallback((v: View) => { setView(v); setPage(podsterPageOf(v)); }, []);
+  // In a one-part plugin, Podster's own "Home" goes back to that part's screen, not the Podcasts home page.
+  const onView = useCallback((v: View) => { setView(media && v.kind === "home" ? (HOME_VIEWS[media.page] ?? v) : v); setPage(media ? media.page : podsterPageOf(v)); }, [media]);
   // A new-episode alert tapped while Podster is already open (#/to-do?go=podster&s=…&e=…).
   const startKey = `${start?.page ?? ""}|${start?.s ?? ""}|${start?.e ?? ""}`;
   const firstStart = useRef(startKey);
@@ -179,9 +198,18 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const strip = pages.includes(page) ? pages : [...pages, page];
   const setup = editing || (onPlayer && !es.setupDone);
   const day = !night;
-  return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid="super-app-podster">
-    <SuperHead app={app} onSettings={() => setPicking(true)} settingsLabel="Pick your Podster pages" tabs={<PageStrip app={app} pages={strip} current={page} onPick={pick} />} />
-    {setup && <div className={`overflow-hidden rounded-[1.5rem] px-3 py-6 ${day ? "ps-light bg-white ring-1 ring-[#e7e8f0]" : "bg-[#120e14]"}`} data-testid="podster-setup">
+  // Arise Social: a social network of its own (posts, photos, videos, polls, stories, messages), on the same accounts.
+  // An episode someone posts opens in Arise Podcasts.
+  if (social) return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid="super-app-arisesocial">
+    <SuperHead app={headApp} />
+    {student ? <p className="px-5 py-10 text-center text-sm font-semibold text-slate-600" data-testid="arisesocial-student">Arise Social isn't available on student accounts.</p>
+      // The social app fills a box of its own (its screens scroll inside it), above To Duo's tab bar.
+      : <div className="pod-quiet arise-social-host" data-testid="arisesocial-app"><style>{".arise-social-host{position:relative;height:calc(100dvh - 10.5rem);min-height:460px}.arise-social-host>.sx-social-root{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:16px}@media (min-width:1024px){.arise-social-host{height:calc(100dvh - 9rem)}}"}</style><SocialApp brand="arise" api={api} say={say} night={night} theme={night ? "dark" : "light"} onThemeChange={() => {}}
+        onPlay={(show, ep) => { location.hash = duoAppHash("podster", { s: show.id, e: ep.id }); }} /></div>}
+  </div>;
+  return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid={media ? `super-app-${media.id}` : "super-app-podster"}>
+    {media ? <SuperHead app={headApp} /> : <SuperHead app={app} onSettings={() => setEditing(true)} settingsLabel="Arise Podcasts settings: your interests" tabs={<PageStrip app={app} pages={strip} current={page} onPick={pick} onEdit={() => setPicking(true)} />} />}
+    {setup && <div className={`pod-quiet-setup ${day ? "ps-light" : ""}`} data-testid="podster-setup">
       {day && <style>{LIGHT_CSS + LIGHT_SHEETS_CSS}</style>}
       <Setup brand="Arise Podcasts" initial={es} student={student} onCancel={() => setEditing(false)} onDone={(genres, pace) => {
         update((e) => {
@@ -194,7 +222,8 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
         say(onPlayer ? "Tap a cover to listen. Swipe up for the next one." : "Your home page now follows your interests.");
       }} />
     </div>}
-    <div style={{ display: !setup && !onPlayer ? "block" : "none" }} className="overflow-hidden rounded-[1.5rem] ring-1 ring-[#e7e8f0]" data-testid="podster-home">
+    {/* The hubs' new look (prototype 1, "Quiet home", Dec 7, 2026): the page in the page's own flow, no card around it. */}
+    <div style={{ display: !setup && !onPlayer ? "block" : "none" }} className="pod-quiet" data-testid="podster-home">
       <Home embed={{ view, onView }} visible={!setup && !onPlayer} nowPod={nowPod} onPodToggle={() => podCtl.current?.toggle()} onPodOpen={() => openFeed()}
         es={shown} update={update} api={api} say={say} onOpenFeed={openFeed} onEditInterests={() => setEditing(true)} pro={pro} paid={paid}
         onJoin={join} onSignIn={join} email={acct.email || user?.email || ""} onSignOut={() => {}} device={device}

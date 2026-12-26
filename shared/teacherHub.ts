@@ -5,6 +5,7 @@
 // JSON object per teacher (server/teacherHub.ts).
 
 import { cleanDaily } from "./dailySettings";
+import { cleanSports } from "./todoSports";
 import { cleanIepDrafts } from "./iepWriter";
 import { cleanLock } from "./privacyLock";
 import { cleanBlocks, type SchoolBlock } from "./hubBlocks";
@@ -43,6 +44,8 @@ export type Student = {
    * with a full profile and in every student list like the rest. Left out of IEP-only lists (shared/hubSupplementary.ts).
    */
   supplementary?: boolean;
+  /** The cover picked for the student's card on the caseload (an index into COVERS, shared/hubStudentCards.ts). */
+  cover?: number;
 };
 
 export type Meeting = { id: string; /** Things it is linked to (shared/hubLinks.ts). */ links?: import("./hubLinks").HubLink[]; student: string; type: string; date: string; /** "HH:MM", or "". */ time?: string; end?: string; room?: string; notes: string; done: boolean; /** Progress through the ten steps (shared/meetingSteps.ts). */ plan?: StepPlan;
@@ -56,6 +59,10 @@ export type Lesson = { id: string; title: string; subject: string; group: string
 export type Task = { id: string; /** Things it is linked to (shared/hubLinks.ts). */ links?: import("./hubLinks").HubLink[]; title: string; dueDate: string; /** Optional HH:MM local time on the due date. */ dueTime?: string; recurring: string; done: boolean; /** "high" floats a to-do up when sorting by importance. */ priority?: "high"; /** The to-do list it is on (workspace.taskLists), like LifeHub's lists. Not set means no list. */ listId?: string; /** Tucked away out of every view (Archived shows it) without being deleted. */ archived?: boolean; /** The day a repeating to-do was last checked off. */ lastDone?: string;
   /** Anything worth keeping with it: details, a phone number, a link. */
   notes?: string;
+  /** The student it is an action step for (IEP student cards, shared/studentTodos.ts). */
+  student?: string;
+  /** Where it happens: a store, an address, a room (set while adding, Dec 12, 2026). */
+  location?: string;
   /** Set when the to-do came from the Apple Reminders app (see shared/appleReminders.ts): which reminder it is. */
   appleId?: string;
   /** Set when the to-do was made from a saved email (see shared/hubEmails.ts). */
@@ -64,6 +71,16 @@ export type Task = { id: string; /** Things it is linked to (shared/hubLinks.ts)
   doneAt?: string;
   /** For a repeating to-do that just moved on to its next time: where it was, so that can be undone for a day. */
   rolled?: { dueDate: string; lastDone?: string; at: string };
+  /** The Tasks designs (shared/taskDesigns.ts, Dec 5, 2026): smaller steps to check off, being worked on now
+   *  ("doing": the Doing column), the box it was put in (the four-box design), and its own card color. */
+  steps?: { id: string; title: string; done: boolean }[];
+  status?: "doing";
+  quad?: "now" | "plan" | "hand" | "later";
+  color?: string;
+  /** People tagged on it (shared/taskTags.ts): it shows on their own Tasks too. */
+  tags?: { id: number; name: string }[];
+  /** Who tagged them (in a shared FamilyHub, the one whose app keeps the tags up to date). */
+  taggedBy?: number;
 };
 export type NoteItem = { id: string; /** Things it is linked to (shared/hubLinks.ts). */ links?: import("./hubLinks").HubLink[]; /** Needs the hub passcode to open (shared/privacyLock.ts). */ locked?: boolean; /** "" for a note that is not about one student (a staff meeting, a training). */ student: string; type: string; body: string; date: string; /** Formatted version from the note editor (shared/richNote.ts); body stays the plain text. */ html?: string; /** What the note is called, if it was given a name ("Staff meeting, Oct 7"). */ title?: string;
   /** More students the note is about (a group check-in, a meeting about several students). `student` stays the first. */
@@ -202,7 +219,7 @@ export type IepGuide = {
 };
 
 export const HUB_TABS = [
-  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "gradeplans", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "reader", "admin",
+  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports", "weather", "reader", "admin",
   "readerStudents", "readerApprovals", "readerParents", "readerQuizzes", "readerGames", "readerPrizes", "readerLive", "readerScenes",
   "readerAdvisory", "readerCatalog",
 ] as const;
@@ -217,14 +234,18 @@ export const WORK_BUILT_IN_TABS: readonly HubTab[] = ["overview", "start", "cale
  *  The Reader's own screens and the admin console aren't here: those are decided by role and plan,
  *  not by the App Store. */
 export const WORK_ADD_ON_TABS: readonly HubTab[] = [
-  "caseload", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "gradeplans", "coach", "lessons", "arise", "behavior", "passes", "attendance",
-  "gradebook", "wall", "parents", "schedules", "email",
+  "caseload", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "arise", "behavior", "passes", "attendance",
+  "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports", "weather",
 ];
 
 /** Whether a WorkHub screen shows. The built-in four unless switched off; an App Store screen only
  *  once it has been added. An administrator sees everything, so nothing is hidden while running
  *  the site. (The Reader and admin screens are gated elsewhere, by role and plan.) */
+/** Screens the owner removed (Dec 2, 2026): never shown, for admins too. Their saved data is kept, not deleted. */
+// The old Email screen went once Arise Mail took its place (the owner, Dec 5, 2026: "get rid of this email plugin").
+export const RETIRED_TABS: readonly HubTab[] = ["makeups", "retakes", "email"];
 export const isTabOn = (tab: HubTab, visible: Partial<Record<HubTab, boolean>>, isAdmin = false): boolean => {
+  if (RETIRED_TABS.includes(tab)) return false;
   // An App Store screen shows once it has been added — and always for an administrator, who needs
   // every screen to run the site. (Checking `!== false` wouldn't do for an admin: a new workspace
   // writes these as false, which is the default rather than a choice anyone made.)
@@ -237,11 +258,15 @@ export type Workspace = {
   incidents?: import("./hubIncidents").Incident[];
   /** 1-on-1 meetings with students (shared/hubOneOnOne.ts). */
   oneOnOnes?: import("./hubOneOnOne").OneOnOne[];
+  /** Automations: "When … then …" rules (shared/automations.ts). */
+  automations?: import("./automations").AutomationSet;
   /** Makeup tests (shared/hubMakeups.ts). */
   makeups?: import("./hubMakeups").Makeup[];
   /** Grade Plans: plans for missing and failed work, and its settings (shared/gradePlans.ts). */
   gradePlans?: import("./gradePlans").GradePlan[];
   gradePlanSettings?: import("./gradePlans").GradePlanSettings;
+  /** Problem Solver: problems solved lately (shared/problemSolver.ts). No photos are kept. */
+  solved?: import("./problemSolver").SolvedProblem[];
   /** Coach: what was tried with each student and whether it worked, and saved lesson prep (shared/hubCoach.ts). */
   helpLogs?: import("./hubCoach").HelpLog[];
   coachPreps?: import("./hubCoach").SavedPrep[];
@@ -319,6 +344,10 @@ export type Workspace = {
   hiddenCalendars?: string[];
   /** Daily check-ins in Tasks (shared/dailyCheckins.ts): what's shown, times, hand-made ones. Not set until changed. */
   daily?: import("./dailySettings").DailySettings;
+  /** Sports: teams followed and the next game's to-dos (shared/todoSports.ts). Not set until used. */
+  sports?: import("./todoSports").SportsData;
+  /** Weather: the town and °F/°C, as in LifeHub (shared/familyHub.ts WeatherPrefs). Not set until used. */
+  weather?: { place: string; unit: "F" | "C" };
 };
 export type TaskList = { id: string; name: string; color: string };
 
@@ -338,7 +367,7 @@ export function emptyWorkspace(): Workspace {
 
 /** The saved lists behind each App Store screen: if any has something in it, the screen is in use. */
 const TAB_DATA: Partial<Record<HubTab, readonly string[]>> = {
-  caseload: ["students"], minutes: ["services", "serviceLogs", "pushInNotes"], iep: ["meetings", "guides"], lessons: ["lessons", "lessonClasses"],
+  caseload: ["students"], minutes: ["services", "serviceLogs", "pushInNotes"], iep: ["meetings", "guides"], retakes: ["retakes"], lessons: ["lessons", "lessonClasses"],
   arise: ["ariseRecords"], behavior: ["behavior"], attendance: ["attendance"], gradebook: ["assignments", "gradeScores"],
   parents: ["parentLogs"], schedules: ["schedules"], email: ["emails"], prep: ["prepChecks"],
 };
@@ -370,6 +399,8 @@ export function normalizeWorkspace(raw: any): Workspace {
     ...raw,
     lock: cleanLock(raw.lock),
     daily: cleanDaily(raw.daily),
+    sports: raw.sports ? cleanSports(raw.sports) : undefined,
+    weather: raw.weather && typeof raw.weather === "object" && typeof raw.weather.place === "string" ? { place: String(raw.weather.place).slice(0, 80), unit: raw.weather.unit === "C" ? "C" : "F" } : undefined,
     profile: { ...base.profile, ...(raw.profile || {}), ...(raw.profile?.banner ? { banner: cleanBanner(raw.profile.banner) } : {}), accent: cleanAccent(raw.profile?.accent) || undefined },
     // Workspaces saved before the App Store had WorkHub screens had every tab written as `true`
     // by the old default, which would read as "already added" and leave nothing to add. Those are
@@ -417,6 +448,8 @@ export function normalizeWorkspace(raw: any): Workspace {
   // Phone reminder choices (shared/hubNotify.ts). Not set means the defaults.
   if (raw.notify && typeof raw.notify === "object") out.notify = cleanHubNotify(raw.notify); else delete out.notify;
   if (!out.daily) delete out.daily;
+  if (!out.sports) delete out.sports;
+  if (!out.weather) delete out.weather;
   return out as Workspace;
 }
 
@@ -665,12 +698,22 @@ export function clock12(time: string): string {
 
 const joined = (...parts: unknown[]) => parts.map((p) => (p === null || p === undefined || p === "" ? "" : String(p))).filter(Boolean).join(" · ");
 
+/** "2026-12-17" → "Thu, Dec 17" (the year too when it isn't this year's). */
+function dayWords(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  const thisYear = new Date().getUTCFullYear() === d.getUTCFullYear();
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
 /** Two short lines that say what a suggested item is, for the review screen. */
 export function describeHubItem(kind: HubImportKind, item: HubImportItem): { title: string; detail: string } {
   const s = (name: string) => String(item[name] ?? "");
   const clock = s("start") ? (s("end") ? `${clock12(s("start"))} – ${clock12(s("end"))}` : clock12(s("start"))) : "";
   switch (kind) {
-    case "tasks": return { title: s("title"), detail: joined(s("dueDate") ? `Due ${s("dueDate")}` : "No due date", s("recurring")) };
+    // "Due Thu, Dec 17 · 3:00 PM": a readable day, and the reminder's time shown before it's added (Dec 12, 2026: it
+    // showed "Due 2026-12-17" and left the time out).
+    case "tasks": return { title: s("title"), detail: joined(s("dueDate") ? `Due ${dayWords(s("dueDate"))}` : "No due date", s("dueTime") && clock12(s("dueTime")), s("recurring")) };
     case "events": return { title: s("title"), detail: joined(s("date"), clock || "All day", s("location")) };
     case "meetings": return { title: joined(s("student") || "No student yet", s("type")), detail: joined(s("date") || "No date", s("notes")) };
     case "goals": return { title: joined(s("student"), s("area") || "Goal"), detail: joined(s("text"), `${s("baseline") || 0} → ${s("target") || "?"}${s("unit") ? ` ${s("unit")}` : ""}`, s("targetDate") && `by ${s("targetDate")}`) };

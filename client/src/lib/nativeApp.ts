@@ -1,7 +1,7 @@
-// The Arise To Duo iPhone app runs this same site from capacitor://localhost. These helpers say when
+// The Todo Super App iPhone app runs this same site from capacitor://localhost. These helpers say when
 // we're inside it and call its native plugins (Apple Health, Calendar) without importing their
 // JavaScript packages, so the website build never depends on them.
-/** True only in the Arise To Duo iPhone app's own build (vite.todo.config.ts); unset in tests. */
+/** True only in the Todo Super App iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 type Bridge = {
   PluginHeaders?: { name: string }[];
@@ -10,8 +10,10 @@ type Bridge = {
 
 const bridge = (): Bridge | null => (typeof window !== "undefined" ? ((window as any).Capacitor as Bridge) || null : null);
 
-/** True inside the iPhone app (the bundled page, not the website in Safari). */
-export const isNativeApp = (): boolean => typeof window !== "undefined" && window.location.protocol === "capacitor:";
+/** True inside the iPhone app (the bundled page, not the website in Safari). The iPhone screen check
+ *  (.github/workflows/iphone-screens.yml) builds the app with VITE_IPHONE_CHECK=1 to run it as the iPhone app does in a
+ *  test browser; the App Store and website builds never set it. */
+export const isNativeApp = (): boolean => typeof window !== "undefined" && (window.location.protocol === "capacitor:" || (import.meta as any).env?.VITE_IPHONE_CHECK === "1");
 /** Opens a website outside the app, once. In the iPhone apps the app hands the address to Safari; it must
  *  not also be loaded a second way, or a one-use sign-in link is spent before the visible tab uses it. */
 export function openOutside(url: string): void {
@@ -27,7 +29,7 @@ export function openOutside(url: string): void {
   if (!opened) window.location.href = url;
 }
 
-/** Which iPhone app this build is (set at build time with VITE_NATIVE_APP): Arise To Duo ("todo"),
+/** Which iPhone app this build is (set at build time with VITE_NATIVE_APP): Todo Super App ("todo"),
  *  Arise Reader for students ("reader"), or Arise Reader Educator for teachers and parents. */
 export type NativeFlavor = "todo" | "reader" | "educator" | "fit" | "eyegaze" | "trainer" | "notes" | "talk" | "undercover";
 export const nativeFlavor = (): NativeFlavor => {
@@ -52,9 +54,9 @@ export const isUndercoverApp = (): boolean => isNativeApp() && nativeFlavor() ==
  *  titled "Ask AI", with no looks that disguise it and nothing that hides it (App Review 5.6). */
 export const plainAsk = (): boolean => isNativeApp() && nativeFlavor() !== "undercover";
 /** Each app's name, bundle id (Sign in with Apple asks for it) and server. All three use the same
- *  server, through arisetodo.com, the address the Arise To Duo app is already allowed to call. */
+ *  server, through arisetodo.com, the address the Todo Super App is already allowed to call. */
 export const NATIVE_APPS: Record<NativeFlavor, { name: string; bundle: string; api: string }> = {
-  todo: { name: "Arise To Duo", bundle: "com.arisereader.arisetodo", api: "https://arisetodo.com" },
+  todo: { name: "Todo Super App", bundle: "com.arisereader.arisetodo", api: "https://arisetodo.com" },
   reader: { name: "Arise Reader", bundle: "com.arisereader.reader", api: "https://arisetodo.com" },
   educator: { name: "Arise Reader Educator", bundle: "com.arisereader.educator", api: "https://arisetodo.com" },
   fit: { name: "Cooked Fitness by Arise", bundle: "com.arisereader.fit", api: "https://arisetodo.com" },
@@ -65,6 +67,10 @@ export const NATIVE_APPS: Record<NativeFlavor, { name: string; bundle: string; a
   undercover: (typeof __TODO_APP__ !== "undefined" && __TODO_APP__) ? (undefined as never) : { name: "Arise Undercover", bundle: "com.arisereader.undercover", api: "https://arisetodo.com" },
 };
 export const nativeAppInfo = () => NATIVE_APPS[nativeFlavor()];
+/** The website's own address, for links that someone opens somewhere else (a share link, an invite, a quiz or a
+ *  Drop code): this site on the web; the app's server in the iPhone apps, whose page lives at capacitor://localhost,
+ *  an address that opens nothing anywhere but inside the app (Dec 11, 2026). */
+export const webOrigin = (): string => (isNativeApp() ? nativeAppInfo().api.replace(/\/$/, "") : typeof window !== "undefined" ? window.location.origin : "");
 
 /** True when this build of the app has a native plugin whose name matches. */
 export const hasNativePlugin = (match: RegExp): boolean => isNativeApp() && !!bridge()?.PluginHeaders?.some((h) => match.test(h.name));

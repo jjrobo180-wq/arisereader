@@ -83,7 +83,7 @@ test("it's an Office kind the server saves, and an app in Arise Notes", () => {
 
 test("Arise Design's own home: sizes drawn to shape, your designs as pictures, templates by category, the look's colors", () => {
   const home = readFileSync(new URL("../client/src/components/office/DesignHome.tsx", import.meta.url), "utf8");
-  assert.match(home, /What will you design today\?/);
+  assert.match(home, /<OfficeGreeting /); // the greeting home (prototype 2, Dec 6, 2026)
   assert.match(home, /--dz-card": "var\(--an-card/);
   assert.doesNotMatch(home, /className="[^"]*\bbg-white(?![\/\w-])/, "no bg-white: the Notes looks repaint those");
   assert.match(readFileSync(new URL("../client/src/components/office/OfficeApp.tsx", import.meta.url), "utf8"), /if \(config\.kind === "design"\) return <DesignHome/);

@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 export default {
   darkMode: ["class"],
-  // Podster's pages also run inside Arise To Duo (client/src/components/super-apps/PodsterInDuo.tsx).
+  // Podster's pages also run inside Arise To Do (client/src/components/super-apps/PodsterInDuo.tsx).
   content: ["./client/index.html", "./client/src/**/*.{js,jsx,ts,tsx}", "./podscroll/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -124,7 +124,7 @@ export default {
   plugins: [
     require("tailwindcss-animate"),
     require("@tailwindcss/typography"),
-    // Arise To Duo (client/src/lib/useAriseDuo.ts): <html data-duo="book|stack"> on the iPhone Duo's inner screen.
+    // Arise To Do (client/src/lib/useAriseDuo.ts): <html data-duo="book|stack"> on the iPhone Duo's inner screen.
     require("tailwindcss/plugin")(({ addVariant }: { addVariant: (name: string, selector: string) => void }) => {
       addVariant("duo", "[data-duo] &");
       addVariant("duo-book", '[data-duo="book"] &');

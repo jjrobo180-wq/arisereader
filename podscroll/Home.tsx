@@ -124,8 +124,8 @@ const WHY: { h: string; p: string }[] = [
 ];
 
 export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, paid = false, allAccess, onJoin, onSignIn, email, onSignOut, device, nickname, setNickname, liveBase, signal, visible = true, nowPod = null, onPodToggle, onPodOpen, embed }: {
-  /** Podster inside Arise To Duo (client/src/components/super-apps/PodsterInDuo.tsx): To Duo shows the page
-   *  (its row of pages replaces the header, side menu and tab bar here) and the address stays To Duo's. */
+  /** Podster inside Arise To Do (client/src/components/super-apps/PodsterInDuo.tsx): To Do shows the page
+   *  (its row of pages replaces the header, side menu and tab bar here) and the address stays To Do's. */
   embed?: { view: View; onView: (v: View) => void };
   /** On screen (it keeps running, hidden, while the swipe player is open). */
   visible?: boolean;
@@ -156,8 +156,8 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
   const view = embed ? embed.view : ownView;
   const embedRef = useRef(embed); embedRef.current = embed;
   const [wikiOpen, setWikiOpen] = useState<string | null>(null);
-  // Switch views right away, and keep the address in step (so Back and links work). Inside To Duo, To Duo
-  // keeps the page instead (its address is To Duo's own).
+  // Switch views right away, and keep the address in step (so Back and links work). Inside To Do, To Do
+  // keeps the page instead (its address is To Do's own).
   const go = useCallback((v: View) => { if (embedRef.current) { embedRef.current.onView(v); window.scrollTo(0, 0); return; } const h = hashOf(v); setViewState(v); if (location.hash !== h) location.hash = h; window.scrollTo(0, 0); }, []);
   useEffect(() => { if (embedRef.current) return; const on = () => { setViewState(parseHash()); window.scrollTo(0, 0); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
   // Light or dark: the same setting as the swipe feed (follows the phone unless changed).
@@ -172,7 +172,18 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
   const [err, setErr] = useState("");
   const load = useCallback(() => {
     setErr(""); setPools(null);
-    api(`/api/earshot/feed?genres=${genres.join(",")}${ex}`).then((b) => setPools(b.pools || {})).catch((e) => setErr(e.message));
+    const get = () => api(`/api/earshot/feed?genres=${genres.join(",")}${ex}`).then((b) => b.pools || {});
+    const empty = (p: Record<string, unknown[]>) => !Object.values(p).some((x) => Array.isArray(x) && x.length);
+    // Every genre empty, or the directory busy (it warms up after a restart): asked again a few times, a little longer
+    // each time, while the cards' placeholders show, before saying anything didn't load (Dec 2, 2026).
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const attempt = async (n: number): Promise<Record<string, PoolShow[]>> => {
+      try { const p = await get(); if (!empty(p) || n >= 4) return p; }
+      catch (e) { if (n >= 4) throw e; }
+      await wait([1500, 3000, 5000, 8000][n] ?? 8000);
+      return attempt(n + 1);
+    };
+    attempt(0).then((p) => setPools(p)).catch((e) => setErr(e.message));
   }, [api, genres, ex]);
   useEffect(() => { load(); }, [load]);
   const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
@@ -642,7 +653,10 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
     const chipCls = (on: boolean) => `h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium ${on ? "bg-[#0f0f0f] text-white" : "bg-[#f2f2f2] hover:bg-[#e5e5e5]"}`;
     const topic = chip.startsWith("t:") ? chip.slice(2) : null;
     const more = !topic && chip !== "all" && !genres.includes(chip) ? extra[chip] : null;
-    const shown = chip === "all" ? feed : Array.isArray(more) ? more : cardsOf(chip, pools?.[chip] || []);
+    // Home is never blank when there are shows: if the picker found none it could use, their genres' shows are shown as they are.
+    const fallback = chip === "all" && !feed.length && pools ? genres.flatMap((g) => cardsOf(g, pools[g] || [])) : [];
+    const shown = chip === "all" ? (feed.length ? feed : fallback) : Array.isArray(more) ? more : cardsOf(chip, pools?.[chip] || []);
+    const noShows = chip === "all" && !!pools && !shown.length;
     content = <div className="min-w-0 flex-1 px-4 pb-16 sm:px-6">
       <section aria-label="Why Podster" className="ps-keep relative mb-5 mt-3 flex h-11 items-center overflow-hidden rounded-full bg-[#0f0f0f] text-white ring-1 ring-white/10">
         <style>{"@keyframes ps-tag{0%{opacity:0;transform:translateY(70%);filter:blur(3px)}60%{filter:blur(0)}100%{opacity:1;transform:translateY(0)}}.ps-tag{animation:ps-tag .6s cubic-bezier(.2,.8,.2,1) both}@keyframes ps-tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}.ps-tick{animation:ps-tick 70s linear infinite}.ps-strip:hover .ps-tick,.ps-strip:active .ps-tick,.ps-strip:focus-within .ps-tick{animation-play-state:paused}@media (prefers-reduced-motion:reduce){.ps-tick,.ps-tag{animation:none}}"}</style>
@@ -687,16 +701,17 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
 
       {!topic && chip !== "all" && <TopShows shows={topShows} onShow={openShowLatest} label={`Top in ${GENRE[chip]?.name ?? ""}`} note="Everything below stays unranked." />}
 
-      {chip === "all" && es.settings.hoursBack && <div className="mb-5"><HoursBackCard light member onJoin={onJoin} onHide={() => { update((e) => ({ ...e, settings: { ...e.settings, hoursBack: false } })); say("Hours back is hidden. Turn it on again in Settings."); }} /></div>}
-      {chip === "all" && <ModesRow es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />}
+      {chip === "all" && es.settings.hoursBack && <div className="mb-5"><HoursBackCard light member quiet={!!embed} onJoin={onJoin} onHide={() => { update((e) => ({ ...e, settings: { ...e.settings, hoursBack: false } })); say("Hours back is hidden. Turn it on again in Settings."); }} /></div>}
+      {chip === "all" && <ModesRow quiet={!!embed} es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />}
 
 
       {topic ? <TopicResults key={topic} topic={topic} api={api} ex={ex} onOpen={openEp} top={tops[`t:${topic}`] || []} />
         : err ? <div className="py-20 text-center"><p className="text-[#606060]">{err}</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : !pools || more === "loading" ? <Skeleton />
         : more === "error" ? <p className="py-20 text-center text-[#606060]">Couldn't load {GENRE[chip]?.name}. Try again in a moment.</p>
-        : chip === "all" && shown.length ? <><Grid list={shown} onOpen={openEp} /><div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
+        : chip === "all" && shown.length ? <>{embed ? <><h2 className="mb-1 text-[12px] font-semibold uppercase tracking-[.06em] text-[#787774]">Up next</h2><QuietList list={shown} onOpen={openEp} /></> : <Grid list={shown} onOpen={openEp} />}<div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
         : shown.length ? <Endless key={chip} resetKey={chip} seed={shown} more={moreFor(chip, Array.isArray(more) ? (extraPools[chip] || []) : (pools?.[chip] || []))} grid={(list) => <Grid list={list} onOpen={openEp} />} />
+        : noShows ? <div className="py-20 text-center" data-testid="pod-empty"><p className="text-[#606060]">Podcasts are taking longer than usual to load.</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : <p className="py-20 text-center text-[#606060]">Nothing here yet. Try another topic.</p>}
     </div>;
   }
@@ -839,6 +854,23 @@ function Grid({ list, onOpen }: { list: PodEpisode[]; onOpen: (e: PodEpisode) =>
   return <div className="grid gap-x-3.5 gap-y-7 pt-3 [grid-template-columns:repeat(auto-fill,minmax(min(180px,calc(50%_-_7px)),1fr))]">
     {list.filter((e) => !hidden.shows.has(e.showId) && !hidden.eps.has(e.id)).map((e) => <Card key={e.id} e={e} onOpen={onOpen} onMore={onMore} />)}
   </div>;
+}
+
+/** The hubs' new look (Arise Podcasts in a hub, Dec 7, 2026): the home page's episodes as a plain list, each row its
+ *  art, title, show and length, with Play and ⋮ (add to a Pod Mode or Listen later). */
+function QuietList({ list, onOpen }: { list: PodEpisode[]; onOpen: (e: PodEpisode) => void }) {
+  useEffect(() => { prepareClean(list.slice(0, 6)); }, [list]);
+  const onMore = useContext(MoreCtx);
+  const hidden = useContext(HiddenCtx);
+  const len = (s: number) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : m ? `${m} min` : ""; };
+  return <ul className="divide-y divide-[#ebebea]" data-testid="pod-quiet-list">{list.filter((e) => !hidden.shows.has(e.showId) && !hidden.eps.has(e.id)).map((e) => <li key={e.id} className="flex items-center gap-3 py-2.5">
+    <button type="button" onClick={() => onOpen(e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      {e.art ? <img src={hiRes(e.art, 120)} alt="" {...artIn} className="h-11 w-11 shrink-0 rounded-[10px] object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-[10px] bg-[#efecfd]" />}
+      <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-[#191919]">{e.title}</span><span className="block truncate text-[12.5px] text-[#787774]">{[e.show, len(e.secs)].filter(Boolean).join(" · ")}</span></span>
+    </button>
+    {onMore && <button type="button" onClick={() => onMore(e)} aria-label={`More for ${e.title}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#787774] hover:bg-[#f7f7f5]"><MoreVertical size={17} /></button>}
+    <button type="button" onClick={() => onOpen(e)} aria-label={`Play ${e.title}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#ebebea] bg-white text-[#191919]"><Play size={13} fill="currentColor" /></button>
+  </li>)}</ul>;
 }
 
 /** An episode card: tap to listen; tap ⋮, or press and hold, to add it to a Pod Mode. */

@@ -1,5 +1,6 @@
 // Talking to the Arise Notes server (server/ariseNotes.ts) and the shapes it answers with.
 import { API_BASE } from "@/lib/queryClient";
+import { openSubHub } from "@/lib/hubScope";
 import type { IepDraft, NoteSummary, NotesPlanId, NotesSettings, NotesTemplateId, ParentEmail, Segment, StudyTools, UsageView, MemoIdea, NotesPlan, NotesProduct } from "@shared/ariseNotes";
 
 export class NotesError extends Error {
@@ -10,7 +11,10 @@ let tokenGetter: () => string | null = () => null;
 export const setNotesToken = (get: () => string | null) => { tokenGetter = get; };
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; raw?: Blob; query?: Record<string, string | number>; signal?: AbortSignal } = {}): Promise<T> {
-  const q = init.query ? `?${new URLSearchParams(Object.entries(init.query).map(([k, v]) => [k, String(v)]))}` : "";
+  // Notes made in a sub hub are its own (shared/subHubScope.ts).
+  const sub = openSubHub();
+  const query = sub ? { ...(init.query || {}), sub } : init.query;
+  const q = query ? `?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))}` : "";
   const token = tokenGetter();
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   let body: BodyInit | undefined;
@@ -62,6 +66,8 @@ export const notesApi = {
   patch: (id: string, b: Record<string, unknown>) => api<{ note: FullNote }>(`notes/${id}`, { method: "PATCH", body: b }),
   remove: (id: string) => api(`notes/${id}`, { method: "DELETE" }),
   piece: (id: string, p: { idx: number; start: number; secs: number; ext: string; blob: Blob }, signal?: AbortSignal) => api<PieceReply>(`notes/${id}/pieces`, { method: "POST", raw: p.blob, query: { idx: p.idx, start: p.start, secs: p.secs, ext: p.ext }, signal }),
+  /** Live words while recording: the last few seconds, written down and sent back, never kept (server: /preview). */
+  preview: (id: string, p: { start: number; secs: number; ext: string; blob: Blob }) => api<{ lines: { start: number; end: number; text: string }[] }>(`notes/${id}/preview`, { method: "POST", raw: p.blob, query: { start: p.start, secs: p.secs, ext: p.ext } }),
   /** Private mode: a piece the iPhone wrote down; only the text goes. */
   pieceText: (id: string, p: { idx: number; start: number; secs: number; lines: { start: number; end: number; text: string }[] }) => api<PieceReply>(`notes/${id}/pieces/text`, { method: "POST", body: p }),
   resume: (id: string) => api<{ done: number; left: number; message: string; note: FullNote; usage: UsageView }>(`notes/${id}/resume`, { body: {} }),

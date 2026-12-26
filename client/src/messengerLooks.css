@@ -1,0 +1,135 @@
+/* Arise Messenger's looks (shared/messengerLooks.ts). The Messenger's root (components/TeamChat.tsx) carries
+   data-msg-look and the look's colors as --m-* variables; these rules paint the Messenger with them. "Original" sets
+   no variables and none of this applies. Scoped to the Messenger, so nothing else in the app changes. */
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) { font-family: var(--m-font) !important; background: var(--m-card) !important; color: var(--m-text) !important; border-color: var(--m-line) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-white, .bg-white\/90) { background-color: var(--m-card) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-slate-50 { background-color: var(--m-soft) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-slate-100, .bg-slate-200) { background-color: var(--m-chip) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#eef0f6\] { background-color: var(--m-in-bg) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#fafafd\] { background-color: var(--m-list) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#eeeafe\] { background-color: var(--m-sel) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-\[\#6e5ae0\], .bg-\[\#5b4fe0\]) { background-color: var(--m-accent) !important; box-shadow: none !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.hover\:bg-\[\#5b4fe0\]:hover) { background-color: var(--m-accent-hover) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-violet-50, .bg-violet-100) { background-color: var(--m-accent-soft) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-violet-600, .text-violet-700, .text-violet-800, .text-violet-900, .text-\[\#4c3fb8\], .text-\[\#5b4fe0\]) { color: var(--m-accent-ink) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.border-\[\#e7e8f0\], .border-slate-200, .border-slate-100) { border-color: var(--m-line) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .border-\[\#6e5ae0\] { border-color: var(--m-accent) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--m-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--m-muted) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) input::placeholder, :is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) textarea::placeholder { color: var(--m-muted) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(input, textarea, [contenteditable="true"]) { color: var(--m-text) !important; }
+/* The side rail and the list beside it. */
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] { background: var(--m-rail) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] button { color: var(--m-rail-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] button[aria-pressed="true"] { background: var(--m-rail-sel) !important; color: var(--m-rail-sel-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) aside[data-tc-list] { background: var(--m-list) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-phone-rail"] { background: var(--m-chip) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-phone-rail"] button[aria-pressed="true"] { background: var(--m-card) !important; color: var(--m-accent-ink) !important; }
+/* Their bubbles; mine take the accent through bg-[#6e5ae0] above. */
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-bubble"].bg-\[\#eef0f6\] { color: var(--m-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-tc-head] { background: var(--m-card) !important; backdrop-filter: none !important; }
+
+/* The prototype layout (every look but Original): the "Arise Messenger: 10 prototypes" canvas, piece by piece. */
+/* The whole page, like Arise Mail: fixed from the hub's side menu to the edges on a computer, edge to edge on a phone. */
+html[data-msg-full] main[data-tour] > .quiet-page-head { display: none !important; }
+html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-pro-app"]) { margin: 0 !important; }
+[data-msg-look]:not([data-msg-look="original"]) { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
+@media (min-width: 1024px) {
+  html[data-msg-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { position: fixed; z-index: 25; top: var(--amsg-top, 0px); bottom: 0; left: var(--amsg-left, 0px); right: 0; height: auto !important; min-height: 0 !important; margin: 0 !important; } /* no gap from the page's spacing above it (WorkHub) */
+}
+@media (max-width: 1023px) { [data-msg-look]:not([data-msg-look="original"]) { height: calc(100dvh - 9.5rem - env(safe-area-inset-bottom)) !important; min-height: 420px !important; } }
+/* A phone (lib/hubFill.ts): the hub's line at the top keeps its spacing; the Messenger runs from under it out to the
+   screen's edges (or the side strip) and down to the bottom, with room for the tab bar. */
+@media (max-width: 1023px) {
+  html[data-msg-full] main[data-tour] { padding-bottom: 0 !important; }
+  /* The page around it may not be a full screen tall as well (the hub's line sits above it): nothing to scroll. */
+  html[data-msg-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
+  html[data-msg-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
+  /* The hub's page (and the strip under the clock, lib/nativeBackdrop.ts) in the app's own color. */
+  html[data-msg-full]:not(:has([data-phone-look="lilac"])) :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amsg-bg) !important; }
+  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { margin-left: calc(var(--amsg-ml, 0px) * -1) !important; margin-right: calc(var(--amsg-mr, 0px) * -1) !important; height: var(--amsg-h, calc(100dvh - 9.5rem - env(safe-area-inset-bottom))) !important; min-height: 320px !important; padding-bottom: var(--amsg-pb, 0px) !important; }
+}
+/* The Lilac phone look draws the hub's page as a white card on lilac. While the Messenger fills the page, the lilac,
+   the card and the strip under the clock all take the Messenger's color instead, edge to edge: one color, as in every
+   other look (the owner, Dec 12, 2026: "multiple background colors"). */
+@media (max-width: 1023px) {
+  /* The Lilac look stays: its lilac, and its white card with the app inside, clipped to the card's round corners
+     (the owner, Dec 19, 2026: "lilac isn't showing"; lib/hubFill.ts sizes the app to the card). */
+  /* clip, never hidden (Dec 20, 2026): "hidden" made the card a scrolling box of its own, so Mail couldn't scroll and
+     Messenger's whole page could be scrolled out of the card, leaving it blank. clip only cuts at the round corners. */
+  html[data-msg-full] [data-phone-look="lilac"] main[data-tour] { overflow: clip; }
+}
+/* No rail: its Activity, Chats, Teams and Saved are the pills under the search. */
+[data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] { display: none !important; }
+/* The chat list: 340px, "Messages" 22px, a chip search, pills, 44px pictures. */
+@media (min-width: 1024px) { [data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] { width: 340px !important; } }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] { background: var(--m-list) !important; border-right: 1px solid var(--m-line) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > div:first-child { padding: 18px 18px 10px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] h2 { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -0.01em !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-new-chat"] { width: 36px !important; height: 36px !important; border-radius: 10px !important; background: var(--m-chip) !important; color: var(--m-text) !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > label { margin: 0 18px 10px !important; height: 36px !important; border-radius: 10px !important; border: 0 !important; background: var(--m-chip) !important; padding: 0 12px !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > label input { font-size: 13.5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills { display: flex; gap: 6px; padding: 0 18px 10px; overflow-x: auto; scrollbar-width: none; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--m-line); background: none; color: var(--m-text); cursor: pointer; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent); color: #ffffff; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pill-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--m-accent); color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; box-sizing: border-box; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button[aria-pressed="true"] .tc-pill-n { background: #ffffff; color: var(--m-accent); }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > div:last-child { padding: 0 8px 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] [data-testid="tc-chat-row"], [data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl { gap: 12px !important; padding: 10px !important; border-radius: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl.bg-\[\#eeeafe\] { background: var(--m-chip) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl > span:first-child { width: 44px !important; height: 44px !important; font-size: 15px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl .text-\[15px\] { font-size: 14px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl .text-\[13px\] { font-size: 13px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl :is(.font-semibold.text-\[15px\]) { font-weight: 600 !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl :is(.font-black) { font-weight: 700 !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] .text-\[\#4c3fb8\] { color: var(--m-text) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] :is(.bg-rose-600, .bg-\[\#6e5ae0\]).rounded-full { background: var(--m-accent) !important; }
+/* The open chat: a 64px header, plain icon buttons, quiet tabs, a catch-up bar, rounded bubbles. */
+[data-msg-look]:not([data-msg-look="original"]) main[data-tc-main] { background: var(--m-card) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] { padding: 0 22px !important; border-bottom: 1px solid var(--m-line) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child { min-height: 64px; gap: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child > span:first-of-type, [data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child > span.rounded-full:not([class*="hidden"]) { width: 38px !important; height: 38px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] h1 { font-size: 15.5px !important; font-weight: 700 !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] p { font-size: 12.5px !important; color: var(--m-muted) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] button { color: var(--m-muted) !important; border-radius: 10px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [data-testid="tc-meet"] { font-size: 0 !important; gap: 0 !important; width: 38px; min-height: 38px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [data-testid="tc-meet"] svg { width: 20px; height: 20px; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] { margin: 0 !important; padding: 0 !important; gap: 18px !important; background: none !important; border-radius: 0 !important; display: flex !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] button { flex: none !important; padding: 8px 0 9px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font-size: 13px !important; font-weight: 600 !important; color: var(--m-muted) !important; border-bottom: 2px solid transparent !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] button[aria-selected="true"] { color: var(--m-accent-ink) !important; border-bottom-color: var(--m-accent) !important; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-catchup-bar { display: flex; align-items: flex-start; gap: 10px; margin: 14px 22px 0; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--m-accent-soft); color: var(--m-text); font: inherit; font-size: 13px; line-height: 1.45; text-align: left; cursor: pointer; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-catchup-bar svg { color: var(--m-accent); margin-top: 2px; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-messages"] { padding: 12px 22px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-messages"] .my-4 > span { background: none !important; font-size: 12px !important; font-weight: 600 !important; color: var(--m-muted) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-bubble"] { font-size: 14px !important; line-height: 1.45 !important; padding: 9px 13px !important; border-radius: 16px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="mine"] [data-testid="tc-bubble"] { border-bottom-right-radius: 5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="theirs"] [data-testid="tc-bubble"] { border-bottom-left-radius: 5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="theirs"] > span:first-child { width: 28px !important; height: 28px !important; font-size: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-composer] { border-radius: 14px !important; border: 1px solid var(--m-line) !important; box-shadow: none !important; background: var(--m-card) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-composer] button.rounded-full.bg-\[\#6e5ae0\] { width: 36px !important; height: 36px !important; border-radius: 10px !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) main[data-tc-main] > section > div:last-child:not([data-testid]) { padding: 10px 22px 18px !important; }
+
+/* Each look's own touch. */
+[data-msg-look="right"] { flex-direction: row-reverse !important; }
+[data-msg-look="right"] aside[data-tc-list] { border-right: 0 !important; border-left: 1px solid var(--m-line) !important; }
+[data-msg-look="finder"] aside[data-tc-list]::before { content: ""; display: block; flex: none; width: 12px; height: 12px; margin: 14px 0 0 18px; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+[data-msg-look="ipad"] aside[data-tc-list] h2 { font-size: 32px !important; letter-spacing: -0.02em !important; }
+[data-msg-look="ipad"] aside[data-tc-list] button.rounded-2xl { padding-top: 12px !important; padding-bottom: 12px !important; }
+:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]):not([data-msg-look="original"]) { background: var(--m-page) !important; }
+@media (min-width: 1024px) {
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { margin: 14px 14px 14px 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(15,15,15,.12); }
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) aside[data-tc-list] { margin: 14px 0 14px 14px; border-radius: 18px 0 0 18px; background: var(--m-card) !important; border-right: 1px solid var(--m-line) !important; }
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { border-radius: 0 18px 18px 0; }
+}
+/* At night, the bits that stay light otherwise. */
+:is([data-msg-look="night"], [data-msg-look="lilacnight"], [data-msg-night]) :is(.bg-amber-50) { background-color: #3a2f12 !important; }
+:is([data-msg-look="night"], [data-msg-look="lilacnight"], [data-msg-night]) .ring-amber-200 { --tw-ring-color: #6b5520 !important; }
+/* Night mode in the hub (Dec 11, 2026): the Messenger follows it in every look, Original included, with the night
+   colors (TeamChat sets data-msg-night and the "Quiet at night" or "Lilac panel at night" variables). These are the
+   light bits the rules above don't reach. */
+[data-msg-night] :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover, .hover\:bg-white\/60:hover, .hover\:bg-violet-50:hover) { background-color: var(--m-sel) !important; }
+[data-msg-night] :is(.bg-violet-50\/60, .bg-sky-50, .bg-emerald-50, .bg-rose-50, .bg-rose-50\/60, .bg-rose-100) { background-color: var(--m-soft) !important; }
+[data-msg-night] .bg-\[\#f0eefb\] { background-color: var(--m-rail) !important; }
+[data-msg-night] :is(.border-white, .border-slate-300) { border-color: var(--m-line) !important; }
+[data-msg-night] { color-scheme: dark; box-shadow: none !important; }

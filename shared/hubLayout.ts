@@ -24,7 +24,10 @@ export const MENU_CLOSES: { id: MenuClose; label: string; detail: string }[] = [
 export const HOME_SECTIONS = [
   { id: "day", label: "Today's greeting" },
   { id: "widgets", label: "Widgets" },
-  { id: "stats", label: "Quick counts" },
+  { id: "stat-tasks", label: "To-dos open" },
+  { id: "stat-events", label: "Events today" },
+  { id: "stat-people", label: "Students or notes" },
+  { id: "stat-goals", label: "Meetings or goals" },
   { id: "picture", label: "Picture box" },
   { id: "agenda", label: "Today's agenda" },
   { id: "add", label: "Add things fast" },
@@ -71,6 +74,43 @@ export function cleanFolders(raw: unknown): MenuFolder[] {
   return out;
 }
 
+/** A saved list of app ids made safe: strings, no repeats, not too many. */
+export function cleanIds(raw: unknown, max: number): string[] {
+  const out: string[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) if (typeof x === "string" && x && x.length <= 80 && !out.includes(x)) { out.push(x); if (out.length >= max) break; }
+  return out;
+}
+
+/** The app drawer as the person arranged it: removed apps left out, the rest in their saved order. An app
+ *  that isn't in the saved order (just installed) goes at the end, like a new app on an iPhone. */
+export function arrangeDrawer<T extends { id: string }>(items: T[], order: readonly string[] = [], hidden: readonly string[] = []): T[] {
+  return items
+    .filter((i) => !hidden.includes(i.id))
+    .map((item, n) => ({ item, at: order.includes(item.id) ? order.indexOf(item.id) : order.length + n }))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.item);
+}
+
+/** A drawer key ("folder:<id>" for a folder, else the app's id) moved onto another's place. */
+export function moveKey(keys: readonly string[], from: string, onto: string): string[] {
+  const i = keys.indexOf(from), j = keys.indexOf(onto);
+  if (i < 0 || j < 0 || i === j) return [...keys];
+  const next = keys.filter((k) => k !== from);
+  next.splice(j, 0, from);
+  return next;
+}
+
+/** The saved drawer order after a drag: the tiles' new order (a folder brings its apps along), then the rest as they were. */
+export function orderFromKeys(keys: readonly string[], folders: readonly MenuFolder[], previous: readonly string[] = []): string[] {
+  const out: string[] = [];
+  for (const k of keys) {
+    const ids = k.startsWith("folder:") ? folders.find((f) => `folder:${f.id}` === k)?.items ?? [] : [k];
+    for (const id of ids) if (!out.includes(id)) out.push(id);
+  }
+  for (const id of previous) if (!out.includes(id)) out.push(id);
+  return out.slice(0, 200);
+}
+
 export type MenuEntry<T> = { kind: "item"; item: T } | { kind: "folder"; folder: MenuFolder; items: T[] };
 /** The menu with folders: each folder sits where its first section was, holding its sections.
  *  A folder with nothing in it yet (just made in Customize) has no section to sit next to, so it
@@ -99,6 +139,12 @@ export type AnyLayout = {
   deskSide: DeskSide;
   /** Folders the person made in the menu. */
   folders: MenuFolder[];
+  /** The app drawer's order, set by holding an app and dragging it (ids; an app not listed goes at the end). */
+  drawerOrder?: string[];
+  /** Apps taken off the app drawer with its ✕ (they can be put back while arranging). */
+  drawerHidden?: string[];
+  /** What the + button's quick menu shows, in order (set with its Edit button). Not set: the hub's usual items. */
+  quickAdd?: string[];
   menuClose: MenuClose;
   /** Every part of Home, in the person's order. Besides the hub's built-in parts, this can hold a
    *  pinned app's id (see pinId/unpinId below) for an installed app pinned to Home. */
@@ -113,7 +159,85 @@ export type AnyLayout = {
   shortcut?: HubShortcut;
   /** 2 once the floating tab bar became the phone default (see cleanAnyLayout). */
   menuV?: 2;
+  /** The computer menu's style (Dec 3, 2026): "quiet" (design #19, the default for everyone) or "classic" (the menu
+   *  before it, with the top bar). Not set means quiet. */
+  menuLook?: MenuLook;
+  /** The menu's plugins in order of use (the owner, Dec 4, 2026): "recent" (last opened first) or "used" (opened
+   *  most first), then the rest as usual. Not set: as usual (A–Z in the quiet menus, your order in Classic). */
+  menuSort?: MenuSort;
+  /** How Side hubs shows each hub on a phone (the owner, Dec 5, 2026): a letter in a square or a circle, or its name. */
+  sideMark?: SideMark;
+  /** The menu's starred plugins (Pinned), in the order starred (Dec 13, 2026). Saved with the hub, so stars are the
+   *  same on every device and in the iPhone app, and don't disappear when a browser clears its storage. */
+  menuPins?: string[];
+  /** LifeHub's and FamilyHub's accent colour (Dec 11, 2026, like WorkHub's, which keeps its own with the workspace):
+   *  a six-digit hex, or not set for the usual purple. */
+  accent?: string;
+  /** The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac" and let people change it): a
+   *  six-digit hex, or not set for lilac. Shared between the hubs like the look itself (client/src/lib/sharedLook.ts). */
+  lilacBg?: string;
 };
+
+export type MenuSort = "set" | "recent" | "used";
+/** Where every hub's menu order starts (the owner, Dec 6, 2026). */
+export const DEFAULT_MENU_SORT: MenuSort = "used";
+export const MENU_SORTS: { id: MenuSort; label: string; detail: string }[] = [
+  { id: "set", label: "A to Z", detail: "The usual order: A–Z, or the order you set in the Classic menu." },
+  { id: "recent", label: "Most recent", detail: "The plugins you opened last come first." },
+  { id: "used", label: "Most used", detail: "The plugins you open most come first. Every hub starts on this." },
+];
+/** How often and when each plugin was last opened from this hub's menu, kept on the device (by the plugin's name). */
+export type MenuUse = Record<string, { n: number; at: number }>;
+/** The use with one more opening of `key` at `now` (the 150 most recent kept). */
+export function noteUse(use: MenuUse, key: string, now: number): MenuUse {
+  const k = key.trim().toLowerCase();
+  if (!k) return use;
+  const next: MenuUse = { ...use, [k]: { n: (use[k]?.n ?? 0) + 1, at: now } };
+  const keys = Object.keys(next);
+  if (keys.length <= 150) return next;
+  return Object.fromEntries(keys.sort((a, b) => next[b].at - next[a].at).slice(0, 150).map((x) => [x, next[x]]));
+}
+/** Items in the menu's order: under "recent" or "used", the opened ones first (last opened, or most opened, first),
+ *  then the never-opened ones in their usual order. `items` come in their usual order; the sort keeps it for ties. */
+export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, use: MenuUse, sort: MenuSort | undefined): T[] {
+  if (!sort || sort === "set") return [...items];
+  const of = (t: T) => use[nameOf(t).trim().toLowerCase()];
+  return items.map((item, i) => ({ item, i, u: of(item) })).sort((a, b) => {
+    if (!a.u || !b.u) return a.u ? -1 : b.u ? 1 : a.i - b.i;
+    if (sort === "used" && a.u.n !== b.u.n) return b.u.n - a.u.n;
+    return b.u.at - a.u.at || a.i - b.i;
+  }).map((x) => x.item);
+}
+
+// The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
+// is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
+export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "spotlight" | "classic";
+// The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
+// Mac Finder, iPad and Menu on the right are gone, and a layout still on one goes back to Quiet. Side hubs came back
+// the same day (the owner asked where it went). Simple list went on Dec 8, 2026 (the owner: it was the same as Quiet);
+// a layout on it goes back to Quiet. Side hubs shows its strip of hubs on a computer too since then (it was Quiet there).
+export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
+  { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
+  { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac, or a colour you pick." },
+  { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
+  { id: "side", label: "Side hubs", detail: "Your hubs down the left side as letters in circles, or their names, beside the Quiet menu." },
+  // Spotlight (the owner, Dec 25, 2026: "a new theme users can pick", then "Apple like and feel professional yet nice
+  // looking" with a menu that opens like Lilac's): a dark band with a big hello on top of Home, soft white cards on a
+  // light gray page, and a dark menu the page slides aside to show (canvas "Spotlight theme").
+  { id: "spotlight", label: "Spotlight", detail: "A dark band with a big hello on Home, soft white cards, and a dark menu the page slides aside to show." },
+  { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
+];
+/** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
+export type SideMark = "circle" | "words" | "store"; // Square taken away (the owner, Dec 5, 2026)
+// "store": the Plugin Store's own side menu (Home on top, plain letters, sub-hubs as small circles), chosen for the
+// whole app (the owner, Dec 5, 2026).
+export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "circle", label: "Colored circles" }, { id: "words", label: "Names" }, { id: "store", label: "Plain letters" }]; // names people understand (the owner, Dec 5, 2026)
+export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark): L => ({ ...layout, sideMark });
+/** The only themes people can pick besides the menu styles: Classic (shown as Original), Desktop and Tile (Board Columns
+ *  went on Dec 6, 2026). Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
+export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile"];
+/** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
+export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => layout.menuLook !== "classic";
 
 /** A pinned app on Home is kept in `home`/`homeHidden`/`homeSize` under this id, so it never collides
  *  with a built-in part's id (which never has a colon) and can be told apart from one at a glance. */
@@ -166,15 +290,43 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const homeSize: Partial<Record<Id, HomeSize>> = {};
   if (r.homeSize && typeof r.homeSize === "object") for (const [k, v] of Object.entries(r.homeSize)) if (isPart(k) && HOME_SIZES.some((z) => z.id === v)) homeSize[k] = v as HomeSize;
   const deskSide: DeskSide = DESK_SIDES.some((s) => s.id === r.deskSide) ? r.deskSide : "left";
-  const theme: HubThemeId = isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
+  const lookPicked: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
+  // A hidden theme (not in SHOWN_THEMES) goes back to the default: the Quiet menu.
+  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) ? null : lookPicked;
+  // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
+  // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
+  const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
-  return { menuSide, deskSide, folders: cleanFolders(r.folders), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
-    ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
+  const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
+  const menuLook = menuLookRaw;
+  // Every hub, current and new, starts on Most used for everyone (the owner, Dec 6, 2026); A to Z or Most recent, once
+  // picked, is kept. Each hub keeps its own (it isn't one of the looks shared between hubs, client/src/lib/sharedLook.ts).
+  const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
+  const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
+  return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+    ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
+    ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
+    ...(typeof r.lilacBg === "string" && /^#[0-9a-f]{6}$/i.test(r.lilacBg) ? { lilacBg: r.lilacBg.toLowerCase() } : {}),
+    ...(Array.isArray(r.menuPins) ? { menuPins: cleanIds(r.menuPins, 20) } : {}) };
 }
 
 /** WorkHub's saved layout made safe. `pinnable`: installed Kit-plugin/Notes-app ids (see pinId) that may be pinned to Home. */
-export const cleanLayout = (raw: unknown, pinnable: readonly string[] = []): HubLayout => cleanAnyLayout(raw, HOME_SECTIONS.map((s) => s.id), DEFAULT_LAYOUT, pinnable);
+export const cleanLayout = (raw: unknown, pinnable: readonly string[] = []): HubLayout => cleanAnyLayout(splitStats(raw, WORK_STATS), HOME_SECTIONS.map((s) => s.id), DEFAULT_LAYOUT, pinnable);
+/** WorkHub's four quick counts, each its own card on Home (they were the one "stats" part until Dec 13, 2026). */
+export const WORK_STATS = ["stat-tasks", "stat-events", "stat-people", "stat-goals"] as const;
+
+/** A saved layout from before the quick counts were split (Dec 13, 2026): the one "stats" part becomes its four
+ *  counts, in its place, hidden if it was hidden. Anything else is left as it is. */
+export function splitStats(raw: unknown, stats: readonly string[]): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const r: any = raw;
+  const swap = (list: unknown) => (Array.isArray(list) ? list.flatMap((x) => (x === "stats" ? stats.filter((s) => !list.includes(s)) : [x])) : list);
+  if (!(Array.isArray(r.home) && r.home.includes("stats")) && !(Array.isArray(r.homeHidden) && r.homeHidden.includes("stats"))) return raw;
+  const homeSize = r.homeSize && typeof r.homeSize === "object" ? { ...r.homeSize } : r.homeSize;
+  if (homeSize && "stats" in homeSize) delete homeSize.stats;
+  return { ...r, home: swap(r.home), homeHidden: swap(r.homeHidden), ...(homeSize ? { homeSize } : {}) };
+}
 
 /** The parts of Home that show, in order. */
 export const homeShown = <L extends AnyLayout>(layout: L): L["home"] => layout.home.filter((s) => !layout.homeHidden.includes(s));
@@ -198,4 +350,105 @@ export const sizeOf = (layout: AnyLayout, id: string): HomeSize => layout.homeSi
 export const resizeSection = <L extends AnyLayout>(layout: L, id: string, size: HomeSize): L => ({ ...layout, homeSize: { ...layout.homeSize, [id]: size } });
 
 /** The layout with a new visual theme chosen (see shared/appThemes.ts). */
-export const setTheme = <L extends AnyLayout>(layout: L, theme: HubThemeId): L => ({ ...layout, theme });
+/** Picks a theme. The menu styles are themes too, and only one is ever on: a color theme brings back the Classic menu. */
+export const setTheme = <L extends AnyLayout>(layout: L, theme: HubThemeId): L => ({ ...layout, theme, menuLook: "classic" });
+/** Picks a menu style (Quiet, Mac Finder…), which replaces whatever theme was on. */
+export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook): L => ({ ...layout, theme: DEFAULT_HUB_THEME, menuLook });
+
+// ─── The phone's look (the owner, Dec 3, 2026: "build each of those exactly") ─────────────────────────────────────
+// The six phone prototypes (canvas "Quiet themes on phone"), each the phone side of a computer menu style, with the
+// floating bottom bar kept. What differs is how the menus open: Quiet slides its menu up as a sheet, Mac Finder slides
+// a sidebar in from the left, iPad opens a half sheet that pulls up to full, Lilac slides the page aside to show the
+// menu behind it, Spaces rail opens a drawer with the hubs strip, and Night (night mode on) fills the screen.
+export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "spotlight" | "night";
+/** The phone look for a menu style and night mode: Classic and the older themes keep the phone as it was (null). */
+export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
+  if (menuLook === "classic") return null;
+  if (menuLook === "side") return "side"; // its own night colors; its menu opens Night's way at night
+  // Lilac keeps its slide-aside menu at night, in its night colors (the owner, Dec 8, 2026: in dark mode it pulled up
+  // the Night menu instead). The other styles open the Night menu at night.
+  // Spotlight keeps its own menu at night too, in its night colors.
+  if (night) return menuLook === "lilac" || menuLook === "spotlight" ? menuLook : "night";
+  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight") return menuLook;
+  return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
+}
+/** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", night: "#7968e5" };
+/** The swatches in Night's You sheet and what picking each one sets. */
+export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "spotlight" | "night"; label: string }[] = [
+  { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "spotlight", label: "Spotlight" }, { id: "night", label: "Night" },
+];
+/** Menu items A–Z (the iPad sheet pulled up to full), matched against a search. */
+export function phoneMenuAZ<T extends { label: string }>(items: readonly T[], query = ""): T[] {
+  const q = query.trim().toLowerCase();
+  return items.filter((i) => !q || i.label.toLowerCase().includes(q)).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+}
+
+/**
+ * The looks setup's "Pick your look" offers: exactly what Customize › Look offers (MENU_LOOKS without Classic, then
+ * SHOWN_THEMES), each with a real screenshot in client/public/setup-looks/<id>.jpg (script/setupLookShots.mjs).
+ * The owner, Dec 11, 2026: only looks that can still be picked, shown as they really look.
+ */
+export type SetupLook = { id: string; label: string; tagline: string; kind: "menu" | "theme" };
+const SETUP_TAGLINES: Record<string, string> = {
+  quiet: "Soft gray, with everything in one menu.", lilac: "Your page floats on soft lilac.",
+  rail: "Your spaces in a strip beside the menu.", side: "Your hubs down the side, one tap away.",
+  spotlight: "A big hello up top, soft cards below.",
+  classic: "The hub as it first looked.", desktop: "Windows and a dock, like a computer.", tile: "Bold, flat blocks of color.",
+};
+const THEME_LABELS: Record<string, string> = { classic: "Original", desktop: "Desktop", tile: "Tile" };
+export const SETUP_LOOKS: SetupLook[] = [
+  ...MENU_LOOKS.filter((m) => m.id !== "classic").map((m): SetupLook => ({ id: m.id, label: m.label, tagline: SETUP_TAGLINES[m.id] ?? m.detail, kind: "menu" })),
+  ...SHOWN_THEMES.map((id): SetupLook => ({ id, label: THEME_LABELS[id] ?? id, tagline: SETUP_TAGLINES[id] ?? "", kind: "theme" })),
+];
+/** Is this setup look the one the layout is on now? */
+export const onSetupLook = (layout: { menuLook?: MenuLook; theme?: string }, look: SetupLook): boolean =>
+  look.kind === "menu" ? quietMenu(layout) && (layout.menuLook ?? "quiet") === look.id : !quietMenu(layout) && (layout.theme || "classic") === look.id;
+
+// ─── Lilac panel's background (the owner, Dec 13, 2026) ─────────────────────────────────────────────────────────
+// "Bring back lilac": the Lilac panel is lilac again (it had gone gray on Dec 12 and 13), and people can pick another
+// background. Whatever they pick is turned into a soft day colour and a deep night one of the same hue, with text dark
+// or light enough to read on it, so no pick can make the menu hard to read. Arise Mail and Messages show the plain
+// gray instead while they're open (client/src/lib/lilacColor.ts), so nobody mistakes the colour for something there.
+export const LILAC_DEFAULT = "#e7e1fb";
+export const LILAC_SWATCHES: { id: string; label: string; hex: string }[] = [
+  { id: "lilac", label: "Lilac", hex: LILAC_DEFAULT }, { id: "sky", label: "Sky", hex: "#dbe9fb" }, { id: "mint", label: "Mint", hex: "#d9f2e6" },
+  { id: "peach", label: "Peach", hex: "#fde4d3" }, { id: "rose", label: "Rose", hex: "#fbe0ea" }, { id: "sand", label: "Sand", hex: "#f1ead8" },
+  { id: "gray", label: "Gray", hex: "#ebebea" },
+];
+export type LilacPalette = { bg: string; ink: string; muted: string; hover: string; night: string; nightActive: string; nightInk: string; nightMuted: string };
+const LILAC_ORIGINAL: LilacPalette = { bg: "#e7e1fb", ink: "#2a1f5a", muted: "#5d5385", hover: "#dcd4f7", night: "#17132a", nightActive: "#332c55", nightInk: "#ece8ff", nightMuted: "#a9a1d0" };
+function hexToHsl(hex: string): [number, number, number] {
+  const v = parseInt(hex.slice(1), 16), r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + [r, g, b].map((n) => Math.round((n + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+/** A hex's relative luminance (WCAG). */
+export function luminance(hex: string): number {
+  const v = parseInt(hex.slice(1), 16);
+  const ch = (n: number) => { const c = n / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch((v >> 16) & 255) + 0.7152 * ch((v >> 8) & 255) + 0.0722 * ch(v & 255);
+}
+export const contrast = (a: string, b: string): number => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+/** The colours of the Lilac panel for a picked background: lilac's own for lilac (or nothing picked), and for any other
+ *  pick a soft day colour and a deep night colour of its hue, with readable text on each. */
+export function lilacPalette(pick?: string | null): LilacPalette {
+  const hex = typeof pick === "string" && /^#[0-9a-f]{6}$/i.test(pick) ? pick.toLowerCase() : LILAC_DEFAULT;
+  if (hex === LILAC_DEFAULT) return { ...LILAC_ORIGINAL };
+  const [h, s0, l0] = hexToHsl(hex);
+  const s = Math.min(s0, 0.7), bgL = Math.min(0.96, Math.max(0.9, l0));
+  return {
+    bg: hslToHex(h, s, bgL), ink: hslToHex(h, Math.min(s, 0.5), 0.2), muted: hslToHex(h, Math.min(s, 0.25), 0.32), hover: hslToHex(h, s, bgL - 0.04),
+    night: hslToHex(h, Math.min(s, 0.42), 0.11), nightActive: hslToHex(h, Math.min(s, 0.3), 0.24), nightInk: hslToHex(h, Math.min(s, 0.6), 0.94), nightMuted: hslToHex(h, Math.min(s, 0.25), 0.72),
+  };
+}
+// Kept even when it's lilac again, so the other hub (and the copy this device keeps for it) follows back to lilac.
+export const setLilacBg = <L extends AnyLayout>(layout: L, hex: string): L => ({ ...layout, lilacBg: hex.toLowerCase() });

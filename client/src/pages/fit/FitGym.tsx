@@ -17,7 +17,7 @@ import { alternatives } from "@shared/fitRecovery";
 import { SUPPLEMENTS, debrief } from "@shared/fitDebrief";
 import { fitApi, type Update } from "./fitStore";
 import { scheduleRefuel } from "./fitNative";
-import { Btn, C, Card, Chips, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
+import { AppName, Btn, C, Card, Chips, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
 import { PlusTag, isPlusError, useNeedsPlus, usePlus } from "./FitPlus";
 
 type GearAnswer = { gear: string[]; name: string; note: string };
@@ -279,7 +279,7 @@ export function Debrief({ w, data }: { w: Workout; data: FitData }) {
         <p className="mt-1.5 text-[15px]"><b>{d.protein.lo}–{d.protein.hi} g protein</b>{d.carbs ? <> and <b>{d.carbs.lo}–{d.carbs.hi} g carbs</b></> : null}.</p>
         <p className="mt-1 text-[13px]" style={{ color: C.dim }}>Like a protein shake and a banana, chicken and rice, or Greek yogurt with fruit. Within a couple of hours is plenty.</p></div></div>
       <Btn kind="soft" className="mt-3 w-full" onClick={() => void remind()} disabled={reminded === "set"} testId="fit-refuel-remind"><Bell className="h-5 w-5" />{reminded === "set" ? "Reminder set for 1 hour" : "Remind me in 1 hour"}</Btn>
-      {reminded === "web" && <p className="mt-2 text-[13px]" style={{ color: C.dim }}>Reminders work in the Cooked iPhone app with notifications on.</p>}</Card>
+      {reminded === "web" && <p className="mt-2 text-[13px]" style={{ color: C.dim }}>Reminders work in the <AppName /> iPhone app with notifications on.</p>}</Card>
     <Card className="mt-2 flex items-center gap-3 !p-4"><Droplets className="h-6 w-6 shrink-0" style={{ color: C.blue }} /><p className="text-[15px]">Drink about <b>{d.waterMl >= 1000 ? `${(d.waterMl / 1000).toFixed(1)} L` : `${d.waterMl} ml`}</b> ({Math.round(d.waterMl / 29.6)} oz) over the next hour.</p></Card>
     <Title>Recovery</Title>
     <Card className="!p-4"><ul className="space-y-2">{d.tips.map((t, i) => <li key={i} className="text-[15px] leading-snug">• {t}</li>)}</ul></Card>

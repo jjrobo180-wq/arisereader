@@ -11,12 +11,15 @@
 //
 // Student names are never sent: the page sends only how many students and the teacher's notes.
 // Nothing is stored here; the page saves what the teacher keeps into their Hub.
+import { BestAiError, askBestJson } from "./bestModel";
+import { keptProblems, polishWorksheet, worksheetProblems, type PolishKind } from "../shared/worksheetQuality";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  AI_MODES, PLAN_FIELDS, US_STATES, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode,
+  AI_MODES, PLAN_FIELDS, STEP_RULE, US_STATES, asksSteps, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode, type GenWorksheet,
 } from "@shared/lessonPlanner";
 import { supportWords } from "@shared/pushIn";
+import { cleanStyles, type ModStyle } from "@shared/modTests";
 import { BACKUPS, findBackup, perplexityKey } from "./aiProvider";
 import { PageError, fetchPageText, linksFrom, pagesText } from "./pageText";
 import { UploadError, readUploads } from "./uploadText";
@@ -24,12 +27,14 @@ import { pdfToText } from "./pdfText";
 import { cleanReworded } from "../shared/levelWorksheets";
 
 /** `attachments` are PDFs and photos (data URLs) the AI reads itself, e.g. an example problem page. */
-export type LessonAsk = (system: string, user: string, maxTokens: number, attachments?: string[]) => Promise<string>;
+export type LessonAsk = (system: string, user: string, maxTokens: number, attachments?: string[], opts?: { quick?: boolean }) => Promise<string>;
 
 export type LessonPlannerDeps = {
   /** Arise WorkHub's plan check (server/teacherHub.ts's createHubGate). */
   gate(req: any, res: any): Promise<unknown | null>;
   ask?: LessonAsk;
+  /** Worksheets, scaffolds and modified tests: OpenAI's most capable model (askBestOpenAI). Tests pass their own. */
+  askBest?: LessonAsk;
   aiConfigured?: () => boolean;
   /** Reads a photo of example problems into words. Default: Groq's vision model (the site's chat AI cannot see pictures). */
   seePhoto?: (dataUrl: string) => Promise<string>;
@@ -158,6 +163,16 @@ export const askOpenAI: LessonAsk = async (system, user, maxTokens, attachments 
   return String(payload?.choices?.[0]?.message?.content || "");
 };
 
+/** Worksheets, scaffolds, Modify for students and modified tests: OpenAI's most capable model (server/bestModel.ts). */
+export { BEST_WORKSHEET_MODELS, bestModels } from "./bestModel";
+export const askBestOpenAI: LessonAsk = async (system, user, maxTokens, attachments = [], opts = {}) => {
+  const content = attachments.length
+    ? [{ type: "text", text: user }, ...attachments.map((url, i) => url.startsWith("data:application/pdf") ? { type: "file", file: { filename: `example-${i + 1}.pdf`, file_data: url } } : { type: "image_url", image_url: { url, detail: "high" } })]
+    : user;
+  try { return await askBestJson({ system, content, maxTokens, temperature: 0.4, timeoutMs: opts.quick ? 100_000 : 90_000, label: "lesson-planner", ...(opts.quick ? { effort: "low" as const } : {}) }); }
+  catch (e: any) { throw new LessonAiError(e instanceof BestAiError ? e.message : "The AI could not be reached. Try again in a moment."); }
+};
+
 const s = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\u0000/g, "").trim().slice(0, max) : "");
 const list = (v: unknown, max: number, each: number) => (Array.isArray(v) ? v.map((x) => s(x, each)).filter(Boolean).slice(0, max) : []);
 const num = (v: unknown, lo: number, hi: number, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
@@ -185,6 +200,13 @@ export function cleanAsk(body: any) {
     supports: cleanSupportsAsked(body?.supports),
     standards: list(body?.standards, 20, 400),
     lesson: Object.fromEntries(PLAN_FIELDS.map((k) => [k, s(lesson[k], 3000)]).filter(([, v]) => v)) as Record<string, string>,
+    /** What the teacher typed, in their own words (the Worksheet maker's one box, Dec 1, 2026). */
+    request: s(body?.request, 2000),
+    /** A modified test (mode "modtest"): what to make, and the modifications, from the known list only. */
+    makeKind: ["test", "worksheet", "studyGuide"].includes(body?.makeKind) ? (body.makeKind as "test" | "worksheet" | "studyGuide") : "test",
+    styles: cleanStyles(body?.styles),
+    /** The students' accommodations together, without names (shared/modTests.ts accommodationsFor). */
+    accommodations: list(body?.accommodations, 25, 200),
   };
 }
 export type CleanAsk = ReturnType<typeof cleanAsk>;
@@ -217,6 +239,7 @@ const WORKSHEET_RULES = `Worksheet rules:
 - Use "visual" whenever a picture helps. Types (all numbers are plain JSON numbers):
   {"type":"coordinate-plane","xMin":-10,"xMax":10,"yMin":-10,"yMax":10,"points":[{"x":2,"y":3,"label":"A"}],"lines":["2x+1"],"segments":[{"x1":0,"y1":0,"x2":3,"y2":4}]}
   {"type":"number-line","min":0,"max":2,"step":0.25,"denominator":4,"points":[{"x":0.75,"label":"P"}],"blankLabels":false}
+  {"type":"double-number-line","topLabel":"Percent","bottomLabel":"Amount","top":["0%","25%","","75%","100%"],"bottom":["0","20","","60",""]}  ("" = a blank the student fills in)
   {"type":"bar-graph" or "line-graph","title":"","labels":["Mon","Tue"],"values":[4,7],"yLabel":"","xLabel":"","blank":false}
   {"type":"pie-chart","labels":[],"values":[]}  {"type":"picture-graph","labels":[],"values":[],"key":2,"symbol":"★"}  {"type":"tally","labels":[],"values":[]}
   {"type":"fraction-bar" or "fraction-circle","parts":8,"shaded":3,"count":1}  {"type":"array","rows":3,"cols":5}  {"type":"ten-frame","filled":7}
@@ -226,9 +249,53 @@ const WORKSHEET_RULES = `Worksheet rules:
 - When students must draw or plot (plot points, draw the bars, shade the fraction, draw the hands), give the empty "visual" (no points, "blank": true, "shaded": 0, "hands": false) and put the finished picture in "keyVisual" for the answer key.
 - "kind" is one of: "choice" (give 4 "choices"), "short" (give "lines"), "work" (room to show work, give "space": "small|medium|large"), "blank" (fill in the blank: put ____ in the prompt), "truefalse", "graph" (a visual to complete), "match" (give "matches", the right-hand column).
 - Every question has a correct "answer" (with $maths$ when it is maths; for written answers a model answer).
+- Maths goes between $ signs in EVERY field: prompts, choices, answers, the section's "passage" and "directions", worked examples and the instructions. Never write \\frac, \\times or \\div without $ signs, and never 3/4 for a fraction.
+- Never number the questions yourself ("1.", "2a.", "Question 3:"): the page numbers them. Never put teacher labels on the page ("Practice A", "Example d", "Review 1", "fading help", "harder"); a hint is written "(Hint: …)".
+- Multiple choice: the choices go ONLY in "choices" (no letters, no "A."), never also in the prompt.
+- Every number a question needs is written in it. When a question says to use a number line, double number line, table or graph, it has that "visual".
+- Write for the student: short plain sentences, one task per question, (a)/(b) parts only when they belong together.
+- Only maths goes in $ signs. Plain numbers, years, dates, times and page numbers never do ("December 2, 2026", "In 2018").
+- It is printed on paper: students write, copy, circle and underline. Never "type", "paste", "click", "select" or "(type here)"; a blank to fill is ________.
+- Nothing on the page is for the teacher: no "(teacher: …)", no notes about grading or materials.
+- A reading passage keeps its paragraphs apart with a blank line; an article starts with its title line, then "By …". Every sentence must make sense where it is: read it through once as a student would.
+- The instructions are true for the whole page (never "no right or wrong answers" when some questions have one).
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
-const WORKSHEET_SHAPE = `{"title": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
+const SUPPORTED_SHAPE = `{"title": string, "subject": string, "grade": string, "instructions": string, "spacious": true, "toolbox": {"title": string, "facts": string[], "visual": object}, "checklist": string[], "source": string, "sections": [{"heading": string, "items": [{"part": string (optional), "skill": string, "kind": string, "prompt": string, "hint": string, "steps": string[], "visual": object (optional), "choices": string[] (optional), "answerBox": string (optional), "answer": string}]}], "teacherNotes": {"summary": string, "rows": [{"n": string, "original": string, "modified": string, "answer": string}], "supports": string[], "scoring": string}}`;
+const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional), "starter": string (optional)}]}]}`;
+
+/**
+ * A study guide EXPLAINS (the owner, Dec 1, 2026: "a study guide should just explain things easily for kids", not a
+ * worksheet). Each skill: what it means in kid words, how to do it in a few steps, one example walked through a step
+ * at a time, the mistake to watch for, and the key words. One "Try it" at most. The lines' labels are shown as
+ * headings when it prints (client/src/lib/lessonExport.ts passageHtml).
+ */
+export const STUDY_GUIDE_RULES = `It is NOT a worksheet: it explains, so a kid can read it alone and understand everything on the test.
+Write for a kid: short sentences, everyday words, real-life pictures (pizza slices, money, a water bottle). Define every math word the first time.
+One section for each skill on the test, in the test's order. The section's "heading" is the skill in kid words ("Finding the whole when you know a percent"). Its "directions" is empty.
+The section's "passage" has these parts, each label at the start of its own line, every line short:
+What it means: one or two sentences, in kid words, with a real-life picture.
+How to do it:
+1. one action per step (2 to 4 steps)
+Example: a short real-life problem. Then the example solved ONE small step per line: say in words what you do, then the maths in $ signs ("Change 25% to a fraction: $25\\% = \\frac{1}{4}$"). The last line says the answer in a sentence.
+Watch out: the one mistake kids make most, and how to avoid it.
+Key words: word = meaning; word = meaning
+Then at most ONE "Try it" question in the section's "items" (with its answer), or none. No mixed review, no word bank, no score line, no long practice.`;
+
+/** Changing the teacher's own page (asked in their words, with their page attached): keep it, change only what's asked. */
+const KEEP_RULES = `Keep rules: the teacher gave you THEIR page. They want it changed, not replaced.
+- Keep every reading passage and article: the same title, author, story, people, places, events and order. Copy it word for word unless they asked for easier reading; then retell the SAME text sentence by sentence in easier words, never a new story.
+- Keep EVERY question and task, in the same order, with the same answer choices, and every part of the page (warm-up, sentence frames, highlight tasks). Never drop one, never add one, never merge two, unless they asked.
+- Change only what they asked for (easier words, bigger spaces, fewer choices, a word bank, a different format…). Keep the page's own directions unless they asked to change them.
+- Keep its title (no level, no "modified"). Questions that need an answer get one on the key; open questions get a model answer.`;
+
+/** The teacher's words ask to change their own page (or are just "here's my worksheet"), not for new questions like it. */
+export function keepsOriginal(request: string): boolean {
+  const r = request.toLowerCase();
+  const change = /\b(same|keep|modif|simplif|easier|adapt|accommodat|level|reword|rewrite|fix|clean|format|retype|convert|larger|bigger|font|spac|fewer|word bank|chunk|scaffold|translate|spanish|read aloud|iep|sped)\w*/.test(r);
+  const fresh = /\b(new|another|more|similar|like (this|it|these|that|mine)|different|generate|extra|additional)\b/.test(r);
+  return change || !fresh;
+}
 
 /** When the teacher gives an example to copy (text, pages, photos, a PDF or a link). */
 const EXAMPLE_RULES = `The teacher gave you EXAMPLE problems (below). Write practice that are exact models of them:
@@ -255,6 +322,59 @@ const MODIFY_RULES = `Rewording rules: the teacher gave you their ORIGINAL page 
 - NEVER add anything that is not on the page (no answer choices, no Yes/No, no blanks or lines, no new questions, no hints) and NEVER answer anything.
 - Never write a grade, a level or "modified" anywhere.`;
 
+/** Modified tests (shared/modTests.ts): each modification the teacher can pick, as the one sentence the AI is told. */
+const STYLE_RULES: Record<ModStyle, string> = {
+  friendlyNumbers: "Friendlier numbers: keep each problem's skill and story, but use benchmark percents (10%, 25%, 50%, 100%) and whole numbers or simple money, so the student can do the maths with the toolbox and a calculator. Never change what the problem asks the student to do.",
+  scaffolded: "Scaffolded: before the first question of each kind, put a short worked example (in the section's directions or passage); give written answers a sentence frame inside the answer; add a short hint to the hardest questions. The help fades toward the end.",
+  simplified: "Simpler wording: shorter sentences and everyday words. Keep every name, number, date, fact and key term exactly; when a hard key term must stay, add its meaning in brackets right after it. Same question, same answer.",
+  fewerChoices: "Fewer answer choices: each multiple-choice question has 3 choices: the correct one and the two most likely wrong ones.",
+  fewerQuestions: "Fewer questions: keep about two-thirds of the questions, keeping at least one of every kind and every skill; drop the repeats first.",
+  chunked: "Chunked: one idea at a time. Break each multi-step question into labelled parts (a, b, c) the student answers one by one; keep each section short with a clear heading.",
+  wordBank: "Word bank: put the key terms the student needs in a word bank at the top of the section that uses them (only words, never answers given away).",
+  visuals: "Visual supports: add a picture (\"visual\") wherever it helps the student understand: a number line, a table, a fraction picture, a graph, a shape with its labels.",
+  largePrint: "Large print: fewer questions on each part of the page and more room to work.",
+  readAloud: "Read-aloud friendly: directions short and plain, one direction per sentence, nothing that depends on how the page looks to be understood.",
+  steps: STEP_RULE,
+};
+/**
+ * A supported modified test (Dec 3, 2026). The owner's students did very well on a modified Unit 4 test made by hand
+ * with Claude, and the one made here was "horrible": the worked examples crammed into one paragraph at the top, the
+ * original's hard numbers kept, two columns, no steps. This is what that test did, as rules, and the page prints it
+ * the same way (client/src/lib/lessonExport.ts supportedPage).
+ */
+const SUPPORTED_TEST_RULES = `How the modified test is built (follow it exactly, it is what works for these students):
+- ONE SECTION PER PROBLEM of the original, in the original's order. "heading" is a short friendly title for the problem ("Banana Bread", "Measuring a Pen", "Store Sale"). Every problem of the original is there (unless "Fewer questions" was picked) and checks the SAME skill as the original problem. Put that skill in each item's "skill" ("percent error", "discount", "proportional relationships").
+- An original problem with parts a, b, c stays ONE section with one item per part, each with "part": "a", "b", "c". Never split parts into separate problems.
+- Each item: a short "prompt" in plain words (bold-worthy numbers written out, no extra story), then the supports:
+  - "hint": one or two plain sentences that tie the key word to what to do ("Off means subtract. 10% means divide by 10.", "Longer means add. 50% means half.").
+  - "steps": 2 to 4 fill-in frames that walk through the maths, each with ______ where the student writes ("How far off was Diego? 10 − 9 = ______ cm", "Subtract: $20 − $______ = $______"). The last step lands on the answer. Two-part problems get "Part 1" and "Part 2" steps in order.
+  - "visual" when it helps the student SEE it: a "table" (ratio table with the first columns filled and blanks to finish), a "tape" bar model, or a "double-number-line". A tape is {"type":"tape","rows":[{"label":"Car","cells":["50","50"],"after":"= 100 inches"},{"label":"Truck","cells":["50","50","?"],"after":"= ______ inches"}],"note":"one short line"}; "shade" lists the boxes (0-based) to shade, like the 10% taken off. A 10-box tape shows tenths and percents.
+  - Multiple choice keeps 3 "choices" (the right one and the two most likely mistakes). A written answer gets "answerBox", the label printed before the answer box ("Sale price: $", "Elena runs:", "Regular price: $"), and the answer in "answer".
+- Every number a student needs is in the prompt. Every blank in the steps has one right answer, and the problem's final "answer" is right: work each one out.
+- Money is written with a $ sign before the number ($20, $______); maths that needs LaTeX (fractions, x) goes between $ signs as usual.
+- "toolbox": a reference box for the whole test, made from what THIS test needs: {"title": "Percent Toolbox", "facts": 4 to 8 short lines ("10% = divide by 10", "50% = half, divide by 2", "Less words: discount, sale, off, coupon → subtract", "More words: tax, markup, raise, longer → add"), "visual": a picture that helps, like a 10-box tape of 10% each}. For other subjects, the formulas, rules and key words the test uses.
+- "checklist": 3 short check-yourself lines ("Did I fill in every blank?", "Did I circle an answer?", "Did I use the Toolbox?").
+- "source": the original's credit line if it has one ("Adapted from IM Grade 7 Unit 4 End-of-Unit Assessment (A). CC BY Open Up Resources. Adaptations CC BY IM."), else "".
+- "teacherNotes" (printed only with the answer key, for the teacher): {"summary": one or two sentences on what changed and what stayed, "rows": one per original problem part, {"n": "1", "5a"…, "original": the original problem and its answer in a few words ("$18 shirt, 20% off → $14.40"), "modified": what it is now and its supports ("$20 shirt, 10% off; steps + hint"), "answer": every blank's answer and the final answer in order ("$2; $20 − $2 = $18")}, "supports": the supports built in, as short lines, "scoring": a fair partial-credit idea (a point for each filled step and circled answer)}.
+- "instructions": two short sentences ("Read each problem. Use the hint boxes and fill in the steps. Show your work in the space."), plus any tools the student may use from their accommodations (calculator, multiplication chart).
+- Never put worked examples in the directions or instructions; the help goes in each problem's hint and steps.
+- NEVER write "Worked example" anywhere, and never put an example before the question in "prompt": the prompt is only the problem.
+- Steps are written without their own label: "How far off was Diego? 10 − 9 = ______ cm", not "Step 1: How far off…" (the page numbers them).
+- Write arithmetic as plain text with the real signs (×, ÷, −, +, =, %), NEVER in LaTeX or between $ signs: "20 ÷ 10 = ______", "50% of 100". Use LaTeX only for a fraction or an equation with one ($\\frac{1}{4}$, $c = \\frac{2}{3}l$).
+- Money always has its dollar sign right before the number, outside any maths: "a $20 meal", "$20 − $______ = $______". Never "20 meal", never $20$.
+- Friendlier numbers: every step should come out to a whole number or whole dollars. Use 10%, 25%, 50%; rates of 1 (1 loaf, 1 lap); never divide by a decimal like 0.9: show the 10-box tape instead (9 boxes are the sale price, so 1 box is …). Keep the problem's skill and its kind of answer (an equation stays an equation, a percent stays a percent).
+
+One problem from a modified test that worked very well with these students, to copy the style of (the original was "The discount price of a hat is $18 after a 20% discount. What is the regular price?"):
+{"heading": "Store Sale", "items": [{"part": "c", "skill": "discount", "kind": "short", "prompt": "A hat is on sale for $9 (after 10% off). What was the regular price?", "hint": "The sale price is 9 of the 10 boxes (90%). The pink box is the 10% taken off. If 9 boxes = $9, then 1 box = $____.", "visual": {"type": "tape", "rows": [{"label": "Regular", "cells": ["$?","$?","$?","$?","$?","$?","$?","$?","$?","$?"], "shade": [9]}], "note": "White boxes (9 boxes) = sale price of $9. Pink box = the 10% taken off."}, "steps": ["1 box = $9 ÷ 9 = $______", "All 10 boxes = 10 × $______ = $______"], "answerBox": "Regular price: $", "answer": "10"}]}
+And one with choices (the original was a pen measured 22 cm, actually 23 cm):
+{"heading": "Measuring a Pen", "items": [{"skill": "percent error", "kind": "choice", "prompt": "Diego measured a pen. He said it was 9 cm long. The real length is 10 cm. What is the percent error?", "hint": "Percent error tells how far off you were, out of the real amount. Error ÷ real amount, then change it to a percent.", "steps": ["How far off was Diego? 10 − 9 = ______ cm", "Make a fraction: error ÷ real = ______ ÷ 10", "1 out of 10 parts is ______ % (look at the 10-part strip)"], "visual": {"type": "tape", "rows": [{"label": "Real", "cells": ["1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm"], "after": "10 cm"}, {"label": "Diego", "cells": ["1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm","1 cm"], "after": "9 cm"}]}, "choices": ["1%", "10%", "90%"], "answer": "10%"}]}`;
+
+const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test, practice test or study guide (below), from a general-education class. You make what their students with IEPs need from it.
+- Every question must be about what is on the original test: the same skills, the same content, the same vocabulary. Never add a new topic.
+- Keep it respectful and age-appropriate: a capable student who needs a way in. Never babyish.
+- NEVER write "modified", "IEP", "accommodation", "special education", a level or a student's name anywhere on the page. The title is the original's title.
+- Every question has a correct answer for the answer key. Solve each one carefully.`;
+
 /** The system and user messages for each job, and how long the answer may be. */
 export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user: string; maxTokens: number } {
   const ctx = context(a);
@@ -269,8 +389,15 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
     case "standards":
       return { maxTokens: 1600, system: `${BASE}\n${standardsRule(a.state)}`, user: `${ctx}\n\nList up to 10 ${a.state || "Common Core / national"} standards that best match this${a.grade ? ` for grade ${a.grade}` : ""}${a.subject ? ` in ${a.subject}` : ""}, best match first. Return {"standards": [{"code": string, "text": string}]}.` };
     case "worksheet": {
+      // The teacher typed what they want (the Worksheet maker's one box): that's the job, word for word.
+      if (a.request) {
+        const keep = !!example && keepsOriginal(a.request);
+        const guide = /\b(study guide|review guide|review sheet|cheat sheet|explain|explanation|notes? (for|on)|how to)\b/i.test(a.request);
+        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}${guide ? `\nThey asked for a study guide. ${STUDY_GUIDE_RULES}` : ""}${asksSteps(a.request) ? `\n${STEP_RULE}` : ""}`,
+          user: `The teacher asked for this, in their own words. Do exactly this, nothing more and nothing less:\n"""${a.request}"""\n\nWork out the grade, subject, kind of page, level and number of questions from what they wrote${keep ? " and from their page" : " (when they don't say, a normal classroom worksheet of about 12 questions)"}. Put the subject in "subject".${example ? `\n\n${keep ? "The teacher's page (KEEP it, changed only the way they asked):" : EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
+      }
       const kind = a.kind || "practice worksheet";
-      return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}`, user: `${ctx}\n\nMake a printable ${kind} for this lesson with about ${Math.min(a.count, 30)} questions${a.level ? (a.level.length > 60 ? `. Level: ${a.level}.` : `, ${a.level} level`) : ""}${a.grade ? `, for grade ${a.grade}` : ""}. Group the questions into 1-4 sections (for example: warm-up, practice, word problems, show your work, challenge). Make it look and work like a real worksheet a teacher would buy: varied question types, real numbers, pictures where they help.${example ? `\n\n${EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
+      return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}${asksSteps(kind) ? `\n${STEP_RULE}` : ""}`, user: `${ctx}\n\nMake a printable ${kind} for this lesson with about ${Math.min(a.count, 30)} questions${a.level ? (a.level.length > 60 ? `. Level: ${a.level}.` : `, ${a.level} level`) : ""}${a.grade ? `, for grade ${a.grade}` : ""}. Group the questions into 1-4 sections (for example: warm-up, practice, word problems, show your work, challenge). Make it look and work like a real worksheet a teacher would buy: varied question types, real numbers, pictures where they help.${example ? `\n\n${EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
     }
     case "modify": {
       const who = a.level ? `a student who works at this level: ${a.level}` : "a student who needs it a little easier to get into (keep the original's grade level; make the wording clearer and the layout easier)";
@@ -279,6 +406,19 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
     case "scaffold": {
       const kind = a.kind || "practice worksheet";
       return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}\n${SCAFFOLD_RULES}`, user: `${ctx}\n\nMake a scaffolded ${kind} for students who need extra support with exactly this lesson, with about ${Math.min(a.count, 12)} questions${a.grade ? `, for grade ${a.grade}` : ""}.\nBuild in these supports:\n${(a.supports.length ? a.supports : ["a worked example first", "sentence frames", "a word bank"]).map((x) => `- ${x}`).join("\n")}\nGroup the questions into 2-4 sections that move from most help to least: watch it done, try it together with help, then a few on your own with a little help. Return ${WORKSHEET_SHAPE}.` };
+    }
+    case "modtest": {
+      // A supported test has its help in each problem's hint and steps, never a worked example first.
+      const styles = a.styles.map((x) => `- ${a.makeKind === "test" && x === "scaffolded" ? "Scaffolded: every problem gets a hint and 2 to 4 fill-in steps (no worked examples anywhere)." : STYLE_RULES[x]}`).join("\n");
+      const acc = a.accommodations.length ? `\n\nThe students who get this have these accommodations (apply the ones that belong on paper):\n${a.accommodations.map((x) => `- ${x}`).join("\n")}` : "";
+      const job = a.makeKind === "studyGuide"
+        ? `Make a STUDY GUIDE for this test. ${STUDY_GUIDE_RULES}`
+        : a.makeKind === "worksheet"
+        ? `Make a PRACTICE WORKSHEET for this test with about ${Math.min(a.count, 20)} questions: new questions that are exact models of the test's (same skills, same kinds of question, new numbers, names and wording), never the test's own questions.`
+        : `Make the MODIFIED VERSION of this test: every problem of the original in the same order, each checking the same skill, changed by the modifications below and built the supported way described. Keep any reading passage the questions need.`;
+      const supported = a.makeKind === "test";
+      return { maxTokens: supported ? 14000 : 8000, system: `${BASE}\n${WORKSHEET_RULES}\n${MODTEST_RULES}${supported ? `\n${SUPPORTED_TEST_RULES}` : ""}`,
+        user: `${job}${styles ? `\n\nModifications:\n${styles}` : ""}${acc}${a.grade ? `\n\nGrade: ${a.grade}.` : ""}${a.subject ? ` Subject: ${a.subject}.` : ""}${a.topic ? `\nThe test: ${a.topic}.` : ""}${a.notes ? `\nThe teacher's notes: ${a.notes}` : ""}\n\n${example || "(No original was given.)"}${supported ? `\n\nIf the original's text above has gaps where maths was (a fraction, an equation, a blank amount), read them from the attached PDF or photos; never guess a number.` : ""}\n\nReturn ${supported ? SUPPORTED_SHAPE : WORKSHEET_SHAPE}` };
     }
     case "slides":
       return { maxTokens: 4000, system: BASE, user: `${ctx}\n\nMake a slide deck the teacher can present for this lesson, about ${Math.min(a.count, 20)} slides: a title slide, the learning objective ("I can…"), warm-up, vocabulary, teaching slides with worked examples, guided practice, independent practice directions, and an exit ticket. Keep bullets short (under 15 words each, at most 6 per slide). Put what the teacher says in notes.\nReturn {"slides": [{"title": string, "bullets": string[], "notes": string}]}.` };
@@ -298,19 +438,50 @@ export function readAnswer(mode: AiMode, rawText: string): any {
     case "build": case "reteach": { const plan = cleanPlanFields(raw); if (!Object.keys(plan).length) break; return { plan }; }
     case "standards": return { standards: cleanFoundStandards(raw) };
     case "modify": { const reworded = cleanReworded(raw); if (!reworded) break; return { reworded }; }
-    case "worksheet": case "scaffold": { const worksheet = cleanWorksheet(raw); if (!worksheet) break; return { worksheet }; }
+    case "worksheet": case "scaffold": case "modtest": { const worksheet = cleanWorksheet(raw); if (!worksheet) break; return { worksheet }; }
     case "slides": { const slides = cleanSlides(raw?.slides); if (!slides) break; return { slides }; }
     case "unit": { const unit = cleanUnit(raw); if (!unit.lessons.length) break; return unit; }
   }
   throw new LessonAiError("The AI didn't send anything usable. Try again with a little more detail.");
 }
 
+/**
+ * A worksheet checked before it's sent back (shared/worksheetQuality.ts): what the code can fix, it fixes; what it
+ * can't (a number line question with no number line, a choice question with no choices), the AI is asked to fix once,
+ * with the list. Then it's cleaned again. If the fix doesn't come back usable, the cleaned first one is kept.
+ */
+export async function checkedWorksheet(ws: GenWorksheet, prompt: { system: string; user: string; maxTokens: number }, a: Pick<CleanAsk, "makeKind" | "mode"> & { request?: string }, askAi: LessonAsk, original = ""): Promise<GenWorksheet> {
+  const kind: PolishKind = a.mode === "modtest" ? a.makeKind : "worksheet";
+  // A teacher's own page that was to be kept: it must still be there (shared/worksheetQuality.ts keptProblems).
+  const keep = !!original && a.mode === "worksheet" && !!a.request && keepsOriginal(a.request);
+  const all = (w: GenWorksheet) => [...worksheetProblems(w), ...(keep ? keptProblems(original, w, /easier|simplif|reword|level|read/i.test(a.request || "")) : [])];
+  let best = polishWorksheet(ws, kind);
+  const problems = all(best);
+  if (!problems.length) return best;
+  try {
+    const fixed = cleanWorksheet(JSON.parse(await askAi(prompt.system, `${prompt.user}\n\nYou already wrote this worksheet:\n${JSON.stringify(best)}\n\nFix ONLY these problems and send the whole worksheet back in the same shape:\n${problems.map((p) => `- ${p}`).join("\n")}`, prompt.maxTokens, [])));
+    if (fixed) { const again = polishWorksheet(fixed, kind); if (all(again).length < problems.length) best = again; }
+  } catch (e: any) { console.error("[lesson-planner] worksheet fix:", e?.message || e); }
+  return best;
+}
+
 export function registerLessonPlannerRoutes(app: Express, authMiddleware: RequestHandler, deps: LessonPlannerDeps) {
   const ask = deps.ask ?? askOpenAI;
+  const askBest = deps.askBest ?? deps.ask ?? askBestOpenAI;
   const configured = deps.aiConfigured ?? (() => !!process.env.OPENAI_API_KEY);
 
-  app.post("/api/teacher-hub/lessons/ai", authMiddleware, async (req: any, res) => {
-    const hub = await deps.gate(req, res);
+  // Online quizzes (shared/onlineQuiz.ts) are made the same way, as a worksheet, from any hub (Dec 1, 2026): anyone
+  // signed in who isn't a student. Metered like every AI use (server/routes.ts).
+  const quizGate = async (req: any, res: any) => {
+    if (!req.user || req.user.role === "student") { res.status(403).json({ message: "Sign in with a teacher or parent account to make a quiz." }); return null; }
+    return req.user;
+  };
+  // A quiz is made quickly (the owner, Dec 1, 2026: "making the quiz is taking forever"): the best model thinking less,
+  // and no second full pass; its answers are still checked here (shared/worksheetQuality.ts polishWorksheet).
+  app.post("/api/quizzes/ai", authMiddleware, (req: any, res) => { req.body = { ...(req.body || {}), mode: "worksheet" }; return handle(quizGate, true)(req, res); });
+  app.post("/api/teacher-hub/lessons/ai", authMiddleware, (req: any, res) => handle(deps.gate)(req, res));
+  function handle(gate: (req: any, res: any) => Promise<unknown | null>, quick = false) { return async (req: any, res: any) => {
+    const hub = await gate(req, res);
     if (!hub) return;
     if (!configured()) return res.status(503).json({ message: "The AI helper isn't set up on this site yet." });
     const a = cleanAsk(req.body);
@@ -318,7 +489,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     // An example to copy (worksheet only): typed text, links, files (PDF, Word, ...) and photos.
     let example = "";
     let attachments: string[] = [];
-    if (a.mode === "worksheet" || a.mode === "modify") {
+    if (a.mode === "worksheet" || a.mode === "modify" || a.mode === "modtest") {
       try {
         const exampleText = s(req.body?.exampleText, 12_000);
         const links = linksFrom(req.body?.links);
@@ -336,7 +507,11 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
         const see = deps.seePhoto ?? seePhotoAnyAi;
         const read: string[] = [];
         for (const u of all) read.push(await see(u));
-        attachments = [];
+        // A modified test also sends the original PDF and photos themselves (Dec 3, 2026): a PDF's maths is often drawn,
+        // not typed, so its words come out with gaps (½ read as "12", "uses cups of flour") and the AI made numbers up.
+        attachments = a.mode === "modtest" && a.makeKind === "test"
+          ? [...up.attachments.filter((x) => x.startsWith("data:application/pdf") && x.length <= 8_000_000).slice(0, 2), ...photos.slice(0, 4)]
+          : [];
         const pages = [];
         for (const l of links) pages.push(await fetchPageText(l));
         example = [
@@ -346,6 +521,31 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
           pages.length && `EXAMPLE from a web page:\n${pagesText(pages, 12_000)}`,
           read.length && `EXAMPLE problems read from ${read.length} photo(s) the teacher uploaded:\n${read.map((t, i) => `Photo ${i + 1}:\n${t}`).join("\n\n")}`,
         ].filter(Boolean).join("\n\n").slice(0, a.mode === "modify" ? 14_000 : 20_000);
+        // A modified test also reads the class teacher's documents (their study guide, notes, answer key).
+        if (a.mode === "modtest") {
+          const docs = readUploads(req.body?.docFiles, 12_000);
+          const docPdfs = docs.attachments.filter((x) => x.startsWith("data:application/pdf")).map((u) => pdfToText(Buffer.from(u.slice(u.indexOf(",") + 1), "base64"), 8_000)).filter((t) => t.replace(/\s+/g, "").length >= 40);
+          const docPhotos: string[] = (Array.isArray(req.body?.docImages) ? req.body.docImages : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, 3);
+          const docRead: string[] = [];
+          for (const u of docPhotos) docRead.push(await see(u));
+          const docText = [docs.text, ...docPdfs, ...docRead].filter(Boolean).join("\n\n").slice(0, 10_000);
+          // The original practice test and study guide (Dec 1, 2026): either one is enough to start from.
+          const extra = async (filesKey: string, imagesKey: string, max: number) => {
+            const up2 = readUploads(req.body?.[filesKey], max);
+            const pdfs = up2.attachments.filter((x) => x.startsWith("data:application/pdf")).map((u) => pdfToText(Buffer.from(u.slice(u.indexOf(",") + 1), "base64"), max)).filter((t) => t.replace(/\s+/g, "").length >= 40);
+            const pics: string[] = (Array.isArray(req.body?.[imagesKey]) ? req.body[imagesKey] : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, 3);
+            const seen: string[] = [];
+            for (const u of pics) seen.push(await see(u));
+            return [up2.text, ...pdfs, ...seen].filter(Boolean).join("\n\n").slice(0, max);
+          };
+          const practiceText = await extra("practiceFiles", "practiceImages", 10_000);
+          const guideText = await extra("guideFiles", "guideImages", 10_000);
+          example = example.replace(/^EXAMPLE problems the teacher typed or pasted:/, "The ORIGINAL TEST, typed or pasted:").replace(/EXAMPLE from the teacher's (files|PDFs?):/g, "The ORIGINAL TEST:").replace(/EXAMPLE problems read from (\d+) photo\(s\) the teacher uploaded:/, "The ORIGINAL TEST, read from $1 photo(s):").replace(/EXAMPLE from a web page:/, "The ORIGINAL TEST, from a link:")
+            + (practiceText ? `\n\nThe ORIGINAL PRACTICE TEST the class got:\n${practiceText}` : "")
+            + (guideText ? `\n\nThe ORIGINAL STUDY GUIDE the class got:\n${guideText}` : "")
+            + (docText ? `\n\nThe class teacher's own documents (notes, answer key), to match what was taught:\n${docText}` : "");
+          example = example.trim().slice(0, 30_000);
+        }
       } catch (e: any) {
         if (e instanceof UploadError || e instanceof PageError) return res.status(400).json({ message: e.message });
         if (e instanceof LessonAiError) return res.status(502).json({ message: e.message });
@@ -353,6 +553,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       }
     }
     if (a.mode === "modify" && !example) return res.status(400).json({ message: "Add the assignment first: upload it, paste it, or link it." });
+    if (a.mode === "modtest" && !example.trim() && !a.notes) return res.status(400).json({ message: "Add the original test, practice test or study guide first: upload it, paste it, or link it." });
     if (!a.topic && !example && !Object.keys(a.lesson).length && !a.standards.length) return res.status(400).json({ message: "Type a topic or skill first, or add an example, so the AI knows what the worksheet is about." });
     const who = `u${req.user?.id}`;
     const wait = limits.retryAfter(who);
@@ -360,12 +561,16 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     limits.fail(who);
     try {
       const prompt = lessonPrompt(a, example);
-      const text = await ask(prompt.system, prompt.user, prompt.maxTokens, attachments);
-      res.json(readAnswer(a.mode, text));
+      const sheet = a.mode === "worksheet" || a.mode === "scaffold" || a.mode === "modtest";
+      // Every worksheet maker, Modify for students too, uses the best model.
+      const text = await (sheet || a.mode === "modify" ? askBest : ask)(prompt.system, prompt.user, quick ? Math.min(prompt.maxTokens, 6000) : prompt.maxTokens, attachments, quick ? { quick: true } : undefined);
+      const out = readAnswer(a.mode, text);
+      if (sheet && out.worksheet) out.worksheet = quick ? polishWorksheet(out.worksheet, "worksheet") : await checkedWorksheet(out.worksheet, prompt, a, askBest, example);
+      res.json(out);
     } catch (error: any) {
       if (error instanceof LessonAiError) return res.status(502).json({ message: error.message });
       console.error("[lesson-planner] failed:", error?.message || error);
       res.status(500).json({ message: "The AI helper ran into a problem. Try again." });
     }
-  });
+  }; }
 }

@@ -9,7 +9,8 @@ import { API_BASE } from "@/lib/queryClient";
 import { appHref } from "@/lib/hubs";
 import { LEVELS } from "@shared/ariseEnglish";
 
-const C = { card: "#151326", raised: "#1d1a33", line: "rgba(255,255,255,0.09)", text: "#ece9f7", soft: "#a29fb8", accent: "#7c3aed", bar: "#8b5cf6", good: "#34d399", warn: "#fbbf24" };
+// Each color can be set from outside (the Arise Reader plugin in the hubs sets light ones: components/reader-plugin).
+const C = { card: "var(--rd-card, #151326)", raised: "var(--rd-raised, #1d1a33)", line: "var(--rd-line, rgba(255,255,255,0.09))", text: "var(--rd-text, #ece9f7)", soft: "var(--rd-soft, #a29fb8)", accent: "#7c3aed", bar: "#8b5cf6", good: "var(--rd-good, #34d399)", warn: "var(--rd-warn, #fbbf24)", edge: "var(--rd-edge, rgba(255,255,255,0.16))", link: "var(--rd-link, #ddd6fe)", tint: "var(--rd-tint, rgba(255,255,255,0.05))", strong: "var(--rd-strong, #fff)" };
 const card = { background: C.card, borderColor: C.line };
 
 type Learner = {
@@ -93,13 +94,13 @@ export default function EnglishStaff() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setAdding(true)} className="min-h-11 rounded-xl px-4 text-sm font-extrabold text-white" style={{ background: C.accent }}>Turn on for students</button>
-        <a href={appHref("/english")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.16)", color: "#ddd6fe" }}>Try it as a student</a>
-        <button type="button" onClick={() => void download()} className="min-h-11 rounded-xl border px-4 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.16)", color: "#ddd6fe" }}>Download CSV</button>
+        <a href={appHref("/english")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold" style={{ borderColor: C.edge, color: C.link }}>Try it as a student</a>
+        <button type="button" onClick={() => void download()} className="min-h-11 rounded-xl border px-4 text-sm font-bold" style={{ borderColor: C.edge, color: C.link }}>Download CSV</button>
       </div>
     </div>
 
-    {flash && <div role="status" className="rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: "rgba(52,211,153,.4)", background: "rgba(52,211,153,.1)", color: "#a7f3d0" }}>{flash}</div>}
-    {error && <div role="alert" className="rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: "rgba(251,191,36,.4)", background: "rgba(251,191,36,.08)", color: "#fde68a" }}>{error}</div>}
+    {flash && <div role="status" className="rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: "rgba(52,211,153,.4)", background: "rgba(52,211,153,.1)", color: "var(--rd-good-text, #a7f3d0)" }}>{flash}</div>}
+    {error && <div role="alert" className="rounded-xl border px-4 py-3 text-sm font-semibold" style={{ borderColor: "rgba(251,191,36,.4)", background: "rgba(251,191,36,.08)", color: "var(--rd-warn-text, #fde68a)" }}>{error}</div>}
 
     <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
       {([["English learners", t ? t.learners : "…"], ["Played this week", t ? t.active7 : "…"], ["Words mastered", t ? t.mastered.toLocaleString() : "…"], ["Right the first time, this week", t ? pctText(t.accuracy7) : "…"], ["Minutes this week", t ? t.minutes7.toLocaleString() : "…"]] as const).map(([label, value]) => (
@@ -150,13 +151,13 @@ export default function EnglishStaff() {
                 <td className="py-2.5 pr-3"><button type="button" onClick={() => setOpen(l.id)} className="text-left font-bold hover:underline">{l.name}</button>
                   <div className="text-xs" style={{ color: C.soft }}>{l.teacherName || "No teacher"}{l.grade ? `, grade ${l.grade}` : ""}{l.homeLanguageName ? `, ${l.homeLanguageName}` : ""}{l.enabled ? "" : ", turned off"}</div></td>
                 <td className="py-2.5 pr-3"><div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: lv.color }} /><span className="font-semibold">{l.level}: {l.levelTitle}</span></div>
-                  <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.08)" }} title={`${l.unitsDone} of ${l.unitsInLevel} lessons done in this level`}><div className="h-full rounded-full" style={{ width: `${(l.unitsDone / l.unitsInLevel) * 100}%`, background: lv.color }} /></div></td>
+                  <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full" style={{ background: C.line }} title={`${l.unitsDone} of ${l.unitsInLevel} lessons done in this level`}><div className="h-full rounded-full" style={{ width: `${(l.unitsDone / l.unitsInLevel) * 100}%`, background: lv.color }} /></div></td>
                 <td className="py-2.5 pr-3 font-semibold">{l.wordsMastered}<span style={{ color: C.soft }}> + {l.wordsLearning} learning</span></td>
                 <td className="py-2.5 pr-3 font-semibold">{pctText(l.accuracy7)}</td>
                 <td className="py-2.5 pr-3 font-semibold">{l.minutes7}</td>
                 <td className="py-2.5 pr-3 font-semibold">{l.streak ? `${l.streak} ${l.streak === 1 ? "day" : "days"}` : "None"}</td>
                 <td className="py-2.5 pr-3" style={{ color: C.soft }}>{ago(l.lastActive)}</td>
-                <td className="py-2.5 text-right"><button type="button" onClick={() => setOpen(l.id)} className="min-h-9 rounded-[10px] border px-3 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ddd6fe" }}>Open</button></td>
+                <td className="py-2.5 text-right"><button type="button" onClick={() => setOpen(l.id)} className="min-h-9 rounded-[10px] border px-3 text-sm font-bold" style={{ borderColor: C.edge, color: C.link }}>Open</button></td>
               </tr>;
             })}</tbody>
           </table>
@@ -165,7 +166,7 @@ export default function EnglishStaff() {
 
     <section className="rounded-[18px] border p-4" style={card}>
       <button type="button" onClick={() => setHow(!how)} aria-expanded={how} className="flex w-full items-center justify-between gap-3 text-left text-base font-extrabold">How English Explorer teaches<span aria-hidden="true">{how ? "−" : "+"}</span></button>
-      {how && <div className="mt-3 grid gap-3 text-sm leading-relaxed md:grid-cols-2" style={{ color: "#d4d1e6" }}>
+      {how && <div className="mt-3 grid gap-3 text-sm leading-relaxed md:grid-cols-2" style={{ color: C.text }}>
         <HowItem title="Six levels that follow WIDA">Level 1 First Words (Entering) up to level 6 Word Master (Reaching): 324 words and phrases in 40 lessons. Each level is a small step past what the student already knows. You choose where each student starts.</HowItem>
         <HowItem title="Picture, sound and word together">Every word comes with a picture, the AI voice (normal and slow) and a short sentence, so meaning never depends on reading alone. Level 1 starts every word with listening.</HowItem>
         <HowItem title="Practice that makes them remember">Students pull the word from memory: hear it and find the picture, read it, spell it, fill the blank, put a sentence in order. Feedback comes right away. Only the first try counts for the score.</HowItem>
@@ -229,7 +230,7 @@ function AddStudents({ request, languages, onClose, onDone }: { request: (p: str
         <select value={lang} onChange={(e) => setLang(e.target.value)} className={field} style={fieldStyle}><option value="">Not set</option>{languages.map((l) => <option key={l.id} value={l.id}>{l.name}{l.id === "es" ? " (with Spanish help)" : ""}</option>)}</select></label>
     </div>
     <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus placeholder="Search students by name or username" aria-label="Search students" className={`${field} mb-3 w-full`} style={fieldStyle} />
-    {err && <p role="alert" className="mb-2 text-sm font-semibold" style={{ color: "#fde68a" }}>{err}</p>}
+    {err && <p role="alert" className="mb-2 text-sm font-semibold" style={{ color: "var(--rd-warn-text, #fde68a)" }}>{err}</p>}
     {!list ? <p className="text-sm" style={{ color: C.soft }}>Loading…</p> : !list.length ? <p className="text-sm" style={{ color: C.soft }}>No students match that search.</p>
       : <ul className="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto">{list.map((s) => <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2" style={{ borderColor: C.line }}>
         <span className="min-w-0"><span className="block font-bold">{s.name}</span><span className="block text-xs" style={{ color: C.soft }}>@{s.username}{s.teacherName ? `, ${s.teacherName}` : ""}{s.mine ? " (your class)" : ""}</span></span>
@@ -259,7 +260,7 @@ function LearnerPanel({ id, request, languages, onClose, onSaved }: { id: number
   };
   const s = d?.summary;
   return <Overlay title={s ? s.name : "English learner"} onClose={onClose} wide>
-    {err && <p role="alert" className="mb-3 text-sm font-semibold" style={{ color: "#fde68a" }}>{err}</p>}
+    {err && <p role="alert" className="mb-3 text-sm font-semibold" style={{ color: "var(--rd-warn-text, #fde68a)" }}>{err}</p>}
     {!d || !s || !form ? <p className="text-sm" style={{ color: C.soft }}>Loading…</p> : <div className="flex flex-col gap-4">
       <p className="-mt-2 text-sm" style={{ color: C.soft }}>@{s.username}{s.teacherName ? `, ${s.teacherName}'s class` : ""}{s.grade ? `, grade ${s.grade}` : ""}{s.enabledBy ? `. Turned on by ${s.enabledBy}` : ""}{s.enabledAt ? ` on ${new Date(s.enabledAt).toLocaleDateString()}` : ""}.</p>
 
@@ -289,7 +290,7 @@ function LearnerPanel({ id, request, languages, onClose, onSaved }: { id: number
           <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }}>{l.units.map((u) => (
             <div key={u.id} className="rounded-lg border px-2.5 py-1.5" style={{ borderColor: C.line, opacity: u.plays ? 1 : 0.55 }} title={u.plays ? `Best ${u.best}%, played ${u.plays} ${u.plays === 1 ? "time" : "times"}` : "Not played yet"}>
               <div className="truncate text-sm font-semibold">{u.icon} {u.title}</div>
-              <div className="text-xs" style={{ color: C.soft }}><span style={{ color: C.warn }}>{"★".repeat(u.stars)}</span><span style={{ color: "#4b4864" }}>{"★".repeat(3 - u.stars)}</span> {u.mastered}/{u.words} mastered</div>
+              <div className="text-xs" style={{ color: C.soft }}><span style={{ color: C.warn }}>{"★".repeat(u.stars)}</span><span style={{ color: "var(--rd-dim, #4b4864)" }}>{"★".repeat(3 - u.stars)}</span> {u.mastered}/{u.words} mastered</div>
             </div>))}</div>
         </div>)}</div>
       </section>
@@ -312,7 +313,7 @@ function LearnerPanel({ id, request, languages, onClose, onSaved }: { id: number
         <h3 className="mb-2 text-base font-extrabold">Words mastered ({d.words.mastered.length})</h3>
         <p className="text-sm leading-relaxed">{d.words.mastered.map((w) => w.w).join(", ") || "None yet."}</p>
         <h3 className="mb-2 mt-3 text-base font-extrabold">Still learning ({d.words.learning.length})</h3>
-        <p className="text-sm leading-relaxed" style={{ color: "#d4d1e6" }}>{d.words.learning.map((w) => w.w).join(", ") || "None."}</p>
+        <p className="text-sm leading-relaxed" style={{ color: C.text }}>{d.words.learning.map((w) => w.w).join(", ") || "None."}</p>
       </section>}
 
       <section className="rounded-[16px] border p-4" style={card}>
@@ -366,7 +367,7 @@ function DayColumns({ days }: { days: Detail["days"] }) {
   const H = 96;
   const shown = hover ?? null;
   return <div>
-    <div className="relative flex items-end gap-0.5" style={{ height: H + 18, borderBottom: `1px solid rgba(255,255,255,0.18)` }}>
+    <div className="relative flex items-end gap-0.5" style={{ height: H + 18, borderBottom: `1px solid ${C.edge}` }}>
       {days.map((x, i) => {
         const h = x.minutes ? Math.max(3, (x.minutes / max) * H) : 0;
         return <div key={x.day} className="relative flex h-full flex-1 cursor-default items-end justify-center" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}

@@ -35,7 +35,7 @@ export const PERM_INFO: Record<PermKey, { label: string; line: string }> = {
   lessons: { label: "Edit anyone's lesson plans", line: "Paras can change or remove lesson plans other people wrote." },
   docs: { label: "Edit and delete anyone's links and files", line: "Paras can rename, move or delete docs and files other people added." },
   data: { label: "Edit and delete anyone's data entries", line: "Paras can change or remove behavior and goal data other people logged." },
-  appsAdd: { label: "Add and remove team apps", line: "Paras can add apps from the Plugin Gallery to the team, and remove them." },
+  appsAdd: { label: "Add and remove team apps", line: "Paras can add apps from the Plugin Store to the team, and remove them." },
   appsEdit: { label: "Make changes in team apps", line: "Paras can add, change and vote in the team's apps. Off: they can look but not change anything." },
 };
 
@@ -69,7 +69,7 @@ export const canUseApps = (role: "lead" | "para", perms: ParaPerms) => role === 
 // ─── the catalog ──────────────────────────────────────────────────────────────────────────────
 
 /** One app a team can add: a LifeHub app, a Plugin Kit app (from either hub), or an Office app
- *  (a link into the person's own Arise Office, since those files belong to one account). */
+ *  (a link into the person's own Arise WorkHub Essentials, since those files belong to one account). */
 export type ParaApp = {
   key: string;
   kind: "section" | "kit" | "office";
@@ -86,7 +86,7 @@ export type ParaApp = {
 
 /** LifeHub screens that belong to one person's account, not a shared team page. */
 /** Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) are one person's own apps too. */
-const PERSONAL: readonly FamilySection[] = ["home", "tasks", "start", "reader", "lifeplan", "linked", "notifications", "family", "cooked", "cookedpt", "arisenotes", "podster"];
+const PERSONAL: readonly FamilySection[] = ["home", "tasks", "start", "reader", "lifeplan", "linked", "notifications", "family", "cooked", "cookedpt", "arisenotes", "podster", "audiobooks", "music", "radio", "studypod", "arisesocial", "feed", "wiki", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "study"];
 
 let catalog: { list: ParaApp[]; byKey: Map<string, ParaApp> } | null = null;
 

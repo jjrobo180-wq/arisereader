@@ -1,4 +1,4 @@
-// Arise To Duo ↔ Google (Classroom, Docs, Calendar, Gmail). The rules are in shared/googleConnect.ts.
+// Todo Super App ↔ Google (Classroom, Docs, Calendar, Gmail). The rules are in shared/googleConnect.ts.
 //
 // The Google sign-in stays here: the refresh token is kept encrypted in the settings table, one row per
 // account, and the browser and the iPhone app only ever talk to these routes. Signing in happens in a real
@@ -9,10 +9,11 @@
 // project's OAuth client); until then every route says Google isn't set up yet.
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
-import {
+import { OFFERED_FEATURES,
   FEATURE_SCOPES, GOOGLE_FEATURES, calendarEvent, classroomItem, driveFile, driveQuery, eventForTask, featuresFromScopes,
   googleAuthUrl, mailItem, type ClassroomItem, type GoogleFeature,
 } from "../shared/googleConnect";
+import { addAfterRequests, docParagraphs, projectNumberOf, replaceParaRequests } from "../shared/googleDocText";
 
 export type GoogleDeps = {
   gate(req: any, res: any): Promise<unknown | null>;
@@ -22,6 +23,8 @@ export type GoogleDeps = {
   key(): Buffer;
   clientId?: string;
   clientSecret?: string;
+  /** A browser API key from the same Google Cloud project (GOOGLE_API_KEY), for Google's file picker. */
+  apiKey?: string;
   /** Where Google sends people back to. Must be listed on the Google OAuth client exactly. */
   redirectUri: string;
   /** Where people land on the website afterwards. */
@@ -147,7 +150,7 @@ export function registerGoogleRoutes(app: Express, auth: RequestHandler, deps: G
   app.post("/api/google/connect", auth, route(async (req, _res, userId) => {
     if (!configured()) throw new GoogleError("Google isn't set up on this site yet. The site owner adds it in Render (see the setup steps).", 503);
     const feature = req.body?.feature;
-    if (!isFeature(feature)) throw new GoogleError("Pick what to connect.");
+    if (!isFeature(feature) || !OFFERED_FEATURES.includes(feature)) throw new GoogleError("Pick what to connect.");
     const state = makeState(deps.key(), userId, feature, now(), !!req.body?.app, String(req.body?.returnTo || "/"));
     return { url: googleAuthUrl({ clientId: deps.clientId!, redirectUri: deps.redirectUri, feature, state, email: String(req.user?.email || "") || undefined }) };
   }));
@@ -155,20 +158,22 @@ export function registerGoogleRoutes(app: Express, auth: RequestHandler, deps: G
   // Google sends the person back here with a one-time code. No sign-in on this request (it comes from
   // Google's page): the signed state says which account asked.
   app.get("/api/google/callback", async (req: any, res) => {
-    const page = (title: string, text: string, link?: string) => res.status(200).type("html").send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font-family:-apple-system,system-ui,sans-serif;max-width:28rem;margin:15vh auto;padding:0 1.5rem;text-align:center;color:#1f2430"><h1 style="font-size:1.5rem">${title}</h1><p style="font-size:1.05rem;line-height:1.5">${text}</p>${link ? `<p><a href="${link}" style="display:inline-block;margin-top:1rem;padding:.8rem 1.4rem;border-radius:999px;background:#1f2430;color:#fff;text-decoration:none;font-weight:600">Back to Arise To Duo</a></p>` : ""}</body>`);
+    const page = (title: string, text: string, link?: string) => res.status(200).type("html").send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font-family:-apple-system,system-ui,sans-serif;max-width:28rem;margin:15vh auto;padding:0 1.5rem;text-align:center;color:#1f2430"><h1 style="font-size:1.5rem">${title}</h1><p style="font-size:1.05rem;line-height:1.5">${text}</p>${link ? `<p><a href="${link}" style="display:inline-block;margin-top:1rem;padding:.8rem 1.4rem;border-radius:999px;background:#1f2430;color:#fff;text-decoration:none;font-weight:600">Back to Todo Super App</a></p>` : ""}</body>`);
     const state = readState(deps.key(), String(req.query.state || ""), now());
-    if (!state) return page("That link expired", "Go back to Arise To Duo and tap Connect again.");
+    if (!state) return page("That link expired", "Go back to Todo Super App and tap Connect again.");
     const back = `${deps.siteUrl.replace(/\/$/, "")}${state.returnTo}`;
-    if (req.query.error) return page("Not connected", "Google wasn't connected. You can try again any time from Arise To Duo.", state.app ? undefined : back);
+    if (req.query.error) return page("Not connected", "Google wasn't connected. You can try again any time from Todo Super App.", state.app ? undefined : back);
     try {
       const t = await tokenCall({ grant_type: "authorization_code", code: String(req.query.code || ""), redirect_uri: deps.redirectUri });
       const old = await load(state.userId);
       let email = old?.email || "";
       if (t.id_token) { try { email = JSON.parse(Buffer.from(String(t.id_token).split(".")[1], "base64url").toString()).email || email; } catch { /* keep */ } }
       const refresh = t.refresh_token || old?.refresh;
-      if (!refresh) return page("Almost", "Google didn't send a lasting sign-in. Go back to Arise To Duo and tap Connect again.");
+      if (!refresh) return page("Almost", "Google didn't send a lasting sign-in. Go back to Todo Super App and tap Connect again.");
       await save(state.userId, { refresh, access: t.access_token, expiresAt: now() + (Number(t.expires_in) || 3600) * 1000, scope: String(t.scope || ""), email });
-      if (state.app) return page("Connected", "Google is connected. Go back to the Arise To Duo app; it picks this up as soon as you're back.");
+      // In the iPhone app, connecting happened in Safari: the button (and Safari's "Open in Todo Super App?") takes
+      // them straight back, to the Calendar when it was Google Calendar.
+      if (state.app) return page("Connected", "Google is connected. Tap below to go back to Todo Super App.", state.feature === "calendar" ? "arisetodo://open?s=calendar" : "arisetodo://open?s=back");
       return res.redirect(302, `${back}${back.includes("?") ? "&" : "?"}google=connected`);
     } catch (e: any) {
       return page("Not connected", e instanceof GoogleError ? e.message : "Google didn't answer. Try again.", state.app ? undefined : back);
@@ -263,6 +268,41 @@ export function registerGoogleRoutes(app: Express, auth: RequestHandler, deps: G
     const end = Math.max(1, Number(doc.body?.content?.at(-1)?.endIndex || 2) - 1);
     await google(userId, "docs", `https://docs.googleapis.com/v1/documents/${id}:batchUpdate`, { method: "POST", body: { requests: [{ insertText: { location: { index: end }, text: `\n${text}` } }] } });
     return { ok: true };
+  }));
+
+  /** The doc a paragraph at a time, to read and edit on the site. */
+  app.get("/api/google/docs/:id", auth, route(async (req, res, userId) => {
+    const id = docId(req.params.id);
+    const doc = await google(userId, "docs", `https://docs.googleapis.com/v1/documents/${id}`);
+    res.set("Cache-Control", "no-store");
+    return { id, title: String(doc.title || "Untitled"), link: `https://docs.google.com/document/d/${id}/edit`, paras: docParagraphs(doc) };
+  }));
+
+  /** Changes one paragraph's words, or adds a paragraph after it. Body { start, old, text, add? }: `old` is the
+   *  paragraph's words as they were read, so a doc that changed since (someone else typing) isn't overwritten. */
+  app.post("/api/google/docs/:id/paragraph", auth, route(async (req, _res, userId) => {
+    const id = docId(req.params.id);
+    const start = Number(req.body?.start), old = String(req.body?.old ?? ""), text = String(req.body?.text ?? "").slice(0, 20000);
+    const doc = await google(userId, "docs", `https://docs.googleapis.com/v1/documents/${id}`);
+    const all = docParagraphs(doc);
+    const p = all.find((x) => x.start === start && x.other !== "table");
+    if (!p || p.text !== old) throw new GoogleError("This doc changed since you opened it. Open it again to see the newest version.", 409);
+    if (p.other === "picture" && !req.body?.add) throw new GoogleError("That paragraph has a picture in it. Change it in Google Docs.");
+    const last = !all.some((q) => q.start > p.start);
+    const requests = req.body?.add ? addAfterRequests(p, text) : replaceParaRequests(p, text, last);
+    if (!requests.length) throw new GoogleError("Write something to add.");
+    await google(userId, "docs", `https://docs.googleapis.com/v1/documents/${id}:batchUpdate`, { method: "POST", body: { requests } });
+    return { ok: true };
+  }));
+
+  /** What Google's file picker needs in the browser to add someone's own Docs: a short-lived sign-in, the
+   *  site's browser key and its project number. Picked files are then open to this site (drive.file). */
+  app.get("/api/google/picker", auth, route(async (_req, res, userId) => {
+    res.set("Cache-Control", "no-store");
+    const appId = projectNumberOf(deps.clientId || "");
+    if (!deps.apiKey || !appId) throw new GoogleError("Adding Docs from Google Drive isn't set up on this site yet.", 503);
+    const { token } = await access(userId, "docs");
+    return { token, apiKey: deps.apiKey, appId };
   }));
 
   // ——— Calendar ———

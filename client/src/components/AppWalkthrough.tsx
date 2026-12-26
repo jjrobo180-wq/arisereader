@@ -1,29 +1,50 @@
-// The first-run walkthrough of Arise To Duo (October 2026), in place of the old "Getting started"
-// page: a few cards to tap through the first time someone opens a hub, explaining what's where and
-// how to make it theirs. It matches the app as it is: the tab bar, the + button, Apps and the App
-// Gallery, the ⋯ menu and Customize, Apple connections, reminders, and the split screen (for an
-// iPhone Duo, and for everyone else too). It opens again from ⋯ → "How to use Arise To Duo".
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+// The one guide to Todo Super App (Nov 30, 2026: it replaces the separate card tour, the on-hub coach and the spotlight
+// tour). It runs straight after first-run setup (DuoSetup) and carries on its count, then keeps going as people use
+// the app:
+//  1. The tour, on the real app: each step lights up the real thing on screen (the hub switch, the tab bar, +, AI,
+//     Plugins, ⋯) with a short card at the thumb. Swipe or tap to move on. ⋯ → "How to use Todo Super App" starts it again.
+//  2. Tips as you go (GuideTips, shared/guideTips.ts): the first time someone opens WorkHub or FamilyHub, the Plugin
+//     Gallery, or any plugin, a small card says what it is and what to try first. "Turn off tips" stops them.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { ArrowLeft, ArrowRight, Bell, CalendarDays, Check, Columns2, LayoutGrid, ListChecks, MoreHorizontal, Plus, Search, Sparkles, X } from "lucide-react";
+import { Bell, CalendarDays, Check, Columns2, HeartPulse, LayoutGrid, ListChecks, MoreHorizontal, Plus, Search, Sparkles, Users, X } from "lucide-react";
+import { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
+import { pluginsFor } from "@shared/pluginStore";
+import { cleanGuideState, tipFor, type GuideSpace, type GuideState, type GuideTip } from "@shared/guideTips";
 import { IPHONE_SETUP_EVENT, WALKTHROUGH_EVENT } from "@/components/HubMoreMenu";
 import { appleRemindersAvailable, appleRemindersOn, connectAppleReminders } from "@/lib/nativeAppleReminders";
 import { iphoneCalendarAvailable } from "@/lib/nativeCalendar";
+import { askHealthPermission, nativeHealthAvailable } from "@/lib/nativeHealth";
 import { looksLikeDuoInner, useAriseDuo } from "@/lib/useAriseDuo";
 import { isNativeApp } from "@/lib/nativeApp";
 import { isSampleMode } from "@/lib/sampleMode";
-import { TourArt } from "@/components/TourArt";
 import { nativeRemindersAvailable, nativeRemindersOn, turnOnNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
-import { fetchSeen, markSeen } from "@/lib/seenOnce";
+import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
+import { haptic, tapFeel } from "@/lib/haptics";
+import { aiOffNow } from "@/lib/aiOff";
+import { PLUGIN_COUNT_LABEL } from "@shared/pluginCount";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
+/** The phone layout is showing (its tab bar, with You): settings live under You there, under ⋯ on a computer. */
+export const phoneLayout = (): boolean => { try { return Array.from(document.querySelectorAll<HTMLElement>('[data-testid$="tab-you"]')).some((e) => e.getBoundingClientRect().width > 0); } catch { return false; } };
+/** Where the settings menu is, in words: "You" on a phone, "⋯" on a computer. */
+export const moreName = (): string => (phoneLayout() ? "You" : "⋯");
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
 export const walkthroughDone = (id: number | string): boolean => { try { return localStorage.getItem(DONE_KEY(id)) === "1"; } catch { return true; } };
 type Step = { id: string; icon: ReactNode; tint: string; title: string; body: ReactNode; action?: { label: string; run: () => void | Promise<void> } };
 
-export default function AppWalkthrough({ userId, hub, arise, onGallery, onCustomize, onNotificationSettings, onConnectCalendar }: {
+/** Set by first-run setup as it hands over to the tour: how many setup pages came first, so the count carries on. */
+export const SETUP_HANDOFF = "arise-setup-handoff";
+const GUIDE_KEY = (id: number | string) => `arise-guide-v1:${id}`;
+const START_KEY = (id: number | string) => `arise-guide-start-v1:${id}`;
+const readGuide = (id: number | string): GuideState => { try { return cleanGuideState(JSON.parse(localStorage.getItem(GUIDE_KEY(id)) || "{}")); } catch { return { seen: [], off: false }; } };
+const writeGuide = (id: number | string, g: GuideState) => { try { localStorage.setItem(GUIDE_KEY(id), JSON.stringify(g)); } catch { /* shown again next time */ } };
+
+export default function AppWalkthrough({ userId, hub, space, place = "", arise, onGallery, onCustomize, onNotificationSettings, onConnectCalendar }: {
   userId: number | string; hub: "life" | "work";
+  /** Which hub this is: LifeHub, FamilyHub (both hub="life") or WorkHub. */ space?: GuideSpace;
+  /** Where the person is now, for tips: "home", "store", "section:<id>", "tab:<id>", "fit:<id>", "pro:<app>" or "kit:<id>". */ place?: string;
   /** A teacher or parent from Arise Reader (gets a card about Reader and Arise Learning). */ arise: boolean;
   onGallery: () => void; onCustomize: (tab?: string) => void; onNotificationSettings: () => void;
   /** Reads the iPhone's calendars into this hub's calendar (the app's setup page). Resolves with how many events. */
@@ -32,6 +53,9 @@ export default function AppWalkthrough({ userId, hub, arise, onGallery, onCustom
   const [open, setOpen] = useState(false);
   const [i, setI] = useState(0);
   const [note, setNote] = useState("");
+  // How many setup pages came just before (the count carries on from them).
+  const [before, setBefore] = useState(0);
+  const here: GuideSpace = space ?? hub;
   const [, navigate] = useLocation();
   const duo = useAriseDuo();
   const isDuo = duo.isDuo || looksLikeDuoInner();
@@ -48,88 +72,63 @@ export default function AppWalkthrough({ userId, hub, arise, onGallery, onCustom
     void fetchSeen().then((seen) => {
       if (gone) return;
       if (seen?.walkthrough) { try { localStorage.setItem(DONE_KEY(userId), "1"); } catch { /* asked again next time */ } return; }
-      t = window.setTimeout(() => setOpen(true), isNativeApp() ? 250 : 900);
+      let handed = 0;
+      try { handed = Number(sessionStorage.getItem(SETUP_HANDOFF)) || 0; sessionStorage.removeItem(SETUP_HANDOFF); } catch { /* no count */ }
+      t = window.setTimeout(() => { setBefore(handed); setOpen(true); }, handed ? 150 : isNativeApp() ? 250 : 900);
     });
     return () => { gone = true; window.clearTimeout(t); };
   }, [userId]);
   // Only the iPhone setup page (⋯ → iPhone connections), not the whole tour.
   const [setupOnly, setSetupOnly] = useState(false);
   useEffect(() => {
-    const show = () => { setI(0); setNote(""); setSetupOnly(false); setOpen(true); };
+    // Asked for again: the tour from the top, and the tips start over too.
+    const show = () => { setI(0); setNote(""); setBefore(0); setSetupOnly(false); writeGuide(userId, { seen: [], off: false }); try { localStorage.removeItem(DAY_KEY(userId)); } catch { /* fine */ } saveTips({ tipsReset: true }); forgetAccountTips(); setOpen(true); };
     const setup = () => { setSetupOnly(true); setOpen(true); };
     window.addEventListener(WALKTHROUGH_EVENT, show);
     window.addEventListener(IPHONE_SETUP_EVENT, setup);
     return () => { window.removeEventListener(WALKTHROUGH_EVENT, show); window.removeEventListener(IPHONE_SETUP_EVENT, setup); };
-  }, []);
-  const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); } catch { /* shown again next time */ } markSeen("walkthrough"); };
-  if (!open) return null;
+  }, [userId]);
+  const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); localStorage.setItem(START_KEY(userId), here); } catch { /* shown again next time */ } markSeen("walkthrough"); };
+  if (!open) return <GuideTips userId={userId} space={here} place={place} />;
 
-  const other = hub === "life" ? "WorkHub" : "LifeHub";
-  // One short line each: the animated picture (TourArt.tsx) does the explaining.
+  // One short line each: the real thing is lit up on screen. Phones and
+  // computers are told what they actually see (the owner, Dec 23, 2026: "make it accurate to the changes I made"):
+  // on a phone the hubs are under the hub's name at the top, the bar has Quick add, and ⋯'s settings live under You.
+  const native = isNativeApp();
+  const phone = phoneLayout();
+  const more = phone ? "You" : "⋯";
+  // The five steps of the approved tour (prototype 2, Dec 24, 2026), each on the real control.
   const steps: Step[] = [
-    { id: "welcome", icon: <Sparkles />, tint: "#6e5ae0", title: "Welcome to Arise To Duo",
-      body: <>Two hubs, one app: <b>LifeHub</b> for home, <b>WorkHub</b> for work.</> },
-    { id: "tabs", icon: <LayoutGrid />, tint: "#4f46e5", title: "Getting around",
-      body: <>Home, Tasks, <b>+</b>, Plugins and You live in the bar at the bottom.</> },
-    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Add anything with +",
-      body: <>Just type it: “dentist tomorrow 3pm” sets the day and time for you.</> },
-    { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
-      body: <>Add habits, budgets, meals and more from the <b>Plugin Gallery</b>.</>,
-      action: { label: "Open the Plugin Gallery", run: () => { close(); onGallery(); } } },
+    { id: "welcome", icon: <Sparkles />, tint: "#6e5ae0", title: "Three hubs, one app",
+      body: <>LifeHub is yours, FamilyHub is shared with your family, and WorkHub is for work. {phone ? <>Tap here to switch.</> : <>Switch between them under Hubs in the menu.</>}</> },
+    { id: "add", icon: <Plus />, tint: "#7968e5", title: "Add anything, fast",
+      body: <>Type it the way you’d say it, like “dentist tomorrow at 3,” and it lands on the right day.</> },
+    { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Ask Ari",
+      body: <>Ask a question or say what to do, like “remind me to call Mom on Friday.” Ari knows your day, and with no internet, Arise Offline AI still answers right on your device.</> },
+    { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Add plugins",
+      body: <>Budgets, meals, workouts, Docs and {PLUGIN_COUNT_LABEL} more in the Plugin Store.</> },
     { id: "customize", icon: <MoreHorizontal />, tint: "#db2777", title: "Make it yours",
-      body: <>Hold anything on Home to move it. <b>Customize</b> changes themes and the menu.</>,
-      action: { label: "Open Customize", run: () => { close(); onCustomize("layout"); } } },
-    { id: "connect", icon: <CalendarDays />, tint: "#0284c7", title: "Bring in your iPhone",
-      body: <>Your iPhone Calendar and Apple Reminders show up right here.</> },
-    { id: "notify", icon: <Bell />, tint: "#e11d48", title: "Reminders on your phone",
-      body: <>A morning summary and a heads-up before anything's due.</>,
-      action: isNativeApp() && nativeRemindersAvailable()
-        ? { label: nativeRemindersOn(hub) ? "Reminders are on" : "Turn on reminders", run: async () => { try { await turnOnNativeReminders(hub); setNote("Reminders are on."); } catch (e: any) { setNote(e?.message || "That didn't work. Try again from ⋯ → Notifications."); } } }
-        : { label: "Notification settings", run: () => { close(); onNotificationSettings(); } } },
-    { id: "split", icon: <Columns2 />, tint: "#292446", title: isDuo ? "Your iPhone Duo: two at once" : "Split screen: two at once",
-      body: isDuo ? <>Open it flat for two pages, or use split screen for both hubs.</> : <>See both hubs together with split screen, on any phone.</>,
-      action: { label: "Try the split screen", run: () => { close(); navigate("/duo"); } } },
-    ...(arise ? [{ id: "arise", icon: <Sparkles />, tint: "#6d28d9", title: "Arise Reader and Arise Learning",
-      body: <>Reader, Math, History and Connect are in your menu, below Home.</> }] : []),
-    { id: "done", icon: <Search />, tint: "#16a34a", title: "You're all set",
-      body: <>See this again any time: <b>⋯ → How to use Arise To Duo</b>.</> },
+      body: <>Tap Edit to move things around on Home. Change your look any time in {more} › Customize.</> },
   ];
-  void other; void looksLikeDuoInner;
-  // The iPhone app gets its own full-screen version: notifications first, then the same steps.
-  if (isNativeApp()) return <NativeTour steps={steps} hub={hub} onClose={close} setupOnly={setupOnly} onConnectCalendar={onConnectCalendar} />;
-
-  const step = steps[Math.min(i, steps.length - 1)];
-  const last = i >= steps.length - 1;
-
-  return <div className="kb-sheet fixed inset-0 z-[700] flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" data-light-island role="dialog" aria-modal="true" aria-label="How to use Arise To Duo" data-testid="app-walkthrough">
-    <div className="w-full max-w-md overflow-hidden rounded-[1.75rem] bg-white text-slate-900 shadow-2xl">
-      <div className="flex items-center justify-between px-4 pt-4">
-        <div className="flex gap-1.5" aria-label={`Step ${i + 1} of ${steps.length}`}>{steps.map((s, k) => <span key={s.id} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-slate-900" : "w-1.5 bg-slate-300"}`} />)}</div>
-        <button type="button" onClick={close} className="inline-flex h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100" data-testid="walkthrough-skip">Skip <X size={15} /></button>
-      </div>
-      <div className="px-6 pb-2 pt-5" key={step.id}>
-        <TourArt id={step.id} tint={step.tint} />
-        <h2 className="mt-4 text-[22px] font-black leading-tight tracking-tight">{step.title}</h2>
-        <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{step.body}</p>
-        {step.action && <button type="button" onClick={() => void step.action!.run()} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-slate-100 px-4 text-sm font-bold text-slate-900 hover:bg-slate-200" data-testid={`walkthrough-action-${step.id}`}>{step.action.label}</button>}
-        {note && step.id === "notify" && <p role="status" className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{note}</p>}
-      </div>
-      <div className="flex items-center justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-        <button type="button" onClick={() => setI((x) => Math.max(0, x - 1))} disabled={i === 0} className="inline-flex h-12 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-slate-600 disabled:opacity-0"><ArrowLeft size={17} />Back</button>
-        <button type="button" onClick={() => (last ? close() : setI((x) => x + 1))} className="inline-flex h-12 items-center gap-1.5 rounded-full bg-slate-900 px-6 text-sm font-bold text-white" data-testid="walkthrough-next">{last ? "Start using it" : <>Next <ArrowRight size={17} /></>}</button>
-      </div>
-    </div>
-  </div>;
+  void looksLikeDuoInner;
+  // The iPhone has no "notifications" card in the tour (App Review 5.1.1(iv)); the website has no iPhone card.
+  // AI off (lib/aiOff.ts): the tour skips Arise Intelligence.
+  const pages = steps.filter((st) => (native ? st.id !== "notify" : st.id !== "connect") && !(st.id === "ai" && aiOffNow()));
+  if (setupOnly) return <NativeTour steps={pages} hub={hub} onClose={close} setupOnly onConnectCalendar={onConnectCalendar} before={0} note={note} />;
+  return <NativeTour steps={pages} hub={hub} onClose={close} setupOnly={false} onConnectCalendar={onConnectCalendar} before={before} note={note} />;
 }
-
 /** The iPhone app's first run: full-screen pages like a native app's onboarding. The first page asks
  *  for notifications (the iOS permission prompt comes from its button); then the tour, one idea per
  *  page, swipeable, with dots, Skip, and a big button at the thumb. */
-function NativeTour({ steps, hub, onClose, setupOnly, onConnectCalendar }: { steps: Step[]; hub: "life" | "work"; onClose: () => void; setupOnly: boolean; onConnectCalendar?: () => Promise<number> }) {
+function NativeTour({ steps, hub, onClose, setupOnly, onConnectCalendar, before = 0, note = "" }: { steps: Step[]; hub: "life" | "work"; onClose: () => void; setupOnly: boolean; onConnectCalendar?: () => Promise<number>;
+  /** Setup pages that came just before: the count carries on from them. */ before?: number; note?: string }) {
   // The setup page (notifications, iPhone Calendar, Apple Reminders) comes first; it replaces the
   // tour's own reminders step. From ⋯ → iPhone connections it's shown on its own.
-  const pages = steps.filter((s) => s.id !== "notify");
-  const [asking, setAsking] = useState(true);
+  // App Review 5.1.1(iv), Nov 27, 2026: a page shown before iOS's permission prompts must always lead to
+  // the prompt, never offer a way to put it off. So the first-run tour doesn't show the setup page at all: it opens
+  // only when someone picks ⋯ → iPhone connections, and each row's button goes straight to iOS's prompt.
+  const pages = steps.filter((st) => !(st.id === "ai" && aiOffNow()));
+  const [asking, setAsking] = useState(setupOnly);
   const [i, setI] = useState(0);
   const touch = useRef<number | null>(null);
   const last = i >= pages.length - 1;
@@ -144,60 +143,152 @@ function NativeTour({ steps, hub, onClose, setupOnly, onConnectCalendar }: { ste
   if (asking) return <IphoneSetup hub={hub} font={font} shell={shell} primary={primary} onConnectCalendar={onConnectCalendar}
     onDone={() => (setupOnly ? onClose() : setAsking(false))} doneLabel={setupOnly ? "Done" : "Continue"} />;
 
-  return <LiveTour step={step} i={i} count={pages.length} last={last} next={next} back={back} onClose={onClose} font={font} />;
+  return <LiveTour step={step} i={i} count={pages.length} before={before} last={last} next={next} back={back} onClose={onClose} font={font} note={note} />;
 }
 
-/** Where on the real screen each step points. The tour is drawn over the real app, not a picture of it. */
-const TARGETS: Record<string, string> = {
-  tabs: '[data-testid$="tab-apps"], [data-testid="life-apps-open"]',
-  add: '[data-testid="life-add-button"], [data-testid="hub-add-button"]',
-  gallery: '[data-testid$="tab-apps"], [data-testid="life-apps-open"]',
-  customize: '[data-testid="hub-more-menu"], [data-testid="life-more-menu"]',
-  split: '[data-testid="hub-todo-switch"]',
+/** Where on the real screen each step points, most likely first: the phone layout's controls, then a computer's
+ *  (checked against the real app, Dec 23, 2026). The tour is drawn over the real app, not a picture of it. */
+const TARGETS: Record<string, string[]> = {
+  welcome: ['[data-testid="phone-hub-line"]', '[data-testid="hub-todo-switch-list"]', '[data-testid="hub-todo-switch"]'],
+  tabs: ['[data-testid$="tab-bar"]'],
+  add: ['[data-testid$="tab-add"]', '[data-testid="life-add-button"]', '[data-testid="quick-add-event"]', '[data-testid="hub-add-button"]'],
+  ai: ['[data-testid$="tab-ai"]', '[data-testid="quiet-ask-ai"]', '[data-testid="life-ai-open"]', '[data-testid="hub-ai-open"]'],
+  gallery: ['[data-testid$="tab-apps"]', '[data-testid="life-store-top"]', '[data-testid="hub-store-top"]', '[data-testid="life-quiet-store"]', '[data-testid="hub-quiet-store"]', '[data-testid="lifehub-plugin-store"]', '[data-testid="hub-plugin-store"]'],
+  customize: ['[data-testid="home-edit-top"]', '[data-testid="life-more"]', '[data-testid="hub-more"]'],
+  done: ['[data-testid$="tab-you"]', '[data-testid="life-more"]', '[data-testid="hub-more"]'],
+};
+/** On a computer the hubs are listed in the menu, so that list comes first there (the hub's name at the top second). */
+const targetFor = (id: string): HTMLElement | null => {
+  let sels = TARGETS[id] ?? [];
+  if (id === "welcome" && !phoneLayout()) sels = [sels[1], sels[0], sels[2]];
+  for (const sel of sels) {
+    let list: HTMLElement[] = [];
+    try { list = Array.from(document.querySelectorAll<HTMLElement>(sel)); } catch { continue; }
+    const el = list.find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; });
+    if (el) return el;
+  }
+  return null;
 };
 
-/** The iPhone tour on the live app: the real hub stays visible behind, the thing being explained is lit
- *  with a ring, and a short card sits at the thumb. Swipe or tap to move on. */
-function LiveTour({ step, i, count, last, next, back, onClose, font }: { step: Step; i: number; count: number; last: boolean; next: () => void; back: () => void; onClose: () => void; font: CSSProperties }) {
+/** Apple's spring-like curve, used for every move in the tour. */
+const SPRING = "cubic-bezier(.32,.72,0,1)";
+const TOUR_CSS = `
+.wt-root{position:fixed;inset:0;z-index:700}
+.wt-hole{position:fixed;border-radius:14px;pointer-events:none;box-shadow:0 0 0 200vmax rgba(0,0,0,.55);transition:left .5s ${SPRING},top .5s ${SPRING},width .5s ${SPRING},height .5s ${SPRING},border-radius .5s,opacity .4s ease}
+.wt-card{position:fixed;left:0;right:0;margin:0 auto;width:min(calc(100vw - 32px),26rem);border-radius:22px;background:#ffffff;color:#000000;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden;
+  transition:top .5s ${SPRING},height .5s ${SPRING},transform .5s ${SPRING},opacity .35s ease}
+.wt-card.wt-drag{transition:top .5s ${SPRING},height .5s ${SPRING},opacity .35s ease}
+.wt-pre .wt-card{opacity:0;transform:translateY(40px) scale(.94)}
+.wt-pre .wt-hole{opacity:0}
+.wt-out .wt-card{opacity:0;transform:translateY(18px) scale(.92);transition-duration:.42s}
+.wt-out .wt-hole{opacity:0;transition-duration:.42s}
+.wt-body>*{animation:wt-rise .5s ${SPRING} both}
+.wt-body>*:nth-child(2){animation-delay:.04s}
+.wt-back .wt-body>*{animation-name:wt-fall}
+@keyframes wt-rise{from{opacity:0;transform:translateY(12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes wt-fall{from{opacity:0;transform:translateY(-12px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.wt-dot{height:7px;border-radius:4px;transition:width .4s ${SPRING},background-color .3s ease}
+.wt-press{transition:transform .18s ${SPRING},opacity .18s}
+.wt-press:active{transform:scale(.96);opacity:.88}
+@media (prefers-reduced-motion:reduce){.wt-hole,.wt-card,.wt-dot{transition:none!important}.wt-body>*{animation:none!important}.wt-pre .wt-card{transform:none}}
+`;
+
+/** The tour on the live app: the real hub stays visible behind, the thing being explained is lit with a ring that
+ *  glides from one thing to the next, and a short card sits at the thumb. The card rises in, moves and resizes
+ *  smoothly between steps, follows a finger as it swipes, and you can feel each step (the owner, Dec 23, 2026:
+ *  "apple quality with transitions, animations and haptic feedback"). */
+function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font, note = "" }: { step: Step; i: number; count: number; before?: number; last: boolean; next: () => void; back: () => void; onClose: () => void; font: CSSProperties; note?: string }) {
+  const [phase, setPhase] = useState<"pre" | "in" | "out">("pre");
+  const [dir, setDir] = useState<1 | -1>(1);
   const [rect, setRect] = useState<DOMRect | null>(null);
-  const touch = useRef<number | null>(null);
+  const [cardH, setCardH] = useState(0);
+  const [dx, setDx] = useState(0);
+  const [, setVp] = useState(0);
+  const inner = useRef<HTMLDivElement | null>(null);
+  // The quiet looks draw the whole page at 90% (CSS zoom), so screen positions are turned into the tour's own
+  // CSS pixels before the ring and the card are placed (otherwise the ring lands short of what it points at).
+  const root = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>(() => ({ w: typeof window !== "undefined" ? window.innerWidth : 400, h: typeof window !== "undefined" ? window.innerHeight : 800 }));
+  const touch = useRef<{ x: number; y: number; passed: boolean } | null>(null);
+  // In with a spring the moment it opens; out the same way before it closes.
+  useEffect(() => { const t = window.setTimeout(() => setPhase("in"), 30); return () => window.clearTimeout(t); }, []);
+  const leave = (kind: "success" | "light") => { if (phase === "out") return; haptic(kind); setPhase("out"); window.setTimeout(onClose, 380); };
+  const go = (d: 1 | -1) => { setDir(d); if (d > 0) { if (last) leave("success"); else next(); } else back(); };
   useEffect(() => {
-    const sel = TARGETS[step.id];
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") leave("light"); else if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft" && i > 0) go(-1); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  useEffect(() => {
     const measure = () => {
-      const el = sel ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) : null;
-      setRect(el ? el.getBoundingClientRect() : null);
+      const el = targetFor(step.id), r = root.current;
+      const z = r && r.offsetWidth ? r.getBoundingClientRect().width / r.offsetWidth || 1 : 1;
+      const b = el ? el.getBoundingClientRect() : null;
+      setRect(b ? new DOMRect(b.left / z, b.top / z, b.width / z, b.height / z) : null);
+      setBox((o) => { const w = r?.offsetWidth || window.innerWidth, h = r?.offsetHeight || window.innerHeight; return o.w === w && o.h === h ? o : { w, h }; });
+      setVp(window.innerHeight);
     };
     // The tour never needs a scroll: a target that is off screen is brought into view once, then the page holds still.
-    const target = sel ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.getBoundingClientRect().width > 0) : null;
+    const target = targetFor(step.id);
     if (target) { const r = target.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) target.scrollIntoView({ block: "center" }); }
     measure();
+    // A soft tick as the ring lands on the next thing (felt even when the page was swiped, not tapped).
+    if (target) window.setTimeout(() => haptic("selection"), 380);
     const t = window.setInterval(measure, 400);
     window.addEventListener("resize", measure);
     return () => { window.clearInterval(t); window.removeEventListener("resize", measure); };
   }, [step.id]);
-  useEffect(() => {
-    return lockPageScroll();
-  }, []);
-  const pad = 8;
-  const high = rect && rect.top < window.innerHeight / 2; // the lit thing is in the top half: card goes below
-  return <div className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Arise To Duo" data-testid="app-walkthrough"
-    onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
-    onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x == null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -60) next(); else if (dx > 60) back(); }}>
-    {rect
-      ? <div aria-hidden className="pointer-events-none fixed rounded-2xl transition-all duration-300" style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(17,16,24,.62), 0 0 0 3px #fff" }} />
-      : <div aria-hidden className="fixed inset-0 bg-[#111018]/60" />}
-    <div key={step.id} className={`fixed inset-x-0 mx-auto w-[min(92vw,26rem)] rounded-[24px] bg-white p-5 text-[#111018] shadow-[0_24px_60px_rgba(0,0,0,.35)] ${high ? "top-[max(7rem,calc(var(--sat,env(safe-area-inset-top,0px))+6rem))]" : "bottom-[max(16px,env(safe-area-inset-bottom))]"}`}>
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1.5" aria-label={`Page ${i + 1} of ${count}`}>{Array.from({ length: count }, (_, k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === i ? "w-5 bg-[#111018]" : "w-1.5 bg-black/15"}`} />)}</div>
-        {!last && <button type="button" onClick={onClose} className="h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
-      </div>
-      <div className="mt-3"><TourArt id={step.id} tint={step.tint} /></div>
-      <h1 className="mt-3 text-[22px] font-bold leading-tight tracking-[-.01em]">{step.title}</h1>
-      <p className="mt-1.5 text-[15px] leading-[1.45] text-[#6b6879] [&_b]:font-semibold [&_b]:text-[#111018]">{step.body}</p>
-      {step.action && <button type="button" onClick={() => void step.action!.run()} className="mt-3 inline-flex h-10 items-center rounded-full bg-[#f1f0f7] px-4 text-[14px] font-semibold text-[#3f35c9] active:opacity-80">{step.action.label}</button>}
-      <div className="mt-4 flex gap-2">
-        {i > 0 && <button type="button" onClick={back} className="h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
-        <button type="button" onClick={next} className="h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white active:opacity-85" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
+  // The card's height follows its content, so it grows and shrinks smoothly between steps.
+  useLayoutEffect(() => {
+    const el = inner.current; if (!el) return;
+    const set = () => setCardH(el.offsetHeight);
+    set();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(set) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [step.id]);
+  useEffect(() => lockPageScroll(), []);
+
+  const vh = box.h;
+  const pad = 6, gap = 14, edge = 16;
+  const h = Math.min(cardH || 320, vh - edge * 2);
+  // The card never covers what it's about: below a thing in the top half, above one in the bottom half.
+  const high = !!rect && rect.top < vh / 2;
+  const top = !rect ? vh - h - edge - 8
+    : high ? Math.min(rect.bottom + pad + gap, vh - h - edge)
+    : Math.max(edge, rect.top - pad - gap - h);
+  // With nothing to point at, the hole closes to a point behind the card (the whole screen dims evenly).
+  const hole = rect
+    ? { left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, borderRadius: Math.min(19, (rect.height + pad * 2) / 2) }
+    : { left: box.w / 2, top: top + h / 2, width: 0, height: 0, borderRadius: 0 };
+
+  return <div ref={root} className={`wt-root wt-${phase}${dir < 0 ? " wt-back" : ""}`} onClickCapture={(e) => tapFeel(e.target)} style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Todo Super App" data-testid="app-walkthrough"
+    onTouchStart={(e) => { const t = e.touches[0]; touch.current = t ? { x: t.clientX, y: t.clientY, passed: false } : null; }}
+    onTouchMove={(e) => {
+      const s = touch.current, t = e.touches[0]; if (!s || !t) return;
+      const raw = t.clientX - s.x;
+      // The card follows the finger, with more give the further it goes (and none past the first or last page).
+      const room = (raw > 0 && i === 0) || (raw < 0 && last) ? 0.15 : 0.45;
+      setDx(Math.sign(raw) * Math.min(90, Math.abs(raw) * room));
+      const passed = Math.abs(raw) > 60;
+      if (passed !== s.passed) { s.passed = passed; if (passed) haptic("selection"); }
+    }}
+    onTouchEnd={(e) => { const s = touch.current; touch.current = null; setDx(0); if (!s) return; const raw = (e.changedTouches[0]?.clientX ?? s.x) - s.x;
+      if (raw < -60) { haptic(last ? "success" : "medium"); go(1); } else if (raw > 60 && i > 0) { haptic("light"); go(-1); } }}>
+    <style>{TOUR_CSS}</style>
+    <div aria-hidden className="wt-hole" style={hole} />
+    <div className={`wt-card${dx ? " wt-drag" : ""}`} style={{ top, height: cardH ? h : undefined, transform: phase === "in" ? `translateX(${dx}px) rotate(${(dx / 90) * 1.2}deg)` : undefined }} data-testid="walkthrough-card">
+      <div ref={inner} className="max-h-[calc(100dvh-2rem)] overflow-y-auto px-5 pb-4 pt-5">
+        <div key={step.id} className="wt-body">
+          <h2 className="m-0 text-[22px] font-bold leading-[1.22] tracking-[-.01em]">{step.title}</h2>
+          <p className="mt-1.5 text-[16px] leading-[1.4] text-[#3c3c43]">{step.body}</p>
+        </div>
+        <div className="mt-[18px] flex items-center gap-3">
+          {/* The tour's own steps (setup's pages came before, on their own screens). */}
+          <div className="flex flex-1 gap-[5px]" aria-label={`Step ${i + 1} of ${count}`} data-testid="walkthrough-progress">{Array.from({ length: count }, (_, k) => <span key={k} className="wt-dot" style={{ width: k === i ? 18 : 7, background: k === i ? "#000000" : "#d1d1d6" }} />)}</div>
+          {!last && <button type="button" data-haptic="none" onClick={() => leave("light")} className="wt-press px-1 py-2 text-[15px] text-[#6e6e73]" data-testid="walkthrough-skip">Skip</button>}
+          <button type="button" data-haptic={last ? "none" : "medium"} onClick={() => go(1)} className="wt-press h-[38px] rounded-[19px] bg-[#6d3df5] px-5 text-[15px] font-semibold text-white" data-testid="walkthrough-next">{last ? "Done" : "Next"}</button>
+        </div>
       </div>
     </div>
   </div>;
@@ -209,9 +300,10 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
   hub: "life" | "work"; font: CSSProperties; shell: string; primary: string;
   onConnectCalendar?: () => Promise<number>; onDone: () => void; doneLabel: string;
 }) {
-  type Row = "notify" | "calendar" | "reminders";
+  type Row = "notify" | "health" | "calendar" | "reminders";
   const [on, setOn] = useState<Record<Row, boolean>>(() => ({
     notify: nativeRemindersOn(hub),
+    health: (() => { try { return localStorage.getItem("arise-apple-health-asked") === "1"; } catch { return false; } })(),
     calendar: (() => { try { return localStorage.getItem("arise-iphone-calendar-on") === "1"; } catch { return false; } })(),
     reminders: appleRemindersOn(),
   }));
@@ -227,13 +319,16 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
   const rows: { id: Row; show: boolean; icon: ReactNode; tint: string; title: string; text: string; go: () => Promise<string | void> }[] = [
     { id: "notify", show: nativeRemindersAvailable(), icon: <Bell />, tint: "#e0465f", title: "Notifications", text: "A morning summary and a heads-up before tasks, events and bills.",
       go: async () => { await turnOnNativeReminders(hub); } },
+    // Apple Health (HealthKit), named plainly so it's clear what the app reads (App Review 2.5.1).
+    { id: "health", show: nativeHealthAvailable(), icon: <HeartPulse />, tint: "#ff2d55", title: "Apple Health", text: "Todo Super App uses Apple Health (HealthKit). It reads steps, activity, calories, weight, sleep and heart data for Food & fitness, Cooked Fitness and Life Score, and saves the weight, workouts and mindful minutes you log, only if you allow it. Health data is never used for ads or sold.",
+      go: async () => { await askHealthPermission(); try { localStorage.setItem("arise-apple-health-asked", "1"); } catch { /* asked */ } return "Apple Health is connected. Your steps, active calories and weight show in Food & fitness. Change it any time in the Health app → Sharing → Apps → Todo Super App."; } },
     { id: "calendar", show: iphoneCalendarAvailable() && !!onConnectCalendar, icon: <CalendarDays />, tint: "#0a84ff", title: "iPhone Calendar", text: "Every calendar on your phone (iCloud, Google, Outlook, school), in your hub.",
       go: async () => { const n = await onConnectCalendar!(); try { localStorage.setItem("arise-iphone-calendar-on", "1"); } catch { /* still connected */ } return `${n} ${n === 1 ? "event" : "events"} brought in.`; } },
     { id: "reminders", show: appleRemindersAvailable(), icon: <ListChecks />, tint: "#f59e0b", title: "Apple Reminders", text: "Your reminders come into LifeHub → Tasks, and check-offs stay in step.",
       go: async () => { await connectAppleReminders(); } },
   ];
   const shown = rows.filter((r) => r.show);
-  return <div className={shell} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
+  return <div onClickCapture={(e) => tapFeel(e.target)} className={shell} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
     <div className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col px-6">
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto py-6">
         <div className="text-center">
@@ -254,7 +349,105 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
         </ul>
       </div>
       <div className="shrink-0 space-y-2 pt-3">
-        <button type="button" onClick={onDone} className={`${primary} bg-[#111018]`} data-testid="native-notify-later">{doneLabel === "Continue" && !shown.some((r) => on[r.id]) ? "Not now" : doneLabel}</button>
+        <button type="button" onClick={onDone} className={`${primary} bg-[#111018]`} data-testid="native-notify-later">{doneLabel}</button>
+      </div>
+    </div>
+  </div>;
+}
+
+/** One tip at a time across every open copy of the app on this device (both sides of split screen): the time the last
+ *  one showed. Another waits until it's been a while. */
+const SHOWING_KEY = "arise-guide-showing";
+/** Quick tips ever shown on an account before they stop by themselves. */
+export const TIP_LIMIT = 3;
+const DAY_KEY = (id: number | string) => `arise-guide-day-v1:${id}`;
+const todayKey = () => new Date().toDateString();
+const tippedToday = (id: number | string) => { try { return localStorage.getItem(DAY_KEY(id)) === todayKey(); } catch { return false; } };
+const markTippedToday = (id: number | string) => { try { localStorage.setItem(DAY_KEY(id), todayKey()); } catch { /* fine */ } };
+const tipShowingElsewhere = () => { try { return Date.now() - Number(localStorage.getItem(SHOWING_KEY) || 0) < 8000; } catch { return false; } };
+const markTipShowing = () => { try { localStorage.setItem(SHOWING_KEY, String(Date.now())); } catch { /* fine */ } };
+
+/** Things a tip must never cover: setup, the tour, a purchase or permission sheet, the AI chat. */
+const BUSY = '[data-testid="duo-setup"], [data-testid="app-walkthrough"], [data-testid="native-notify-ask"], [data-testid="todo-upgrade"], [data-testid="all-access-popup"], [data-testid="ai-consent"], [data-chat-night], [data-testid="look-sheet"]';
+
+/** Tips as you go: the first time someone opens WorkHub or FamilyHub, the Plugin Store or any plugin. One at a time,
+ *  at the bottom (above the tab bar), never in the way: nothing behind it is covered or blocked. */
+function GuideTips({ userId, space, place }: { userId: number | string; space: GuideSpace; place: string }) {
+  const plugins = useMemo(() => pluginsFor(space === "work" ? "work" : "life", { teacher: true, arise: true, includeRetired: true }), [space]);
+  const [tip, setTip] = useState<GuideTip | null>(null);
+  useEffect(() => {
+    setTip(null);
+    if (isSampleMode() || !walkthroughDone(userId)) return;
+    let start: GuideSpace = "life";
+    try { const v = localStorage.getItem(START_KEY(userId)); if (v === "work" || v === "family" || v === "life") start = v; } catch { /* LifeHub */ }
+    // The hub's own tip first (the first visit to it), then the place's. Read fresh each time: another hub or the
+    // other side of split screen may have just shown it.
+    const nextTip = () => {
+      const g = readGuide(userId);
+      if (g.off) return null;
+      // Few, and not every day (Dec 2, 2026, the owner: tips kept coming back after closing them). One a day at most,
+      // and only the first TIP_LIMIT ever on this account (seen on any device counts); after that they stop by
+      // themselves. ⋯ → How to use starts them again.
+      if (g.seen.length >= TIP_LIMIT || tippedToday(userId)) return null;
+      return tipFor(space, "hub", plugins, g.seen, start) ?? (place ? tipFor(space, place, plugins, g.seen, start) : null);
+    };
+    if (!nextTip()) return;
+    // A moment after arriving, and only once nothing else is up; it waits for those to close. The account's tips
+    // (seen on another device) are merged in first, so a tip never shows twice.
+    let t = 0, gone = false;
+    const merge = (acct: Awaited<ReturnType<typeof accountTips>>) => {
+      if (!acct) return;
+      const g = readGuide(userId);
+      writeGuide(userId, { seen: [...new Set([...g.seen, ...acct.tips])], off: g.off || acct.tipsOff });
+    };
+    const tryShow = async () => {
+      if (gone) return;
+      if (document.querySelector(BUSY) || document.querySelector('[data-testid="guide-tip"]') || tipShowingElsewhere()) { t = window.setTimeout(() => void tryShow(), 1500); return; }
+      if (!nextTip()) return;
+      // Just before showing, the account is asked again (fresh), so a tip seen on the phone, the computer or the other
+      // side of split screen a minute ago doesn't show here too.
+      merge(await accountTips(true));
+      if (gone || tipShowingElsewhere()) return;
+      const next = nextTip();
+      if (!next) return;
+      // Counted as seen the moment it shows, so leaving without tapping "Got it" doesn't bring it back.
+      const g = readGuide(userId);
+      writeGuide(userId, { seen: [...new Set([...g.seen, next.key])], off: g.off });
+      markTipShowing();
+      markTippedToday(userId);
+      saveTips({ tips: [next.key] });
+      setTip(next);
+    };
+    void accountTips().then((acct) => {
+      if (gone) return;
+      merge(acct);
+      t = window.setTimeout(() => void tryShow(), 900);
+    });
+    return () => { gone = true; window.clearTimeout(t); };
+  }, [userId, space, place, plugins]);
+  if (!tip) return null;
+  const done = (off = false) => {
+    const g = readGuide(userId);
+    writeGuide(userId, { seen: [...new Set([...g.seen, tip.key])], off: off || g.off });
+    if (off) saveTips({ tipsOff: true });
+    setTip(null);
+  };
+  const Icon = STORE_ICONS[tip.icon] ?? (tip.icon === "Users" ? Users : tip.icon === "Home" ? LayoutGrid : Sparkles);
+  return <div className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5.75rem)] z-[640] flex justify-center px-3 lg:bottom-6 lg:justify-end lg:px-6" data-light-island="">
+    <div role="status" aria-live="polite" className="pointer-events-auto w-full max-w-sm rounded-[22px] bg-white p-4 text-[#111018] shadow-[0_18px_50px_rgba(17,16,24,.28)] ring-1 ring-black/[.06]" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif" }} data-testid="guide-tip" data-tip={tip.key}>
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: `${tip.color}1a`, color: tip.color }} aria-hidden><Icon className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[#77748a]">Quick tip</p>
+          <p className="text-[16px] font-bold leading-tight">{tip.title}</p>
+        </div>
+        <button type="button" onClick={() => done()} aria-label="Close tip" className="-mr-1 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#77748a] hover:bg-black/5"><X className="h-4 w-4" /></button>
+      </div>
+      <p className="mt-2 text-[14px] leading-snug text-[#4b4858]">{tip.body}</p>
+      {tip.points.length > 0 && <ul className="mt-2 space-y-1">{tip.points.map((x) => <li key={x} className="flex gap-2 text-[13px] leading-snug text-[#4b4858]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5b4fe0]" strokeWidth={3} aria-hidden />{x}</li>)}</ul>}
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" onClick={() => done(true)} className="h-10 px-1 text-[13px] font-semibold text-[#77748a]" data-testid="guide-tip-off">Turn off tips</button>
+        <button type="button" onClick={() => done()} className="ml-auto h-10 rounded-xl bg-[#111018] px-5 text-[14px] font-semibold text-white active:opacity-85" data-testid="guide-tip-ok">Got it</button>
       </div>
     </div>
   </div>;

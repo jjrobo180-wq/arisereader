@@ -18,3 +18,33 @@ html.kb-open .kb-sheet [data-keyboard-top] + * {
 html.kb-open .kb-sheet [data-sheet-pad] {
   padding-bottom: 12px !important;
 }
+
+/* Ari's chat slides up smoothly when it opens instead of appearing all at once (Dec 5, 2026). */
+@keyframes ari-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes ari-sheet-pop { from { transform: translateY(14px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ari-sheet-fade { from { background-color: transparent; } }
+.ari-sheet { animation: ari-sheet-up .34s cubic-bezier(.22, .9, .25, 1) both; will-change: transform; }
+.ari-sheet-backdrop { animation: ari-sheet-fade .34s ease both; }
+@media (min-width: 640px) { .ari-sheet { animation-name: ari-sheet-pop; animation-duration: .22s; } }
+@media (prefers-reduced-motion: reduce) { .ari-sheet, .ari-sheet-backdrop { animation: none; } }
+
+/* iPhone app (lib/keyboardInset.ts): a sheet keeps its full size and background while the keyboard comes up; what's
+   inside it rises with the keyboard (padding under it the keyboard's height), so nothing jumps (Dec 5, 2026). */
+html.kb-lift .kb-sheet > * { transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1); }
+html.kb-lift-on .kb-sheet > * { padding-bottom: var(--kb-lift, 0px) !important; }
+html.kb-lift-snap .kb-sheet > * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { html.kb-lift .kb-sheet > * { transition: none; } }
+/* The home-bar gap under a sheet's box goes the moment the keyboard starts up (it's under the keyboard), sliding with
+   it, instead of vanishing when the page is made shorter a moment later, which jumped the box down (Dec 5, 2026). */
+:root { --sab-live: env(safe-area-inset-bottom, 0px); }
+html.kb-lift-on { --sab-live: 0px; }
+.kb-pad-anim { transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1); }
+html.kb-lift-snap .kb-pad-anim { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .kb-pad-anim { transition: none; } }
+
+/* A pop-up's dimmed backdrop covers the whole screen, whatever list it is written in (Dec 13, 2026).
+   A list's spacing (Tailwind space-y-* / space-x-* / divide-*) gives every item after the first a margin or a
+   border. A full-screen sheet written as one of those items took that margin too, so its backdrop started
+   20px down and left a thin uncovered strip across the top (the Family calendar's New event, Gifts and more). */
+:is([class*="space-y-"], [class*="space-x-"]) > :is(.fixed, .absolute.inset-0, .kb-sheet):not(.m-auto) { margin: 0 !important; }
+[class*="divide-"] > :is(.fixed.inset-0, .absolute.inset-0, .kb-sheet) { border-width: 0 !important; }

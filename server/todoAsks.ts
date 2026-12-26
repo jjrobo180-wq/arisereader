@@ -1,4 +1,4 @@
-// "@arise" asks from Arise To Duo's tasks (shared/ariseAsks.ts): the person types "@arise make a worksheet for
+// "@arise" asks from Todo Super App's tasks (shared/ariseAsks.ts): the person types "@arise make a worksheet for
 // Kha by Monday" as a task, the phone works out when (now, or later for "on Monday") and sends it here. Arise's
 // AI makes it right away or at that time, it's saved with the person's other asks, and a notification says it's
 // ready. Asks are kept per person in the settings table (todo_asks_u<id>); asks waiting for their time are also
@@ -9,13 +9,16 @@
 //   POST   /api/arise-todo/asks/:id/seen   marks it opened
 //   POST   /api/arise-todo/asks/:id/retry  makes it again
 //   DELETE /api/arise-todo/asks/:id
-// Making one is metered like every To Duo AI use (plans.aiMeter), so it's part of Unlimited.
+// Making one is metered like every To Do AI use (plans.aiMeter), so it's part of Unlimited.
+import { askBestJson } from "./bestModel";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { ASK_LIMITS, TZ, askKind, askSystemPrompt, cleanAsks, isAskId, needsLookup, newAskId, type AriseAsk } from "../shared/ariseAsks";
 import type { Lookup } from "./askLookup";
 
-export type AskAi = (system: string, user: string) => Promise<string>;
+export type AskAi = (system: string, user: string, opts?: { best?: boolean }) => Promise<string>;
+/** An ask for a worksheet, quiz or test: made by the best model, like every worksheet maker (server/bestModel.ts). */
+export const isWorksheetAsk = (ask: string) => /\b(worksheets?|quiz(zes)?|practice (sheet|test|problems)|study guide|test)\b/i.test(ask);
 export type AsksDeps = {
   read: (key: string) => Promise<string>;
   write: (key: string, value: string) => Promise<void>;
@@ -34,7 +37,8 @@ const STALE_MS = 10 * 60_000;
 type DueRow = { u: number; id: string; at: number };
 
 /** The site's AI, asked for JSON. */
-export const askOpenAiJson: AskAi = async (system, user) => {
+export const askOpenAiJson: AskAi = async (system, user, opts) => {
+  if (opts?.best) return askBestJson({ system, content: user, maxTokens: 3000, temperature: 0.6, timeoutMs: 120_000, label: "todo-asks", own: process.env.TODO_ASK_MODEL });
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -102,13 +106,13 @@ export function createAsks(deps: AsksDeps) {
     if (deps.lookup && (started.kind === "answer" || needsLookup(started.ask))) live = await deps.lookup(started.ask, started.tz, today).catch(() => null);
     const asked = `Request: ${started.ask}\nKind: ${started.kind}${started.due ? `\nIt's needed by: ${started.due}` : ""}`
       + (live ? `\n\nLive information (use this for anything current):\n${live.facts}` : (started.kind === "answer" && needsLookup(started.ask) ? "\n\nNo live information could be fetched for this right now." : ""));
-    try { made = readMade(await deps.ai(askSystemPrompt(today, people), asked)); }
+    try { made = readMade(await deps.ai(askSystemPrompt(today, people), asked, { best: isWorksheetAsk(started.ask) })); }
     catch (e: any) { console.error("[todo-asks] AI:", e?.message || e); }
     const finished = await update(userId, id, (a) => made
       ? { ...a, status: "done", title: made.title, summary: made.summary, result: made.markdown, finishedAt: new Date(now()).toISOString(), error: undefined, seen: false, ...(live ? { source: live.source } : {}) }
       : { ...a, status: "failed", error: "Arise couldn't make this one. Try again.", finishedAt: new Date(now()).toISOString() });
     if (finished) {
-      // Asked from the Work Hub, it opens there; from To Duo, it opens in To Duo.
+      // Asked from the Work Hub, it opens there; from To Do, it opens in To Do.
       const url = finished.hub === "work" ? `/#/workhub?go=asks&ask=${id}` : `/#/to-do?go=asks&ask=${id}`;
       await deps.notify(userId, made
         ? { title: finished.kind === "answer" ? `Arise: ${finished.title}` : `Arise finished: ${finished.title}`, body: finished.summary || "It's ready in your Arise tab.", url, tag: `arise-ask-${id}` }

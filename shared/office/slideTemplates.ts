@@ -1,10 +1,11 @@
 // Ready-made presentations to start from.
 import { deckFromOutline, makeSlide, themeOf, type Deck } from "./slidesModel";
+import { MORE_SLIDE_TEMPLATES } from "./slideTemplatesMore";
 
 export type SlideTemplate = { id: string; name: string; blurb: string; emoji: string; color: string; make: () => Deck };
 const deck = (theme: string, title: string, slides: { title: string; bullets: string[]; notes?: string }[]) => deckFromOutline(theme, title, slides);
 
-export const SLIDE_TEMPLATES: SlideTemplate[] = [
+const BASE_SLIDE_TEMPLATES: SlideTemplate[] = [
   { id: "lesson", name: "Lesson (I do, we do, you do)", emoji: "🍎", color: "#f59e0b", blurb: "Objective, warm-up, model, practice, exit ticket.",
     make: () => { const d = deck("classroom", "Today's lesson", [
       { title: "[Lesson title]", bullets: ["[Subject] · [Date]"], notes: "Welcome students and share the goal." },
@@ -49,3 +50,6 @@ export const SLIDE_TEMPLATES: SlideTemplate[] = [
   { id: "family", name: "Family story", emoji: "📸", color: "#ea580c", blurb: "A photo story for a trip, a birthday or a year in review.",
     make: () => { const t = themeOf("sunrise"); return { v: 1, theme: t.id, slides: [makeSlide("title", t, { title: "[Our trip / Our year]", sub: "[Dates]" }), makeSlide("image", t, { title: "[Moment]", bullets: ["[What happened]"] }), makeSlide("image", t, { title: "[Moment]", bullets: ["[What happened]"] }), makeSlide("quote", t, { title: "[A favourite thing someone said]", sub: "[Who]" }), makeSlide("section", t, { title: "Thanks for watching!" })] }; } },
 ];
+
+/** Every template: the first set, then the ones added Nov 29, 2026. */
+export const SLIDE_TEMPLATES: SlideTemplate[] = [...BASE_SLIDE_TEMPLATES, ...MORE_SLIDE_TEMPLATES];

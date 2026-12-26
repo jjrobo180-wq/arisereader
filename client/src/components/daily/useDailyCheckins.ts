@@ -3,9 +3,11 @@
 // partner asked for today, and (LifeHub) habits, routines, pills and chores. FamilyHub: the family's own
 // shared check-ins, chores, habits, routines and pills, which anyone in the family can add, change and tick
 // (each tick says who). Every action writes to the plugin itself.
-import { publishWidgets } from "@/lib/widgets";
-import { fitDuoSlot } from "@/lib/fitWidgets";
+import { fitWidgetData } from "@/lib/fitWidgets";
+import { publishFitWidgets } from "@/lib/duoBoard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setPluginDots } from "@/lib/pluginDots";
+import { pendingDots } from "@shared/pluginDots";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
@@ -13,6 +15,7 @@ import type { Family } from "@shared/familyHub";
 import type { FitData, Meal as FitMeal } from "@shared/fit";
 import type { AcctTask, Checkin as AcctCheckin } from "@shared/accountability";
 import { fillDaily, type DailySettings } from "@shared/dailySettings";
+import { recordDay } from "@shared/rise";
 import {
   addWater, buildCheckins, logMeal, logWeight, logWorkout, markChore, markHabit, markMed, markPill, markRoutine, removeCustom, removeFood, saveCustom, shownCheckins, tickCooked, tickCustom, withDone,
   type AcctInput, type Checkin, type FoodIn,
@@ -71,6 +74,10 @@ export type DailyApi = {
   fit: FitData;
   family: Family | null;
   token: string | null;
+  /** The hub's family, for the daily check-in's own data (shared/rise.ts). */
+  setFamily: DailyInput["setFamily"];
+  /** Sets the goal weight in Health & Fitness (kg; null clears it). */
+  setGoalKg: (kg: number | null) => void;
 };
 
 export function useDailyCheckins(input: DailyInput): DailyApi {
@@ -140,7 +147,7 @@ export function useDailyCheckins(input: DailyInput): DailyApi {
 
   const toggle = (c: Checkin): "open" | void => {
     switch (c.kind) {
-      case "meal": case "workout": case "water": case "weight": case "sleep": case "fast":
+      case "meal": case "workout": case "water": case "weight": case "sleep": case "fast": case "yoga": case "breathe": case "stretch":
         if (c.done && !c.byHand) return "open"; // logged: the row opens to show (or take back) what was logged
         fitDo((d) => tickCooked(d, c, date, !c.done));
         if (!c.done) say(c.kind === "meal" ? `${c.title} ticked off. Add what you had any time.` : c.kind === "workout" ? "Marked as a rest day." : `${c.title} ticked off.`);
@@ -174,13 +181,14 @@ export function useDailyCheckins(input: DailyInput): DailyApi {
     saveCustom: (c) => setSettings((x) => saveCustom(x, c, input.by || "")),
     removeCustom: (id) => setSettings((x) => removeCustom(x, id)),
     shared: !!input.shared, on: { ...input.on, cooked: cookedOn },
-    fit, family: input.family, token,
+    fit, family: input.family, token, setFamily,
+    setGoalKg: (kg) => fitDo((d) => { const { goalKg: _old, ...rest } = d.profile; return { ...d, profile: kg ? { ...rest, goalKg: Math.round(kg * 10) / 10 } : rest }; }),
   };
 }
 
 /** Keeps today's done list (for reminders) current while LifeHub is open, even when Tasks isn't: a meal logged in
  *  Health & Fitness then stops its reminder without the list ever being opened. It also keeps the iPhone's Health &
- *  Fitness widget (lib/fitWidgets.ts, fitDuoSlot) up to date. Draws nothing. */
+ *  Fitness widgets (lib/fitWidgets.ts, fitWidgetData) up to date. Draws nothing. */
 export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFamily: DailyInput["setFamily"]; on: DailyInput["on"] }) {
   const { token } = useAuth();
   const { data: fit } = useFitData(token);
@@ -190,9 +198,15 @@ export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFa
   // The Home Screen widget, a moment after the numbers change.
   useEffect(() => {
     if (!on.cooked) return;
-    const t = window.setTimeout(() => publishWidgets([fitDuoSlot(fit, fit.weights.length ? fit.weights[fit.weights.length - 1].kg : undefined)]), 1500);
+    // Food, Workouts, Food Stats, Fitness Stats and the Lock Screen ones (Dec 13, 2026; native/widget-extension/DuoFit.swift).
+    const t = window.setTimeout(() => publishFitWidgets(fitWidgetData(fit, fit.weights.length ? fit.weights[fit.weights.length - 1].kg : undefined)), 1500);
     return () => window.clearTimeout(t);
   }, [fit, on.cooked]);
+  // Red dots on plugins (shared/pluginDots.ts), checked again every minute as times come round.
+  const [minute, setMinute] = useState(() => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); });
+  useEffect(() => { const t = window.setInterval(() => { const n = new Date(); setMinute(n.getHours() * 60 + n.getMinutes()); }, 60_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { setPluginDots(pendingDots(all, minute)); }, [all, minute]);
+  useEffect(() => () => setPluginDots({}), []);
   const key = `${date}#${all.filter((c) => c.done).map((c) => c.id).sort().join("|")}`;
   const last = useRef("");
   useEffect(() => {
@@ -206,5 +220,22 @@ export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFa
       return merged.done && f.daily?.done && merged.done.date === f.daily.done.date && merged.done.ids.join("|") === f.daily.done.ids.join("|") ? f : { ...f, daily: merged };
     });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The daily check-in's streak (shared/rise.ts): today's done and total, and where the weight goal stands for the
+  // reminders, once the check-in has been used.
+  const shown = shownCheckins(all, fillDaily(family.daily));
+  const lastKg = fit.weights.length ? fit.weights[fit.weights.length - 1].kg : 0;
+  const riseKey = `${date}#${shown.done}/${shown.total}#${lastKg}/${fit.profile.goalKg ?? 0}/${fit.profile.units}`;
+  const lastRise = useRef("");
+  useEffect(() => {
+    if (lastRise.current === riseKey || !family.rise) return;
+    lastRise.current = riseKey;
+    setFamily((f) => {
+      if (!f.rise) return f;
+      let r = recordDay(f.rise, date, shown.done, shown.total);
+      const kg = lastKg && fit.profile.goalKg ? { now: lastKg, goal: fit.profile.goalKg, units: fit.profile.units } : undefined;
+      if (JSON.stringify(kg) !== JSON.stringify(r.kg)) { r = { ...r }; if (kg) r.kg = kg; else delete r.kg; }
+      return r === f.rise ? f : { ...f, rise: r };
+    });
+  }, [riseKey, !!family.rise]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

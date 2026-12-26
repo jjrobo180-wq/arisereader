@@ -1,4 +1,4 @@
-// What each side of the Arise To Duo split screen (/#/duo) shows, kept in one place so the split
+// What each side of the Todo Super App split screen (/#/duo) shows, kept in one place so the split
 // screen itself, Customize (on any phone, not only the Duo) and the Duo menu all read and change
 // the same choice. Saved per device (localStorage); a change made in one place reaches the others
 // at once — another frame or tab through the storage event, the same page through PICKS_EVENT.
@@ -12,6 +12,7 @@ const life = (id: string, label: string): PaneOption => ({ id, label, path: `/li
 
 export const PANE_OPTIONS: PaneOption[] = [
   { id: "workhub", label: "WorkHub", path: "/workhub", group: "WorkHub", work: true },
+  { id: "familyhub", label: "FamilyHub", path: "/familyhub", group: "LifeHub" },
   life("home", "LifeHub Home"),
   life("tasks", "To-Do list"),
   life("notes", "Notes"),

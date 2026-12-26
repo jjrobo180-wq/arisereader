@@ -1,14 +1,15 @@
-// The frame Cooked, Cooked PT, Arise Notes and Podster share inside Arise To Duo: To Duo's own heading, its
-// row of pages (a tab bar in To Duo's look), a settings
+// The frame Cooked, Cooked PT, Arise Notes and Podster share inside Todo Super App: To Do's own heading, its
+// row of pages (a tab bar in To Do's look), a settings
 // button that picks which pages show, and the page below. Each app's pages are in shared/superApps.ts.
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import "./super-shell.css";
+import { NativeSheet, SheetGroup, SheetRow, SheetSwitch } from "@/components/NativeSheet";
 import { SuperHeadExtra } from "./superHeadExtra";
 export { SuperHeadExtra };
-import { Check, Settings2, SlidersHorizontal, X } from "lucide-react";
+import { Settings2, SlidersHorizontal } from "lucide-react";
 import { superPagesFor, type SuperApp } from "@shared/superApps";
 import type { Family } from "@shared/familyHub";
-import { Modal, plain, primary } from "@/components/family-hub/ui";
+
 import { superIcon } from "./superIcons";
 
 /** The pages an app shows (the person's pick, or its defaults) and a way to change them. */
@@ -18,7 +19,7 @@ export function useSuperPages(app: SuperApp, family: Family, setFamily: (update:
   return { pages, save };
 }
 
-/** To Duo's heading for the app (Nov 25, 2026): one slim row with no logo, so the app starts at the top. On a wide
+/** To Do's heading for the app (Nov 25, 2026): one slim row with no logo, so the app starts at the top. On a wide
  *  screen the page tabs sit in the same row; on a phone they go just under the name. Colours come from the hub's look
  *  (super-shell.css). A screen that isn't one of the picked pages still shows in the tabs where it belongs. */
 export function SuperHead({ app, onSettings, settingsLabel, right, tabs }: { app: SuperApp; onSettings?: () => void; settingsLabel?: string; right?: ReactNode; tabs?: ReactNode }) {
@@ -34,10 +35,10 @@ export function SuperHead({ app, onSettings, settingsLabel, right, tabs }: { app
   </header>;
 }
 
-/** The row of pages as a segmented control in To Duo's look: the open page lifts out on a card in the accent
+/** The row of pages as a segmented control in To Do's look: the open page lifts out on a card in the accent
  *  colour, a number on a page for something waiting there. `onEdit` adds Edit at the end (Health & Fitness's tabs).
  *  The open page is kept in view when there are more than fit. */
-export function PageStrip({ app, pages, current, onPick, badges, onEdit }: { app: SuperApp; pages: string[]; current: string; onPick: (id: string) => void; badges?: Record<string, number>; onEdit?: () => void }) {
+export function PageStrip({ app, pages, current, onPick, badges, dots, onEdit }: { app: SuperApp; pages: string[]; current: string; onPick: (id: string) => void; badges?: Record<string, number>; dots?: Record<string, boolean>; onEdit?: () => void }) {
   const label = (id: string) => app.pages.find((p) => p.id === id)?.label ?? id;
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => { row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [current]);
@@ -49,35 +50,29 @@ export function PageStrip({ app, pages, current, onPick, badges, onEdit }: { app
         return <button key={id} type="button" role="tab" aria-selected={on} onClick={() => onPick(id)} data-testid={`super-page-${app.id}-${id}`} className="sx-tab">
           <Icon size={15} />{label(id)}
           {n > 0 && <span className="sx-badge">{n}</span>}
+          {!n && dots?.[id] && <span className="sx-dot" aria-label="Something to track" data-testid={`super-dot-${app.id}-${id}`} />}
         </button>;
       })}
     </div>
-    {onEdit && <button type="button" onClick={onEdit} className="sx-edit" data-testid={`super-edit-${app.id}`}><SlidersHorizontal size={15} />Edit</button>}
+    {onEdit && <button type="button" onClick={onEdit} className="sx-edit" aria-label="Edit tabs" data-testid={`super-edit-${app.id}`}><SlidersHorizontal size={15} /><span className="sx-edit-label">Edit</span></button>}
   </div>;
 }
 
-/** "Pick your pages": the app's pages to switch on and off, in To Duo's own box. */
+/** "Edit Tabs" (Nov 25, 2026): the app's pages switched on and off in To Do's own sheet, the same one Health &
+ *  Fitness uses. Each switch saves at once; what's left out stays, one switch away. */
 export function PagePicker({ app, pages, onSave, onClose }: { app: SuperApp; pages: string[]; onSave: (ids: string[]) => void; onClose: () => void }) {
   const [draft, setDraft] = useState<Set<string>>(() => new Set(pages));
-  return <Modal title={`Pick your ${app.name} pages`} eyebrow={app.name} onClose={onClose}>
-    <p className="mb-4 text-sm text-slate-500">Choose what shows in {app.name}'s row of pages. Everything you leave out stays, and you can add it back any time.</p>
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid={`super-picker-${app.id}`}>
+  const flip = (id: string, on: boolean) => setDraft((d) => { const n = new Set(d); if (on) n.add(id); else n.delete(id); onSave(app.pages.map((p) => p.id).filter((x) => n.has(x))); return n; });
+  return <NativeSheet title="Edit Tabs" onClose={onClose} cancelLabel="" doneLabel="Done" testId={`super-picker-${app.id}`}>
+    <SheetGroup caption={`${app.name} tabs`} note="Turn a tab off and nothing in it is lost; turn it back on any time.">
       {app.pages.map((p) => {
         const fixed = app.fixed.includes(p.id), on = fixed || draft.has(p.id);
         const Icon = superIcon(p.icon);
-        return <button key={p.id} type="button" aria-pressed={on} disabled={fixed} onClick={() => setDraft((d) => { const n = new Set(d); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}
-          className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition disabled:cursor-default ${on ? "border-violet-500 bg-violet-50" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
-          <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${on ? "bg-[#6e5ae0] text-white" : "border-2 border-slate-300 text-transparent"}`}><Check size={14} /></span>
-          <Icon size={18} className="shrink-0 text-slate-500" />
-          <span className="min-w-0"><span className="block text-sm font-bold text-slate-800">{p.label}{fixed ? " · always on" : ""}</span>{p.detail && <span className="block text-xs text-slate-500">{p.detail}</span>}</span>
-        </button>;
+        return <SheetRow key={p.id} icon={<Icon />} color={app.color} label={p.label} sub={fixed ? "Always on" : p.detail} testId={`super-pick-${app.id}-${p.id}`}
+          right={<SheetSwitch on={on} disabled={fixed} label={`Show ${p.label}`} onChange={(v) => flip(p.id, v)} />} />;
       })}
-    </div>
-    <div className="mt-6 flex gap-2">
-      <button type="button" onClick={onClose} className={`${plain} flex-1`}><X size={16} />Cancel</button>
-      <button type="button" onClick={() => { onSave([...draft]); onClose(); }} className={`${primary} flex-1`} data-testid={`super-picker-save-${app.id}`}>Done</button>
-    </div>
-  </Modal>;
+    </SheetGroup>
+  </NativeSheet>;
 }
 
 /** While a page loads (each app's screens arrive the first time they're opened). */

@@ -13,6 +13,7 @@ import {
 } from "@shared/lifePlan";
 import { SECTION_INFO } from "./Members";
 import { Empty, FormGroup, FormRow, PageHead, Panel, PickField, danger, inputClass, plain, primary, soft, type SectionProps } from "./ui";
+import { aiOffNow } from "@/lib/aiOff";
 
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -56,6 +57,8 @@ function Builder({ family, today, say, start, onBuilt, onCancel }: Props & { sta
   const build = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!ready || busy) return;
+    // AI off (lib/aiOff.ts): the built-in planner makes it, and nothing is sent to the AI.
+    if (aiOffNow()) { offline("Plan made with the built-in planner (the AI is off)"); return; }
     setBusy(true); setProblem("");
     try {
       const res = await fetch(`${API_BASE}/api/life-plan/build`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ ...request, today: new Date().toISOString().slice(0, 10) }) });
@@ -307,7 +310,7 @@ function Running({ family, setFamily, today, say, go, openStore, plan, onRebuild
               </>}
             {it.opens && (opensOn
               ? <button type="button" onClick={() => go(it.opens!)} className={soft + " min-h-9 text-xs"}><ExternalLink size={13} /> Open {SECTION_INFO[it.opens]?.label ?? PLAN_OPENS[it.opens]}</button>
-              : <button type="button" onClick={openStore} className="min-h-9 rounded-xl px-2 text-xs font-semibold text-violet-700 hover:underline">Get {SECTION_INFO[it.opens]?.label ?? PLAN_OPENS[it.opens]} in the Plugin Gallery</button>)}
+              : <button type="button" onClick={openStore} className="min-h-9 rounded-xl px-2 text-xs font-semibold text-violet-700 hover:underline">Get {SECTION_INFO[it.opens]?.label ?? PLAN_OPENS[it.opens]} in the Plugin Store</button>)}
           </div>
         </li>;
       })}</ul> : <Empty icon={<Sparkles />} title="Nothing on today">Enjoy the rest. Your next reminders are on the Schedule tab.</Empty>}

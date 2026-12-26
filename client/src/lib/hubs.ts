@@ -1,7 +1,7 @@
 import { isReaderApp } from "./nativeApp";
 // Where adults live: teachers, parents, LifeHub-only accounts and the administrator all sign in
 // with the same screen on either site, and their hub always opens on arisetodo.com
-// (their own free Work and Life spaces on Arise To Duo).
+// (their own free Work and Life spaces on Todo Super App).
 // Students keep Arise Reader. Signing out of a hub always goes back to the sign-in screen.
 
 type HubUser = { isAdmin?: boolean; role?: string | null } | null | undefined;
@@ -9,7 +9,7 @@ type HubUser = { isAdmin?: boolean; role?: string | null } | null | undefined;
 export const TODO_APP = "https://arisetodo.com/app";
 export const READER_APP = "https://www.arisereader.com/";
 
-export const isTodoHost = () => typeof window !== "undefined" && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
+export const isTodoHost = () => typeof window !== "undefined" && /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname);
 /** arisereader.com, or one of the two Arise Reader iPhone apps (they act as that site). */
 export const isReaderHost = () => typeof window !== "undefined" && (isReaderApp() || /^(www\.)?arisereader\.com$/i.test(window.location.hostname));
 
@@ -73,3 +73,21 @@ export function goToSignIn(): void {
 export function pendingHubTab(): string {
   try { return sessionStorage.getItem("workhub_tab") || sessionStorage.getItem("lifehub_tab") || ""; } catch { return ""; }
 }
+
+/* Which hub the person is in (Nov 30, 2026: "when I'm on LifeHub and press a plugin like AI Apps, it opens WorkHub").
+   Pages that open from a hub on their own address (AI Apps, Office, the premium plugins, Math Lessons…) used to send
+   a teacher account "back" to WorkHub even when they came from LifeHub. Each hub notes itself here as it opens, and
+   those pages go back to it. Kept for this visit (sessionStorage), so a new visit starts from the account's own hub. */
+export type HubName = "life" | "family" | "work";
+const FROM_HUB_KEY = "arise-from-hub";
+export function rememberHub(hub: HubName): void { try { sessionStorage.setItem(FROM_HUB_KEY, hub); } catch { /* fine */ } }
+export function lastHub(): HubName | null {
+  try { const v = sessionStorage.getItem(FROM_HUB_KEY); return v === "life" || v === "family" || v === "work" ? v : null; } catch { return null; }
+}
+/** The hub to go back to: the one they came from, else the account's own. */
+export function backToHub(user: HubUser): "#/lifehub" | "#/familyhub" | "#/workhub" {
+  const h = lastHub();
+  if (h) return h === "work" ? "#/workhub" : h === "family" ? "#/familyhub" : "#/lifehub";
+  return hubPathFor(user) === "/workhub" ? "#/workhub" : "#/lifehub";
+}
+export const hubLabel = (hash: string) => (hash === "#/workhub" ? "WorkHub" : hash === "#/familyhub" ? "FamilyHub" : "LifeHub");

@@ -197,7 +197,7 @@ export function buildMime(m: { fromName: string; fromEmail: string; to: string; 
   ].join("\r\n");
 }
 
-export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string };
+export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string; /** The app the email is about ("Todo Super App"), for its footer. */ brand?: string };
 export type MailboxSendResult = { sent: boolean; error?: string; reconnect?: boolean };
 
 export function createMailboxService(deps: { store: MailboxStore; config: MailboxConfig; appUrl: string; key: Buffer; fetch?: Fetch; now?: () => number }) {
@@ -255,7 +255,7 @@ export function createMailboxService(deps: { store: MailboxStore; config: Mailbo
         if (!row) return { sent: false, error: "No mailbox is connected", reconnect: true };
         const cfg = deps.config[row.provider];
         if (!cfg) return { sent: false, error: "That mailbox type is not set up on the site" };
-        const html = emailDocument(message.subject, message.html, deps.appUrl);
+        const html = emailDocument(message.subject, message.html, deps.appUrl, message.brand || "");
         let token: string;
         try { token = await pass(row, cfg); } catch (error: any) {
           if (error instanceof MailboxError && error.reconnect) await deps.store.flag(teacherId, true).catch(() => {});
@@ -282,7 +282,9 @@ export type MailboxService = ReturnType<typeof createMailboxService>;
 
 // ---- Routes -------------------------------------------------------------
 
-export function registerMailboxRoutes(app: Express, authMiddleware: RequestHandler, deps: { gate(req: any, res: any): Promise<unknown | null>; service: MailboxService; appUrl: string }) {
+export function registerMailboxRoutes(app: Express, authMiddleware: RequestHandler, deps: { gate(req: any, res: any): Promise<unknown | null>; service: MailboxService; appUrl: string;
+  /** Arise Mail's "Log in with Microsoft" comes back to the same address (state starting "am."): it says how it went. */
+  ariseMail?(state: string, code: string): Promise<string> }) {
   const base = deps.appUrl.replace(/\/+$/, "");
   const back = (result: string) => `${base}/?mailbox=${encodeURIComponent(result)}#/workhub`;
 
@@ -316,6 +318,13 @@ export function registerMailboxRoutes(app: Express, authMiddleware: RequestHandl
   for (const provider of PROVIDERS) {
     app.get(`/api/mailbox/callback/${provider}`, async (req: any, res) => {
       res.set("Cache-Control", "no-store");
+      const state = String(req.query?.state || "");
+      if (provider === "microsoft" && state.startsWith("am.") && deps.ariseMail) {
+        const mailBack = (r: string) => `${base}/?mailaccount=${encodeURIComponent(r)}#/lifehub`;
+        if (req.query?.error) return res.redirect(mailBack("cancelled"));
+        try { return res.redirect(mailBack(await deps.ariseMail(state, String(req.query?.code || "")))); }
+        catch (error: any) { console.error("[arise-mail] microsoft:", error?.message); return res.redirect(mailBack("failed")); }
+      }
       if (req.query?.error) return res.redirect(back("cancelled"));
       try {
         await deps.service.finish(String(req.query?.state || ""), String(req.query?.code || ""), provider);

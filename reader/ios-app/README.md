@@ -8,3 +8,4 @@ shared frontend with `VITE_NATIVE_APP=reader`. A push to `feat/arisereader-testf
 reaches the iPhone app in a new App Store build, and its Review Notes list what's new since the last version.
 
 - Nov 25, 2026: build with CGMS-only prizes, school-only leaderboards by initials, and no Beginners, Math, History or Connect.
+- Dec 26, 2026: eye gaze mode (the Library's menu, ⋮): bigger buttons, look to press, Up/Down/Pause, stories page by page, one quiz question on each page, big letter keys.

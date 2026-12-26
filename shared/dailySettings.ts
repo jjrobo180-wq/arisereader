@@ -18,6 +18,9 @@ export type DailySettings = {
   remind: boolean;
   /** Check-ins that don't send a reminder (by id). */
   mute: string[];
+  /** Weekdays (0 = Sunday) a check-in doesn't remind on, by id (Dec 26, 2026: Smart notifications' days of the
+   *  week, so a workout can rest on Sunday). Hand-made check-ins change their own `days` instead. */
+  restDays?: Record<string, number[]>;
   /** What was done on one day (the phone writes it as things are logged), so a reminder isn't sent for
    *  something already done even when it was logged in Cooked, which the reminder senders can't see. */
   done?: { date: string; ids: string[] };
@@ -38,7 +41,7 @@ export function fillDaily(s: Partial<DailySettings> | null | undefined): DailySe
   if (!s || typeof s !== "object") return e;
   const arr = <T,>(v: unknown, d: T[]): T[] => (Array.isArray(v) ? v as T[] : d);
   const obj = <T,>(v: unknown, d: T): T => (v && typeof v === "object" && !Array.isArray(v) ? v as T : d);
-  return { ...e, ...s, on: s.on !== false, remind: s.remind !== false, off: arr(s.off, e.off), mute: arr(s.mute, e.mute), extra: arr(s.extra, e.extra), custom: arr(s.custom, e.custom), times: obj(s.times, e.times), log: obj(s.log, e.log) };
+  return { ...e, ...s, on: s.on !== false, remind: s.remind !== false, off: arr(s.off, e.off), mute: arr(s.mute, e.mute), extra: arr(s.extra, e.extra), custom: arr(s.custom, e.custom), times: obj(s.times, e.times), log: obj(s.log, e.log), restDays: obj(s.restDays, {}) };
 }
 
 const ID = /^[a-z]{2,12}:[A-Za-z0-9_@:.-]{1,66}$/;
@@ -52,6 +55,14 @@ export function cleanDaily(raw: unknown): DailySettings | undefined {
   const times: Record<string, string> = {};
   if (r.times && typeof r.times === "object") {
     for (const [k, v] of Object.entries(r.times as Record<string, unknown>).slice(0, DAILY_LIMITS.ids)) if (ID.test(k) && k.length <= DAILY_LIMITS.idLength && typeof v === "string" && CLOCK.test(v)) times[k] = v;
+  }
+  const restDays: Record<string, number[]> = {};
+  if (r.restDays && typeof r.restDays === "object" && !Array.isArray(r.restDays)) {
+    for (const [k, v] of Object.entries(r.restDays as Record<string, unknown>).slice(0, DAILY_LIMITS.ids)) {
+      if (!ID.test(k) || k.length > DAILY_LIMITS.idLength || !Array.isArray(v)) continue;
+      const days = [...new Set(v.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+      if (days.length && days.length < 7) restDays[k] = days;
+    }
   }
   const d = r.done as Record<string, unknown> | undefined;
   const done = d && typeof d.date === "string" && DAY.test(d.date) ? { date: d.date, ids: ids(d.ids) } : undefined;
@@ -81,5 +92,6 @@ export function cleanDaily(raw: unknown): DailySettings | undefined {
       return out;
     })(),
     ...(done ? { done } : {}),
+    ...(Object.keys(restDays).length ? { restDays } : {}),
   };
 }

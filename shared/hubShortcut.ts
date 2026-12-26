@@ -29,7 +29,8 @@ export function cleanShortcut(raw: unknown): HubShortcut | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
   if (r.kind === "open") {
-    const id = text(r.id, 80), label = text(r.label, 40);
+    // "A.R.I.S.E. Sheets" and the other plugins are named "Arise …" now (Dec 2, 2026): a shortcut saved with the old name gets the new one.
+    const id = text(r.id, 80), label = text(r.label, 40).replace(/A\.R\.I\.S\.E\.\s*/g, "Arise ").replace(/\s+$/, "");
     return id && /^[\w:.-]+$/.test(id) ? { kind: "open", id, label: label || id } : undefined;
   }
   if (r.kind === "url") {

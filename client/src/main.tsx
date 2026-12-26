@@ -1,3 +1,5 @@
+// Very first: a full device storage makes room instead of quietly not saving (lib/roomyStorage.ts).
+import "./lib/roomyStorageBoot";
 // First: reads and books added since this app copy was built (iPhone apps), before any screen uses the lists.
 import "./lib/liveCatalog";
 import "./lib/accountStorageBoot";
@@ -5,12 +7,17 @@ import "./lib/sampleBoot";
 import { isFitApp, isNativeApp, isNotesApp, isReaderApp, isTalkApp, isTrainerApp, isUndercoverApp, nativeAppInfo, nativeFlavor } from "./lib/nativeApp";
 import { allowPopups } from "./lib/popupSupport";
 import { createRoot } from "react-dom/client";
+import { restoreNativeSession } from "./lib/nativeSession";
+import { shouldAutoReload } from "@/lib/crashReload";
 import App from "./App";
 import "./index.css";
 import "./login-mobile-fix.css";
 import "./keyboard-inset.css";
 import "./reader-app.css";
 import "./todo-app.css";
+import "./quiet-menu.css";
+import { installInstantTheme } from "./lib/instantTheme";
+installInstantTheme(); // day ⇄ night switches at once, no fading (lib/instantTheme.ts)
 import { watchKeyboard } from "./lib/keyboardInset";
 import { applyDeviceBottomInset, applyDeviceTopInset, applyTabletInsets, drawsEdgeToEdge } from "./lib/deviceInsets";
 import { startReaderNative } from "./lib/readerNative";
@@ -20,6 +27,7 @@ import { installMediaUnlock, voiceElement } from "./lib/mediaUnlock";
 import { configureAiVoice } from "@/lib/aiVoice";
 import { API_BASE } from "@/lib/queryClient";
 import { AI_OFF_MESSAGE, askAiConsent, isAiRequest } from "@/lib/aiConsent";
+import { listenForNotificationTaps } from "@/lib/notificationTap";
 
 // Cooked draws edge to edge (contentInset "never" in fit/ios-app/capacitor.config.json). Without
 // viewport-fit=cover the page stops short of the home indicator and env(safe-area-inset-*) reads 0, so titles
@@ -30,6 +38,9 @@ import { AI_OFF_MESSAGE, askAiConsent, isAiRequest } from "@/lib/aiConsent";
 // which the app's view controllers don't allow (Arise AAC, a crash report from an iPad, November 2026).
 // So in the apps, full screen does nothing and says it worked.
 if (isNativeApp()) installNoFullscreen();
+// Short messages move above an open pop-up instead of covering its buttons (lib/toastSpot.ts). Loaded after
+// startup, so the code every app reads first stays small.
+void import("./lib/toastSpot").then((m) => m.installToastSpot()).catch(() => {});
 if (isFitApp() || isReaderApp() || isNotesApp() || isUndercoverApp()) {
   const vp = document.querySelector('meta[name="viewport"]');
   if (vp && !/viewport-fit/.test(vp.getAttribute("content") || "")) vp.setAttribute("content", `${vp.getAttribute("content")}, viewport-fit=cover`);
@@ -42,14 +53,16 @@ if (isNativeApp() && nativeFlavor() === "reader") document.documentElement.class
 // apps instead of zoomed in. The viewport itself is left alone (changing it caused stuck zoom while typing).
 if (isNotesApp()) document.documentElement.classList.add("notes-app");
 
-// Arise To Duo draws edge to edge (contentInset "never" in arisetodo/ios-app/capacitor.config.json): the hub's
+// Todo Super App draws edge to edge (contentInset "never" in arisetodo/ios-app/capacitor.config.json): the hub's
 // header grows up behind the clock and its bottom bars reach the bottom edge (todo-app.css).
 if (isNativeApp() && nativeFlavor() === "todo") {
   const html = document.documentElement;
   html.classList.add("todo-app");
   html.classList.add("todo-edge"); // the app now always draws edge to edge (capacitor.config.json)
+  // The strip behind the clock copies whatever is right below it (lib/clockStrip.ts).
+  void import("./lib/clockStrip").then((m) => m.installClockStrip()).catch(() => {});
 }
-// Arise To Duo on a phone: everything a touch smaller, so more fits on screen. Done with the type size
+// Todo Super App on a phone: everything a touch smaller, so more fits on screen. Done with the type size
 // (html.todo-compact in todo-app.css: 93.75%), never with the viewport. Any viewport below 100% (even locked at 93%)
 // draws a 16px text box at about 15px, and iPhone zooms the page in when one is tapped. At 100% it has nothing to zoom to.
 const todoCompact = isNativeApp() && nativeFlavor() === "todo" && (() => {
@@ -89,8 +102,8 @@ if (isFitApp()) {
 
 // iPhone apps: the page is exactly as wide as the screen. If iPhone ever lays the page out wider than the
 // screen, the bars and cards run off the edge and the page drags sideways, so the viewport is pinned to the
-// screen's own width in pixels. Cooked and Arise To Duo are left out: their page is meant to be wider than
-// the screen (laid out at 90% / 93%), and pinning it is exactly what made To Duo jump to 100% while typing.
+// screen's own width in pixels. Cooked and Todo Super App are left out: their page is meant to be wider than
+// the screen (laid out at 90% / 93%), and pinning it is exactly what made To Do jump to 100% while typing.
 if (window.location.protocol === "capacitor:" && !isFitApp()) {
   const meta = () => document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
   const original = meta()?.getAttribute("content") || "";
@@ -115,12 +128,12 @@ installMediaUnlock();
 // Spoken lines everywhere use the AI voice, through the one unlocked player.
 configureAiVoice({ base: API_BASE, element: voiceElement });
 
-// A pane of the Arise To Duo split screen: one shared floating button instead of each pane's own.
+// A pane of the Todo Super App split screen: one shared floating button instead of each pane's own.
 installDuoPaneBridge();
 
 // Old personal-account signup links must open the shared A.R.I.S.E. sign-in/
 // sign-up screen, never the retired LifeHub signup view.
-if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
+if (/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) &&
     /^#\/(?:lifehub|to-do)\?mode=signup(?:&|$)/.test(window.location.hash)) {
   window.history.replaceState(null, "", "/app#/signin");
 }
@@ -135,14 +148,14 @@ if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
   } else if (path === "/buddy" || path === "/ttsbuddy" || path === "/tts-buddy") {
     // TTS Buddy: a child types arisetodo.com/buddy or arisereader.com/buddy on a school laptop. The app lives at /app
     // on both (on arisereader.com, "/" is the Reader homepage for anyone signed out, so a reload there would lose it).
-    const appPath = /^(www\.)?(arisetodo|arisereader)\.com$/i.test(window.location.hostname) ? "/app" : "/";
+    const appPath = /^(www\.)?(arisetodo|todosuperapp|arisereader)\.com$/i.test(window.location.hostname) ? "/app" : "/";
     window.history.replaceState(null, "", `${appPath}#/buddy`);
   } else if (path === "/tv") {
     // arisetodo.com/tv, the address the Apple TV apps show for signing in. The app's pages live after the "#",
     // so the bare address opened the home page (or the hub) and never the page for typing the TV's code.
     // On arisetodo.com the app itself is at /app ("/" there is the home page).
     const code = new URLSearchParams(window.location.search).get("code");
-    const appPath = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname) ? "/app" : "/";
+    const appPath = /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app" : "/";
     window.history.replaceState(null, "", `${appPath}#/tv${code ? `?code=${encodeURIComponent(code)}` : ""}`);
   }
 }
@@ -150,6 +163,7 @@ if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
 // The service worker is what lets the Home Screen app show notifications.
 if ("serviceWorker" in navigator && window.location.protocol === "https:") {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+  listenForNotificationTaps();
 }
 
 // In the iPhone apps, iOS closes an app in the background to free memory, so coming back starts it over.
@@ -164,15 +178,17 @@ if (window.location.protocol === "capacitor:") {
   } catch { /* nothing kept */ }
   window.addEventListener("hashchange", () => {
     // A tapped reminder's "?go=pills" is a one-time instruction; remembering it would re-open that screen on a later start.
-    // Arise Reader is never reopened on its own either: a notification opens it in To Duo, but starting the app
+    // Arise Reader is never reopened on its own either: a notification opens it in To Do, but starting the app
     // again should land in your hub, not on the Reader (the Reader apps open on it anyway).
-    try { const h = window.location.hash.split(/[?&](?:go|plan)=/)[0]; if (h && h !== "#/") { localStorage.setItem(LAST, h); localStorage.setItem(LAST_AT, String(Date.now())); } } catch { /* fine */ }
+    try { const h = window.location.hash.split(/[?&](?:go|plan|do)=/)[0]; if (h && h !== "#/") { localStorage.setItem(LAST, h); localStorage.setItem(LAST_AT, String(Date.now())); } } catch { /* fine */ }
   });
-  // A tap on a To Duo widget opens the section (or task) it shows, in its hub (lib/duoFocus.ts).
+  // A tap on a To Do widget opens the section (or task) it shows, in its hub (lib/duoFocus.ts).
   void import("@/lib/duoFocus").then((m) => m.listenForWidgetGo()).catch(() => {});
   // A tap on the Link widget opens that site in Safari, whichever hub or screen is open (lib/duoLinks.ts).
-  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) m.listenForWidgetWebLinks(); }).catch(() => {});
+  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForAiLinks(); } }).catch(() => {});
 }
+// When the app is put away at night and first opened in the morning, for the sleep check-in (lib/phoneUse.ts).
+void import("@/lib/phoneUse").then((m) => m.installPhoneUse()).catch(() => {});
 
 // No zoom, anywhere: index.html fixes the page at scale 1 (maximum-scale=1, user-scalable=no), which
 // stops iPhone zooming in when a text box is tapped. The iPhone apps also hold the web view at 1
@@ -201,10 +217,15 @@ allowPopups();
 const nativeApiOrigin = nativeAppInfo().api;
 /** Books' chapters (/reads/<book>/, /classics/<book>/) and covers (/covers/) come from the server in the apps, not inside
  *  them: the app and its live updates stay small, and a new book needs no app update. */
-const SERVER_FILES = /^\/(reads|classics|covers)\/[a-z0-9-]+\//;
+/** Haven City's 3D people, pets and cars (/avatar/, /pets/, /world/) come from the server too: the To Do app leaves
+ *  them out (.github/scripts/prune_todo_bundle.sh) and its Haven City plugin loads them like book covers. */
+const SERVER_FILES = /^\/(reads|classics|covers|plugin-shots)\/[a-z0-9-]+\/|^\/(avatar|pets|world)\//;
 function resolveNativeApiUrl(url: string): string {
-  if (!isAriseTodoNative || !(url.startsWith("/api/") || SERVER_FILES.test(url))) return url;
-  return nativeApiOrigin + url;
+  if (!isAriseTodoNative) return url;
+  // three.js asks for its models with full addresses (capacitor://localhost/avatar/…): the same files, from the server.
+  const path = url.startsWith(window.location.origin + "/") ? url.slice(window.location.origin.length) : url;
+  if (!(path.startsWith("/api/") || SERVER_FILES.test(path))) return url;
+  return nativeApiOrigin + path;
 }
 
 // Pictures and media from the server (book covers: <img src="/api/book-cover/…">) load the same way:
@@ -215,7 +236,7 @@ if (isAriseTodoNative) {
     for (const a of ATTRS) { const v = el.getAttribute(a); if (v && (v.startsWith("/api/") || SERVER_FILES.test(v))) el.setAttribute(a, nativeApiOrigin + v); }
   };
   // Also the pictures inside a book's chapters (/reads/<book>/img/…), which come from the server.
-  const sweep = (root: ParentNode) => root.querySelectorAll?.('img[src^="/api/"], video[src^="/api/"], audio[src^="/api/"], source[src^="/api/"], video[poster^="/api/"], img[src^="/reads/"], img[src^="/classics/"], img[src^="/covers/"]').forEach(fix);
+  const sweep = (root: ParentNode) => root.querySelectorAll?.('img[src^="/api/"], video[src^="/api/"], audio[src^="/api/"], source[src^="/api/"], video[poster^="/api/"], img[src^="/reads/"], img[src^="/classics/"], img[src^="/covers/"], img[src^="/plugin-shots/"]').forEach(fix);
   new MutationObserver((list) => {
     for (const m of list) {
       if (m.type === "attributes") fix(m.target as Element);
@@ -275,9 +296,14 @@ watchKeyboard();
 // without it instead — the screen just uses the fallback font. (A failed script still counts.)
 window.addEventListener("vite:preloadError", (event) => {
   const message = String((event as Event & { payload?: { message?: string } }).payload?.message || "");
-  if (/preload CSS/i.test(message)) event.preventDefault();
+  if (/preload CSS/i.test(message)) { event.preventDefault(); return; }
+  // A screen's code from before the last update is gone: reload once to get the new version, instead of
+  // letting the screen crash into "Something went wrong" (ErrorBoundary's shouldAutoReload keeps it to once a minute).
+  if (shouldAutoReload(location.hash || location.pathname, Date.now())) { event.preventDefault(); window.location.reload(); }
 });
-createRoot(document.getElementById("root")!).render(<App />);
+// In the iPhone app, a sign-in the web view lost (force-closed, or an update) comes back from the keychain before the
+// app draws (lib/nativeSession.ts); everywhere else this doesn't wait at all.
+void restoreNativeSession().finally(() => createRoot(document.getElementById("root")!).render(<App />));
 // Only where the 5-Minute Reads' covers can show: the apps that open straight into their own screens
 // (Cooked, Cooked PT, Notes, Talk, Undercover) never show them, and loading the story list (411 KB), asking
 // Wikipedia for photos and watching every change on the page cost them for nothing.

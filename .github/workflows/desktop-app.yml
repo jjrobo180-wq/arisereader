@@ -1,4 +1,4 @@
-name: Arise To Duo desktop app (Windows and Linux)
+name: Arise To Do desktop app (Windows and Linux)
 
 # Builds the Windows installer and the Linux app (desktop/), and puts them on one fixed GitHub
 # release, "desktop", replacing the files each time. The download page (client/public/download/)
@@ -69,9 +69,9 @@ jobs:
         run: |
           ls -la out
           if ! gh release view desktop -R "$REPO" >/dev/null 2>&1; then
-            gh release create desktop -R "$REPO" --title "Arise To Duo for Windows and Linux" \
-              --notes "Download Arise To Duo for your computer. Windows: Arise-To-Duo-Setup.exe. Linux: the .AppImage or .deb. The app updates itself." \
+            gh release create desktop -R "$REPO" --title "Arise To Do for Windows and Linux" \
+              --notes "Download Arise To Do for your computer. Windows: Arise-To-Duo-Setup.exe. Linux: the .AppImage or .deb. The app updates itself." \
               --prerelease --target "${{ github.sha }}"
           fi
           gh release upload desktop out/* -R "$REPO" --clobber
-          gh release edit desktop -R "$REPO" --notes "Arise To Duo desktop 1.0.${{ github.run_number }}. Windows: Arise-To-Duo-Setup.exe. Linux: Arise-To-Duo-linux.AppImage or .deb. The app updates itself."
+          gh release edit desktop -R "$REPO" --notes "Arise To Do desktop 1.0.${{ github.run_number }}. Windows: Arise-To-Duo-Setup.exe. Linux: Arise-To-Duo-linux.AppImage or .deb. The app updates itself."

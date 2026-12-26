@@ -7,13 +7,16 @@ import { snoozeSig } from "./snoozeSig";
 import { supabase } from "./supabase";
 import { generateVapidKeys, isPushServiceUrl, sendWebPush, type PushMessage, type VapidKeys } from "./webPush";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
-import { dueHubReminders, HUB_REMINDER_URL } from "../shared/hubReminders";
+import { dueHubReminders, HUB_REMINDER_URL, localParts } from "../shared/hubReminders";
+import { cleanHubNotify, onVacation } from "../shared/hubNotify";
+import { cleanNotify } from "../shared/todoNotify";
 import { normalizeWorkspace } from "../shared/teacherHub";
 import { dueFamilyReminders, dueTodoReminders, goUrl, TODO_REMINDER_URL, type TodoReminder } from "../shared/todoReminders";
 import { NEWS_TOPICS } from "../shared/todoNews";
 import { cleanFitPushPrefs, fitPushAllowed, fitPushKind } from "../shared/fitPush";
 import { fetchHeadlines } from "./todoNews";
 import { dueNudges } from "../shared/healthNudges";
+import { dueMakerReminders } from "../shared/pluginMaker";
 import { APNS_PREFIX, appleEndpoint, appleToken, appleTopic, cleanAppleToken, hasApplePush, isAppleDevice, loadAppleKey, sendApplePush } from "./applePush";
 
 type Gate = (req: any, res: any) => Promise<unknown | null>;
@@ -57,7 +60,7 @@ const appleKey = () => loadAppleKey(async () => (await supabase.from("push_setti
 /** Sends to one saved device; forgets it if the phone says it is gone. Returns whether it was delivered. */
 async function deliver(row: Row, message: PushMessage, keys: VapidKeys | null): Promise<boolean> {
   try {
-    // The Arise To Duo iPhone app: straight to Apple.
+    // The Todo Super App iPhone app: straight to Apple.
     const result = isAppleDevice(row.endpoint) ? await sendApplePush(appleToken(row.endpoint), message, appleTopic(row.endpoint)) : !keys ? { ok: false, gone: false } : await sendWebPush({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, message, keys);
     if (result.gone) await supabase.from("push_subscriptions").delete().eq("id", row.id);
     return result.ok;
@@ -78,6 +81,27 @@ export async function notifyUser(userId: number, message: PushMessage, only?: Pu
   const keys = await pushKeys();
   await appleKey();
   const { data } = await supabase.from("push_subscriptions").select(SUBSCRIPTION_COLUMNS).eq("user_id", userId);
+  // WorkHub on vacation (shared/hubNotify.ts): nothing meant for WorkHub goes out until it's back.
+  if (only === "hub" || /#\/(workhub|teacherhub)\b/.test(String((message as any)?.url || ""))) {
+    const { data: space } = await supabase.from("teacher_hub_workspaces").select("workspace").eq("teacher_id", userId).maybeSingle();
+    const tz = ((data || []) as Row[])[0]?.time_zone || "America/Denver";
+    if (space?.workspace && onVacation(cleanHubNotify((space.workspace as any).notify), localParts(Date.now(), tz).date)) return 0;
+  }
+  // LifeHub and FamilyHub on vacation too (Dec 11, 2026): their own setting, under Notifications.
+  else if (only === "todo" || /#\/(lifehub|familyhub)\b/.test(String((message as any)?.url || ""))) {
+    const tz = ((data || []) as Row[])[0]?.time_zone || "America/Denver";
+    const today = localParts(Date.now(), tz).date;
+    const family = /#\/familyhub\b/.test(String((message as any)?.url || ""));
+    let notify: unknown = null;
+    if (family) {
+      const { data: member } = await supabase.from("family_space_members").select("owner_id").eq("user_id", userId).maybeSingle();
+      if (member) { const { data: fam } = await supabase.from("family_spaces").select("workspace").eq("owner_id", Number((member as any).owner_id)).maybeSingle(); notify = (fam as any)?.workspace?.family?.notify; }
+    } else {
+      const { data: life } = await supabase.from("arise_todo_workspaces").select("workspace").eq("user_id", userId).maybeSingle();
+      notify = (life as any)?.workspace?.family?.notify;
+    }
+    if (onVacation(cleanNotify(notify), today)) return 0;
+  }
   let delivered = 0;
   for (const row of (data || []) as Row[]) {
     // The iPhone app holds both hubs, so it gets every notification meant for this person.
@@ -125,7 +149,7 @@ export async function sendDueHubReminders(nowMs = Date.now()): Promise<number> {
     for (const space of spaces || []) {
       const workspace = normalizeWorkspace((space as any).workspace);
       for (const row of devicesOf.get(Number((space as any).teacher_id)) || []) {
-        sentCount += await sendTo(row, dueHubReminders(workspace, nowMs, row.time_zone || "UTC", row.sent || {}), nowMs, keys);
+        sentCount += await sendTo(row, await withHeadlines(dueHubReminders(workspace, nowMs, row.time_zone || "UTC", row.sent || {})), nowMs, keys);
       }
     }
   }
@@ -205,8 +229,8 @@ async function sendTo(row: Row, due: { key: string; title: string; body: string;
   return count;
 }
 
-let headlinesFor: (topic: string, place: string) => Promise<{ title: string; source: string }[]> = async (topic, place) =>
-  ((await fetchHeadlines(topic === "local" && !place ? "top" : topic, topic === "local" ? place : ""))?.items || []);
+let headlinesFor: (topic: string, place: string) => Promise<{ title: string; source: string; published?: string }[]> = async (topic, place) =>
+  ((await fetchHeadlines(topic === "local" && !place ? "top" : topic, topic === "local" || topic === "search" ? place : ""))?.items || []);
 /** For tests: where news reminders get their headlines. */
 export function setHeadlineSource(source: typeof headlinesFor) { headlinesFor = source; }
 
@@ -218,6 +242,21 @@ async function withHeadlines(list: TodoReminder[]): Promise<TodoReminder[]> {
   for (const reminder of list) {
     if (!reminder.news) { out.push(reminder); continue; }
     const items = await headlinesFor(reminder.news.topic, reminder.news.place).catch(() => []);
+    if (reminder.news.mode === "brief") {
+      // The morning brief: the top three stories in one note.
+      const top = items.slice(0, 3);
+      if (!top.length) continue;
+      out.push({ key: reminder.key, url: reminder.url, title: "📰 Your morning news", body: top.map((h) => `• ${h.title}`).join("\n") });
+      continue;
+    }
+    if (reminder.news.mode === "follow") {
+      // A word followed in News: only a story from the last day. None yet: left for the next pass in its window.
+      const fresh = items.filter((h) => h.published && Date.now() - Date.parse(h.published) < 24 * 3_600_000);
+      const pick = fresh[reminder.news.index];
+      if (!pick) continue;
+      out.push({ key: reminder.key, url: reminder.url, title: `📰 ${reminder.news.place}${pick.source ? ` · ${pick.source}` : ""}`, body: pick.title });
+      continue;
+    }
     const pick = items[reminder.news.index % Math.max(1, items.length)];
     if (!pick) continue;
     const label = NEWS_TOPICS.find((t) => t.id === reminder.news!.topic)?.label || "News";
@@ -276,7 +315,7 @@ async function sendFamilyChunk(userIds: number[], devicesOf: Map<number, Row[]>,
   return count;
 }
 
-// ─── Health Nudges (a premium app): motivation sent through the day to the phones of people who turned it on ───
+// ─── Health Nudges (a premium plugin): motivation sent through the day to the phones of people who turned it on ───
 
 let readNudgeSettings: (userId: number) => Promise<unknown | null> = async () => null;
 /** Where Health Nudges settings come from: the user's saved app data (set up in routes.ts; tests pass their own). */
@@ -310,6 +349,48 @@ export async function sendDueNudges(nowMs = Date.now(), rows?: Row[]): Promise<n
   return sentCount;
 }
 
+// ─── Plugin Maker (Dec 22, 2026): the reminders people turn on for blocks of their own plugins ───
+
+let readMakerData: (userId: number) => Promise<unknown | null> = async () => null;
+/** Where Plugin Maker plugins come from: the user's saved app data (set up in routes.ts; tests pass their own). */
+export function setMakerSource(source: typeof readMakerData) { readMakerData = source; makerCache.clear(); }
+/** Read at most every five minutes per person, so a plant watered a minute before its reminder isn't nagged about for long. */
+const MAKER_CACHE_MS = 5 * 60_000;
+const MAKER_READS_PER_PASS = 80;
+const makerCache = new Map<number, { at: number; data: unknown | null }>();
+
+/** One pass: send the Plugin Maker reminders that are due, to every phone with Arise reminders on. */
+export async function sendDueMakerReminders(nowMs = Date.now(), rows?: Row[]): Promise<number> {
+  const keys = await pushKeys();
+  if (!keys) return 0;
+  const devicesOf = new Map<number, Row[]>();
+  for (const row of rows || (await allSubscriptions())) if (wants(row, "todo") || wants(row, "hub")) devicesOf.set(Number(row.user_id), [...(devicesOf.get(Number(row.user_id)) || []), row]);
+  let reads = 0, sentCount = 0;
+  for (const [userId, devices] of Array.from(devicesOf)) {
+    let entry = makerCache.get(userId);
+    if (!entry || nowMs - entry.at >= MAKER_CACHE_MS) {
+      if (reads >= MAKER_READS_PER_PASS) continue;
+      reads++;
+      try { entry = { at: nowMs, data: await readMakerData(userId) }; }
+      catch { continue; }
+      makerCache.set(userId, entry);
+    }
+    if (!entry.data) continue;
+    for (const row of devices) sentCount += await sendTo(row, dueMakerReminders(entry.data, nowMs, row.time_zone || "UTC", row.sent || {}), nowMs, keys);
+  }
+  if (makerCache.size > 20_000) makerCache.clear();
+  return sentCount;
+}
+
+/** A note to every admin's phones (a plugin someone sent to be checked). */
+export async function notifyAdmins(message: PushMessage): Promise<number> {
+  const { data, error } = await supabase.from("users").select("id").eq("is_admin", true).is("archived_at", null).limit(20);
+  if (error || !data?.length) return 0;
+  let n = 0;
+  for (const u of data as any[]) n += await notifyUser(Number(u.id), message).catch(() => 0);
+  return n;
+}
+
 let ticking = false;
 export function startHubReminderTicker() {
   const timer = setInterval(async () => {
@@ -319,6 +400,7 @@ export function startHubReminderTicker() {
     try { await sendDueHubReminders(now); } catch (error: any) { console.error("[push] reminder pass failed", error?.message); }
     try { await sendDueTodoReminders(now); } catch (error: any) { console.error("[push] LifeHub reminder pass failed", error?.message); }
     try { await sendDueNudges(now); } catch (error: any) { console.error("[push] Health Nudges pass failed", error?.message); }
+    try { await sendDueMakerReminders(now); } catch (error: any) { console.error("[push] Plugin Maker pass failed", error?.message); }
     try { await sendDueSnoozes(now); } catch (error: any) { console.error("[push] snooze pass failed", error?.message); }
     finally { ticking = false; }
   }, TICK_MS);
@@ -347,13 +429,13 @@ async function saveDevice(userId: number, sub: { endpoint: string; p256dh: strin
   }
   const { data: existing } = await supabase.from("push_subscriptions").select("id, user_id").eq("endpoint", sub.endpoint).maybeSingle();
   if (existing && Number(existing.user_id) === userId) {
-    // A phone signed up for a premium app's notifications keeps whichever Hub or LifeHub reminders it already had.
+    // A phone signed up for a premium plugin's notifications keeps whichever Hub or LifeHub reminders it already had.
     const { error } = await supabase.from("push_subscriptions").update({ p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, ...(app === "pro" ? {} : { [app]: true }) }).eq("id", existing.id);
     if (error) throw error;
     return;
   }
   const { error } = await supabase.from("push_subscriptions").upsert(
-    { user_id: userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, sent: {}, hub: app === "hub", todo: app === "todo" }, // a premium app's phone gets neither Hub nor LifeHub reminders
+    { user_id: userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, sent: {}, hub: app === "hub", todo: app === "todo" }, // a premium plugin's phone gets neither Hub nor LifeHub reminders
     { onConflict: "endpoint" },
   );
   if (error) throw error;
@@ -374,7 +456,7 @@ async function forgetDevice(userId: number, endpoint: string, app?: PushApp): Pr
   return left;
 }
 
-/** Saves a phone for a premium app's notifications (the potty timer). It gets no Hub or LifeHub reminders from this. */
+/** Saves a phone for a premium plugin's notifications (the potty timer). It gets no Hub or LifeHub reminders from this. */
 export async function registerProDevice(userId: number, body: any): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   const sub = cleanSubscription(body);
   if (!sub) return { ok: false, status: 400, message: "That phone's notification details look wrong. Try turning notifications on again." };
@@ -389,7 +471,7 @@ export function registerPushRoutes(app: Express, authMiddleware: RequestHandler,
   // "Send a test" goes to every phone signed up; a few a quarter-hour is plenty.
   const testSends = createAttemptLimiter({ max: 5, windowMs: 15 * 60_000 });
 
-  // The Arise To Duo iPhone app's Apple device token. It gets the same notifications as a phone with
+  // The Todo Super App iPhone app's Apple device token. It gets the same notifications as a phone with
   // Web Push (messages, shares, tests), never the scheduled reminders (the app schedules those itself).
   void appleKey();
   app.get("/api/push/apple/config", async (_req, res) => { await appleKey(); res.json({ enabled: hasApplePush() }); });

@@ -1,0 +1,68 @@
+/* The 15 Tasks designs (TaskDesigns.tsx) on a phone (the owner, Dec 5, 2026: "it needs a full screen, zoomed out,
+   and the sections below must match the top"). On a computer nothing here applies.
+   - The design reaches both edges of the screen, with no rounded box around it.
+   - The whole page takes the design's background, so the top of the page and the sections under the design carry on.
+   - Everything in it is drawn a little smaller, like the hub at 90% on a computer. */
+@media (max-width: 1023px) {
+  html[data-td-page] body,
+  html[data-td-page] #root,
+  html[data-td-page] .min-h-screen:not([data-phone-store] *):not([data-quiet-store] *),
+  html[data-td-page] main { background: var(--td-page) !important; }
+  html[data-td-page] main .quiet-page-head, html[data-td-page] main .quiet-page-head * { color: var(--td-muted) !important; }
+
+  /* Not on the iPhone Duo held open: there the list has the right half of the screen, and reaching both edges of
+     the whole screen pushed it over the left half and off the right edge. */
+  :where(:root:not([data-duo="book"])) [data-task-design] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); width: 100vw; max-width: 100vw; }
+  [data-task-design] > * { zoom: 0.86; border-radius: 0 !important; box-shadow: none !important; }
+  /* Lilac board: its white page sits on lilac with a little lilac showing, not a box inside a box inside a box. */
+  [data-task-design="lilacBoard"] > * { padding-left: 8px !important; padding-right: 8px !important; }
+  [data-task-design="lilacBoard"] > * > div:first-child { border-radius: 18px !important; }
+
+  .task-design-tail { zoom: 0.86; }
+  /* Less empty space at the top (Dec 5, 2026): no line or band under the clock, the crumb close to the top, the design close under it. */
+  html[data-td-page]:not([data-duo="book"]) body aside.w-full.border-b { background: var(--td-page) !important; border-color: transparent !important; }
+  html[data-td-page] main { padding-top: 6px !important; }
+  html[data-td-page] main .quiet-page-head .quiet-crumbs { min-height: 34px; }
+  html[data-td-page] main .quiet-page-head { padding-top: 0 !important; margin-bottom: 0 !important; }
+  html[data-td-page] main .quiet-page-head + * { margin-top: 0 !important; }
+  html[data-td-page] main > .mx-auto > :empty { margin: 0 !important; }
+  [data-task-design] > * { padding-top: 4px !important; position: relative; }
+  /* A row that holds only Customize and Arise moves up beside "Life / Tasks" instead of taking a line of its own. */
+  [data-task-design] .td-tools-row { position: absolute; top: -44px; right: 14px; margin: 0 !important; z-index: 2; }
+  .task-design-tail > * + * { margin-top: 12px; }
+}
+
+/* The sections under a design (daily check-ins and the like) use the design's accent for their links and buttons,
+   not the hub's purple, on a phone and a computer. */
+.task-design-tail :is([class*="text-violet"], [class*="text-indigo"], [class*="text-[#5b4"], [class*="text-[#6d5"], [class*="text-[#7c3"]) { color: var(--td-accent) !important; }
+
+/* Under a night design the cards are dark too (a white card under a dark page glared, Dec 5, 2026). */
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(.bg-white, [class*="bg-white/"], .bg-slate-50, [class*="bg-[#f"]) { background-color: #202020 !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is([class*="border-"], [class*="ring-"]) { border-color: #2c2c2c !important; --tw-ring-color: #2c2c2c !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(h1, h2, h3, h4, b, strong, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#1"], [class*="text-[#2"]) { color: #e9e8ee !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(p, span, [class*="text-slate-5"], [class*="text-slate-6"], [class*="text-[#5"], [class*="text-[#6"]) { color: #9b9a97; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) [class*="shadow"] { box-shadow: none !important; }
+html[data-td-dark] main [data-plugin-anchor] { background-color: #202020 !important; border-color: #2c2c2c !important; color: #e9e8ee; box-shadow: none !important; }
+
+/* In a dark design the boxes you type in take the design's own look, not the app's night-mode box (Dec 5, 2026). */
+html body [data-task-design][data-td-theme="night"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html body [data-task-design][data-td-theme="night"] :is(input, textarea)::placeholder { color: #77767a !important; -webkit-text-fill-color: #77767a !important; }
+/* Beside Side hubs' strip a design fills the rest of the screen, not the space under the strip (Dec 5, 2026). */
+@media (max-width: 1023px) {
+  [data-phone-look="side"] [data-task-design] { margin-left: -12px; margin-right: -12px; width: auto; max-width: none; }
+}
+
+/* ── Night mode (the owner, Dec 5, 2026: "I turned on dark mode and it's still showing it in light") ──────────────
+   Every design follows night mode in every hub: its colors come from NIGHT_TOKENS (TaskDesignParts.tsx), and the few
+   fixed colors written into the designs (var(--tdc-…)) and their Tailwind classes turn to night ones here. */
+html[data-td-night] { --tdc-191919: #e2e2e2; --tdc-1f1f1f: #dfdfdf; --tdc-222222: #dedede; --tdc-232323: #dddddd; --tdc-232336: #d9d9d9; --tdc-2a2a2a: #dadada; --tdc-333333: #d6d6d6; --tdc-37352f: #d6d6d6; --tdc-3a3a3c: #d3d3d3; --tdc-444444: #cfcfcf; --tdc-b9aef0: #2d293f; --tdc-c7c6c3: #393939; --tdc-c7c7cc: #373737; --tdc-d3d2ce: #333333; --tdc-d9d8d4: #303030; --tdc-d9d9de: #2d2d2d; --tdc-dbeddb: #282828; --tdc-dcdce0: #2c2c2c; --tdc-dedede: #2c2c2c; --tdc-def7ec: #1d2c26; --tdc-e3e2df: #2a2a2a; --tdc-e3e3e1: #292929; --tdc-e3e3e8: #282828; --tdc-e4a3a0: #47302f; --tdc-e5e5ea: #262626; --tdc-e9e9e7: #262626; --tdc-ebebea: #252525; --tdc-ece6fd: #1e1a28; --tdc-ececeb: #242424; --tdc-eeeef1: #222222; --tdc-eef2ff: #181b25; --tdc-eef5ff: #181d25; --tdc-f0f0ee: #222222; --tdc-f1edfd: #1c1826; --tdc-f1efff: #191824; --tdc-f1f1ef: #222222; --tdc-f2f2f4: #202020; --tdc-f2f2f7: #1f1f1f; --tdc-f5f5f7: #1e1e1e; --tdc-f6f6f8: #1e1e1e; --tdc-f7f7f5: #1e1e1e; --tdc-fbe4e2: #2a1c1b; --tdc-fbeeed: #261a19; --tdc-fbfbfa: #1c1c1c; --tdc-fdecc8: #322c21; --tdc-ff8a80: #493230; --tdc-fff1f0: #241817; --tdc-fff4e0: #29241b; --tdc-fff7e6: #27231a; --tdc-ffffff: #1a1a1a; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .bg-white { background-color: var(--tdc-ffffff) !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: #e9e8ee !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: #9b9a97 !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.bg-slate-50, .bg-slate-100) { background-color: #2a2a2a !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.border-slate-100, .border-slate-200) { border-color: #2c2c2c !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) input:not([type="checkbox"]):not([type="radio"]) { color-scheme: dark; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .bg-\[\#f2f2f7\] { background-color: #1f1f1f !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .hover\:bg-\[\#f1f1ef\]:hover { background-color: #222222 !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .hover\:bg-\[\#fafaf9\]:hover { background-color: #1d1d1d !important; }
+

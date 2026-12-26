@@ -1,4 +1,4 @@
-// Book Store (a premium app): every public-domain book on Arise in one store — 70+ classics for adults
+// Book Store (a premium plugin): every public-domain book on Arise in one store — 70+ classics for adults
 // (shared/classicsCatalog.ts, built by script/build_classics.py) and the children's books from Read on
 // Arise (shared/readsCatalog.ts). The store and reader borrow the Read on Arise layout; the reader adds a
 // read-aloud player in AI voices (lib/aiVoice.ts; never the phone's robot voice), with the

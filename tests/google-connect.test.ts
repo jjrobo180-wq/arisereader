@@ -1,10 +1,10 @@
-// Arise To Duo ↔ Google (Classroom, Docs, Calendar, Gmail). Run with: npx tsx --test tests/google-connect.test.ts
+// Todo Super App ↔ Google (Classroom, Docs, Calendar, Gmail). Run with: npx tsx --test tests/google-connect.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  FEATURE_SCOPES, attachDoc, calendarEvent, classroomItem, driveQuery, eventForTask, featuresFromScopes, googleAuthUrl,
+  FEATURE_SCOPES, OFFERED_FEATURES, attachDoc, calendarEvent, classroomItem, driveQuery, eventForTask, featuresFromScopes, googleAuthUrl,
   mailItem, mergeClassroom, taskFromMail,
 } from "../shared/googleConnect";
 import { makeState, readState, registerGoogleRoutes, safeReturn, seal, unseal } from "../server/googleConnect";
@@ -20,7 +20,10 @@ test("each part asks Google only for its own permissions, added to what was alre
   assert.ok(!scopes.some((s) => /gmail|drive|calendar/.test(s)), "Classroom never asks for email, Drive or Calendar");
   assert.equal(url.searchParams.get("include_granted_scopes"), "true");
   assert.equal(url.searchParams.get("access_type"), "offline");
-  assert.deepEqual(featuresFromScopes([...FEATURE_SCOPES.classroom, ...FEATURE_SCOPES.gmail, FEATURE_SCOPES.docs[0]]), ["classroom", "gmail"], "a part counts only when all of it is allowed");
+  assert.deepEqual(featuresFromScopes([...FEATURE_SCOPES.classroom, ...FEATURE_SCOPES.gmail, FEATURE_SCOPES.classroomPost[0]]), ["classroom", "gmail"], "a part counts only when all of it is allowed");
+  // Nothing offered needs Google's restricted-scope security review (Gmail read, all of Drive).
+  for (const f of OFFERED_FEATURES) assert.ok(!FEATURE_SCOPES[f].some((s) => /gmail|drive\.readonly|auth\/drive$/.test(s)), f);
+  assert.ok(!OFFERED_FEATURES.includes("gmail"));
 });
 
 test("a Classroom assignment: due moment in UTC, due day without a time, turned in = done", () => {
@@ -167,14 +170,91 @@ test("Classroom assignments: her classes' work with her own turned-in state", as
   assert.deepEqual(r.body.items.map((i: any) => [i.title, i.done, i.dueDay]), [["Worksheet", true, "2026-11-25"], ["Project", false, ""]]);
 });
 
-test("To Duo shows it: the Google box under Tasks, recent Docs on Home, the store entries, the server routes", () => {
+test("To Do shows it: the Google box and recent Docs in Settings, the store entries, the server routes", () => {
   const hub = read("client/src/pages/TeacherHub.tsx");
   assert.match(hub, /<GoogleCard token=\{token\}/);
-  assert.match(hub, /tab === "overview" && <GoogleRecentDocs/);
+  assert.match(hub, /<GoogleRecentDocs token=\{token\}/); // in ⋯ More › Google & Apple Reminders (Dec 5, 2026)
   assert.match(hub, /useClassroomSync\(/);
   const store = read("shared/pluginStore.ts");
-  for (const id of ["work-google-classroom", "work-google-docs", "work-google-calendar", "work-gmail"]) assert.ok(store.includes(`id: "${id}"`), id);
+  for (const id of ["work-google-classroom", "work-google-calendar", "work-gmail"]) assert.ok(store.includes(`id: "${id}"`), id);
   const routes = read("server/routes.ts");
   assert.match(routes, /registerGoogleRoutes\(app, authMiddleware, \{/);
   assert.match(routes, /clientId: process\.env\.GOOGLE_CLIENT_ID, clientSecret: process\.env\.GOOGLE_CLIENT_SECRET/);
+});
+
+test("Google is a plugin in every hub, and works with the hub it's opened from (Nov 25, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { pluginsFor } = await import("../shared/pluginStore");
+  for (const hub of ["work", "life"] as const) {
+    const g = pluginsFor(hub, { teacher: true, arise: true }).find((p) => p.id === `${hub}-google`);
+    assert.ok(g && (g.target as any).href === "#/pro?app=google", hub);
+  }
+  for (const id of ["work-google-classroom", "work-google-calendar"])
+    assert.equal((pluginsFor("work", { teacher: true, arise: true }).find((p) => p.id === id)!.target as any).href, "#/pro?app=google", id);
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "google"\) return/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<HubTasksContext\.Provider value=\{tasksBridge\}>/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /hub: familySpace \? "family" : "life",/);
+});
+
+test("Adding Google stays in the Plugin Store (it opens from Open, Dec 13, 2026), and Connections sits near the top of LifeHub's gallery (Nov 25, 2026)", async () => {
+  const fs = await import("node:fs");
+  const life = fs.readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  const work = fs.readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  assert.ok(!life.includes("if (proNow) { setStore(false);") && !work.includes("if (inHubNow) { setStore(false);"));
+  const { MINI_SHELVES } = await import("../shared/pluginStore");
+  assert.ok(MINI_SHELVES.life.indexOf("Connections") <= 2, "Google is easy to find in LifeHub");
+});
+
+test("A page left open across an update reloads itself instead of showing Something went wrong (Nov 26, 2026)", async () => {
+  const fs = await import("node:fs");
+  // Now any crash reloads once (client/src/lib/crashReload.ts; tests/error-recovery.test.ts has the details).
+  const src = fs.readFileSync("client/src/components/ErrorBoundary.tsx", "utf8");
+  assert.match(src, /shouldAutoReload\(location\.hash \|\| location\.pathname, Date\.now\(\)\)/);
+});
+
+test("The iPhone app's loading screen and page title say Todo Super App, never To Duo (App Review 5.2.5)", async () => {
+  const fs = await import("node:fs");
+  for (const f of ["client/todo-loading.html", "client/index.html", "client/public/privacy/index.html", "client/public/terms/index.html"]) {
+    assert.ok(!/To Duo/.test(fs.readFileSync(f, "utf8")), f);
+  }
+});
+
+test("Google Calendar connects from the Calendar page itself, and its events show in the calendar (Nov 26, 2026)", async () => {
+  const { googleEventsForCalendar } = await import("../shared/googleConnect");
+  const at = new Date(2026, 11, 8, 9, 30), end = new Date(2026, 11, 8, 10, 15);
+  const got = googleEventsForCalendar([
+    { id: "1", title: "Birthday", start: "2026-12-08", end: "2026-12-09", allDay: true, link: "https://g/1" },
+    { id: "2", title: "Meeting", start: at.toISOString(), end: end.toISOString(), allDay: false, link: "" },
+    { id: "3", title: "Broken", start: "", end: "", allDay: false, link: "" },
+  ]);
+  assert.deepEqual(got.map((e) => [e.title, e.date, e.start, e.end]), [["Birthday", "2026-12-08", "", ""], ["Meeting", "2026-12-08", "09:30", "10:15"]]);
+  const fs = await import("node:fs");
+  const cal = fs.readFileSync("client/src/components/family-hub/FamilyCalendar.tsx", "utf8");
+  assert.match(cal, /data-testid="calendar-google"/);
+  assert.match(cal, /connectGoogle\(token, "calendar"/);
+  const server = fs.readFileSync("server/googleConnect.ts", "utf8");
+  assert.match(server, /arisetodo:\/\/open\?s=calendar/, "Safari's Connected page goes straight back to the app");
+  const card = fs.readFileSync("client/src/components/teacher-hub/HubGoogle.tsx", "utf8");
+  assert.match(card, /\/Safari\/\.test\(n\) \? "" : n/, "'Finish in Safari' goes away once connected");
+});
+
+test("every Google card is given its hub's to-dos (WorkHub's Tasks page broke without them)", () => {
+
+  const files = ["client/src/pages/TeacherHub.tsx", "client/src/components/duo/GooglePlugin.tsx"];
+  for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/<GoogleCard [^>]*\/>/g)) assert.match(m[0], /bridge=\{/, f);
+  assert.match(readFileSync("client/src/components/teacher-hub/HubGoogle.tsx", "utf8"), /if \(!status \|\| !bridge\) return null;/);
+});
+
+test("Google Docs was the same as Google, so it's gone; connections have their own section, not the menu or the plugin lists (Dec 2, 2026)", async () => {
+  const { pluginsFor, isConnection } = await import("../shared/pluginStore");
+  const work = pluginsFor("work", { teacher: true, arise: true });
+  assert.ok(!work.some((p) => p.id === "work-google-docs"));
+  assert.ok(isConnection(work.find((p) => p.id === "work-google")!));
+  assert.ok(!isConnection(work.find((p) => p.id === "work-teamchat")!), "Arise Messenger is a Premium plugin");
+  const store = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(store, /const live = useMemo\(\(\) => all\.filter\(\(p\) => !p\.retired && !isConnection\(p\)\), \[all\]\);/);
+  assert.match(store, /data-testid="plugin-tier-btn-connections"/);
+  assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "connections", label: "Connections"/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)( && !p\.retired)?\)/); // retired apps are left out too
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)( && !p\.retired)?\)/); // retired apps are left out too
 });

@@ -11,6 +11,7 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { FREE_STORAGE_BYTES } from "@shared/driveApp";
+import { ownedPath } from "../shared/ownedPath";
 
 const BUCKET = "life-drive-photos";
 /** Small files can still come through this server (the old route). */
@@ -100,7 +101,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const usedSoFar = Number(req.headers["x-drive-used-bytes"]) || 0;
       const limit = await deps.storageLimitFor(userId).catch(() => FREE_STORAGE_BYTES);
       if (usedSoFar + body.length > limit) {
-        return res.status(413).json({ message: "You're out of Drive storage. Free up space or add more storage in Billing.", code: "drive_storage_full" });
+        return res.status(413).json({ message: "You're out of Drive storage. Free up space, or get Todo Super App Unlimited for 50 GB.", code: "drive_storage_full" });
       }
 
       const adminDb = deps.getAdminSupabase();
@@ -136,7 +137,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       if (size > MAX_DIRECT_BYTES) return res.status(413).json({ message: "Keep each Drive file under 5 GB." });
       const usedSoFar = Number(req.body?.usedBytes) || 0;
       const limit = await deps.storageLimitFor(userId).catch(() => FREE_STORAGE_BYTES);
-      if (usedSoFar + size > limit) return res.status(413).json({ message: "You're out of Drive storage. Free up space or add more storage in Billing.", code: "drive_storage_full" });
+      if (usedSoFar + size > limit) return res.status(413).json({ message: "You're out of Drive storage. Free up space, or get Todo Super App Unlimited for 50 GB.", code: "drive_storage_full" });
       const adminDb = deps.getAdminSupabase();
       await ensureBucket(adminDb);
       const fromName = (sentName.match(/\.([A-Za-z0-9]{1,8})$/)?.[1] || "").toLowerCase();
@@ -160,7 +161,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
     try {
       const userId = req.user?.id;
       const path = String(req.body?.path || "");
-      if (!userId || !path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!userId || !ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const name = String(req.body?.name || "").slice(0, 120) || undefined;
       const { data, error } = await deps.getAdminSupabase().storage.from(BUCKET).createSignedUrl(path, 3600, { download: name || true });
       if (error) throw error;
@@ -181,7 +182,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ message: "Sign in required." });
       const path = String(req.body?.path || "");
-      if (!path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const adminDb = deps.getAdminSupabase();
       const { data, error } = await adminDb.storage.from(BUCKET).createSignedUrl(path, 3600);
       if (error) throw error;
@@ -196,7 +197,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ message: "Sign in required." });
       const path = String(req.body?.path || "");
-      if (!path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const adminDb = deps.getAdminSupabase();
       const { error } = await adminDb.storage.from(BUCKET).remove([path]);
       if (error) throw error;

@@ -16,6 +16,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { HubModal } from "./HubModal";
 import { Field, GhostButton, PrimaryButton, Select } from "./ui";
 import { useHubLinks } from "./HubLinks";
+import { webOrigin } from "@/lib/nativeApp";
 
 type SetWorkspace = (update: (w: Workspace) => Workspace) => void;
 const fold = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -196,7 +197,7 @@ export function MakeGoalQuiz({ student, grade, goals, token, setWorkspace, onClo
 function QuizLinkSheet({ quiz, teacherId, onOff, onClose }: { quiz: GoalQuiz; teacherId: number; onOff: () => void; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   if (!quiz.share) return <HubModal title="Quiz link" size="sm" onClose={onClose}><p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="h-4 w-4 animate-spin" /> Making the link…</p></HubModal>;
-  const link = quizLink(window.location.origin, teacherId, quiz.share);
+  const link = quizLink(webOrigin(), teacherId, quiz.share);
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* not allowed */ } };
   const share = async () => { try { await (navigator as any).share({ title: quiz.title, text: `Your quiz: ${quiz.title}`, url: link }); } catch { /* closed */ } };
   return <HubModal title="Send this quiz" size="sm" onClose={onClose}

@@ -102,7 +102,7 @@ export function Figure({ wid, item, auth, onHear, big }: { wid: string; item: It
 }
 
 function Helper({ on, onClick, children, testId }: { on?: boolean; onClick: () => void; children: React.ReactNode; testId?: string }) {
-  return <button type="button" onClick={onClick} aria-pressed={on} data-testid={testId} className="rounded-full px-4 py-2.5 text-[17px] font-bold" style={{ background: on ? B.ink : B.soft, color: on ? "#fff" : B.ink, border: `2px solid ${on ? B.ink : "#ffd4bf"}` }}>{children}</button>;
+  return <button type="button" onClick={onClick} aria-pressed={on} data-testid={testId} className="rounded-full px-4 py-2.5 text-[17px] font-bold" style={{ background: on ? B.solid : B.soft, color: on ? "#fff" : B.ink, border: `2px solid ${on ? B.ink : "#ffd4bf"}` }}>{children}</button>;
 }
 
 function Quiz({ me, st, onGone }: { me: LaptopId; st: Extract<State, { state: "ready" }>; onGone: () => void }) {
@@ -176,7 +176,7 @@ function Quiz({ me, st, onGone }: { me: LaptopId; st: Extract<State, { state: "r
     } else { try { await rec.start(); } catch { setMicMsg("The microphone is off. Ask your teacher to allow it in the browser."); } }
   };
   const MicBtn = () => acc.mic ? <button type="button" onClick={mic} disabled={micBusy} data-testid="buddy-mic" aria-label={rec.on ? "Stop and type what I said" : "Say your answer"}
-    className="flex shrink-0 items-center gap-2 self-start rounded-[16px] px-4 py-3 text-[18px] font-bold text-white disabled:opacity-60" style={{ background: rec.on ? "#d92d20" : B.ink }}>
+    className="flex shrink-0 items-center gap-2 self-start rounded-[16px] px-4 py-3 text-[18px] font-bold text-white disabled:opacity-60" style={{ background: rec.on ? "#d92d20" : B.solid }}>
     {micBusy ? <Loader2 className="h-6 w-6 animate-spin" /> : rec.on ? <Square className="h-6 w-6" /> : <Mic className="h-6 w-6" />}{micBusy ? "Listening…" : rec.on ? "Stop" : "Say it"}</button> : null;
 
   if (done) return <div className="mx-auto flex min-h-[100dvh] max-w-2xl flex-col items-center justify-center px-6 text-center" data-testid="buddy-done">
@@ -195,9 +195,9 @@ function Quiz({ me, st, onGone }: { me: LaptopId; st: Extract<State, { state: "r
       <BuddyMark size={36} />
       <div className="min-w-0 flex-1"><p className="truncate text-[18px] font-bold">{ws.title}</p><p className="text-[14px]" style={{ color: B.dim }}>{st.name ? `${st.name} · ` : ""}{item.kind === "read" ? "Read first" : `Question ${qIndex + 1} of ${questions.length}`}</p></div>
       <InfoButton audience="student" testId="buddy-info-quiz" />
-      <button type="button" onClick={() => setBigOn((b) => !b)} aria-pressed={bigOn} aria-label="Bigger text" data-testid="buddy-big" className="rounded-[12px] px-3 py-1.5 font-bold" style={{ background: bigOn ? B.ink : B.card, color: bigOn ? "#fff" : B.ink, border: `2px solid ${bigOn ? B.ink : B.line}` }}><span className="text-[15px]">A</span><span className="text-[22px]">A</span></button>
+      <button type="button" onClick={() => setBigOn((b) => !b)} aria-pressed={bigOn} aria-label="Bigger text" data-testid="buddy-big" className="rounded-[12px] px-3 py-1.5 font-bold" style={{ background: bigOn ? B.solid : B.card, color: bigOn ? "#fff" : B.ink, border: `2px solid ${bigOn ? B.ink : B.line}` }}><span className="text-[15px]">A</span><span className="text-[22px]">A</span></button>
       <div className="flex rounded-[12px] p-1" style={{ background: B.card, border: `2px solid ${B.line}` }} role="radiogroup" aria-label="Reading speed">
-        {RATES.map((x) => <button key={x.r} type="button" role="radio" aria-checked={rate === x.r} onClick={() => setRate(x.r)} className="flex items-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[14px] font-bold" style={{ background: rate === x.r ? B.ink : "transparent", color: rate === x.r ? "#fff" : B.dim }}>{x.r < 1 && <Turtle className="h-4 w-4" />}{x.label}</button>)}
+        {RATES.map((x) => <button key={x.r} type="button" role="radio" aria-checked={rate === x.r} onClick={() => setRate(x.r)} className="flex items-center gap-1 rounded-[9px] px-2.5 py-1.5 text-[14px] font-bold" style={{ background: rate === x.r ? B.solid : "transparent", color: rate === x.r ? "#fff" : B.dim }}>{x.r < 1 && <Turtle className="h-4 w-4" />}{x.label}</button>)}
       </div>
     </header>
     <div className="mt-3 flex gap-1.5" aria-hidden>{ws.items.map((it, i) => <button key={it.id} type="button" tabIndex={-1} onClick={() => { tapped.current = true; setStep(i); }} className="h-2.5 flex-1 rounded-full" style={{ background: i === step ? B.accent : it.kind !== "read" && isAnswered(it, answers[it.id]) ? B.green : B.line }} />)}</div>
@@ -205,13 +205,13 @@ function Quiz({ me, st, onGone }: { me: LaptopId; st: Extract<State, { state: "r
     <main className="mt-6 flex-1">
       <div className="rounded-[24px] p-6 sm:p-8" style={{ background: B.card, border: `2px solid ${B.line}` }} data-testid="buddy-question">
         <div className="flex items-start gap-4">
-          {item.kind !== "read" && <span className="grid h-12 min-w-12 shrink-0 place-items-center rounded-full px-2 text-[22px] font-bold text-white" style={{ background: B.ink, fontFamily: BRAND_FONT }}>{qIndex + 1}</span>}
+          {item.kind !== "read" && <span className="grid h-12 min-w-12 shrink-0 place-items-center rounded-full px-2 text-[22px] font-bold text-white" style={{ background: B.solid, fontFamily: BRAND_FONT }}>{qIndex + 1}</span>}
           <p className={`flex-1 ${qSize}`} data-testid="buddy-qtext"><Words text={qText} word={on(qPart)?.word ?? -1} active={!!on(qPart)} /></p>
         </div>
 
         {pic && <Figure wid={ws.id} item={pic} auth={{ laptop: me }} big={big} onHear={() => { tapped.current = true; void voice.play(pic.id, ["p"]); }} />}
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={readAll} data-testid="buddy-read" className="flex items-center gap-3 rounded-full py-3 pl-3 pr-6 text-[20px] font-bold text-white" style={{ background: voice.playing ? B.ink : B.blue, boxShadow: `0 5px 0 ${voice.playing ? "#000" : "#1f4fa8"}` }}>
+          <button type="button" onClick={readAll} data-testid="buddy-read" className="flex items-center gap-3 rounded-full py-3 pl-3 pr-6 text-[20px] font-bold text-white" style={{ background: voice.playing ? B.solid : B.blue, boxShadow: `0 5px 0 ${voice.playing ? "#000" : "#1f4fa8"}` }}>
             <span className="grid h-11 w-11 place-items-center rounded-full bg-white/20">{voice.loading ? <Loader2 className="h-6 w-6 animate-spin" /> : voice.playing ? <Pause className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}</span>
             {voice.playing ? "Stop" : item.kind === "read" ? "Read it to me" : shownChoices.length ? "Read question and answers" : "Read it to me"}
           </button>

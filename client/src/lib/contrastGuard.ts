@@ -1,7 +1,7 @@
 // A safety net for every look: finds text (and icon buttons) whose color can't be seen on the color
 // behind it (white on white, navy on black…) and switches that text to whichever of the look's ink,
 // black or white reads best there. It only steps in when text is really unreadable (under 3:1), so
-// a look's own muted greys and accents are left alone. Used by Arise Notes, To Duo and WorkHub.
+// a look's own muted greys and accents are left alone. Used by Arise Notes, To Do and WorkHub.
 import { useEffect } from "react";
 
 type RGBA = [number, number, number, number];
@@ -69,6 +69,25 @@ export function backdropOf(el: Element, cache = new Map<Element, RGBA[] | null>(
 
 export type Finding = { el: HTMLElement; text: string; fg: string; bg: string; ratio: number };
 
+/** A color someone chose on purpose: set on the element itself or on the one it takes its color from (a design's
+ *  words, a list's color, a highlighted note). Those are never changed (Dec 13, 2026: the guard turned a design's
+ *  words black on screen while the saved picture kept their real color, and recolored plugins a moment after they
+ *  opened, which looked like the app adjusting itself). User-made pages ([data-user-content]) are left alone too. */
+export function chosenColor(el: HTMLElement, computed: string): boolean {
+  if (el.closest("[data-user-content],[data-el]")) return true;
+  const mine = parse(computed);
+  let a: HTMLElement | null = el;
+  for (let i = 0; a && a !== document.body && i < 12; i++) {
+    const node: HTMLElement = a;
+    a = node.parentElement;
+    const c = node.hasAttribute("data-cg") ? "" : node.style?.color;
+    if (!c) continue;
+    const set = parse(c);
+    return !!set && !!mine && set.slice(0, 3).every((v, k) => Math.abs(v - mine[k]) < 2);
+  }
+  return false;
+}
+
 let onScreenOnly = false;
 const visible = (el: HTMLElement) => {
   const r = el.getBoundingClientRect();
@@ -93,9 +112,11 @@ function targets(root: Element): HTMLElement[] {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
     const p = t.parentElement;
-    if (p && t.nodeValue && t.nodeValue.trim() && !p.closest("svg,script,style,[data-cg-skip]")) out.add(p);
+    // [data-on-photo]: words on a picture or a dark tile drawn by a sibling layer, which this can't see behind them
+    // (it read the white words on Arise Wiki's Saved tiles as white on the page and turned them black).
+    if (p && t.nodeValue && t.nodeValue.trim() && !p.closest("svg,script,style,[data-cg-skip],[data-on-photo]")) out.add(p);
   }
-  root.querySelectorAll<HTMLElement>("button,a,[role=button]").forEach((b) => { if (!b.textContent?.trim() && b.querySelector("svg") && !b.closest("[data-cg-skip]")) out.add(b); });
+  root.querySelectorAll<HTMLElement>("button,a,[role=button]").forEach((b) => { if (!b.textContent?.trim() && b.querySelector("svg") && !b.closest("[data-cg-skip],[data-on-photo]")) out.add(b); });
   root.querySelectorAll<HTMLElement>("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea").forEach((i) => out.add(i));
   return [...out];
 }
@@ -111,6 +132,7 @@ export function findUnreadable(root: Element = document.body, min = 3, page?: RG
     if (/text/.test(s.backgroundClip || (s as unknown as Record<string, string>).webkitBackgroundClip || "") || blended(el)) continue;
     const fill = (s as unknown as Record<string, string>).webkitTextFillColor;
     const fg0 = parse(fill && fill !== s.color && !/currentcolor/i.test(fill) ? fill : s.color); if (!fg0) continue;
+    if (chosenColor(el, s.color)) continue;
     if (fg0[3] < 0.05) continue;
     const bgs = backdropOf(el, cache, page); if (!bgs) continue;
     let worst = Infinity, wbg = bgs[0];

@@ -1,4 +1,4 @@
-// Arise To Duo ↔ Google: Classroom, Docs (Drive), Calendar and Gmail, from one Google sign-in.
+// Todo Super App ↔ Google: Classroom, Docs (Drive), Calendar and Gmail, from one Google sign-in.
 //
 // Each part is switched on by itself ("Connect Classroom", "Connect Docs"…), and Google asks only for what
 // that part needs, adding it to what was already allowed (include_granted_scopes), so a family that only
@@ -8,6 +8,10 @@ import type { Task } from "./teacherHub";
 
 export const GOOGLE_FEATURES = ["classroom", "classroomPost", "docs", "calendar", "gmail"] as const;
 export type GoogleFeature = typeof GOOGLE_FEATURES[number];
+/** What people can switch on. Gmail is left out (Nov 25, 2026): reading the inbox is a "restricted" Google
+ *  permission that needs a paid outside security review before anyone but the owner can connect. Docs uses
+ *  drive.file (only Docs made in, or opened from, To Do) for the same reason; neither needs that review. */
+export const OFFERED_FEATURES: readonly GoogleFeature[] = GOOGLE_FEATURES.filter((f) => f !== "gmail");
 
 const G = "https://www.googleapis.com/auth/";
 export const BASE_SCOPES = ["openid", "email", "profile"];
@@ -16,8 +20,8 @@ export const FEATURE_SCOPES: Record<GoogleFeature, string[]> = {
   classroom: [`${G}classroom.courses.readonly`, `${G}classroom.coursework.me.readonly`, `${G}classroom.coursework.students.readonly`, `${G}classroom.rosters.readonly`],
   // Write, for teachers: post an announcement or an assignment to a class.
   classroomPost: [`${G}classroom.announcements`, `${G}classroom.coursework.students`],
-  // Find and open her Docs, Sheets and Slides; make a new Doc; add to one.
-  docs: [`${G}drive.readonly`, `${G}documents`],
+  // Make a new Doc from a to-do, see and add to the Docs made in To Do (drive.file: never the rest of Drive).
+  docs: [`${G}drive.file`],
   // See events and put to-dos with a time on the calendar.
   calendar: [`${G}calendar.events`],
   // Read the inbox to turn an email into a to-do (never sends or deletes).
@@ -26,10 +30,10 @@ export const FEATURE_SCOPES: Record<GoogleFeature, string[]> = {
 
 export const FEATURE_INFO: Record<GoogleFeature, { name: string; does: string }> = {
   classroom: { name: "Google Classroom", does: "Assignments become to-dos with their due dates, checked off when they're turned in. Teachers also see their classes and class lists." },
-  classroomPost: { name: "Post to Classroom", does: "Teachers: post an announcement or an assignment to a class from To Duo." },
-  docs: { name: "Google Docs", does: "Attach a Doc, Sheet or Slides to a to-do, see your recent Docs, make a new Doc from a to-do, and add to a Doc." },
+  classroomPost: { name: "Post to Classroom", does: "Teachers: post an announcement or an assignment to a class from To Do." },
+  docs: { name: "Google Docs", does: "Open, read and edit your Google Docs here, make new ones, and attach them to to-dos. To Do sees only the Docs it made and the ones you pick, never the rest of your Drive." },
   calendar: { name: "Google Calendar", does: "See what's coming up, and put to-dos that have a time on your Google Calendar." },
-  gmail: { name: "Gmail", does: "Turn an email into a to-do. To Duo only reads; it never sends or deletes email." },
+  gmail: { name: "Gmail", does: "Turn an email into a to-do. To Do only reads; it never sends or deletes email." },
 };
 
 /** Which features the scopes Google granted cover (all of a feature's scopes, not just some). */
@@ -56,7 +60,7 @@ export function googleAuthUrl(opts: { clientId: string; redirectUri: string; fea
 
 // ——— Classroom ———
 
-/** One Classroom assignment as To Duo shows it. `dueAt` is the moment it's due (Classroom keeps due times
+/** One Classroom assignment as To Do shows it. `dueAt` is the moment it's due (Classroom keeps due times
  *  in UTC), or "" when it has a due day but no time (`dueDay`), or neither. */
 export type ClassroomItem = { key: string; title: string; course: string; link: string; dueAt: string; dueDay: string; done: boolean; notes: string };
 
@@ -163,6 +167,28 @@ export const calendarEvent = (e: any): CalendarEvent => ({
   start: String(e.start?.dateTime || e.start?.date || ""), end: String(e.end?.dateTime || e.end?.date || ""),
   allDay: !e.start?.dateTime, link: String(e.htmlLink || ""),
 });
+
+/** Google Calendar events as days and times on the Calendar page ("Google Calendar" calendar), in the
+ *  viewer's own time. An all-day event keeps its day; anything without a readable day is left out. */
+export function googleEventsForCalendar(list: CalendarEvent[]): { title: string; date: string; start: string; end: string; link: string }[] {
+  const local = (iso: string) => {
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return null;
+    return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+  };
+  const out: { title: string; date: string; start: string; end: string; link: string }[] = [];
+  for (const e of list || []) {
+    if (e.allDay) {
+      if (!/^\d{4}-\d{2}-\d{2}/.test(e.start)) continue;
+      out.push({ title: e.title, date: e.start.slice(0, 10), start: "", end: "", link: e.link });
+      continue;
+    }
+    const a = local(e.start), b = e.end ? local(e.end) : null;
+    if (!a) continue;
+    out.push({ title: e.title, date: a.date, start: a.time, end: b && b.date === a.date ? b.time : "", link: e.link });
+  }
+  return out;
+}
 
 /** A to-do as a Google Calendar event: at its time for 30 minutes, or all day when it has no time. */
 export function eventForTask(task: { title: string; dueDate: string; dueTime?: string; notes?: string }, timeZone: string) {

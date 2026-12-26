@@ -1,4 +1,4 @@
-// The Arise Plugin Gallery: the catalog matches the hubs, and adding or removing a plugin only
+// The Arise Plugin Store: the catalog matches the hubs, and adding or removing a plugin only
 // switches what shows (never deletes anything).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -36,10 +36,10 @@ test("WorkHub: every App Store screen is in the store, and no built-in or always
   for (const t of tabs) assert.ok(!ALWAYS_SHOWN.includes(t), t);
 });
 
-test("LifeHub: every section a family can switch off is in the store, except the built-in Calendar and Notes and retired apps", () => {
+test("LifeHub: every section a family can switch off is in the store, except the built-in Calendar and Notes, Arise Feed (a theme) and retired apps", () => {
   const sections = PLUGINS.flatMap((p) => (p.target.kind === "section" ? [p.target.section] : []));
   // Health & fitness sections are retired (Cooked covers them) but their plugin entries stay, so old installs still clean up.
-  assert.deepEqual([...sections].filter((s) => !RETIRED_SECTIONS.includes(s)).sort(), TOGGLEABLE.filter((s) => s !== "calendar" && s !== "notes" && !RETIRED_SECTIONS.includes(s)).sort());
+  assert.deepEqual([...sections].filter((s) => !RETIRED_SECTIONS.includes(s)).sort(), TOGGLEABLE.filter((s) => s !== "calendar" && s !== "notes" && s !== "feed" && !RETIRED_SECTIONS.includes(s)).sort());
 });
 
 test("adding and removing a WorkHub tab only changes that tab", () => {
@@ -144,23 +144,28 @@ test("search ranks by name and category and doesn't match mid-word", () => {
 });
 
 // ── Premium and Mini (November 2026) ──────────────────────────────────────────
-import { MINI_SHELVES, PREMIUM_SHELVES } from "../shared/pluginStore";
+import { MINI_SHELVES, PREMIUM_SHELVES, pluginTier } from "../shared/pluginStore";
+import { GAME_SHELVES } from "../shared/arcade/hubArcade";
 
-test("the gallery splits into Premium apps and Mini plugins, and every plugin sits on exactly one shelf", () => {
+test("the gallery splits into Premium plugins and Mini plugins, and every plugin sits on exactly one shelf", () => {
   for (const [hub, teacher] of [["life", false], ["life", true], ["work", true], ["work", false]] as const) {
     const all = pluginsFor(hub, { teacher, arise: true });
     for (const p of all) {
-      assert.ok(p.tier === "premium" || p.tier === "mini", `${p.id}: no tier`);
-      const shelves = p.tier === "premium" ? PREMIUM_SHELVES : MINI_SHELVES[hub];
+      // A third kind since Dec 16, 2026: Arise Arcade's games, each its own plugin, on the game shelves.
+      assert.ok(p.tier === "premium" || p.tier === "mini" || p.tier === "game", `${p.id}: no tier`);
+      const shelves = p.tier === "premium" ? PREMIUM_SHELVES : p.tier === "game" ? GAME_SHELVES : MINI_SHELVES[hub];
       assert.ok(shelves.includes(p.shelf!), `${hub}: ${p.name} is on "${p.shelf}", which isn't a ${p.tier} shelf`);
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
-    for (const name of ["A.R.I.S.E. Docs", "A.R.I.S.E. Sheets", "A.R.I.S.E. Slides", "Drive", "Drop", "A.R.I.S.E. Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
-    if (hub === "life") for (const name of ["Arise Health & Fitness", "Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
+    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Drive", "Drop", "Arise Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
+    if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
-    assert.ok(premium.size < 25 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
+    // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15, and Sports, Weather,
+    // Study, Bible and Arise Video Editor on Dec 16, and Forms, PDF, Scan, Read Later, Bookings and Quit Coach on Dec 20 (the owner asked for them).
+    assert.ok(premium.size < 64 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 
@@ -174,11 +179,13 @@ test("Health Lite is gone from the gallery, even for anyone who had it; its tool
   // Its tools went later too: every health & fitness plugin is gone, Cooked covers fitness and food.
   for (const id of ["life-health", "life-cycle", "life-pills", "life-mood", "life-sleep", "life-workouts", "life-meditate", "life-habits", "life-medical", "life-checkups", "life-pro-couch-5k", "life-ai-workout-plan"])
     assert.ok(!life.some((p) => p.id === id), id);
-  assert.ok(life.some((p) => p.id === "life-cooked"), "Cooked stays");
+  // The all-in-one Health & Fitness app went too (Nov 29, 2026): each tracker is its own plugin, added together by the Health & Fitness pack.
+  assert.ok(!life.some((p) => p.id === "life-cooked"));
+  assert.ok(life.some((p) => p.id === "life-fit-food"));
   assert.ok(!read("client/src/components/DuoSetup.tsx").includes('"life-healthlite"'));
 });
 
-test("TTS Buddy is a Premium app in both hubs' galleries, and opens inside the hub", () => {
+test("TTS Buddy is a Premium plugin in both hubs' galleries, and opens inside the hub", () => {
   for (const hub of ["life", "work"] as const) {
     const b = pluginsFor(hub, { teacher: true }).find((p) => p.id === `${hub}-buddy`);
     assert.ok(b, hub);
@@ -194,10 +201,10 @@ test("search finds things by what people call them, best match first", () => {
   assert.equal(top("final grade"), "Final Grade Calculator");
   assert.equal(top("gift dates"), "Gifts & Dates");
   assert.equal(top("gifts & dates"), "Gifts & Dates");
-  assert.equal(top("docs"), "A.R.I.S.E. Docs");
+  assert.equal(top("docs"), "Arise Docs");
   assert.equal(top("podcast"), "Arise Podcasts");
   assert.equal(top("spreadsheet")?.endsWith("Sheets"), true);
-  assert.equal(top("calorie"), "Arise Health & Fitness");
+  assert.ok(["Food Diary", "Food & Nutrition"].includes(top("calorie")!), top("calorie"));
   assert.equal(top("resume"), "Résumé Builder");
   // A plural finds the plain word, and "notes" isn't cut to "not".
   assert.ok(searchPlugins(life, "notes").every((p) => !/\bnot\b|nothing/i.test(p.name)));
@@ -214,3 +221,152 @@ test("the gallery screen: Premium and Mini switch, shelves, grouped results, and
   assert.match(s, /if \(category\) list = list\.filter\(\(p\) => p\.shelf === category\);/);
   assert.ok(!s.includes("PLUGIN_CATEGORIES"), "shelves, not the old category list, drive the chips");
 });
+
+test("FamilyHub's gallery offers only what makes sense to share", async () => {
+  const { familyShareable, pluginsFor } = await import("../shared/pluginStore");
+  const life = pluginsFor("life", { teacher: true, arise: true });
+  const ok = (id: string) => familyShareable(life.find((p) => p.id === id)!);
+  for (const id of ["life-chores", "life-trips", "life-kitchen", "life-kit-camping", "life-kit-family-games", "life-moneyhub", "life-pets", "life-assistant", "life-drop"]) assert.equal(ok(id), true, id);
+  for (const id of ["life-ai-resume-bullets", "life-kit-sub-plans", "life-kit-iep-prep", "life-kit-bank-accounts", "life-kit-passwords-hint", "life-inspire", "life-work-notes", "life-links", "life-cookedpt", "life-kit-brain-breaks"]) assert.equal(ok(id), false, id);
+  const shared = life.filter(familyShareable).length;
+  assert.ok(shared > 150 && shared < life.length - 100, String(shared));
+});
+
+test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, workouts…), and the bundle has them all", async () => {
+  const { pluginsFor, pluginOpens, familyShareable, isAddable } = await import("../shared/pluginStore");
+  const { FIT_GROUPS, FIT_PLUGINS } = await import("../shared/fitGroups");
+  const life = pluginsFor("life", { teacher: false, arise: false });
+  const fit = life.filter((p) => p.target.kind === "fitPart");
+  assert.equal(fit.length, FIT_PLUGINS.length);
+  assert.ok(fit.length >= 20);
+  for (const name of ["Water", "Sleep Score", "Medicine", "Food Diary", "Workouts", "Yoga", "Steps", "Fasting"]) assert.ok(fit.some((p) => p.name === name), name);
+  // Every part of every tab belongs to exactly one plugin.
+  const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
+  assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
+  for (const p of fit) { assert.equal(pluginOpens(p), null, "its own app, not a page of Health & Fitness"); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
+  // Not a premium plugin any more: the Health & Fitness pack in Bundles & packs names and adds every tracker.
+  assert.ok(!life.some((p) => p.id === "life-cooked"));
+  const { packsFor, templatePlugins } = await import("../shared/pluginStore");
+  const pack = packsFor("life", { teacher: false }).find((t) => t.id === "life-pack-fitness")!;
+  assert.deepEqual(templatePlugins(pack).map((p) => p.id), FIT_PLUGINS.map((f) => f.id));
+  for (const f of FIT_PLUGINS) assert.ok(pack.description.includes(f.name), f.name);
+  assert.doesNotMatch(`${pack.name} ${pack.tagline}`, /bundle/i);
+  assert.ok(!packsFor("life", { teacher: false }).some((t) => t.id !== pack.id && t.plugins.some((id) => id === "life-cooked" || id.startsWith("life-fit-"))), "one pack for fitness");
+});
+
+test("each Health & Fitness tracker is its own app: added, opened and removed on its own", async () => {
+  const { FIT_PLUGINS, setFitInstalled, fitBundleOn, allFitPlugins, fitPluginGroup, FIT_PLUGIN_BY_ID } = await import("../shared/fitGroups");
+  const { pluginsFor, lifeInstalled } = await import("../shared/pluginStore");
+  const { emptyFamily, cleanFamily } = await import("../shared/familyHub");
+  const life = pluginsFor("life", { teacher: false, arise: false });
+  const water = life.find((p) => p.id === "life-fit-water")!, sleep = life.find((p) => p.id === "life-fit-sleep")!;
+  let f: any = { ...emptyFamily(), fitInstalled: setFitInstalled([], water.id, true) };
+  assert.equal(lifeInstalled(water, f), true);
+  assert.equal(lifeInstalled(sleep, f), false, "adding Water adds only Water");
+  assert.equal(f.sections.cooked ?? false, false, "and not the combined Health & Fitness app");
+  f = { ...f, fitInstalled: setFitInstalled(f.fitInstalled, sleep.id, true) };
+  f = { ...f, fitInstalled: setFitInstalled(f.fitInstalled, water.id, false) };
+  assert.deepEqual(f.fitInstalled, ["life-fit-sleep"]);
+  // Saved and loaded again; nonsense is dropped.
+  assert.deepEqual(cleanFamily({ ...emptyFamily(), fitInstalled: ["life-fit-sleep", "x", 5, "life-fit-sleep"] }).fitInstalled, ["life-fit-sleep"]);
+  // The bundle is all of them, each its own app.
+  assert.equal(fitBundleOn(allFitPlugins()), true);
+  assert.equal(fitBundleOn(["life-fit-water"]), false);
+  assert.equal(allFitPlugins().length, FIT_PLUGINS.length);
+  // Each one opens with only its own screens: Sleep is sleep, sleep sounds and the smart alarm, nothing else.
+  assert.deepEqual(fitPluginGroup(FIT_PLUGIN_BY_ID.get("life-fit-sleep")!).parts.map((p) => p.id), ["sleep", "sounds", "pillow"]);
+  assert.equal(fitPluginGroup(FIT_PLUGIN_BY_ID.get("life-fit-water")!).label, "Water");
+  // The hub wires it: its own menu item and its own screen.
+  const { readFileSync } = await import("node:fs");
+  const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(todo, /myTrackers\.map\(\(t\) => \(\{ id: `kit-fit:\$\{t\.id\}`/);
+  assert.match(todo, /<FitTrackerInDuo id=\{kitOpen\.slice\(4\)\}/);
+  assert.match(todo, /if \(p\.target\.kind === "fitPart"\) \{ closeApps\(\); setKitOpen\(`fit:\$\{p\.id\}`\)/);
+});
+
+test("the gallery's look (Dec 2, 2026): a tile for each group, shelves that page sideways, and tabs that are never cut off", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(s, /data-testid="plugin-categories"/, "Browse by category");
+  assert.match(s, /\{shelvesOf\("mini"\)\.map\(categoryTile\)\}/, "one tile per group");
+  assert.match(s, /data-testid="plugin-shelf-pages"/, "columns of three rows that scroll sideways");
+  assert.match(s, /\{t === "all" \? "Discover" : t === "premium" \? "Premium" : "Mini"\}/, "short tab names: nothing truncated");
+});
+
+test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones open on Discover", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  // Title, tabs and search share one row on a computer; on a phone they stack as before.
+  assert.match(s, /data-testid="plugin-store-toprow"/);
+  // One compact bar (the owner, Dec 3: "the top banner part is thicker" than the prototype): back, title, tabs and
+  // search on one line, then a thin line with Home / Packs / Added, the hub switch and sub-hubs. No separate rows.
+  assert.match(s, /lg:flex lg:max-w-\[1280px\] lg:flex-wrap lg:items-center/);
+  assert.match(s, /<div className="flex h-14 items-center gap-2 lg:contents">/);
+  assert.match(s, /<div className="lg:contents" data-testid="plugin-store-toprow">/);
+  assert.match(s, /lg:order-4 lg:ml-auto lg:min-w-\[170px\] lg:max-w-\[320px\] lg:flex-1/, "search on the right of the first line");
+  assert.match(s, /Plugins you add go into[^]*?lg:hidden|lg:hidden">Plugins you add go into/, "the sub-hub note hides on a computer");
+  // Smaller on a computer: plugin icons 44px, headings scaled down.
+  assert.match(s, /h-14 w-14 rounded-\[0\.95rem\] lg:h-11 lg:w-11/);
+  // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
+  assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
+  // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
+  assert.match(s, /<div className="lg:hidden">\{discoverPhone\(spotlight\)\}<\/div>/);
+  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
+  assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
+  assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
+  // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
+  // day, and the Super app card is not shown a second time lower down.
+  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
+  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections[0] && discoverList("));
+  assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
+  assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
+  assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
+  // Selling on Arise is one thin row, design 8 "Icon row" (Dec 19, 2026): a dark tag tile, two short lines, an arrow,
+  // the whole row a button to the seller page.
+  const sell = s.slice(s.indexOf('data-testid="discover-sell"') - 400, s.indexOf('data-testid="discover-sell"') + 900);
+  assert.ok(sell.includes('<button type="button" onClick={() => goSide({ view: "creators" })}') && sell.includes("<TagStrip") && sell.includes("<ChevronRightStrip"));
+  assert.ok(sell.includes("Founders special: no Arise fee, limited time"));
+  assert.doesNotMatch(s, /Made a great template\? Sell it here\./, "the big cream card is gone");
+  for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
+  assert.doesNotMatch(s, /Top this week|New this week/);
+  // One-tap adds use the same add as every other button (the hub can refuse it on the free plan).
+  assert.match(s, /on \? setOpenId\(q\.id\) : toggle\(q, true\)/);
+});
+
+test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switched from the header and remembered (Dec 3, 2026)", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(s, /export type StoreLayout = "today" \| "sidebar";/);
+  assert.match(s, /data-testid="store-layout-switch"/);
+  assert.match(s, /data-testid=\{`store-layout-\$\{l\}`\}/);
+  // Kept on this device, read safely (a private window throws).
+  assert.match(s, /try \{ return localStorage\.getItem\(LAYOUT_KEY\) === "sidebar" \? "sidebar" : "today"; \} catch \{ return "today"; \}/);
+  assert.match(s, /try \{ localStorage\.setItem\(LAYOUT_KEY, l\); \} catch/);
+  // Only on a computer: phones always get the phone layout.
+  assert.match(s, /const sidebarOn = wide && layout === "sidebar";/);
+  assert.match(s, /matchMedia\?\.\("\(min-width: 1024px\)"\)/);
+  // The sidebar replaces the tabs and chips; the content area is the sidebar view.
+  assert.match(s, /: quietStore \? quietBody\(\) : sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
+  assert.match(s, /lg:p-0\.5 \$\{phoneStore \? "hidden" : sidebarOn \|\| quietStore \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/); // a phone store has chips instead
+  for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
+  assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
+  // Cards use the same Add / Added button as everywhere else.
+  assert.match(s, /<Tile p=\{p\} \/><span className="shrink-0" onClick=\{\(e\) => e\.stopPropagation\(\)\}>\{action\(p\)\}<\/span>/);
+});
+
+test("on a phone the store's grid is two across, so no card is cut off at the right (Dec 12, 2026)", () => {
+  const src = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(src, /className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid"/);
+  assert.doesNotMatch(src, /"grid grid-cols-3 gap-4 xl:grid-cols-4"/);
+});
+
+test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible and Arise Video Editor (the owner, Dec 16, 2026)", () => {
+  for (const hub of ["life", "work"] as const) {
+    const shown = pluginsFor(hub, { teacher: true, arise: true });
+    for (const name of ["Sports", "Study", "Bible", "Arise Video Editor", ...(hub === "life" ? ["Weather"] : [])]) {
+      const p = shown.find((x) => x.name === name && x.hub === hub);
+      assert.ok(p, `${hub} ${name}`);
+      assert.equal(pluginTier(p!), "premium", `${hub} ${name}`);
+    }
+  }
+});
+

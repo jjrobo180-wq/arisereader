@@ -1,8 +1,9 @@
 // The look of Arise WorkHub (slate and teal) and Arise LifeHub (violet), as class names, so the
 // Arise Reader pieces shown inside a hub are built from that hub's own parts.
-import type { ReactNode } from "react";
-import { HubModal } from "@/components/teacher-hub/HubModal";
-import { Modal } from "@/components/family-hub/ui";
+import { Suspense, lazy, type ReactNode } from "react";
+// Loaded when a pop-up first opens, so the sheet stays out of the code every app loads first.
+const HubModal = lazy(() => import("@/components/teacher-hub/HubModal").then((m) => ({ default: m.HubModal })));
+const Modal = lazy(() => import("@/components/family-hub/ui").then((m) => ({ default: m.Modal })));
 
 export type Which = "work" | "life";
 
@@ -91,9 +92,9 @@ export function Meter({ which, value, max, warn }: { which: Which; value: number
 
 /** The hub's own pop-up: WorkHub's HubModal or LifeHub's Modal. */
 export function KitModal({ which, title, onClose, wide, children }: { which: Which; title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
-  return which === "work"
+  return <Suspense fallback={null}>{which === "work"
     ? <HubModal title={title} onClose={onClose} size={wide ? "lg" : "md"} closeOnBackdrop>{children}</HubModal>
-    : <Modal eyebrow="Arise Reader" title={title} onClose={onClose} wide={wide}>{children}</Modal>;
+    : <Modal eyebrow="Arise Reader" title={title} onClose={onClose} wide={wide}>{children}</Modal>}</Suspense>;
 }
 
 export const fmtWhen = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");

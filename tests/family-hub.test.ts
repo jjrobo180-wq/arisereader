@@ -104,7 +104,7 @@ test("bills: due dates, states and the month's money", () => {
   assert.equal(billState(phone, "2026-10", "2026-10-08"), "soon");
   assert.equal(billState(phone, "2026-10", "2026-10-20"), "late");
   assert.equal(billState(phone, "2026-11", "2026-10-08"), "later");
-  const f = { ...emptyFamily(), income: 4000, bills: [rent, phone], expenses: [{ id: "e", categoryId: "b-groceries", amount: 200, date: "2026-10-03", note: "" }, { id: "e2", categoryId: "b-groceries", amount: 50, date: "2026-09-30", note: "" }] };
+  const f = { ...emptyFamily(), income: 4000, bills: [rent, phone], expenses: [{ id: "e", categoryId: "b-food", amount: 200, date: "2026-10-03", note: "" }, { id: "e2", categoryId: "b-food", amount: 50, date: "2026-09-30", note: "" }] };
   assert.deepEqual(monthSummary(f, "2026-10"), { billsTotal: 1580, billsPaid: 1500, billsLeft: 80, spent: 200, budgeted: 0, leftover: 2220 });
 });
 

@@ -1,10 +1,11 @@
 // Account-backed LifeHub sync: local safety copy + automatic cloud saves,
 // periodic cross-device refresh, and an explicit choice when two devices edit at once.
+import { MIRROR_LIVE_MS } from "@shared/hubMirror";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { API_BASE } from "@/lib/queryClient";
 import { HubSaver, type SaveView } from "@/lib/hubSaver";
 import { announceSaved, onOtherCopySaved } from "@/lib/paneSync";
-import { markHubOpen, prefetchHub, recallHub, rememberHub } from "@/lib/hubMemory";
+import { markHubOpen, prefetchHub, recallHub, rememberHub, type HubMemKey } from "@/lib/hubMemory";
 import { merge3 } from "@shared/mergeJson";
 
 const api = `${API_BASE}/api/arise-todo/workspace`;
@@ -48,22 +49,58 @@ export function prefetchFamilyHub(userId: number | undefined, token: string | nu
   });
 }
 
+/** One of your own LifeHub-like hubs, fetched ahead the same way, so opening it from the hubs strip is instant
+ *  (Dec 5, 2026). Skipped when this device holds changes to it that never reached the account. */
+export function prefetchLifeSpace(userId: number | undefined, token: string | null, id: string): Promise<void> {
+  return prefetchHub<object>(`space:${id}`, userId, async () => {
+    if (!token || !userId || !/^[\w-]{1,80}$/.test(id)) return null;
+    try { const raw = localStorage.getItem(`arise-hubspace-draft-v1:${userId}:${id}`); if (raw && JSON.parse(raw)?.dirty === true) return null; } catch { return null; }
+    const response = await fetch(`${API_BASE}/api/hub-spaces/${id}/workspace`, { headers: auth(token), cache: "no-store" });
+    if (!response.ok) return null;
+    const body = await response.json().catch(() => null);
+    const remote = body?.workspace;
+    if (!remote || typeof remote !== "object" || Array.isArray(remote)) return null;
+    return { workspace: remote, updatedAt: typeof body?.updatedAt === "string" ? body.updatedAt : null };
+  });
+}
+
 export function useTodoCloud<W extends object>({
-  userId, token, blank, isValid, space = "life",
+  userId, token, blank, isValid, space = "life", live = false, viewOnly = false,
 }: {
   userId?: number;
   token: string | null;
   blank: () => W;
   isValid: (value: unknown) => value is W;
-  /** "family": the family's shared FamilyHub instead of this person's LifeHub. Fixed for the life of the hook. */
-  space?: "life" | "family";
+  /** "family": the family's shared FamilyHub instead of this person's LifeHub; "custom:<id>": one of your own hubs
+   *  that's like LifeHub (shared/hubSpaces.ts). Fixed for the life of the hook. */
+  space?: "life" | "family" | `custom:${string}`;
+  /** A mirrored hub (shared/hubMirror.ts): asks for the newest copy every few seconds, so changes show up live. */
+  live?: boolean;
+  /** A mirror's viewer: nothing is saved (the server would refuse), and the next copy from the owner replaces any change. */
+  viewOnly?: boolean;
 }) {
+  const viewOnlyRef = useRef(viewOnly);
+  viewOnlyRef.current = viewOnly;
   const family = space === "family";
-  const api = family ? familyApi : lifeApi;
-  const backupKey = family ? familyBackupKey : lifeBackupKey;
-  const MEM = family ? "family" as const : "todo" as const;
-  const [workspace, rawSetWorkspace] = useState<W>(blank);
-  const [loaded, setLoaded] = useState(false);
+  const custom = space.startsWith("custom:") ? space.slice(7) : "";
+  const api = custom ? `${API_BASE}/api/hub-spaces/${custom}/workspace` : family ? familyApi : lifeApi;
+  const backupKey = custom ? (id: number) => `arise-hubspace-draft-v1:${id}:${custom}` : family ? familyBackupKey : lifeBackupKey;
+  const MEM: HubMemKey = custom ? `space:${custom}` : family ? "family" : "todo";
+  // The copy this hub opens with, worked out before the first draw: the one kept in memory (coming back from another
+  // hub) or on this device. Set in the effect below, it came one draw late, and switching hubs flashed a blank
+  // waiting screen for a moment (Dec 2, 2026).
+  const [first] = useState<{ workspace: W } | null>(() => {
+    if (!token || !userId) return null;
+    const mem = recallHub<W>(MEM, userId);
+    if (mem && isValid(mem.workspace) && isValid(mem.saved)) return { workspace: mem.workspace };
+    try {
+      const kept = JSON.parse(localStorage.getItem(backupKey(userId)) || "null");
+      if (!kept || typeof kept.updatedAt !== "string" || !isValid(kept.workspace)) return null;
+      return kept.dirty !== true || isValid(kept.base) ? { workspace: kept.workspace } : null;
+    } catch { return null; }
+  });
+  const [workspace, rawSetWorkspace] = useState<W>(() => first?.workspace ?? blank());
+  const [loaded, setLoaded] = useState(!!first);
   const [error, setError] = useState("");
   const [view, setView] = useState<SaveView>({ kind: "saved" });
   const [recovery, setRecovery] = useState<W | null>(null);
@@ -192,7 +229,7 @@ export function useTodoCloud<W extends object>({
           // Anything changed in memory, or while that save finished, goes out as a normal save. (With
           // no save to wait for this runs before the remembered copy has even rendered, so it is
           // handed over directly — never the blank placeholder from before the first render.)
-          instance.change(memo.pending ? workspaceRef.current : memo.workspace);
+          if (!viewOnlyRef.current) instance.change(memo.pending ? workspaceRef.current : memo.workspace);
           // Then ask the server for anything newer, once the page has caught up with `loaded`.
           window.setTimeout(() => { if (!cancelled) { lastCheck.current = 0; void checkRef.current(); } }, 60);
           // A slow first draw (a phone opening the app) can still be going at that moment: ask once
@@ -226,7 +263,7 @@ export function useTodoCloud<W extends object>({
         rawSetWorkspace(merged ?? remote);
         setView({ kind: merged ? "waiting" : "saved" });
         setLoaded(true);
-        if (merged) { instance.change(merged); saveDraft(merged, true); } else saveDraft(remote, false);
+        if (merged && !viewOnlyRef.current) { instance.change(merged); saveDraft(merged, true); } else saveDraft(remote, false);
       } catch (err: any) {
         if (cancelled) return;
         setError(err?.message || "Unable to load your saved tasks.");
@@ -254,7 +291,7 @@ export function useTodoCloud<W extends object>({
 
   // Every change creates an account-specific safety copy before being synced.
   useEffect(() => {
-    if (!loaded || recovery || !saver.current) return;
+    if (!loaded || recovery || !saver.current || viewOnlyRef.current) return;
     saver.current.change(workspace);
     // Changed since the last save to the account (hasUnsaved is asked again when the copy is written).
     saveDraft(workspace, false);
@@ -263,7 +300,7 @@ export function useTodoCloud<W extends object>({
   const check = useCallback(async () => {
     const instance = saver.current;
     if (!instance || !tokenRef.current || !loaded || recovery || instance.hasUnsaved()) return;
-    if (Date.now() - lastCheck.current < 10000) return;
+    if (Date.now() - lastCheck.current < (live ? MIRROR_LIVE_MS - 500 : 10000)) return;
     lastCheck.current = Date.now();
     try {
       const since = instance.baseUpdatedAt;
@@ -279,7 +316,7 @@ export function useTodoCloud<W extends object>({
       rawSetWorkspace(latest);
       saveDraft(latest, false);
     } catch { /* reconnecting later */ }
-  }, [loaded, recovery, blank, isValid, saveDraft]);
+  }, [loaded, recovery, blank, isValid, saveDraft, live]);
   checkRef.current = check;
 
   useEffect(() => {
@@ -293,7 +330,8 @@ export function useTodoCloud<W extends object>({
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("online", online);
     window.addEventListener("beforeunload", beforeUnload);
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, 30000);
+    // A mirror asks every few seconds, so what the owner (or an editor) changes shows up live.
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, live ? MIRROR_LIVE_MS : 30000);
     // The other pane (or tab) just saved: catch up now.
     const stopListening = onOtherCopySaved(MEM, userRef.current, () => { lastCheck.current = 0; void check(); });
     return () => {
@@ -305,7 +343,7 @@ export function useTodoCloud<W extends object>({
       window.clearInterval(timer);
       writeDraft();
     };
-  }, [check, writeDraft]);
+  }, [check, writeDraft, live]);
 
   const setWorkspace: Dispatch<SetStateAction<W>> = useCallback(next => {
     rawSetWorkspace(previous => typeof next === "function"
@@ -344,5 +382,11 @@ export function useTodoCloud<W extends object>({
     flush: () => saver.current?.flush() || Promise.resolve(),
     retry: () => { if (error) setRound(r => r + 1); else saver.current?.retryNow(); },
     refresh: () => { void check(); },
+    /** Right now, for Arise Intelligence: sends what's waiting to be saved, then takes any change made on another
+     *  device, so it answers from the account as it is this second. Never waits more than 2.5 seconds. */
+    syncNow: () => Promise.race([
+      (async () => { await (saver.current?.flush() || Promise.resolve()).catch(() => {}); lastCheck.current = 0; await checkRef.current?.(); })(),
+      new Promise<void>((done) => setTimeout(done, 2500)),
+    ]),
   };
 }

@@ -46,7 +46,7 @@ test("the server's catalog: a small index with an ETag, and the items asked for"
 test("wired in: the lists are topped up before any screen, chapters and covers come from the server, updates stay small", () => {
   const main = read("client/src/main.tsx");
   assert.ok(main.indexOf('import "./lib/liveCatalog";') < main.indexOf('import App from "./App";'));
-  assert.match(main, /const SERVER_FILES = \/\^\\\/\(reads\|classics\|covers\)/);
+  assert.match(main, /const SERVER_FILES = \/\^\\\/\(reads\|classics\|covers[|)]/);
   assert.match(read("server/nativeAppCors.ts"), /\(reads\|classics\|covers\)/);
   assert.match(read("server/routes.ts"), /registerContentCatalog\(app\);/);
   assert.match(read("client/src/pages/reads/ReadHub.tsx"), /\[catalogTick\]/);

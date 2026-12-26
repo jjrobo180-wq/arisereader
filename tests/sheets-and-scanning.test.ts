@@ -19,13 +19,17 @@ test("every sheet that sits at the bottom of the screen can move up above the ke
     for (const m of read(f).matchAll(/["`](fixed inset-0 [^"`]*items-end[^"`]*)["`]/g)) {
       // The login screen's sample chooser scrolls as a whole page and has nothing to type in.
       if (f.endsWith("pages/Login.tsx") && m[1].includes("overflow-y-auto")) continue;
+      // The one-time AI question has nothing to type in, and must stay put over the chat (tests/guide-and-setup.test.ts).
+      if (f.endsWith("components/AiConsentSheet.tsx")) continue;
       sheets.push(`${f}: ${m[1].slice(0, 60)}`);
       assert.match(m[1], /\bkb-sheet\b/, `${f} has a bottom sheet without kb-sheet`);
     }
   }
   assert.ok(sheets.length >= 20, `${sheets.length} sheets`);
-  assert.ok(sheets.some((s) => s.includes("family-hub/ui.tsx")), "LifeHub's sheets");
-  assert.ok(sheets.some((s) => s.includes("teacher-hub/HubModal.tsx")), "WorkHub's sheets");
+  // LifeHub's and WorkHub's pop-ups are the native sheet now (Dec 25, 2026).
+  assert.ok(sheets.some((s) => s.includes("components/NativeSheet.tsx")), "the native sheet");
+  assert.match(read("client/src/components/family-hub/ui.tsx"), /<NativeSheet /, "LifeHub's sheets");
+  assert.match(read("client/src/components/teacher-hub/HubModal.tsx"), /<NativeSheet /, "WorkHub's sheets");
 });
 
 test("the keyboard watcher is on for the whole app, and the sheets fit the visible screen", () => {

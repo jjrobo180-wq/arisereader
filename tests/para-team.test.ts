@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  bulletinUp, bulletinsOn, canAdd, canCheckOff, canEdit, cleanItemData, cleanUrl, eventsOn, goalSummary, isInviteCode, logsCsv, makeInviteCode, scheduleOn, sortTasks, weekEnd,
+  bulletinMatches, bulletinOtherLinks, bulletinUp, bulletinsOn, canAdd, canCheckOff, canEdit, cleanItemData, cleanUrl, eventsOn, goalSummary, isInviteCode, logsCsv, makeInviteCode, scheduleOn, shortUrlLabel, sortTasks, weekEnd,
   type ParaItem,
 } from "../shared/paraTeam";
 import { DEFAULT_PERMS, PERM_KEYS, applyFamilyPatch, cleanSettings, diffFamily, paraApp, paraApps } from "../shared/paraApps";
@@ -259,17 +259,20 @@ test("routes: a teacher makes a team, a para joins by link, and each sees only w
 test("Para Team is reachable from WorkHub, LifeHub and the teacher Reader, and invite links survive signing in", () => {
   const app = read("client/src/App.tsx");
   assert.match(app, /<Route path="\/para-team\/join\/:code">\s*<JoinParaTeam \/>/);
-  assert.match(app, /<Route path="\/para-team">\s*\{!user \? <Redirect to="\/signin" replace \/> : <ParaTeam \/>\}/);
+  // Para Team opens inside the hub like other plugins (Dec 3, 2026); the old address opens it there.
+  assert.match(app, /<Route path="\/para-team">\s*\{!user \? <Redirect to="\/signin" replace \/> : <ParaTeamOpenInHub \/>\}/);
   assert.match(app, /const paraJoin = pendingParaJoin\(\);\s*if \(paraJoin && isHubAccount\(user\)\) return <Redirect to=\{`\/para-team\/join\/\$\{paraJoin\}`\} replace \/>;/);
   assert.match(app, /<ParaJoinResume \/>/);
   assert.match(read("client/src/lib/paraTeam.ts"), /export const PENDING_JOIN_KEY = "para_team_join_code";/, "the same key App.tsx reads");
   assert.match(read("client/src/lib/paraTeam.ts"), /export const inviteLink = \(code: string\) => `\$\{TODO_APP\}#\/para-team\/join\/\$\{code\}`;/, "invites open on arisetodo.com, where paras can make a free account");
   const join = read("client/src/pages/ParaTeam.tsx");
   assert.match(join, /useEffect\(\(\) => \{ if \(user\) store\.set\(PENDING_JOIN_KEY, ""\); \}, \[user\]\);/, "a failed join can't loop");
-  // Para Team is in the Plugin Gallery (not pre-installed): once added it shows under My apps in either hub.
+  // Para Team is in the Plugin Store (not pre-installed): once added it shows under My apps in either hub.
   const store = read("shared/pluginStore.ts");
-  assert.match(store, /id: "work-para-team"[\s\S]*?href: "#\/para-team"/);
-  assert.match(store, /id: "life-para-team"[\s\S]*?href: "#\/para-team"/);
+  assert.match(store, /id: "work-para-team"[\s\S]*?href: "#\/pro\?app=para"/);
+  assert.match(store, /id: "life-para-team"[\s\S]*?href: "#\/pro\?app=para"/);
+  assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "para"\) return[\s\S]*?<ParaTeamInHub \/>/);
+  assert.match(join, /navigate\(`\$\{backToHub\(user\)\.slice\(1\)\}\?go=pro&app=para`/);
   assert.doesNotMatch(read("client/src/pages/TeacherHub.tsx"), /\{navItem\(entry\.item, menu\.indexOf\(entry\.item\)\)\}\{paraBlock\}/);
   assert.doesNotMatch(read("client/src/pages/AriseTodo.tsx"), /data-testid="life-para-team"/);
   const reader = read("client/src/pages/TeacherReader.tsx");
@@ -359,7 +362,7 @@ test("the Para App Store has the whole Arise App Store: LifeHub apps, every kit 
   const all = paraApps();
   const kinds = all.reduce<Record<string, number>>((m, a) => ({ ...m, [a.kind]: (m[a.kind] || 0) + 1 }), {});
   assert.ok(all.length > 450, `only ${all.length} apps`);
-  // 24 LifeHub apps since Earshot left Arise To Duo (it is Podster now).
+  // 24 LifeHub apps since Earshot left Todo Super App (it is Podster now).
   assert.ok(kinds.section >= 24 && kinds.kit > 300 && kinds.office > 50, JSON.stringify(kinds));
   assert.equal(new Set(all.map((a) => a.key)).size, all.length, "each app once");
   assert.ok(paraApp("polls"), "Polls is there");
@@ -442,4 +445,26 @@ test("Para Team has the App Store, team apps in its menu, and the owner's Permis
   assert.match(read("client/src/components/para-team/kit.tsx"), /canEdit\(team\.role, team\.me, item, team\.settings\?\.perms\)/);
   assert.match(read("migrations/para_teams.sql"), /add column if not exists settings jsonb/);
   assert.match(read("server/index.ts"), /apps\\\/data\$\/, express\.json/);
+});
+
+test("a long web address is shown short, and a link already in the message isn't listed twice", () => {
+  const sheet = "https://docs.google.com/spreadsheets/d/15mEpeWjuDDiv9WVXN45FbXAWF8maL77w_PpJqFk04IY/edit?usp=sharing";
+  assert.equal(shortUrlLabel(sheet), "docs.google.com/spreadsheets/d/…");
+  assert.equal(shortUrlLabel("https://www.school.org/lunch"), "school.org/lunch");
+  assert.equal(shortUrlLabel("https://school.org/"), "school.org");
+  const links = [{ url: sheet, title: "Tracker" }, { url: "https://school.org/menu", title: "Menu" }];
+  assert.deepEqual(bulletinOtherLinks({ body: `Use this: ${sheet}`, links }).map((l) => l.title), ["Menu"]);
+  assert.deepEqual(bulletinOtherLinks({ body: "", links }).length, 2);
+});
+
+test("the board search finds a bulletin by headline, message, link or file name", () => {
+  const mk = (id: string, data: Partial<ParaItem<"bulletin">["data"]>) => ({ id, kind: "bulletin", createdBy: 1, createdAt: "2026-12-01", updatedAt: "2026-12-01",
+    data: { title: "", body: "", from: "2026-12-01", until: "", color: "yellow", important: false, links: [], files: [], ...data } }) as unknown as ParaItem<"bulletin">;
+  const list = [mk("a", { title: "Fire drill at 10" }), mk("b", { body: "Bring a jacket" }), mk("c", { links: [{ url: "https://x.org/a", title: "PAWS tracker" }] }),
+    mk("d", { files: [{ id: "f", name: "Schedule.pdf", contentType: "application/pdf", size: 1 }] })];
+  assert.equal(bulletinMatches(list, "").length, 4);
+  assert.deepEqual(bulletinMatches(list, "FIRE").map((b) => b.id), ["a"]);
+  assert.deepEqual(bulletinMatches(list, "jacket").map((b) => b.id), ["b"]);
+  assert.deepEqual(bulletinMatches(list, "paws").map((b) => b.id), ["c"]);
+  assert.deepEqual(bulletinMatches(list, "schedule").map((b) => b.id), ["d"]);
 });

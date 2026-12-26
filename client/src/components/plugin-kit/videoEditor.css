@@ -1,0 +1,128 @@
+/* Arise Video (VideoEditor.tsx): design 1 "Classic timeline", desktop and phone. Light colours are the design's exact
+   hexes; night values follow under the hubs' night classes (LifeHub/FamilyHub .todo-night, WorkHub .hub-night). */
+.ave {
+  --ave-ink: #18181b; --ave-ink-text: #ffffff; --ave-page: #fafafa; --ave-panel: #ffffff; --ave-border: #e9e9eb;
+  --ave-muted: #6b6b73; --ave-faint: #a1a1aa; --ave-icon: #3f3f46; --ave-chip: #f1f1f3; --ave-seg: #f4f4f5;
+  --ave-preview: #ededef; --ave-clip: #e8eefd; --ave-clip-line: #c9d7fb; --ave-text: #f1f1f3; --ave-text-line: #e4e4e7;
+  --ave-music-a: #bfe3cd; --ave-music-b: #eaf6ef; --ave-music-line: #cde9d7; --ave-dashed: #d4d4d8; --ave-tl: #ffffff; --ave-tl-phone: #fcfcfc;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; color: var(--ave-ink); background: var(--ave-page);
+  border: 1px solid var(--ave-border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 640px;
+  -webkit-user-select: none; user-select: none;
+}
+:where(.todo-night, .hub-night) .ave {
+  --ave-ink: #f4f4f5; --ave-ink-text: #18181b; --ave-page: #191919; --ave-panel: #202020; --ave-border: #2f2f2f;
+  --ave-muted: #a1a1aa; --ave-faint: #71717a; --ave-icon: #d4d4d8; --ave-chip: #2c2c2c; --ave-seg: #2c2c2c; --ave-preview: #262626;
+  --ave-clip: rgba(59, 130, 246, .18); --ave-clip-line: rgba(96, 165, 250, .4); --ave-text: #2c2c2c; --ave-text-line: #3a3a3a;
+  --ave-music-a: rgba(34, 197, 94, .28); --ave-music-b: rgba(34, 197, 94, .1); --ave-music-line: rgba(74, 222, 128, .35); --ave-dashed: #3f3f46;
+  --ave-tl: #202020; --ave-tl-phone: #1c1c1c;
+}
+.ave button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.ave button:disabled { opacity: .4; cursor: default; }
+.ave input, .ave textarea { font: inherit; color: inherit; }
+.ave-muted { color: var(--ave-muted); }
+.ave-num { font-variant-numeric: tabular-nums; }
+
+/* Header */
+.ave-head { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--ave-panel); border-bottom: 1px solid var(--ave-border); }
+.ave-crumb { font-size: 14px; color: var(--ave-muted); white-space: nowrap; }
+.ave-crumb i { color: var(--ave-faint); font-style: normal; margin: 0 6px; }
+.ave-name { font-size: 15px; font-weight: 600; border: 0; outline: 0; background: transparent; min-width: 60px; max-width: 280px; padding: 4px 6px; border-radius: 6px; }
+.ave-name:focus { background: var(--ave-chip); }
+.ave-chip { height: 26px; padding: 0 10px; border-radius: 999px; background: var(--ave-chip); font-size: 12px; color: var(--ave-muted); display: inline-flex; align-items: center; white-space: nowrap; }
+.ave-grow { flex: 1; }
+.ave-ib { width: 36px; height: 36px; border-radius: 8px; display: inline-grid; place-items: center; color: var(--ave-icon) !important; flex: none; }
+.ave-ib:hover:not(:disabled) { background: var(--ave-chip) !important; }
+.ave-export { height: 36px; padding: 0 16px; border-radius: 8px; font-size: 13px; font-weight: 500; background: var(--ave-ink) !important; color: var(--ave-ink-text) !important; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Body: three columns */
+.ave-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(240px, 280px) minmax(0, 1fr) minmax(240px, 280px); }
+.ave-side { background: var(--ave-panel); padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow: auto; }
+.ave-side.is-left { border-right: 1px solid var(--ave-border); }
+.ave-side.is-right { border-left: 1px solid var(--ave-border); }
+.ave-seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 9px; background: var(--ave-seg); }
+.ave-seg button { height: 30px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--ave-muted) !important; }
+.ave-seg button[aria-selected="true"] { background: var(--ave-panel) !important; color: var(--ave-ink) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.ave-dashed { height: 40px; border-radius: 10px; border: 1px dashed var(--ave-dashed) !important; font-size: 13px; font-weight: 500; color: var(--ave-icon) !important; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+.ave-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ave-tile { display: flex; flex-direction: column; gap: 4px; text-align: left; min-width: 0; }
+.ave-thumb { position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--ave-preview); display: grid; place-items: center; color: var(--ave-faint); }
+.ave-thumb img, .ave-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.ave-badge { position: absolute; right: 4px; bottom: 4px; font-size: 10px; font-weight: 500; padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .9); color: #18181b; }
+.ave-tile span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ave-hint { font-size: 12px; color: var(--ave-muted); line-height: 1.5; }
+
+.ave-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; min-width: 0; }
+.ave-preview { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--ave-preview); position: relative; }
+.ave-preview canvas { width: 100%; height: 100%; display: block; }
+.ave-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--ave-muted); font-size: 13px; text-align: center; padding: 16px; }
+.ave-transport { display: flex; align-items: center; gap: 16px; font-size: 13px; }
+.ave-play { width: 40px; height: 40px; border-radius: 999px; background: var(--ave-ink) !important; color: var(--ave-ink-text) !important; display: grid; place-items: center; flex: none; }
+
+.ave-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ave-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ave-slider { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ave-slider > div { display: flex; justify-content: space-between; }
+.ave-slider input[type="range"] { width: 100%; accent-color: var(--ave-ink); }
+.ave-divider { height: 1px; background: var(--ave-border); }
+.ave-check { display: flex; align-items: center; gap: 10px; font-size: 13px; min-height: 32px; cursor: pointer; }
+.ave-check input { width: 18px; height: 18px; accent-color: var(--ave-ink); margin: 0; }
+.ave-textarea { width: 100%; min-height: 72px; resize: vertical; border-radius: 8px; border: 1px solid var(--ave-border); background: var(--ave-panel); padding: 8px; font-size: 14px; outline: 0; }
+
+/* Timeline */
+.ave-tl { flex: none; background: var(--ave-tl); border-top: 1px solid var(--ave-border); padding: 8px 16px 16px; }
+.ave-tools { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.ave-tool { height: 36px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--ave-icon) !important; display: inline-flex; align-items: center; gap: 6px; }
+.ave-tool:hover:not(:disabled) { background: var(--ave-chip) !important; }
+.ave-zoom { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ave-muted); }
+.ave-zoom input { width: 120px; accent-color: var(--ave-ink); }
+.ave-scroll { overflow-x: auto; overflow-y: hidden; position: relative; -webkit-overflow-scrolling: touch; }
+.ave-lane { position: relative; }
+.ave-ruler { position: relative; height: 20px; font-size: 11px; color: var(--ave-muted); cursor: pointer; }
+.ave-ruler span { position: absolute; top: 2px; transform: translateX(2px); white-space: nowrap; }
+.ave-ruler span::before { content: ""; position: absolute; left: -2px; top: 0; width: 1px; height: 6px; background: var(--ave-dashed); }
+.ave-track { position: relative; margin-top: 6px; cursor: pointer; }
+.ave-track.is-video { height: 52px; }
+.ave-track.is-text, .ave-track.is-music { height: 28px; }
+.ave-clip { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--ave-clip) !important; box-shadow: inset 0 0 0 1px var(--ave-clip-line); overflow: hidden; text-align: left; padding: 6px 8px !important; font-size: 12px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.ave-clip.is-on { box-shadow: inset 0 0 0 2px var(--ave-ink); }
+.ave-clip small { display: block; font-size: 11px; color: var(--ave-muted); font-weight: 400; }
+.ave-handle { position: absolute; top: 0; bottom: 0; width: 12px; cursor: ew-resize; display: grid; place-items: center; touch-action: none; z-index: 2; }
+.ave-handle::after { content: ""; width: 3px; height: 18px; border-radius: 2px; background: var(--ave-ink); }
+.ave-handle.is-in { left: 0; }
+.ave-handle.is-out { right: 0; }
+.ave-tclip { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: var(--ave-text) !important; box-shadow: inset 0 0 0 1px var(--ave-text-line); font-size: 11px; padding: 0 8px !important; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex !important; align-items: center; }
+.ave-tclip.is-on { box-shadow: inset 0 0 0 2px var(--ave-ink); }
+.ave-music { position: absolute; top: 0; bottom: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--ave-music-line); font-size: 11px; padding: 0 8px; display: flex; align-items: center; white-space: nowrap; overflow: hidden;
+  background: repeating-linear-gradient(90deg, var(--ave-music-a) 0 2px, var(--ave-music-b) 2px 5px); }
+.ave-head-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ave-ink); pointer-events: none; z-index: 3; }
+
+/* Export */
+.ave-cover { position: absolute; inset: 0; background: rgba(15, 15, 15, .45); display: grid; place-items: center; z-index: 20; }
+.ave-cover > div { background: var(--ave-panel); border-radius: 12px; padding: 20px; width: min(360px, 90%); display: flex; flex-direction: column; gap: 12px; }
+.ave-cover progress { width: 100%; accent-color: var(--ave-ink); }
+
+/* Phone (design 1 phone): the editor measures itself; narrower than 900px gets this. */
+.ave.is-phone { border-radius: 16px; min-height: 0; }
+.ave.is-phone .ave-head { margin-top: 8px; border-bottom: 0; height: 56px; }
+.ave.is-phone .ave-name { font-size: 16px; max-width: none; flex: 1; }
+.ave.is-phone .ave-ib { width: 44px; height: 44px; }
+.ave-chiprow { padding: 0 16px 10px; display: flex; gap: 8px; }
+.ave-pprev { padding: 0 16px; }
+.ave.is-phone .ave-preview { max-width: none; }
+.ave-ptime { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; font-size: 13px; }
+.ave-ptime > div { display: flex; align-items: center; gap: 12px; }
+.ave.is-phone .ave-tl { padding: 10px 0 8px; background: var(--ave-tl-phone); flex: 1; position: relative; }
+.ave.is-phone .ave-track.is-video { height: 64px; }
+.ave.is-phone .ave-track.is-text, .ave.is-phone .ave-track.is-music { height: 30px; }
+.ave.is-phone .ave-track { margin-top: 8px; }
+.ave-fixed-head { position: absolute; top: 4px; bottom: 4px; left: 50%; width: 2px; background: var(--ave-ink); pointer-events: none; z-index: 4; }
+.ave-adds { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 0; }
+.ave-adds .ave-dashed { width: max-content; min-width: 220px; align-self: flex-start; height: 36px; justify-content: flex-start; padding: 0 12px; white-space: nowrap; }
+.ave-strip { padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ave-border); background: var(--ave-panel); }
+.ave-strip b { font-size: 12px; font-weight: 600; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ave-strip input { flex: 1; accent-color: var(--ave-ink); }
+.ave-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 6px 8px 26px; background: var(--ave-panel); border-top: 1px solid var(--ave-border); }
+.ave-bar button { height: 60px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--ave-icon) !important; }
+.ave-bar button[aria-pressed="true"] { background: var(--ave-seg) !important; }
+.ave-sheet { position: absolute; inset: 0; z-index: 15; background: rgba(15, 15, 15, .35); display: flex; align-items: flex-end; }
+.ave-sheet > div { width: 100%; background: var(--ave-panel); border-radius: 16px 16px 0 0; padding: 16px 16px 30px; display: flex; flex-direction: column; gap: 14px; max-height: 80%; overflow: auto; }
+@media (prefers-reduced-motion: reduce) { .ave * { transition: none !important; } }

@@ -17,7 +17,7 @@ const results = [];
 const note = (line) => { results.push(line); console.log(line); };
 /** Stops one screenshot after `ms`, so a page that hangs is reported by name instead of stalling the run. */
 const limit = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what}: no answer after ${ms / 1000}s`)), ms))]);
-const sizes = { phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, laptop: { viewport: { width: 1366, height: 860 }, deviceScaleFactor: 1 } };
+const sizes = { phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.SHOT_SCALE) || 2, isMobile: true, hasTouch: true }, laptop: { viewport: { width: 1366, height: 860 }, deviceScaleFactor: 1 } };
 for (const [size, opts] of Object.entries(sizes)) for (const kind of ["doc", "sheet", "slides", "design"]) for (const open of ["1", "0"]) {
   if (open === "0" && size === "laptop") continue;
   const name = `${size}-${kind}${open === "1" ? "-open" : "-home"}`;
@@ -68,7 +68,7 @@ for (const [name, opts, steps] of [
   } catch (e) { note(`FAIL ${name}: ${e?.message || e}`); }
   await limit(ctx.close(), 10000, "close").catch(() => {});
 }
-// Arise To Duo's "Link someone": top, and scrolled to the very bottom (the Send bar must cover the list's end).
+// Todo Super App's "Link someone": top, and scrolled to the very bottom (the Send bar must cover the list's end).
 for (const [name, after] of [["phone-sharing", "sharing"], ["phone-sharing-person", "person"]]) {
   const ctx = await browser.newContext(sizes.phone); const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [];
   page.on("pageerror", (e) => errors.push(String(e?.message || e)));

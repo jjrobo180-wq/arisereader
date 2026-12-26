@@ -3,10 +3,11 @@
 // pictures of themselves, and the templates by category. Its colors come from the look Arise Notes is in
 // (light or dark, via --an-* when it's there), set on its own variables so the look's blanket rules for
 // white boxes don't half-repaint it.
+import { OfficeGreeting } from "./OfficeGreeting";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ImagePlus, MoreHorizontal, Plus, RotateCcw, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { ImagePlus, MoreHorizontal, Plus, RotateCcw, Sparkles, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { docsApi, type DocEntry } from "@/lib/cloudDocs";
+import { docsApi, sharedDocId, type DocEntry, type SharedDoc } from "@/lib/cloudDocs";
 import { SIZES, blankDesign, cleanDesign, type Design } from "@shared/office/designModel";
 import { TEMPLATES, TEMPLATE_CATEGORIES } from "@shared/office/designTemplates";
 import { DesignThumb, loadDesignFonts } from "./designDom";
@@ -19,7 +20,7 @@ const VARS = {
   "--dz-muted": "var(--an-muted, #64748b)",
   "--dz-line": "var(--an-line, #e5e7eb)",
   "--dz-soft": "color-mix(in srgb, var(--an-ink, #0f172a) 6%, transparent)",
-  "--dz-accent": "#7c3aed",
+  "--dz-accent": "var(--an-ink, #191919)",
 } as CSSProperties;
 
 /** The sizes shown first (the rest are behind "More sizes"). */
@@ -60,11 +61,15 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const api = useMemo(() => docsApi(token), [token]);
   const [files, setFiles] = useState<DocEntry[] | null>(null);
   const [trash, setTrash] = useState<DocEntry[]>([]);
+  // Designs other people shared with me (Dec 13, 2026, ShareFile.tsx).
+  const [shared, setShared] = useState<SharedDoc[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, Design>>({});
   const [tab, setTab] = useState<"recent" | "starred" | "trash">("recent");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
-  const [more, setMore] = useState(false);
+  // Templates show 24 at a time (500 at once would be slow on a phone).
+  const [more, setMore] = useState(24);
+  useEffect(() => setMore(24), [cat, q]);
   const [allSizes, setAllSizes] = useState(false);
   const [busy, setBusy] = useState("");
   const [menu, setMenu] = useState<{ doc: DocEntry; el: HTMLElement } | null>(null);
@@ -78,6 +83,7 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   useEffect(() => { loadDesignFonts(); void document.fonts?.ready.then(() => fontsReady((x) => x + 1)); }, []);
 
   const load = async () => {
+    api.shared("design").then(setShared, () => {});
     try { setErr(""); const [a, t] = await Promise.all([api.list("design"), api.list("design", true)]); setFiles(a); setTrash(t); }
     catch (e: any) { setErr(e.message || "Your designs couldn't be loaded."); setFiles((f) => f || []); }
   };
@@ -122,31 +128,24 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const needle = q.trim().toLowerCase();
   const mine = (tab === "trash" ? trash : (files || []).filter((d) => tab !== "starred" || d.starred))
     .filter((d) => !needle || d.name.toLowerCase().includes(needle));
-  const templates = useMemo(() => TEMPLATES.map((t) => ({ ...t, design: t.make() })), []);
-  const shownTemplates = templates.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.category}`.toLowerCase().includes(needle)));
-  const limit = more || needle || cat !== "All" ? shownTemplates.length : 12;
+  const made = useRef(new Map<string, Design>());
+  const designOf = (t: (typeof TEMPLATES)[number]) => { let d = made.current.get(t.id); if (!d) { d = t.make(); made.current.set(t.id, d); } return d; };
+  const shownTemplates = TEMPLATES.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.category} ${SIZES.find((x) => x.id === t.size)?.name || ""}`.toLowerCase().includes(needle)));
+  const limit = cat === "All" && !needle ? Math.min(more, shownTemplates.length) : Math.min(Math.max(more, 24), shownTemplates.length);
   const sizes = allSizes ? SIZES : FIRST_SIZES.map((id) => SIZES.find((s) => s.id === id)!).filter(Boolean);
   const hasFiles = (files?.length || 0) + trash.length > 0;
 
   const H2 = ({ children, right }: { children: ReactNode; right?: ReactNode }) => <div className="mb-3 flex items-end justify-between gap-3">
-    <h2 className="text-[19px] font-extrabold tracking-tight text-[var(--dz-ink)]">{children}</h2>{right}
+    <h2 className="text-[19px] font-semibold tracking-tight text-[var(--dz-ink)]">{children}</h2>{right}
   </div>;
   const chip = (on: boolean) => `shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition ${on ? "bg-[var(--dz-ink)] text-[var(--dz-card)]" : "bg-[var(--dz-soft)] text-[var(--dz-ink)] hover:bg-[color-mix(in_srgb,var(--dz-ink)_10%,transparent)]"}`;
 
   return <div style={VARS} className="space-y-9 pb-6 text-[var(--dz-ink)]" data-testid="office-home-design">
-    {/* What will you design? */}
-    <section className="relative overflow-hidden rounded-[28px] px-5 pb-6 pt-7 text-white sm:px-8 sm:pb-8 sm:pt-10" style={{ background: "linear-gradient(135deg, #6d28d9 0%, #7c3aed 40%, #c026d3 100%)" }} data-testid="design-hero">
-      <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10" />
-      <span aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-white/10" />
-      <h1 className="relative text-[27px] font-black leading-tight tracking-tight sm:text-[34px]">What will you design today?</h1>
-      <p className="relative mt-1 text-[14.5px] text-white/80">Posts, flyers, invitations and more. Saved to your account.</p>
-      <label className="relative mt-5 flex h-12 items-center gap-2.5 rounded-2xl px-4 shadow-lg" style={{ background: "#ffffff", color: "#0f172a" }}>
-        <Search size={18} className="shrink-0 text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search templates and your designs" aria-label="Search templates and your designs"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" style={{ color: "#0f172a" }} data-testid="design-search" />
-        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="grid h-8 w-8 place-items-center rounded-full text-slate-500"><X size={16} /></button>}
-      </label>
-    </section>
+    {/* Greeting and actions (prototype 2, Dec 6, 2026), the same as Docs, Slides and Sheets. */}
+    <OfficeGreeting title={config.title} icon={config.icon} color={config.color} noun="design" q={q} setQ={setQ} busy={!!busy}
+      onBlank={() => void create("Untitled design", config.blank())} templatesOn={false}
+      onTemplates={() => document.querySelector("[data-testid=design-categories]")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      onImport={() => void importOne()} importHint="A picture" />
 
     {/* Sizes */}
     {!needle && <section>
@@ -154,7 +153,7 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
       <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" data-testid="office-starts">
         <button type="button" onClick={() => void create("Untitled design", config.blank())} disabled={!!busy} data-testid="office-new-blank"
           className="flex w-[92px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1.5 py-3 text-center transition hover:bg-[var(--dz-soft)]">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--dz-accent)] text-white shadow-md"><Plus size={22} /></span>
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--dz-accent)] text-[var(--dz-card)] shadow-md"><Plus size={22} /></span>
           <span className="text-[13px] font-bold leading-tight">Blank</span>
         </button>
         {sizes.map((s) => <button key={s.id} type="button" onClick={() => void create(`Untitled ${s.name}`, blankDesign(s.id))} disabled={!!busy} data-testid={`office-start-${s.id}`}
@@ -169,6 +168,15 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
           <span className="text-[13px] font-bold leading-tight">{busy === "import" ? "Opening…" : "From a photo"}</span>
         </button>
       </div>
+    </section>}
+
+    {shared.length > 0 && <section data-testid="design-shared">
+      <H2>Shared with me</H2>
+      <ul className="space-y-1.5">{shared.map((d) => <li key={`${d.ownerId}-${d.id}`}>
+        <button type="button" onClick={() => onOpen(sharedDocId(d.id, d.ownerId))} className="flex w-full items-center gap-3 rounded-2xl bg-[var(--dz-soft)] px-4 py-3 text-left hover:ring-2 hover:ring-[var(--dz-accent)]">
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-bold">{d.name}</span><span className="block text-[12px] text-[var(--dz-muted)]">From {d.ownerName}{d.access === "view" ? " · view only" : ""}</span></span>
+        </button>
+      </li>)}</ul>
     </section>}
 
     {/* Your designs */}
@@ -210,12 +218,12 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
         : <div className="columns-2 gap-3 sm:columns-3 lg:columns-5 [&>*]:mb-4" data-testid="design-templates">
           {shownTemplates.slice(0, limit).map((t) => <button key={t.id} type="button" onClick={() => void create(t.name, t.make())} disabled={!!busy} data-testid={`office-template-${t.id}`}
             className="group block w-full break-inside-avoid text-left">
-            <FitThumb design={t.design} className="rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,.12)] ring-1 ring-black/5 transition group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_24px_rgba(15,23,42,.18)]" />
+            <FitThumb design={designOf(t)} className="rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,.12)] ring-1 ring-black/5 transition group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_24px_rgba(15,23,42,.18)]" />
             <p className="mt-2 truncate text-[13.5px] font-bold">{busy === t.name ? "Starting…" : t.name}</p>
             <p className="text-[12px] text-[var(--dz-muted)]">{t.category}</p>
           </button>)}
         </div>}
-      {shownTemplates.length > limit && <button type="button" onClick={() => setMore(true)} className="mt-1 w-full rounded-2xl bg-[var(--dz-soft)] py-3.5 text-[14.5px] font-bold text-[var(--dz-ink)]" data-testid="design-more-templates">See all {shownTemplates.length} templates</button>}
+      {shownTemplates.length > limit && <button type="button" onClick={() => setMore((n) => n + 48)} className="mt-1 w-full rounded-2xl bg-[var(--dz-soft)] py-3.5 text-[14.5px] font-bold text-[var(--dz-ink)]" data-testid="design-more-templates">Show more ({shownTemplates.length - limit} left)</button>}
     </section>
 
     {msg && <div role="status" className="fixed bottom-28 left-1/2 z-[800] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-semibold shadow-lg" style={{ background: "#0f172a", color: "#ffffff" }}>{msg}</div>}

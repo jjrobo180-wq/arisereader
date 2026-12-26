@@ -475,7 +475,7 @@ public final class PodEngine: ObservableObject {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: ep.title,
             MPMediaItemPropertyArtist: onStation ? "Live News Radio · \(ep.show)" : ep.show,
-            MPMediaItemPropertyAlbumTitle: "Podster",
+            MPMediaItemPropertyAlbumTitle: PodBrand.name,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyIsLiveStream: live && !onStation,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? Double(live && !onStation ? 1 : rate) : 0,

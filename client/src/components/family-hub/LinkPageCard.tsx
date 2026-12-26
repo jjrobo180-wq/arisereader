@@ -8,13 +8,16 @@ import { THEME_COLORS, monogram } from "@shared/linkPageLook";
 import { publishWidgets, type WidgetSlot } from "@/lib/widgets";
 import { makeShare, sendLink, useTodoShares } from "@/lib/todoShares";
 import { HomeLinks } from "./LinkDirectory";
+import { useNight } from "@/lib/useNight";
 
 export function LinkPageCard({ page, say, onEdit }: { page: LinkPage; say: (message: string) => void; onEdit: () => void }) {
   const { token, shares } = useTodoShares();
   const live = shares.find((s) => s.target === "links");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const c = THEME_COLORS[page.theme ?? "light"];
+  // At night a light page shows in the dark page colors, on the hub's own card (it was a white box, Dec 20, 2026).
+  const night = useNight("life");
+  const c = night && (page.theme ?? "light") !== "dark" ? { ...THEME_COLORS.dark, page: "#262626", line: "#333333" } : THEME_COLORS[page.theme ?? "light"];
   const name = page.title.trim() || "My links";
   const address = live ? live.url.replace(/^https?:\/\//, "") : "";
 

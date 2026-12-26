@@ -7,7 +7,7 @@ import {
   EVENT_LABEL, EVENT_TYPES, WEEKDAYS, WEEKDAY_SHORT, addDaysKey, bulletinsOn, canCheckOff, clock, eventsOn, ofKind, scheduleOn, sortTasks, weekdayOf,
   type EventData, type ParaItem, type ScheduleData, type TaskData,
 } from "@shared/paraTeam";
-import { BulletinNote } from "./Bulletins";
+import { BulletinNote, useBulletinViewer } from "./Bulletins";
 import { Area, CARD, Choice, CHIP, DeleteButton, EmptyNote, PRIMARY, SECOND, SMALL, SectionHead, Who, dayWords, nowTime, usePara, when } from "./kit";
 
 const EVENT_TONE: Record<EventData["type"], string> = {
@@ -40,9 +40,11 @@ export function TodaySection() {
   const nowId = blocks.find((b) => b.data.start <= now && (!b.data.end || now < b.data.end))?.id;
   const nextId = nowId ? null : blocks.find((b) => b.data.start > now)?.id;
   const board = bulletinsOn(team.items, today);
+  const viewer = useBulletinViewer(board);
 
   return <>
     <SectionHead title={dayWords(today, true)} line={`${team.name}. Here's the day for ${everyone ? "the whole team" : "you"}.`} />
+    {viewer.node}
 
     {/* Today's bulletins, from the Bulletin board. */}
     {board.length > 0 ? (
@@ -51,7 +53,7 @@ export function TodaySection() {
           <h2 id="today-board" className="text-lg font-extrabold text-slate-950">On the bulletin board</h2>
           <span className="flex items-center gap-1"><button type="button" className={SMALL} onClick={() => p.go("bulletin", "new")}><Plus className="h-3.5 w-3.5" />Post</button><button type="button" className={SMALL} onClick={() => p.go("bulletin")}>See the board</button></span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{board.slice(0, 6).map((b) => <BulletinNote key={b.id} b={b} compact />)}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{board.slice(0, 6).map((b) => <BulletinNote key={b.id} b={b} compact onOpen={() => viewer.open(b.id)} onEdit={() => viewer.edit(b.id)} />)}</div>
         {board.length > 6 && <button type="button" className={`${SMALL} mt-2`} onClick={() => p.go("bulletin")}>{board.length - 6} more on the board</button>}
       </section>
     ) : (

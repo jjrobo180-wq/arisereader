@@ -2,12 +2,18 @@
 // One sanitizer (cleanFamily) is shared by the page and the server, so whatever is stored
 // always has the same safe shape, and old workspaces without family data simply get an empty hub.
 
+import { cleanTables, type TableDoc } from "./hubTemplates";
 import { cleanKitchen, emptyKitchen, type Kitchen } from "./kitchen";
 import { isLinkTheme, type LinkPageTheme } from "./linkPageLook";
 import { cleanMoney, cleanParts, emptyMoney, type MoneyPlan } from "./moneyPlan";
 import { cleanLifeLayout, type LifeLayout } from "./lifeLayout";
 import { cleanLifePlan, type LifePlan } from "./lifePlan";
+import { cleanLifeScore, type LifeScoreData } from "./lifeScore";
+import { cleanMindset, type MindsetData } from "./mindset";
+import { cleanRise, type RiseData } from "./rise";
+import { cleanAssistant } from "./assistantPrefs";
 import { cleanDaily, type DailySettings } from "./dailySettings";
+import { cleanHubOpen, type HubOpenRule } from "./hubAutoOpen";
 import { cleanRecaps } from "./recaps";
 import { cleanSpreadsheets, type Spreadsheet } from "./sheetsApp";
 import { cleanDriveFiles, type DriveFile } from "./driveApp";
@@ -22,22 +28,25 @@ import { cleanLock, type PrivacyLock } from "./privacyLock";
 import { cleanSleepApp, emptySleepApp, type SleepApp } from "./sleepApp";
 import { cleanSleepFinder, emptySleepFinder, type SleepFinder } from "./sleepFinder";
 import { cleanEarshot, emptyEarshot, type Earshot } from "./earshot";
+import { cleanSports, emptySports, type SportsData } from "./todoSports";
+import { cleanAutomations } from "./automations";
+import { cleanFollows, cleanMuted, cleanReads, emptyReads, type Reads } from "./dailyReads";
 
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
 const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
 
-export const FAMILY_SECTIONS = ["home", "tasks", "start", "goals", "chores", "calendar", "behavior", "health", "cycle", "mood", "polls", "trips", "money", "notes", "news", "pills", "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", ...KIT_LIFE_IDS, "linked", "notifications", "reader", "family", "risescore"] as const;
+export const FAMILY_SECTIONS = ["home", "tasks", "start", "goals", "chores", "calendar", "behavior", "health", "cycle", "mood", "polls", "trips", "money", "notes", "news", "pills", "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "arise-bank", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", "audiobooks", "music", "radio", "studypod", "arisesocial", ...KIT_LIFE_IDS, "linked", "notifications", "reader", "family", "lifescore", "mindset", "feed", "wiki", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "study", "sports"] as const;
 export type FamilySection = typeof FAMILY_SECTIONS[number];
 /** Sections that can be switched off. Home, Tasks, Notifications and Family members always show. */
-export const TOGGLEABLE: readonly FamilySection[] = ["risescore", "start", "goals", "chores", "calendar", "behavior", "health", "cycle", "pills", "mood", "polls", "trips", "money", "notes", "news", "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", ...KIT_LIFE_IDS];
-/** Sections added from the Plugin Gallery: off until the family adds them (the others start on).
+export const TOGGLEABLE: readonly FamilySection[] = ["start", "goals", "chores", "calendar", "behavior", "health", "cycle", "pills", "mood", "polls", "trips", "money", "notes", "news", "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", "audiobooks", "music", "radio", "studypod", "arisesocial", ...KIT_LIFE_IDS, "lifescore", "mindset", "feed", "wiki", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "study", "sports"];
+/** Sections added from the Plugin Store: off until the family adds them (the others start on).
  *  LifeHub comes with Tasks, Notes, Calendar, Home, Notifications and Settings; everything else,
  *  Goals, Chores and the rest included, is added from the App Store and counts towards the free
  *  plan's apps (shared/todoPlan.ts). Nothing is deleted by not having one: adding it back brings
  *  everything in it back. */
 export const ADD_ON_SECTIONS: readonly FamilySection[] = [
   "goals", "chores", "behavior", "health", "cycle", "pills", "mood", "polls", "trips", "money", "news",
-  "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", ...KIT_LIFE_IDS];
+  "journal", "countdowns", "grocery", "meditate", "bible", "quotes", "history", "trending", "randomizer", "relationships", "dictionary", "links", "lifeplan", "habits", "gratitude", "focus", "bucket", "recipes", "meals", "upkeep", "plants", "birthdays", "gifts", "pets", "contacts", "subscriptions", "jars", "tips", "reading", "watchlist", "weather", "convert", "car", "wishlist", "restaurants", "learning", "projects", "loans", "cleaning", "checkups", "sleep", "sleepfinder", "earshot", "workouts", "routines", "milestones", "ious", "allowance", "giftcards", "warranties", "mileage", "mortgage", "clocks", "timers", "medical", "accountability", "healthlite", "inspire", "kitchen", "moneyhub", "homehub", "datehub", "dailyhub", "listhub", "focushub", "cooked", "cookedpt", "arisenotes", "podster", "audiobooks", "music", "radio", "studypod", "arisesocial", ...KIT_LIFE_IDS, "lifescore", "mindset", "feed", "wiki", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "study", "sports"];
 
 /** LifeHub screens that were standard before Oct 12, 2026, and how to tell one is in use. */
 const some = (v: unknown) => Array.isArray(v) && v.length > 0;
@@ -64,17 +73,33 @@ export function cleanSectionOrder(v: unknown): FamilySection[] {
 
 /** The toggleable sections in the family's chosen order, each paired with its fixed spot in the
  *  menu (the section right before it). Rendering splices this block in after that anchor. */
-/** Apps taken out of Arise To Duo: never shown or opened, nowhere to add them. What was saved in them
+/** Apps taken out of Todo Super App: never shown or opened, nowhere to add them. What was saved in them
  *  stays in the family's data. Earshot lives on as its own app, Podster. Health Lite (Nov 15, 2026): its
  *  tools are separate plugins again, and the ones someone picked inside it stay on, now in the menu. */
 // Health & fitness plugins are gone: Cooked (and Cooked PT) cover food, workouts and fitness, and the rest were
 // too many of the same (shared/pluginStore.ts leaves the whole "Health & wellness" shelf out of the store too).
 export const HEALTH_SECTIONS: readonly FamilySection[] = ["health", "cycle", "pills", "mood", "meditate", "habits", "gratitude", "checkups", "sleep", "sleepfinder", "workouts", "medical"];
-export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", ...HEALTH_SECTIONS];
+// "feed": Arise Feed is a theme now (shared/appThemes.ts), not a section or a plugin (Nov 29, 2026).
+// "cooked" is the old all-in-one Arise Health & Fitness app, gone on every account (Nov 30, 2026): its trackers are
+// each their own app (shared/fitGroups.ts). The Health & Fitness data stays; only the app is gone.
+// "dailyhub": Daily Reads is News, Today in history, What's trending and Dictionary again, each its own plugin (the
+// owner, Dec 15, 2026). The pages someone picked inside it stay on, now each in the menu.
+export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", ...HEALTH_SECTIONS];
 export const orderedToggleable = (f: Pick<Family, "sectionOrder">): FamilySection[] => cleanSectionOrder(f.sectionOrder).filter((s) => !RETIRED_SECTIONS.includes(s));
 
 export type Member = { id: string; name: string; emoji: string; color: string; kind: "adult" | "kid" };
-export type Chore = { id: string; title: string; memberId: string; rotation: string[]; days: number[]; points: number };
+export type ChoreUnit = "day" | "week" | "month";
+/**
+ * A chore. `days` (0 Sun–6 Sat) and the rest are the original chart; the optional fields came with the full
+ * Chores plugin (Nov 27, 2026). How often: `unit` and `every` (every 3 days, every 2 weeks, every 6 months),
+ * counted from `start`. Weekly chores use `days` for set days; `flex` makes it "any day in the window": it stays
+ * on the list each day until it's done once in that window. `cat`, `icon` and `mins` come from the chore catalog
+ * (shared/choreCatalog.ts). With none of them a chore is the old daily or set-days chore.
+ */
+export type Chore = {
+  id: string; title: string; memberId: string; rotation: string[]; days: number[]; points: number;
+  unit?: ChoreUnit; every?: number; start?: string; flex?: boolean; cat?: string; icon?: string; mins?: number;
+};
 export type ChoreDone = { id: string; choreId: string; date: string; memberId: string; points: number };
 export type BehaviorEntry = { id: string; memberId: string; date: string; points: number; note: string };
 export type Reward = { id: string; title: string; cost: number };
@@ -111,9 +136,19 @@ export type Poll = {
   votes: Record<string, string>; closed: boolean; createdAt: string; closesOn: string;
 };
 export type Bill = { id: string; name: string; amount: number; dueDay: number; category: string; autopay: boolean; paid: string[];
-  /** Paid in parts (half the rent on the 1st, half on the 15th): see shared/moneyPlan.ts. */ parts?: { day: number; amount: number }[] };
+  /** Paid in parts (half the rent on the 1st, half on the 15th): see shared/moneyPlan.ts. */ parts?: { day: number; amount: number }[];
+  /** How a payment on it usually waits before it clears (an ACH draft, a mailed check…): paying it marks the payment
+   *  pending until it's marked cleared (shared/moneyPlan.ts PendingKind, Dec 12, 2026). */ pendsAs?: "ach" | "check" | "scheduled" | "processing" };
 export type BudgetCategory = { id: string; name: string; limit: number };
+const PENDS: unknown[] = ["ach", "check", "scheduled", "processing"];
 export type Expense = { id: string; categoryId: string; amount: number; date: string; note: string };
+/** A note on FamilyHub's bulletin board. `until`: the last day it shows ("" = until someone takes it down). */
+export type BulletinColor = "yellow" | "blue" | "green" | "pink" | "purple";
+export const BULLETIN_COLORS: BulletinColor[] = ["yellow", "blue", "green", "pink", "purple"];
+export type Bulletin = { id: string; title: string; body: string; color: BulletinColor; important: boolean; until: string; by: string; createdAt: string };
+/** The notes up on the board today: important ones first, then newest. */
+export const bulletinsUp = (f: Pick<Family, "bulletins">, today: string): Bulletin[] =>
+  (f.bulletins ?? []).filter((b) => !b.until || b.until >= today).sort((a, b) => Number(b.important) - Number(a.important) || b.createdAt.localeCompare(a.createdAt));
 export type Note = { id: string; title: string; body: string; color: string; pinned: boolean; updatedAt: string; /** Formatted version from the full-screen editor (shared/richNote.ts); body stays the plain text. */ html?: string; /** Needs the hub passcode to open (shared/privacyLock.ts). */ locked?: boolean };
 /* Food & fitness. Adults get calories, macros and weight; kids get healthy habits only. */
 export type Meal = "breakfast" | "lunch" | "dinner" | "snacks";
@@ -162,7 +197,7 @@ export type Goal = {
   kind: "steps" | "number"; target: number; current: number; unit: string;
   milestones: { id: string; title: string; done: boolean }[]; done: boolean; createdAt: string; doneAt: string;
 };
-/* Plugin Gallery add-ons */
+/* Plugin Store add-ons */
 export type JournalEntry = { id: string; date: string; title: string; body: string; mood: string; createdAt: string };
 export type Countdown = { id: string; title: string; date: string; emoji: string; color: string };
 export type GroceryItem = { id: string; name: string; qty: string; aisle: string; checked: boolean; /** Estimated cost in dollars, 0 when unknown. */ price?: number };
@@ -182,7 +217,10 @@ export type LinkPage = { title: string; bio: string; links: PageLink[]; style?: 
 export type Habit = { id: string; name: string; emoji: string; color: string; days: string[] };
 export type GratitudeDay = { id: string; date: string; items: string[] };
 export type FocusLog = { id: string; date: string; minutes: number };
-export type Recipe = { id: string; title: string; ingredients: string[]; steps: string; tags: string; servings: number; minutes: number };
+export type Recipe = { id: string; title: string; ingredients: string[]; steps: string; tags: string; servings: number; minutes: number;
+  /** Recipes (shared/recipes.ts, Dec 14, 2026): the cookbook it's filed in, a favorite, a photo of the dish (an https
+   *  address), where it came from, your notes, and the days it was cooked (newest first). */
+  book?: string; fav?: boolean; photo?: string; source?: string; notes?: string; cooked?: string[] };
 export type MealSlot = "breakfast" | "lunch" | "dinner";
 export type PlannedMeal = { id: string; date: string; slot: MealSlot; text: string; recipeId: string; /** Estimated cost of this meal in dollars. */ cost?: number; /** Adult servings it feeds. */ serves?: number };
 /** Something that needs doing every so often: home upkeep, plants, a car or a pet. */
@@ -208,11 +246,12 @@ export type GiftCard = { id: string; store: string; balance: number; expires: st
 export type Warranty = { id: string; item: string; store: string; bought: string; until: string; note: string };
 export type MileageTrip = { id: string; date: string; miles: number; purpose: string; route: string };
 export type MedicalCard = { id: string; person: string; bloodType: string; allergies: string; conditions: string; medications: string; doctor: string; insurance: string; notes: string };
-/** Plugin Gallery add-ons that live on another screen rather than in the menu. */
-/** Extras added from the Plugin Gallery: sticky notes on Home, and the AI assistant's chat button. */
+/** Plugin Store add-ons that live on another screen rather than in the menu. */
+/** Extras added from the Plugin Store: sticky notes on Home, and the AI assistant's chat button. */
 export type Widgets = { stickies: boolean; chat?: boolean; board?: boolean };
 /* News */
-export type NewsPrefs = { topics: string[]; place: string };
+/** `follows`: words to follow (a team, a town), each its own tab and, if chosen, its own alerts. `muted`: outlets hidden. */
+export type NewsPrefs = { topics: string[]; place: string; follows?: string[]; muted?: string[] };
 
 /** `hub`: a teacher's Arise WorkHub calendar, read live from the Hub (nothing from it is copied here). */
 export type Layers = { tasks: boolean; bills: boolean; trips: boolean; chores: boolean; hub: boolean };
@@ -233,6 +272,8 @@ export type Family = {
   events: FamilyEvent[];
   trips: Trip[];
   polls: Poll[];
+  /** FamilyHub's bulletin board at the top of Home (Dec 2, 2026): notes for the whole family. */
+  bulletins: Bulletin[];
   bills: Bill[];
   budget: BudgetCategory[];
   expenses: Expense[];
@@ -247,6 +288,8 @@ export type Family = {
   moods: MoodEntry[];
   goals: Goal[];
   news: NewsPrefs;
+  /** What's saved to read later in News, Today in history, What's trending and Dictionary (shared/dailyReads.ts). */
+  reads: Reads;
   /** Which phone notifications to send, when, and how many (see shared/todoNotify.ts). */
   notify: NotifyPrefs;
   journal: JournalEntry[];
@@ -267,6 +310,11 @@ export type Family = {
   movedToFamily?: string[];
   /** Which version of the move `movedToFamily` was made by: an older one is run again once (shared/familyTransfer.ts). */
   familyMoveV?: number;
+  /** LifeHub: apps copied to FamilyHub and kept in both, mirrored (shared/familyCopy.ts). FamilyHub's copy is the one
+   *  that reminds, so nothing comes twice. */
+  familyCopies?: FamilySection[];
+  /** Which version of turning earlier moves into copies has run in this LifeHub (shared/familyCopy.ts). */
+  familyCopyV?: number;
   stickies: Sticky[];
   randomLists: RandomList[];
   savedWords: SavedWord[];
@@ -275,8 +323,20 @@ export type Family = {
   linkPage: LinkPage;
   /** AI Reminders: the life plan and its reminders (shared/lifePlan.ts). Not set until one is made. */
   lifePlan?: LifePlan;
+  /** Automations: "When … then …" rules (shared/automations.ts). */
+  automations?: import("./automations").AutomationSet;
+  /** Life Score: daily check-ins, Apple Health by day and its settings (shared/lifeScore.ts). Not set until used. */
+  lifeScore?: LifeScoreData;
+  /** Mindset, the self-help feed: answers, dream board, wins, reflections, time by day (shared/mindset.ts). Not set until set up. */
+  mindset?: MindsetData;
+  /** The daily check-in: why, vision, one streak, nudges (shared/rise.ts). Not set until first used. */
+  rise?: RiseData;
+  /** Arise Intelligence: what it remembers about the person and which areas it may look at (shared/lifeAssistant.ts). */
+  assistant?: import("./assistantPrefs").AssistantPrefs;
   /** Daily check-ins in the task list (shared/dailyCheckins.ts): what's hidden, times, reminders. Not set until changed. */
   daily?: DailySettings;
+  /** Open a chosen hub by time or place when To Do opens (shared/hubAutoOpen.ts). */
+  hubOpen?: HubOpenRule[];
   habits: Habit[];
   gratitude: GratitudeDay[];
   focusLog: FocusLog[];
@@ -297,6 +357,8 @@ export type Family = {
   sleepFinder: SleepFinder;
   /** Earshot, the podcast app: genres picked, shows followed, episodes liked and saved, and the feed's learned taste (shared/earshot.ts). */
   earshot: Earshot;
+  /** Sports: the teams followed and the next game's to-dos (shared/todoSports.ts). */
+  sports: SportsData;
   workouts: Workout[];
   routines: Routine[];
   milestones: Milestone[];
@@ -315,6 +377,16 @@ export type Family = {
   /** Kit plugins added from WorkHub's shelf (App Store). LifeHub's own kit plugins are menu
    *  sections instead; these are the crossed-over ones, opened like the Notes/Sheets apps. */
   kitInstalled?: string[];
+  /** Tables made from Templates (shared/hubTemplates.ts), Dec 1, 2026. */
+  tables?: TableDoc[];
+  /** Health & Fitness trackers added as their own apps (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS). */
+  fitInstalled?: string[];
+  /** The old all-in-one Health & Fitness app was split into its trackers for this account (shared/fitGroups.ts
+   *  splitCombinedFit): the combined app is out of the menu and each tracker is its own app. */
+  fitSplit?: boolean;
+  /** The side menu's order, one list for every section and plugin (shared/menuOrder.ts): section ids,
+   *  and "x:" + a plugin's key ("x:notes:<id>", "x:kit:<id>", "x:drive"...). */
+  menuOrder?: string[];
   /** Notes-app plugins (see shared/notesApp.ts) added from the App Store that aren't built into
    *  LifeHub, by their plugin id ("life-work-notes" for Work Notes). Each keeps its own notes in
    *  notesApps, separate from LifeHub's own built-in Notes (above) and from each other. */
@@ -338,9 +410,11 @@ export type Family = {
   /** The Daily Brief is OFF only when this is true: it ships on, so replacing its old header button
    *  with an App Store app took it away from nobody. */
   briefOff?: boolean;
+  /** Arise Tips (shared/ariseTips.ts) is OFF only when this is true: it comes added in every hub (Dec 20, 2026). */
+  tipsOff?: boolean;
   /** Bundled plugins (shared/appBundles.ts) whose "Pick your tools" box has been answered. */
   bundleSet?: Record<string, boolean>;
-  /** Cooked, Cooked PT, Arise Notes and Podster inside To Duo (shared/superApps.ts): the pages each one
+  /** Cooked, Cooked PT, Arise Notes and Podster inside To Do (shared/superApps.ts): the pages each one
    *  shows, picked with its settings button. Missing means the app's defaults. */
   superPages?: Partial<Record<SuperAppId, string[]>>;
   /** Kitchen > Plan: who eats what this week, product picks and prices (shared/kitchen.ts). */
@@ -363,25 +437,26 @@ export const DEFAULT_REWARDS: Reward[] = [
   { id: "r-outing", title: "Special outing", cost: 50 },
 ];
 export const DEFAULT_BUDGET: BudgetCategory[] = [
-  { id: "b-groceries", name: "Groceries", limit: 0 },
-  { id: "b-dining", name: "Eating out", limit: 0 },
+  // Food, Gas and the rest fill in by themselves from a connected bank (shared/bankFeed.ts, Dec 7, 2026).
+  { id: "b-food", name: "Food", limit: 0 },
+  { id: "b-gas", name: "Gas", limit: 0 },
+  { id: "b-shopping", name: "Shopping", limit: 0 },
   { id: "b-kids", name: "Kids & school", limit: 0 },
   { id: "b-fun", name: "Fun & activities", limit: 0 },
-  { id: "b-gas", name: "Gas & transport", limit: 0 },
 ];
 
 export const emptyFamily = (): Family => ({
   members: [], sections: { health: true }, sectionOrder: [...TOGGLEABLE], layers: { tasks: true, bills: true, trips: true, chores: false, hub: false }, chorePointsCount: true,
   chores: [], choreDone: [], behavior: [], rewards: DEFAULT_REWARDS.map((r) => ({ ...r })), redemptions: [],
-  calendars: DEFAULT_CALENDARS.map((c) => ({ ...c })), events: [], trips: [], polls: [],
-  bills: [], budget: DEFAULT_BUDGET.map((b) => ({ ...b })), expenses: [], income: 0, money: emptyMoney(), notes: [], health: emptyHealth(), cycleLogs: [], pills: [], pillDoses: [], moods: [], goals: [], news: { topics: ["top", "local", "NATION"], place: "" },
+  calendars: DEFAULT_CALENDARS.map((c) => ({ ...c })), events: [], trips: [], polls: [], bulletins: [],
+  bills: [], budget: DEFAULT_BUDGET.map((b) => ({ ...b })), expenses: [], income: 0, money: emptyMoney(), notes: [], health: emptyHealth(), cycleLogs: [], pills: [], pillDoses: [], moods: [], goals: [], news: { topics: ["top", "local", "NATION"], place: "", follows: [], muted: [] }, reads: emptyReads(),
   notify: defaultNotify(),
   journal: [], countdowns: [], groceries: [], savedVerses: [], meditations: [], savedQuotes: [],
   widgets: { stickies: false }, stickies: [], randomLists: [], savedWords: [], browserMarks: [], linkPage: { title: "", bio: "", links: [] },
   habits: [], gratitude: [], focusLog: [], recipes: [], meals: [], care: [], birthdays: [], contacts: [], subscriptions: [], jars: [], collections: [], weather: { place: "", unit: "F" },
-  sleep: [], sleepApp: emptySleepApp(), sleepFinder: emptySleepFinder(), earshot: emptyEarshot(), workouts: [], routines: [], milestones: [], ious: [], allowance: [], giftCards: [], warranties: [], mileage: [], mileageRate: 0.7, clocks: [], medical: [], kit: [], kitInstalled: [],
+  sleep: [], sleepApp: emptySleepApp(), sleepFinder: emptySleepFinder(), earshot: emptyEarshot(), sports: emptySports(), workouts: [], routines: [], milestones: [], ious: [], allowance: [], giftCards: [], warranties: [], mileage: [], mileageRate: 0.7, clocks: [], medical: [], kit: [], kitInstalled: [], fitInstalled: [],
   notesInstalled: [], notesApps: {}, lock: null,
-  sheetsInstalled: [], sheets: {}, driveInstalled: false, drive: [], dropInstalled: false, briefOff: false, bundleSet: {}, superPages: {}, kitchen: emptyKitchen(),
+  sheetsInstalled: [], sheets: {}, driveInstalled: false, drive: [], dropInstalled: false, briefOff: false, tipsOff: false, bundleSet: {}, superPages: {}, kitchen: emptyKitchen(),
 });
 
 /* ---------------- sanitizing ---------------- */
@@ -428,7 +503,7 @@ function rows<T extends { id: string }>(v: unknown, max: number, clean: (row: Re
   return newest ? out.slice(-max) : out;
 }
 
-export const LIMITS = { members: 20, chores: 300, choreDone: 8000, behavior: 8000, rewards: 60, redemptions: 3000, calendars: 30, events: 3000, trips: 100, polls: 300, bills: 200, budget: 60, expenses: 8000, notes: 1000, food: 12000, exercise: 6000, days: 8000, weights: 3000, foods: 500, cycleLogs: 6000, moods: 6000, goals: 300, pills: 60, pillDoses: 12000, journal: 3000, countdowns: 100, groceries: 300, savedVerses: 300, meditations: 6000, savedQuotes: 300, stickies: 60, randomLists: 50, savedWords: 1000, links: 200, habits: 40, gratitude: 3000, focusLog: 6000, recipes: 500, meals: 2000, care: 300, birthdays: 300, contacts: 200, subscriptions: 100, jars: 40, collections: 3000, sleep: 3000, workouts: 8000, routines: 20, milestones: 1000, ious: 1000, allowance: 5000, giftCards: 200, warranties: 500, mileage: 5000, clocks: 12, medical: 20 };
+export const LIMITS = { bulletins: 60, members: 20, chores: 300, choreDone: 8000, behavior: 8000, rewards: 60, redemptions: 3000, calendars: 30, events: 3000, trips: 100, polls: 300, bills: 200, budget: 60, expenses: 8000, notes: 1000, food: 12000, exercise: 6000, days: 8000, weights: 3000, foods: 500, cycleLogs: 6000, moods: 6000, goals: 300, pills: 60, pillDoses: 12000, journal: 3000, countdowns: 100, groceries: 300, savedVerses: 300, meditations: 6000, savedQuotes: 300, stickies: 60, randomLists: 50, savedWords: 1000, links: 200, habits: 40, gratitude: 3000, focusLog: 6000, recipes: 500, meals: 2000, care: 300, birthdays: 300, contacts: 200, subscriptions: 100, jars: 40, collections: 3000, sleep: 3000, workouts: 8000, routines: 20, milestones: 1000, ious: 1000, allowance: 5000, giftCards: 200, warranties: 500, mileage: 5000, clocks: 12, medical: 20 };
 
 /** A link page made safe: the page name and line, the look (theme and list or grid) and the links. Used for the
  *  LifeHub's page (family.linkPage) and, separately, the WorkHub's own page (workspace.linkPage). */
@@ -458,6 +533,8 @@ export function cleanFamily(input: unknown): Family {
   const sections: Partial<Record<FamilySection, boolean>> = {};
   const rawSections = obj(raw.sections) || {};
   for (const key of TOGGLEABLE) if (typeof rawSections[key] === "boolean") sections[key] = rawSections[key];
+  // Arise Feed is a theme (shared/appThemes.ts "feed"), not a plugin (Nov 29, 2026): it's gone from every menu.
+  delete sections.feed;
   // These were on for every family until Oct 12, 2026, when they became App Store add-ons that
   // start off. A family already using one never chose to add it, so it would have vanished with
   // their data still inside (and pill reminders stopped). One that has something saved in it
@@ -495,7 +572,18 @@ export function cleanFamily(input: unknown): Family {
     chores: rows(raw.chores, LIMITS.chores, (r) => {
       const title = typedEnd(str(r.title, 120));
       const days = Array.isArray(r.days) ? [...new Set(r.days.filter((d: unknown) => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6))].sort() as number[] : [];
-      return title ? { id: id(r.id), title, memberId: id(r.memberId), rotation: ids(r.rotation, LIMITS.members), days, points: int(r.points, 0, 100, 1) } : null;
+      if (!title) return null;
+      const chore: Chore = { id: id(r.id), title, memberId: id(r.memberId), rotation: ids(r.rotation, LIMITS.members), days, points: int(r.points, 0, 100, 1) };
+      if (r.unit === "day" || r.unit === "week" || r.unit === "month") chore.unit = r.unit;
+      const every = int(r.every, 1, 365, 1);
+      if (every > 1) chore.every = every;
+      if (day(r.start)) chore.start = r.start;
+      if (r.flex === true) chore.flex = true;
+      const cat = str(r.cat, 40), icon = str(r.icon, 16), mins = int(r.mins, 0, 600, 0);
+      if (cat) chore.cat = cat;
+      if (icon) chore.icon = icon;
+      if (mins) chore.mins = mins;
+      return chore;
     }),
     choreDone: rows(raw.choreDone, LIMITS.choreDone, (r) => {
       const date = day(r.date);
@@ -541,6 +629,11 @@ export function cleanFamily(input: unknown): Family {
         }),
       } : null;
     }),
+    bulletins: rows(raw.bulletins, LIMITS.bulletins, (r) => {
+      const title = typedEnd(str(r.title, 120)), body = str(r.body, 3000).trim();
+      if (!title && !body) return null;
+      return { id: id(r.id), title, body, color: oneOf(r.color, BULLETIN_COLORS, "yellow"), important: r.important === true, until: day(r.until), by: typedEnd(str(r.by, 60)), createdAt: str(r.createdAt, 30) };
+    }),
     polls: rows(raw.polls, LIMITS.polls, (r) => {
       const question = typedEnd(str(r.question, 160));
       const options = rows(r.options, 20, (o) => {
@@ -562,7 +655,7 @@ export function cleanFamily(input: unknown): Family {
       const name = typedEnd(str(r.name, 80));
       const paid = Array.isArray(r.paid) ? [...new Set(r.paid.filter((m: unknown) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)))].slice(-120) as string[] : [];
       const parts = cleanParts(r.parts);
-      return name ? { id: id(r.id), name, amount: num(r.amount, 0, 10_000_000), dueDay: int(r.dueDay, 1, 31, 1), category: str(r.category, 40), autopay: bool(r.autopay), paid, ...(parts ? { parts } : {}) } : null;
+      return name ? { id: id(r.id), name, amount: num(r.amount, 0, 10_000_000), dueDay: int(r.dueDay, 1, 31, 1), category: str(r.category, 40), autopay: bool(r.autopay), paid, ...(parts ? { parts } : {}), ...(PENDS.includes(r.pendsAs) ? { pendsAs: r.pendsAs } : {}) } : null;
     }),
     budget,
     expenses: rows(raw.expenses, LIMITS.expenses, (r) => {
@@ -623,8 +716,9 @@ export function cleanFamily(input: unknown): Family {
     news: (() => {
       const n = obj(raw.news);
       const topics = n && Array.isArray(n.topics) ? [...new Set(n.topics.filter((t: unknown) => typeof t === "string" && /^[A-Za-z]{2,20}$/.test(t as string)))].slice(0, 12) as string[] : ["top", "local", "NATION"];
-      return { topics: topics.length ? topics : ["top"], place: n ? str(n.place, 60) : "" };
+      return { topics: topics.length ? topics : ["top"], place: n ? str(n.place, 60) : "", follows: cleanFollows(n?.follows), muted: cleanMuted(n?.muted) };
     })(),
+    reads: cleanReads(raw.reads),
     notify: cleanNotify(raw.notify),
     journal: rows(raw.journal, LIMITS.journal, (r) => {
       const date = day(r.date), body = str(r.body, 20_000);
@@ -651,6 +745,8 @@ export function cleanFamily(input: unknown): Family {
     ...(obj(raw.layout) ? { layout: cleanLifeLayout(raw.layout) } : {}),
     ...(obj(raw.recaps) ? { recaps: cleanRecaps(raw.recaps) } : {}),
     ...(Number.isInteger(raw.familyMoveV) && raw.familyMoveV > 0 && raw.familyMoveV < 1000 ? { familyMoveV: raw.familyMoveV as number } : {}),
+    ...(Number.isInteger(raw.familyCopyV) && raw.familyCopyV > 0 && raw.familyCopyV < 1000 ? { familyCopyV: raw.familyCopyV } : {}),
+    ...(Array.isArray(raw.familyCopies) ? { familyCopies: [...new Set(raw.familyCopies.filter((x: unknown): x is FamilySection => typeof x === "string" && (TOGGLEABLE as readonly string[]).includes(x)))].slice(0, 120) } : {}),
     ...(Array.isArray(raw.movedToFamily) ? { movedToFamily: [...new Set(raw.movedToFamily.filter((x: unknown): x is string => typeof x === "string" && x.length <= 80))].slice(0, 200) as string[] } : {}),
     stickies: rows(raw.stickies, LIMITS.stickies, (r) => ({ id: id(r.id), text: str(r.text, 1000), color: color(r.color, NOTE_COLORS[0]), x: num(r.x, 0, 1, 0.5), y: int(r.y, 0, 6000, 40) })),
     randomLists: rows(raw.randomLists, LIMITS.randomLists, (r) => {
@@ -668,7 +764,13 @@ export function cleanFamily(input: unknown): Family {
       return { id: id(r.id), url, title: typedEnd(str(r.title, BROWSER_LIMITS.title)) || hostOf(url) };
     }),
     ...(() => { const plan = cleanLifePlan(raw.lifePlan); return plan ? { lifePlan: plan } : {}; })(),
+    ...(() => { const automations = cleanAutomations(raw.automations); return automations ? { automations } : {}; })(),
+    ...(() => { const ls = cleanLifeScore(raw.lifeScore); return ls ? { lifeScore: ls } : {}; })(),
+    ...(() => { const ms = cleanMindset(raw.mindset); return ms ? { mindset: ms } : {}; })(),
+    ...(() => { const rs = cleanRise(raw.rise); return rs ? { rise: rs } : {}; })(),
+    ...(() => { const as = cleanAssistant(raw.assistant); return as ? { assistant: as } : {}; })(),
     ...(() => { const daily = cleanDaily(raw.daily); return daily ? { daily } : {}; })(),
+    ...(() => { const hubOpen = cleanHubOpen(raw.hubOpen); return hubOpen ? { hubOpen } : {}; })(),
     linkPage: cleanLinkPage(raw.linkPage),
     habits: rows(raw.habits, LIMITS.habits, (r) => {
       const name = typedEnd(str(r.name, 60));
@@ -684,7 +786,12 @@ export function cleanFamily(input: unknown): Family {
     recipes: rows(raw.recipes, LIMITS.recipes, (r) => {
       const title = typedEnd(str(r.title, 120));
       const ingredients = Array.isArray(r.ingredients) ? r.ingredients.filter((x: unknown) => typeof x === "string" && x.trim()).map((x: string) => x.trim().slice(0, 120)).slice(0, 80) : [];
-      return title ? { id: id(r.id), title, ingredients, steps: str(r.steps, 8000), tags: str(r.tags, 120), servings: int(r.servings, 0, 100), minutes: int(r.minutes, 0, 2000) } : null;
+      if (!title) return null;
+      const book = str(r.book, 60), photo = str(r.photo, 600), source = str(r.source, 600), notes = str(r.notes, 4000);
+      const cooked = Array.isArray(r.cooked) ? [...new Set(r.cooked.map((d: unknown) => day(d)).filter(Boolean) as string[])].sort().reverse().slice(0, 60) : [];
+      return { id: id(r.id), title, ingredients, steps: str(r.steps, 8000), tags: str(r.tags, 120), servings: int(r.servings, 0, 100), minutes: int(r.minutes, 0, 2000),
+        ...(book ? { book } : {}), ...(r.fav === true ? { fav: true } : {}), ...(/^https:\/\/[^\s"'<>]+$/i.test(photo) ? { photo } : {}),
+        ...(/^https?:\/\/[^\s"'<>]+$/i.test(source) ? { source } : {}), ...(notes ? { notes } : {}), ...(cooked.length ? { cooked } : {}) };
     }),
     meals: rows(raw.meals, LIMITS.meals, (r) => {
       const date = day(r.date), text = typedEnd(str(r.text, 120));
@@ -720,6 +827,7 @@ export function cleanFamily(input: unknown): Family {
     sleepApp: cleanSleepApp(raw.sleepApp),
     sleepFinder: cleanSleepFinder(raw.sleepFinder),
     earshot: cleanEarshot(raw.earshot),
+    sports: cleanSports(raw.sports),
     workouts: rows(raw.workouts, LIMITS.workouts, (r) => {
       const date = day(r.date), exercise = typedEnd(str(r.exercise, 60));
       return date && exercise ? { id: id(r.id), date, exercise, sets: int(r.sets, 0, 100), reps: int(r.reps, 0, 1000), weight: num(r.weight, 0, 5000), unit: oneOf(r.unit, ["lb", "kg"] as const, "lb") } : null;
@@ -743,6 +851,11 @@ export function cleanFamily(input: unknown): Family {
     }),
     kit: cleanKit(raw.kit),
     kitInstalled: Array.isArray(raw.kitInstalled) ? raw.kitInstalled.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) : [],
+    // Only once there have been some (an empty list stays, so deleting the last one is saved too).
+    ...(Array.isArray(raw.tables) ? { tables: cleanTables(raw.tables) } : {}),
+    fitInstalled: Array.isArray(raw.fitInstalled) ? [...new Set(raw.fitInstalled.filter((x: unknown): x is string => typeof x === "string" && /^life-fit-[a-z-]{2,20}$/.test(x)))].slice(0, 40) as string[] : [],
+    ...(raw.fitSplit === true ? { fitSplit: true } : {}),
+    ...(Array.isArray(raw.menuOrder) ? { menuOrder: raw.menuOrder.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) } : {}),
     savedQuotes: Array.isArray(raw.savedQuotes) ? [...new Set(raw.savedQuotes.filter((x: unknown) => typeof x === "string" && x && (x as string).length <= 40))].slice(0, LIMITS.savedQuotes) as string[] : [],
     lock: cleanLock(raw.lock),
     notesInstalled: Array.isArray(raw.notesInstalled) ? [...new Set(raw.notesInstalled.filter((x: unknown): x is string => typeof x === "string" && !!x && x.length <= 60))].slice(0, 20) : [],
@@ -774,6 +887,7 @@ export function cleanFamily(input: unknown): Family {
     driveInstalled: bool(raw.driveInstalled, false),
     dropInstalled: bool(raw.dropInstalled, false),
     briefOff: bool(raw.briefOff, false),
+    tipsOff: bool(raw.tipsOff, false),
     kitchen: cleanKitchen(raw.kitchen),
     bundleSet: Object.fromEntries(Object.entries(obj(raw.bundleSet) || {}).filter(([k, v]) => BUNDLE_BY_SECTION.has(k) && v === true)),
     superPages: cleanSuperPages(raw.superPages),
@@ -845,7 +959,7 @@ export const addDays = (s: string, n: number) => { const d = fromDay(s); d.setDa
 export const weekStart = (s: string) => addDays(s, -fromDay(s).getDay());
 export const monthKey = (s: string) => s.slice(0, 7);
 export const daysBetween = (a: string, b: string) => Math.round((fromDay(b).getTime() - fromDay(a).getTime()) / 86_400_000);
-/** Whether a section shows: the usual ones unless switched off, Plugin Gallery add-ons only once added. */
+/** Whether a section shows: the usual ones unless switched off, Plugin Store add-ons only once added. */
 export const isOn = (section: FamilySection, f: Pick<Family, "sections">): boolean => {
   if (RETIRED_SECTIONS.includes(section)) return false;
   const bundle = BUNDLE_BY_SECTION.get(section);
@@ -905,7 +1019,50 @@ export function choreOwner(c: Chore, date: string): string {
   const weeks = Math.floor(daysBetween("2024-01-07", weekStart(date)) / 7);
   return c.rotation[((weeks % c.rotation.length) + c.rotation.length) % c.rotation.length];
 }
-export const choreDueOn = (c: Chore, date: string) => !c.days.length || c.days.includes(fromDay(date).getDay());
+const monthIndex = (s: string) => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1;
+const monthStart = (i: number) => `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+const monthLength = (i: number) => new Date(Math.floor(i / 12), (i % 12) + 1, 0).getDate();
+/**
+ * The window a chore's date falls in, for "any day in the window" chores: the first and last day of the
+ * every-N days, weeks or months block that holds `date`. Null for a chore with a set day.
+ */
+export function choreWindow(c: Chore, date: string): { from: string; to: string } | null {
+  const unit = c.unit || "week", every = Math.max(1, c.every || 1), start = c.start || "2024-01-07";
+  if (!c.flex || (unit === "day" && every === 1)) return null;
+  if (unit === "day") {
+    const n = daysBetween(start, date), from = addDays(start, n - (((n % every) + every) % every));
+    return { from, to: addDays(from, every - 1) };
+  }
+  if (unit === "week") {
+    const w = Math.floor(daysBetween(weekStart(start), weekStart(date)) / 7), from = addDays(weekStart(start), (w - (((w % every) + every) % every)) * 7);
+    return { from, to: addDays(from, every * 7 - 1) };
+  }
+  const m = monthIndex(date) - monthIndex(start), first = monthIndex(start) + m - (((m % every) + every) % every);
+  return { from: monthStart(first), to: addDays(monthStart(first + every), -1) };
+}
+/**
+ * Whether a chore is on the list for a date. Pass the done list (family.choreDone) so an "any day in the window"
+ * chore drops off once it's done in that window (it stays, ticked, on the day it was done). Without the done
+ * list such a chore shows every day of its window.
+ */
+export function choreDueOn(c: Chore, date: string, done?: readonly Pick<ChoreDone, "choreId" | "date">[]): boolean {
+  if (c.start && date < c.start) return false;
+  const unit = c.unit || "week", every = Math.max(1, c.every || 1), start = c.start || "2024-01-07";
+  const win = choreWindow(c, date);
+  if (win) {
+    if (!done) return true;
+    const inWindow = done.filter((d) => d.choreId === c.id && d.date >= win.from && d.date <= win.to);
+    return !inWindow.length || inWindow.some((d) => d.date === date);
+  }
+  if (unit === "day") return (((daysBetween(start, date) % every) + every) % every) === 0;
+  if (unit === "month") {
+    const m = monthIndex(date) - monthIndex(start);
+    if (((m % every) + every) % every) return false;
+    return Number(date.slice(8)) === Math.min(Number(start.slice(8)), monthLength(monthIndex(date)));
+  }
+  if (every > 1 && ((Math.floor(daysBetween(weekStart(start), weekStart(date)) / 7) % every) + every) % every) return false;
+  return !c.days.length || c.days.includes(fromDay(date).getDay());
+}
 export const choreDoneOn = (f: Family, choreId: string, date: string) => f.choreDone.find((d) => d.choreId === choreId && d.date === date);
 export function toggleChore(f: Family, c: Chore, date: string, makeId: () => string): Family {
   const done = choreDoneOn(f, c.id, date);

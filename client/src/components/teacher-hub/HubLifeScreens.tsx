@@ -9,7 +9,7 @@ import { applyFamilyToWorkspace, familyFromWorkspace } from "@shared/hubSwap";
 import type { Family } from "@shared/familyHub";
 import type { Workspace } from "@shared/teacherHub";
 
-export default function HubLifeScreen({ which, workspace, setWorkspace, today, makeId, say, openTasks }: {
+export default function HubLifeScreen({ which, workspace, setWorkspace, today, makeId, say, openTasks, onFill }: {
   which: "notes" | "calendar" | "journal";
   workspace: Workspace;
   setWorkspace: Dispatch<SetStateAction<Workspace>>;
@@ -17,6 +17,8 @@ export default function HubLifeScreen({ which, workspace, setWorkspace, today, m
   makeId: () => string;
   say: (message: string) => void;
   openTasks?: () => void;
+  /** Fill with AI, shown in the calendar's heading row (Dec 7, 2026). */
+  onFill?: () => void;
 }) {
   const family = useMemo(
     () => familyFromWorkspace(workspace),
@@ -36,5 +38,5 @@ export default function HubLifeScreen({ which, workspace, setWorkspace, today, m
   const common = { family, setFamily, today, makeId, say };
   if (which === "notes") return <Notes {...common} heading={{ title: "My notes", blurb: "Student, class and meeting notes, plus codes, contacts and ideas. Pinned notes stay at the top." }} />;
   if (which === "journal") return <Journal {...common} />;
-  return <FamilyCalendar {...common} tasks={tasks} onOpenTasks={openTasks || (() => {})} heading={{ title: "My calendar", blurb: "Your meetings, classes and plans in one place. Switch calendars on or off to see just what you need." }} />;
+  return <FamilyCalendar {...common} tasks={tasks} onOpenTasks={openTasks || (() => {})} onFill={onFill} heading={{ title: "My calendar", blurb: "Your meetings, classes and plans in one place. Switch calendars on or off to see just what you need." }} />;
 }

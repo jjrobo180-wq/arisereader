@@ -1,4 +1,4 @@
-/* The Plugin Gallery keeps one design in every look. It opens on the page body, and the body carries the look's
+/* The Plugin Store keeps one design in every look. It opens on the page body, and the body carries the look's
    classes so pop-ups take the look's colors (HubLook.tsx); those rules repainted parts of the gallery: the
    look's card color on the search box and on the Plugin of the day's button, the look's corners on every card
    and row, and its display font on the headings. Here the gallery's own shapes, colors and type win. */
@@ -16,7 +16,12 @@
 .hub-look [data-plugin-store] .rounded-xl { border-radius: .75rem !important; }
 .hub-look [data-plugin-store] .rounded-2xl { border-radius: 1rem !important; }
 .hub-look [data-plugin-store] .rounded-3xl { border-radius: 1.5rem !important; }
+.hub-look [data-plugin-store] .rounded-\[0\.6rem\] { border-radius: .6rem !important; }
+.hub-look [data-plugin-store] .rounded-\[0\.7rem\] { border-radius: .7rem !important; }
+.hub-look [data-plugin-store] .rounded-\[0\.8rem\] { border-radius: .8rem !important; }
+.hub-look [data-plugin-store] .rounded-\[0\.9rem\] { border-radius: .9rem !important; }
 .hub-look [data-plugin-store] .rounded-\[0\.95rem\] { border-radius: .95rem !important; }
+.hub-look [data-plugin-store] .rounded-\[1\.2rem\] { border-radius: 1.2rem !important; }
 .hub-look [data-plugin-store] .rounded-\[1rem\] { border-radius: 1rem !important; }
 .hub-look [data-plugin-store] .rounded-\[1\.1rem\] { border-radius: 1.1rem !important; }
 .hub-look [data-plugin-store] .rounded-\[1\.25rem\] { border-radius: 1.25rem !important; }

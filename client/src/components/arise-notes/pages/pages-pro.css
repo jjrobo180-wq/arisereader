@@ -280,3 +280,15 @@ html:has(.an-root.an-pro-dark), body:has(.an-root.an-pro-dark) { background: #0f
 .an-root.an-pro [data-testid="notes-dock-menu"] { background: var(--an-card) !important; color: var(--an-ink) !important; box-shadow: 0 0 0 1px var(--an-line), 0 18px 40px -12px rgba(0,0,0,.25) !important; }
 .an-root.an-pro [data-testid="notes-dock-menu"] button:hover { background: color-mix(in srgb, var(--an-ink) 6%, transparent) !important; }
 .an-root.an-pro [data-testid="notes-dock-menu"] button > span { background: color-mix(in srgb, var(--an-ink) 7%, transparent) !important; color: var(--an-ink); }
+
+/* Nov 30, 2026: one clear New note button on both screens, the rest in a More menu, and Handwrite / Templates as
+   two even buttons (the row of outlined chips and four round buttons read as clutter). */
+.pp-new { display: inline-flex; flex: none; align-items: center; gap: .35rem; height: 2.5rem; padding: 0 1rem 0 .8rem; border-radius: 999px; font-size: .9rem; font-weight: 700; color: #fff; background: var(--pp-accent); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--pp-accent) 70%, transparent); }
+.pp-new:active { transform: scale(.97); }
+.pp-start { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; height: 2.6rem; border-radius: 12px; font-size: .88rem; font-weight: 600; color: var(--an-ink); background: color-mix(in srgb, var(--pp-accent) 9%, var(--an-card)); }
+.pp-start svg { color: var(--pp-accent); }
+.pp-start:active { transform: scale(.98); }
+.pp-more { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 50; min-width: 13rem; padding: .35rem; border-radius: 14px; background: var(--an-card); box-shadow: 0 0 0 1px var(--an-line), 0 18px 40px -16px rgba(0,0,0,.35); }
+.pp-more button { display: flex; width: 100%; align-items: center; gap: .65rem; min-height: 2.75rem; padding: 0 .75rem; border-radius: 10px; font-size: .9rem; font-weight: 500; color: var(--an-ink); text-align: left; }
+.pp-more button svg { width: 1.05rem; height: 1.05rem; color: var(--an-muted); }
+.pp-more button:hover, .pp-more button:focus-visible { background: color-mix(in srgb, var(--an-ink) 6%, transparent); }

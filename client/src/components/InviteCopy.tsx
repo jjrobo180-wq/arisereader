@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loadInviteTemplate } from "@/lib/parentInvites";
 import { richInviteHtml } from "@shared/inviteRich";
+import { webOrigin } from "@/lib/nativeApp";
 
 /** A mailto link that opens the person's own email app with the message written. */
 export function mailtoLink(to: string, subject: string, text: string): string {
@@ -35,7 +36,7 @@ export default function InviteCopy({ studentId, childName = "", note = "", to = 
   const area = useRef<HTMLTextAreaElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   // The same words with the logo and pictures on top, laid out for an email. It follows what is typed in the box.
-  const rich = useMemo(() => richInviteHtml(text, window.location.origin), [text]);
+  const rich = useMemo(() => richInviteHtml(text, webOrigin()), [text]);
   // Kept as one object while the words are the same, so the preview is not redrawn (which would drop a selection made in it).
   const previewHtml = useMemo(() => ({ __html: rich }), [rich]);
   const id = useId();

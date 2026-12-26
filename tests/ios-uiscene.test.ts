@@ -23,6 +23,6 @@ test("the PR builds check the app stays open on an iOS 27 simulator", () => {
   for (const w of ["arisetodo-ios", "podplus-ios"]) {
     const y = read(`.github/workflows/${w}.yml`);
     assert.match(y, /runs-on: xcode-27/, w);
-    assert.match(y, /launchctl list \| grep -q "UIKitApplication:/, w);
+    assert.match(y, /launchctl list \| grep (?:-q )?"UIKitApplication:/, w); // no -q since Dec 12: under pipefail an early exit gave SIGPIPE
   }
 });

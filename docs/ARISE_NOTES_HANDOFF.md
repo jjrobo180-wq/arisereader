@@ -66,7 +66,7 @@ The `swsyalnajzizfwazqwpd` project already has these. The SQL is in `migrations/
   - `client/notes/index.html` + `client/src/notes/main.tsx`: the app at `/notes/`, with sign-in, sign-up and the public share view at `/notes/#/s/<token>`.
   - Install manifest and icons are in `client/public/notes-app/`.
   - `vite.config.ts` now has two inputs.
-- **Inside To Duo:**
+- **Inside To Do:**
   - Route `#/arise-notes?hub=life|work` (`client/src/pages/AriseNotesPage.tsx`).
   - App Store entry `${hub}-arise-notes` in `shared/pluginStore.ts` (OFFICE_APPS).
   - Split-screen pane `arisenotes` in `client/src/lib/duoSplit.ts`.

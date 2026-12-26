@@ -1,7 +1,7 @@
-// Sharing (LifeHub section "linked", opened from Settings): the one place for sharing in Arise To Duo. Everyone
+// Sharing (LifeHub section "linked", opened from Settings): the one place for sharing in Todo Super App. Everyone
 // you're connected to (linked either way, invited, or in an Accountability space with you), what you share with
 // each and what they share with you, one "Add someone", and the links anyone can open without an account.
-// For each thing: Off, View or Edit. Premium apps (Potty Training…) can be shared to edit; LifeHub
+// For each thing: Off, View or Edit. Premium plugins (Potty Training…) can be shared to edit; LifeHub
 // pages are view only. The rules and checks are in shared/profileLinks.ts and server/profileLinks.ts.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronDown, Copy, Eye, Link2, Loader2, Mail, Pencil, Search, Share2, Trash2, UserPlus, Users } from "lucide-react";
@@ -190,7 +190,7 @@ export function ItemIcon({ item }: { item: ShareItem }) {
   return <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: item.color || "#64748b" }} aria-hidden><Icon size={17} /></span>;
 }
 
-/** Off / View / Edit for each thing: premium apps, then every LifeHub app (Edit: one copy you both use). */
+/** Off / View / Edit for each thing: premium plugins, then every LifeHub app (Edit: one copy you both use). */
 function GrantPicker({ grants, setGrants, catalog }: { grants: Grants; setGrants: (g: Grants) => void; catalog: ShareItem[] }) {
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
@@ -227,7 +227,7 @@ function GrantPicker({ grants, setGrants, catalog }: { grants: Grants; setGrants
   </div>;
 }
 
-/** "Add someone", the only one in Arise To Duo (it opens from the Sharing page, and Accountability's Invite goes
+/** "Add someone", the only one in Todo Super App (it opens from the Sharing page, and Accountability's Invite goes
  *  there): send an invite to their email, make a link to send them, or ask to see theirs; pick what's shared. */
 export function LinkSomeoneModal({ family, onClose, onDone, say, initialGrants, initialName = "", initialHow = "email", title = "Add someone" }: { family: Family; onClose: () => void; onDone?: () => void; say: (m: string) => void; initialGrants?: Grants; initialName?: string; initialHow?: "email" | "link" | "ask"; title?: string }) {
   const { token, user } = useAuth();
@@ -260,7 +260,7 @@ export function LinkSomeoneModal({ family, onClose, onDone, say, initialGrants, 
     } catch (err: any) { say(err?.message || "That didn't work. Try again."); } finally { setBusy(false); }
   };
   const send = async () => {
-    const r = await sendLink(url, "Join me on Arise To Duo");
+    const r = await sendLink(url, "Join me on Todo Super App");
     if (r === "cancelled") return;
     setCopied(true); window.setTimeout(() => setCopied(false), 2500);
     say(r === "copied" ? "Link copied. Send it to them." : "Link ready.");

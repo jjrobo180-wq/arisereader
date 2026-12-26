@@ -1,6 +1,7 @@
 import { BookOpen, Home } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { isReaderHost } from "@/lib/hubs";
 
 export default function NotFound() {
   return (
@@ -18,7 +19,7 @@ export default function NotFound() {
           </div>
           <Button asChild className="gap-2 rounded-full px-6">
             <a href="#/" data-testid="not-found-home">
-              <Home className="h-4 w-4" /> Go to Arise Reader
+              <Home className="h-4 w-4" /> {isReaderHost() ? "Go to Arise Reader" : "Go back home"}
             </a>
           </Button>
         </CardContent>

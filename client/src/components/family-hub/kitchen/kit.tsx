@@ -6,7 +6,7 @@ export const btn = "inline-flex items-center justify-center rounded-xl bg-slate-
 export const ghost = "inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-slate-900 hover:text-slate-900 disabled:opacity-30";
 export const link = "text-sm font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4 hover:decoration-slate-900";
 export const quiet = "text-sm font-medium text-slate-500 hover:text-slate-900";
-export const label = "text-[11px] font-semibold uppercase tracking-[.16em] text-slate-400";
+export const label = "text-[11px] font-semibold uppercase tracking-[.16em] text-slate-500";
 export const field = "min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-slate-900";
 export const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`;
 

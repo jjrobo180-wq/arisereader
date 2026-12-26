@@ -186,15 +186,18 @@ export function templateFrom(w: Workout): Routine {
 
 const num = (v: string, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) && v !== "" ? Math.max(lo, Math.min(hi, n)) : d; };
 
-export function TemplateEditor({ routine, list, data, onSave, onClose, onDelete }: { routine: Routine; list: LibraryExercise[]; data: FitData; onSave: (r: Routine) => void; onClose: () => void; onDelete?: () => void }) {
+export function TemplateEditor({ routine, list, data, onSave, onClose, onDelete, building, onStartNow }: { routine: Routine; list: LibraryExercise[]; data: FitData; onSave: (r: Routine) => void; onClose: () => void; onDelete?: () => void;
+  /** Build a workout (Dec 7, 2026): the same editor, named for a workout, with Start workout to do it now. */ building?: boolean; onStartNow?: (r: Routine) => void }) {
   const [r, setR] = useState(routine);
   const [adding, setAdding] = useState(false);
   const units = data.profile.units;
   const set = (i: number, patch: Partial<RoutineItem>) => setR((x) => ({ ...x, exercises: x.exercises.map((e, k) => (k === i ? { ...e, ...patch } : e)) }));
   const move = (i: number, by: number) => setR((x) => { const l = [...x.exercises]; const j = i + by; if (j < 0 || j >= l.length) return x; [l[i], l[j]] = [l[j], l[i]]; return { ...x, exercises: l }; });
   const cell = "mt-1 h-11 w-full rounded-[10px] text-center text-[17px] font-semibold tabular-nums outline-none";
-  return <Sheet title={routine.exercises.length ? "Edit template" : "New template"} onClose={onClose} testId="fit-template-editor" right={<Btn className="!min-h-10" disabled={!r.exercises.length || !r.name.trim()} onClick={() => onSave({ ...r, name: r.name.trim() })} testId="fit-template-save">Save</Btn>}>
-    <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value.slice(0, 60) })} placeholder="Template name, e.g. Push day" aria-label="Template name" className={`${inputCls} mt-2`} style={inputStyle} data-testid="fit-template-name" />
+  return <Sheet title={building ? "Build a workout" : routine.exercises.length ? "Edit template" : "New template"} onClose={onClose} testId="fit-template-editor"
+    right={<Btn kind={building ? "soft" : "primary"} className="!min-h-10" disabled={!r.exercises.length || !r.name.trim()} onClick={() => onSave({ ...r, name: r.name.trim() })} testId="fit-template-save">{building ? "Save as template" : "Save"}</Btn>}
+    footer={onStartNow ? <Btn className="w-full" disabled={!r.exercises.length} onClick={() => onStartNow(r)} testId="fit-build-start"><Play className="h-5 w-5" fill="currentColor" />Start workout</Btn> : undefined}>
+    <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value.slice(0, 60) })} placeholder={building ? "Name it (optional to start), e.g. Push day" : "Template name, e.g. Push day"} aria-label={building ? "Workout name" : "Template name"} className={`${inputCls} mt-2`} style={inputStyle} data-testid="fit-template-name" />
     <textarea value={r.note ?? ""} onChange={(e) => setR({ ...r, note: e.target.value.slice(0, 300) || undefined })} rows={2} placeholder="Notes (optional): warm-up, supersets, how to progress" aria-label="Template notes"
       className="mt-2 w-full resize-none rounded-[12px] px-3 py-2.5 text-[15px] outline-none focus:ring-2" style={inputStyle} />
     <div className="mt-4 space-y-2">{r.exercises.map((e, i) => <Card key={e.id ?? i} className="!p-3">

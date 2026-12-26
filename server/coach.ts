@@ -610,7 +610,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
   }
   const back = (req: any) => {
     const asked = String(req.body?.returnTo || "");
-    try { const u = new URL(asked); if (u.protocol === "https:" && [new URL(deps.appUrl || SITE).host, "arisetodo.com", "www.arisetodo.com"].includes(u.host)) return u.origin + u.pathname; } catch { /* default */ }
+    try { const u = new URL(asked); if (u.protocol === "https:" && [new URL(deps.appUrl || SITE).host, "arisetodo.com", "www.arisetodo.com", "todosuperapp.com", "www.todosuperapp.com"].includes(u.host)) return u.origin + u.pathname; } catch { /* default */ }
     return (deps.appUrl || SITE).replace(/\/$/, "") + "/";
   };
   app.post("/api/coach/trainer/listing/checkout", auth, wrap(async (req) => {

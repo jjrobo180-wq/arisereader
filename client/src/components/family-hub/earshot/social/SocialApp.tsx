@@ -21,13 +21,18 @@ type Screen = { k: "profile"; handle: string } | { k: "post"; post: Post | strin
 const onPodPlus = () => typeof window !== "undefined" && (window as any).__PODPLUS__ === true;
 type Feed = "foryou" | "following" | "clips";
 
-export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPlay, onHush, onCreate, openPerson, onPersonOpened, onSignIn }: {
+export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPlay, onHush, onCreate, openPerson, onPersonOpened, onSignIn, brand = "podster" }: {
+  /** "arise": Arise Social, its own plugin in To Duo (Dec 12, 2026): a social network for everyone (posts, photos, videos,
+   *  polls, stories, messages), so the feed leaves out podcast episode posts and clips (?general=1) and nothing says Podster. */
+  brand?: "podster" | "arise";
   api: Api; say: (m: string) => void; night: boolean; theme: "system" | "light" | "dark"; onThemeChange: (theme: "system" | "light" | "dark") => void;
   onPlay: (show: PodShow, ep: PodEpisode, at?: number) => void; onHush?: () => void;
   onCreate?: () => void; openPerson?: string | null; onPersonOpened?: () => void; onSignIn?: () => Promise<boolean>;
 }) {
   // Always the newest api (signing in changes it), so a retry right after sign-in uses the new session.
   const apiRef = useRef(rawApi); apiRef.current = rawApi;
+  const arise = brand === "arise";
+  const NAME = arise ? "Arise Social" : "Podster Social";
   const api = useCallback<Api>((p, i) => apiRef.current(p, i), []);
   const [me, setMe] = useState<Profile | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("home");
@@ -66,7 +71,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
 
   const needProfile = useCallback(() => { if (me) return false; say("Make your profile first. It takes a few seconds."); setEdit(true); return true; }, [me, say]);
   const ctx: SCtx = useMemo(() => ({
-    api, say, me: me ?? null,
+    api, say, me: me ?? null, general: arise,
     openProfile: (handle) => push({ k: "profile", handle: handle.toLowerCase() }),
     openPost: (post) => push({ k: "post", post }),
     openTag: (tag) => push({ k: "tag", tag: tag.toLowerCase() }),
@@ -76,10 +81,10 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
     needProfile,
     signIn: () => (onSignIn ? onSignIn() : Promise.resolve(false)),
     play: onPlay, hush: () => { audio.stop(); onHush?.(); },
-  }), [api, say, me, push, needProfile, onSignIn, onPlay, onHush, audio]);
+  }), [api, say, me, push, needProfile, onSignIn, onPlay, onHush, audio, arise]);
 
   // The For You / Following feed, page after page.
-  const list = usePaged<Post, string | number>((c) => api(`/api/earshot/social/feed?tab=${feed === "following" ? "following" : "foryou"}${c != null ? (feed === "following" ? `&before=${encodeURIComponent(String(c))}` : `&page=${c}`) : ""}`).then((b) => ({ items: b.posts || [], next: b.next ?? null })), [feed === "clips" ? "foryou" : feed]);
+  const list = usePaged<Post, string | number>((c) => api(`/api/earshot/social/feed?tab=${feed === "following" ? "following" : "foryou"}${arise ? "&general=1" : ""}${c != null ? (feed === "following" ? `&before=${encodeURIComponent(String(c))}` : `&page=${c}`) : ""}`).then((b) => ({ items: b.posts || [], next: b.next ?? null })), [feed === "clips" ? "foryou" : feed]);
   useEffect(() => { if (feed === "clips" && !clips) api("/api/earshot/social/feed?tab=clips").then((b) => setClips(b.posts || [])).catch(() => setClips([])); }, [feed, clips, api]);
   const oldCtx: OldCtx = { api, say, onPlay, audio, me: me ?? null, person: ctx.openProfile, comments: (p) => ctx.openPost(p as Post), repost: (p) => ctx.compose({ quote: p as Post }), needProfile: () => { needProfile(); } };
 
@@ -123,9 +128,9 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
           {me ? <Avatar p={me} size={34} /> : <span className="elev grid h-8 w-8 place-items-center rounded-full"><User size={16} /></span>}
         </button>
         <div className="sx-feed-heading">
-          <span className="sx-mobile-brand">Podster<small>SOCIAL</small></span>
+          <span className="sx-mobile-brand">{arise ? "Arise" : "Podster"}<small>SOCIAL</small></span>
           <h1 className="sx-desktop-heading">Home</h1>
-          <p className="sx-desktop-subheading">Conversations worth being part of.</p>
+          <p className="sx-desktop-subheading">{arise ? "What your people are up to." : "Conversations worth being part of."}</p>
         </div>
         <button type="button" onClick={() => push({ k: "activity" })} aria-label={counts.notes ? `Notifications, ${counts.notes} unread` : "Notifications"} className="sx-header-alert">
           <Bell size={20} />{counts.notes > 0 && <span className="sx-count">{counts.notes > 99 ? "99+" : counts.notes}</span>}
@@ -133,7 +138,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
       </div>
       <div className="sx-feed-tabs" role="tablist">
         {/* Podster has no Clips tab (taken out October 2026); LifeHub keeps it. */}
-        {([["foryou", "For you"], ["following", "Following"], ...(onPodPlus() ? [] : [["clips", "Clips"]])] as [Feed, string][]).map(([v, l]) =>
+        {([["foryou", "For you"], ["following", "Following"], ...(onPodPlus() || arise ? [] : [["clips", "Clips"]])] as [Feed, string][]).map(([v, l]) =>
           <button key={v} type="button" role="tab" aria-selected={feed === v} onClick={() => (feed === v ? list.reset() : setFeed(v))} className={feed === v ? "sx-feed-tab sx-feed-tab-active" : "sx-feed-tab"}>{l}</button>
         )}
       </div>
@@ -147,8 +152,8 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
       </div> : me === null && <div className="sx-join">
         <p className="sx-join-eyebrow">YOUR COMMUNITY STARTS HERE</p>
         <p className="text-[19px] font-semibold">Your voice belongs in the conversation.</p>
-        <p className="muted mt-2 text-[14px] leading-relaxed">Create a profile to share posts, follow creators and connect with people who listen like you do.</p>
-        <PillButton kind="accent" className="mt-4" onClick={() => setEdit(true)}>Join Podster Social</PillButton>
+        <p className="muted mt-2 text-[14px] leading-relaxed">{arise ? "Make a profile to share posts, photos, videos and stories, follow friends and family, and message each other." : "Create a profile to share posts, follow creators and connect with people who listen like you do."}</p>
+        <PillButton kind="accent" className="mt-4" onClick={() => setEdit(true)}>Join {NAME}</PillButton>
       </div>}
       {!list.items && <><PostSkeleton /><PostSkeleton /><PostSkeleton /></>}
       {list.items?.map((p) => <PostCard key={p.id} post={p} ctx={ctx} onChange={(np) => list.patch(p.id, () => np)} onGone={() => list.patch(p.id, () => null)} />)}
@@ -169,8 +174,8 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
     <style>{SX_CSS}</style>
     <div className="sx-workspace">
       <aside className="sx-left-sidebar" aria-label="Social navigation">
-        <div className="sx-brand" aria-label="Podster Social">
-          <span className="sx-brand-word">pod<span>+</span></span>
+        <div className="sx-brand" aria-label={NAME}>
+          <span className="sx-brand-word">{arise ? "arise" : <>pod<span>+</span></>}</span>
           <span className="sx-brand-tag">SOCIAL</span>
         </div>
         <div className="sx-sidebar-menu">
@@ -181,7 +186,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
           <button type="button" className={tab === "me" ? "sx-side-link sx-side-link-active" : "sx-side-link"} aria-current={tab === "me" ? "page" : undefined} onClick={() => goTab("me")}><User size={22} strokeWidth={1.8} /><span>Profile</span></button>
         </div>
         <button type="button" onClick={() => (needProfile() ? null : setCreate(true))} className="sx-side-create"><Plus size={19} /><span>Create post</span></button>
-        <div className="sx-side-appearance" role="group" aria-label="Appearance">
+        {!arise && <div className="sx-side-appearance" role="group" aria-label="Appearance">
           <span className="sx-side-bottom-label">APPEARANCE</span>
           <div className="sx-side-theme-options">
             {([["system", "Auto", Monitor], ["light", "Light", Sun], ["dark", "Dark", Moon]] as const).map(([value, label, Icon]) => (
@@ -189,7 +194,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
                 className={theme === value ? "sx-side-theme-active" : ""} title={value === "system" ? "Follow device appearance" : `${label} mode`}><Icon size={15} strokeWidth={1.8} /><span>{label}</span></button>
             ))}
           </div>
-        </div>
+        </div>}
         <div className="sx-side-bottom">
           <span className="sx-side-bottom-label">YOUR ACCOUNT</span>
           <button type="button" className="sx-account-row" onClick={() => (me ? goTab("me") : setEdit(true))}>
@@ -198,7 +203,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
           </button>
         </div>
       </aside>
-      <main className="sx-main-column" aria-label="Podster social feed">
+      <main className="sx-main-column" aria-label={`${NAME} feed`}>
         <div className="sx-screens">
           {(["home", "search", "messages", "me"] as Tab[]).filter((t) => seenTabs.has(t)).map((t) => {
             const layers = [{ key: `${t}:root`, node: roots[t] }, ...stacks[t].map((s, i) => ({ key: `${t}:${i}:${s.k}`, node: screen(s) }))];
@@ -212,13 +217,13 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
           })}
         </div>
       </main>
-      <aside className="sx-right-sidebar" aria-label="Discover on Podster">
-        <button type="button" className="sx-discovery-search" onClick={() => goTab("search")}><Search size={18} /><span>Search Podster Social</span></button>
+      <aside className="sx-right-sidebar" aria-label={`Discover on ${NAME}`}>
+        <button type="button" className="sx-discovery-search" onClick={() => goTab("search")}><Search size={18} /><span>Search {NAME}</span></button>
         <section className="sx-discovery-card">
           <div className="sx-panel-heading"><TrendingUp size={18} /><h2>What's happening</h2></div>
           {discover === null ? <p className="sx-discovery-muted">Loading conversations...</p> : discover.tags.length ? discover.tags.slice(0, 5).map((t, i) =>
             <button key={t.tag} type="button" className="sx-trend" onClick={() => push({ k: "tag", tag: t.tag }, "home")}>
-              <span className="sx-trend-kicker">Trending in Podster · {i + 1}</span>
+              <span className="sx-trend-kicker">Trending{arise ? "" : " in Podster"} · {i + 1}</span>
               <strong>#{t.tag}</strong>
               <span className="sx-trend-meta">{t.posts.toLocaleString()} posts</span>
             </button>
@@ -233,14 +238,14 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
               <button type="button" className="sx-follow-info" onClick={() => push({ k: "profile", handle: p.handle }, "home")}>
                 <strong>{p.name}{p.verified ? <span className="sx-official-mark" aria-label="Verified official account">✓</span> : null}</strong>
                 <small>@{p.handle}</small>
-                {p.handle === "jjrobo180" && <span className="sx-official-hint">Official Podster account</span>}
+                {p.handle === "jjrobo180" && <span className="sx-official-hint">Official {arise ? "Arise" : "Podster"} account</span>}
               </button>
               <button type="button" className={p.followed ? "sx-follow-action sx-followed" : "sx-follow-action"} aria-label={p.followed ? `Unfollow @${p.handle}` : `Follow @${p.handle}`} onClick={() => toggleFollow(p)}>{p.followed ? "Following" : "Follow"}</button>
             </div>
-          ) : <p className="sx-discovery-muted">Creators and listeners will appear here.</p>}
+          ) : <p className="sx-discovery-muted">{arise ? "People to follow will appear here." : "Creators and listeners will appear here."}</p>}
           <button type="button" className="sx-see-more" onClick={() => goTab("search")}>Discover more people <span aria-hidden="true">→</span></button>
         </section>
-        <p className="sx-right-footer">Podster Social · Your community, your conversations.</p>
+        <p className="sx-right-footer">{NAME} · Your community, your conversations.</p>
       </aside>
     </div>
 
@@ -261,7 +266,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
     {create && <ActionSheet onClose={() => setCreate(false)} items={[
       { label: "Post", icon: <PenSquare size={20} />, onClick: () => setCompose({}) },
       { label: "Story", icon: <Clapperboard size={20} />, onClick: () => setMaker(true) },
-      { label: "Podcast episode or go live", icon: <Mic size={20} />, onClick: () => onCreate?.() },
+      ...(arise ? [] : [{ label: "Podcast episode or go live", icon: <Mic size={20} />, onClick: () => onCreate?.() }]),
     ]} />}
     {compose && <Composer ctx={ctx} quote={compose.quote} onClose={() => setCompose(null)} onPosted={(p) => { setCompose(null); if (feed !== "clips") list.prepend(p); say("Your post was sent."); }} />}
     {edit && <EditProfile ctx={ctx} initial={me ?? null} onClose={() => setEdit(false)} onSaved={(p) => { setEdit(false); setMe(p); }} />}
@@ -272,7 +277,7 @@ export function SocialApp({ api: rawApi, say, night, theme, onThemeChange, onPla
     {sharing && <ActionSheet onClose={() => setSharing(null)} items={[
       { label: "Send in a message", icon: <Send size={20} />, onClick: () => (needProfile() ? null : setSendTo(sharing)) },
       { label: "Copy link", icon: <Link2 size={20} />, onClick: () => { void navigator.clipboard?.writeText(linkTo(`post/${sharing.id}`)).then(() => say("Link copied."), () => say(linkTo(`post/${sharing.id}`))); } },
-      { label: "Share via…", icon: <Send size={20} />, onClick: () => void shareOrCopy(linkTo(`post/${sharing.id}`), "Podster", say) },
+      { label: "Share via…", icon: <Send size={20} />, onClick: () => void shareOrCopy(linkTo(`post/${sharing.id}`), arise ? "Arise Social" : "Podster", say) },
     ]} />}
     {sendTo && <PeoplePicker ctx={ctx} title="Send to" onClose={() => setSendTo(null)} onPick={(p) => {
       const post = sendTo; setSendTo(null);

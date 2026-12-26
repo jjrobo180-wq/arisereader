@@ -41,6 +41,8 @@ export function pptxToText(file: Buffer, maxChars = 40_000): string {
 export function readUploads(raw: unknown, maxChars: number): ReadUploads {
   const list = Array.isArray(raw) ? raw : [];
   if (list.length > UPLOAD_LIMITS.files) throw new UploadError(`Add up to ${UPLOAD_LIMITS.files} files at a time.`);
+  const total = list.reduce((s, f) => s + (typeof f?.data === "string" ? Math.floor(f.data.length * 0.75) : 0), 0);
+  if (total > UPLOAD_LIMITS.totalBytes) throw new UploadError(`Those files add up to more than ${Math.round(UPLOAD_LIMITS.totalBytes / 1_000_000)} MB. Add fewer at a time.`);
   const texts: string[] = [], attachments: string[] = [];
   for (const f of list) {
     const name = String(f?.name ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 160);

@@ -1,4 +1,4 @@
-// Reminders in the Arise To Duo iPhone app (plugin: @capacitor/local-notifications). The website sends
+// Reminders in the Todo Super App iPhone app (plugin: @capacitor/local-notifications). The website sends
 // LifeHub and WorkHub reminders by Web Push, which an App Store app can't receive. In the app the
 // same reminders are worked out on the phone (shared/todoReminders.ts and shared/hubReminders.ts,
 // the exact rules the server uses) and handed to iOS as scheduled notifications for the next
@@ -9,6 +9,7 @@ import { dueFamilyReminders, dueTodoReminders, goUrl, prepareTodoReminders } fro
 import type { Workspace } from "@shared/teacherHub";
 import { hasNativePlugin, isNativeApp, nativeCall, nativeListen, notificationHash } from "@/lib/nativeApp";
 import { startApplePush, stopApplePush } from "@/lib/applePush";
+import { isMealReminder, mealCheckin } from "@shared/rise";
 
 /** "family" is FamilyHub's shared check-ins and chores (Nov 24, 2026). */
 export type ReminderKind = "life" | "work" | "family";
@@ -19,6 +20,21 @@ const STEP_MS = 5 * 60_000;
 const AHEAD_MS = 72 * 3600_000;
 /** iOS keeps at most 64 waiting notifications for an app; the three hubs share them. */
 export const MOST_PER_KIND: Record<ReminderKind, number> = { life: 26, work: 24, family: 14 };
+/** Each hub's share once Health & Fitness's repeating reminders (bedtime, morning check-in, water...) have
+ *  their room: those are counted by pages/fit/fitNative.ts. Without this the hubs filled all 64 and iPhone
+ *  dropped the sleep reminders. */
+export function mostFor(kind: ReminderKind, fitCount: number): number {
+  // Arise Intelligence's check-ins (lib/aiCheckins.ts) keep their few spots too.
+  let checkins = 0; try { checkins = Number(localStorage.getItem("arise-ai-checkin-count")) || 0; } catch { /* none */ }
+  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins));
+  return Math.max(4, Math.floor((MOST_PER_KIND[kind] * room) / 64));
+}
+const fitCount = () => { try { return Number(localStorage.getItem("arise-fit-local-count")) || 0; } catch { return 0; } };
+/** A tapped Health & Fitness reminder (arisefit://do/sleep-start) opens Health & Fitness inside To Do and does it. */
+export function fitLinkHash(url: string): string | null {
+  const a = /^arisefit:\/\/do\/([a-z-]+)/i.exec(url)?.[1];
+  return a ? `/lifehub?go=cooked&do=${a.toLowerCase()}` : null;
+}
 
 const flagKey = (kind: ReminderKind) => `arise_native_reminders:${kind}`;
 /** One switch for both hubs (LifeHub and WorkHub start out the same; October 2026). */
@@ -66,7 +82,7 @@ export const nativeRemindersOn = (kind: ReminderKind) => store.get(BOTH_KEY) ===
 
 const call = (method: string, options?: unknown) => nativeCall(PLUGIN, NAME, method, options).catch((e: any) => {
   const msg = String(e?.message || e || "");
-  if (/not implemented|unimplemented|plugin/i.test(msg)) throw new Error("Reminders aren't in this version of the app yet. Update Arise To Duo, then try again.");
+  if (/not implemented|unimplemented|plugin/i.test(msg)) throw new Error("Reminders aren't in this version of the app yet. Update Todo Super App, then try again.");
   throw new Error(msg || "Reminders didn't answer. Try again.");
 });
 
@@ -77,6 +93,8 @@ export function reminderId(key: string): number {
   return (h >>> 1) || 1;
 }
 
+/** The button set on meal reminders. */
+export const MEAL_ACTIONS = "arise-meal";
 export type PlannedReminder = HubReminder & { at: number };
 /** Every reminder due from `from` to `from + ahead`, at the five-minute step it first comes due,
  *  exactly as the server's every-few-minutes check would send them. News headlines are left out
@@ -109,7 +127,8 @@ export function nativeNotifications(kind: ReminderKind, plan: PlannedReminder[])
     seen.set(r.at, n + 1);
     return {
       id: reminderId(`${kind}:${r.key}`), title: r.title, body: r.body, threadIdentifier: `${kind}:${r.key}`,
-      schedule: { at: new Date(r.at + n * SAME_TIME_GAP_MS), allowWhileIdle: true }, extra: { url: r.url }, ...soundField(),
+      schedule: { at: new Date(r.at + n * SAME_TIME_GAP_MS), allowWhileIdle: true }, extra: { url: r.url, ...(isMealReminder(r.key) ? { rise: mealCheckin(r.key) } : {}) }, ...soundField(),
+      ...(isMealReminder(r.key) ? { actionTypeId: MEAL_ACTIONS } : {}),
     };
   });
 }
@@ -117,7 +136,7 @@ export function nativeNotifications(kind: ReminderKind, plan: PlannedReminder[])
 /** Asks iOS to allow notifications and turns reminders on, for LifeHub and WorkHub both. */
 export async function turnOnNativeReminders(_kind?: ReminderKind): Promise<void> {
   const res = await call("requestPermissions");
-  if (String(res?.display ?? "") !== "granted") throw new Error("Notifications are off for Arise To Duo. Turn them on in Settings → Notifications → Arise To Duo, then try again.");
+  if (String(res?.display ?? "") !== "granted") throw new Error("Notifications are off for Todo Super App. Turn them on in Settings → Notifications → Todo Super App, then try again.");
   store.set(BOTH_KEY, "1");
   void startApplePush(true); // messages and shares from the server, too
   window.dispatchEvent(new Event(REMINDERS_CHANGED));
@@ -148,10 +167,15 @@ export function installReminderTaps(): void {
   // Nothing is asked here; startApplePush(false) only goes ahead if notifications are already allowed.
   void startApplePush(false);
   try {
+    // The buttons on a meal reminder (Nov 27, 2026): "Same as last time" logs it again; "Log it" opens the check-in on it.
+    void nativeCall(PLUGIN, NAME, "registerActionTypes", { types: [{ id: MEAL_ACTIONS, actions: [{ id: "same", title: "Same as last time", foreground: true }, { id: "log", title: "Log it", foreground: true }] }] }).catch(() => {});
     void nativeListen("LocalNotifications", "localNotificationActionPerformed", (e: any) => {
-      const url = String(e?.notification?.extra?.url || "");
+      let url = String(e?.notification?.extra?.url || "");
       if (!url) return;
-      const hash = notificationHash(url);
+      // "Same as last time": the daily check-in (components/daily/Rise.tsx) logs that meal again from Tasks.
+      const rise = String(e?.notification?.extra?.rise || "");
+      if (e?.actionId === "same" && rise) url = `${url.split("?")[0]}?go=tasks&view=today&rise=${encodeURIComponent(rise)}&act=same`;
+      const hash = notificationHash(url) ?? fitLinkHash(url);
       if (hash !== null) window.location.hash = hash;
     });
   } catch { /* no listener here */ }
@@ -172,7 +196,7 @@ async function cancelScheduled(kind: ReminderKind) {
 export async function scheduleNativeReminders(kind: ReminderKind, workspace: unknown): Promise<number> {
   if (!nativeRemindersOn(kind) || !nativeRemindersAvailable()) return 0;
   const now = Date.now();
-  const plan = planReminders(kind, workspace, now + 60_000, zone()).slice(0, MOST_PER_KIND[kind]);
+  const plan = planReminders(kind, workspace, now + 60_000, zone()).slice(0, mostFor(kind, fitCount()));
   const notifications = plan.length ? nativeNotifications(kind, plan) : [];
   // Same reminders as the ones already waiting on the phone (most edits don't touch them): nothing to
   // redo. Cancelling and re-adding them all after every change made the app hitch a few seconds later.

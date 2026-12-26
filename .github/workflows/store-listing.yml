@@ -43,7 +43,7 @@ jobs:
         run: |
           [[ -f "store/$APP/listing.json" ]] || { echo "::error::No store/$APP/listing.json"; exit 1; }
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
           # Podster's screens need no sign-in (the account is only for the App Review notes).
           if [[ "$APP" == "podster" ]]; then DEMO_USER= DEMO_PASS= node script/storeShots.mjs; else node script/storeShots.mjs; fi
           node script/storeFrames.mjs

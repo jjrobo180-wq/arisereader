@@ -1,10 +1,22 @@
+import { existsSync as turnFileExists, readFileSync } from "node:fs";
+import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
+import { registerVersionRoute, versionInfo } from "./version";
+import { registerReleaseRoutes } from "./releases";
+import { registerSiteEditRoutes } from "./siteEdits";
+import { registerTextFixRoutes } from "./textFixes";
+import { registerOfflineAiRoutes } from "./offlineAi";
 import { registerGoalQuizRoutes } from "./goalQuiz";
 import { registerIepAiRoutes } from "./iepAi";
+import { registerParentEmailAiRoutes } from "./parentEmailAi";
 import { dedupeBooks } from "./bookDedupe";
 import { PLANS, aiProAccessFor, storageTierGb, isStoragePlanKind, grantLive, STORAGE_PLAN_KINDS } from "../shared/plans";
 import { FREE_STORAGE_BYTES } from "../shared/driveApp";
 import { registerDriveAppRoutes } from "./driveApp";
+import { describeWithOpenAI, registerMemoriesRoutes } from "./memories";
+import { registerFamilyPhotosRoutes } from "./familyPhotos";
+import { registerLocalRoutes } from "./local";
+import { registerRoadTripRoutes } from "./roadTrip";
 import { registerLessonShareRoutes } from "./lessonShare";
 import { registerParaTeamRoutes, supabaseParaDb } from "./paraTeam";
 import { nameKey, registerAccountMergeRoutes, supabaseMergeDb, type Candidate } from "./accountMerge";
@@ -39,6 +51,9 @@ import { advisorAccount, advisoriesForSchool, advisoryLabel, advisoryName } from
 import { schoolYearOf } from "../shared/classTeachers";
 import { registerPrizeRoutes } from "./prizes";
 import { registerRewardStoreRoutes, tremendousSender } from "./rewardStore";
+import { catalogOf, readStored, registerHubTemplateRoutes, TEMPLATES_KEY } from "./hubTemplates";
+import { registerTipsRoutes } from "./ariseTips";
+import { registerPublicStoreRoutes } from "./publicStore";
 import { transferIndependentStudents } from "./independentTransfer";
 import { registerSchoolPickerRoutes, SchoolPickError } from "./schoolPicker";
 import { checkSchoolEmail } from "../shared/schoolEmail";
@@ -46,6 +61,8 @@ import { confirmTeacherEmail, createTeacherEmailCodes, resendTeacherCode, teache
 import { usSchoolDirectory } from "./schoolDirectory";
 import { isIndependentSchoolName } from "../shared/independent";
 import { initials, isPrizeSchool, seesFullNames } from "../shared/prizeSchool";
+import { READER_CHALLENGES_KEY, readReaderChallenges, registerReaderChallengeAdmin } from "./readerChallenges";
+import { registerParentMessages } from "./parentMessages";
 import { registerBoardQuestRoutes } from "./boardQuest";
 import { registerPaintballArenaRoutes } from "./paintballArena";
 import { registerRacingRoutes, supabaseSaveStore } from "./racing";
@@ -71,25 +88,31 @@ import { askSiteAi, createHearer, siteAiReady } from "./ariseNotesAi";
 import { createSupabaseLifeStore } from "./ariseNotesHubs";
 import { registerPagesRoutes, startPagesTicker } from "./arisePages";
 import { createSupabasePagesStore } from "./arisePagesStore";
-import { registerAriseTodoRoutes } from "./ariseTodo";
+import { onTodoWorkspaceSaved, registerAriseTodoRoutes } from "./ariseTodo";
 import { registerFamilySpaceRoutes } from "./familySpace";
+import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
+import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
+import { registerWatchDuoRoutes } from "./watchDuo";
+import { ownAsk, ownKeyOf, ownKeyTrouble, registerOwnKeyRoutes } from "./ownAiKey";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
 import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
-import { registerClientErrorRoutes } from "./clientErrors";
+import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
 import { registerTodoShareRoutes } from "./todoShare";
 import { registerFoodLookupRoutes } from "./foodLookup";
 import { registerKrogerRoutes } from "./kroger";
-import { registerFitRoutes } from "./fit";
+import { createSupabaseFitStore, registerFitRoutes } from "./fit";
+import { cleanFit } from "../shared/fit";
 import { mergeIntoFamilyList } from "../shared/fitMealPrep";
 import { cleanFamily } from "../shared/familyHub";
 import { registerCoachRoutes } from "./coach";
 import { registerTalkRoutes } from "./talk";
 import { registerBrowserRoutes } from "./browserCheck";
 import { registerLifePlanRoutes } from "./lifePlan";
-import { ensureSharedSpace, registerAccountabilityRoutes, startAccountabilityTicker } from "./accountability";
+import { checkOffLinkedTasks, checkOffTracked, ensureSharedSpace, registerAccountabilityRoutes, startAccountabilityTicker, type TrackerData } from "./accountability";
+import { makePottyWatcher, POTTY_APP } from "./pottySync";
 import { ACCOUNTABILITY_SHARE } from "../shared/profileLinks";
 import { ACCOUNTABILITY_BELL_TYPE } from "../shared/notifications";
 import { registerOtaRoutes } from "./ota";
@@ -115,25 +138,54 @@ import { createCleaner as createPodcastCleaner, supabaseCleanStore } from "./pod
 import { createAdLibrary } from "./podcastAdLibrary";
 import { registerPassLockRoutes } from "./passLock";
 import { registerProfileLinkRoutes } from "./profileLinks";
+import { TODO_APP_STORE_URL } from "../shared/sharedStoreLink";
 import { registerHubChatRoutes } from "./hubChat";
+import { registerAssistantRoutes } from "./lifeAssistant";
 import { registerAppleHealthRoutes } from "./appleHealth";
 import { registerTodoNewsRoutes } from "./todoNews";
+import { registerTodoSportsRoutes } from "./todoSports";
 import { registerLifehubPluginRoutes } from "./lifehubPlugins";
 import { registerTeacherHubImportRoutes } from "./teacherHubImport";
 import { registerLessonPlannerRoutes } from "./lessonPlanner";
 import { registerGradePlanRoutes } from "./gradePlans";
+import { registerProblemSolverRoutes } from "./problemSolver";
 import { registerAccountLookRoutes } from "./accountLook";
+import { registerWikiRoutes } from "./wikiFeed";
+import { registerScreenRoutes } from "./screenFeed";
+import { registerWartimeRoutes } from "./wartime";
+import { registerWartimeDayRoutes } from "./wartimeDay";
+import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
+import { registerLiveDocs } from "./liveDocs";
+import { registerHubSpaceRoutes } from "./hubSpaces";
+import { registerCollabRoutes, teamChatTeams } from "./collab";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
 import { perplexityChat } from "./aiProvider";
-import { notifyUser, registerProDevice, registerPushRoutes, setNudgeSource } from "./pushNotifications";
+import { notifyAdmins, notifyUser, registerProDevice, registerPushRoutes, setMakerSource, setNudgeSource } from "./pushNotifications";
+import { hasMakerReminders } from "../shared/pluginMaker";
+import { registerPluginMakerAI } from "./pluginMakerAI";
 import { approvePendingQuiz, registerReadyQuizRoutes, type ReadyQuizDeps } from "./readyQuizzes";
 import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQuizzes";
 import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
+import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
+import { hubsFor as sitesHubs, registerAriseSitesRoutes } from "./ariseSites";
+import { bookingHubsFor, registerAriseBookingsRoutes } from "./ariseBookings";
+import { registerReadLaterRoutes } from "./readLater";
+import { registerAriseScanRoutes } from "./ariseScan";
+import { registerCloudFileRoutes } from "./cloudFiles";
+import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
+import { bankKey, registerBankRoutes } from "./plaidBank";
+import { registerMenuUseRoutes } from "./menuUse";
+import { registerAccountPrefsRoutes } from "./accountPrefs";
+import { accountFor, accountKey, finishMicrosoft, registerMailAccountRoutes, sendFromAccount, type AccountDeps } from "./mailAccounts";
+import { askBestJson } from "./bestModel";
+import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
+import { registerRecoveryRoutes } from "./recoveryReferrals";
+import { registerHubFormRoutes } from "./hubForms";
 import { registerAriseSocialRoutes, type ConnectInvite, type SocialUser } from "./ariseSocial";
 import { registerAriseMathRoutes } from "./ariseMath";
 import { registerMathPhotoRoutes } from "./ariseMathPhoto";
@@ -141,7 +193,13 @@ import { createSupabaseFiles, registerTtsBuddyRoutes } from "./ttsBuddy";
 import { createSupabaseKv } from "./fitKv";
 import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
-import { registerKhaElaRoutes } from "./khaEla";
+import { registerOnlineQuizRoutes } from "./onlineQuizzes";
+import { chatPeopleOf, chatTeamSeatOrder, chatTeamsForPlan, registerTeamChatRoutes } from "./teamChat";
+import { registerTaskTagRoutes } from "./taskTags";
+import { familyOf, familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
+import { registerAutomationRoutes } from "./hubAutomations";
+import { FREE_AUTOMATIONS, automationsOf, automationsOn } from "../shared/automations";
+import { aiOffGuard, registerAiOffRoutes } from "./aiOff";
 import { registerClassBehaviorRoutes, createSupabaseBehaviorStore } from "./classBehavior";
 import { registerClassRecordsRoutes, createSupabaseRecordFiles, recordShareKey } from "./classRecords";
 import { cleanShare } from "../shared/classRecords";
@@ -163,6 +221,7 @@ import { lookupPages } from "./bookPages";
 import { ARISE_POINTS, cleanBookPoints, cleanPages, pointsForBook } from "../shared/bookPoints";
 import { createAdminAlerts, type Alert } from "./adminAlerts";
 import { addDismissals, cleanKeys, dismissedKeys, parseDismissals } from "../shared/notificationDismiss";
+import { plainError } from "./plainError";
 import { cleanTeacherChoices, sortInvites, studentsToPrint } from "../shared/parentLetters";
 import { buildAdminFeed, buildMemberFeed, buildTeacherFeed, keyAction, legacyKey, splitReport, type Conversation } from "./notificationFeed";
 import { ALERT_EVENTS } from "../shared/adminAlerts";
@@ -183,6 +242,7 @@ import { confirmPicked, lookupBook, type LookupDeps } from "./bookLookup";
 import type { BookCandidate, QuizVerification } from "../shared/bookMatch";
 import { checkBookContent, contentNotice, isKidSafeSuggestion } from "../shared/bookContent";
 import { answeredWithoutWeb, webFirst } from "./aiChatBackup";
+import { ownedPath } from "../shared/ownedPath";
 
 // Email helper using Resend REST API
 // Supports both direct API key and custom-cred proxy (for published sites)
@@ -925,7 +985,7 @@ function emailConfigured(): boolean {
 // Sends through Resend. A request that times out, is rate limited or hits a Resend outage is tried
 // again (up to three tries); the idempotency key keeps a retry from sending the same email twice.
 // Every email goes out as a complete page with the site's footer (server/emailFormat.ts).
-async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string } = {}): Promise<{ sent: boolean; error?: string }> {
+async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string } = {}): Promise<{ sent: boolean; error?: string }> {
   const hasProxy = PROXY_URL && PROXY_TOKEN;
   if (!emailConfigured()) {
     return { sent: false, error: "No email API key configured" };
@@ -942,8 +1002,10 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   // A teacher's name can go in front of the site's own address, but mail can't truly come "from" their address: their email provider would mark it as fake.
   const fromAddress = /<([^>]+)>/.exec(EMAIL_FROM)?.[1] || EMAIL_FROM;
   const fromName = String(options.fromName || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 60);
-  const from = fromName ? `"${fromName} via Arise Reader" <${fromAddress}>` : EMAIL_FROM;
-  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
+  // `brand`: the app the email is about (Todo Super App's own emails come from "Todo Super App", not "Arise Reader").
+  const brand = String(options.brand || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 40);
+  const from = fromName ? `"${fromName} via ${brand || "Arise Reader"}" <${fromAddress}>` : brand ? `"${brand}" <${fromAddress}>` : EMAIL_FROM;
+  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
   let lastError = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -1200,7 +1262,14 @@ export async function authMiddleware(req: any, res: any, next: any) {
   if (!token) {
     return res.status(401).json({ message: "Not authenticated" });
   }
-  const session = await storage.getSession(token);
+  // Only a sign-in the database says is gone answers 401 (which signs the app out). If the database can't be reached
+  // (a deploy, a slow moment), it's 503: the app keeps the sign-in and tries again.
+  let session: { user: any } | null;
+  try { session = await storage.getSessionOrThrow(token); }
+  catch (e: any) {
+    console.error("[auth] session check:", e?.message);
+    return res.status(503).json({ message: "Couldn't check your sign-in just now. Try again in a moment." });
+  }
   if (!session) {
     return res.status(401).json({ message: "Invalid or expired session" });
   }
@@ -1255,6 +1324,15 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Which commit is live (server/version.ts), so a deploy can be checked after a push.
+  registerVersionRoute(app);
+  // The admin console's Releases page (server/releases.ts): what changed, TestFlight and App Review, with buttons.
+  registerReleaseRoutes(app, authMiddleware, { token: () => process.env.RELEASE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || undefined, fetch: (...a) => fetch(...a), now: () => Date.now(), liveCommit: () => versionInfo().commit });
+  // The website editor (server/siteEdits.ts): admins change the landing pages on the page itself, with ?edit.
+  registerSiteEditRoutes(app, authMiddleware);
+  // Text fixes (server/textFixes.ts): words the admin corrects right in the app, applied by every copy of it.
+  registerOfflineAiRoutes(app, authMiddleware, { getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now() });
+  registerTextFixRoutes(app, authMiddleware, { getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now() });
   // One admin-managed changelog drives both public A.R.I.S.E. domains.
   registerWhatsNewRoutes(app, authMiddleware);
   // Picking a school at sign-up: search the US school list, or (teachers) type one that is missing.
@@ -1417,9 +1495,17 @@ export async function registerRoutes(
   // Build the school search's index shortly after start-up, so the first person to search doesn't wait for it.
   setTimeout(() => { try { usSchoolDirectory().search("warm up"); } catch {} }, 4000).unref?.();
 
+  // Filled in once Chat is set up (below); file sharing (server/userDocs.ts) calls through it.
+  const docSharing: import("./userDocs").DocSharing & { peopleOf: (u: number) => Promise<{ id: number; name: string }[]> } = {
+    findUser: async () => null, teamsOf: async () => [], peopleOf: async () => [], notify: async () => undefined,
+  };
   // Plans and billing. Registered first: its teacher check has to run before every other route.
   // It locks nothing until the admin turns plan rules on, and takes no payment until a Stripe key is set.
   const plans = registerPlanRoutes(app, authMiddleware, adminMiddleware, {
+    // Todo Super App Team pays for one of Chat's teams (shared/teams.ts, server/teamChat.ts): its owner buys, its people
+    // take the seats in the order they joined.
+    chatTeamsOf: (userId) => chatTeamsForPlan(supabaseKV(getAdminSupabase), userId),
+    teamSeatOrder: (teamId) => chatTeamSeatOrder(supabaseKV(getAdminSupabase), teamId),
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
     // storage.getSetting turns a database error into "", which would read as "no plan" and lock a paying teacher out.
@@ -1431,6 +1517,12 @@ export async function registerRoutes(
     userForToken: async (token) => (await storage.getSession(token))?.user ?? null,
     getUser: (id) => storage.getUser(id),
     findUserByUsername: (username) => storage.getUserByUsername(username),
+    // Reader scholarships: the applicant's parent account, by the email they applied with.
+    findParentByEmail: async (email) => {
+      const { data } = await supabase.from("users").select("id, username, display_name, role, email").ilike("email", email.trim()).eq("role", "parent").is("archived_at", null).limit(1);
+      return (data && data[0]) || null;
+    },
+    sendEmail: (to, subject, html) => sendEmail(to, subject, html),
     // students only: a parent account carries its child's teacher too, and must not use up a place
     countTeacherStudents: async (teacherId) => (await storage.getTeacherStudents(teacherId)).filter((u: any) => (u.role || "student") === "student").length,
     countSchoolStudents: async (schoolId) => (await storage.getAllUsers()).filter((u: any) => (u.role || "student") === "student" && Number(u.school_id) === schoolId).length,
@@ -1488,7 +1580,33 @@ export async function registerRoutes(
       const kids = await Promise.all(ids.map((id) => storage.getUser(id)));
       return kids.filter((k: any) => k && k.role === "student" && !k.archivedAt).map((k: any) => ({ id: Number(k.id), schoolId: k.schoolId ?? k.school_id ?? null }));
     },
+    challenges: readReaderChallenges,
   });
+  // Emails to parents from the admin (server/parentMessages.ts).
+  registerParentMessages(app, {
+    auth: authMiddleware, admin: adminMiddleware,
+    testEmail: () => ADMIN_NOTIFY_EMAIL,
+    async parents() {
+      const [rows, links] = await Promise.all([
+        pagedRows((a, b) => supabase.from("users").select("id, username, display_name, email, school_id, role, archived_at").eq("role", "parent").is("archived_at", null).order("id", { ascending: true }).range(a, b)),
+        readParentStudentLinks(),
+      ]);
+      const parents = rows.filter((r: any) => String(r.email || "").includes("@") && !isSampleAccount(r));
+      const kidIds = [...new Set(parents.flatMap((p: any) => normalizeLinkedIds(links[String(p.id)])))];
+      const kids = kidIds.length ? (await supabase.from("users").select("id, display_name, username, school_id, archived_at").in("id", kidIds)).data || [] : [];
+      const kidOf = new Map(kids.filter((k: any) => !k.archived_at).map((k: any) => [Number(k.id), k]));
+      return parents.map((p: any) => {
+        const mine = normalizeLinkedIds(links[String(p.id)]).map((id) => kidOf.get(id)).filter(Boolean) as any[];
+        const schoolIds = [...new Set([p.school_id, ...mine.map((k) => k.school_id)].filter((x) => x).map(Number))];
+        return { id: Number(p.id), name: String(p.display_name || p.username || "").trim(), email: String(p.email).trim(), schoolIds, kids: mine.map((k) => String(k.display_name || k.username || "").trim()).filter(Boolean) };
+      });
+    },
+    schools: classTeacherStore.allSchools,
+    sendEmail: (to, subject, html) => sendEmail(to, subject, html, { fromName: "Arise Reader" }),
+    readLog: () => storage.getSetting("parent_message_log"),
+    saveLog: (json) => storage.upsertSetting("parent_message_log", json),
+  });
+  registerReaderChallengeAdmin(app, { auth: authMiddleware, admin: adminMiddleware, read: readReaderChallenges, save: (list) => storage.upsertSetting(READER_CHALLENGES_KEY, JSON.stringify(list)), allSchools: classTeacherStore.allSchools });
   // The Top Reader Challenge board (server/topReader.ts): students race one by one for the most points.
   registerTopReaderRoutes(app, {
     auth: authMiddleware,
@@ -1558,10 +1676,10 @@ export async function registerRoutes(
       path === "/api/arise-todo/resend-code" ||
       path === "/api/arise-todo/apple-health/sync"),
     async (user) => (user?.role === "parent" || user?.role === "teacher" ? (await plans.todoStatus(user)).access : true),
-    "todo_required", "Arise LifeHub needs Arise To Duo Unlimited.",
+    "todo_required", "Arise LifeHub needs Todo Super App Unlimited.",
   ));
   registerAdminHandoffRoutes(app, authMiddleware, {
-    // Podster's accounts are its own; To Duo Unlimited lives on the Arise account with the same (verified)
+    // Podster's accounts are its own; Todo Super App Unlimited lives on the Arise account with the same (verified)
     // email. Its "Get it on arisetodo.com" opens that account signed in, made now if there isn't one.
     emailAccount: async (email) => {
       if (!looksLikeEmail(email)) return null;
@@ -1584,6 +1702,7 @@ export async function registerRoutes(
   const tvId = () => `tv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   registerTvLinkRoutes(app, authMiddleware, {
     createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
+    readFamilyWorkspace: readFamilyWorkspace,
     // To-dos and chores checked off or added on the Apple TV, saved like the phone saves (only over the copy read).
     changeLife: async (userId, a, day) => {
       let failed: string | null = null;
@@ -1594,6 +1713,17 @@ export async function registerRoutes(
       });
       if (failed) return { ok: false as const, message: failed };
       return r ? { ok: true as const, ...r } : null;
+    },
+    // FamilyHub: the same changes as LifeHub, saved only over the family's copy that was read.
+    changeFamily: async (userId, a, day) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const row = await readFamilyWorkspace(userId);
+        if (!row || !row.workspace) return { ok: false as const, message: "Start or join a family first." };
+        const out = applyLifeTv(JSON.parse(JSON.stringify(row.workspace)), a, day, new Date().toISOString(), tvId);
+        if ("error" in out) return { ok: false as const, message: out.error };
+        if (await saveFamilyWorkspace(userId, out.workspace, row.updatedAt)) return { ok: true as const, created: out.created, message: out.message };
+      }
+      return null;
     },
     changeWork: async (userId, a, day) => {
       const store = createSupabaseWorkspaceStore();
@@ -1607,8 +1737,31 @@ export async function registerRoutes(
       return null;
     },
   });
-  registerClientErrorRoutes(app);
-  // Arise To Duo Free and the $5 upgrade (shared/todoPlan.ts). These run before the routes they
+  // Todo Super App's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
+  // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
+  // Recipes (Premium plugin): save a recipe from a link, and photos of the dish (server/recipes.ts).
+  registerRecipeRoutes(app, authMiddleware, { fetchPage: fetchPublicPage, savePhoto: supabaseRecipePhotos(() => getAdminSupabase()) });
+  registerWatchDuoRoutes(app, authMiddleware, {
+    createSession: (id) => storage.createSession(id),
+    nameOf: async (id) => { const u = await storage.getUser(id); return String(u?.displayName || u?.username || ""); },
+    readLife: readTodoWorkspace,
+    changeLife: async (id, change) => (await updateTodoWorkspace(id, (ws) => ({ workspace: change(ws), result: true }))) === true,
+    readFamily: readFamilyWorkspace,
+    saveFamily: saveFamilyWorkspace,
+    readWork: (id) => createSupabaseWorkspaceStore().get(id),
+    saveWork: async (id, ws, expected) => !!(await createSupabaseWorkspaceStore().save(id, ws, expected)),
+    makeId: () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+    // Sleep Score on the watch (shared/watchSleep.ts): the same Health & Fitness data the phone saves.
+    readFit: (id) => createSupabaseFitStore().get(id),
+    saveFit: (id, data) => createSupabaseFitStore().set(id, cleanFit(data)),
+  });
+  // Crash reports are also kept (newest 300) in settings "client_error_log", so they can be read without the host's logs.
+  const crashes = crashKeeper(
+    async (list) => { await supabase.from("settings").upsert({ key: "client_error_log", value: JSON.stringify(list) }, { onConflict: "key" }); },
+    { load: async () => { const { data } = await supabase.from("settings").select("value").eq("key", "client_error_log").maybeSingle(); try { return data?.value ? JSON.parse(String(data.value)) : []; } catch { return []; } } },
+  );
+  registerClientErrorRoutes(app, { keep: (e) => crashes.add(e) });
+  // Todo Super App Free and the $5 upgrade (shared/todoPlan.ts). These run before the routes they
   // guard. Free has no AI, and up to 3 App Store apps across WorkHub and LifeHub: a save that would
   // add a 4th is refused. Nothing is ever taken away, and an account already over keeps every app
   // it has; it just can't add more.
@@ -1622,39 +1775,88 @@ export async function registerRoutes(
   // How many App Store apps each hub has, for the plan card: kept a few minutes, and forgotten as
   // soon as that hub is saved, so opening a page doesn't download both whole workspaces each time.
   // (The free-plan check on saving below always reads the saved hubs fresh.)
-  const appCounts = new Map<string, { n: number; at: number }>();
+  const appCounts = new Map<string, { n: number; auto: number; at: number }>();
   const appsCount = async (hub: "work" | "life", userId: number): Promise<number> => {
     const key = `${hub}:${userId}`, hit = appCounts.get(key);
     if (hit && Date.now() - hit.at < 5 * 60_000) return hit.n;
-    const n = appsIn(hub, await savedHub(hub, userId));
-    appCounts.set(key, { n, at: Date.now() });
+    const ws = await savedHub(hub, userId);
+    const n = appsIn(hub, ws);
+    // Automations switched on there, for Free's limit (shared/automations.ts), read from the same copy.
+    appCounts.set(key, { n, auto: automationsOn(automationsOf(hub, ws)), at: Date.now() });
     if (appCounts.size > 5000) appCounts.delete(appCounts.keys().next().value!);
     return n;
   };
-  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
-  app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace"], authMiddleware, async (req: any, res, next) => {
+  // AI off (shared/aiOff.ts): an account that switched the AI off is never sent to it, from any hub or phone.
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/arise-todo/grade/label", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/road-trip/pack", "/api/road-trip/story", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, aiOffGuard);
+  registerAiOffRoutes(app, authMiddleware);
+  // Ari with the person's own OpenAI key (server/ownAiKey.ts) isn't counted against Arise's AI uses: OpenAI bills them.
+  const ownKeyDeps = { getSetting: (key: string) => storage.getSetting(key), setSetting: (key: string, value: string) => storage.upsertSetting(key, value) };
+  registerOwnKeyRoutes(app, authMiddleware, ownKeyDeps);
+  app.post("/api/assistant", authMiddleware, async (req: any, res: any, next: any) => {
+    if (await ownKeyOf(ownKeyDeps, Number(req.user?.id)).catch(() => null)) return next();
+    return plans.aiMeter(req, res, next);
+  });
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
+  // Automations (shared/automations.ts, server/hubAutomations.ts): Free's limit on every LifeHub and WorkHub save, and the
+  // once-a-minute runner for time, overdue and calendar rules. Registered before the hubs' own save routes.
+  const workStore = createSupabaseWorkspaceStore();
+  const changeSaved = async <T,>(read: () => Promise<{ workspace: any; updatedAt: string | null } | null>, save: (ws: any, at: string | null) => Promise<boolean>, change: (ws: any) => { workspace: any; result: T } | null): Promise<T | null> => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const row = await read();
+      if (!row?.workspace) return null;
+      const out = change(JSON.parse(JSON.stringify(row.workspace)));
+      if (!out) return null;
+      if (await save(out.workspace, row.updatedAt)) return out.result;
+    }
+    return null;
+  };
+  registerAutomationRoutes(app, authMiddleware, {
+    unlimited: async (user) => (await plans.todoUnlimited(user)).unlimited,
+    savedHub,
+    update: (hub, ownerId, change) => hub === "life" ? updateTodoWorkspace(ownerId, change)
+      : hub === "work" ? changeSaved(() => workStore.get(ownerId), async (ws, at) => !!(await workStore.save(ownerId, ws, at)), change)
+      : changeSaved(() => readFamilyWorkspace(ownerId), (ws, at) => saveFamilyWorkspace(ownerId, ws, at), change),
+    read: async (hub, ownerId) => hub === "life" ? (await readTodoWorkspace(ownerId))?.workspace ?? null
+      : hub === "work" ? (await workStore.get(ownerId))?.workspace ?? null
+      : (await readFamilyWorkspace(ownerId))?.workspace ?? null,
+    familyMembers: async (ownerId) => { const f = await familyPeople(ownerId); return f ? Array.from(new Set([ownerId, ...f.members.map((m) => m.id)])) : [ownerId]; },
+    familyOwner: (userId) => familyOf(userId),
+    notify: (userId, message) => notifyUser(userId, message, "todo"),
+  }, { ticker: process.env.NODE_ENV !== "test" });
+  // FamilyHub's plugins count too (Dec 22, 2026), for everyone in the family: Free's 3 are across WorkHub, LifeHub and
+  // the family's FamilyHub together. A family whose owner is on Unlimited has an unlimited FamilyHub.
+  const familyHubApps = async (userId: number): Promise<number> => appsIn("family", (await readFamilyWorkspace(userId))?.workspace ?? null);
+  app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace", "/api/family-space/workspace"], authMiddleware, async (req: any, res, next) => {
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
       const workspace = req.body?.workspace;
       if (!user || !workspace || typeof workspace !== "object") return next();
-      const hub = req.path.startsWith("/api/teacher-hub") ? "work" : "life";
-      const other = hub === "work" ? "life" : "work";
-      appCounts.delete(`${hub}:${Number(user.id)}`);
+      const id = Number(user.id);
+      const hub = req.path.startsWith("/api/teacher-hub") ? "work" : req.path.startsWith("/api/family-space") ? "family" : "life";
+      appCounts.delete(`${hub}:${id}`);
       const mine = appsIn(hub, workspace);
       // No apps in this hub: this save can't be adding one, so skip the lookups.
       if (mine === 0) return next();
       if ((await plans.todoUnlimited(user)).unlimited) return next();
-      const [before, otherSaved] = await Promise.all([savedHub(hub, Number(user.id)), savedHub(other, Number(user.id))]);
-      const otherApps = appsIn(other, otherSaved);
-      if (growsPastFree(appsIn(hub, before) + otherApps, mine + otherApps)) {
-        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Gallery. Remove one, or get Arise To Duo Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
+      const owner = hub === "family" ? await familyOf(id) : null;
+      if (hub === "family") {
+        if (owner === null) return next(); // the family route answers "start or join a family first"
+        const ownerUser: any = owner === id ? null : await storage.getUser(owner).catch(() => null);
+        if (ownerUser && (await plans.todoUnlimited(ownerUser)).unlimited) return next();
+      }
+      const [work, life, family] = await Promise.all([savedHub("work", id), savedHub("life", id), readFamilyWorkspace(id).then((r) => r?.workspace ?? null)]);
+      const saved = { work: appsIn("work", work), life: appsIn("life", life), family: appsIn("family", family) };
+      const before = saved.work + saved.life + saved.family;
+      const after = before - saved[hub] + mine;
+      if (growsPastFree(before, after)) {
+        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Store. Remove one, or get Todo Super App Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
       }
       next();
     } catch (error: any) {
       // Never bypass subscription enforcement because Stripe or the database is slow:
       // the existing saved hub stays untouched and the person can retry safely.
       console.error("[todo-plan] Could not verify app allowance:", error?.message);
-      return res.status(503).json({ message: "Could not verify your Plugin Gallery allowance. Please try again." });
+      return res.status(503).json({ message: "Could not verify your Plugin Store allowance. Please try again." });
     }
   });
   /** Free or Unlimited, apps added in each hub, and this month's AI, for the hubs' plan card and upgrade box. */
@@ -1662,31 +1864,37 @@ export async function registerRoutes(
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
       const id = Number(user.id);
-      const [plan, ai, work, life, payment, paidProduct] = await Promise.all([
+      const [plan, ai, work, life, family, payment, paidProduct] = await Promise.all([
         plans.todoUnlimited(user), plans.aiUsage(user), appsCount("work", id).catch(() => 0), appsCount("life", id).catch(() => 0),
-        plans.stripeReady(), plans.unlimitedPaidBy(id),
+        familyHubApps(id).catch(() => 0), plans.stripeReady(), plans.unlimitedPaidBy(id),
       ]);
       res.set("Cache-Control", "no-store");
       res.json({
         unlimited: plan.unlimited, via: plan.via, endsAt: plan.endsAt,
-        apps: { work, life, limit: plan.unlimited ? null : FREE_APPS },
+        // FamilyHub's plugins count toward Free's 3 too (Dec 22, 2026).
+        apps: { work, life, family, limit: plan.unlimited ? null : FREE_APPS },
+        automations: { work: appCounts.get(`work:${id}`)?.auto ?? 0, life: appCounts.get(`life:${id}`)?.auto ?? 0, limit: plan.unlimited ? null : FREE_AUTOMATIONS },
         ai: { limit: ai.limit, used: ai.used, left: ai.left },
-        // One paid plan, Arise To Duo Unlimited ($10 a month on the website; the Apple subscription in the app).
+        // One paid plan, Todo Super App Unlimited ($10 a month on the website; the Apple subscription in the app).
         priceCents: PLANS.allAccess.monthlyCents, yearlyCents: null, allAccess: true,
         payment, paidByYou: !!paidProduct, paidProduct, fairUse: FAIR_USE,
+        // The website's free trial for a first-time subscriber (the iPhone app asks Apple instead).
+        trialDays: plan.unlimited || user.isAdmin ? 0 : await plans.webTrialDays(id).catch(() => 0),
       });
     } catch (error: any) {
       res.status(500).json({ message: "Your plan could not be loaded." });
     }
   });
-  // The personal Arise To Duo sign-up confirms its email with the same 6-digit code the teacher
+  // The personal Todo Super App sign-up confirms its email with the same 6-digit code the teacher
   // sign-up uses, so there is one mechanism to get right rather than two.
   registerFamilySpaceRoutes(app, authMiddleware);
+  // Family Safety (shared/familySafety.ts): location sharing, place alerts, drives and SOS inside a FamilyHub family.
+  registerFamilySafetyRoutes(app, authMiddleware, { kv: createSupabaseKv(), family: familyPeople, notify: (userId, m) => notifyUser(userId, m) });
   registerAriseTodoRoutes(app, authMiddleware, {
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
     sendCode: async ({ email, displayName }, code) => {
-      const result = await sendEmail(email, `${code} is your Arise To Duo code`, todoEmailCodeEmail(displayName, code));
+      const result = await sendEmail(email, `${code} is your Todo Super App code`, todoEmailCodeEmail(displayName, code), { brand: "Todo Super App" });
       if (!result.sent) console.error("[arise-todo] could not email a code:", result.error);
       return result.sent;
     },
@@ -1703,7 +1911,29 @@ export async function registerRoutes(
   });
   registerFoodLookupRoutes(app, authMiddleware);
   registerKrogerRoutes(app, authMiddleware);
+  // Accountability follows Health & Fitness and LifeHub's Habits (shared/accountabilityTrack.ts): a person's trackers,
+  // read when a partner looks, and checked after each save so linked to-dos tick themselves off.
+  const trackerFit = createSupabaseFitStore();
+  // Sends like acctDeps.push (defined further down), once it exists.
+  const acctPush = (userId: number, m: { title: string; body: string; url?: string; tag?: string }) => acctDeps.push(userId, m);
+  const lifeHabits = async (userId: number): Promise<TrackerData["habits"]> => {
+    const { data } = await getAdminSupabase().from("arise_todo_workspaces").select("workspace").eq("user_id", userId).maybeSingle();
+    const habits = (data as any)?.workspace?.family?.habits;
+    return Array.isArray(habits) ? habits.map((h: any) => ({ name: String(h?.name || ""), days: Array.isArray(h?.days) ? h.days.filter((d: unknown) => typeof d === "string").slice(-400) : [] })) : [];
+  };
+  const trackersOf = async (userId: number): Promise<TrackerData> => {
+    const [fit, habits] = await Promise.all([trackerFit.get(userId).then((d) => (d ? cleanFit(d) : null)).catch(() => null), lifeHabits(userId).catch(() => [])]);
+    return { fit, habits };
+  };
+  const acctTracked = (userId: number, data: TrackerData, only: Parameters<typeof checkOffTracked>[3]) =>
+    void checkOffTracked({ db: () => getAdminSupabase(), push: (id, m) => acctPush(id, m) }, userId, data, only).catch((e) => console.error("[accountability] tracked:", e?.message));
+  onTodoWorkspaceSaved((userId, ws) => {
+    const habits = ws?.family?.habits;
+    if (!Array.isArray(habits) || !habits.length) return;
+    void (async () => acctTracked(userId, { fit: null, habits: habits.map((h: any) => ({ name: String(h?.name || ""), days: Array.isArray(h?.days) ? h.days : [] })) }, ["habit"]))();
+  });
   registerFitRoutes(app, authMiddleware, {
+    onSaved: (userId, data) => acctTracked(userId, { fit: data, habits: [] }, ["food", "workout", "water", "weight", "sleep"]),
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "").trim().split(/\s+/)[0] || ""; },
     // Cooked+: the account's own plan (server/plans.ts); guest passes are worked out in server/fitPass.ts.
     ownPlus: async (id) => plans.fitPlusOwn(id, (await storage.getUser(id).catch(() => null)) as any),
@@ -1721,7 +1951,18 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
-    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, options) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
+    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
+  });
+  // Plugins people make and sell in the Plugin Store (server/creatorStore.ts): credits, the review queue, payouts.
+  registerCreatorRoutes(app, authMiddleware, {
+    stripeKey: () => plans.adminTodo.stripeKey(),
+    appUrl: APP_URL,
+    isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
+    // A plugin or template sent to be checked tells the admin's phones (Dec 22, 2026).
+    notifyAdmins: (message) => notifyAdmins(message),
+    // Template files use creatorStore's own private "creator-files" bucket (supabaseCreatorFiles: signed upload
+    // links from the maker's device, hour-long download links). The older put/url helper here, from Dec 2, didn't fit
+    // it and broke uploads (Dec 10, 2026).
   });
   // Arise Talk (server/talk.ts): backups, Premium and the AI helpers for the talking app.
   registerTalkRoutes(app, authMiddleware, {
@@ -1734,9 +1975,11 @@ export async function registerRoutes(
   // Older iPhone builds' updater is always told "nothing new"; desktop app downloads (server/ota.ts).
   registerOtaRoutes(app);
   registerContentCatalog(app);
-  // Accountability (an Arise To Duo app): shared to-dos with nudges until done, proof, AI worksheets and quizzes.
+  // Accountability (a Todo Super App feature): shared to-dos with nudges until done, proof, AI worksheets and quizzes.
   const acctDeps = {
     db: () => getAdminSupabase(),
+    kv: createSupabaseKv(),
+    trackers: trackersOf,
     // Each one also goes in the notification bell (both hubs, every device), so it's there even on a phone or
     // computer that never signed up for pushes: they only reached iPhones whose app had reminders on.
     // The automatic nudges ("still to do") stay pushes only, so the bell isn't filled with them.
@@ -1770,7 +2013,7 @@ export async function registerRoutes(
     },
   });
   // Arise Notes, the AI note taker (server/ariseNotes.ts): its own app at /notes/ and an app inside
-  // Arise To Duo. Record or upload, a transcript with times, AI summaries, minutes per plan.
+  // Todo Super App. Record or upload, a transcript with times, AI summaries, minutes per plan.
   const notesStore = createSupabaseNotesStore(() => getAdminSupabase() as any);
   const notesMinutes = registerAriseNotesRoutes(app, authMiddleware, {
     store: notesStore,
@@ -1782,7 +2025,7 @@ export async function registerRoutes(
     // Students under 13 only come through a teacher or a parent: a student account needs one.
     studentAllowed: async (u) => !!u.teacherId || (await getStudentParentIds(Number(u.id))).length > 0,
     push: (userId, message) => notifyUser(userId, message),
-    email: async (to, subject, html) => (await sendEmail(to, subject, html)).sent,
+    email: async (to, subject, html) => (await sendEmail(to, subject, html, { brand: "Todo Super App" })).sent,
     life: createSupabaseLifeStore(() => getAdminSupabase()),
     work: createSupabaseWorkspaceStore(),
     makeQuiz: async (user, q) => {
@@ -1828,7 +2071,7 @@ export async function registerRoutes(
     left: (id) => notesMinutes.left(id),
     spend: (id, m, kind) => notesMinutes.spend(id, m, kind),
   });
-  // Ad-free Podster is part of Arise To Duo Unlimited. In To Duo the listener is the Arise account; in the Podster
+  // Ad-free Podster is part of Todo Super App Unlimited. In To Do the listener is the Arise account; in the Podster
   // app it's the Arise account with the same email as the person's Podster sign-in.
   const adFreeSeen = new Map<string, { ok: boolean; at: number }>();
   const allAccessListener = async (req: any): Promise<boolean> => {
@@ -1851,9 +2094,9 @@ export async function registerRoutes(
   };
   registerEarshotRoutes(app, authMiddleware, { store: supabaseEarshotStore(getAdminSupabase), directory: podcasts, adStore: podcastAds, player: podcastPlayer, socialDb: getAdminSupabase, adFree: allAccessListener });
   registerPodscrollRoutes(app, supabaseEarshotStore(getAdminSupabase, "podscroll"), undefined, podcasts, podcastAds, podcastPlayer, getAdminSupabase, { sendEmail: (to, subject, html) => sendEmail(to, subject, html), adFree: allAccessListener,
-    // Podster inside Arise To Duo: the To Duo sign-in is the Podster sign-in (server/earshot.ts ariseListener).
+    // Podster inside Todo Super App: the To Do sign-in is the Podster sign-in (server/earshot.ts ariseListener).
     ariseUser: async (token) => { const s: any = await storage.getSession(token); const u = s?.user; return u ? { id: Number(u.id), email: u.email ?? null, role: u.role ?? null, displayName: u.displayName ?? null } : null; } });
-  // Contact us (server/supportContact.ts): Arise To Duo's and Podster's Support pages and apps.
+  // Contact us (server/supportContact.ts): Todo Super App's and Podster's Support pages and apps.
   registerSupportRoutes(app, {
     deliver: async (m) => {
       const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -1866,6 +2109,12 @@ export async function registerRoutes(
   attachLivePods(httpServer, getAdminSupabase);
   { const extra = String(process.env.PODSCROLL_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean); attachListenParties(httpServer, (origin) => podscrollAllowed(origin, extra)); }
   registerPassLockRoutes(app, authMiddleware, { passwordHash: async (id) => (await storage.getUser(id))?.password });
+  registerAssistantRoutes(app, authMiddleware, { getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    // Premium plugins' saved data (server/userDocs.ts), so Arise Intelligence can see and act in them.
+    readAppData: (userId, appId) => userDocStore.read(`${userId}/apps/${appId}.json`),
+    listApps: async (userId) => (await userDocStore.list(`${userId}/apps`)).map((f) => f.split("/").pop()!.replace(/\.json$/, "")),
+    ownAsk: async (userId) => { const key = await ownKeyOf(ownKeyDeps, userId); return key ? ownAsk(key) : null; },
+    ownTrouble: ownKeyTrouble });
   registerHubChatRoutes(app, authMiddleware, undefined, undefined, {
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
@@ -1880,6 +2129,7 @@ export async function registerRoutes(
   });
   registerAppleHealthRoutes(app, authMiddleware);
   registerTodoNewsRoutes(app, authMiddleware);
+  registerTodoSportsRoutes(app, authMiddleware);
   registerLifehubPluginRoutes(app, authMiddleware);
   // Merge duplicate copies of the same book quiz (server/bookDedupe.ts): a few seconds after start,
   // then every 6 hours, with a backup saved first whenever something is merged.
@@ -1891,6 +2141,7 @@ export async function registerRoutes(
   // WorkHub goal quizzes (server/goalQuiz.ts): AI writes a quiz from a student's goals, for the teacher.
   registerGoalQuizRoutes(app, authMiddleware);
   registerIepAiRoutes(app, authMiddleware);
+  registerParentEmailAiRoutes(app, authMiddleware);
   // Para Team (server/paraTeam.ts): a teacher's shared space with their paras and 1:1s.
   registerParaTeamRoutes(app, { auth: authMiddleware, raw: raw as any, db: supabaseParaDb(getAdminSupabase) });
   // The no-login lesson plan link a teacher gives their school.
@@ -1900,22 +2151,49 @@ export async function registerRoutes(
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "Teacher"); },
     fileUrl: async (path, name) => { const { data } = await getAdminSupabase().storage.from("life-drive-photos").createSignedUrl(path, 3600); void name; return data?.signedUrl ?? null; },
   });
-  registerDriveAppRoutes(app, authMiddleware, raw, {
-    getAdminSupabase,
-    storageLimitFor: async (userId) => {
-      let best = 0;
-      for (const kind of STORAGE_PLAN_KINDS) {
-        const raw = await storage.getSetting(`plan_${kind}_${userId}`).catch(() => "");
-        if (!raw) continue;
-        try {
-          const grant = JSON.parse(raw);
-          if (grant?.kind === kind && Number(grant.ownerId) === userId && grantLive(grant)) {
-            best = Math.max(best, storageTierGb(kind) * 1024 * 1024 * 1024);
-          }
-        } catch { /* ignore malformed grant */ }
-      }
-      return FREE_STORAGE_BYTES + best;
-    },
+  // The account's storage space (free space, any storage add-on, Todo Super App Unlimited's 50 GB): Drive and Memories share it.
+  const storageLimitFor = async (userId: number): Promise<number> => {
+    let best = 0;
+    for (const kind of STORAGE_PLAN_KINDS) {
+      const raw = await storage.getSetting(`plan_${kind}_${userId}`).catch(() => "");
+      if (!raw) continue;
+      try {
+        const grant = JSON.parse(raw);
+        if (grant?.kind === kind && Number(grant.ownerId) === userId && grantLive(grant)) {
+          best = Math.max(best, storageTierGb(kind) * 1024 * 1024 * 1024);
+        }
+      } catch { /* ignore malformed grant */ }
+    }
+    // Todo Super App Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
+    let unlimited = false;
+    try { const u: any = await storage.getUser(userId); unlimited = !!u && (await plans.todoUnlimited(u)).unlimited; } catch { /* Free's space still applies */ }
+    return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
+  };
+  registerDriveAppRoutes(app, authMiddleware, raw, { getAdminSupabase, storageLimitFor });
+  // Arise PDF's and Arise Scan's files, saved to the account so they're on every device (server/cloudFiles.ts).
+  registerCloudFileRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-files"), storageLimitFor });
+  // Arise Memories (server/memories.ts): the family photo vault, in the same bucket and storage space as Drive.
+  registerMemoriesRoutes(app, authMiddleware, {
+    getAdminSupabase, storageLimitFor, aiMeter: plans.aiMeter,
+    getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v),
+    family: (userId) => familyPeople(userId),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "You"); },
+    ...(process.env.OPENAI_API_KEY ? { describe: describeWithOpenAI } : {}),
+  });
+  // Family Photos (server/familyPhotos.ts): the family's photo feed, with a share link guests can add photos from.
+  registerFamilyPhotosRoutes(app, authMiddleware, {
+    getAdminSupabase, storageLimitFor,
+    getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v),
+    family: (userId) => familyPeople(userId),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
+    notify: (userId, m) => notifyUser(userId, m),
+  });
+  // Arise Arcade's Road trip games (server/roadTrip.ts): fresh questions, and Roadside History's stories, metered.
+  registerRoadTripRoutes(app, authMiddleware, { aiMeter: plans.aiMeter });
+  // Arise Local (server/local.ts): places near you from OpenStreetMap, Arise's own reviews, and plan-a-day with Ari.
+  registerLocalRoutes(app, authMiddleware, {
+    getAdminSupabase, aiMeter: plans.aiMeter, kv: supabaseKV(getAdminSupabase),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
   });
   registerDropAppRoutes(app, authMiddleware, raw, {
     getAdminSupabase,
@@ -1942,18 +2220,18 @@ export async function registerRoutes(
   // Adding to the Hub from AI, photos, files, pasted text and connected calendars.
   registerTeacherHubImportRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // The Lesson Planner's AI helper: ideas, full plans, standards, worksheets, slides, units and reteaches.
-  // Arise Office (Sheets, Docs, Slides) and the premium apps: each person's own files and app data.
+  // Arise WorkHub Essentials (Sheets, Docs, Slides) and the premium plugins: each person's own files and app data.
   const userDocStore = supabaseDocStore(getAdminSupabase);
-  // Linked profiles: share premium apps (Potty Training…) and LifeHub pages with another account (server/profileLinks.ts).
+  // Linked profiles: share premium plugins (Potty Training…) and LifeHub pages with another account (server/profileLinks.ts).
   const profileLinks = registerProfileLinkRoutes(app, authMiddleware, {
     getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
     getUser: (id) => storage.getUser(id), lifeHub: (ownerId) => savedHub("life", ownerId),
     notify: (userId, m) => notifyUser(userId, { title: m.title, body: m.body, url: m.url, tag: "sharing" }),
     inviteEmail: async (email, ownerName) => {
       const { data } = await getAdminSupabase().from("users").select("id").ilike("email", email).limit(1).maybeSingle();
-      if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared Kitchen with you`, body: "Tap to open it and accept.", url: "/#/pro?hub=life", tag: "sharing" }); return; }
+      if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared an app with you`, body: "Tap to see it and accept.", url: "/#/lifehub?go=linked", tag: "sharing" }); return; }
       const site = APP_URL.replace(/\/$/, "");
-      await sendEmail(email, `${ownerName} shared an app with you on Arise To Duo`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Duo.</p><p>Download Arise To Duo, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${site}">Get Arise To Duo</a></p>`);
+      await sendEmail(email, `${ownerName} shared an app with you on Todo Super App`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Todo Super App.</p><p>To see what they shared and keep it up to date together, you need the Todo Super App. This email guides you to download it: get it on the App Store or open it on the web, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${TODO_APP_STORE_URL}">Download Todo Super App on the App Store</a></p><p><a href="${site}/app#/lifehub?go=linked">Or open it on the web</a></p>`, { brand: "Todo Super App" });
     },
     // Accountability turned on for a linked person: the two share an Accountability space (server/accountability.ts).
     lifeWorkspace: {
@@ -1977,8 +2255,30 @@ export async function registerRoutes(
     },
     onActive: async (link) => { if (link.grants[ACCOUNTABILITY_SHARE] && link.viewerId) await ensureSharedSpace(acctDeps, link.ownerId, link.viewerId); },
   });
-  registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp);
-  // Health Nudges (a premium app) sends phone notifications from the settings it saved with the person's app data.
+  // Potty Training, shared (server/pottySync.ts): a log tells the others who share it and checks off linked to-dos.
+  const pottyWatcher = makePottyWatcher({
+    push: (userId, m) => acctDeps.push(userId, m),
+    nameOf: acctDeps.nameOf,
+    sharers: profileLinks.appPeople,
+    checkOff: (userId, what) => checkOffLinkedTasks(acctDeps, userId, "potty", what),
+  });
+  // Your own hubs and sub-hubs, shared with a code (Dec 2, 2026; shared/hubSpaces.ts). Kept in the same storage as files.
+  registerHubSpaceRoutes(app, authMiddleware, userDocStore, async (ids) => {
+    const out = new Map<number, string>();
+    if (!ids.length) return out;
+    const { data } = await getAdminSupabase().from("users").select("id, display_name, username").in("id", ids);
+    for (const p of data ?? []) out.set(Number((p as any).id), String((p as any).display_name || (p as any).username || "Member"));
+    return out;
+  });
+  // Sharing a Docs, Sheets, Slides or Designs file with people or one of Chat's teams (Dec 13, 2026). Set up further
+  // down (with Chat); only used once a request comes in.
+  const userDocs = registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP, {
+    findUser: (who) => docSharing.findUser(who), teamsOf: (u) => docSharing.teamsOf(u), peopleOf: (u) => docSharing.peopleOf(u), notify: (u, m) => docSharing.notify(u, m),
+  });
+  // Live editing: everyone in an open Docs, Sheets, Slides or Designs file sees the others' changes as they happen.
+  const liveDocs = registerLiveDocs(app, authMiddleware, httpServer, { store: userDocStore, access: userDocs.access });
+  userDocs.setAfterPlainSave(liveDocs.dropLive);
+  // Health Nudges (a premium plugin) sends phone notifications from the settings it saved with the person's app data.
   // Arise Reader app: a message to a reader (from their teacher, being added to a class, a reward) is also a
   // notification on their iPhone. Its link opens the inbox (Library.tsx reads ?inbox=1).
   setReaderMessageListener((userId, senderType, text) => {
@@ -1989,8 +2289,16 @@ export async function registerRoutes(
     if (!raw) return null;
     try { const data = JSON.parse(raw)?.data; return data && data.push === true ? data : null; } catch { return null; }
   });
+  // Plugin Maker's reminders (shared/pluginMaker.ts dueMakerReminders): read from the plugins people made.
+  setMakerSource(async (userId) => {
+    const raw = await userDocStore.read(`${userId}/apps/plugin-maker.json`);
+    if (!raw) return null;
+    try { const data = JSON.parse(raw)?.data; return data && hasMakerReminders(data) ? data : null; } catch { return null; }
+  });
   registerProAppsAI(app, authMiddleware, plans.aiMeter);
-  // "@arise" asks typed as To Duo tasks: made by Arise's AI now or at their time, then a notification says they're ready.
+  // Plugin Maker's Ari (Dec 22, 2026): builds plugins from what people say or type, and nothing else.
+  registerPluginMakerAI(app, authMiddleware, plans.aiMeter);
+  // "@arise" asks typed as To Do tasks: made by Arise's AI now or at their time, then a notification says they're ready.
   registerTodoAsks(app, authMiddleware, plans.aiMeter, {
     read: (key) => storage.getSetting(key), write: (key, value) => storage.upsertSetting(key, value),
     ai: askOpenAiJson, aiReady: () => !!process.env.OPENAI_API_KEY,
@@ -2000,6 +2308,14 @@ export async function registerRoutes(
   });
   registerLessonPlannerRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   registerAccountLookRoutes(app, authMiddleware, storage as any);
+  // Arise Wiki (shared/wikiFeed.ts): its learned taste, saves, like counts and comments.
+  registerWikiRoutes(app, authMiddleware, storage as any);
+  // Arise Screen (shared/screenFeed.ts): movies and shows from TMDB, trailers, taste and watchlist.
+  registerScreenRoutes(app, authMiddleware, storage as any);
+  // Wartime (shared/wartime.ts): World War II on the same day it happened; the profile on the account.
+  registerWartimeRoutes(app, authMiddleware, storage as any);
+  registerWartimeDayRoutes(app, authMiddleware, storage as any);
+  registerProblemSolverRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   registerGradePlanRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // Asking everyone for a time that works for an IEP or re-evaluation meeting.
   // A teacher can connect their own Gmail or Outlook so those emails come from their real address.
@@ -2007,7 +2323,82 @@ export async function registerRoutes(
   // Tells the site owner when the database is missing something the Hub needs (and what to paste to fix it).
   registerHubSetupRoutes(app, authMiddleware, { gate: hubGate });
   // Arise WorkHub: work emails forwarded to a teacher's private address land in their Hub, flagged and on the to-do list.
+  // Arise Mail (shared/ariseMail.ts): everyone's own Arise address, in every hub. Mail to it comes in through the
+  // same receiving webhook as the Hub's forwarding addresses; mail from it goes out through Resend.
+  const resendRoutes = (path: string, apiKey?: string) => {
+    const routes: { name: string; url: string; headers: Record<string, string> }[] = [];
+    if (apiKey) routes.push({ name: "setup key", url: `https://api.resend.com${path}`, headers: { Authorization: `Bearer ${apiKey}` } });
+    if (RESEND_API_KEY && RESEND_API_KEY !== apiKey) routes.push({ name: "site key", url: `https://api.resend.com${path}`, headers: { Authorization: `Bearer ${RESEND_API_KEY}` } });
+    if (PROXY_URL && PROXY_TOKEN) routes.push({ name: "proxy", url: `${PROXY_URL}${path}`, headers: { "x-api-key": PROXY_TOKEN } });
+    return routes;
+  };
+  const resendGet = async (path: string, apiKey?: string) => {
+    const reasons: string[] = [];
+    for (const route of resendRoutes(path, apiKey)) {
+      try {
+        const response = await fetch(route.url, { headers: route.headers, signal: AbortSignal.timeout(15000) });
+        if (response.ok) return await response.json();
+        reasons.push(`${route.name} ${response.status} ${(await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 120)}`);
+      } catch (error: any) { reasons.push(`${route.name} ${error?.message || "failed"}`); }
+    }
+    throw new Error(reasons.join("; ") || "no Resend API key on the site");
+  };
+  const inboxApiKey = async () => { try { return String(JSON.parse((await storage.getSetting("hub_inbox_config")) || "{}")?.apiKey || "") || undefined; } catch { return undefined; } };
+  const mailDeps: MailDeps = {
+    store: supabaseMailStore(getAdminSupabase),
+    getSetting: (key) => storage.getSetting(key),
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
+    inboxDomain: async () => { try { return String(JSON.parse((await storage.getSetting("hub_inbox_config")) || "{}")?.domain || ""); } catch { return ""; } },
+    fetchReceived: (emailId, apiKey) => resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`, apiKey),
+    fetchAttachment: async (emailId, fileId, apiKey) => {
+      const j: any = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments/${encodeURIComponent(fileId)}`, apiKey ?? await inboxApiKey());
+      return { url: String(j?.download_url || ""), type: j?.content_type, name: j?.filename };
+    },
+    send: async (mail: OutgoingMail) => {
+      const body = JSON.stringify({ from: mail.from, to: mail.to, ...(mail.cc.length ? { cc: mail.cc } : {}), ...(mail.bcc.length ? { bcc: mail.bcc } : {}), subject: mail.subject, html: mail.html, text: mail.text,
+        ...(mail.replyTo ? { reply_to: mail.replyTo } : {}), headers: mail.headers, ...(mail.attachments.length ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.content, content_type: a.contentType })) } : {}) });
+      let last = "";
+      for (const route of resendRoutes("/emails")) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const r = await fetch(route.url, { method: "POST", headers: { ...route.headers, "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body, signal: AbortSignal.timeout(30000) });
+            if (r.ok) return { sent: true };
+            last = `${route.name} ${r.status} ${(await r.text().catch(() => "")).slice(0, 300)}`;
+            if (r.status !== 429 && r.status < 500) break;
+          } catch (e: any) { last = `${route.name} ${e?.message || "failed"}`; }
+        }
+      }
+      console.error(`[arise-mail] not sent: ${last}`);
+      return { sent: false, error: last };
+    },
+    me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
+    // Tapping it opens that exact email (client/src/lib/mailOpen.ts); each email gets its own notification.
+    notify: (id, m) => notifyUser(id, { title: m.title, body: m.body, url: `#/lifehub?go=pro&app=mail${m.mail ? `&mail=${encodeURIComponent(m.mail)}` : ""}`, tag: m.mail ? `arise-mail-${m.mail}` : "arise-mail" }, "todo"),
+    ai: (system, content) => askBestJson({ system, content, maxTokens: 1500, temperature: 0.4, timeoutMs: 45_000, label: "arise-mail", effort: "low" }),
+    now: () => Date.now(),
+  };
+  // Logging in to Gmail, iCloud, Yahoo, Outlook and others (server/mailAccounts.ts), so their mail comes in too.
+  let mailAccounts: AccountDeps | undefined;
+  try {
+    mailAccounts = { mail: mailDeps, key: accountKey(), microsoft: configFromEnv().microsoft, appUrl: APP_URL };
+    const acc = mailAccounts;
+    mailDeps.accounts = { find: (u, id) => accountFor(acc, u, id), send: (u, id, m) => sendFromAccount(acc, u, id, m) };
+    registerMailAccountRoutes(app, authMiddleware, { ...acc, sweep: true });
+  } catch (error: any) { console.error("[arise-mail] accounts are off:", error?.message); }
+  registerAriseMailRoutes(app, authMiddleware, { ...mailDeps, sweep: true });
+  // Arise Bank (shared/bankFeed.ts): bank and card accounts through Plaid, in every hub.
+  try {
+    registerBankRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-bank"), key: bankKey(), appUrl: APP_URL,
+      getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now(), sweep: true,
+      // A new purchase: a notification to confirm or deny it (Dec 11, 2026).
+      notify: (u, m) => notifyUser(u, m) });
+  } catch (error: any) { console.error("[arise-bank] off:", error?.message); }
+  // The menus' Most recent and Most used, kept with the account so the computer and the phone count together.
+  try { registerMenuUseRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[menu-use] off:", error?.message); }
+  // Settings that follow the account (server/accountPrefs.ts): views, sorts, the Tasks design, Ari's chats and the like.
+  try { registerAccountPrefsRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[account-prefs] off:", error?.message); }
   registerHubInboxRoutes(app, authMiddleware, {
+    mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
     gate: hubGate,
     getSetting: (key) => storage.getSetting(key),
     saveSetting: (key, value) => storage.upsertSetting(key, value),
@@ -2038,23 +2429,62 @@ export async function registerRoutes(
   let mailbox: ReturnType<typeof createMailboxService> | undefined;
   try {
     mailbox = createMailboxService({ store: createSupabaseMailboxStore(), config: configFromEnv(), appUrl: APP_URL, key: secretKey() });
-    registerMailboxRoutes(app, authMiddleware, { gate: hubGate, service: mailbox, appUrl: APP_URL });
+    registerMailboxRoutes(app, authMiddleware, { gate: hubGate, service: mailbox, appUrl: APP_URL, ...(mailAccounts ? { ariseMail: (state: string, code: string) => finishMicrosoft(mailAccounts!, state, code) } : {}) });
   } catch (error: any) {
     console.warn("[mailbox] connecting a teacher's own mailbox is off:", error?.message);
   }
   const textConfig = textConfigFromEnv();
+  // Arise Classroom (shared/classPortal.ts): a Canvas-style student work portal. Students sign in with the class code
+  // and their own code; no account.
+  registerClassPortalRoutes(app, authMiddleware, raw as any, {
+    store: supabasePortalStore(getAdminSupabase),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "").slice(0, 80); },
+  });
+  // Arise Sign (shared/ariseSign.ts): documents to sign, sent from any hub; signers use a private link, no account.
+  registerAriseSignRoutes(app, authMiddleware, raw, {
+    // Arise Sign is part of Todo Super App: its emails say so ("Ms. Kay via Todo Super App", Todo Super App's footer).
+    store: supabaseSignStore(getAdminSupabase), sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }),
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
+  });
+  // Arise Sites (shared/ariseSites.ts): each person's website at /s/<name> (and their own domain), built in any hub.
+  // Bookings go on the owner's LifeHub or WorkHub calendar; paid orders can be logged in Money.
+  registerAriseSitesRoutes(app, authMiddleware, raw as any, {
+    store: supabaseMailStore(getAdminSupabase, "arise-sites"), hubs: sitesHubs(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    notify: (id, message) => notifyUser(id, message),
+    emailOwner: async (id, subject, html) => { const u: any = await storage.getUser(id); const to = String(u?.email || "").trim(); if (to) await sendEmail(to, subject, html, { brand: "Todo Super App" }); },
+  });
   registerMeetingPollRoutes(app, authMiddleware, {
-    gate: hubGate, sendEmail, appUrl: APP_URL, mailbox,
+    gate: hubGate, sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }), appUrl: APP_URL, mailbox,
     teacher: {
       contact: async (id) => { const u: any = await storage.getUser(id); const email = String(u?.email || "").trim(); return email ? { email, name: String(u?.displayName || u?.username || "") } : null; },
       notify: (id, message) => notifyUser(id, message),
     }, text: textConfig ? createTextService(textConfig) : undefined });
+  // Academic Recovery Advisory referrals: other teachers send in students from a private form link, no account needed.
+  // Arise Quizzes → Forms & surveys: forms anyone fills in from a private link (shared/hubForms.ts). Every hub.
+  registerHubFormRoutes(app, authMiddleware, { read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v), notify: (id, message) => notifyUser(id, message) });
+  // Arise Bookings (shared/ariseBookings.ts): booking pages at /b/<name>; bookings land on the LifeHub or WorkHub calendar.
+  registerAriseBookingsRoutes(app, authMiddleware, {
+    // Reminders: the guest's email a day before, the owner's notification an hour before (server/ariseBookings.ts).
+    ...(process.env.NODE_ENV === "test" ? {} : { remindEveryMs: 5 * 60_000 }),
+    store: supabaseMailStore(getAdminSupabase, "arise-bookings"), hubs: bookingHubsFor(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }),
+    ownerEmail: async (id) => { const u: any = await storage.getUser(id); return String(u?.email || "").trim(); },
+    notify: (id, message) => notifyUser(id, message),
+  });
+  // Arise Read Later (shared/readLater.ts): a clean copy of each saved article, kept for its owner.
+  registerReadLaterRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-readlater") });
+  // Arise Scan: reading the words on a scanned page (the AI meter applies, like every AI tool).
+  registerAriseScanRoutes(app, authMiddleware, plans.aiMeter);
+  registerRecoveryRoutes(app, authMiddleware, { gate: hubGate, read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   // Reminders from the Apple Reminders app (an iPhone Shortcut sends them), one way into the Hub.
   registerAppleReminderRoutes(app, authMiddleware, { gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(), textBody: expressText({ type: ["text/*", "application/octet-stream"], limit: "200kb" }), appUrl: APP_URL });
-  // Google (Classroom, Docs, Calendar, Gmail) in Arise To Duo. Off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
+  // Google (Classroom, Docs, Calendar, Gmail) in Todo Super App. Off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
   registerGoogleRoutes(app, authMiddleware, {
     gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(),
-    clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, apiKey: process.env.GOOGLE_API_KEY,
     redirectUri: process.env.GOOGLE_REDIRECT_URI || "https://arisetodo.com/api/google/callback",
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
   });
@@ -2076,7 +2506,11 @@ export async function registerRoutes(
     // An admin previewing the site as a student sees it unlocked.
     premium: (user, req) => (req?.adminPreview ? Promise.resolve(true) : plans.isPremium(user)),
   });
-  registerClubAriseRoutes(app, authMiddleware);
+  // Arise Arcade in the hubs: grown-ups challenge only people they know (their Chat people, teams and family).
+  {
+    const arcadeKv = supabaseKV(getAdminSupabase);
+    registerClubAriseRoutes(app, authMiddleware, { peopleOf: (userId) => chatPeopleOf(arcadeKv, userId), notify: (userId, message) => notifyUser(userId, message) });
+  }
   registerAriseNewsRoutes(app, authMiddleware);
   registerReadsRoutes(app);
   registerBuildWorldRoutes(app, authMiddleware);
@@ -2194,6 +2628,22 @@ export async function registerRoutes(
     notify: async (userId, text) => { await storage.createMessage(userId, "system", text); },
     tremendous: tremendousSender(process.env.TREMENDOUS_API_KEY, process.env.TREMENDOUS_FUNDING_SOURCE || "balance"),
   });
+
+  // Templates for the Plugin Store (shared/hubTemplates.ts): served from here so new ones need no app update.
+  registerHubTemplateRoutes(app, authMiddleware, {
+    getSetting: (key) => storage.getSetting(key),
+    upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
+  });
+  // Arise Tips (shared/ariseTips.ts): served from here so new and changed tips need no app update.
+  registerTipsRoutes(app, authMiddleware, {
+    getSetting: (key) => storage.getSetting(key),
+    upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
+  });
+  // The Plugin Store for visitors (server/publicStore.ts): every plugin and Template, no sign-in, always current.
+  // The Plugin Store for visitors, with the Marketplace's listed plugins and templates (Dec 10, 2026).
+  registerPublicStoreRoutes(app, { templates: async () => catalogOf(readStored(await storage.getSetting(TEMPLATES_KEY).catch(() => ""))), market: () => publicMarket() });
 
   const isDemoStudent = (user: any) => {
     const username = String(user?.username || "").toLowerCase();
@@ -2315,8 +2765,76 @@ export async function registerRoutes(
   });
   // Math Lessons → "SPED Exemplar Maker": one lesson in, a teacher exemplar and a separate practice pack out. See server/spedExemplar.ts.
   registerSpedExemplarRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
-  // Kha ELA Worksheet Maker (Math Lessons → "Kha ELA"): poems, 10 questions, a comic and a teacher key. See server/khaEla.ts.
-  registerKhaElaRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
+  // Online quizzes kids take on their laptops (shared/onlineQuiz.ts).
+  registerOnlineQuizRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
+  // Arise Chat (shared/teamChat.ts): Teams-style chat in every hub. Files go in a private bucket, opened by short-lived links.
+  {
+    const CHAT_BUCKET = "team-chat";
+    let chatBucket: Promise<unknown> | null = null;
+    const bucket = async () => {
+      const s = getAdminSupabase().storage;
+      await (chatBucket ??= Promise.resolve(s.createBucket(CHAT_BUCKET, { public: false, fileSizeLimit: "30MB" })).catch(() => null));
+      return s.from(CHAT_BUCKET);
+    };
+    // Our own call relay's setup files (deploy/turn), so it can be set up with one pasted line:
+    //   curl -fsSL https://arisetodo.com/turn/setup.sh | sudo TURN_DOMAIN=… TURN_EMAIL=… bash
+    // Nothing secret is in them (the secret is made on the relay itself).
+    app.get("/turn/:file", (req: any, res: any) => {
+      const file = String(req.params.file);
+      if (!["setup.sh", "turnserver.conf", "README.md"].includes(file)) return res.status(404).end();
+      const where = turnFilePath(file);
+      if (!where) return res.status(404).end();
+      res.set("Content-Type", "text/plain; charset=utf-8");
+      res.set("Cache-Control", "no-store");
+      res.send(readFileSync(where, "utf8"));
+    });
+    // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here (Chat and sharing).
+    const findGrownUp = async (who: string) => {
+      const w = who.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+      if (!w) return null;
+      const col = w.includes("@") ? "email" : "username";
+      const { data } = await getAdminSupabase().from("users").select("id, username, display_name, role").ilike(col, w).is("archived_at", null).neq("role", "student").limit(1);
+      const u: any = data?.[0];
+      return u ? { id: Number(u.id), name: String(u.display_name || u.username || "Someone").slice(0, 60) } : null;
+    };
+    const chatKv = supabaseKV(getAdminSupabase);
+    // Sharing lists, notes, calendars and boards with people and Chat's teams (shared/collab.ts, Dec 13, 2026).
+    docSharing.findUser = findGrownUp; docSharing.teamsOf = teamChatTeams(chatKv).teamsOf;
+    docSharing.peopleOf = (userId) => chatPeopleOf(chatKv, userId); docSharing.notify = (userId, message) => notifyUser(userId, message);
+    registerCollabRoutes(app, authMiddleware, {
+      kv: chatKv,
+      findUser: findGrownUp,
+      ...teamChatTeams(chatKv),
+      peopleOf: (userId) => chatPeopleOf(chatKv, userId),
+      notify: (userId, message) => notifyUser(userId, message),
+    });
+    registerTeamChatRoutes(app, authMiddleware, {
+      kv: chatKv,
+      findUser: findGrownUp,
+      familyOf: (userId) => familyPeople(userId),
+      notify: (userId, message) => notifyUser(userId, message),
+      files: {
+        put: async (path, data, type) => { const { error } = await (await bucket()).upload(path, data, { contentType: type, upsert: true }); if (error) throw error; },
+        url: async (path, name) => { const { data } = await (await bucket()).createSignedUrl(path, 3600, { download: name }); return data?.signedUrl ?? null; },
+      },
+      ai: (system, user) => askOpenAiJson(system, user),
+      aiMeter: plans.aiMeter,
+    });
+  }
+  // Tagging people on to-dos (shared/taskTags.ts): anyone you share a Chat or team with, and your family.
+  {
+    const tagKv = supabaseKV(getAdminSupabase);
+    registerTaskTagRoutes(app, authMiddleware, {
+      kv: tagKv,
+      peopleOf: async (userId) => {
+        const [chat, fam] = await Promise.all([chatPeopleOf(tagKv, userId).catch(() => []), familyPeople(userId).catch(() => null)]);
+        const out = new Map<number, string>();
+        for (const p of [...(fam?.members ?? []), ...chat]) if (p.id !== userId && !out.has(p.id)) out.set(p.id, p.name);
+        return [...out].map(([id, name]) => ({ id, name }));
+      },
+      notify: (userId, message) => notifyUser(userId, message),
+    });
+  }
   // Class behavior (WorkHub's Behavior tab): points, hall passes, and what parents see. See server/classBehavior.ts.
   registerClassBehaviorRoutes(app, authMiddleware, {
     directory: {
@@ -2913,7 +3431,7 @@ export async function registerRoutes(
         user: { id: user.id, username: user.username, displayName: user.displayName, isAdmin: user.isAdmin, is_eye_gaze_user: user.is_eye_gaze_user, role: user.role, teacherId: user.teacherId, approvedByTeacher: user.approvedByTeacher, accountApproved: user.accountApproved, schoolId: user.school_id, totalPoints: user.totalPoints || 0 },
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -2934,7 +3452,7 @@ export async function registerRoutes(
         return { ...r, advisory: p?.advisory_teacher_name || null, elaTeacher: p?.lit_teacher_name || null };
       }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3004,7 +3522,7 @@ export async function registerRoutes(
       await storage.upsertSetting(UNLISTED_SIGNUPS_KEY, JSON.stringify(requests));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3142,7 +3660,7 @@ export async function registerRoutes(
         message: "Your account was created, but we couldn't email your confirmation code just now. The site admin has been told and will turn your account on. You can also try sending the code again.",
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3344,7 +3862,7 @@ export async function registerRoutes(
         }
       }
 
-      // A personal Arise To Duo account that hasn't confirmed its email yet.
+      // A personal Todo Super App account that hasn't confirmed its email yet.
       if (user.role === 'todo' && !user.accountApproved) {
         let waitingForCode = false;
         try { waitingForCode = await teacherEmailCodes.waiting(user.id); } catch {}
@@ -3385,11 +3903,11 @@ export async function registerRoutes(
         user: { id: user.id, username: user.username, displayName: user.displayName, isAdmin: user.isAdmin, assessmentPromptShown: popupShown, is_eye_gaze_user: user.is_eye_gaze_user, role: user.role, teacherId: user.teacherId, approvedByTeacher: user.approvedByTeacher, accountApproved: user.accountApproved, email: user.email, schoolId: user.school_id, totalPoints: user.totalPoints || 0, loginCount, mustChangePassword: !!user.mustChangePassword },
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
-  // Sign in with Apple (Arise To Duo iPhone app): the identity token is checked against Apple's keys
+  // Sign in with Apple (Todo Super App iPhone app): the identity token is checked against Apple's keys
   // (server/appleSignIn.ts). An Apple ID used before signs back in to its account; one that's new links
   // to the one account with the same verified email, or else makes a new personal account (Apple has
   // already confirmed the email, so it's on at once). The link is kept in settings both ways.
@@ -3402,7 +3920,7 @@ export async function registerRoutes(
     try {
       const claims = await verifyAppleToken(String(req.body?.identityToken || ""), [ARISE_APP, EDUCATOR_APP, FIT_APP, EYEGAZER_APP, TRAINER_APP, NOTES_APP, TALK_APP]);
       // A new account made from the Educator app is a parent account (like the website's parent sign-up,
-      // a child can be connected later); from Arise To Duo it's a personal LifeHub account.
+      // a child can be connected later); from Todo Super App it's a personal LifeHub account.
       const fromApp = claims.aud === EDUCATOR_APP ? EDUCATOR_APP : claims.aud === FIT_APP ? FIT_APP : claims.aud === EYEGAZER_APP ? EYEGAZER_APP : claims.aud === TRAINER_APP ? TRAINER_APP : claims.aud === NOTES_APP ? NOTES_APP : claims.aud === TALK_APP ? TALK_APP : ARISE_APP;
       const name = [req.body?.givenName, req.body?.familyName].filter((x) => typeof x === "string" && x.trim()).map((x: string) => x.trim().slice(0, 40)).join(" ");
       let userId = Number(await storage.getSetting(`apple_login:${claims.sub}`)) || 0;
@@ -3576,7 +4094,7 @@ export async function registerRoutes(
         .sort((a: any, b: any) => String(a.title).localeCompare(String(b.title)));
       res.json({ books });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load the catalog." });
+      res.status(500).json({ message: plainError(error, "Could not load the catalog.") });
     }
   });
 
@@ -3604,7 +4122,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "private, max-age=300");
       res.json(quizTakers.counts);
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not count quiz takers." });
+      res.status(500).json({ message: plainError(error, "Could not count quiz takers.") });
     }
   });
 
@@ -3735,7 +4253,7 @@ export async function registerRoutes(
       
       res.json({ grade: userGrade, band, bookCount });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3816,7 +4334,7 @@ export async function registerRoutes(
       }
       res.json({ success: true, updated, total: missing.length });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -5185,7 +5703,7 @@ export async function registerRoutes(
         band: effectiveBand || userBand,
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -5845,7 +6363,7 @@ export async function registerRoutes(
       const [settings, status] = await Promise.all([adminAlerts.getSettings(), adminAlerts.status()]);
       res.json({ settings, events: ALERT_EVENTS, ...status });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load alert settings." });
+      res.status(500).json({ message: plainError(error, "Could not load alert settings.") });
     }
   });
 
@@ -5855,7 +6373,7 @@ export async function registerRoutes(
       const status = await adminAlerts.status();
       res.json({ settings, events: ALERT_EVENTS, ...status, message: "Notification settings saved." });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not save alert settings." });
+      res.status(500).json({ message: plainError(error, "Could not save alert settings.") });
     }
   });
 
@@ -5866,7 +6384,7 @@ export async function registerRoutes(
       if (!result.sent) return res.status(400).json({ ...status, message: result.error || "The test email could not be sent." });
       res.json({ ...status, message: `Test email sent to ${result.to.join(", ")}. It can take a minute to arrive — check spam too.` });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not send the test email." });
+      res.status(500).json({ message: plainError(error, "Could not send the test email.") });
     }
   });
 
@@ -6202,7 +6720,7 @@ export async function registerRoutes(
         totalEyeGazeInBand: eyeGazeInBand.length
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -6263,7 +6781,7 @@ export async function registerRoutes(
       }));
       res.json(result);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6277,7 +6795,7 @@ export async function registerRoutes(
       }
       res.json({ bookIds: Array.isArray(ids) ? ids : [] });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6290,7 +6808,7 @@ export async function registerRoutes(
       const grade = grades[String(req.user.id)] || null;
       res.json({ grade, band: grade ? gradeToBand(grade) : null });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6332,7 +6850,7 @@ export async function registerRoutes(
         }));
       res.json([...registered, ...pending]);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6348,7 +6866,7 @@ export async function registerRoutes(
       await storage.upsertSetting('user_grades', JSON.stringify(grades));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6364,7 +6882,7 @@ export async function registerRoutes(
       await storage.upsertSetting('teacher_grades', JSON.stringify(teacherGrades));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6376,7 +6894,7 @@ export async function registerRoutes(
       if (raw) { try { bands = JSON.parse(raw); } catch {} }
       res.json(bands);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6395,7 +6913,7 @@ export async function registerRoutes(
       }
       res.json(course);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
   app.get("/api/i-arise-est-times", async (_req, res) => {
@@ -6407,7 +6925,7 @@ export async function registerRoutes(
       }
       res.json(times);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6427,7 +6945,7 @@ export async function registerRoutes(
       const entry = await schoolPicker.link(parseInt(req.params.id), key);
       res.json({ success: true, usList: entry });
     } catch (err: any) {
-      res.status(err instanceof SchoolPickError ? 400 : 500).json({ message: err.message });
+      res.status(err instanceof SchoolPickError ? 400 : 500).json({ message: err instanceof SchoolPickError ? err.message : plainError(err) });
     }
   });
 
@@ -6522,7 +7040,7 @@ export async function registerRoutes(
       await storage.upsertSetting(directoryTeacherKey(schoolId), JSON.stringify(directory));
       res.status(201).json({ id: directoryId(schoolId, name), display_name: name, directory: true, grades });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not add teacher." });
+      res.status(500).json({ message: plainError(error, "Could not add teacher.") });
     }
   });
 
@@ -6570,7 +7088,7 @@ export async function registerRoutes(
       res.json({ success: true, teacherId: data.teacher_id, directoryTeacherName: data.directory_teacher_name,
         teacherName: directoryTeacherName || (teacherId ? (await storage.getUser(teacherId))?.displayName : null) || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save teacher assignment." });
+      res.status(500).json({ message: plainError(error, "Could not save teacher assignment.") });
     }
   });
 
@@ -6580,10 +7098,10 @@ export async function registerRoutes(
     const { schoolId } = req.body;
     try {
       const { error } = await supabase.from("users").update({ school_id: schoolId || null }).eq("id", userId).eq("role", "teacher");
-      if (error) return res.status(500).json({ message: error.message });
+      if (error) return res.status(500).json({ message: plainError(error) });
       res.json({ message: "School updated" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -6646,7 +7164,7 @@ export async function registerRoutes(
       await markConversationRead(senderId);
       res.json({ message: "Conversation marked as read" });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not mark the conversation as read" });
+      res.status(500).json({ message: plainError(error, "Could not mark the conversation as read") });
     }
   });
 
@@ -6730,7 +7248,7 @@ export async function registerRoutes(
       const byAdmin = await adminBookPoints(bookPointsStore).catch(() => ({} as Record<string, number>));
       res.json(allBooks.map((b: any) => ({ ...b, pointsSetByAdmin: String(b.id) in byAdmin })));
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6808,7 +7326,7 @@ export async function registerRoutes(
     const { data, error } = await supabase.from("books").update(update).eq("id", bookId).select().single();
     if (error) {
       console.error("Book update error:", error.message);
-      return res.status(500).json({ message: "Failed to update book: " + error.message });
+      return res.status(500).json({ message: plainError(error, "Failed to update book.") });
     }
     clearCache('allBooks');
     res.json(data);
@@ -6870,7 +7388,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "no-store");
       res.json(await lookupBook(bookLookupDeps, title, author, { quick: req.query.quick === "1" }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Lookup failed" });
+      res.status(500).json({ message: plainError(error, "Lookup failed") });
     }
   });
 
@@ -7005,7 +7523,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate quiz") });
     }
   });
 
@@ -7025,7 +7543,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds, onboarded: !!favRaw });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7050,7 +7568,7 @@ export async function registerRoutes(
       await storage.upsertSetting(cacheKey, JSON.stringify([]));
       res.json({ topics: cleanTopics, message: "Favorites saved!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7125,7 +7643,7 @@ export async function registerRoutes(
       await storage.upsertSetting(cacheKey, JSON.stringify(suggestions));
       res.json({ books: suggestions });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7272,7 +7790,7 @@ export async function registerRoutes(
         }
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7371,7 +7889,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate quiz") });
     }
   });
 
@@ -7390,7 +7908,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds, onboarded: !!favRaw });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7408,7 +7926,7 @@ export async function registerRoutes(
       await storage.upsertSetting(favKey, JSON.stringify(cleanTopics));
       res.json({ topics: cleanTopics, message: "Favorites updated!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7428,7 +7946,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7450,7 +7968,7 @@ export async function registerRoutes(
       await storage.upsertSetting(topicsKey, JSON.stringify(cleanTopics));
       res.json({ topics: cleanTopics, message: "iArise topics saved!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7542,7 +8060,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate iArise quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate iArise quiz") });
     }
   });
 
@@ -7583,7 +8101,7 @@ export async function registerRoutes(
         message: `Your eye gaze quiz about "${topic.trim()}" is ready!` 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate eye gaze quiz. Please try again." });
+      res.status(500).json({ message: plainError(error, "Failed to generate eye gaze quiz. Please try again.") });
     }
   });
 
@@ -7616,7 +8134,7 @@ export async function registerRoutes(
       }));
       res.json({ pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7698,7 +8216,7 @@ export async function registerRoutes(
         .eq('id', req.params.id);
       res.json({ message: "Quiz approved and published! The student has been told it's ready.", quiz: ready });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7727,7 +8245,7 @@ export async function registerRoutes(
       });
       res.json({ message: "Quiz rejected and student notified." });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7778,7 +8296,7 @@ export async function registerRoutes(
 
       res.json({ message: `Quiz generated with ${result.questions.length} questions!`, questions: result.questions });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7818,7 +8336,7 @@ export async function registerRoutes(
       });
       res.status(201).json({ message: "Request sent! We'll add it to Clever soon." });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8056,7 +8574,7 @@ export async function registerRoutes(
         proctorName: identity.name,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not verify the proctor." });
+      res.status(500).json({ message: plainError(error, "Could not verify the proctor.") });
     }
   });
 
@@ -8421,7 +8939,7 @@ export async function registerRoutes(
       const result = await storage.startComprehensiveAssessment(req.user.id, proctor);
       res.json({ ...result, proctorType: proctor?.type || null, proctorName: proctor?.name || null });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to start assessment" });
+      res.status(500).json({ message: plainError(err, "Failed to start assessment") });
     }
   });
 
@@ -8456,7 +8974,7 @@ export async function registerRoutes(
         extra: timeUsedSeconds ? [["Time used", `${Math.round(Number(timeUsedSeconds) / 60)} min`]] : [],
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to submit assessment" });
+      res.status(500).json({ message: plainError(err, "Failed to submit assessment") });
     }
   });
 
@@ -8504,7 +9022,7 @@ export async function registerRoutes(
       const result = await storage.requestRetake(req.user.id, reason);
       res.json({ message: "Retake request sent", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to request retake" });
+      res.status(500).json({ message: plainError(err, "Failed to request retake") });
     }
   });
 
@@ -8525,7 +9043,7 @@ export async function registerRoutes(
       const result = await storage.approveRetake(parseInt(req.params.id), adminResponse);
       res.json({ message: "Retake approved", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to approve retake" });
+      res.status(500).json({ message: plainError(err, "Failed to approve retake") });
     }
   });
 
@@ -8536,7 +9054,7 @@ export async function registerRoutes(
       const result = await storage.denyRetake(parseInt(req.params.id), adminResponse);
       res.json({ message: "Retake denied", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to deny retake" });
+      res.status(500).json({ message: plainError(err, "Failed to deny retake") });
     }
   });
 
@@ -8546,7 +9064,7 @@ export async function registerRoutes(
       const result = await storage.sendRetakeToStudent(parseInt(req.params.id));
       res.json({ message: "Retake sent to student", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to send retake" });
+      res.status(500).json({ message: plainError(err, "Failed to send retake") });
     }
   });
 
@@ -8585,7 +9103,7 @@ export async function registerRoutes(
         return { ...quiz, hasCompleted: !!finished, score: finished?.score ?? null, total: finished?.total ?? null };
       }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8602,7 +9120,7 @@ export async function registerRoutes(
         hasCompleted: !!finished, score: finished?.score ?? null, total: finished?.total ?? null,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8647,7 +9165,7 @@ export async function registerRoutes(
       const attempt = await storage.startEyeGazeAttempt(req.user.id, quizId, proctor);
       res.json({ ...quiz, questions: withoutAnswers(quiz.questions), attemptId: attempt.id, proctorType: proctor.type, proctorName: proctor.name });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8715,7 +9233,7 @@ export async function registerRoutes(
         });
       })();
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8728,7 +9246,7 @@ export async function registerRoutes(
       const history = await storage.getEyeGazeAttemptHistory(req.user.id);
       res.json({ ...profile, history });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8754,7 +9272,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "no-store");
       res.json({ imageData: imageData || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load profile picture." });
+      res.status(500).json({ message: plainError(error, "Could not load profile picture.") });
     }
   });
 
@@ -8778,7 +9296,7 @@ export async function registerRoutes(
       await storage.upsertSetting(key, imageData);
       res.json({ imageData });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save profile picture." });
+      res.status(500).json({ message: plainError(error, "Could not save profile picture.") });
     }
   });
 
@@ -8876,7 +9394,7 @@ export async function registerRoutes(
       if (!name) throw new Error('Every My World place needs a name.');
 
       const backgroundPath = raw?.backgroundPath ? String(raw.backgroundPath) : null;
-      if (backgroundPath && !backgroundPath.startsWith(`${studentId}/`)) throw new Error('A room picture does not belong to this child.');
+      if (backgroundPath && !ownedPath(backgroundPath, `${studentId}/`)) throw new Error('A room picture does not belong to this child.');
 
       const itemsRaw = Array.isArray(raw?.items) ? raw.items : [];
       if (itemsRaw.length > 20) throw new Error('Use up to 20 learning items in each place.');
@@ -8888,7 +9406,7 @@ export async function registerRoutes(
         const mediaPath = item?.mediaPath ? String(item.mediaPath) : null;
         const mediaType = item?.mediaType === 'video' ? 'video' : item?.mediaType === 'image' ? 'image' : null;
         if (!label) throw new Error('Every My World item needs a word.');
-        if (mediaPath && !mediaPath.startsWith(`${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
+        if (mediaPath && !ownedPath(mediaPath, `${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
         const x = Math.max(0, Math.min(96, Number(item?.x) || 41));
         const y = Math.max(0, Math.min(96, Number(item?.y) || 41));
         const w = Math.max(4, Math.min(60, Number(item?.w) || 18));
@@ -8958,7 +9476,7 @@ export async function registerRoutes(
 
       const backgroundPath = String(req.body?.backgroundPath || '');
       const worldName = String(req.body?.worldName || 'room').trim().slice(0, 40);
-      if (!backgroundPath || !backgroundPath.startsWith(`${child.id}/`)) {
+      if (!backgroundPath || !ownedPath(backgroundPath, `${child.id}/`)) {
         return res.status(400).json({ message: 'Upload the room photo first.' });
       }
 
@@ -9185,7 +9703,7 @@ Important:
       res.json({ path, mediaType: format.type, url: data?.signedUrl || null });
     } catch (error: any) {
       console.error('[my-world] upload:', error?.message);
-      res.status(503).json({ message: error?.message || 'Could not upload that family picture or video.' });
+      res.status(503).json({ message: plainError(error, 'Could not upload that family picture or video.') });
     }
   });
 
@@ -10269,7 +10787,7 @@ Important:
         return res.json({ type: "preset", preset: "puppy", name: "Buddy", imageData: null, voiceEnabled: true, calmMode: false });
       }
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load Learning Buddy." });
+      res.status(500).json({ message: plainError(error, "Could not load Learning Buddy.") });
     }
   });
 
@@ -10303,7 +10821,7 @@ Important:
       await storage.upsertSetting(`learning_buddy_${req.user.id}`, JSON.stringify(value));
       res.json(value);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save Learning Buddy." });
+      res.status(500).json({ message: plainError(error, "Could not save Learning Buddy.") });
     }
   });
 
@@ -10324,7 +10842,7 @@ Important:
       await storage.upsertSetting(`celebration_style_${req.user.id}`, String(style).slice(0, 40));
       res.json({ success: true, style });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10385,7 +10903,7 @@ Important:
 
       res.json({ success: true, message: `Your request to ${requested ? "enable" : "disable"} eye gaze mode has been submitted for approval.` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10399,7 +10917,7 @@ Important:
       const myRequest = requests.find((r: any) => r.userId === req.user.id && r.status === 'pending');
       res.json({ request: myRequest || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10425,7 +10943,7 @@ Important:
 
       res.json({ requests: pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10483,7 +11001,7 @@ Important:
       await storage.upsertSetting('eye_gaze_change_requests', JSON.stringify(requests));
       res.json({ success: true, request });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10536,7 +11054,7 @@ Important:
 
       res.json({ success: true, message: `Your request to ${requested ? "enable" : "disable"} eye gaze mode has been submitted for approval.` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10565,7 +11083,7 @@ Important:
       await storage.upsertSetting('login_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10602,7 +11120,7 @@ Important:
       await storage.upsertSetting('donation_settings', JSON.stringify(data));
       res.json({ success: true, data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10627,7 +11145,7 @@ Important:
       }
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10639,7 +11157,7 @@ Important:
       await storage.upsertSetting('student_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10651,7 +11169,7 @@ Important:
       await storage.upsertSetting('teacher_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10668,7 +11186,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10683,7 +11201,7 @@ Important:
       const raw = await storage.getSetting('proctor_password');
       res.json({ password: raw || '' });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10709,7 +11227,7 @@ Important:
       
       res.json({ success: true, password: password.trim() });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10766,7 +11284,7 @@ Important:
       
       res.json({ success: true, message: 'Grade change request submitted' });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10780,7 +11298,7 @@ Important:
       const myRequest = requests.find((r: any) => r.userId === req.user.id && r.status === 'pending');
       res.json({ request: myRequest || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10802,7 +11320,7 @@ Important:
       }
       res.json({ requests: pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10815,7 +11333,7 @@ Important:
       if (rawGrades) { try { userGrades = JSON.parse(rawGrades); } catch {} }
       res.json(userGrades);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10828,7 +11346,7 @@ Important:
       if (rawBands) { try { bookBands = JSON.parse(rawBands); } catch {} }
       res.json(bookBands);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10892,7 +11410,7 @@ Important:
       await storage.upsertSetting('grade_change_requests', JSON.stringify(requests));
       res.json({ success: true, request });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10924,7 +11442,7 @@ Important:
       const bandsText = bands.join(' / ');
       res.json({ bands, bandsText });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10936,7 +11454,7 @@ Important:
       const session = await sessionFromRequest(req);
       res.json(session?.user?.isAdmin ? teachers : teachers.map(publicTeacher));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11564,8 +12082,12 @@ Important:
   });
 
   // A short competition's own leaderboard (the Fall Break Competition): only points earned between its start and its end.
+  // The admin's own competitions (shared/customCompetitions.ts) are kept in app_settings and made in the admin console.
   registerTimedCompetitionRoutes(app, {
     now: () => Date.now(),
+    auth: authMiddleware,
+    getSetting: (key) => storage.getSetting(key),
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
     loadRows: async (competition) => {
       const { startMs, endMs } = competitionWindow(competition);
       const from = new Date(startMs).toISOString(), to = new Date(endMs).toISOString();
@@ -11823,7 +12345,7 @@ Important:
       res.json({ students });
     } catch (error: any) {
       console.error('[teacher-parent-connections]', error?.message);
-      res.status(500).json({ message: error?.message || 'Could not load parent connections.' });
+      res.status(500).json({ message: plainError(error, 'Could not load parent connections.') });
     }
   });
 
@@ -11889,7 +12411,7 @@ Important:
         message: "Connect a parent or guardian to unlock book quizzes and reading tests.",
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not check parent connection." });
+      res.status(500).json({ message: plainError(error, "Could not check parent connection.") });
     }
   });
 
@@ -11921,7 +12443,7 @@ Important:
       parentInviteSends.fail(inviteKey);
       res.json({ success: true, message: "Parent invitation sent." });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not send the parent invitation." });
+      res.status(500).json({ message: plainError(error, "Could not send the parent invitation.") });
     }
   });
 
@@ -11937,7 +12459,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ password, linkedStudentCount: linkedIds.length });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load your Parent Proctor Code." });
+      res.status(500).json({ message: plainError(error, "Could not load your Parent Proctor Code.") });
     }
   });
 
@@ -12146,7 +12668,7 @@ Important:
       });
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12180,7 +12702,7 @@ Important:
       if (!placed.ok) return res.status(placed.status).json({ message: placed.message });
       res.json({ ok: true, advisory: placed.advisory, message: `${placed.name} is now in ${placed.advisory}.` });
     } catch (e: any) {
-      res.status(500).json({ message: e?.message || "The advisory could not be changed." });
+      res.status(500).json({ message: plainError(e, "The advisory could not be changed.") });
     }
   });
 
@@ -12194,7 +12716,7 @@ Important:
         .map((t: any) => (req.user.isAdmin ? { id: t.id, displayName: t.displayName, username: t.username } : { id: t.id, displayName: t.displayName }));
       res.json(teachers);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12217,7 +12739,7 @@ Important:
       }));
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12235,7 +12757,7 @@ Important:
       try { clearCache('allUsers'); } catch {}
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12253,7 +12775,7 @@ Important:
       await unlockSignIn(studentId);
       res.json({ success: true, message: "Password reset successfully" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12268,7 +12790,7 @@ Important:
       if (raw) { try { rewards = JSON.parse(raw); } catch {} }
       res.json({ rewards });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12299,7 +12821,7 @@ Important:
       await storage.upsertSetting(key, JSON.stringify(rewards));
       res.status(201).json({ reward, message: "Reward added!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12317,7 +12839,7 @@ Important:
       await storage.upsertSetting(key, JSON.stringify(rewards));
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12354,7 +12876,7 @@ Important:
       await storage.createMessage(studentId, "teacher", `You have been moved to ${teacherName}'s class.`);
       res.json({ success: true, message: `Student reassigned to ${teacherName}` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12388,7 +12910,7 @@ Important:
       }).sort((a: any, b: any) => Number(b.mine) - Number(a.mine));
       res.json({ pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12407,7 +12929,7 @@ Important:
       await supabase.from('pending_ai_quizzes').update({ status: 'approved', reviewer_id: req.user.id, reviewed_at: new Date().toISOString() }).eq('id', req.params.id);
       res.json({ success: true, quiz: ready });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12429,7 +12951,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12456,7 +12978,7 @@ Important:
 
       res.json({ requests });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12481,7 +13003,7 @@ Important:
         return row ? { ...s, totalPoints: row.totalPoints, quizzesTaken: row.quizzesTaken, quizzesPassed: row.quizzesPassed, quizzesMastered: row.quizzesPassed } : s;
       }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12493,7 +13015,7 @@ Important:
         : await storage.getAllUsers().then((all: any[]) => all.filter(u => !u.approvedByTeacher));
       res.json(students.map(({ password: _password, ...s }: any) => s));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12667,7 +13189,7 @@ Important:
       try { clearCache("allUsers"); } catch {}
       res.json({ success: true, created: created.map(({ id, ...c }) => c), skipped: skipped.map(({ id, ...k }) => k), advisory: advisory?.name ?? null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to add students." });
+      res.status(500).json({ message: plainError(error, "Failed to add students.") });
     }
   });
 
@@ -12694,7 +13216,7 @@ Important:
       try { clearCache('allUsers'); } catch {}
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12708,7 +13230,7 @@ Important:
       await unlockSignIn(studentId);
       res.json({ success: true, tempPassword });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12728,7 +13250,7 @@ Important:
         isEyeGazeUser: c.is_eye_gaze_user || false,
       })));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12782,7 +13304,7 @@ Important:
         readingAssessments,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12798,7 +13320,7 @@ Important:
       const messages = await storage.getUserMessages(studentId);
       res.json(messages);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12818,7 +13340,7 @@ Important:
       const msg = await storage.createMessage(studentId, "teacher", messageText.trim(), linkUrl || undefined);
       res.status(201).json(msg);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12853,7 +13375,7 @@ Important:
         certificates: passed,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12894,7 +13416,7 @@ Important:
       });
     } catch (error: any) {
       console.error("[teacher-approve] Error:", error);
-      res.status(500).json({ message: error.message || "Failed to approve teacher" });
+      res.status(500).json({ message: plainError(error, "Failed to approve teacher") });
     }
   });
 
@@ -12921,7 +13443,7 @@ Important:
 
       res.json(parentsWithStudents);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch pending parents" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch pending parents") });
     }
   });
 
@@ -12956,7 +13478,7 @@ Important:
 
       res.json(parentsWithStudents);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch parents" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch parents") });
     }
   });
 
@@ -12981,7 +13503,7 @@ Important:
       });
     } catch (error: any) {
       console.error("[parent-approve] Error:", error);
-      res.status(500).json({ message: error.message || "Failed to approve parent" });
+      res.status(500).json({ message: plainError(error, "Failed to approve parent") });
     }
   });
 
@@ -13002,7 +13524,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to reject parent" });
+      res.status(500).json({ message: plainError(error, "Failed to reject parent") });
     }
   });
 
@@ -13022,7 +13544,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ students });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to load linked students" });
+      res.status(500).json({ message: plainError(error, "Failed to load linked students") });
     }
   });
 
@@ -13079,7 +13601,7 @@ Important:
         quizResults,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to load student profile" });
+      res.status(500).json({ message: plainError(error, "Failed to load student profile") });
     }
   });
 
@@ -13120,7 +13642,7 @@ Important:
         },
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load parent controls." });
+      res.status(500).json({ message: plainError(error, "Could not load parent controls.") });
     }
   });
 
@@ -13160,7 +13682,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ success: true, control: data });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not save parent controls." });
+      res.status(500).json({ message: plainError(error, "Could not save parent controls.") });
     }
   });
 
@@ -13232,7 +13754,7 @@ Important:
 
       res.status(201).json({ success: true, message: "You're signed up for the Reading Club!", signup: data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to sign up" });
+      res.status(500).json({ message: plainError(error, "Failed to sign up") });
     }
   });
 
@@ -13256,7 +13778,7 @@ Important:
       if (error) throw new Error(error.message);
       res.json({ signup: data && data.length > 0 ? data[0] : null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to check sign-up status" });
+      res.status(500).json({ message: plainError(error, "Failed to check sign-up status") });
     }
   });
 
@@ -13271,7 +13793,7 @@ Important:
       if (error) throw new Error(error.message);
       res.json({ signups: data || [] });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch sign-ups" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch sign-ups") });
     }
   });
 
@@ -13318,7 +13840,7 @@ Important:
 
       res.json({ success: true, signup: data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to update status" });
+      res.status(500).json({ message: plainError(error, "Failed to update status") });
     }
   });
 
@@ -13351,7 +13873,7 @@ Important:
           email: email || null,
         });
       } catch (createErr) {
-        return res.status(500).json({ message: 'Failed to create user: ' + createErr.message });
+        return res.status(500).json({ message: plainError(createErr, 'Failed to create user.') });
       }
       res.status(201).json({ success: true, hasEmail: !!user.email, user: { id: user.id, username: user.username, displayName: user.displayName, email: user.email } });
       setImmediate(() => {
@@ -13365,7 +13887,7 @@ Important:
         }
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13383,7 +13905,7 @@ Important:
       const pending = (data || []).filter((t: any) => !t.account_approved);
       res.json(pending);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13526,11 +14048,11 @@ Important:
       res.json({ success: true, deletedRole: target.role || (target.isAdmin ? "admin" : "student") });
     } catch (error: any) {
       console.error("[admin-delete] Failed:", error?.message);
-      res.status(500).json({ message: error?.message || "Failed to delete user." });
+      res.status(500).json({ message: plainError(error, "Failed to delete user.") });
     }
   });
 
-  // Admin: delete many accounts at once, by kind (students, Arise AAC users, teachers, parents, Arise To Duo and
+  // Admin: delete many accounts at once, by kind (students, Arise AAC users, teachers, parents, Todo Super App and
   // Podster accounts). Never an admin, never the person asking, never a sample (App Review) account. The admin
   // first gets the exact count, then must send "DELETE <count>" back; it runs in the background, one account
   // at a time through deleteUserAccount (everything that belongs to each goes too), and can be watched.
@@ -13559,7 +14081,7 @@ Important:
       const list = kinds.length ? await bulkTargets(kinds, req.user.id) : [];
       const byKind = Object.fromEntries(BULK_KINDS.map((k) => [k, list.filter((x) => x.kind === k).length]));
       res.json({ count: list.length, byKind, sample: list.slice(0, 8).map((x) => x.name) });
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't count the accounts." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't count the accounts.") }); }
   });
   app.post("/api/admin/accounts/bulk-delete", authMiddleware, adminMiddleware, async (req: any, res) => {
     try {
@@ -13581,7 +14103,7 @@ Important:
         job.running = false;
         console.warn(`[admin-bulk-delete] finished: ${job.deleted} deleted, ${job.blocked.length} blocked, ${job.failed.length} failed`);
       })();
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't start the delete." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't start the delete.") }); }
   });
   app.get("/api/admin/accounts/bulk-delete", authMiddleware, adminMiddleware, (_req: any, res) => {
     res.json(bulkJob ? { ...bulkJob, blocked: bulkJob.blocked.slice(0, 50), failed: bulkJob.failed.slice(0, 50) } : { running: false, total: 0, done: 0 });
@@ -13600,7 +14122,7 @@ Important:
       res.json({ success: true, archived: archive });
     } catch (error: any) {
       console.error("[admin-archive] Failed:", error?.message);
-      res.status(500).json({ message: error?.message || "Could not change the profile." });
+      res.status(500).json({ message: plainError(error, "Could not change the profile.") });
     }
   };
   app.post("/api/admin/users/:userId/archive", authMiddleware, adminMiddleware, setArchived(true));
@@ -13634,7 +14156,7 @@ Important:
         archivedBy: r.archived_by ? nameOf.get(Number(r.archived_by)) || null : null,
       })));
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load archived profiles." });
+      res.status(500).json({ message: plainError(error, "Could not load archived profiles.") });
     }
   });
 
@@ -13851,7 +14373,7 @@ Important:
 
       res.json({ success: true, count: createdIds.length, bookIds: createdIds });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13875,7 +14397,7 @@ Important:
       }
       res.json(quizzesWithStatus);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13893,7 +14415,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ ...quiz, questions: staff ? questions : withoutAnswers(questions), hasCompleted: completed });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13921,7 +14443,7 @@ Important:
       );
       res.status(201).json({ success: true, quiz });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13937,7 +14459,7 @@ Important:
       const quiz = await storage.updateCustomEyeGazeQuiz(quizId, req.user.id, title, description || "", level || "Custom", questions);
       res.json({ success: true, quiz });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13948,7 +14470,7 @@ Important:
       await storage.deleteCustomEyeGazeQuiz(quizId, req.user.id, isAdmin);
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13980,7 +14502,7 @@ Important:
       await storage.updateCustomEyeGazeQuiz(quizId, quiz.creator_user_id, quiz.title, quiz.description, quiz.level || `Level ${levelNum}`, result.questions);
       res.json({ success: true, quizId, message: "Quiz regenerated with new questions!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14022,7 +14544,7 @@ Important:
       const attempt = await storage.startCustomEyeGazeAttempt(req.user.id, quizId, proctor);
       res.json({ ...quiz, questions: withoutAnswers(quiz.questions), attemptId: attempt.id, proctorType: proctor.type, proctorName: proctor.name });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14070,7 +14592,7 @@ Important:
         });
       })();
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14170,7 +14692,7 @@ Important:
       });
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14201,7 +14723,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to save poll" });
       res.json({ success: true, poll: newPoll });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14254,7 +14776,7 @@ Important:
       }
       res.status(500).json({ message: "Failed to submit vote after retries" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14270,7 +14792,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to close poll" });
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14284,7 +14806,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to delete poll" });
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14330,7 +14852,7 @@ Important:
       res.json({ items: feed, nextCursor: null });
     } catch (error: any) {
       console.error('FYP feed error:', error);
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14345,7 +14867,7 @@ Important:
       const counts = await storage.setFypReaction(req.user.id, parseInt(bookId), reaction);
       res.json(counts);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14361,7 +14883,7 @@ Important:
       await storage.logFypEvent(req.user.id, parseInt(bookId), eventType, dwellMs, feedSessionId, metadata);
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14374,7 +14896,7 @@ Important:
       const shareUrl = `${APP_URL}/fyp/share/${token}`;
       res.json({ shareUrl });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14386,7 +14908,7 @@ Important:
       await storage.setFypSave(req.user.id, parseInt(bookId), saved);
       res.json({ success: true, saved });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14396,7 +14918,7 @@ Important:
       const data = await storage.getFypMyBooks(req.user.id);
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14511,7 +15033,7 @@ Important:
         message: `Request sent to your teacher${teacher.display_name ? ' ' + teacher.display_name : ''} for "${bookTitle}"! They'll help you find it.`
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14523,7 +15045,7 @@ Important:
       if (!data) return res.status(404).json({ message: 'Share link not found' });
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14678,7 +15200,7 @@ Important:
     }
   });
 
-  // Teacher/parent: Dismiss the Arise To Duo WorkHub tour (server-side, persists across devices)
+  // Teacher/parent: Dismiss the Todo Super App WorkHub tour (server-side, persists across devices)
   app.post("/api/todo-tour/dismiss", authMiddleware, async (req: any, res) => {
     try {
       const raw = await storage.getSetting('todo_tour_v2_shown_users');
@@ -15368,7 +15890,7 @@ Important:
       });
     } catch (e) {
       console.error("Get growth check current error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15393,7 +15915,7 @@ Important:
       res.json({ attempt: started });
     } catch (e) {
       console.error("Start growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15474,7 +15996,7 @@ Important:
       });
     } catch (e) {
       console.error("Submit growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15487,7 +16009,7 @@ Important:
       res.json({ available: true, ...summary });
     } catch (e) {
       console.error("Get growth check results error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15498,7 +16020,7 @@ Important:
       res.json({ attempts: allAttempts });
     } catch (e) {
       console.error("Teacher growth check overview error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15512,7 +16034,7 @@ Important:
       res.json({ assignment });
     } catch (e) {
       console.error("Assign growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15529,7 +16051,7 @@ Important:
       res.json({ available: true, ...summary });
     } catch (e) {
       console.error("Family growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15539,7 +16061,7 @@ Important:
       const forms = await storage.getAllGrowthCheckForms();
       res.json({ forms });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15549,7 +16071,7 @@ Important:
       const windows = await storage.getAllGrowthCheckWindows();
       res.json({ windows });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15573,7 +16095,7 @@ Important:
       // the admin page reads the saved row itself; older callers read { window }
       res.json({ ...window, window });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15601,7 +16123,7 @@ Important:
       }
       res.json({ assigned, total: assigned });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15683,3 +16205,10 @@ function generateNextSteps(skillSummary: any[]): any[] {
 }
 
 // Cache clear for FYP verification
+
+
+/** A call relay setup file (deploy/turn), from where the server was started (the repository's top folder on Render). */
+function turnFilePath(file: string): string | null {
+  const f = turnResolve(process.cwd(), "deploy", "turn", file);
+  return turnFileExists(f) ? f : null;
+}

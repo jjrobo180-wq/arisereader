@@ -9,7 +9,8 @@ import type { Bill, Expense, BudgetCategory } from "./familyHub";
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
 const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
 
-export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly" | "irregular";
+/** "once": one time only (a bonus, a single tip), on the day in `anchor` (Dec 12, 2026). */
+export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly" | "irregular" | "once";
 export type IncomeKind = "paycheck" | "tips" | "gig" | "other";
 export type IncomeSource = {
   id: string; name: string; kind: IncomeKind; frequency: PayFrequency;
@@ -17,7 +18,7 @@ export type IncomeSource = {
   amount: number;
   /** Days of the month it pays: twice a month ([1, 15]) or once a month ([day]). */
   days: number[];
-  /** A payday you know (weekly and every-two-weeks pay count from it). */
+  /** A payday you know (weekly and every-two-weeks pay count from it), or the day one-time money comes ("once"). */
   anchor: string;
 };
 export type IncomeEntry = { id: string; sourceId: string; date: string; amount: number; kind: "pay" | "tips" | "bonus" | "other"; note: string };
@@ -25,8 +26,16 @@ export type IncomeEntry = { id: string; sourceId: string; date: string; amount: 
 export type OnHand = { id: string; name: string; amount: number;
   /** The month it's money in for ("2026-11"). Each month is its own: money in for one month never counts in
    *  another unless it's copied over (copyMonth). Older entries without one count in the current month only. */
-  month?: string };
-export type BillPayment = { id: string; billId: string; month: string; amount: number; date: string };
+  month?: string;
+  /** A connected bank account's balance, kept up to date by Arise Bank (shared/bankFeed.ts syncMoney, Dec 8, 2026).
+   *  It can be zero or below (an overdrawn account), and the month's math counts from it (monthPicture `live`). */
+  bank?: true };
+/** A payment that's made but hasn't left the account yet, and why (the owner, Dec 12, 2026: "pending, waiting for ACH draft"). */
+export type PendingKind = "ach" | "check" | "scheduled" | "processing";
+export const PENDING_KINDS: PendingKind[] = ["ach", "check", "scheduled", "processing"];
+export const PENDING_LABEL: Record<PendingKind, string> = { ach: "Waiting for the ACH draft", check: "Check in the mail", scheduled: "Scheduled in my bank", processing: "Processing" };
+export const PENDING_SHORT: Record<PendingKind, string> = { ach: "ACH draft", check: "Check in the mail", scheduled: "Scheduled", processing: "Processing" };
+export type BillPayment = { id: string; billId: string; month: string; amount: number; date: string; pending?: PendingKind };
 export type GoalKind = "save" | "debt";
 export type Goal = { id: string; name: string; kind: GoalKind; target: number; start: number; due: string; monthly: number; color: string };
 export type GoalMove = { id: string; goalId: string; amount: number; date: string };
@@ -82,7 +91,7 @@ function rows<T>(v: unknown, max: number, clean: (r: Record<string, any>) => T |
   return out;
 }
 
-const FREQ = ["weekly", "biweekly", "semimonthly", "monthly", "irregular"] as const;
+const FREQ = ["weekly", "biweekly", "semimonthly", "monthly", "irregular", "once"] as const;
 function cleanSource(s: Record<string, any>): IncomeSource | null {
       const name = typedEnd(str(s.name, 60));
       if (!name) return null;
@@ -93,7 +102,7 @@ function cleanSource(s: Record<string, any>): IncomeSource | null {
 function cleanLayerBill(b: Record<string, any>): PlanBill | null {
   const name = typedEnd(str(b.name, 80));
   const parts = cleanParts(b.parts);
-  return name ? { id: str(b.id, 100), name, amount: num(b.amount, 0, 10_000_000), dueDay: Math.round(num(b.dueDay, 1, 31, 1)), category: str(b.category, 40), autopay: b.autopay === true, paid: Array.isArray(b.paid) ? ([...new Set(b.paid.filter(isMonth))].slice(-120) as string[]) : [], ...(parts ? { parts } : {}) } : null;
+  return name ? { id: str(b.id, 100), name, amount: num(b.amount, 0, 10_000_000), dueDay: Math.round(num(b.dueDay, 1, 31, 1)), category: str(b.category, 40), autopay: b.autopay === true, paid: Array.isArray(b.paid) ? ([...new Set(b.paid.filter(isMonth))].slice(-120) as string[]) : [], ...(parts ? { parts } : {}), ...(PENDING_KINDS.includes(b.pendsAs) ? { pendsAs: b.pendsAs } : {}) } : null;
 }
 function cleanMonths(v: unknown): Record<string, MonthLayer> | undefined {
   const m = obj(v);
@@ -128,12 +137,13 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     sources: rows(r.sources, MONEY_LIMITS.sources, cleanSource),
     onHand: rows(r.onHand, MONEY_LIMITS.onHand, (o) => {
       const name = typedEnd(str(o.name, 60));
+      if (o.bank === true) return name && Number.isFinite(Number(o.amount)) ? { id: str(o.id, 100), name, amount: cents(num(o.amount, -100_000_000, 100_000_000)), ...(isMonth(o.month) ? { month: o.month } : {}), bank: true as const } : null;
       return name && num(o.amount, 0, 100_000_000) > 0 ? { id: str(o.id, 100), name, amount: cents(num(o.amount, 0, 100_000_000)), ...(isMonth(o.month) ? { month: o.month } : {}) } : null;
     }),
     incomeLog: rows(r.incomeLog, MONEY_LIMITS.incomeLog, (e) => isDay(e.date) && num(e.amount, 0, 10_000_000) > 0
       ? { id: str(e.id, 100), sourceId: str(e.sourceId, 100), date: e.date, amount: cents(num(e.amount, 0, 10_000_000)), kind: oneOf(e.kind, ["pay", "tips", "bonus", "other"] as const, "pay"), note: str(e.note, 120) } : null),
     payments: rows(r.payments, MONEY_LIMITS.payments, (p) => isMonth(p.month) && isDay(p.date) && num(p.amount, 0, 10_000_000) > 0
-      ? { id: str(p.id, 100), billId: str(p.billId, 100), month: p.month, amount: cents(num(p.amount, 0, 10_000_000)), date: p.date } : null),
+      ? { id: str(p.id, 100), billId: str(p.billId, 100), month: p.month, amount: cents(num(p.amount, 0, 10_000_000)), date: p.date, ...(PENDING_KINDS.includes(p.pending) ? { pending: p.pending } : {}) } : null),
     goals: rows(r.goals, MONEY_LIMITS.goals, (g) => {
       const name = typedEnd(str(g.name, 60));
       return name ? { id: str(g.id, 100), name, kind: oneOf(g.kind, ["save", "debt"] as const, "save"), target: num(g.target, 0, 100_000_000), start: num(g.start, 0, 100_000_000), due: isDay(g.due) ? g.due : "", monthly: num(g.monthly, 0, 10_000_000), color: /^#[0-9a-f]{6}$/i.test(String(g.color)) ? String(g.color) : "#6e5ae0" } : null;
@@ -151,6 +161,13 @@ export function cleanParts(v: unknown): BillPart[] | undefined {
 
 // ─── One month at a time ───
 type Editable = { sources: IncomeSource[]; bills: PlanBill[]; budget: BudgetCategory[] };
+
+/** A bill that repeats every month: in the plan, and in each month that has its own copy of the bills (shared/moneyPlan.ts viewMonth). */
+export function billEveryMonth(f: { money: MoneyPlan; bills: PlanBill[] }, b: PlanBill): { money: MoneyPlan; bills: PlanBill[] } {
+  const put = (list: PlanBill[]) => (list.some((x) => x.id === b.id) ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b]);
+  const months = Object.fromEntries(Object.entries(f.money.months ?? {}).map(([m, layer]) => [m, { ...layer, bills: put(layer.bills) }]));
+  return { money: { ...f.money, months }, bills: put(f.bills) };
+}
 
 /** What a month shows: its own bills, income and spending limits if it has been changed, otherwise the plan as set up.
  *  The `paid` lists always come from the plan's bills (the calendar, alerts and widgets read them there). */
@@ -202,7 +219,7 @@ export function monthCopyItems(f: { money: MoneyPlan; bills: PlanBill[]; budget:
     const dup = f.money.incomeLog.some((x) => x.date === day && x.amount === e.amount && x.kind === e.kind && x.sourceId === e.sourceId);
     items.push({ kind: "logged", id: e.id, name: e.note || ({ pay: "Paycheck", tips: "Tips", bonus: "Bonus", other: "Other income" } as const)[e.kind], amount: e.amount, detail: `Received ${e.date.slice(5).replace("-", "/")} → ${day.slice(5).replace("-", "/")}`, there: dup ? "same" : "new" });
   }
-  for (const o of onHandIn(f.money, from, now)) {
+  for (const o of onHandIn(f.money, from, now).filter((x) => !x.bank)) { // a bank balance comes from the bank, never copied
     const t = onHandIn(f.money, to, now).find((x) => x.name === o.name);
     items.push({ kind: "held", id: o.id, name: o.name, amount: o.amount, detail: "Money in", there: !t ? "new" : t.amount === o.amount ? "same" : "changes" });
   }
@@ -231,7 +248,7 @@ export function copyMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: Budg
     .map((e) => ({ ...e, id: makeId(), date: sameDayIn(e.date, to) }))
     .filter((e) => !f.money.incomeLog.some((x) => x.date === e.date && x.amount === e.amount && x.kind === e.kind && x.sourceId === e.sourceId));
   let money = logged.length ? { ...r.money, incomeLog: [...r.money.incomeLog, ...logged].slice(-MONEY_LIMITS.incomeLog) } : r.money;
-  const held = onHandIn(f.money, from, now).filter((o) => pick.held?.includes(o.id));
+  const held = onHandIn(f.money, from, now).filter((o) => !o.bank && pick.held?.includes(o.id));
   if (held.length) {
     // Same name in the other month: its amount is updated; otherwise it's added for that month.
     const there = onHandIn(money, to, now);
@@ -254,10 +271,14 @@ function applyPaid(f: { money: MoneyPlan; bills: PlanBill[] }, month: string, pl
   const months = layer ? { ...f.money.months, [month]: { ...layer, bills: layer.bills.map((b) => (inPlan.has(b.id) ? b : viewBills.find((x) => x.id === b.id) ?? b)) } } : f.money.months;
   return { money: { ...plan, sources: f.money.sources, ...(months ? { months } : {}) }, bills };
 }
-export function payBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string, amount: number, date: string, id: string) {
+export function payBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string, amount: number, date: string, id: string, pending?: PendingKind) {
   const v = viewMonth(f.money, f.bills, f.budget, month);
-  const r = payBill(v.plan, v.bills, billId, month, amount, date, id);
+  const r = payBill(v.plan, v.bills, billId, month, amount, date, id, pending);
   return applyPaid(f, month, r.plan, r.bills);
+}
+export function clearBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string) {
+  const v = viewMonth(f.money, f.bills, f.budget, month);
+  return applyPaid(f, month, clearPending(v.plan, billId, month), v.bills);
 }
 export function unpayBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string) {
   const v = viewMonth(f.money, f.bills, f.budget, month);
@@ -266,10 +287,11 @@ export function unpayBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budge
 }
 
 // ─── Income ───
-export const FREQ_LABEL: Record<PayFrequency, string> = { weekly: "Every week", biweekly: "Every 2 weeks", semimonthly: "Twice a month", monthly: "Once a month", irregular: "It changes" };
+export const FREQ_LABEL: Record<PayFrequency, string> = { weekly: "Every week", biweekly: "Every 2 weeks", semimonthly: "Twice a month", monthly: "Once a month", irregular: "It changes", once: "One time" };
 /** The days a source pays in a month (none for income that comes whenever: tips, gigs). */
 export function paydays(s: IncomeSource, month: string): string[] {
   const first = `${month}-01`, last = onDay(month, 31);
+  if (s.frequency === "once") return s.anchor && s.anchor.startsWith(month) ? [s.anchor] : [];
   if (s.kind === "tips" || s.frequency === "irregular") return [];
   if (s.frequency === "semimonthly") return (s.days.length ? s.days : [1, 15]).map((d) => onDay(month, d));
   if (s.frequency === "monthly") return [onDay(month, s.days[0] ?? 1)];
@@ -285,6 +307,8 @@ export function paydays(s: IncomeSource, month: string): string[] {
 }
 /** What a source usually brings in a month (tips: a usual week, times 52 weeks over 12 months). */
 export function expectedFrom(s: IncomeSource, month: string): number {
+  // One-time money (a bonus, a single tip) counts in its own month only.
+  if (s.frequency === "once") return s.anchor && s.anchor.startsWith(month) ? cents(s.amount) : 0;
   if (s.kind === "tips") return cents((s.amount * 52) / 12);
   if (s.frequency === "irregular") return s.amount;
   return cents(paydays(s, month).length * s.amount);
@@ -320,7 +344,9 @@ export function carriedIn(plan: MoneyPlan, b: PlanBill, month: string): number {
   const paid = paidToward(plan, b.id, prev);
   return paid > 0 && paid < b.amount ? cents(b.amount - paid) : 0;
 }
-export type BillStatus = { owed: number; paid: number; left: number; carried: number; state: "paid" | "partial" | "late" | "soon" | "later"; nextDue: string; nextAmount: number };
+/** `pending`: how much of what's paid hasn't cleared yet, and why (`pendingKind`). A bill paid in full stays "paid"
+ *  while it's pending (so alerts, widgets and the watch agree); the Budget shows "Pending" on it until it clears. */
+export type BillStatus = { owed: number; paid: number; left: number; carried: number; state: "paid" | "partial" | "late" | "soon" | "later"; nextDue: string; nextAmount: number; pending: number; pendingKind?: PendingKind };
 /** Where a bill stands in a month: what's owed (with anything carried in), paid, left, and the next part due. */
 export function billStatus(plan: MoneyPlan, b: PlanBill, month: string, today: string): BillStatus {
   const carried = carriedIn(plan, b, month);
@@ -337,16 +363,22 @@ export function billStatus(plan: MoneyPlan, b: PlanBill, month: string, today: s
   }
   if (!nextDue && left > 0) { nextDue = onDay(month, partsOf(b)[0].day); nextAmount = left; }
   const state = left <= 0 ? "paid" : nextDue && nextDue < today ? "late" : paid > 0 ? "partial" : nextDue && daysApart(today, nextDue) <= 7 ? "soon" : "later";
-  return { owed, paid: cents(paid), left, carried, state, nextDue, nextAmount };
+  const waiting = plan.payments.filter((p) => p.billId === b.id && p.month === month && p.pending);
+  const pending = cents(waiting.reduce((t, p) => t + p.amount, 0));
+  return { owed, paid: cents(paid), left, carried, state, nextDue, nextAmount, pending, ...(waiting.length ? { pendingKind: waiting[waiting.length - 1].pending } : {}) };
 }
 /** Records a payment toward a bill; once it's all paid the month is marked paid (so alerts and widgets agree). */
-export function payBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string, amount: number, date: string, id: string): { plan: MoneyPlan; bills: PlanBill[] } {
+export function payBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string, amount: number, date: string, id: string, pending?: PendingKind): { plan: MoneyPlan; bills: PlanBill[] } {
   const b = bills.find((x) => x.id === billId);
   if (!b || !(amount > 0)) return { plan, bills };
-  const next: MoneyPlan = { ...plan, payments: [...plan.payments, { id, billId, month, amount: cents(amount), date }].slice(-MONEY_LIMITS.payments) };
+  const next: MoneyPlan = { ...plan, payments: [...plan.payments, { id, billId, month, amount: cents(amount), date, ...(pending ? { pending } : {}) }].slice(-MONEY_LIMITS.payments) };
   const status = billStatus(next, b, month, date);
   const nextBills = status.left <= 0 && !b.paid.includes(month) ? bills.map((x) => (x.id === billId ? { ...x, paid: [...x.paid, month].slice(-120) } : x)) : bills;
   return { plan: next, bills: nextBills };
+}
+/** The money paid toward a bill in a month has cleared (the ACH draft came out, the check was cashed). */
+export function clearPending(plan: MoneyPlan, billId: string, month: string): MoneyPlan {
+  return { ...plan, payments: plan.payments.map((p) => (p.billId === billId && p.month === month && p.pending ? (({ pending: _p, ...rest }) => rest)(p) : p)) };
 }
 /** Takes back everything paid toward a bill in a month (the "undo" on a paid bill). */
 export function unpayBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string) {
@@ -420,18 +452,31 @@ export function monthPicture(plan: MoneyPlan, bills: PlanBill[], expenses: Expen
   const income = Math.max(expected, received);
   const planned = cents(billsOwed + budgeted + goals + plan.cushion);
   const onHand = onHandTotal(plan);
+  const live = plan.onHand.some((o) => o.bank);
   if (plan.onHandOnly) {
     // Only money in hand: it already has this month's pay and spending in it, so take off only what's still owed.
     const budgetLeft = cents(Math.max(0, budgeted - spent));
     return {
-      expected, received, income: received, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: true as const,
+      expected, received, income: received, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: true as const, live, coming: 0,
       unplanned: cents(onHand - billsLeft - budgetLeft - goals - plan.cushion),
       leftover: cents(onHand - billsLeft),
       late: statuses.filter((s) => s.state === "late").length,
     };
   }
+  if (live) {
+    // A connected bank (Dec 8, 2026): its balance already has the pay that came in and the spending so far in it, so
+    // what's left is the balance, plus pay that hasn't reached the bank yet, less the bills still to pay.
+    const coming = cents(Math.max(0, expected - received));
+    const budgetLeft = cents(Math.max(0, budgeted - spent));
+    return {
+      expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const, live, coming,
+      unplanned: cents(onHand + coming - billsLeft - budgetLeft - goals - plan.cushion),
+      leftover: cents(onHand + coming - billsLeft),
+      late: statuses.filter((s) => s.state === "late").length,
+    };
+  }
   return {
-    expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const,
+    expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const, live, coming: 0,
     /** Not given a job yet: income minus bills, spending budgets, goals and the cushion. Negative means over-planned. */
     unplanned: cents(income + onHand - planned),
     /** What's actually left this month after bills and spending so far. */
@@ -489,7 +534,7 @@ export function suggestSpending(afterBills: number) {
   const base = Math.max(0, afterBills);
   const share = (p: number) => Math.round((base * p) / 5) * 5;
   return [
-    { name: "Groceries", amount: share(0.3) }, { name: "Gas & transport", amount: share(0.15) }, { name: "Eating out", amount: share(0.1) },
+    { name: "Food", amount: share(0.4) }, { name: "Gas", amount: share(0.15) },
     { name: "Kids & school", amount: share(0.08) }, { name: "Personal & household", amount: share(0.1) }, { name: "Fun", amount: share(0.07) },
   ];
 }
@@ -508,4 +553,26 @@ export function monthCsv(plan: MoneyPlan, bills: PlanBill[], expenses: Expense[]
 export function paydaysToConfirm(plan: MoneyPlan, month: string, today: string) {
   return plan.sources.flatMap((s) => paydays(s, month).filter((d) => d <= today && !loggedPay(plan, s.id, d)).map((date) => ({ source: s, date })))
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** One month exactly as the Budget screen shows it (components/family-hub/Money.tsx uses this too, so Arise
+ *  Intelligence and the screen can never disagree): that month's own bills, income and limits (viewMonth), only that
+ *  month's money on hand, its own "Count expected pay", and the same headline and fourth figure. */
+export function budgetScreen(f: { money: MoneyPlan; bills: PlanBill[] | Bill[]; budget: BudgetCategory[]; expenses: Expense[]; income?: number }, month: string, today: string) {
+  const nowMonth = today.slice(0, 7);
+  const view = viewMonth(f.money, f.bills as PlanBill[], f.budget, month);
+  const p0 = { ...view.plan, onHand: onHandIn(view.plan, month, nowMonth), onHandOnly: onHandOnlyFor(f.money, month, nowMonth) || undefined };
+  const plan: MoneyPlan = p0.sources.length || !((f.income ?? 0) > 0) ? p0
+    : { ...p0, sources: [{ id: "legacy-income", name: "Monthly income", kind: "other" as const, frequency: "irregular" as const, amount: f.income!, days: [], anchor: "" }] };
+  const isNow = month === nowMonth;
+  const ref = isNow ? today : month < nowMonth ? `${month}-31` : `${month}-01`;
+  const pic = monthPicture(plan, view.bills, f.expenses, view.budget, month, ref);
+  const safe = isNow && plan.style === "paycheck" && !pic.live ? safeToSpend(plan, view.bills, f.expenses, month, today) : null;
+  const onlyHand = !!plan.onHandOnly;
+  const label = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const headline = onlyHand || pic.live ? { label: "Left after the bills still due", value: pic.leftover }
+    : safe ? { label: `Safe to spend until ${safe.until}`, value: safe.amount }
+    : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover };
+  const fourth = { label: pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned", value: Math.abs(pic.unplanned) };
+  return { plan, bills: view.bills, budget: view.budget, ref, pic, safe, headline, fourth, label, isNow, onlyHand };
 }

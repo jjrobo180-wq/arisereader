@@ -47,7 +47,8 @@ export function buildWorkBrief(w: Workspace, today: string, hour: number, name: 
 
 type LifeTask = { title: string; due: string; time: string; done: boolean; assignee?: string };
 /** A family's day: the calendar, to-dos, chores, meals, bills, birthdays and countdowns. */
-export function buildLifeBrief(f: Family, tasks: LifeTask[], today: string, hour: number, name: string): Brief {
+/** personal: LifeHub (one person's hub) says "your calendar"; FamilyHub keeps "the family calendar". */
+export function buildLifeBrief(f: Family, tasks: LifeTask[], today: string, hour: number, name: string, personal = false): Brief {
   const who = (id: string) => f.members.find((m) => m.id === id)?.name;
   const events = eventsOn(f, today).map((e) => ({ text: e.title, sub: [e.location, e.memberIds.map(who).filter(Boolean).join(", ")].filter(Boolean).join(" · ") || undefined, when: clock12(e.time) || "All day", at: e.time || "" })).sort((a, b) => (a.at || "99").localeCompare(b.at || "99"));
   const due = tasks.filter((t) => !t.done && t.due && t.due <= today).sort((a, b) => a.due.localeCompare(b.due) || (a.time || "").localeCompare(b.time || ""));
@@ -61,7 +62,7 @@ export function buildLifeBrief(f: Family, tasks: LifeTask[], today: string, hour
     .filter((x) => between(today, x.day) <= 7).sort((a, b) => a.day.localeCompare(b.day)).map(({ b, day }) => ({ text: `${b.name}'s ${b.kind === "anniversary" ? "anniversary" : b.kind === "birthday" ? "birthday" : "day"}`, when: dayWord(today, day), tone: day === today ? "good" as const : undefined }));
   const countdowns = f.countdowns.filter((c) => c.date >= today && between(today, c.date) <= 30).sort((a, b) => a.date.localeCompare(b.date)).map((c) => ({ text: `${c.emoji ? `${c.emoji} ` : ""}${c.title}`, when: c.date === today ? "Today!" : `${between(today, c.date)} days` }));
   const sections: BriefSection[] = [
-    { id: "calendar", title: "Today's calendar", lines: events, empty: "Nothing on the family calendar today.", open: "calendar" },
+    { id: "calendar", title: "Today's calendar", lines: events, empty: personal ? "Nothing on your calendar today." : "Nothing on the family calendar today.", open: "calendar" },
     { id: "tasks", title: "To do today", lines: due.map((t) => ({ text: t.title, when: t.due < today ? dayWord(today, t.due) : clock12(t.time) || "Today", tone: t.due < today ? "warn" as const : undefined })), empty: "No tasks due today.", open: "tasks" },
     { id: "chores", title: "Chores today", lines: chores.map((c) => ({ text: c.text, sub: c.sub, when: c.done ? "Done" : undefined, tone: c.done ? "good" as const : undefined })), empty: "No chores today.", open: "chores" },
     { id: "meals", title: "Meals today", lines: meals, empty: "No meals planned today.", open: "meals" },

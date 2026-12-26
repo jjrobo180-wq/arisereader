@@ -1,0 +1,786 @@
+/* The quiet side menu (design #19, the owner, Dec 3, 2026, "exactly, every pixel"). On a computer the sidebar holds
+   the workspace name, Search, Ask AI, Inbox, Spaces, Home and every plugin, then Settings. WorkHub
+   (data-quiet-menu="work") and LifeHub, FamilyHub and your own hubs ("life"). Customize › Menu style › Classic undoes it. */
+
+[data-quiet-page] { background: #ffffff !important; }
+
+/* Only drawn when the quiet menu is on (the page sets data-quiet-menu on a wide screen, the menu as a sidebar). */
+aside[data-quiet-menu] { font-family: "Inter", system-ui, sans-serif; background: #f7f7f5 !important; border: 0 !important; }
+aside[data-quiet-menu="work"] > div { background: #f7f7f5 !important; border: 0 !important; padding: 12px 8px 24px !important; gap: 1px !important; }
+aside[data-quiet-menu="life"] { padding: 12px 8px 24px !important; gap: 1px; }
+aside[data-quiet-menu="life"] > nav { padding: 0 !important; display: flex !important; flex-direction: column; gap: 1px; }
+aside[data-quiet-menu="life"] > div:not(.quiet-label) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+/* Every row: plugins, Home, Search, Ask AI, Inbox, spaces, Admin, Plugin Store. */
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) {
+  display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 12px !important; width: 100%; min-height: 32px !important; padding: 4px 10px !important; box-sizing: border-box;
+  border: 0 !important; border-radius: 6px !important; background: transparent !important; box-shadow: none !important;
+  font: 400 14px/1.3 "Inter", system-ui, sans-serif !important; color: #37352f !important; text-align: left !important; cursor: pointer;
+}
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #ebebea !important; }
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: #ebebea !important; color: #37352f !important; font-weight: 600 !important; }
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span { font-size: 14px !important; line-height: 1.3 !important; }
+/* A plugin's colored tile becomes the prototype's 10px dot, in the same color. */
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span:first-child:not(.truncate):not(.whitespace-nowrap):not([class*='md:hidden']),
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span:first-child:not(.truncate):not(.whitespace-nowrap):not([class*='md:hidden']) {
+  width: 10px !important; height: 10px !important; min-width: 10px; margin: 0 5px !important; padding: 0 !important;
+  border-radius: 50% !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; overflow: hidden; font-size: 0 !important;
+}
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span:first-child:not(.truncate):not(.whitespace-nowrap) > *,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span:first-child:not(.truncate):not(.whitespace-nowrap) > * { display: none !important; }
+aside[data-quiet-menu] .quiet-row > svg, aside[data-quiet-menu] [data-hub-nav] > svg, aside[data-quiet-menu="life"] nav button > svg:first-child { width: 16px !important; height: 16px !important; color: #37352f; flex: none; margin: 0 2px; }
+aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > svg,
+aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span.grid { width: 10px !important; height: 10px !important; border-radius: 3px; margin: 0 5px; font-size: 0 !important; }
+aside[data-quiet-menu] .group\/navitem { border-radius: 6px !important; }
+aside[data-quiet-menu] .group\/navitem > span button { height: 14px !important; }
+aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #6b6a66; }
+
+.quiet-top { display: flex; flex-direction: column; gap: 1px; }
+.quiet-ws { display: flex; align-items: center; gap: 8px; padding: 6px 10px 12px; font: 600 14px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
+.quiet-ws-mark { display: inline-flex; width: 22px; height: 22px; flex: none; align-items: center; justify-content: center; border-radius: 5px; background: #37352f; color: #ffffff; font-size: 11px; font-weight: 700; }
+.quiet-label { padding: 14px 10px 4px; font: 600 12px/1.3 "Inter", system-ui, sans-serif; color: #6b6a66; }
+
+/* The page beside it: "Work / Home", the big title and the tabs, as in the prototype. */
+.quiet-main { max-width: 1180px; width: 100%; margin-left: auto; margin-right: auto; padding: 16px 64px 112px !important; box-sizing: border-box; }
+.quiet-page-head { display: flex; flex-direction: column; font-family: "Inter", system-ui, sans-serif; color: #37352f; }
+.quiet-crumbs { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: #6b6a66; }
+.quiet-crumbs > button, .quiet-crumbs > div > button { height: 36px !important; width: 36px !important; min-height: 0 !important; border: 0 !important; border-radius: 6px !important; background: transparent !important; color: #6b6a66 !important; box-shadow: none !important; }
+.quiet-crumbs > button:hover, .quiet-crumbs > div > button:hover { background: #ebebea !important; }
+.quiet-crumbs > .rounded-full.bg-slate-100 { background: transparent !important; padding: 0 4px !important; font-size: 14px !important; color: #6b6a66 !important; }
+.quiet-title { margin: 24px 0 14px; font: 700 40px/1.15 "Inter", system-ui, sans-serif; color: #37352f; letter-spacing: -0.01em; }
+
+
+/* ── The other quiet styles (Customize › Menu style), on the page root as data-quiet-look ─────────────────── */
+:root { --quiet-apple: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+
+/* Mac Finder (Q11): window buttons, 28px rows at 13px, a blue selection, a frosted gray panel. */
+[data-quiet-look="finder"] aside[data-quiet-menu] { font-family: var(--quiet-apple); background: #e8e8ec !important; border-right: 1px solid #d9d9de !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu="work"] > div { background: #e8e8ec !important; }
+[data-quiet-look="finder"] .quiet-top::before { content: ""; display: block; width: 12px; height: 12px; margin: 6px 12px 14px; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+[data-quiet-look="finder"] .quiet-ws { display: none; }
+[data-quiet-look="finder"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="finder"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 28px !important; font: 400 13px/1.3 var(--quiet-apple) !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #0a84ff !important; color: #ffffff !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu] [aria-current="page"] svg { color: #ffffff !important; }
+[data-quiet-look="finder"] .quiet-label { font: 700 11px/1.3 var(--quiet-apple); color: #6e6e73; }
+[data-quiet-look="finder"] .quiet-page-head { font-family: var(--quiet-apple); }
+[data-quiet-look="finder"] .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 10px; }
+
+/* iPad (Q15): the hub's name as a big title, roomy 40px rows, a white selected row with blue text. */
+[data-quiet-look="ipad"] aside[data-quiet-menu] { font-family: var(--quiet-apple); background: #f2f2f7 !important; }
+[data-quiet-look="ipad"] aside[data-quiet-menu="work"] > div { background: #f2f2f7 !important; }
+[data-quiet-look="ipad"] .quiet-ws { font: 700 32px/1.15 var(--quiet-apple); letter-spacing: -0.02em; padding: 10px 12px 14px; }
+[data-quiet-look="ipad"] .quiet-ws-mark, [data-quiet-look="ipad"] .quiet-ws-owner, [data-quiet-look="ipad"] .quiet-ws > svg { display: none; }
+[data-quiet-look="ipad"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="ipad"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 40px !important; border-radius: 10px !important; font: 400 15px/1.3 var(--quiet-apple) !important; }
+[data-quiet-look="ipad"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; color: #007aff !important; box-shadow: 0 1px 3px rgba(0,0,0,.08) !important; }
+[data-quiet-look="ipad"] .quiet-label { font: 700 11px/1.3 var(--quiet-apple); color: #6e6e73; }
+[data-quiet-look="ipad"] .quiet-title { font-family: var(--quiet-apple); font-size: 34px; }
+@media (min-width: 768px) { [data-quiet-look="ipad"] [data-duo-grid] { grid-template-columns: 290px minmax(0, 1fr) !important; } }
+[data-quiet-look="ipad"] aside[data-quiet-menu="life"] { width: 290px !important; }
+
+/* Lilac panel (Q16): the page as a floating white panel. On a computer the menu around it is the plain quiet gray now,
+   not lilac (the owner, Dec 12, 2026: "change the color on the lilac"); the phone's Lilac look went gray too on Dec 13, 2026.
+   Lilac came back later on Dec 13, 2026, with a colour people can pick (below). */
+/* Lilac is lilac again (the owner, Dec 13, 2026: "bring back lilac"), or the colour picked in Customize › Look: the
+   hub sets --lilac-* on <html> (client/src/lib/lilacColor.ts, shared/hubLayout.ts lilacPalette). It stays the same
+   everywhere, Email and Messages included (the owner, Dec 20, 2026: "consistent and professional"): the menu no longer
+   turns gray while they're open. */
+:root { --lilac-bg: #e7e1fb; --lilac-ink: #2a1f5a; --lilac-muted: #5d5385; --lilac-hover: #dcd4f7; --lilac-night: #17132a; --lilac-night-active: #332c55; --lilac-night-ink: #ece8ff; --lilac-night-muted: #a9a1d0; }
+/* Only the hub page itself: the notification panel carries data-quiet-look too, and must keep its own day and night colors. */
+[data-quiet-page][data-quiet-look="lilac"] { background: var(--lilac-bg) !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: var(--lilac-ink) !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: var(--lilac-hover) !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; box-shadow: 0 1px 4px rgba(15,15,15,.1) !important; }
+[data-quiet-look="lilac"] .quiet-crumbs { color: #6b6a66; }
+[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--lilac-muted) !important; }
+[data-quiet-look="lilac"] .quiet-main { max-width: none; margin: 14px 14px 14px 0; background: #ffffff; border-radius: 18px; box-shadow: 0 1px 3px rgba(15,15,15,.06), 0 10px 40px rgba(15,15,15,.06); padding: 20px 48px 112px !important; }
+[data-quiet-look="lilac"] .quiet-title { color: #37352f; }
+[data-quiet-look="lilac"] .quiet-ws { color: var(--lilac-ink); }
+
+/* Menu on the right (Q18). */
+@media (min-width: 768px) {
+  [data-quiet-look="right"] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) 260px !important; }
+  [data-quiet-look="right"] aside[data-quiet-menu="work"] { order: 2; }
+}
+[data-quiet-look="right"] aside[data-quiet-menu="life"] { order: 2; }
+
+/* Spaces rail (Q19): the spaces as a narrow strip of icons on the menu's outer edge. */
+[data-quiet-look="rail"] aside[data-quiet-menu] { position: sticky; padding-left: 60px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu="work"] > div { position: static !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { position: absolute; top: 0; bottom: 0; left: 0; width: 60px; padding: 14px 0; box-sizing: border-box; align-items: center; gap: 6px !important; background: #efefed; border-right: 1px solid #e9e9e7; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row { width: 40px !important; min-height: 40px !important; padding: 0 !important; justify-content: center !important; font-size: 0 !important; border-radius: 10px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > :is(svg, span.grid) { width: 18px !important; height: 18px !important; margin: 0 !important; font-size: 10px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span:not(.grid) { display: none; }
+[data-quiet-look="rail"] .quiet-spaces-label { display: none; }
+@media (min-width: 768px) { [data-quiet-look="rail"] [data-duo-grid] { grid-template-columns: 300px minmax(0, 1fr) !important; } }
+[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: calc(var(--quiet-menu-w, 260px) + 40px) !important; }
+
+/* Simple list (Q05): no section headings, a little space instead; 30px rows. */
+[data-quiet-look="list"] .quiet-label { font-size: 0; padding: 7px 0; }
+[data-quiet-look="list"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="list"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 30px !important; }
+
+/* ── Home's widgets, quiet too (the owner, Dec 3, 2026): in every quiet style, the cards on Home and the rest of the
+   page drop their shadows and heavy rounding for thin gray lines, Inter and softer weights. Classic keeps its own. ── */
+[data-quiet-page] main { font-family: "Inter", system-ui, sans-serif; color: #37352f; }
+[data-quiet-look="finder"] main, [data-quiet-look="ipad"] main { font-family: var(--quiet-apple); }
+[data-quiet-page] main :is(section, article, div)[class*="shadow"] { box-shadow: none !important; }
+[data-quiet-page] main :is(section, article, div):is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[1.5"], [class*="rounded-[2"], [class*="rounded-[28"], [class*="rounded-[32"]) { border-radius: 10px !important; }
+[data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #e9e9e7 !important; }
+[data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: #e9e9e7 !important; }
+[data-quiet-page] main :is(h1, h2, h3, h4):not(.quiet-title) { font-family: inherit; letter-spacing: -0.01em; }
+[data-quiet-page] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
+[data-quiet-page] main p.uppercase, [data-quiet-page] main span.uppercase { letter-spacing: .06em !important; color: #6b6a66 !important; }
+[data-quiet-page] main [class*="text-[#7869d7]"], [data-quiet-page] main [class*="text-[#7866e1]"] { color: #6b6a66 !important; }
+[data-quiet-page] main [class*="text-[#232139]"] { color: #37352f !important; }
+
+/* ── A little smaller (the owner, Dec 3, 2026): every quiet style shows the hub at 90%. The side menu's height is set
+   back to the full window, as the zoom shrinks 100vh with everything else. ── */
+[data-quiet-page] { zoom: 0.9; }
+[data-quiet-page] aside[data-quiet-menu] { height: calc(100vh / 0.9) !important; max-height: none !important; }
+[data-quiet-page] aside[data-quiet-menu="work"] > div { height: calc(100vh / 0.9) !important; }
+
+/* ── Hubs and their sub-hubs in the quiet menu (the owner, Dec 3, 2026): each hub's sub-hubs open under it with its
+   arrow, indented, instead of tabs on the page. ── */
+.quiet-hub-row { display: flex; align-items: center; gap: 2px; }
+.quiet-hub-row > a { flex: 1; min-width: 0; }
+.quiet-hub-toggle { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #6b6a66; cursor: pointer; }
+.quiet-hub-toggle:hover { background: #ebebea; }
+aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
+.quiet-sub-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+/* Spaces rail: the hubs stay a strip of icons; the open hub's sub-hubs show under it as small colored dots. */
+[data-quiet-look="rail"] .quiet-hub-toggle, [data-quiet-look="rail"] [data-testid="sub-hub-add"] { display: none; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-hub-row { justify-content: center; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row.quiet-sub { width: 40px !important; min-height: 28px !important; padding: 0 !important; justify-content: center !important; }
+[data-quiet-look="rail"] .quiet-sub-dot { display: block !important; width: 10px; height: 10px; }
+
+/* ── The Plugin Store with a quiet style on (components/plugin-store/PluginStore.tsx, data-quiet-store; the owner,
+   Dec 3, 2026): white, ink #37352f, thin gray lines, Inter; Mac Finder and iPad use the Apple font and blue. ── */
+[data-quiet-store] {
+  --s-bg: #ffffff !important; --s-surface: #ffffff !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important;
+  --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-faint: #76756f !important;
+  --s-chip-on: #37352f !important; --s-chip-on-text: #ffffff !important; --s-accent: #37352f !important; --s-on-accent: #ffffff !important;
+  --s-accent-soft: #f1f1ef !important; --s-accent-text: #37352f !important;
+  font-family: "Inter", system-ui, sans-serif; color-scheme: light;
+}
+[data-quiet-store] :is(.font-extrabold, .font-black) { font-weight: 700 !important; }
+[data-quiet-store] [class*="rounded-[1.1rem]"], [data-quiet-store] [class*="rounded-[1.4rem]"] { border-radius: 10px !important; }
+[data-quiet-store] [class*="shadow-[0_10px_24px"]:hover { box-shadow: none !important; background: #f7f7f5; }
+[data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:hover { background: var(--s-raised); }
+/* On that lighter card, its Add button and Premium tag go one step lighter again, so they do not vanish into it (Dec 13, 2026). */
+[data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:is(:hover,:active) * { --s-raised: #3a3a3a; --s-accent-soft: #3a3a3a; }
+[data-quiet-store="finder"], [data-quiet-store="ipad"] { font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --s-accent: #0a84ff !important; --s-accent-text: #0a84ff !important; --s-accent-soft: #eef4ff !important; }
+[data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important; --s-accent: #37352f !important; --s-accent-text: #37352f !important; --s-accent-soft: #f1f1ef !important; --s-chip-on: #37352f !important; }
+
+/* Each sub-hub's ⋯ menu (edit, share, move, archive, delete) and dragging them into order (the owner, Dec 3, 2026). */
+.quiet-sub-item { position: relative; display: flex; align-items: center; border-radius: 6px; }
+.quiet-sub-item > a { flex: 1; min-width: 0; }
+.quiet-sub-item[data-dragging] { opacity: .4; }
+.quiet-sub-item[draggable="true"] { cursor: grab; }
+.quiet-sub-more { display: inline-flex; width: 26px; height: 26px; flex: none; align-items: center; justify-content: center; margin-right: 2px; border: 0; border-radius: 6px; background: transparent; color: #6b6a66; cursor: pointer; opacity: 0; }
+.quiet-sub-item:hover .quiet-sub-more, .quiet-sub-more:focus-visible, .quiet-sub-more[aria-expanded="true"] { opacity: 1; }
+.quiet-sub-more:hover { background: #e3e3e0; }
+@media (hover: none) { .quiet-sub-more { opacity: 1; } }
+.quiet-sub-menu { position: absolute; z-index: 71; top: 100%; right: 0; min-width: 200px; padding: 4px; border: 1px solid #e9e9e7; border-radius: 8px; background: #ffffff; box-shadow: 0 12px 32px rgba(15,15,15,.12); display: flex; flex-direction: column; font: 400 14px/1.3 "Inter", system-ui, sans-serif; }
+.quiet-sub-menu > button { display: block; width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: #37352f; text-align: left; font: inherit; cursor: pointer; }
+.quiet-sub-menu > button:hover, .quiet-sub-menu > button:focus-visible { background: #f1f1ef; }
+.quiet-sub-menu > .quiet-danger { color: #c4554d; }
+aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !important; font-size: 13px !important; }
+[data-quiet-look="rail"] .quiet-sub-more, [data-quiet-look="rail"] .quiet-archived-toggle { display: none !important; }
+
+/* ══ Night (dark mode) for every quiet style (the owner, Dec 3, 2026) ═══════════════════════════════════════════
+   The page root carries data-quiet-night with the style (data-quiet-look). Each style has its own dark colors:
+   Quiet, Menu on the right, Spaces rail and Simple list a neutral charcoal; Mac Finder macOS dark with its blue;
+   iPad true black with grouped gray; Lilac panel the same charcoal (no violet since Dec 13, 2026). These win over the hubs' blue night colors. */
+[data-quiet-night][data-quiet-look] {
+  --qn-page: #191919; --qn-side: #202020; --qn-card: #202020; --qn-raised: #2c2c2c; --qn-text: #e3e3e1; --qn-muted: #9b9a97; --qn-line: #2f2f2f;
+  --qn-hover: #2c2c2c; --qn-active: #2f2f2f; --qn-active-text: #ffffff; --qn-rail: #252525; --qn-hero: #2c2c2c; color-scheme: dark;
+}
+[data-quiet-night][data-quiet-look="finder"] { --qn-page: #1e1e1e; --qn-side: #2b2b2e; --qn-card: #262628; --qn-raised: #323235; --qn-text: #f5f5f7; --qn-muted: #a1a1a6; --qn-line: #3a3a3c; --qn-hover: rgba(255,255,255,.06); --qn-active: #0a84ff; --qn-active-text: #ffffff; --qn-hero: #2b2b2e; }
+[data-quiet-night][data-quiet-look="ipad"] { --qn-page: #000000; --qn-side: #1c1c1e; --qn-card: #1c1c1e; --qn-raised: #2c2c2e; --qn-text: #ffffff; --qn-muted: #8e8e93; --qn-line: #38383a; --qn-hover: #2c2c2e; --qn-active: #2c2c2e; --qn-active-text: #0a84ff; --qn-hero: #1c1c1e; }
+
+/* The page and the side menu. */
+[data-quiet-night][data-quiet-look][data-quiet-page] { background: var(--qn-page) !important; color: var(--qn-text); }
+[data-quiet-night][data-quiet-look="lilac"][data-quiet-page] { background: var(--lilac-night) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu], [data-quiet-night][data-quiet-look] aside[data-quiet-menu="work"] > div { background: var(--qn-side) !important; border-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: var(--qn-active) !important; color: var(--qn-active-text) !important; box-shadow: none !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is(.quiet-row, [data-hub-nav]) > svg, [data-quiet-night][data-quiet-look] aside[data-quiet-menu] nav button > svg:first-child { color: currentColor !important; }
+[data-quiet-night][data-quiet-look] :is(.quiet-label, .quiet-crumbs, .quiet-hub-toggle, .quiet-sub-more) { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] :is(.quiet-ws, .quiet-title, .quiet-page-head) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] .quiet-ws-mark { background: var(--qn-text); color: var(--qn-page); }
+[data-quiet-night][data-quiet-look] :is(.quiet-hub-toggle, .quiet-sub-more):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu { background: var(--qn-raised); border-color: var(--qn-line); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > button { color: var(--qn-text); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > button:hover { background: var(--qn-hover); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > .quiet-danger { color: #ff8a80; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > :is(button, div > button) { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > :is(button, div > button):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > .rounded-full.bg-slate-100 { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look="finder"] .quiet-top::before { box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+/* Spaces rail and Lilac panel. */
+[data-quiet-night][data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { background: var(--qn-rail); border-color: var(--qn-line); }
+[data-quiet-night][data-quiet-look="lilac"] .quiet-main { background: var(--qn-page); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+/* Lilac's menu at night: the picked colour's own deep shade around the page, with its light text. */
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]), [data-quiet-night][data-quiet-look="lilac"] .quiet-ws { color: var(--lilac-night-ink) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: rgba(255,255,255,.06) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: var(--lilac-night-active) !important; color: var(--lilac-night-ink) !important; }
+[data-quiet-night][data-quiet-look="lilac"] :is(.quiet-label, .quiet-hub-toggle, .quiet-sub-more), [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--lilac-night-muted) !important; }
+/* Pages: cards, lines, fields and words in the style's dark colors; white-text tiles and dots keep theirs. */
+[data-quiet-night][data-quiet-look][data-quiet-page] main { color: var(--qn-text); }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"], [class^="bg-[#e"], [class*=" bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: var(--qn-card) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main button[class*="ring-slate"]{--tw-ring-color:var(--qn-line)!important}
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(button,select,input,textarea)[class*="border-slate"]:not(:focus){border-color:var(--qn-line)!important}
+[data-quiet-night][data-quiet-look][data-quiet-page] main button[class~="bg-slate-900"]{background-color:var(--qn-text)!important;color:var(--qn-page)!important}
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(h1, h2, h3, h4, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#232139]"], [class*="text-[#1"], [class*="text-[#2"], [class*="text-[#3"]):not([data-light-island] *) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-4"], p.uppercase, span.uppercase):not([data-light-island] *) { color: var(--qn-muted) !important; }
+
+/* The Plugin Store at night. */
+[data-quiet-store][data-quiet-night] {
+  --s-bg: #191919 !important; --s-surface: #202020 !important; --s-raised: #2c2c2c !important; --s-line: #2f2f2f !important;
+  --s-text: #e3e3e1 !important; --s-sub: #9b9a97 !important; --s-faint: #8a8984 !important;
+  --s-chip-on: #e3e3e1 !important; --s-chip-on-text: #191919 !important; --s-accent: #e3e3e1 !important; --s-on-accent: #191919 !important;
+  --s-accent-soft: #2c2c2c !important; --s-accent-text: #e3e3e1 !important; color-scheme: dark;
+}
+[data-quiet-store="finder"][data-quiet-night] { --s-bg: #1e1e1e !important; --s-surface: #262628 !important; --s-raised: #323235 !important; --s-line: #3a3a3c !important; --s-text: #f5f5f7 !important; --s-sub: #a1a1a6 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
+[data-quiet-store="ipad"][data-quiet-night] { --s-bg: #000000 !important; --s-surface: #1c1c1e !important; --s-raised: #2c2c2e !important; --s-line: #38383a !important; --s-text: #ffffff !important; --s-sub: #8e8e93 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
+/* Only the chips: on a phone the sections are plain words (no box, the open one in the text color) by day and night alike
+   (they had become cramped gray boxes at night, Dec 20, 2026). */
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button.rounded-full { background: var(--s-raised); color: var(--s-text); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button.rounded-full[aria-pressed="true"] { background: var(--s-chip-on); color: var(--s-chip-on-text); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-hero"] { background: #2c2c2c; box-shadow: inset 0 0 0 1px #3a3a3a; }
+/* The App Store card at night: a dark card in the style's colors (it's a light island in the classic night look). */
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] { background: var(--qn-card) !important; border-color: var(--qn-line) !important; box-shadow: none !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] :is(h2, p, span) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] p.uppercase { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] button { color: var(--qn-muted) !important; }
+/* The buttons beside "Work / Home" stay plain at night: no boxes. */
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a, [class*="rounded-full"], [class*="bg-"], [class*="border"]):not([role="menu"], [role="menu"] *, .hub-store-btn) { background: transparent !important; background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a):not([role="menu"] *, .hub-store-btn):hover { background-color: var(--qn-hover) !important; }
+/* The "..." menu in the page's top row, at night (Dec 8, 2026): the row's see-through buttons rule above had made the open menu
+   see-through too, so the page showed through it. The menu keeps a solid panel in each style's night colors. */
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] { background: var(--qn-raised) !important; border-color: var(--qn-line) !important; color: var(--qn-text) !important; box-shadow: 0 20px 50px rgba(0,0,0,.5) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] :is(.text-slate-700) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] :is(.text-slate-500, .text-slate-400) { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] :is(.border-slate-100) { border-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] [role="menuitem"]:hover, [data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] button:hover { background: color-mix(in srgb, var(--qn-text) 9%, transparent) !important; }
+/* The same in day: plain buttons beside "Work / Home". */
+[data-quiet-page] .quiet-crumbs.quiet-crumbs :is(button, a) { border-color: transparent !important; box-shadow: none !important; }
+
+/* ══ The phone looks (the owner, Dec 3, 2026: the six phone prototypes, "exactly") ════════════════════════════════
+   components/family-hub/PhoneLookMenu.tsx (.plm) is the menu the bottom bar's Plugins button opens in each look; the
+   menus reuse the quiet side menu's rows (aside[data-quiet-menu="phone"] inside data-quiet-look) so the phone and the
+   computer match. The page itself carries data-phone-look on a phone (never on a computer). The bar stays on top. */
+.plm { position: fixed; inset: 0; z-index: 60; font-family: "Inter", system-ui, sans-serif; }
+.plm-dim { position: absolute; inset: 0; background: rgba(15,15,15,.28); animation: plm-fade .2s ease-out; }
+.plm-panel { position: absolute; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.plm aside[data-quiet-menu="phone"] { display: flex; flex-direction: column; gap: 1px; }
+.plm aside[data-quiet-menu="phone"] .quiet-row > svg { width: 16px !important; height: 16px !important; color: currentColor; flex: none; margin: 0 2px; }
+.plm-grabzone { display: flex; justify-content: center; width: 100%; padding: 0 0 8px; border: 0; background: transparent; cursor: grab; flex: none; }
+.plm-grab { display: block; width: 38px; height: 5px; border-radius: 3px; background: #d3d2ce; }
+.plm-badge { margin-left: auto; font-size: 12px !important; color: #6b6a66; }
+.plm-empty { margin: 14px 12px; font-size: 14px; color: #8e8e93; }
+@keyframes plm-fade { from { opacity: 0; } }
+@keyframes plm-up { from { transform: translateY(100%); } }
+@keyframes plm-in-left { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .plm, .plm * { animation: none !important; } }
+
+/* 1 · Quiet: the quiet menu slides up as a sheet, 96px from the top. */
+.plm-quiet .plm-panel { left: 0; right: 0; bottom: 0; top: 96px; border-radius: 22px 22px 0 0; padding: 8px 10px calc(100px + env(safe-area-inset-bottom, 0px)) !important; animation: plm-up .28s cubic-bezier(.2,.8,.2,1); }
+.plm-quiet .quiet-ws { padding: 4px 10px 10px; }
+.plm-quiet .plm-search { min-height: 36px !important; margin-bottom: 6px; background: #ebebea !important; border-radius: 8px !important; color: #6b6a66 !important; }
+
+/* 2 · Mac Finder: the sidebar slides in from the left, 310px. */
+.plm-finder .plm-dim { background: rgba(0,0,0,.18); }
+.plm-finder .plm-panel { left: 0; top: 0; bottom: 0; width: 310px; max-width: 86vw; background: rgba(232,232,236,.97) !important; border-right: 1px solid #d9d9de !important; padding: calc(52px + var(--sat, env(safe-area-inset-top, 0px))) 10px calc(100px + env(safe-area-inset-bottom, 0px)) !important; box-shadow: 8px 0 30px rgba(0,0,0,.15); animation: plm-in-left .26s cubic-bezier(.2,.8,.2,1); }
+.plm-finder .quiet-top::before { display: none; }
+.plm-finder .plm-search { min-height: 32px !important; margin-bottom: 10px; background: #dcdce1 !important; border-radius: 8px !important; color: #6e6e73 !important; font-size: 13px !important; }
+.plm-finder .quiet-label { padding: 8px 10px 4px; }
+
+/* 3 · iPad: a half sheet (470px) with the hubs and favourites, pulled up to full with search and every plugin A–Z. */
+.plm-ipad { font-family: var(--quiet-apple); color: #1c1c1e; }
+.plm-ipad .plm-dim { background: rgba(0,0,0,.25); }
+.plm-ipad.plm-full .plm-dim { background: #000000; }
+.plm-ipad .plm-panel { left: 0; right: 0; bottom: 0; height: min(470px, 80dvh); background: #f2f2f7; border-radius: 22px 22px 0 0; padding: 8px 14px calc(100px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 4px; animation: plm-up .28s cubic-bezier(.2,.8,.2,1); transition: height .28s cubic-bezier(.2,.8,.2,1); }
+.plm-ipad.plm-full .plm-panel { height: calc(100dvh - 48px - var(--sat, env(safe-area-inset-top, 0px))); gap: 2px; }
+.plm-ipad .plm-grab { background: #c7c7cc; }
+.plm-ipad .plm-grabzone { padding: 0; }
+.plm-ipad-head { display: flex; align-items: center; margin: 8px 6px 6px; }
+.plm-ipad-head h2 { margin: 0; flex: 1; font: 700 30px/1.15 var(--quiet-apple); letter-spacing: -0.02em; }
+.plm-done { border: 0; background: transparent; color: #007aff; font: 600 16px var(--quiet-apple); padding: 6px; }
+.plm-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: none; padding-bottom: 2px; }
+.plm-chips > a { flex: none; padding: 8px 14px; border-radius: 12px; background: #e5e5ea; color: #1c1c1e; font-size: 15px; text-decoration: none; }
+.plm-chips > a[aria-current="page"] { background: #ffffff; color: #007aff; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.plm-irow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: #1c1c1e; font: 400 15px/1.3 var(--quiet-apple); text-align: left; flex: none; }
+.plm-irow[aria-current="page"] { background: #ffffff; color: #007aff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.plm-irow > svg { display: none; }
+.plm-irow-tile > span:first-child { width: 28px; height: 28px; border-radius: 7px; flex: none; }
+.plm-count, .plm-irow > span:last-child:not(:first-child) { margin-left: auto; color: #8e8e93; }
+.plm-isearch { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 12px; margin: 0 0 8px; background: #e3e3e8; border-radius: 10px; color: #8e8e93; flex: none; }
+.plm-isearch input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: #1c1c1e; font: 400 16px var(--quiet-apple); }
+.plm-ilabel { margin: 2px 12px 4px; font-size: 12px; font-weight: 700; color: #6e6e73; }
+
+/* 4 · Lilac panel: the page slides right and shrinks, showing the menu behind it, on the Lilac colour (lilac, or the
+   one picked; plain gray while Mail or Messages is open). Inside the page stays white by day and charcoal at night. */
+.plm-lilac { background: var(--lilac-bg) !important; color: var(--lilac-ink); animation: plm-fade .2s ease-out; }
+.plm-lilac .plm-panel { top: calc(54px + var(--sat, env(safe-area-inset-top, 0px))); left: 14px; width: 230px; bottom: 0; padding: 0 0 calc(100px + env(safe-area-inset-bottom, 0px)) !important; background: transparent !important; }
+.plm-lilac .plm-panel :is(.quiet-row)[aria-current="page"] { font-weight: 600 !important; }
+.plm-lilac-title { margin: 0 0 10px; padding: 0 10px; font: 700 18px/1.3 "Inter", system-ui, sans-serif; color: var(--lilac-ink); }
+/* The real page slides aside, the same page that was on screen (no drawing of it to swap for the real one at the end,
+   which made the title jump, the owner, Dec 5, 2026), held above the gray while the menu is drawn; the Plugin Store
+   instead when it is open. Taps on it go through to .plm-lilac-page, which closes the menu. */
+html.plm-lilac-lift [data-phone-look="lilac"] main[data-tour] { position: relative; z-index: 61; pointer-events: none; transition: transform .32s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
+html.plm-lilac-on [data-phone-look="lilac"] main[data-tour] { transform: translate(250px, 100px); }
+html.plm-lilac-lift [data-phone-bar] { z-index: 62 !important; }
+html.plm-lilac-lift [data-phone-store] { z-index: 83 !important; pointer-events: none; transition: transform .32s cubic-bezier(.2, .8, .2, 1), border-radius .32s; will-change: transform; overflow: hidden; }
+html.plm-lilac-on [data-phone-store] { transform: translate(250px, 100px); border-radius: 26px; box-shadow: -10px 10px 40px rgba(15,15,15,.18); }
+html.plm-lilac-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 !important; }
+@media (prefers-reduced-motion: reduce) { html.plm-lilac-lift [data-phone-look="lilac"] main[data-tour], html.plm-lilac-lift [data-phone-store] { transition: none; } }
+.plm-lilac-page { position: absolute; top: 0; right: 0; bottom: 0; left: 250px; padding: 0; border: 0; background: transparent; }
+/* Lilac at night (the owner, Dec 8, 2026: "in the dark it just pulls up a lame plugin app menu"): the same menu that
+   slides the page aside, in Lilac's night colors (the desktop Lilac night palette). The hub root carries data-phone-night. */
+html:has([data-phone-look="lilac"][data-phone-night]), html:has([data-phone-look="lilac"][data-phone-night]) body, [data-phone-look="lilac"][data-phone-night] { background: var(--lilac-night) !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] { background: #191919; color: #e3e3e1; box-shadow: 0 30px 40px -20px rgba(0,0,0,.4); }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac { background: var(--lilac-night) !important; color: var(--lilac-night-ink); color-scheme: dark; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac-title { color: var(--lilac-night-ink); }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .quiet-label { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a) { color: var(--lilac-night-ink) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a):hover { background: rgba(255,255,255,.06) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: var(--lilac-night-active) !important; box-shadow: none !important; }
+html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px 10px 40px rgba(0,0,0,.45); }
+/* Every word and icon in the Lilac menu takes the Lilac palette, day and night (the owner, Dec 20, 2026: "Essentials"
+   and "Pinned" stayed dark gray on the night panel; the counts, stars and badge were faint on lilac). The menu was drawn
+   with this CSS and every word and icon measured against the panel, day and night; tests/lilac-menu-colors.test.ts. */
+.plm-lilac :is(.plm-group, .plm-pinned-head) { color: var(--lilac-ink); }
+.plm-lilac :is(.plm-group-count, .plm-badge) { color: var(--lilac-muted) !important; }
+.plm-lilac .plm-group svg, .plm-lilac .plm-star:not([aria-pressed="true"]) { color: var(--lilac-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac :is(.plm-group, .plm-pinned-head) { color: var(--lilac-night-ink) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac :is(.plm-group-count, .plm-badge, .plm-group svg) { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] .plm-star:not([aria-pressed="true"]) { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] .plm-star[aria-pressed="true"] { color: #e8b92a !important; }
+/* Inside the page at night: the hub's navy night colors (buttons, chips, cards) in the same charcoal as the panel. */
+/* Home's App Store card in the Lilac look: gray, not lavender (audit, Dec 13, 2026). */
+[data-phone-look="lilac"]:not([data-phone-night]) [data-testid="get-todo-app"] { background: #f7f7f5 !important; border-color: #e9e9e7 !important; }
+[data-phone-look="lilac"] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
+[data-phone-look="lilac"]:not([data-phone-night]) [data-testid="get-todo-app"] p[style] { color: #6b6a66 !important; }
+/* Lilac at night: the page's white panels and cards are one step above the page (#202020 on #191919), as white sits on
+   white by day; only small chips and boxes (the pale grays) are lighter (the owner, Dec 20, 2026: every white panel had
+   become a lighter slab, #2c2c2c, under a darker strip at the top: Tasks, Messages, Links, the Home cards). */
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #202020 !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#e"], [class*=" bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #2a2a2a !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] [class*="ring-1"] { --tw-ring-color: #2f2f2f !important; }
+/* Text boxes stand out from the card they sit on (white on white by day, with a gray line; at night they had melted into
+   the card: the Add forms of the kits, Links, Contacts). */
+:is([data-phone-look="lilac"][data-phone-night] main[data-tour], [data-quiet-store][data-quiet-night]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #2f2f2f !important; }
+
+/* 5 · Spaces rail: a drawer with the hubs strip on the left (the computer's rail) beside the hub's menu. */
+.plm-rail .plm-dim { background: rgba(15,15,15,.35); }
+.plm-rail .plm-panel { left: 0; top: 0; bottom: 0; width: 330px; max-width: 88vw; padding: calc(56px + var(--sat, env(safe-area-inset-top, 0px))) 8px calc(100px + env(safe-area-inset-bottom, 0px)) 68px !important; box-shadow: 8px 0 30px rgba(0,0,0,.18); animation: plm-in-left .26s cubic-bezier(.2,.8,.2,1); position: absolute !important; }
+.plm-rail .plm-panel nav[aria-label="Switch app"] { position: fixed !important; top: 0; bottom: 0; left: 0; width: 60px; padding: calc(56px + var(--sat, env(safe-area-inset-top, 0px))) 0 0 !important; background: #edece9 !important; animation: plm-in-left .26s cubic-bezier(.2,.8,.2,1); }
+.plm-rail-title { margin: 0 0 8px; padding: 0 8px; font: 700 17px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
+
+/* 6 · Night: the menu fills the screen with search on top; the bar stays put. */
+.plm-night { background: #191919; color: #e9e8ee; animation: plm-fade .2s ease-out; color-scheme: dark; }
+.plm-night .plm-panel { inset: 0; padding: calc(54px + var(--sat, env(safe-area-inset-top, 0px))) 16px calc(110px + env(safe-area-inset-bottom, 0px)); }
+.plm-nsearch { display: flex; align-items: center; gap: 10px; background: #2a2a2a; border-radius: 12px; padding: 11px 14px; color: #9b9a97; }
+.plm-nsearch input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; color: #e9e8ee !important; font: 400 15px "Inter", system-ui, sans-serif; }
+/* The app's night-mode text box (a navy box) stayed inside the night menu's own grey search (Dec 5, 2026). */
+.plm-nsearch input::placeholder { color: #9b9a97; }
+.plm-nchips { display: flex; gap: 8px; margin: 14px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.plm-nchips > a { flex: none; padding: 6px 12px; border-radius: 999px; background: #2a2a2a; color: #e9e8ee; font-size: 13px; text-decoration: none; }
+.plm-nchips > a[aria-current="page"] { color: #ffffff; font-weight: 600; }
+.plm-nlabel { margin: 14px 0 2px; font-size: 12px; font-weight: 600; color: #9b9a97; }
+.plm-nrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 9px 4px; border: 0; border-bottom: 1px solid #262626; background: transparent; color: #e9e8ee; font: 400 15px/1.3 "Inter", system-ui, sans-serif; text-align: left; }
+.plm-nrow[aria-current="page"] { color: #ffffff; font-weight: 600; }
+.plm-nrow > svg { display: none; }
+.plm-nrow-dot > span:first-child { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.plm-night .plm-badge, .plm-nrow > span:last-child:not(:first-child):not(.truncate) { margin-left: auto; color: #9b9a97; }
+[data-phone-bar="night"] { border: 1px solid rgba(255,255,255,.08); box-shadow: 0 -20px 30px #191919 !important; }
+
+/* The You menus: Mac Finder's grows out of the You button; Night's is a dark sheet with the look swatches. */
+.plm-you-finder { position: absolute; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); width: 260px; max-height: calc(100dvh - 150px); overflow-y: auto; background: rgba(246,246,248,.98); border: 1px solid #d9d9de; border-radius: 12px; padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,.22); font: 400 14px/1.3 var(--quiet-apple); color: #1d1d1f; animation: plm-pop .16s ease-out; transform-origin: bottom right; }
+@keyframes plm-pop { from { opacity: 0; transform: scale(.92); } }
+.plm-you-head { display: flex; align-items: center; gap: 10px; padding: 8px; }
+.plm-you-avatar { display: inline-flex; width: 32px; height: 32px; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: #1d1a33; color: #ffffff; font-weight: 700; font-size: 13px; }
+.plm-you-group { border-top: 1px solid #e5e5ea; padding-top: 2px; margin-top: 2px; }
+.plm-you-group > button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; }
+.plm-you-group > button:hover, .plm-you-group > button:active { background: #0a84ff; color: #ffffff; }
+.plm-you-danger { color: #d70015 !important; }
+.plm-you-night { position: absolute; left: 0; right: 0; bottom: 0; height: 560px; max-height: 88dvh; overflow-y: auto; background: #222222; color: #e9e8ee; border-radius: 26px 26px 0 0; padding: 10px 18px calc(110px + env(safe-area-inset-bottom, 0px)); font-family: "Inter", system-ui, sans-serif; animation: plm-up .28s cubic-bezier(.2,.8,.2,1); }
+.plm-you-night .plm-you-head { padding: 0; gap: 12px; }
+.plm-you-night .plm-you-avatar { width: 44px; height: 44px; background: #7968e5; font-size: 16px; }
+.plm-you-grab { width: 38px; height: 5px; border-radius: 3px; background: #444444; margin: 0 auto 16px; }
+.plm-you-label { margin: 20px 0 8px; font-size: 12px; font-weight: 600; color: #9b9a97; }
+.plm-you-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.plm-you-looks > button { border: 0; border-radius: 10px; padding: 12px 4px; font: 600 12px "Inter", system-ui, sans-serif; text-align: center; }
+.plm-you-looks > [data-look="quiet"] { background: #f7f7f5; color: #37352f; }
+.plm-you-looks > [data-look="finder"] { background: #e8e8ec; color: #1d1d1f; }
+.plm-you-looks > [data-look="lilac"] { background: var(--lilac-bg); color: var(--lilac-ink); }
+.plm-you-looks > [data-look="night"] { background: #191919; color: #e9e8ee; border: 1px solid #333333; }
+.plm-you-looks > [aria-checked="true"] { outline: 2px solid #a99cff; outline-offset: 0; }
+.plm-you-row { display: block; width: 100%; padding: 11px 0; border: 0; border-bottom: 1px solid #2e2e2e; background: transparent; color: #e9e8ee; font: 400 15px/1.3 "Inter", system-ui, sans-serif; text-align: left; }
+
+/* The page on a phone in each look (data-phone-look on the hub's page, only on a phone). */
+[data-phone-look]:is([data-phone-look="quiet"], [data-phone-look="rail"]) { background: #ffffff !important; }
+[data-phone-look]:is([data-phone-look="quiet"], [data-phone-look="rail"], [data-phone-look="lilac"]) main { font-family: "Inter", system-ui, sans-serif; }
+[data-phone-look="finder"] main, [data-phone-look="ipad"] main { font-family: var(--quiet-apple); }
+[data-phone-look="ipad"] { background: #f2f2f7 !important; }
+[data-phone-look="lilac"] { background: var(--lilac-bg) !important; }
+/* Lilac on a phone (the owner, Dec 4, 2026: "a huge layout fix"): the page is a white panel with room inside it, on
+   a soft gray reaching the top and bottom of the screen; nothing in it reaches the panel's edge or spills past it. */
+html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { background: var(--lilac-bg) !important; }
+/* The hub's own page only (main[data-tour]): an app with its own <main> inside it, like Arise Messenger's open chat,
+   became a second card with 7.5rem of empty space under it (the owner, Dec 12, 2026). */
+/* The white card's shadow stays below its top edge: reaching up under the strip behind the clock, it was cut off
+   there, a line of two tones (the iPhone screen check, Dec 26, 2026). */
+[data-phone-look="lilac"] main[data-tour] { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 30px 40px -20px rgba(15,15,15,.12); color: #37352f; overflow-x: clip; }
+[data-phone-look="lilac"] main[data-tour] > * { max-width: 100%; }
+.plm-railstrip { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+/* The hub line (prototype 2, Dec 6, 2026): "[L] LifeHub ⌄" in the page's font and grays, and its menu of hubs. */
+.plm-hubline { position: relative; margin: 0 0 6px; }
+.plm-hubline > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 0 4px 0 0; border: 0; background: none; font: 600 13.5px "Inter", system-ui, sans-serif; color: #787774; }
+.plm-hubmenu { position: absolute; left: 0; top: 100%; z-index: 81; width: 240px; max-height: 60vh; overflow-y: auto; margin-top: 2px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgba(15,15,15,.16), 0 0 0 1px rgba(15,15,15,.06); font: 400 14.5px "Inter", system-ui, sans-serif; color: #37352f; }
+.plm-hubmenu-label { padding: 8px 10px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #787774; }
+.plm-hubmenu > a, .plm-hubmenu > button { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
+.plm-hubmenu > a:hover, .plm-hubmenu > button:hover { background: #efefed; }
+.plm-hubmenu > a[aria-current="page"] { font-weight: 700; }
+.plm-hubmenu > a.plm-hubmenu-sub { padding-left: 32px; min-height: 36px; font-size: 14px; }
+.plm-hubmenu-check { color: #2383e2; font-weight: 700; }
+.plm-hubmenu-line { height: 1px; margin: 4px 6px; background: #e9e9e7; }
+/* At night the phone's Switch hub menu is charcoal like the rest of the night look, not a white box (Dec 13, 2026). */
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu { background: #252525; color: #e9e8ee; box-shadow: 0 12px 32px rgba(0,0,0,.5), 0 0 0 1px #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-label { color: #9b9a97; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu > :is(a, button):is(:hover, :active) { background: #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-line { background: #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-check { color: #5aa9f5; }
+:is(.todo-night, .hub-night, [data-quiet-night]) .plm-hubline > button { color: #a8a29e; }
+/* The + menu: a small quiet menu over the + (Lilac: a gray card of big buttons; Night: dark). */
+[data-phone-look] [data-testid$="add-menu"] { width: 250px !important; padding: 4px !important; border: 1px solid #e9e9e7 !important; border-radius: 12px !important; background: #ffffff !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.18), 0 16px 40px rgba(15,15,15,.18) !important; }
+[data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] { min-height: 0; padding: 10px 12px; border-radius: 8px; font: 400 14px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
+[data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #f1f1ef; }
+[data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] > span:first-child, [data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] .text-xs { display: none; }
+[data-phone-look]:is([data-phone-look="finder"], [data-phone-look="ipad"]) [data-testid$="add-menu"] > button[role="menuitem"] { font-family: var(--quiet-apple); }
+[data-phone-look="lilac"] [data-testid$="add-menu"] { position: fixed !important; left: 12px !important; right: 12px !important; bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; transform: none !important; translate: none !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px !important; border: 0 !important; border-radius: 26px !important; background: var(--lilac-bg) !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.12), 0 18px 44px rgba(15,15,15,.25) !important; }
+[data-phone-look="lilac"] [data-testid$="add-menu"]::before { content: attr(aria-label); grid-column: 1 / -1; margin: 0 4px 4px; font: 700 15px/1.3 "Inter", system-ui, sans-serif; color: var(--lilac-ink); }
+[data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"] { justify-content: center; padding: 14px 8px; border-radius: 16px; background: #ffffff !important; text-align: center; font-size: 13px; font-weight: 600; color: var(--lilac-ink); }
+[data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #5b4bc4 !important; color: #ffffff; }
+[data-phone-look="lilac"] [data-testid$="add-menu"] > div:last-child { grid-column: 1 / -1; border: 0; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] { background: var(--lilac-night) !important; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.5) !important; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"]::before { color: var(--lilac-night-ink); }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"] { background: var(--lilac-night-active) !important; color: var(--lilac-night-ink); }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #7968e5 !important; color: #ffffff; }
+[data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
+[data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
+[data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+/* The page's top on a phone in a phone look (the owner, Dec 4, 2026: "the new themes don't need most of this"): no
+   header bar (logo, hub switch, people, search, bell) and no "You're in WorkHub" line, as in the prototypes. Hubs,
+   search and the inbox are in the Plugins menu, settings in You. Just "Work / Home", the title and the sub-hub tabs. */
+/* On a phone the page head is just the title: no "Work / Home" line and no row for it (the owner, Dec 5, 2026), and no
+   gap above it. The side strip is the page's first child but sits fixed, so the head gets no space-y gap after it. */
+.plm-pagehead { padding: 0 4px 4px; margin-top: 0 !important; }
+.plm-pagehead .quiet-crumbs { display: none; }
+.plm-pagehead .quiet-title { margin: 4px 0 10px; font-size: 32px; }
+[data-phone-look] main[data-tour] > .plm-side + * { margin-top: 0 !important; }
+[data-phone-look="finder"] .plm-pagehead .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 8px; }
+[data-phone-look="ipad"] .plm-pagehead .quiet-title { font: 700 34px/1.15 var(--quiet-apple); letter-spacing: -0.02em; }
+[data-phone-look="lilac"] .plm-pagehead .quiet-title { color: #37352f; }
+[data-phone-look="lilac"][data-phone-night] .plm-pagehead .quiet-title { color: #e3e3e1; }
+[data-phone-look="night"] .plm-pagehead .quiet-title { color: #e9e8ee; }
+/* The Plugin Store on a phone (prototype 3, Dec 4, 2026: data-phone-store): the bottom bar and its menus stay on top. */
+body:has([data-phone-store]) .plm { z-index: 82; }
+body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
+/* A plugin's store sheet hides the tab bar so its Add button shows (Dec 13, 2026). */
+body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"], [data-testid="plugin-detail"]) [data-phone-bar] { display: none !important; }
+/* LifeHub's page has no padding around it on a phone, so its Lilac panel keeps its own 10px from the screen's edges. */
+[data-phone-hub="life"][data-phone-look="lilac"] main[data-tour] { margin: 6px 10px 0 !important; }
+
+/* ─── Side hubs (the owner, Dec 5, 2026; components/family-hub/PhoneLookMenu.tsx PhoneSideRail) ─────────────────
+   The hubs always down the left side of a phone: a letter in a square or a circle, or the hub's name. */
+.plm-side { position: fixed; left: 0; top: 0; bottom: 0; z-index: 44; width: 64px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 16px) 4px calc(env(safe-area-inset-bottom, 0px) + 104px); overflow-y: auto; scrollbar-width: none;
+  background: var(--page-bg, #ecebe9); font-family: "Inter", system-ui, sans-serif; --side-ink: #37352f; --side-faint: #6b6a66;
+  /* The hub you're in: a light tint of the ink, so it shows on any page color the panel takes. */
+  --side-on: color-mix(in srgb, var(--side-ink) 9%, transparent); }
+.plm-side::-webkit-scrollbar { display: none; }
+.plm-side[data-night] { background: var(--page-bg, #141414); --side-ink: #e9e8ee; --side-faint: #9b9a97; }
+.plm-side-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 56px; min-height: 52px; flex-shrink: 0; border-radius: 14px; text-decoration: none; color: var(--side-ink); -webkit-tap-highlight-color: transparent; }
+.plm-side-item.plm-side-sub { min-height: 42px; }
+.plm-side-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--hub); color: var(--hub-ink); font: 800 18px/1 "Inter", system-ui, sans-serif; }
+.plm-side-sub .plm-side-mark { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
+.plm-side-circle .plm-side-mark { border-radius: 50%; }
+.plm-side-circle .plm-side-item[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px var(--page-bg, #ecebe9), 0 0 0 4px var(--hub); }
+.plm-side-circle[data-night] .plm-side-item[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px var(--page-bg, #141414), 0 0 0 4px var(--hub); }
+.plm-side-words .plm-side-item { min-height: 46px; padding: 4px 2px; }
+.plm-side-words .plm-side-sub { min-height: 38px; }
+.plm-side-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hub); }
+.plm-side-sub .plm-side-dot { width: 8px; height: 8px; }
+.plm-side-name { max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11px/1.2 "Inter", system-ui, sans-serif; }
+.plm-side-sub .plm-side-name { font-size: 10px; font-weight: 500; color: var(--side-faint); }
+.plm-side-words .plm-side-item[aria-current="page"] { background: var(--side-on); }
+.plm-side-words .plm-side-item[aria-current="page"] .plm-side-name { font-weight: 700; color: var(--side-ink); }
+.plm-side-add { display: grid; place-items: center; width: 44px; height: 40px; flex-shrink: 0; border: 0; background: none; color: var(--side-ink); }
+/* The page sits beside the strip. */
+@media (max-width: 1023px) {
+  [data-phone-look="side"] main[data-tour] { padding-left: 76px !important; }
+}
+
+/* Closing (components/family-hub/PhoneLookMenu.tsx, Dec 5, 2026): each look leaves the way it came in. */
+@keyframes plm-down { to { transform: translateY(100%); } }
+@keyframes plm-out-left { to { transform: translateX(-100%); } }
+@keyframes plm-fade-out { to { opacity: 0; } }
+.plm.plm-closing { pointer-events: none; }
+.plm-closing .plm-dim { animation: plm-fade-out .24s ease-in forwards; }
+.plm-quiet.plm-closing .plm-panel, .plm-ipad.plm-closing .plm-panel { animation: plm-down .24s cubic-bezier(.4, 0, 1, 1) forwards; }
+.plm-finder.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel nav[aria-label="Switch app"] { animation: plm-out-left .22s cubic-bezier(.4, 0, 1, 1) forwards; }
+.plm-night.plm-closing { animation: plm-fade-out .2s ease-in forwards; }
+/* Lilac: the page slides back into place (html.plm-lilac-on comes off), then the lilac behind it fades. */
+.plm-lilac.plm-closing { animation: plm-fade-out .1s linear .28s forwards; }
+.plm-lilac.plm-closing .plm-panel { animation: plm-fade-out .18s ease-in forwards; }
+
+/* Every page matches the phone looks' zoomed-out, quieter style (the owner, Dec 5, 2026: Goals didn't): a touch
+   smaller, lighter weights, and the page head without the repeated name above the title (the crumb says it). The
+   Tasks designs size themselves (teacher-hub/taskDesigns.css), so they're left alone. */
+@media (max-width: 1023px) {
+  html:not([data-td-page]) [data-phone-look] main > .mx-auto { zoom: .88; }
+  /* WorkHub's page has no .mx-auto wrapper, so it was left at full size: its Home, Edit button and cards drew about
+     15% bigger than LifeHub's (the owner, Dec 13, 2026). The same .88 on each part of its page; the hub line, the page head and the side rail stay full size, as in LifeHub. */
+  html:not([data-td-page]) [data-phone-hub="work"] main[data-tour="hub-content"] > :not(.plm-side):not(.plm-railstrip):not(.quiet-page-head):not([data-testid="get-todo-app"]):not(.mx-auto) { zoom: .88; }
+  [data-phone-look] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
+  [data-phone-look] main [data-page-head] [data-page-eyebrow] { display: none; }
+  [data-phone-look] main [data-page-head] h1 { font: 700 30px/1.15 "Inter", system-ui, sans-serif !important; letter-spacing: -.01em; }
+  [data-phone-look] main [data-page-head] h1 > span { display: none; }
+  [data-phone-look] main [data-page-head] h1 + p { font-size: 13px; line-height: 1.5; }
+}
+/* Side hubs, Store style: the Plugin Store's side menu for the whole app (Dec 5, 2026). Home on top, then each hub as
+   a plain letter (the one you're in on a dark tile) and its sub-hubs as small circles in their colors. */
+.plm-side-home { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 48px; padding: 6px 0; border: 0; border-radius: 10px; background: none; color: var(--side-ink); font: 600 10px "Inter", system-ui, sans-serif; }
+.plm-side-rule { display: block; width: 32px; height: 1px; margin: 4px 0; background: #dcdcd8; }
+.plm-side[data-night] .plm-side-rule { background: #2c2c2c; }
+.plm-side-store .plm-side-item:not(.plm-side-sub) { min-height: 44px; }
+.plm-side-store .plm-side-item:not(.plm-side-sub) .plm-side-mark { width: 40px; height: 40px; border-radius: 10px; background: transparent; color: var(--side-faint); font: 700 15px/1 "Inter", system-ui, sans-serif; }
+.plm-side-store .plm-side-item:not(.plm-side-sub)[aria-current="page"] .plm-side-mark { background: #37352f; color: #f7f7f5; }
+.plm-side-store[data-night] .plm-side-item:not(.plm-side-sub)[aria-current="page"] .plm-side-mark { background: #e9e8ee; color: #191919; }
+.plm-side-store .plm-side-sub .plm-side-mark { width: 30px; height: 30px; border-radius: 50%; font-size: 12px; opacity: .85; }
+.plm-side-store .plm-side-sub[aria-current="page"] .plm-side-mark { opacity: 1; box-shadow: 0 0 0 2px var(--page-bg, #ecebe9), 0 0 0 4px #37352f; }
+.plm-side-store[data-night] .plm-side-sub[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px var(--page-bg, #141414), 0 0 0 4px #e9e8ee; }
+
+/* ─── The hub's side menu, hidden (components/HubMenuToggle.tsx, the owner, Dec 5, 2026) ─────────────────────────
+   A button on the menu hides it; the page takes the whole width; a small button at the top left brings it back. */
+/* The hub's name and the hide button share one row, so nothing else in the menu (like the rail look's hub strip)
+   is measured from that row. */
+.quiet-ws-row { display: flex; align-items: flex-start; gap: 2px; }
+.quiet-ws-row > .quiet-ws { flex: 1; min-width: 0; }
+.quiet-ws-row > .hub-menu-hide { flex: none; margin: 1px 2px 0 auto; }
+@media (min-width: 768px) {
+  html[data-hub-menu-hidden] [data-hub-side]:not(.hub-menu-rail) { display: none !important; }
+  html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }
+}
+/* Side hubs on a phone is the way between hubs, so hiding the menu never hides it: a phone has no "Menu" strip to bring
+   it back (the owner, Dec 7, 2026: "Side menu not working"). */
+/* The menu, collapsed: a slim strip down the left edge in the menu's color, with a "Menu" button (HubMenuShow). The page
+   (and Arise Mail and the Messenger, fixed after it) starts right after it, so it covers nothing. */
+.hub-menu-rail { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: 64px; box-sizing: border-box; padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px);
+  display: flex; flex-direction: column; align-items: center; background: #f7f7f5; border-right: 1px solid #ececea; }
+.hub-menu-show { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 52px; min-height: 52px; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  color: #37352f; font: 600 11px/1.1 "Inter", system-ui, sans-serif; transition: background .15s ease; }
+.hub-menu-show:hover { background: #ebebea; }
+[data-hub-night="1"] .hub-menu-rail { background: var(--page-bg, #191919); border-right-color: #2a2a2a; }
+[data-hub-night="1"] .hub-menu-show { color: #d4d3d0; }
+[data-hub-night="1"] .hub-menu-show:hover { background: #2a2a2a; }
+@media (min-width: 768px) { html[data-hub-menu-hidden] [data-duo-grid] { padding-left: 64px !important; } }
+/* LifeHub and FamilyHub, menu hidden (the owner, Dec 16, 2026: the banner and "Home" were cut off): the page started at the
+   left edge, under the fixed "Menu" strip. It starts after the strip now, as WorkHub's grid does. */
+@media (min-width: 768px) {
+  html[data-hub-menu-hidden] main.quiet-main[data-tour="life-content"] { margin-left: max(64px, calc((100% - 1180px) / 2)) !important; max-width: calc(100% - 64px); }
+  html[data-hub-menu-hidden] [data-quiet-look="lilac"] main.quiet-main[data-tour="life-content"] { margin-left: 78px !important; max-width: none; }
+}
+@media (max-width: 767px) { .hub-menu-rail { display: none; } }
+.plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }
+/* WorkHub Essentials inside a hub (components/office/Essentials.tsx): its own heading, so not the hub page's title above it. */
+main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { display: none !important; }
+
+/* No gap under the hub line (the owner, Dec 7, 2026: "i hate that gap"): on a computer, the page's buttons (Saved,
+   lock, full width, ···) sit on the hub line's own row, at the right, so the page starts right under it. */
+@media (min-width: 1024px) {
+  .plm-hubline + .quiet-page-head, div:has(> .plm-hubline) + .quiet-page-head { margin-top: 0 !important; }
+  .plm-hubline + .quiet-page-head > .quiet-crumbs,
+  div:has(> .plm-hubline) + .quiet-page-head > .quiet-crumbs { margin-top: -42px; pointer-events: none; }
+  .plm-hubline + .quiet-page-head > .quiet-crumbs > *,
+  div:has(> .plm-hubline) + .quiet-page-head > .quiet-crumbs > * { pointer-events: auto; }
+  /* LifeHub and FamilyHub keep Move's ··· at the end of the hub line: the page's buttons stop before it. */
+  div:has(> .plm-hubline):has(> :nth-child(2)) + .quiet-page-head > .quiet-crumbs { padding-right: 48px; }
+}
+
+/* The Plugins menu in groups (shared/menuGroups.ts, Dec 7, 2026): a group's name folds its plugins away. */
+.plm-group, .quiet-group { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-top: 2px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #37352f; font: 600 13.5px/1.3 "Inter", system-ui, sans-serif; text-align: left; }
+.plm-group:hover, .quiet-group:hover { background: rgba(55, 53, 47, .06); }
+.plm-group > .truncate, .quiet-group > .truncate { flex: 1; min-width: 0; }
+.plm-group-count { color: #9b9a97; font-weight: 500; font-size: 12.5px; }
+.plm-group svg, .quiet-group svg { color: #9b9a97; flex: none; transition: transform .15s; }
+.plm-group-ipad { font-family: var(--quiet-apple); color: #1c1c1e; font-size: 15px; min-height: 40px; }
+.plm-group-night { color: #e9e8ee; border-bottom: 1px solid #262626; border-radius: 0; padding: 9px 4px; }
+.plm-group-night:hover { background: transparent; }
+.hub-night .plm-group, .hub-night .quiet-group { color: #e9e8ee; }
+
+/* Pinned (Dec 7, 2026): a star beside every plugin in the menu; starred ones sit in Pinned on top, 20 at most. */
+.plm-pinrow, .quiet-pinrow { position: relative; display: flex; align-items: center; min-width: 0; }
+.plm-pinrow > :first-child, .quiet-pinrow > :first-child { flex: 1; min-width: 0; }
+/* A plugin's row (Arise Mail, Workouts, Form Check…) comes wrapped in a "contents" box, so the rule above reached
+   nothing and the row kept its full width: its × and arrows pushed the star past the menu's edge, and plugins had no
+   star at all on a computer (the owner, Dec 11, 2026). The row itself takes the room left, and long names shorten. */
+.plm-pinrow > .contents > *, .quiet-pinrow > .contents > * { flex: 1 1 0%; min-width: 0; width: auto; }
+.plm-pinrow > :first-child > button:first-child, .quiet-pinrow > :first-child > button:first-child,
+.plm-pinrow > .contents > * > button:first-child, .quiet-pinrow > .contents > * > button:first-child { min-width: 0; }
+.quiet-pinrow .whitespace-nowrap, .plm-pinrow .whitespace-nowrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.plm-star, .menu-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #c4c3bf !important; }
+.plm-star[aria-pressed="true"], .menu-star[aria-pressed="true"] { color: #d9a514 !important; }
+.menu-star:not([aria-pressed="true"]) { opacity: 0; }
+.quiet-pinrow:hover .menu-star, .menu-star:focus-visible { opacity: 1; }
+@media (hover: none) { .menu-star { opacity: 1; } }
+.plm-pinned-head { pointer-events: none; }
+
+/* The Plugin Store button at the top of every hub keeps its color in every quiet look, day and night (the owner, Dec 8, 2026). */
+.quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn { position: relative; z-index: 3; width: auto !important; height: 34px !important; padding: 0 12px !important; border-radius: 8px !important; background: #6e5ae0 !important; color: #fff !important; border-color: transparent !important; }
+.quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn:hover { background: #5d49d4 !important; }
+
+/* Side hubs on a computer (the owner, Dec 8, 2026: it only worked on a phone). The same strip of hubs as on a phone
+   (PhoneSideRail) runs down the left edge, the page moves over for it, and the Quiet menu leaves out its own list of
+   hubs, which the strip already shows. */
+[data-quiet-look="side"] { padding-left: 64px; }
+[data-quiet-look="side"] > * .plm-side, [data-quiet-look="side"] .plm-side { z-index: 45; background: #f7f7f5; border-right: 1px solid #ededeb; }
+[data-quiet-look="side"][data-quiet-night] .plm-side { background: #191919; border-right-color: #2f2f2f; }
+[data-quiet-look="side"] aside[data-quiet-menu] nav[aria-label="Switch app"],
+[data-quiet-look="side"] aside[data-quiet-menu] .quiet-spaces-label { display: none !important; }
+/* The Marketplace banner at night (Dec 11, 2026): its button is the style's accent, not a bright white pill. */
+[data-quiet-store][data-quiet-night] [data-testid="market-promo-slide"] .rounded-full.bg-white { background: var(--s-chip-on) !important; color: var(--s-chip-on-text) !important; box-shadow: none !important; }
+
+/* LifeHub's and FamilyHub's accent colour (Customize → Look, Dec 11, 2026, like WorkHub's): set only when someone
+   picks one, so the usual purple stays as it was. It tints the parts that carry the hub's colour. */
+[data-life-accent] [data-testid="life-add-button"],
+[data-life-accent] button.bg-\[\#6e5ce1\], [data-life-accent] button.bg-\[\#6e5ae0\], [data-life-accent] .bg-\[\#7968e5\],
+[data-life-accent] .quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn,
+[data-life-accent] .los-fab, [data-life-accent] [data-testid="life-tab-add"] { background: var(--hub-accent) !important; }
+[data-life-accent] [data-testid="life-add-button"]:hover, [data-life-accent] button.bg-\[\#6e5ce1\]:hover,
+[data-life-accent] button.bg-\[\#6e5ae0\]:hover { background: var(--hub-accent-deep) !important; }
+[data-life-accent] .text-violet-700, [data-life-accent] .text-\[\#6e5ce1\], [data-life-accent] .text-\[\#715fe3\] { color: var(--hub-accent-deep) !important; }
+[data-life-accent] .border-violet-600 { border-color: var(--hub-accent) !important; }
+
+/* Full plugin names in the computer's menu (the owner, Dec 12, 2026: "I should be able to read the full plugin").
+   A row's tools (⋯, ×, the arrows and an unpinned star) were invisible but still took ~110px, so every name was cut
+   short. They now take no room until the row is hovered or has focus; a pinned star stays. The menu can also be
+   dragged wider (QuietMenuResizer). */
+@media (hover: hover) {
+  /* Hovered or with its ⋯ open, a row shows its ⋯ and its star (the owner, Dec 13, 2026: "I want to be able to star
+     a plugin… all hubs, all profiles, all themes, period"). The × and the move arrows stay in the ⋯ menu, so names
+     still have room. A starred plugin's star always shows. */
+  .quiet-pinrow .group\/navitem > :not(:first-child) { display: none !important; }
+  .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > [data-item-menu],
+  .quiet-pinrow .group\/navitem > [data-item-menu]:has([aria-expanded="true"]) { display: flex !important; }
+  .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
+  .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
+  /* Showing the tools must not move the menu (Dec 12, 2026: "Fix the jumping menu"): the ⋯ and arrows fit inside
+     the row's own height and the name stays on one line, so a hovered row no longer grows and jumps. */
+  .quiet-pinrow .group\/navitem > :not(:first-child), .quiet-pinrow .menu-star { max-height: 28px; align-self: center; }
+  .quiet-pinrow .group\/navitem > :not(:first-child) > button { max-height: 28px; }
+  .quiet-pinrow .group\/navitem > span.flex-col > button { height: 14px !important; }
+  .quiet-pinrow .group\/navitem > :first-child { overflow: hidden; }
+  .quiet-pinrow .group\/navitem > :first-child,
+  .quiet-pinrow .group\/navitem > :first-child * { white-space: nowrap; }
+  .quiet-pinrow .group\/navitem > :first-child :is(button, a) > span:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* The menu's width: one setting for every hub, dragged from its right edge. */
+/* It stays at the top of the menu while the menu scrolls (sticky, no height of its own); its strip is full height. */
+.quiet-resizer { display: block; position: sticky !important; top: 0; align-self: flex-end; margin-left: auto; width: 0 !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; flex: none; z-index: 40; overflow: visible; }
+.quiet-resizer::before { content: ""; position: absolute; top: 0; right: 0; width: 8px; height: 100vh; height: 100dvh; cursor: col-resize; touch-action: none; }
+.quiet-resizer::after { content: ""; position: absolute; top: 0; right: 2px; width: 2px; height: 100vh; height: 100dvh; background: transparent; transition: background .15s; pointer-events: none; }
+.quiet-resizer:hover::after, .quiet-resizer[data-dragging]::after, .quiet-resizer:focus-visible::after { background: #6e5ae0; }
+html.quiet-resizing, html.quiet-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* ══ Side menus never slide sideways (the owner, Dec 12, 2026: a sideways swipe on a computer's trackpad moved the menu's
+   words off its left edge, "lan & organize"). Every side menu and the phone's menu panels scroll up and down only:
+   nothing in them is wider than the menu, and a name too long for its row ends in "…". ══ */
+aside[data-quiet-menu], aside[data-quiet-menu="work"] > div, aside[data-hub-side], aside[data-hub-side] > nav, .plm-panel, .plm-side {
+  overflow-x: hidden !important; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom;
+}
+aside[data-quiet-menu] :is(nav, .quiet-top, .quiet-pinrow, .quiet-group, .group\/navitem), .plm-panel :is(.plm-pinrow, .plm-group) { max-width: 100%; min-width: 0; }
+aside[data-quiet-menu] :is(.quiet-row, [data-hub-nav], .quiet-group) > span:not(:first-child),
+aside[data-quiet-menu] .quiet-group > .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* One left edge for every row of the computer's side menu (the owner, Dec 12, 2026): a group's name (Messages & mail,
+   Learn & read…) starts where the plugins' names start, with its arrow in the place of their colored dot, and its
+   count at the far right like the plugins' badges. */
+aside[data-quiet-menu] button.quiet-group { gap: 12px; padding: 0 10px; font-size: 14px; }
+aside[data-quiet-menu] button.quiet-group > svg { order: -1; width: 14px; height: 14px; margin: 0 3px; }
+aside[data-quiet-menu] button.quiet-group > .plm-group-count { margin-left: auto; padding-right: 2px; }
+aside[data-quiet-menu] div.quiet-group { padding-left: 10px; }
+/* Night: a tapped, pressed or hovered card, tile or row never turns white (Dec 13, 2026: "can't see through the white"). */
+html[data-hub-night="1"] :is([class*="hover:bg-white"],[class*="hover:bg-slate-5"],[class*="hover:bg-slate-1"],[class*="hover:bg-gray-"],[class*="hover:bg-[#f"],[class*="hover:bg-[#e"]):not([data-light-island] *):hover,html[data-hub-night="1"] :is([class*="active:bg-white"],[class*="active:bg-slate-"],[class*="active:bg-gray-"],[class*="active:bg-[#f"]):not([data-light-island] *):active{background-color:var(--qn-hover,#2c2c2c)!important}
+
+/* The Classic menu's Pinned list (Dec 13, 2026): starred plugins above the rest, each with its star. */
+.classic-pinrow { display: flex; align-items: center; gap: 2px; width: 100%; }
+.classic-pinrow > :first-child { flex: 1 1 0%; min-width: 0; }
+.classic-pinned-head { padding: 10px 16px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+
+/* The hub's name at the top of the phone menu opens the hubs drop-down (Dec 20, 2026): switch, add, sub-hubs, delete. */
+.plm .plm-hub-title { display: flex; align-items: center; gap: 6px; max-width: 100%; border: 0; background: transparent !important; box-shadow: none !important; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+.plm .plm-hub-title .plm-hub-chev { opacity: .6; }
+.plm .plm-hub-title:active { opacity: .7; }
+.plm .plm-hub-drop { margin: -4px 0 12px; padding: 6px; border-radius: 16px; background: color-mix(in srgb, currentColor 7%, transparent); animation: plm-fade .15s ease-out; }
+.plm-lilac .plm-hub-drop { background: var(--lilac-hover); }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .plm-hub-drop { background: var(--lilac-night-active); }
+
+/* Removing a plugin in the phone menu (Dec 26, 2026), the iPhone's way: swipe its row left for a red Remove (the row
+   slides and the button grows into the room it leaves, so it works on every look's background), or Edit for a red
+   minus beside each plugin that can go. Removing asks first (.plm-ask). */
+/* flex: none: the menu is a scrolling column, where a box that clips (overflow: hidden) may shrink to nothing. */
+.plm-swipe { position: relative; flex: none; overflow: hidden; border-radius: 10px; touch-action: pan-y; }
+.plm-swipe-body { position: relative; flex: none; display: flex; align-items: center; min-width: 0; }
+.plm-swipe-body > .plm-pinrow { flex: 1; min-width: 0; }
+.plm-swipe-settle { transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
+.plm-swipe-act { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-start; overflow: hidden; padding: 0 0 0 18px; border: 0; border-radius: 0 10px 10px 0; background: #ff3b30; color: #ffffff; font: 600 15px/1 var(--quiet-apple, -apple-system, system-ui, sans-serif); white-space: nowrap; }
+.plm-swipe-act:active { background: #d70015; }
+.plm-minus { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 36px; margin: 0 0 0 2px; padding: 0; border: 0; background: transparent; }
+.plm-minus > span { position: relative; width: 20px; height: 20px; border-radius: 50%; background: #ff3b30; transition: transform .2s; }
+.plm-minus > span::after { content: ""; position: absolute; left: 5px; right: 5px; top: 9px; height: 2px; border-radius: 1px; background: #ffffff; }
+.plm-minus[aria-expanded="true"] > span { transform: rotate(-90deg); }
+.plm-minus-none > span, .plm-minus-none { visibility: hidden; }
+span.plm-minus-none { display: inline-block; }
+.plm-label-row { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; }
+.plm-edit { flex: none; min-height: 30px; margin: -6px -4px -6px auto; padding: 0 6px; border: 0; background: transparent; color: #5b45d6; font: 500 15px/1 var(--quiet-apple, -apple-system, system-ui, sans-serif); letter-spacing: 0; text-transform: none; }
+.plm-night .plm-edit, .plm-spot .plm-edit, html:has([data-phone-night]) .plm .plm-edit { color: #b3a6ff; }
+
+/* "Remove “Chores”?": the iPhone's action sheet, over everything, from the bottom. */
+.plm-ask { position: fixed; inset: 0; z-index: 9700; display: flex; align-items: flex-end; justify-content: center; font-family: var(--quiet-apple, -apple-system, system-ui, sans-serif); }
+.plm-ask-shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); animation: plm-fade .2s ease-out; }
+.plm-ask-sheet { position: relative; width: 100%; max-width: 420px; box-sizing: border-box; padding: 0 8px max(8px, env(safe-area-inset-bottom, 0px)); animation: plm-ask-up .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes plm-ask-up { from { transform: translateY(100%); } }
+.plm-ask-card { overflow: hidden; border-radius: 14px; background: rgba(250, 250, 252, .96); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); text-align: center; }
+.plm-ask-words { padding: 14px 16px 13px; }
+.plm-ask-title { margin: 0; font-size: 13px; font-weight: 600; color: #8a8a8e; }
+.plm-ask-note { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: #8a8a8e; }
+.plm-ask-btn { display: block; width: 100%; min-height: 57px; border: 0; background: transparent; font-size: 20px; font-family: inherit; }
+.plm-ask-red { border-top: .5px solid rgba(60, 60, 67, .29); color: #ff3b30; }
+.plm-ask-cancel { margin-top: 8px; border-radius: 14px; background: #ffffff; color: #5b45d6; font-weight: 600; }
+.plm-ask-btn:active { background: rgba(0, 0, 0, .06); }
+.plm-ask-dark .plm-ask-card { background: rgba(37, 37, 40, .96); }
+.plm-ask-dark .plm-ask-title, .plm-ask-dark .plm-ask-note { color: #98989f; }
+.plm-ask-dark .plm-ask-red { border-top-color: rgba(84, 84, 88, .6); color: #ff453a; }
+.plm-ask-dark .plm-ask-cancel { background: #2c2c2e; color: #b3a6ff; }
+.plm-ask-dark .plm-ask-btn:active { background: rgba(255, 255, 255, .08); }
+@media (prefers-reduced-motion: reduce) { .plm-ask-sheet, .plm-ask-shade { animation: none; } .plm-swipe-settle { transition: none; } }

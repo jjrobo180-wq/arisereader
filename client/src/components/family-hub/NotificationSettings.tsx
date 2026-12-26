@@ -3,14 +3,18 @@
 // The choices are saved with the account (family.notify), so they apply on every device.
 import { useAuth } from "@/context/AuthContext";
 import type { ReactNode } from "react";
+import { Palmtree } from "lucide-react";
 import { Bell, CalendarHeart, ListChecks, UtensilsCrossed, X, Droplet, Dumbbell, Pill, Minus, Moon, Newspaper, Plus, Receipt, Scale, SmilePlus, Sun, Sunset, Timer, Utensils } from "lucide-react";
 import { MEALS, isOn, type Meal } from "@shared/familyHub";
 import { NEWS_TOPICS } from "@shared/todoNews";
-import { HEADS_UP_CHOICES, NEWS_MAX, NOTIFY_LEVELS, WATER_MAX, dailyEstimate, defaultNotify, spreadTimes, type NotifyPrefs, type Weekday } from "@shared/todoNotify";
+import { FOLLOW_MAX, HEADS_UP_CHOICES, NEWS_MAX, NOTIFY_LEVELS, WATER_MAX, dailyEstimate, defaultNotify, spreadTimes, type NotifyPrefs, type Weekday } from "@shared/todoNotify";
 import { goalsFor, healthPeople } from "@shared/familyHealth";
 import TodoNotifications from "./TodoNotifications";
+import { PluginNotificationsCard } from "@/components/PluginNotify";
+import SmartNotifications from "./SmartNotifications";
 import { useState } from "react";
-import { HeartHandshake, NotebookPen, Podcast } from "lucide-react";
+import { Hash, HeartHandshake, NotebookPen, Podcast } from "lucide-react";
+import { cleanFollows } from "@shared/dailyReads";
 import { isNativeApp } from "@/lib/nativeApp";
 import { duoPodAlertsOn, setDuoPodAlerts } from "@/components/super-apps/podsterLink";
 import { PageHead, Panel, Toggle, clock12, inputClass, plain, type SectionProps } from "./ui";
@@ -22,7 +26,7 @@ const timeInput = inputClass + " !min-h-10 !w-[7.5rem] shrink-0 px-2";
 
 export default function NotificationSettings({ family, setFamily, today, say }: SectionProps) {
   const { user, token } = useAuth();
-  // Podster's new-episode alerts are kept per iPhone (they go to this phone's To Duo).
+  // Podster's new-episode alerts are kept per iPhone (they go to this phone's To Do).
   const [podAlerts, setPodAlerts] = useState(duoPodAlertsOn);
   const prefs = family.notify;
   const set = (fn: (p: NotifyPrefs) => NotifyPrefs) => setFamily((f) => ({ ...f, notify: fn(f.notify) }));
@@ -34,7 +38,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
   const pillsOn = isOn("pills", family);
   const cycleOn = isOn("cycle", family);
   const weekday = new Date(`${today}T12:00:00`).getDay();
-  const perDay = dailyEstimate(prefs, weekday);
+  const perDay = dailyEstimate(prefs, weekday, (family.news.follows ?? []).length);
 
   return <div className="space-y-6">
     <PageHead eyebrow="Notifications" title="Notifications"
@@ -42,6 +46,13 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       action={<div className="rounded-2xl bg-violet-50 px-4 py-3 text-right"><p className="text-2xl font-black text-violet-800">{perDay}</p><p className="text-[11px] font-bold uppercase tracking-wider text-violet-600">a day today</p></div>} />
 
     <TodoNotifications />
+
+    {/* What Arise Intelligence reminds you about, and the daily check-ins, on a timeline and to change
+        (components/family-hub/SmartNotifications.tsx, Dec 13, 2026); the same settings AI Reminders uses. */}
+    <SmartNotifications family={family} setFamily={setFamily} today={today} />
+
+    {/* Mail and Messenger: the same choices as in each plugin (components/PluginNotify.tsx). */}
+    <PluginNotificationsCard Frame={({ eyebrow, title, children }) => <Panel eyebrow={eyebrow} title={title}>{children}</Panel>} />
 
     <Panel eyebrow="How hard to push" title="Reminder level">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Reminder level" data-testid="notify-level">
@@ -90,17 +101,8 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       </Panel>
 
       <Panel eyebrow="Headlines" title="News">
-        <ul className="divide-y divide-slate-100">
-          <Row icon={<Newspaper size={18} />} tint="bg-sky-50 text-sky-600" title="News headlines" detail="A current headline, spread through the day"
-            on={prefs.news.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, on } }))}>
-            <Field label="How many a day"><Stepper value={prefs.news.perDay} min={1} max={NEWS_MAX} unit="headline" onChange={(perDay) => set((p) => ({ ...p, news: { ...p.news, perDay } }))} /></Field>
-            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={prefs.news.topic} onChange={(e) => set((p) => ({ ...p, news: { ...p.news, topic: e.target.value } }))}>
-              {NEWS_TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select></Field>
-            {prefs.news.topic === "local" && !family.news.place && <p className="text-xs font-semibold text-amber-700">Set your town in the News tab for local headlines. Until then you'll get top stories.</p>}
-            <Window from={prefs.news.from} until={prefs.news.until} count={prefs.news.perDay} onChange={(from, until) => set((p) => ({ ...p, news: { ...p.news, from, until } }))} />
-          </Row>
-        </ul>
+        <NewsAlertsEditor alerts={prefs.news} setAlerts={(fn) => set((p) => ({ ...p, news: fn(p.news) }))} follows={family.news.follows ?? []} hasTown={!!family.news.place}
+          setFollows={(follows) => setFamily((f) => ({ ...f, news: { ...f.news, follows } }))} />
       </Panel>
     </div>
 
@@ -141,7 +143,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
           <Field label="Send at"><input type="time" className={timeInput} value={prefs.weighIn.time} onChange={(e) => e.target.value && set((p) => ({ ...p, weighIn: { ...p.weighIn, time: e.target.value } }))} /></Field>
         </Row>}
       </ul>
-    </Panel> : <Panel eyebrow="Food & fitness" title="Healthy habits"><p className="text-sm text-slate-500">Turn on Food & fitness in Family & settings to get water, meal, workout and weigh-in reminders.</p></Panel>}
+    </Panel> : <Panel eyebrow="Food & fitness" title="Healthy habits"><p className="text-sm text-slate-500">Meal, workout and weigh-in reminders come with your Health & Fitness trackers (Food Diary, Workouts and the rest in the Plugin Store): each one shows up as a daily check-in at its time, and you can change the times in the check-in's settings.</p></Panel>}
 
     {(pillsOn || cycleOn) && <Panel eyebrow="Health" title="Pills and cycle">
       <ul className="divide-y divide-slate-100">
@@ -157,7 +159,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       </ul>
     </Panel>}
 
-    {/* Cooked, Cooked PT, Arise Notes and Podster inside To Duo: their alerts come here and open them here. */}
+    {/* Cooked, Cooked PT, Arise Notes and Podster inside To Do: their alerts come here and open them here. */}
     {(["cooked", "cookedpt", "arisenotes", "podster"] as const).some((id) => isOn(id, family)) && <Panel eyebrow="Your plugins" title="From your apps">
       <ul className="divide-y divide-slate-100" data-testid="notify-super-apps">
         {isOn("cooked", family) && <Info icon={<Dumbbell size={18} />} tint="bg-orange-50 text-orange-600" title="Arise Health & Fitness" open="cooked"
@@ -170,8 +172,24 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
           detail={isNativeApp() ? "From the shows you follow, at most 4 a day and never between 9 pm and 8 am. Tap one to listen in Podster here." : "On your iPhone: from the shows you follow in Podster here, at most 4 a day."}
           on={podAlerts} onChange={(on) => { setPodAlerts(on); setDuoPodAlerts(on, token, (family.earshot?.follows ?? []).map((f) => f.id)); say(on ? "Podster's new episodes will come here." : "No more Podster alerts on this phone."); }} />}
       </ul>
-      <p className="mt-3 text-xs leading-5 text-slate-500">They arrive as To Duo notifications and open the app right here in To Duo.</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500">They arrive as To Do notifications and open the app right here in To Do.</p>
     </Panel>}
+
+    {/* Vacation mode, as in WorkHub (Dec 11, 2026: every hub gets every hub feature). */}
+    {(() => { const v = prefs.vacation, over = v.on && !!v.until && v.until < today, on = v.on && !over;
+      const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const setV = (vacation: NotifyPrefs["vacation"]) => set((p) => ({ ...p, vacation }));
+      return <Panel eyebrow="Time off" title="Vacation mode"><ul className="divide-y divide-slate-100" data-testid="life-vacation">
+        <Row icon={<Palmtree size={18} />} tint="bg-teal-50 text-teal-600" title="On vacation"
+          detail={on ? (v.until ? `No notifications from this hub through ${day(v.until)}` : "No notifications from this hub until you turn this off") : "Pause every notification from this hub while you're off"}
+          on={on} onChange={(next) => setV({ on: next, until: next ? v.until : "" })}>
+          <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-600" data-testid="life-vacation-until">
+            <span>Back after</span>
+            <input type="date" min={today} value={v.until} onChange={(e) => setV({ on: true, until: e.target.value })} className={timeInput + " !w-auto"} />
+            {v.until && <button type="button" onClick={() => setV({ on: true, until: "" })} className="text-xs font-semibold text-slate-500 underline">No end date</button>}
+          </label>
+          <p className="text-xs leading-5 text-slate-500">Reminders, pills, the morning summary and everything else from this hub stay quiet on every device. Your other hubs still notify you.</p>
+        </Row></ul></Panel>; })()}
 
     <Panel eyebrow="Do not disturb" title="Quiet hours">
       <ul className="divide-y divide-slate-100">
@@ -253,6 +271,54 @@ function Check({ on, label, onChange }: { on: boolean; label: string; onChange: 
   return <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
     <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 rounded accent-[#6e5ae0]" />{label}
   </label>;
+}
+
+/** News alerts: headlines, the morning brief, words followed, and which days. LifeHub's Notifications and WorkHub's
+ *  (components/teacher-hub/HubNotifySettings.tsx) both use it (Dec 16, 2026). */
+export function NewsAlertsEditor({ alerts: a, setAlerts, follows, setFollows, hasTown }: {
+  alerts: NotifyPrefs["news"]; setAlerts: (fn: (n: NotifyPrefs["news"]) => NotifyPrefs["news"]) => void; follows: string[]; setFollows: (f: string[]) => void; hasTown: boolean;
+}) {
+  return <>
+        <ul className="divide-y divide-slate-100" data-testid="notify-news">
+          <Row icon={<Newspaper size={18} />} tint="bg-sky-50 text-sky-600" title="News headlines" detail="A current headline, spread through the day"
+            on={a.on} onChange={(on) => setAlerts((n) => ({ ...n, on }))}>
+            <Field label="How many a day"><Stepper value={a.perDay} min={1} max={NEWS_MAX} unit="headline" onChange={(perDay) => setAlerts((n) => ({ ...n, perDay }))} /></Field>
+            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={a.topic} onChange={(e) => setAlerts((n) => ({ ...n, topic: e.target.value }))} aria-label="Headline topic">
+              <option value="mine">My topics, taking turns</option>
+              {NEWS_TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select></Field>
+            {a.topic === "local" && !hasTown && <p className="text-xs font-semibold text-amber-700">Set your town in News (Topics) for local headlines. Until then you'll get top stories.</p>}
+            <Window from={a.from} until={a.until} count={a.perDay} onChange={(from, until) => setAlerts((n) => ({ ...n, from, until }))} />
+          </Row>
+          <Row icon={<Sun size={18} />} tint="bg-amber-50 text-amber-600" title="Morning news brief" detail="The top three stories in one note"
+            on={a.brief.on} onChange={(on) => setAlerts((n) => ({ ...n, brief: { ...n.brief, on } }))}>
+            <Field label="Send at"><input type="time" className={timeInput} value={a.brief.time} onChange={(e) => e.target.value && setAlerts((n) => ({ ...n, brief: { ...n.brief, time: e.target.value } }))} /></Field>
+          </Row>
+          <Row icon={<Hash size={18} />} tint="bg-indigo-50 text-indigo-600" title="Words you follow" detail={follows.length ? `New stories about ${follows.slice(0, 3).join(", ")}${follows.length > 3 ? "…" : ""}` : "Follow a team, a company or a place in News"}
+            on={a.follow.on} onChange={(on) => setAlerts((n) => ({ ...n, follow: { ...n.follow, on } }))}>
+            <Field label="Each word, at most"><Stepper value={a.follow.perDay} min={1} max={FOLLOW_MAX} unit="alert" onChange={(perDay) => setAlerts((n) => ({ ...n, follow: { ...n.follow, perDay } }))} /></Field>
+            <FollowWords words={follows} onChange={setFollows} />
+            <p className="text-xs leading-5 text-slate-500">Only stories from the last day, sent between the headline times above.</p>
+          </Row>
+        </ul>
+        {(a.on || a.brief.on || a.follow.on) && <div className="mt-4 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-xs font-bold text-slate-600">News days</p>
+          <Days value={a.days} onChange={(days) => setAlerts((n) => ({ ...n, days }))} />
+        </div>}
+  </>;
+}
+
+/** The words followed in News, to add to or take off right here. */
+function FollowWords({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  return <div className="space-y-2">
+    {words.length > 0 && <div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white pl-3 text-xs font-bold text-slate-700 ring-1 ring-slate-200">#{w}
+      <button type="button" onClick={() => onChange(words.filter((x) => x !== w))} aria-label={`Stop following ${w}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:text-slate-700"><X size={14} /></button></span>)}</div>}
+    {words.length < 12 && <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onChange(cleanFollows([...words, draft])); setDraft(""); } }} className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} placeholder="Add a word, like Broncos" aria-label="Word to follow" className={inputClass + " !min-h-10 !w-52"} />
+      <button type="submit" disabled={!draft.trim()} className={plain + " !min-h-10"}><Plus size={14} />Follow</button>
+    </form>}
+  </div>;
 }
 
 /** A few times of day: each a chip with ×, and a field to add one. */

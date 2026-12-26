@@ -128,3 +128,17 @@ test("the Minutes screen offers the block, the day guide and the day-by-day week
   const board = readFileSync(new URL("../client/src/components/teacher-hub/HubClassBoard.tsx", import.meta.url), "utf8");
   for (const part of ['data-testid="class-student-log"', 'data-testid="class-student-other"', 'data-testid="class-student-absent"', "min this week"]) assert.ok(board.includes(part), part);
 });
+
+test("the IEP goals page is the modern one: a summary header, student chips, cards with a progress ring and trend", () => {
+  const screen = readFileSync(new URL("../client/src/components/teacher-hub/HubProgress.tsx", import.meta.url), "utf8");
+  for (const id of ["goals-hero", "goal-students", "goal-cards", "goal-card", "goal-add-data", "goal-new"]) assert.ok(screen.includes(`data-testid="${id}"`), id);
+  assert.match(screen, /function Ring\(/);
+  assert.match(screen, /<Spark goal=\{g\} color=/);
+  assert.ok(!screen.includes('<Card title="IEP goals & progress monitoring"'), "the old plain header is gone");
+});
+
+test("the Goals page has no empty Goals board above the IEP goals: it shows only when it already has goals", () => {
+  const hub = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
+  assert.equal((hub.match(/\{boardGoals\(workspace\)\.length > 0 && <HubGoalBoard /g) || []).length, 2);
+  assert.ok(!/<><HubGoalBoard /.test(hub), "never shown unconditionally");
+});

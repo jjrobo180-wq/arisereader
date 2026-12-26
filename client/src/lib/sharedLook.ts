@@ -3,13 +3,14 @@
 // and night), and this device keeps a copy so the other hub can use it at once. The newest choice wins: a theme picked
 // on the phone shows on the computer, and a stale copy on one device no longer overrides the account (that kept the
 // computer on Classic while the phone had Corkboard).
+import { MENU_LOOKS, SHOWN_THEMES } from "@shared/hubLayout";
 
 const SAME_KEY = "arise-same-both-hubs";
 const NIGHT_KEY = "arise-night";
 const LOOK_KEY = "arise-shared-look";
 const OLD_NIGHT = { life: "arise-todo-night", work: "arise-hub-night" } as const;
 export type Hub = keyof typeof OLD_NIGHT;
-const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose"] as const;
+const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose", "menuLook", "sideMark", "lilacBg"] as const;
 type Look = Partial<Record<(typeof LOOK_PARTS)[number], string>> & { at?: string; night?: boolean };
 export const SHARED_LOOK_EVENT = "arise:shared-look";
 
@@ -22,13 +23,37 @@ const time = (s: unknown) => (typeof s === "string" ? Date.parse(s) || 0 : 0);
 export const sameBothHubs = () => get(SAME_KEY) !== "0";
 export function setSameBothHubs(on: boolean) { set(SAME_KEY, on ? "1" : "0"); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); }
 
+// ── Automatic: follow the phone's or computer's own light/dark setting (Nov 30, 2026) ───────────────
+// A third choice beside Day and Night. While it's on, night mode is whatever the device is set to, and it changes by
+// itself when the device does (at sunset, if the phone does that). Picking Day or Night turns it off.
+const AUTO_KEY = "arise-night-auto";
+/** Whether light/dark follows the device. */
+export const nightAuto = () => get(AUTO_KEY) === "1";
+/** Whether the device itself is set to dark. */
+export const systemDark = () => { try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return false; } };
+/** Turns Automatic on or off (on: night mode follows the device from now on). */
+export function writeNightAuto(on: boolean) { set(AUTO_KEY, on ? "1" : "0"); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); }
+// When the device switches between light and dark, everything following it switches too.
+try {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const changed = () => { if (nightAuto()) window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
+  if (mq.addEventListener) mq.addEventListener("change", changed); else (mq as any).addListener?.(changed);
+} catch { /* no window (tests) */ }
+
+// Night mode is ONE setting for LifeHub, FamilyHub and WorkHub (the owner, Dec 1, 2026: it must carry over between
+// hubs). "Same settings in both hubs" still decides the theme and the menu, never light/dark. The hub arguments stay
+// for the callers, and the old per-hub keys are only read when the one setting was never saved.
 export function readNight(hub: Hub, oldKey: string = OLD_NIGHT[hub]): boolean {
-  if (sameBothHubs()) { const v = get(NIGHT_KEY); if (v !== null) return v === "1"; }
+  if (nightAuto()) return systemDark();
+  const v = get(NIGHT_KEY);
+  if (v !== null) return v === "1";
   return get(oldKey) === "1";
 }
+/** Day or Night, picked by the person (turns Automatic off). */
 export function writeNight(hub: Hub, on: boolean, oldKey: string = OLD_NIGHT[hub]) {
-  set(oldKey, on ? "1" : "0");
-  if (sameBothHubs()) { set(NIGHT_KEY, on ? "1" : "0"); set(OLD_NIGHT.life, on ? "1" : "0"); set(OLD_NIGHT.work, on ? "1" : "0"); }
+  set(AUTO_KEY, "0");
+  const v = on ? "1" : "0";
+  set(oldKey, v); set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v);
   const l = readLocal(); set(LOOK_KEY, JSON.stringify({ ...l, night: on, at: new Date().toISOString() }));
   window.dispatchEvent(new Event(SHARED_LOOK_EVENT));
 }
@@ -44,14 +69,22 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   if (time(l.lookAt) > time(local.at)) {
     const look: Look = { at: l.lookAt };
     for (const k of LOOK_PARTS) if (typeof l[k] === "string") look[k] = l[k];
-    if (typeof l.night === "boolean") { look.night = l.night; if (hub && readNight(hub) !== l.night) { const old = OLD_NIGHT[hub]; set(old, l.night ? "1" : "0"); if (sameBothHubs()) { set(NIGHT_KEY, l.night ? "1" : "0"); set(OLD_NIGHT.life, l.night ? "1" : "0"); set(OLD_NIGHT.work, l.night ? "1" : "0"); } setTimeout(() => window.dispatchEvent(new Event(SHARED_LOOK_EVENT)), 0); } }
+    // Your own hub's layout (newer, from another device) sets light/dark for every hub at once. FamilyHub's layout is
+    // the whole family's, so it's read without a hub and never sets yours (it switched you to someone else's choice).
+    if (hub && typeof l.night === "boolean") { look.night = l.night; if (readNight(hub) !== l.night) { const v = l.night ? "1" : "0"; set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v); setTimeout(() => window.dispatchEvent(new Event(SHARED_LOOK_EVENT)), 0); } }
     else if (typeof local.night === "boolean") look.night = local.night;
     set(LOOK_KEY, JSON.stringify(look));
     return layout;
   }
   if (!sameBothHubs()) return layout;
   const out: any = { ...layout };
-  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && k in out) out[k] = local[k];
+  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && (k in out || k === "menuLook" || k === "sideMark" || k === "lilacBg")) out[k] = local[k];
+  // A menu style and another theme never mix (shared/hubLayout.ts): a quiet style keeps Classic's colors. A hidden
+  // theme remembered on this device goes back to the default (Quiet), like one saved on the account.
+  if (out.menuLook === "classic" && typeof out.theme === "string" && !SHOWN_THEMES.includes(out.theme)) out.menuLook = "quiet";
+  // A menu style that was taken away (Mac Finder, iPad, Menu on the right, Simple list) goes back to Quiet too.
+  if (typeof out.menuLook === "string" && !MENU_LOOKS.some((m) => m.id === out.menuLook)) out.menuLook = "quiet";
+  if (out.menuLook !== "classic") out.theme = "classic";
   return out;
 }
 /** A layout about to be saved, stamped when its look changed (theme, menu) so it wins on every device; remembered here too. */
@@ -78,11 +111,11 @@ export function rememberLook(layout: object) {
 // Each hub's layout only reaches the devices that open that same hub, so light/dark also lives on the
 // account (server/accountLook.ts): every device and both hubs follow the newest choice.
 
-/** Saves night mode on the account (light or dark), stamped now so it wins everywhere. */
-export function pushAccountNight(token: string | null | undefined, on: boolean, apiBase = "") {
+/** Saves night mode on the account (light, dark, or Automatic), stamped now so it wins everywhere. */
+export function pushAccountNight(token: string | null | undefined, on: boolean, apiBase = "", auto = false) {
   if (!token) return;
   const at = new Date().toISOString();
-  void fetch(`${apiBase}/api/account/look`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ night: on, at }) }).catch(() => {});
+  void fetch(`${apiBase}/api/account/look`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ night: on, auto, at }) }).catch(() => {});
 }
 /**
  * Asks the account for the newest light/dark choice; when it is newer than this device's, this device follows
@@ -99,6 +132,7 @@ export async function pullAccountNight(token: string | null | undefined, apiBase
     if (time(look.at) <= time(local.at)) return null;
     const v = look.night ? "1" : "0";
     set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v);
+    set(AUTO_KEY, look.auto === true ? "1" : "0");
     set(LOOK_KEY, JSON.stringify({ ...local, night: look.night, at: look.at }));
     window.dispatchEvent(new Event(SHARED_LOOK_EVENT));
     return look.night;
@@ -113,3 +147,4 @@ export function followAccountNight(token: string | null | undefined, apiBase = "
   document.addEventListener("visibilitychange", pull);
   return () => { window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", pull); };
 }
+

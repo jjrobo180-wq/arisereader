@@ -35,6 +35,7 @@ test("Health Lite is gone everywhere (Nov 15, 2026); the health tools someone pi
 test("the picker opens on first use", () => {
   const ui = read("client/src/components/family-hub/BundleApp.tsx");
   assert.match(ui, /data-testid="bundle-promo"/);
-  assert.match(ui, /useState\(!asked && bundle\.fixed\.length === 0\)/);
+  // ...unless it was opened for one of its pages (tests/bundle-tab.test.ts).
+  assert.match(ui, /useState\(!asked && bundle\.fixed\.length === 0 && !first\)/);
   assert.match(read("client/src/pages/AriseTodo.tsx"), /!parentOf\(id\) && isOn\(id, family\)/);
 });

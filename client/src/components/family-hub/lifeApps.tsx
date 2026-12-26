@@ -8,7 +8,7 @@ import type { SectionProps } from "@/components/family-hub/ui";
 import Accountability from "@/components/family-hub/Accountability";
 import Allowance from "@/components/family-hub/Allowance";
 import Behavior from "@/components/family-hub/Behavior";
-import Bible from "@/components/family-hub/Bible";
+import Bible, { lifeBibleProps } from "@/components/family-hub/Bible";
 import Birthdays from "@/components/family-hub/Birthdays";
 import CareTracker from "@/components/family-hub/CareTracker";
 import Chores from "@/components/family-hub/Chores";
@@ -31,7 +31,7 @@ import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import LinkPage from "@/components/family-hub/LinkPage";
 import LinkedProfiles from "@/components/family-hub/LinkedProfiles";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
-import MealPlanner from "@/components/family-hub/MealPlanner";
+import RecipesApp from "@/components/family-hub/RecipesApp";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
 import Meditate from "@/components/family-hub/Meditate";
 import Members from "@/components/family-hub/Members";
@@ -46,7 +46,6 @@ import Pills from "@/components/family-hub/Pills";
 import Polls from "@/components/family-hub/Polls";
 import Quotes from "@/components/family-hub/Quotes";
 import Randomizer from "@/components/family-hub/Randomizer";
-import Recipes from "@/components/family-hub/Recipes";
 import Relationships from "@/components/family-hub/Relationships";
 import Routines from "@/components/family-hub/Routines";
 import SavingsJars from "@/components/family-hub/SavingsJars";
@@ -60,17 +59,26 @@ import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import Trips from "@/components/family-hub/Trips";
 import Warranties from "@/components/family-hub/Warranties";
-import Weather from "@/components/family-hub/Weather";
+import Weather from "@/components/family-hub/weather/WeatherPlan";
 import WorkoutLog from "@/components/family-hub/WorkoutLog";
 import WorldClock from "@/components/family-hub/WorldClock";
+import LifeScoreApp from "@/components/family-hub/LifeScoreApp";
+import Mindset from "@/components/family-hub/Mindset";
+import FamilySafety from "@/components/family-hub/FamilySafety";
+import Sports, { lifeSportsProps } from "@/components/family-hub/Sports";
+import StudyApp from "@/components/study/StudyApp";
 
 export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => ReactNode>> = {
+  lifescore: (p) => <LifeScoreApp {...p} />,
+  mindset: (p) => <Mindset {...p} />,
+  safety: (p) => <FamilySafety say={p.say} />,
+  sports: (p) => <Sports {...lifeSportsProps(p)} />,
+  study: (p) => <StudyApp say={p.say} today={p.today} />,
   inspire: (p) => <BundleApp bundleId="inspire" {...p} />,
   kitchen: (p) => <BundleApp bundleId="kitchen" {...p} />,
   moneyhub: (p) => <BundleApp bundleId="moneyhub" {...p} />,
   homehub: (p) => <BundleApp bundleId="homehub" {...p} />,
   datehub: (p) => <BundleApp bundleId="datehub" {...p} />,
-  dailyhub: (p) => <BundleApp bundleId="dailyhub" {...p} />,
   listhub: (p) => <BundleApp bundleId="listhub" {...p} />,
   focushub: (p) => <BundleApp bundleId="focushub" {...p} />,
   chores: (p) => <Chores {...p} />,
@@ -90,7 +98,7 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   countdowns: (p) => <Countdowns {...p} />,
   grocery: (p) => <Grocery {...p} />,
   meditate: (p) => <Meditate {...p} />,
-  bible: (p) => <Bible {...p} />,
+  bible: (p) => <Bible {...lifeBibleProps(p)} />,
   quotes: (p) => <Quotes {...p} />,
   history: (p) => <TodayInHistory {...p} />,
   trending: (p) => <Trending {...p} />,
@@ -103,8 +111,10 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   gratitude: (p) => <Gratitude {...p} />,
   focus: (p) => <Focus {...p} />,
   bucket: (p) => <Collection kind="bucket" {...p} />,
-  recipes: (p) => <Recipes {...p} />,
-  meals: (p) => <MealPlanner {...p} />,
+  // Recipes (Dec 14, 2026): one app for the recipe box, cookbooks, cook mode and the week of meals; the Meal planner
+  // opens it on This week.
+  recipes: (p) => <RecipesApp {...p} />,
+  meals: (p) => <RecipesApp {...p} start="week" />,
   upkeep: (p) => <CareTracker kind="upkeep" {...p} />,
   plants: (p) => <CareTracker kind="plants" {...p} />,
   birthdays: (p) => <Birthdays {...p} />,

@@ -12,11 +12,27 @@ on:
         required: true
         default: com.arisereader.reader
       mode:
-        description: check or submit
+        description: check, submit, replace (take back the version waiting for review and send the newest build), or rename (the App Store name only, with app_name)
         required: true
         default: check
+      platform:
+        description: IOS (iPhone and iPad), VISION_OS (Apple Vision Pro), TV_OS (Apple TV) or MAC_OS (Mac)
+        required: false
+        default: IOS
       version:
         description: Version number for the App Store (blank = the build's own)
+        required: false
+        default: ""
+      whats_new:
+        description: What's New in This Version (blank = store/<bundle>/whats-new.txt)
+        required: false
+        default: ""
+      build:
+        description: Build number to send (blank = the newest processed build)
+        required: false
+        default: ''
+      app_name:
+        description: A new App Store name (blank = keep it)
         required: false
         default: ""
   push:
@@ -36,7 +52,11 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE: ${{ github.event.inputs.bundle || 'com.arisereader.reader' }}
           MODE: ${{ github.event.inputs.mode || 'check' }}
+          PLATFORM: ${{ github.event.inputs.platform || 'IOS' }}
+          APP_NAME: ${{ github.event.inputs.app_name || '' }}
+          BUILD: ${{ github.event.inputs.build || '' }}
           VERSION: ${{ github.event.inputs.version || '' }}
+          WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}
           # A branch can carry App Review files (the screen recording) in app-review/; they're attached before submitting.
           ATTACH_DIR: app-review
         run: python3 .github/scripts/app_store_submit.py

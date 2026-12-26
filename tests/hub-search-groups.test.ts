@@ -12,7 +12,7 @@ const all = [
 test("like iPhone search: an app is the top hit when it's among the best, then Apps, then saved things, App Store last", () => {
   const { top, groups } = groupResults(searchHub(all, "potty"));
   assert.equal(top?.title, "Potty Training");
-  assert.equal(groups[groups.length - 1].label, "In the Plugin Gallery");
+  assert.equal(groups[groups.length - 1].label, "In the Plugin Store");
   const labels = groups.map((g) => g.label);
   assert.ok(!labels.includes("Section"), "sections show as Apps, not 'Section'");
   for (const k of ["Notes", "Tasks", "Calendar"]) assert.ok(labels.includes(k), k);
@@ -32,7 +32,8 @@ test("both hubs give search their apps with icons and list apps not added yet", 
   for (const f of ["../client/src/pages/AriseTodo.tsx", "../client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
     assert.match(src, /kind: STORE_KIND, title: p\.name/, f);
-    assert.match(src, /initialOpen=\{storeOpenApp \?\? undefined\}/, f);
+    // The store opens on the app asked for, or on its Connections section ("@connections").
+    assert.match(src, /initialOpen=\{storeOpenApp && !storeOpenApp\.startsWith\("@"\) \? storeOpenApp : undefined\}/, f);
   }
   const life = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
   assert.match(life, /entries=\{buildSearchEntries\(\)\}/, "LifeHub builds search entries at render time (after the menu exists)");

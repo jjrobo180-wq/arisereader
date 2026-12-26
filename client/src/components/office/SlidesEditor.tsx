@@ -9,6 +9,7 @@ import {
 import { ArrowDownToLine, ArrowUpToLine, BringToFront, MoveVertical, Redo2, SendToBack, Shapes, Undo2, Baseline, PaintBucket } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
+import { LiveBadge, ShareFileButton } from "./ShareFile";
 import { sanitizeHtml } from "@shared/office/docModel";
 import {
   CH, CW, LAYOUTS, THEMES, blankDeck, cleanDeck, deckFromOutline, elId, makeSlide, readPptx, shapePath, slideTitle, themeOf, writePptx,
@@ -34,7 +35,8 @@ export function SlideView({ slide, theme, scale, children, onPointerDown, editin
 }) {
   const bg = slide.bg || theme.bg;
   const grad = !slide.bg && theme.bg2 ? `linear-gradient(135deg, ${theme.bg} 0%, ${theme.bg2} 100%)` : bg;
-  return <div className={`relative overflow-hidden ${className}`} style={{ width: CW * scale, height: CH * scale, ...style }} onPointerDown={(e) => onPointerDown?.(e, null)}>
+  // data-user-content: the slide's own colors are never changed on screen (lib/contrastGuard.ts).
+  return <div data-user-content className={`relative overflow-hidden ${className}`} style={{ width: CW * scale, height: CH * scale, ...style }} onPointerDown={(e) => onPointerDown?.(e, null)}>
     <div className="absolute left-0 top-0 origin-top-left" style={{ width: CW, height: CH, transform: `scale(${scale})`, background: grad, fontFamily: `'${theme.body}', Arial, sans-serif` }}>
       {slide.elements.map((e, i) => <ElementView key={e.id} el={e} theme={theme} editing={editingId === e.id} editRef={editingId === e.id ? editRef : undefined} onPointerDown={onPointerDown} hidden={animStep !== undefined && e.anim && e.anim !== "none" ? i >= 0 && animIndex(slide, e) >= animStep : false} />)}
       {children}
@@ -69,7 +71,7 @@ const SLIDE_CSS = `
 // ─── Editor ──────────────────────────────────────────────────────────────────
 
 export default function SlidesEditor({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen?: (id: string) => void }) {
-  const doc = useCloudDoc<Deck>(id, cleanDeck);
+  const doc = useCloudDoc<Deck>(id, cleanDeck, { live: {} });
   useEffect(() => { loadOfficeFonts(); }, []);
   if (!doc.content) return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-white text-slate-600">
     {doc.loading ? <><div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" /><p className="text-sm font-semibold">Opening presentation…</p></>
@@ -86,15 +88,25 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const deckRef = useRef(deck); deckRef.current = deck;
   const past = useRef<Deck[]>([]); const future = useRef<Deck[]>([]);
   const [, bump] = useState(0);
-  const commit = useCallback((fn: (d: Deck) => Deck) => { const prev = deckRef.current; const next = fn(prev); if (next === prev) return; past.current.push(prev); if (past.current.length > 120) past.current.shift(); future.current = []; deckRef.current = next; doc.setContent(next); }, [doc]);
-  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(deckRef.current); deckRef.current = p; doc.setContent(p); bump((x) => x + 1); };
-  const redo = () => { const f = future.current.pop(); if (!f) return; past.current.push(deckRef.current); deckRef.current = f; doc.setContent(f); bump((x) => x + 1); };
+  // View only: nothing changes (the file hook refuses too and says why).
+  const viewOnly = doc.viewOnly;
+  const commit = useCallback((fn: (d: Deck) => Deck) => { if (viewOnly) { doc.setContent(deckRef.current); return; } const prev = deckRef.current; const next = fn(prev); if (next === prev) return; past.current.push(prev); if (past.current.length > 120) past.current.shift(); future.current = []; deckRef.current = next; doc.setContent(next); }, [doc, viewOnly]);
+  // Live: Undo takes back only my changes, never someone else's (lib/cloudDocs.ts). Otherwise this deck's own history.
+  const lu = doc.liveUndo;
+  const undo = () => { if (viewOnly) return; if (lu) { lu.undo(); bump((x) => x + 1); return; } const p = past.current.pop(); if (!p) return; future.current.push(deckRef.current); deckRef.current = p; doc.setContent(p); bump((x) => x + 1); };
+  const redo = () => { if (viewOnly) return; if (lu) { lu.redo(); bump((x) => x + 1); return; } const f = future.current.pop(); if (!f) return; past.current.push(deckRef.current); deckRef.current = f; doc.setContent(f); bump((x) => x + 1); };
+  const canUndo = !viewOnly && (lu ? lu.canUndo : past.current.length > 0);
+  const canRedo = !viewOnly && (lu ? lu.canRedo : future.current.length > 0);
 
   const [cur, setCur] = useState(0);
   const si = Math.min(cur, deck.slides.length - 1);
   const slide = deck.slides[si];
   const [sel, setSel] = useState<string[]>([]);
-  const [editing, setEditing] = useState<string | null>(null);
+  const liveOn = !!doc.live;
+  useEffect(() => { if (liveOn && slide) doc.live?.setWhere(slide.id); }, [liveOn, slide?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [editing, setEditingState] = useState<string | null>(null);
+  // View only: typing into a text box never starts.
+  const setEditing = useCallback((v: string | null) => { if (viewOnly && v !== null) { doc.setContent(deckRef.current); return; } setEditingState(v); }, [viewOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const editRef = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState<number | null>(null);
   const [dialog, setDialog] = useState<null | "ai" | "theme" | "versions">(null);
@@ -306,7 +318,7 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { sep: true }, { label: "Version history", onClick: () => setDialog("versions") }, { label: "Print", onClick: print }, { sep: true }, { label: "Move to trash", danger: true, onClick: () => void trash() },
     ] },
     { label: "Edit", items: (): MenuItem[] => [
-      { label: "Undo", keys: "Ctrl+Z", disabled: !past.current.length, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !future.current.length, onClick: redo }, { sep: true },
+      { label: "Undo", keys: "Ctrl+Z", disabled: !canUndo, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !canRedo, onClick: redo }, { sep: true },
       { label: "Duplicate", keys: "Ctrl+D", disabled: !sel.length, onClick: duplicate }, { label: "Delete", keys: "Delete", disabled: !sel.length, onClick: remove }, { label: "Select all", keys: "Ctrl+A", onClick: () => setSel(slide.elements.map((x) => x.id)) },
     ] },
     { label: "Insert", items: (): MenuItem[] => [
@@ -341,6 +353,9 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
         <div className="flex items-center gap-1.5">
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Presentation name" className="min-w-0 max-w-[50vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n2 = !starred; setStarred(n2); void api.save(id, { starred: n2 }).catch(() => setStarred(!n2)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
+          {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
+          <ShareFileButton id={id} kind="slides" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
+          {doc.live && <LiveBadge people={doc.live.people} status={doc.live.status} />}
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={() => setDialog("ai")} className="hidden items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-sm font-bold text-violet-800 hover:bg-violet-200 sm:inline-flex"><Sparkles size={15} />AI deck</button>
@@ -356,8 +371,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     <div className="px-2 pb-1.5 pt-1 sm:px-3">
       <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-slate-100/80 px-2 py-1" data-testid="slides-toolbar" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button") && editing) e.preventDefault(); }}>
         <DropButton title="New slide" label={<Plus size={16} />}>{(close) => <LayoutPicker theme={theme} onPick={(l) => { addSlide(l); close(); }} />}</DropButton>
-        <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!past.current.length}><Undo2 size={16} /></Tool>
-        <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!future.current.length}><Redo2 size={16} /></Tool>
+        <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!canUndo}><Undo2 size={16} /></Tool>
+        <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!canRedo}><Redo2 size={16} /></Tool>
         <ToolSep />
         <Tool title="Text box" onClick={addText} testId="slides-add-text"><Type size={16} /></Tool>
         <Tool title="Image" onClick={() => void addImage()}><ImageIcon size={16} /></Tool>
@@ -397,7 +412,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     <div className="flex min-h-0 flex-1 flex-col border-t border-slate-200 md:flex-row">
       {/* Slide list */}
       <div className="order-2 flex shrink-0 gap-2 overflow-x-auto border-t border-slate-200 bg-slate-50 p-2 md:order-1 md:w-48 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:border-r md:border-t-0" data-testid="slides-list">
-        {deck.slides.map((s, i) => <SlideThumb key={s.id} slide={s} theme={theme} index={i} active={i === si} onClick={() => { finishEdit(); setCur(i); setSel([]); }} onMove={moveSlide} onMenu={(el) => setThumbMenu({ i, el })} />)}
+        {/* Live (Dec 13, 2026): who's on which slide. */}
+        {deck.slides.map((s, i) => <div key={s.id} className="relative shrink-0 md:w-full"><SlideThumb slide={s} theme={theme} index={i} active={i === si} onClick={() => { finishEdit(); setCur(i); setSel([]); }} onMove={moveSlide} onMenu={(el) => setThumbMenu({ i, el })} />{(doc.live?.people ?? []).filter((p) => !p.you && p.where === s.id).slice(0, 3).map((p, k) => <span key={p.clientId} className="pointer-events-none absolute -right-1 z-[2] inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-white" style={{ top: -4 + k * 14, background: p.color }} title={`${p.name} is here`} data-testid="live-here">{p.name.slice(0, 1).toUpperCase()}</span>)}</div>)}
         <button type="button" onClick={() => addSlide("content")} className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:bg-white md:h-auto md:w-full md:py-3"><Plus size={18} /></button>
       </div>
       {/* Canvas */}

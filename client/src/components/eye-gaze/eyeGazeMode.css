@@ -1,0 +1,98 @@
+/* Eye gaze mode (ReaderEyeGaze.tsx). Everything the Reader draws in rem grows with the root size, so the whole page
+   gets bigger at once; buttons get a floor size an eye tracker can hold, and rows that scroll sideways wrap. */
+html.eye-gaze { font-size: 118%; }
+html.eye-gaze :where(button, [role=button], [role=radio], [role=tab], [role=option], [role=checkbox], [role=switch], select, summary):where(:not(.eg-key)) {
+  min-height: 56px; min-width: 56px;
+}
+html.eye-gaze :where(input:not([type=radio]):not([type=checkbox]), textarea, select) { min-height: 56px; font-size: 1.15rem; }
+html.eye-gaze :is(.book-row, [data-gaze-wrap]) { flex-wrap: wrap !important; overflow-x: visible !important; scroll-snap-type: none !important; }
+html.eye-gaze body { padding-right: 150px; }
+html.eye-gaze.eye-gaze-typing body, html.eye-gaze.eye-gaze-typing body:has(.eg-nav) { padding-bottom: 420px; }
+@media (max-width: 699px) {
+  html.eye-gaze body { padding-right: 0; padding-bottom: 108px; }
+}
+
+/* The ring that shows what is about to press, and its filling bar. */
+.eg-ring { position: fixed; z-index: 2147483000; display: none; pointer-events: none; border-radius: 14px; box-shadow: 0 0 0 4px #7dd3fc, 0 0 22px rgba(125, 211, 252, .65); overflow: hidden; }
+.eg-ring-bar { position: absolute; left: 0; bottom: 0; height: 10px; width: 0; background: #7dd3fc; box-shadow: 0 0 12px rgba(125, 211, 252, .9); }
+
+/* Up, Pause and Down: down the right edge, or along the bottom on a phone. */
+.eg-rail { position: fixed; z-index: 2147482000; right: 0; top: 0; bottom: 0; width: 140px; box-sizing: border-box; padding: 14px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; justify-content: space-between; gap: 14px; background: #15121f; border-left: 1px solid #34304a; font-family: 'Barlow', Arial, sans-serif; }
+.eg-rail-btn { flex: 0 1 220px; min-height: 120px; border: 0; border-radius: 24px; background: #25223a; color: #f5f6fb; font: 800 22px/1.1 'Barlow', Arial, sans-serif;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
+.eg-rail-btn svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.eg-rail-btn.eg-pause { flex: 0 1 150px; background: #f5f6fb; color: #0f0d19; }
+@media (max-width: 699px) {
+  .eg-rail { top: auto; left: 0; width: auto; height: auto; flex-direction: row; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-left: 0; border-top: 1px solid #34304a; }
+  .eg-rail-btn, .eg-rail-btn.eg-pause { flex: 1 1 0; min-height: 84px; font-size: 18px; }
+  .eg-rail-btn svg { width: 28px; height: 28px; }
+}
+
+/* The letter keys. */
+.eg-keys { position: fixed; z-index: 2147482500; left: 0; right: 150px; bottom: 0; box-sizing: border-box; padding: 12px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px;
+  background: #15121f; border-top: 1px solid #34304a; font-family: 'Barlow', Arial, sans-serif; }
+.eg-key { min-height: 70px; border: 0; border-radius: 14px; background: #25223a; color: #f5f6fb; font: 800 26px/1 'Barlow', Arial, sans-serif; cursor: pointer; }
+.eg-key.eg-del { background: #3a2430; color: #ffb4c0; }
+.eg-key.eg-space { grid-column: span 6; background: #34304a; font-size: 22px; }
+.eg-key.eg-done { grid-column: span 2; background: #10a37f; color: #fff; font-size: 22px; }
+@media (max-width: 699px) {
+  .eg-keys { right: 0; bottom: 104px; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px; }
+  .eg-key { min-height: 54px; font-size: 21px; }
+  .eg-key.eg-space { grid-column: span 5; font-size: 18px; }
+  .eg-key.eg-done { grid-column: span 7; font-size: 18px; }
+}
+
+/* Pause and the settings. */
+.eg-cover { position: fixed; inset: 0; z-index: 2147483100; background: rgba(9, 8, 16, .95); color: #f5f6fb; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; padding: 32px 20px; text-align: center; font-family: 'Barlow', Arial, sans-serif; overflow-y: auto; }
+.eg-sheet { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.eg-cover-title { margin: 0; font-size: 44px; font-weight: 900; }
+.eg-cover-text { margin: 0; max-width: 640px; font-size: 21px; line-height: 1.45; color: #c4c0d8; }
+.eg-cover-small { margin: 0; font-size: 16px; color: #8f8aa8; }
+.eg-label { margin: 6px 0 0; font-size: 18px; font-weight: 700; color: #c4c0d8; }
+.eg-big { width: 100%; max-width: 560px; min-height: 120px; border: 0; border-radius: 28px; font: 900 26px/1.1 'Barlow', Arial, sans-serif; cursor: pointer; }
+.eg-yellow { background: #f2bd1d; color: #1c1600; }
+.eg-plain { background: #25223a; color: #f5f6fb; border: 2px solid #34304a; }
+.eg-speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.eg-speed { min-height: 90px; border: 0; border-radius: 18px; background: #25223a; color: #c4c0d8; font: 800 21px/1.15 'Barlow', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.eg-speed small { font-size: 15px; font-weight: 700; opacity: .85; }
+.eg-speed.on { background: #f2bd1d; color: #1c1600; }
+
+/* One question, one story page: big Back and Next (Quiz.tsx, NewsArticle.tsx). */
+/* Back and Next stay at the bottom of the screen (fixed: a page's wrapper can stop sticky from sticking). */
+.eg-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; position: fixed; left: 0; right: 150px; bottom: 0; z-index: 2147481000; box-sizing: border-box;
+  padding: 12px max(16px, calc((100vw - 150px - 820px) / 2)); background: hsl(var(--background)); border-top: 1px solid hsl(var(--border)); }
+html.eye-gaze body:has(.eg-nav) { padding-bottom: 140px; }
+html.eye-gaze .eg-nav button { min-height: 104px; border-radius: 24px; font: 800 22px/1.1 'Barlow', Arial, sans-serif; cursor: pointer; }
+.eg-nav .eg-back { background: hsl(var(--card)); color: hsl(var(--foreground)); border: 2px solid hsl(var(--border)); }
+.eg-nav .eg-next { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border: 0; }
+.eg-nav button:disabled { opacity: .4; cursor: not-allowed; }
+.eg-step { font-size: 1.05rem; font-weight: 800; color: hsl(var(--muted-foreground)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.eg-dots { display: flex; gap: 6px; }
+.eg-dots span { width: 34px; height: 9px; border-radius: 99px; background: hsl(var(--border)); }
+.eg-dots span.done { background: hsl(var(--primary)); }
+.eg-dots span.here { background: hsl(var(--foreground)); }
+html.eye-gaze .eg-option { min-height: 88px; font-size: 1.2rem; }
+html.eye-gaze .eg-option span { font-size: 1.2rem; line-height: 1.3; }
+/* In a big answer row the row is what's pressed: its round button stays its usual size. */
+html.eye-gaze label :is([role=radio], [role=checkbox]) { min-height: 0; min-width: 0; }
+html.eye-gaze .eg-question { font-size: 1.45rem; line-height: 1.3; }
+
+/* A story in eye gaze mode: a smaller picture, so the headline and Next fit on the first page. */
+.nw-gaze .nw-hero { max-height: 32vh; overflow: hidden; }
+.nw-gaze .nw-hero :is(img, svg) { max-height: 32vh; object-fit: cover; width: 100%; }
+.nw-gaze .nw-mast { position: static; }
+.nw-gaze .nw-body { max-width: 780px; margin: 24px auto 0; }
+.nw-gaze .eg-nav { background: var(--page, #f4f3fa); border-top-color: var(--rule, #e4e2f0); }
+
+@media (max-width: 699px) {
+  html.eye-gaze { font-size: 106%; }
+  html.eye-gaze .eg-nav { right: 0; bottom: 104px; padding: 8px 12px; }
+  html.eye-gaze .eg-nav button { min-height: 84px; font-size: 20px; }
+  html.eye-gaze body:has(.eg-nav) { padding-bottom: 214px; }
+  html.eye-gaze .eg-qrow { flex-wrap: wrap; }
+  html.eye-gaze .eg-qrow > button { order: 3; width: 100%; justify-content: center; }
+  html.eye-gaze .eg-qrow > p { flex: 1 1 0; min-width: 0; }
+}
+@media (max-width: 699px) { html.eye-gaze.eye-gaze-typing body, html.eye-gaze.eye-gaze-typing body:has(.eg-nav) { padding-bottom: 520px; } }

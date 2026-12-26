@@ -1,16 +1,64 @@
-// Arise premium apps (#/pro): a gallery of every app by group, and each app full-page at
+// Arise premium plugins (#/pro): a gallery of every app by group, and each app full-page at
 // #/pro?app=<id>. Apps are installed from the App Store (shared/pluginStore.ts) and saved to the
 // person's account (useAppData in lib/cloudDocs.ts).
 import { hubNightClass } from "@/lib/hubNight";
+import { GAMES_PAGE_APP, gameOfApp, isWorldGame } from "@shared/arcade/hubArcade";
+import { isRoadGame, isRoadside } from "@shared/arcade/roadTrip";
+import { isAdventureGame } from "@shared/arcade/adventure";
 import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
 import { ArrowLeft, Eye, Pencil, Search, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { backToHub, hubLabel } from "@/lib/hubs";
 import { READ_ONLY_EVENT, SharedOwnerContext, type SharedOwner } from "@/lib/cloudDocs";
 import { linksApi } from "@/lib/profileLinks";
 import { appShareId } from "@shared/profileLinks";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { PRO_GROUPS, PRO_LIVE_GROUPS, liveProApps, proApp, type ProGroup } from "@shared/pro/apps";
+const GooglePlugin = lazy(() => import("@/components/duo/GooglePlugin"));
 const BuddyInDuo = lazy(() => import("@/components/super-apps/BuddyInDuo"));
+// Para Team and Arise Sign open inside the hub like any plugin (Dec 3, 2026): the hub's own menu stays beside them.
+const ParaTeamInHub = lazy(() => import("@/pages/ParaTeam").then((m) => ({ default: m.ParaTeamInHub })));
+const SignApp = lazy(() => import("@/components/sign/SignApp"));
+const ArcadeApp = lazy(() => import("@/components/arcade-hub/ArcadeApp"));
+// Haven City, the hubs' open world (a game plugin, shared/city/hubCity.ts): the whole screen, Back returns to the hub.
+const HubCity = lazy(() => import("@/game/city/CityPage"));
+// The Road trip games (shared/arcade/roadTrip.ts): hands-free trivia, and Roadside History, each full screen.
+const RoadTripGame = lazy(() => import("@/components/road-trip/RoadTripGame"));
+const RoadsideHistory = lazy(() => import("@/components/road-trip/RoadsideHistory"));
+// Arise Reader's premium action games (shared/arcade/adventure.ts), each full screen, played alone (Dec 25, 2026).
+const AdventureGame = lazy(() => import("@/components/adventure/AdventureGame"));
+// Arise Sites (Dec 11, 2026): your own website, link-in-bio page and Book now / Order, built in the hub.
+const SitesApp = lazy(() => import("@/components/sites/SitesApp"));
+const OfflineAiApp = lazy(() => import("@/components/offline-ai/OfflineAiApp"));
+const NotetakerApp = lazy(() => import("@/components/notetaker/NotetakerApp"));
+const MemoriesApp = lazy(() => import("@/components/memories/MemoriesApp"));
+// Family Photos (Dec 14, 2026): the family's photo feed, with a share link guests can add photos from.
+const FamilyPhotosApp = lazy(() => import("@/components/family-photos/FamilyPhotosApp"));
+// Arise Local (Dec 12, 2026): places near you, Arise reviews, a map and trips.
+const LocalApp = lazy(() => import("@/components/local/LocalApp"));
+const MailApp = lazy(() => import("@/components/mail/MailApp"));
+// The Dec 20, 2026 premium plugins: Arise Forms, PDF, Scan, Read Later, Bookings and Quit Coach.
+const FormsApp = lazy(() => import("@/components/forms/FormsApp"));
+const PdfApp = lazy(() => import("@/components/pdf/PdfApp"));
+const ScanApp = lazy(() => import("@/components/scan/ScanApp"));
+const ReadLaterApp = lazy(() => import("@/components/read-later/ReadLaterApp"));
+const BookingsApp = lazy(() => import("@/components/bookings/BookingsApp"));
+const QuitApp = lazy(() => import("@/components/quit/QuitApp"));
+// Arise CRM (Dec 24, 2026): the owner's "Executive" Home, refined.
+const CrmApp = lazy(() => import("@/components/crm/CrmApp"));
+const PREMIUM_20: Record<string, { App: typeof FormsApp; name: string }> = {
+  forms: { App: FormsApp, name: "Arise Forms" }, pdf: { App: PdfApp, name: "Arise PDF" }, scan: { App: ScanApp, name: "Arise Scan" },
+  readlater: { App: ReadLaterApp, name: "Arise Read Later" }, bookings: { App: BookingsApp, name: "Arise Bookings" }, quit: { App: QuitApp, name: "Arise Quit Coach" },
+};
+const BankApp = lazy(() => import("@/components/bank/BankApp"));
+const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
+// Arise Reader as a plugin (Dec 22, 2026): a teacher's class or a parent's children, in the hub's own look.
+const ReaderPlugin = lazy(() => import("@/components/reader-plugin/ReaderPlugin"));
+// Plugin Maker (Dec 22, 2026): build your own plugin, then use it or sell it in the store.
+const MakerApp = lazy(() => import("@/components/plugin-maker/MakerApp"));
+// WorkHub Essentials (Docs, Slides, Sheets, Designs) opens inside the hub too (the owner, Dec 6, 2026).
+const Essentials = lazy(() => import("@/components/office/Essentials"));
+const essentialsStart = (id: string) => { const k = id.replace(/^essentials-?/, ""); return k === "doc" || k === "sheet" || k === "slides" || k === "design" || k === "ai" ? k : "home"; };
 
 type Bundle = Record<string, ComponentType>;
 const LOADERS: Record<ProGroup, () => Promise<Bundle>> = {
@@ -59,11 +107,16 @@ export default function ProApps() {
   // Back goes where the app was opened from: the hub (WorkHub or LifeHub) that launched it, or
   // the apps list when it was picked there. The list is never an unexpected stop on the way back.
   const fromHub = params().get("hub");
-  const hub = fromHub === "work" ? "#/workhub" : fromHub === "life" ? "#/lifehub" : user?.role === "teacher" ? "#/workhub" : "#/lifehub";
+  const hub = fromHub === "work" ? "#/workhub" : fromHub === "life" ? "#/lifehub" : backToHub(user);
   const fromList = params().get("from") === "apps";
   // A LifeHub app opened from a link (a timer notification, a widget, an old bookmark): shown inside LifeHub with
   // its menu, like every other plugin, not on a page of its own. Someone else's shared copy still opens here.
-  useEffect(() => { if (id && fromHub !== "work" && !ownerId && !fromList) window.location.replace(`#/lifehub?go=pro&app=${encodeURIComponent(id)}`); }, [id, fromHub, ownerId, fromList]);
+  useEffect(() => {
+    if (!id || fromHub === "work" || ownerId || fromList) return;
+    // Arise Read Later's "save this page" link carries the page to save into the hub (ReadLaterApp reads it there).
+    const save = params().get("save"); if (save) { try { sessionStorage.setItem("arise-readlater-save", save); } catch { /* it's just not saved */ } }
+    window.location.replace(`#/lifehub?go=pro&app=${encodeURIComponent(id)}`);
+  }, [id, fromHub, ownerId, fromList]);
   const found = id ? proApp(id) : undefined;
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;
   const App = id ? appComponent(id) : null;
@@ -73,8 +126,8 @@ export default function ProApps() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         {meta && fromList ? <button type="button" onClick={() => go("")} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />All apps</button>
-          : <a href={hub} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />Back to {hub === "#/workhub" ? "WorkHub" : "LifeHub"}</a>}
-        {meta && fromList && <a href={hub} className="text-sm font-semibold text-slate-500 hover:underline">{hub === "#/workhub" ? "WorkHub" : "LifeHub"}</a>}
+          : <a href={hub} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />Back to {hubLabel(hub)}</a>}
+        {meta && fromList && <a href={hub} className="text-sm font-semibold text-slate-500 hover:underline">{hubLabel(hub)}</a>}
       </header>
       {meta && App ? <>
         <div className="flex items-center gap-3">
@@ -92,9 +145,40 @@ export default function ProApps() {
   </main>;
 }
 
-/** A premium app inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
-export function ProAppInHub({ id }: { id: string }) {
+/** A premium plugin inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
+/** `onClose`: the hub closes the app (the Arcade's Back button). `games` and `onMoreGames`: the games added to this hub
+ *  and the Plugin Store's Arcade section, for the menu's Games ("games"). */
+export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; onClose?: () => void; games?: readonly string[]; onMoreGames?: () => void }) {
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
+  // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).
+  if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
+  if (id === "plugin-maker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Plugin Maker…</p>}><MakerApp /></Suspense>;
+  if (id === "reader") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Reader…</p>}><ReaderPlugin /></Suspense>;
+  if (id === "offline-ai") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Offline AI…</p>}><OfflineAiApp /></Suspense>;
+  if (id === "classroom") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Classroom…</p>}><ClassroomApp /></Suspense>;
+  if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
+  if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
+  if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Document Sign…</p>}><SignApp /></Suspense>;
+  if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp onBack={onClose} /></Suspense>;
+  // Each game is its own plugin (Dec 16, 2026): "game-four" opens that game's page, "games" the ones added (the menu's Games).
+  if (id === GAMES_PAGE_APP) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening your games…</p>}><ArcadeApp onBack={onClose} games={games ?? []} onMoreGames={onMoreGames} /></Suspense>;
+  const game = gameOfApp(id);
+  if (game && isAdventureGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><AdventureGame key={id} gameId={game.id} onExit={onClose} /></Suspense>;
+  if (game && isRoadside(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><RoadsideHistory key={id} onExit={onClose} /></Suspense>;
+  if (game && isRoadGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><RoadTripGame key={id} gameId={game.id} onExit={onClose} /></Suspense>;
+  if (game && isWorldGame(game.id)) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><HubCity key={id} mode="hub" onExit={onClose} /></Suspense>;
+  if (game) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><ArcadeApp key={id} onBack={onClose} only={game.id} /></Suspense>;
+  if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Website Maker…</p>}><SitesApp /></Suspense>;
+  if (id === "family-photos") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Family Photos…</p>}><FamilyPhotosApp /></Suspense>;
+  if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;
+  if (id === "local") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Local…</p>}><LocalApp /></Suspense>;
+  if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
+  if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
+  if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Email…</p>}><MailApp /></Suspense>;
+  // Arise CRM opens full screen over the hub, with its own way back (Dec 24, 2026).
+  if (id === "crm") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise CRM…</p>}><div data-testid="pro-app-crm"><CrmApp onClose={onClose} /></div></Suspense>;
+  const p20 = PREMIUM_20[id];
+  if (p20) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {p20.name}…</p>}><div data-testid={`pro-app-${id}`}><p20.App /></div></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
   const found = proApp(id);
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;

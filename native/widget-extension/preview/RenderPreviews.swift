@@ -80,7 +80,7 @@ private struct Sheet: View {
     }
 }
 
-/// Arise To Duo: the checklist widgets, and the focus timer on the Lock Screen and in the Dynamic Island.
+/// Todo Super App: the checklist widgets, and the focus timer on the Lock Screen and in the Dynamic Island.
 private struct DuoExtras: View {
     var body: some View {
         let now = Date()
@@ -126,7 +126,7 @@ private struct DuoExtras: View {
     }
 }
 
-/// Arise To Duo: all 40 task designs (DuoDesigns.swift) with the sample board, each at its real size.
+/// Todo Super App: all 40 task designs (DuoDesigns.swift) with the sample board, each at its real size.
 private struct DuoDesignsSheet: View {
     func tile<V: View>(_ w: CGFloat, _ h: CGFloat, _ bg: Color, _ v: V) -> some View {
         v.frame(width: w, height: h).background(bg).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -152,7 +152,7 @@ private struct DuoDesignsSheet: View {
 struct RenderPreviews {
     @MainActor static func main() {
         let app = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "fit"
-        let r = app == "todo" ? ImageRenderer(content: AnyView(DuoDesignsSheet())) : ImageRenderer(content: AnyView(Sheet(slots: sample(app))))
+        let r = app == "duolaunch" ? ImageRenderer(content: AnyView(DuoLaunchSheet())) : app == "duolife" ? ImageRenderer(content: AnyView(DuoLifeSheet())) : app == "duofit" ? ImageRenderer(content: AnyView(DuoFitSheet())) : app == "todo" ? ImageRenderer(content: AnyView(DuoDesignsSheet())) : ImageRenderer(content: AnyView(Sheet(slots: sample(app))))
         r.scale = 1.5
         guard let cg = r.cgImage else { print("RENDER FAILED"); return }
         let data = NSMutableData()

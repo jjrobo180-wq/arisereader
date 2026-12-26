@@ -191,6 +191,22 @@ export function docxToText(file: Buffer, maxChars = 40_000): string {
   return kept.split("\n").map((line) => line.replace(/[ \t]+$/g, "")).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, maxChars);
 }
 
+/** A PowerPoint file's words, slide by slide (what sits in <a:t>; each paragraph on its own line). */
+export function pptxToText(file: Buffer, maxChars = 40_000): string {
+  const zip = readZip(file);
+  const slides = [...zip.keys()].filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => Number(/(\d+)\.xml$/.exec(a)![1]) - Number(/(\d+)\.xml$/.exec(b)![1]));
+  if (!slides.length) throw new HubFileError("That does not look like a PowerPoint file. Save it as .pptx and try again.");
+  let out = "";
+  for (const [i, k] of slides.entries()) {
+    const xml = zip.get(k)!().toString("utf8");
+    const lines: string[] = [];
+    for (const para of xml.split(/<\/a:p>/)) { const t = [...para.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((m) => decodeXml(m[1])).join(""); if (t.trim()) lines.push(t.trim()); }
+    out += `Slide ${i + 1}:\n${lines.join("\n")}\n\n`;
+    if (out.length > maxChars) break;
+  }
+  return out.trim().slice(0, maxChars);
+}
+
 export type HubUpload = { name: string; data: Buffer };
 export type HubFileKind = "text" | "calendar" | "pdf" | "image";
 
@@ -213,6 +229,7 @@ export function hubFileText(upload: HubUpload, maxChars = 40_000): string {
   const ext = extension(upload.name);
   if (ext === "xlsx" || ext === "xlsm") return xlsxToText(upload.data, maxChars);
   if (ext === "docx") return docxToText(upload.data, maxChars);
+  if (ext === "pptx") return pptxToText(upload.data, maxChars);
   // Text files: drop a byte-order mark and anything that is not text.
   const textValue = upload.data.toString("utf8").replace(/^﻿/, "");
   if (/\u0000/.test(textValue.slice(0, 2000))) throw new HubFileError("That file is not plain text. Save it as .csv or .txt and try again.");

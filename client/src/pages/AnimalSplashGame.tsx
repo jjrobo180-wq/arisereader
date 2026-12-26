@@ -181,7 +181,7 @@ export default function AnimalSplashGame({ onBack }: { onBack: () => void }) {
       <div ref={host} className="absolute inset-0" style={failed ? { background: "linear-gradient(#9be3ff,#cff3ff 45%,#7ed07a 46%,#2f8fc0 70%)" } : undefined} />
 
       {/* top bar */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, env(safe-area-inset-top))" }}>
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2 sm:p-3" style={{ paddingTop: "max(.5rem, var(--sat,env(safe-area-inset-top)))" }}>
         <GazeButton dwell={D} onHover={hover} onSelect={() => { stopListening(); stopSpeaking(); onBack(); }} className="pointer-events-auto flex min-h-12 items-center gap-1.5 rounded-full bg-[#ffd34d] pl-2.5 pr-4 text-[17px] font-extrabold text-[#14102a] shadow-lg" label="Back"><ArrowLeft className="h-5 w-5" strokeWidth={3} /><span>Back</span></GazeButton>
         <div className="pointer-events-auto mx-auto flex min-w-0 items-center gap-3 rounded-2xl bg-white/90 px-3 py-1.5 shadow-lg backdrop-blur sm:px-4">
           <div className="min-w-0"><p className="hidden text-[10px] font-black uppercase tracking-[.22em] text-sky-700 sm:block">Arise AAC · Voice Play</p><h1 className="truncate text-[17px] font-extrabold leading-tight text-[#14102a] sm:text-xl" style={{ fontFamily: "Lexend, system-ui, sans-serif" }}>Animal Splash</h1></div>

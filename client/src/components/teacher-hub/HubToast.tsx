@@ -41,7 +41,7 @@ export function useToasts(): Toasts {
 export function BottomStack({ toasts, children }: { toasts: Toasts; children?: ReactNode }) {
   if (!toasts.items.length && !children) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div data-toast className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {children}
       {toasts.items.map((item) => (
         <div key={item.id} role="status" className="pointer-events-auto flex w-full max-w-xl items-center gap-2 rounded-2xl bg-slate-950 py-1.5 pl-4 pr-1.5 text-sm text-white shadow-xl" data-testid="hub-toast">

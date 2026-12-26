@@ -113,63 +113,6 @@ function Flashcards() {
   </div>;
 }
 
-// ─── Quiz Maker ───
-type QQ = { id: string; q: string; choices: string[]; answer: number; why: string };
-type Quiz = { id: string; title: string; questions: QQ[]; results: { day: string; score: number; total: number }[] };
-const blankQ = (): QQ => ({ id: uid(), q: "", choices: ["", "", "", ""], answer: 0, why: "" });
-function QuizMaker() {
-  const { token } = useAuth();
-  const { data, setData } = usePro<{ quizzes: Quiz[] }>("quiz-maker", { quizzes: [] });
-  const [id, setId] = useState<string | null>(null); const [ai, setAi] = useState(false);
-  const [play, setPlay] = useState<{ order: string[]; i: number; picks: Record<string, number> } | null>(null);
-  const quiz = data.quizzes.find((q) => q.id === id) || null;
-  const put = (q: Quiz) => setData((s) => ({ quizzes: s.quizzes.some((x) => x.id === q.id) ? s.quizzes.map((x) => (x.id === q.id ? q : x)) : [q, ...s.quizzes] }));
-  const ready = (q: Quiz) => q.questions.filter((x) => x.q.trim() && x.choices.filter((c) => c.trim()).length >= 2 && x.choices[x.answer]?.trim());
-  const makeAi = async (v: Record<string, string>) => {
-    const r = await askAppAi<{ questions: { q: string; choices: string[]; answer: number; why: string }[] }>(token, "quiz", { topic: v.topic, text: v.text, count: v.count, level: v.level });
-    const qs = (r.questions || []).filter((x) => x.q && Array.isArray(x.choices)).map((x) => ({ id: uid(), q: String(x.q), choices: [...x.choices.map(String), "", "", "", ""].slice(0, 4), answer: Math.max(0, Math.min(3, Number(x.answer) || 0)), why: String(x.why || "") }));
-    if (!qs.length) throw new Error("No questions came back — try again.");
-    const q: Quiz = quiz ? { ...quiz, questions: [...quiz.questions.filter((x) => x.q.trim()), ...qs] } : { id: uid(), title: v.topic, questions: qs, results: [] };
-    put(q); setId(q.id);
-  };
-  const printQuiz = (q: Quiz, key: boolean) => { const qs = ready(q); printPage(q.title, `<h1>${esc(q.title)}</h1><p class="muted">Name: ____________________ &nbsp; Date: __________ &nbsp; Score: ____ / ${qs.length}</p>${qs.map((x, n) => `<div style="margin:14px 0;page-break-inside:avoid"><b>${n + 1}. ${esc(x.q)}</b>${x.choices.map((c, i) => (c.trim() ? `<div style="margin:4px 0 0 18px">${"ABCD"[i]}. ${esc(c)}</div>` : "")).join("")}</div>`).join("")}${key ? `<h2 style="page-break-before:always">Answer key</h2><ol>${qs.map((x) => `<li><b>${"ABCD"[x.answer]}</b> — ${esc(x.choices[x.answer])}${x.why ? `<br><span class="muted">${esc(x.why)}</span>` : ""}</li>`).join("")}</ol>` : ""}`); };
-
-  if (play && quiz) {
-    const qs = play.order.map((i) => quiz.questions.find((x) => x.id === i)!).filter(Boolean);
-    if (play.i >= qs.length) {
-      const score = qs.filter((x) => play.picks[x.id] === x.answer).length;
-      return <div className="space-y-4"><Card><div className="py-4 text-center"><Ring value={score} max={qs.length} color="#2563eb"><p className="text-3xl font-black">{Math.round((score / qs.length) * 100)}%</p></Ring><p className="mt-2 text-xl font-black">{score} of {qs.length}</p><div className="mt-3 flex justify-center gap-2"><Btn onClick={() => setPlay(null)}>Done</Btn><Btn kind="primary" color="#2563eb" onClick={() => setPlay({ order: shuffle(qs.map((x) => x.id)), i: 0, picks: {} })}><RotateCcw size={14} />Retake</Btn></div></div></Card>
-        <Card title="Review">{qs.map((x, n) => { const ok = play.picks[x.id] === x.answer; return <div key={x.id} className={`mb-2 rounded-xl p-3 ${ok ? "bg-emerald-50" : "bg-rose-50"}`}><p className="font-bold">{n + 1}. {x.q}</p><p className="text-sm">{ok ? "✓" : "✗"} You said: {x.choices[play.picks[x.id]] ?? "—"}{!ok && <> · Answer: <b>{x.choices[x.answer]}</b></>}</p>{x.why && <p className="text-sm text-slate-600">{x.why}</p>}</div>; })}</Card></div>;
-    }
-    const x = qs[play.i]; const picked = play.picks[x.id];
-    return <div className="mx-auto max-w-xl space-y-3">
-      <div className="flex items-center justify-between"><p className="text-sm text-slate-500">{quiz.title} · {play.i + 1} / {qs.length}</p><Btn onClick={() => setPlay(null)}>Quit</Btn></div><Bar value={play.i} max={qs.length} color="#2563eb" />
-      <p className="rounded-2xl bg-blue-600 p-6 text-2xl font-black text-white">{x.q}</p>
-      <div className="grid grid-cols-1 gap-2">{x.choices.map((c, i) => c.trim() && <button key={i} type="button" disabled={picked !== undefined} onClick={() => setPlay({ ...play, picks: { ...play.picks, [x.id]: i } })} className={`flex items-center gap-3 rounded-xl p-3 text-left font-bold ring-1 ${picked !== undefined && i === x.answer ? "bg-emerald-100 ring-emerald-400" : picked === i ? "bg-rose-100 ring-rose-400" : "bg-white ring-slate-200 hover:bg-slate-50"}`}><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100">{"ABCD"[i]}</span>{c}</button>)}</div>
-      {picked !== undefined && <>{x.why && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">{x.why}</p>}<Btn big kind="primary" color="#2563eb" className="w-full" onClick={() => { const nx = play.i + 1; if (nx >= qs.length) { const score = qs.filter((q) => (q.id === x.id ? picked : play.picks[q.id]) === q.answer).length; put({ ...quiz, results: [{ day: today(), score, total: qs.length }, ...quiz.results].slice(0, 30) }); chime(); } setPlay({ ...play, i: nx }); }}>{play.i + 1 >= qs.length ? "See score" : "Next"}</Btn></>}
-    </div>;
-  }
-  if (quiz) {
-    const ok = ready(quiz);
-    return <div className="space-y-4">
-      <div className="flex flex-wrap gap-2"><Btn onClick={() => setId(null)}>← Quizzes</Btn><span className="flex-1" /><Btn kind="soft" color={AI} onClick={() => setAi(true)}><Sparkles size={14} />Add AI questions</Btn><Btn onClick={() => printQuiz(quiz, true)}><Printer size={14} />Print + key</Btn><Btn kind="primary" color="#2563eb" disabled={!ok.length} onClick={() => setPlay({ order: shuffle(ok.map((x) => x.id)), i: 0, picks: {} })}><Play size={15} />Take quiz</Btn></div>
-      <Card><Field label="Quiz title"><input value={quiz.title} onChange={(e) => put({ ...quiz, title: e.target.value })} className={inputCls} /></Field>{quiz.results.length > 0 && <p className="mt-2 text-xs text-slate-500">Last scores: {quiz.results.slice(0, 6).map((r) => `${r.score}/${r.total}`).join(" · ")}</p>}</Card>
-      {quiz.questions.map((x, n) => <Card key={x.id} title={`Question ${n + 1}`} right={<button type="button" aria-label="Delete question" onClick={() => put({ ...quiz, questions: quiz.questions.filter((y) => y.id !== x.id) })} className="text-slate-400 hover:text-rose-600"><Trash2 size={15} /></button>}>
-        <textarea rows={2} value={x.q} onChange={(e) => put({ ...quiz, questions: quiz.questions.map((y) => (y.id === x.id ? { ...y, q: e.target.value } : y)) })} placeholder="Question" className={area} />
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">{x.choices.map((c, i) => <label key={i} className={`flex items-center gap-2 rounded-xl p-1 pl-2 ring-1 ${x.answer === i ? "bg-emerald-50 ring-emerald-300" : "ring-slate-200"}`}><input type="radio" checked={x.answer === i} onChange={() => put({ ...quiz, questions: quiz.questions.map((y) => (y.id === x.id ? { ...y, answer: i } : y)) })} aria-label={`Correct answer ${"ABCD"[i]}`} /><b className="text-slate-500">{"ABCD"[i]}</b><input value={c} onChange={(e) => put({ ...quiz, questions: quiz.questions.map((y) => (y.id === x.id ? { ...y, choices: y.choices.map((z, j) => (j === i ? e.target.value : z)) } : y)) })} placeholder={`Choice ${"ABCD"[i]}`} className={`${inputCls} border-0 bg-transparent`} /></label>)}</div>
-        <input value={x.why} onChange={(e) => put({ ...quiz, questions: quiz.questions.map((y) => (y.id === x.id ? { ...y, why: e.target.value } : y)) })} placeholder="Why it's right (shown after answering) — optional" className={`${inputCls} mt-2`} />
-      </Card>)}
-      <div className="flex gap-2"><Btn kind="soft" color="#2563eb" onClick={() => put({ ...quiz, questions: [...quiz.questions, blankQ()] })}><Plus size={14} />Question</Btn><span className="flex-1" /><Btn kind="danger" onClick={() => { if (window.confirm("Delete this quiz?")) { setData((s) => ({ quizzes: s.quizzes.filter((q) => q.id !== quiz.id) })); setId(null); } }}>Delete quiz</Btn></div>
-      {ai && <AiBox title="AI questions" cta="Write questions" onClose={() => setAi(false)} run={makeAi} fields={[{ key: "topic", label: "Topic", placeholder: quiz.title }, { key: "text", label: "From this text (optional)", area: true }, { key: "count", label: "How many", options: ["10", "5", "15", "20"] }, { key: "level", label: "Level", options: LEVELS }]} />}
-    </div>;
-  }
-  return <div className="space-y-4">
-    <div className="flex flex-wrap justify-end gap-2"><Btn kind="soft" color={AI} onClick={() => setAi(true)}><Sparkles size={15} />AI quiz</Btn><Btn kind="primary" color="#2563eb" onClick={() => { const q: Quiz = { id: uid(), title: "New quiz", questions: [blankQ()], results: [] }; put(q); setId(q.id); }}><Plus size={16} />New quiz</Btn></div>
-    {data.quizzes.length ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{data.quizzes.map((q) => <div key={q.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200"><button type="button" onClick={() => setId(q.id)} className="block w-full text-left"><p className="text-lg font-black">{q.title}</p><p className="text-xs text-slate-500">{ready(q).length} questions{q.results[0] ? ` · last score ${q.results[0].score}/${q.results[0].total}` : ""}</p></button><div className="mt-3 flex gap-2"><Btn kind="primary" color="#2563eb" disabled={!ready(q).length} onClick={() => { setId(q.id); setPlay({ order: shuffle(ready(q).map((x) => x.id)), i: 0, picks: {} }); }}><Play size={14} />Take</Btn><Btn onClick={() => setId(q.id)}><Pencil size={14} />Edit</Btn></div></div>)}</div> : <Empty>Write a quiz to study with — or let AI write one from a topic or your notes. Print it with an answer key for class.</Empty>}
-    {ai && <AiBox title="AI quiz" cta="Write quiz" onClose={() => setAi(false)} run={makeAi} fields={[{ key: "topic", label: "Topic", placeholder: "The water cycle" }, { key: "text", label: "From this text (optional)", area: true }, { key: "count", label: "How many", options: ["10", "5", "15", "20"] }, { key: "level", label: "Level", options: LEVELS }]} />}
-  </div>;
-}
-
 // ─── GPA ───
 type GClass = { id: string; name: string; credits: number; grade: string; level: ClassLevel };
 type Sem = { id: string; name: string; classes: GClass[] };
@@ -409,6 +352,6 @@ function ReadingLog() {
 }
 
 export const SCHOOL: Record<string, ComponentType> = {
-  flashcards: Flashcards, "quiz-maker": QuizMaker, gpa: Gpa, "final-grade": FinalGrade, citations: Citations, "study-planner": StudyPlanner, essay: Essay, vocab: Vocab, "reading-log": ReadingLog,
+  flashcards: Flashcards, gpa: Gpa, "final-grade": FinalGrade, citations: Citations, "study-planner": StudyPlanner, essay: Essay, vocab: Vocab, "reading-log": ReadingLog,
   ...SCHOOL2,
 };

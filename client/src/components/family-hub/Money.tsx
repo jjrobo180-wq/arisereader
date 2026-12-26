@@ -5,20 +5,25 @@
 // Look: the LifeHub's own page header and white cards, like every other section. One quiet summary card (no dark
 // banner), sentence-case labels, one accent color, green and red only where they mean money in or a problem, and
 // numbers in tabular figures so columns line up. Built from the class names the hub's looks and night mode recolor.
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { BANK_UPDATED } from "@/lib/bankBridge";
+import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Wallet, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download,
-  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2,
+  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock,
 } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import {
-  billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, monthsBack, payPeriods,
+  billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, clearBillInMonth, PENDING_KINDS, PENDING_LABEL, PENDING_SHORT, type PendingKind, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
   paydays, paydaysToConfirm, receivedIn, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
+import { billTarget, splitSpending, type SpendLine } from "@shared/bankFeed";
+import { haptic } from "@/lib/haptics";
 import BudgetSetup, { type SetupResult } from "./BudgetSetup";
 import MonthCopy from "./MonthCopy";
+import BankReview from "../bank/BankReview";
 
 type Tab = "overview" | "paychecks" | "bills" | "spending" | "income" | "goals" | "insights";
 const STATE_STYLE = { paid: "bg-emerald-50 text-emerald-700", partial: "bg-sky-50 text-sky-700", late: "bg-rose-50 text-rose-600", soon: "bg-amber-50 text-amber-700", later: "bg-slate-100 text-slate-600" };
@@ -38,6 +43,8 @@ const Figure = ({ label, value, sub, tone = "text-[#232139]", i }: { label: stri
 /** The tabs: one segmented control, like the ones in the budget's own dialogs. */
 const tabClass = (on: boolean) => `inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
 
+/** Set when someone closes the first-time setup without finishing it, so it isn't asked again on every open. */
+const SETUP_LATER = "arise-budget-setup-later";
 /** Which month Money was left on, kept on this device. */
 const MONTH_KEY = "arise-money-month";
 
@@ -48,23 +55,29 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const setMonth = (m: string) => { setMonthNow(m); try { localStorage.setItem(MONTH_KEY, m); } catch { /* this visit only */ } };
   // Each month has its own bills, income and spending limits once it has been changed (shared/moneyPlan.ts viewMonth),
   // so editing one month never touches another.
+  // The month exactly as shown here, from shared/moneyPlan.ts budgetScreen: that month's own bills, income and limits
+  // (viewMonth), only its own money on hand, and its own "Count expected pay". Arise Intelligence uses the same function.
+  const screen = useMemo(() => budgetScreen({ money: family.money, bills: family.bills as PlanBill[], budget: family.budget, expenses: family.expenses, income: family.income }, month, today),
+    [family.money, family.bills, family.budget, family.expenses, family.income, month, today]);
+  const plan = screen.plan;
+  /** This month's own income sources as set (without the old single income line), for the Income tab. */
   const view = useMemo(() => viewMonth(family.money, family.bills as PlanBill[], family.budget, month), [family.money, family.bills, family.budget, month]);
-  // Each month is its own month: only this month's money in counts (shared/moneyPlan.ts onHandIn).
-  const plan = useMemo(() => {
-    // "Count expected pay" belongs to this month alone (onHandOnlyFor): what monthPicture reads as onHandOnly.
-    const p = { ...view.plan, onHand: onHandIn(view.plan, month, today.slice(0, 7)), onHandOnly: onHandOnlyFor(family.money, month, today.slice(0, 7)) || undefined };
-    return p.sources.length || !(family.income > 0) ? p
-      : { ...p, sources: [{ id: "legacy-income", name: "Monthly income", kind: "other" as const, frequency: "irregular" as const, amount: family.income, days: [], anchor: "" }] };
-  }, [view.plan, family.income, family.money, month, today]);
+  // Opening Money gets the bank's balance right away, not at the next 2-minute check (Dec 14, 2026).
+  useEffect(() => { window.dispatchEvent(new Event(BANK_UPDATED)); }, []);
   /** A day in the month being looked at, for anything new: today in this month, else the same day of that month. */
   const inMonth = month === today.slice(0, 7) ? today : sameDayIn(today, month);
-  const bills = view.bills;
-  const budget = view.budget;
+  const bills = screen.bills;
+  const budget = screen.budget;
   /** Changes this month's bills, income or limits only. */
   const editThisMonth = (edit: Parameters<typeof editMonth>[2], setUp?: boolean) => setFamily((f) => ({ ...f, ...editMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, edit, setUp) }));
   const [tab, setTab] = useState<Tab>(() => { try { return (sessionStorage.getItem("budget-tab") as Tab) || "overview"; } catch { return "overview"; } });
   const go = (t: Tab) => { setTab(t); try { sessionStorage.setItem("budget-tab", t); } catch { /* not kept */ } };
-  const [setup, setSetup] = useState(false);
+  // A bill reminder (shared/notifyLinks.ts billLink): the Bills tab, on that bill.
+  useIntent("money", (i) => { if (i.focus?.startsWith("bill:")) { go("bills"); scrollToFocus(i.focus); } });
+  /** The first time Money opens, it asks right away for the pay and bills that are the same every month (Dec 7, 2026).
+   *  "Not now" leaves the Start card on the page. */
+  const [setup, setSetup] = useState(() => { if (family.money.setUp) return false; try { return localStorage.getItem(SETUP_LATER) !== "1"; } catch { return false; } });
+  const closeSetup = () => { setSetup(false); try { localStorage.setItem(SETUP_LATER, "1"); } catch { /* not kept */ } };
   /** What the budget was before the last setup, so it can be put back in one tap. */
   const [undo, setUndo] = useState<Pick<typeof family, "money" | "bills" | "budget" | "income"> | null>(null);
   const [editBill, setEditBill] = useState<PlanBill | null>(null);
@@ -73,6 +86,12 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const [source, setSource] = useState<IncomeSource | null>(null);
   const [held, setHeld] = useState<OnHand | null>(null);
   const [editExpense, setEditExpense] = useState<Expense | null>(null);
+  /** The bills a charge on this day can go toward, with what's left on each that month. */
+  const billsFor = (date: string): BillOption[] => {
+    const m = (date || inMonth).slice(0, 7);
+    const v = viewMonth(family.money, family.bills as PlanBill[], family.budget, m);
+    return v.bills.map((b) => ({ id: b.id, name: b.name, left: billStatus(v.plan, b, m, date || inMonth).left }));
+  };
   const [settings, setSettings] = useState(false);
   const [copying, setCopying] = useState(false);
   const [notYet, setNotYet] = useState<string[]>([]);
@@ -83,9 +102,9 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 
   const label = fromDay(`${month}-01`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const isNow = month === today.slice(0, 7);
-  const ref = isNow ? today : month < today.slice(0, 7) ? `${month}-31` : `${month}-01`;
-  const pic = useMemo(() => monthPicture(plan, bills, family.expenses, budget, month, ref), [plan, bills, family.expenses, budget, month, ref]);
-  const safe = useMemo(() => (isNow && plan.style === "paycheck" ? safeToSpend(plan, bills, family.expenses, month, today) : null), [isNow, plan, bills, family.expenses, month, today]);
+  const ref = screen.ref;
+  const pic = screen.pic;
+  const safe = screen.safe;
   const periods = useMemo(() => payPeriods(plan, bills, month, ref), [plan, bills, month, ref]);
   const cats = useMemo(() => byCategory(family.expenses, budget, month), [family.expenses, budget, month]);
   const billRows = useMemo(() => bills.map((b) => ({ b, st: billStatus(plan, b, month, ref) })).sort((a, z) => (a.st.state === "paid" ? 1 : 0) - (z.st.state === "paid" ? 1 : 0) || (a.st.nextDue || "9").localeCompare(z.st.nextDue || "9")), [bills, plan, month, ref]);
@@ -97,10 +116,13 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const [shownFor, setShownFor] = useState(month);
   if (shownFor !== month) { setShownFor(month); setExpense((x) => ({ ...x, date: month === today.slice(0, 7) ? today : sameDayIn(today, month) })); }
   const setMoney = (f: (m: typeof plan) => typeof plan) => setFamily((fam) => ({ ...fam, money: f(fam.money) }));
-  const pay = (b: PlanBill, amount: number, date = inMonth) => {
-    setFamily((f) => ({ ...f, ...payBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id, amount, date, makeId()) }));
-    say(`${money(amount)} paid toward ${b.name}`);
+  /** A payment can wait before it clears (an ACH draft, a mailed check): the bill shows "Pending" until it's marked cleared.
+   *  Quick pay uses the bill's own "usually waits" setting (the owner, Dec 12, 2026: "add a pending waiting for ach draft"). */
+  const pay = (b: PlanBill, amount: number, date = inMonth, pending: PendingKind | undefined = b.pendsAs) => {
+    setFamily((f) => ({ ...f, ...payBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id, amount, date, makeId(), pending) }));
+    say(pending ? `${money(amount)} toward ${b.name} is pending (${PENDING_SHORT[pending].toLowerCase()})` : `${money(amount)} paid toward ${b.name}`);
   };
+  const clear = (b: PlanBill) => { setFamily((f) => ({ ...f, ...clearBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id) })); say(`${b.name} cleared`); };
   const unpay = (b: PlanBill) => { setFamily((f) => ({ ...f, ...unpayBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id) })); say(`${b.name} marked unpaid for ${label}`); };
   const doneSetup = (r: SetupResult) => {
     setUndo({ money: family.money, bills: family.bills, budget: family.budget, income: family.income });
@@ -111,6 +133,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     const amount = Number(expense.amount);
     if (!(amount > 0) || !expense.date) { say("Enter an amount above zero."); return; }
     const row: Expense = { id: makeId(), categoryId: expense.categoryId, amount: cents(amount), date: expense.date, note: expense.note.trim().slice(0, 120) };
+    // A bill picked as the category: the amount comes off what's left on it (Dec 11, 2026).
+    if (row.categoryId.startsWith("bill:")) { setFamily((f) => splitSpending(f, { ...row, categoryId: "" }, [{ to: row.categoryId, amount: row.amount }])); setExpense({ ...expense, amount: "", note: "" }); say(`${money(row.amount)} paid toward ${bills.find((b) => b.id === row.categoryId.slice(5))?.name ?? "the bill"}`); return; }
     setFamily((f) => ({ ...f, expenses: [...f.expenses, row].slice(-8000) }));
     setExpense({ ...expense, amount: "", note: "" });
     say(`${money(row.amount)} added`);
@@ -123,8 +147,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   // ───────── Summary ─────────
   const onlyHand = !!plan.onHandOnly;
   const setOnlyHand = (on: boolean) => { setMoney((m) => setOnHandOnlyFor(m, month, on, today.slice(0, 7))); say(on ? `Counting only the money on hand in ${label}` : `Counting expected pay again in ${label}`); };
-  const headline = onlyHand
-    ? { label: "Left after the bills still due", value: pic.leftover, note: pic.leftover < 0 ? `You're ${money(-pic.leftover)} short for the bills still due` : `${money(pic.onHand)} on hand · ${money(pic.billsLeft)} in bills still due` }
+  // A connected bank (Dec 8, 2026): Money in is the bank balance, so what's left is the balance, plus pay not in the bank yet, less the bills still due.
+  const live = !!pic.live;
+  const headline = onlyHand || live
+    ? { label: "Left after the bills still due", value: pic.leftover, note: pic.leftover < 0 ? `You're ${money(-pic.leftover)} short for the bills still due` : `${money(pic.onHand)} ${live ? "in your bank" : "on hand"}${pic.coming > 0 ? ` + ${money(pic.coming)} pay still coming` : ""} · ${money(pic.billsLeft)} in bills still due` }
     : safe
     ? { label: `Safe to spend until ${day(safe.until)}`, value: safe.amount, note: `${safe.days} day${safe.days === 1 ? "" : "s"} · about ${money(Math.max(0, Math.floor(safe.amount / safe.days)))} a day` }
     : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover, note: isNow ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left · about ${money(Math.max(0, Math.floor(pic.leftover / Math.max(1, daysLeft))))} a day` : "" };
@@ -146,19 +172,19 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       </div>
     </div>
     <div className="mt-5 grid grid-cols-2 border-t border-slate-100 lg:grid-cols-4">
-      {onlyHand ? <Figure i={0} label="On hand" value={money(pic.onHand)} sub={pic.onHand ? "expected pay not counted" : "Add it under Income → Money in"} tone="text-emerald-700" /> : <Figure i={0} label="Coming in" value={money(pic.income)} sub={pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid"} tone="text-emerald-700" />}
+      {live ? <Figure i={0} label="In your bank" value={money(pic.onHand)} sub={pic.coming > 0 ? `+ ${money(pic.coming)} pay still coming` : "updates from your bank"} tone={pic.onHand < 0 ? "text-rose-600" : "text-emerald-700"} /> : onlyHand ? <Figure i={0} label="On hand" value={money(pic.onHand)} sub={pic.onHand ? "expected pay not counted" : "Add it under Income → Money in"} tone="text-emerald-700" /> : <Figure i={0} label="Coming in" value={money(pic.income)} sub={pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid"} tone="text-emerald-700" />}
       <Figure i={1} label="Bills left" value={money(pic.billsLeft)} sub={`of ${money(pic.billsOwed)} this month`} />
       <Figure i={2} label="Spent" value={money(pic.spent)} sub={pic.budgeted ? <><span className="mb-1.5 mt-1 block max-w-[10rem]" role="img" aria-label={`${usedPct}% of planned spending used`}><Bar value={pic.spent} max={pic.budgeted} warn={pic.spent > pic.budgeted} /></span>{`of ${money(pic.budgeted)} planned`}</> : "this month"} tone={pic.budgeted && pic.spent > pic.budgeted ? "text-rose-600" : "text-[#232139]"} />
       <Figure i={3} label={pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned"} value={money(Math.abs(pic.unplanned))} sub={pic.goals ? `after ${money(pic.goals)} to goals` : "after bills and spending"} tone={pic.unplanned < 0 ? "text-rose-600" : "text-[#232139]"} />
     </div>
     <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="budget-count-expected">
       <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-violet-600" checked={!onlyHand} onChange={(e) => setOnlyHand(!e.target.checked)} />
-      <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
+      <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{live ? (onlyHand ? "Off: only what's in your bank counts, less the bills still due." : "On: pay that hasn't reached your bank yet counts too. Pay already in your bank is counted once.") : onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
     </label>
   </section>;
 
   const alerts = [
-    ...(onlyHand && pic.leftover < 0 ? [<span key="short">You're {money(-pic.leftover)} short: {money(pic.onHand)} on hand, {money(pic.billsLeft)} in bills still due{pic.late ? " (some are past due)" : ""}.</span>] : []),
+    ...((onlyHand || live) && pic.leftover < 0 ? [<span key="short">You're {money(-pic.leftover)} short: {money(pic.onHand)} {live ? "in your bank" : "on hand"}, {money(pic.billsLeft)} in bills still due{pic.late ? " (some are past due)" : ""}.</span>] : []),
     ...(pic.late ? [<span key="late">{pic.late === 1 ? "1 bill is" : `${pic.late} bills are`} past due. <button type="button" className="underline" onClick={() => go("bills")}>See bills</button></span>] : []),
     ...(over.length ? [<span key="over">Over the limit: {over.map((c) => c.name).join(", ")}.</span>] : []),
   ];
@@ -184,16 +210,21 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     ["bills", "Bills"], ["spending", "Spending"], ["income", "Income"], ["goals", "Goals"], ["insights", "Insights"]];
   const shown: Tab = tab === "paychecks" && plan.style !== "paycheck" ? "overview" : tab;
 
-  const billRow = ({ b, st }: (typeof billRows)[number], compact = false) => <li key={b.id} className="flex items-center gap-3 py-3" data-testid="budget-bill">
+  /** A bill only in this month (a one-off cost), not one of the bills every month has. */
+  const oneOff = (b: PlanBill) => !(family.bills as PlanBill[]).some((x) => x.id === b.id);
+  const billRow = ({ b, st }: (typeof billRows)[number], compact = false) => <li key={b.id} className="flex items-center gap-3 py-3" data-testid="budget-bill" data-focus={compact ? undefined : `bill:${b.id}`}>
     <button type="button" onClick={() => (st.state === "paid" ? unpay(b) : pay(b, st.nextAmount || st.left))} aria-label={st.state === "paid" ? `Mark ${b.name} unpaid` : `Pay ${money(st.nextAmount || st.left)} toward ${b.name}`} aria-pressed={st.state === "paid"}
       className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${st.state === "paid" ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 text-transparent hover:border-[#6e5ae0] hover:text-[#6e5ae0]"}`}><Check size={15} strokeWidth={3} /></button>
     <button type="button" onClick={() => setEditBill({ ...b })} className="min-w-0 flex-1 text-left">
       <span className={`block truncate text-[15px] font-semibold ${st.state === "paid" ? "text-slate-400 line-through" : "text-slate-900"}`}>{b.name}</span>
       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
-        <span className={`rounded-md px-1.5 py-px text-xs font-semibold ${STATE_STYLE[st.state]}`}>{STATE_WORD[st.state]}{st.state !== "paid" && st.nextDue ? ` ${day(st.nextDue)}` : ""}</span>
+        {!(st.state === "paid" && st.pending > 0) && <span className={`rounded-md px-1.5 py-px text-xs font-semibold ${STATE_STYLE[st.state]}`}>{STATE_WORD[st.state]}{st.state !== "paid" && st.nextDue ? ` ${day(st.nextDue)}` : ""}</span>}
+        {st.pending > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-px text-xs font-semibold text-amber-800" data-testid="budget-bill-pending" title={st.pendingKind ? PENDING_LABEL[st.pendingKind] : "Pending"}><Clock size={11} /> Pending{st.pendingKind ? ` · ${PENDING_SHORT[st.pendingKind]}` : ""}{st.state !== "paid" ? ` · ${money(st.pending)}` : ""}</span>}
         {b.parts && <span>{b.parts.map((p) => `${money(p.amount)} on the ${p.day}${["st", "nd", "rd"][((p.day + 90) % 100 - 10) % 10 - 1] || "th"}`).join(" + ")}</span>}
         {st.carried > 0 && <span className="rounded-md bg-rose-50 px-1.5 py-px text-xs font-semibold text-rose-600">+{money(st.carried)} from last month</span>}
+        {oneOff(b) && <span className="rounded-md bg-slate-100 px-1.5 py-px text-xs font-semibold text-slate-600" data-testid="budget-bill-oneoff">Just {label}</span>}
         {b.autopay && <span className="inline-flex items-center gap-1"><Repeat2 size={12} /> Autopay</span>}
+        {plan.payments.some((p) => p.billId === b.id && p.month === month && p.id.startsWith("bank-")) && <span className="rounded-md bg-emerald-50 px-1.5 py-px text-xs font-semibold text-emerald-700" data-testid="budget-bill-bank">{st.state === "paid" ? "Paid from your bank" : `${money(st.paid)} from your bank`}</span>}
       </span>
       {st.state === "partial" || (st.paid > 0 && st.left > 0) ? <span className="mt-2 block max-w-xs"><Bar value={st.paid} max={st.owed} /></span> : null}
     </button>
@@ -201,7 +232,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       <span className="block text-[15px] font-semibold tabular-nums text-slate-900">{money(st.state === "paid" ? st.owed : st.left)}</span>
       {st.paid > 0 && st.left > 0 && <span className="block text-xs text-slate-500">{money(st.paid)} paid</span>}
     </span>
-    {!compact && st.state !== "paid" && <button type="button" onClick={() => setPaying({ bill: b, amount: st.nextAmount || st.left })} className={soft + " !min-h-9 shrink-0 !px-3"}>Pay</button>}
+    {!compact && st.pending > 0 && <button type="button" onClick={() => clear(b)} className={soft + " !min-h-9 shrink-0 !px-3"} data-testid="budget-bill-clear" aria-label={`${b.name} cleared (the money came out)`}>Cleared</button>}
+    {!compact && st.state !== "paid" && st.pending <= 0 && <button type="button" onClick={() => setPaying({ bill: b, amount: st.nextAmount || st.left })} className={soft + " !min-h-9 shrink-0 !px-3"}>Pay</button>}
   </li>;
 
   // Spending
@@ -222,7 +254,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   // otherwise two to a row, so the category and note never squeeze down to nothing.
   const spendFormEl = (wide: boolean) => <form onSubmit={addExpense} className={`grid grid-cols-2 gap-2 ${wide ? "sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,1.2fr)_150px_auto] xl:grid-cols-2" : ""}`}>
     <input type="number" inputMode="decimal" min={0} step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} placeholder="$ 0.00" aria-label="Amount" className={inputClass} />
-    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className={inputClass}>{budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></select>
+    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className={inputClass}>
+      {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{billsFor(expense.date).map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}</option>)}</optgroup>}
+      <optgroup label="Categories">{budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></optgroup>
+    </select>
     <input value={expense.note} maxLength={120} onChange={(e) => setExpense({ ...expense, note: e.target.value })} placeholder="What for?" aria-label="Note" className={inputClass + ` col-span-2 ${wide ? "sm:col-span-1 xl:col-span-2" : ""}`} />
     <input type="date" value={expense.date} onChange={(e) => setExpense({ ...expense, date: e.target.value })} aria-label="Date" className={inputClass} />
     <button type="submit" className={primary}><Plus size={17} /> Add</button>
@@ -363,7 +398,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
             <div><h3 className="text-sm font-semibold text-slate-900">Money in</h3><p className="text-xs text-slate-500">Money you already have: cash, checking, savings you can spend. It counts toward what's left.</p></div>
             <button type="button" onClick={() => setHeld({ id: makeId(), name: "", amount: 0 })} className={soft} data-testid="money-in-add"><Plus size={15} /> Add</button>
           </div>
-          {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
+          {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => o.bank ? <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-bank">
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">{!o.month || o.month === today.slice(0, 7) ? "From your bank · updates by itself" : `From your bank · its balance in ${new Date(`${o.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" })}`}</span></span>
+            <span className={`font-semibold tabular-nums ${o.amount < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(o.amount)}</span>
+          </li> : <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
             <button type="button" onClick={() => setHeld({ ...o })} className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900">{o.name}</button>
             <span className="font-semibold tabular-nums text-emerald-700">{money(o.amount)}</span>
             <button type="button" onClick={() => setHeld({ ...o })} aria-label={`Edit ${o.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil size={15} /></button>
@@ -434,6 +472,9 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
           : <button type="button" onClick={() => setSetup(true)} className={plain} data-testid="budget-redo"><Settings2 size={16} /> Set up</button>}
       </div>} />
 
+    {/* New bank purchases to confirm or deny, where a purchase notification opens (Dec 11, 2026). */}
+    <BankReview family={family} setFamily={setFamily} billsFor={billsFor} say={say} />
+
     {!plan.setUp && <section className="flex flex-wrap items-center gap-4 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-5 shadow-[0_8px_28px_#17152b08] sm:p-6" data-testid="budget-start">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-50 text-violet-700"><Wallet size={20} /></span>
       <div className="min-w-0 flex-1"><p className="text-base font-semibold text-slate-900">Set up a budget around how you get paid</p><p className="mt-0.5 text-sm text-slate-500">Paychecks, the 1st and 15th, tips, gigs, bonuses and rent paid in parts. A few questions, about two minutes.</p></div>
@@ -465,12 +506,12 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       {shown === "insights" && insights}
     </div>
 
-    {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={() => setSetup(false)} />}
-    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} onClose={() => setEditBill(null)}
-      onSave={(b) => { editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(`Bill saved for ${label}`); }}
+    {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={closeSetup} />}
+    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} oneOff={oneOff(editBill)} monthLabel={label} onClose={() => setEditBill(null)}
+      onSave={(b, every) => { if (every) setFamily((f) => ({ ...f, ...billEveryMonth({ money: f.money, bills: f.bills as PlanBill[] }, b) })); else editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(every ? "Bill saved for every month" : `Bill saved for ${label}`); }}
       onDelete={(b) => { if (confirmed(`Remove the bill "${b.name}" from ${label}? Other months keep it.`)) { editThisMonth((v) => ({ ...v, bills: v.bills.filter((x) => x.id !== b.id) })); setEditBill(null); say(`Bill removed from ${label}`); } }} />}
     {paying && <PayDialog bill={paying.bill} status={billStatus(plan, paying.bill, month, ref)} month={label} today={inMonth} onClose={() => setPaying(null)}
-      onPay={(amount, date) => { pay(paying.bill, amount, date); setPaying(null); }} onUndo={() => { unpay(paying.bill); setPaying(null); }} />}
+      onPay={(amount, date, pending) => { pay(paying.bill, amount, date, pending); setPaying(null); }} onUndo={() => { unpay(paying.bill); setPaying(null); }} onClear={() => { clear(paying.bill); setPaying(null); }} />}
     {income && <IncomeDialog start={income} sources={view.plan.sources} goals={plan.goals} today={today} onClose={() => setIncome(null)}
       onDelete={income.id ? () => { setMoney((m) => ({ ...m, incomeLog: m.incomeLog.filter((x) => x.id !== income.id) })); setIncome(null); say("Removed"); } : undefined}
       onSave={(e, toGoal) => {
@@ -484,8 +525,16 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     {source && <SourceEditor start={source} isNew={!view.plan.sources.some((x) => x.id === source.id)} month={month} onClose={() => setSource(null)}
       onSave={(s2) => { editThisMonth((v) => ({ ...v, sources: v.sources.some((x) => x.id === s2.id) ? v.sources.map((x) => (x.id === s2.id ? s2 : x)) : [...v.sources, s2] }), true); setSource(null); say(`${s2.name} saved`); }}
       onDelete={(s2) => { if (confirmed(`Remove "${s2.name}" from your income? Money already logged from it stays.`)) { editThisMonth((v) => ({ ...v, sources: v.sources.filter((x) => x.id !== s2.id) })); setSource(null); } }} />}
-    {editExpense && <ExpenseEditor start={editExpense} categories={budget} onClose={() => setEditExpense(null)}
-      onSave={(x) => { setFamily((f) => ({ ...f, expenses: f.expenses.map((e) => (e.id === x.id ? x : e)) })); setEditExpense(null); say("Saved"); }}
+    {editExpense && <ExpenseEditor start={editExpense} categories={budget} billsFor={billsFor} onClose={() => setEditExpense(null)}
+      onSave={(x, lines) => {
+        const real = lines.filter((l) => l.amount > 0.004);
+        // One part, still a category: an ordinary edit. Otherwise the parts go where they say.
+        if (real.length === 1 && !real[0].to.startsWith("bill:") && !x.id.startsWith("bank-")) setFamily((f) => ({ ...f, expenses: f.expenses.map((e) => (e.id === x.id ? { ...x, categoryId: real[0].to } : e)) }));
+        else setFamily((f) => splitSpending(f, x, real));
+        setEditExpense(null);
+        haptic("success");
+        say(real.some((l) => l.to.startsWith("bill:")) ? `Saved · ${real.filter((l) => l.to.startsWith("bill:")).map((l) => `${money(l.amount)} off ${bills.find((b) => b.id === l.to.slice(5))?.name ?? "the bill"}`).join(", ")}` : "Saved");
+      }}
       onDelete={(x) => { setFamily((f) => ({ ...f, expenses: f.expenses.filter((e) => e.id !== x.id) })); setEditExpense(null); say("Removed"); }} />}
     {settings && <SettingsDialog style={plan.style} cushion={plan.cushion} carry={!!plan.carryBills} onClose={() => setSettings(false)} onRedo={() => { setSettings(false); setSetup(true); }}
       onSave={(style, cushion, carry) => { setMoney((m) => ({ ...m, style, cushion, carryBills: carry || undefined })); setSettings(false); say("Settings saved"); }} />}
@@ -499,9 +548,13 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 }
 
 // ───────── Dialogs ─────────
-function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; onSave: (b: PlanBill) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
+function BillEditor({ bill, isNew, oneOff, monthLabel, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; oneOff: boolean; monthLabel: string; onSave: (b: PlanBill, every: boolean) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
   const [b, setB] = useState(bill);
   const [split, setSplit] = useState(!!bill.parts);
+  /** A new bill repeats every month by default; "just this month" is a one-off cost for the month being looked at.
+   *  A one-off can be made recurring later (Dec 7, 2026). */
+  const [every, setEvery] = useState(isNew || !oneOff);
+  const askOften = isNew || oneOff;
   const [parts, setParts] = useState(() => bill.parts ?? [{ day: 1, amount: cents(bill.amount / 2) }, { day: 15, amount: cents(bill.amount - cents(bill.amount / 2)) }]);
   const partSum = cents(parts.reduce((t, p) => t + p.amount, 0));
   const save = (e: FormEvent) => {
@@ -510,7 +563,7 @@ function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill
     const amount = split ? partSum : Math.max(0, Number(b.amount) || 0);
     const cleanParts = split ? parts.filter((p) => p.amount > 0).map((p) => ({ day: Math.min(31, Math.max(1, Math.round(p.day) || 1)), amount: cents(p.amount) })).sort((x, y) => x.day - y.day) : [];
     const { parts: _drop, ...rest } = b;
-    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) });
+    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) }, askOften ? every : false);
   };
   return <Modal title={isNew ? "Add a bill" : "Edit bill"} eyebrow="Budget" onClose={onClose}>
     <form onSubmit={save} className="space-y-4">
@@ -528,9 +581,24 @@ function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill
         <Label text="Amount"><input type="number" min={0} step="0.01" value={b.amount || ""} onChange={(e) => setB({ ...b, amount: Number(e.target.value) })} className={inputClass} placeholder="$" /></Label>
         <Label text="Due on day"><input type="number" min={1} max={31} value={b.dueDay} onChange={(e) => setB({ ...b, dueDay: Number(e.target.value) })} className={inputClass} /></Label>
       </div>}
+      {askOften && <div className="space-y-1.5" role="radiogroup" aria-label="How often">
+        <p className="text-xs font-bold text-slate-600">How often</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" role="radio" aria-checked={every} onClick={() => setEvery(true)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${every ? "border-[#6e5ae0] bg-[#f3f1ff] text-[#4c3fb0]" : "border-slate-200 text-slate-600"}`}>Every month</button>
+          <button type="button" role="radio" aria-checked={!every} onClick={() => setEvery(false)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${!every ? "border-[#6e5ae0] bg-[#f3f1ff] text-[#4c3fb0]" : "border-slate-200 text-slate-600"}`}>Just {monthLabel}</button>
+        </div>
+        <p className="text-[11px] text-slate-500">{every ? "Counted in every month, now and later." : `A one-off cost, counted only in ${monthLabel}.`}</p>
+      </div>}
       <Label text="Type (optional)"><input maxLength={40} value={b.category} onChange={(e) => setB({ ...b, category: e.target.value })} className={inputClass} placeholder="Housing, utilities, subscription…" list="bill-types" /></Label>
       <datalist id="bill-types">{["Housing", "Utilities", "Phone & internet", "Insurance", "Car", "Subscription", "Childcare", "Loan"].map((t) => <option key={t} value={t} />)}</datalist>
       <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2.5"><span className="text-sm font-semibold">Paid automatically (autopay)</span><Toggle on={b.autopay} label="Autopay" onChange={(on) => setB({ ...b, autopay: on })} /></div>
+      <Label text="After I pay it">
+        <select value={b.pendsAs || ""} onChange={(e) => { const v = e.target.value as PendingKind | ""; const { pendsAs: _o, ...rest } = b; setB(v ? { ...rest, pendsAs: v } : rest); }} className={inputClass} data-testid="bill-pends-as">
+          <option value="">It's paid right away</option>
+          {PENDING_KINDS.map((k) => <option key={k} value={k}>Pending: {PENDING_LABEL[k].toLowerCase()}</option>)}
+        </select>
+      </Label>
+      {b.pendsAs && <p className="-mt-2 text-[11px] text-slate-500">Paying it marks it pending ({PENDING_SHORT[b.pendsAs].toLowerCase()}) until you tap Cleared. Pending isn't past due.</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
         <button type="submit" className={primary + " flex-1 px-5"}><Check size={17} /> Save bill</button>
         <button type="button" onClick={onClose} className={plain}>Cancel</button>
@@ -540,23 +608,31 @@ function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill
   </Modal>;
 }
 
-function PayDialog({ bill, status, month, today, onPay, onUndo, onClose }: { bill: PlanBill; status: ReturnType<typeof billStatus>; month: string; today: string; onPay: (amount: number, date: string) => void; onUndo: () => void; onClose: () => void }) {
+function PayDialog({ bill, status, month, today, onPay, onUndo, onClear, onClose }: { bill: PlanBill; status: ReturnType<typeof billStatus>; month: string; today: string; onPay: (amount: number, date: string, pending?: PendingKind) => void; onUndo: () => void; onClear: () => void; onClose: () => void }) {
   const [amount, setAmount] = useState(String(status.nextAmount || status.left));
   const [date, setDate] = useState(today);
+  const [pending, setPending] = useState<PendingKind | "">(bill.pendsAs || "");
   const options = [...new Set([status.nextAmount, status.left].filter((x) => x > 0))];
   return <Modal title={`Pay ${bill.name}`} eyebrow={month} onClose={onClose}>
-    <form onSubmit={(e) => { e.preventDefault(); const n = Number(amount); if (n > 0) onPay(n, date); }} className="space-y-4">
+    <form onSubmit={(e) => { e.preventDefault(); const n = Number(amount); if (n > 0) onPay(n, date, pending || undefined); }} className="space-y-4">
       <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-3 text-center text-xs font-bold ring-1 ring-slate-200">
         <div><p className="text-slate-500">Owed</p><p className="text-base font-semibold tabular-nums">{money(status.owed)}</p></div>
         <div><p className="text-slate-500">Paid</p><p className="text-base font-semibold tabular-nums text-emerald-700">{money(status.paid)}</p></div>
         <div><p className="text-slate-500">Left</p><p className="text-base font-semibold tabular-nums">{money(status.left)}</p></div>
       </div>
       {status.carried > 0 && <p className="text-xs font-semibold text-rose-700">Includes {money(status.carried)} still owed from last month.</p>}
+      {status.pending > 0 && <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900"><span>{money(status.pending)} pending{status.pendingKind ? ` · ${PENDING_LABEL[status.pendingKind].toLowerCase()}` : ""}</span><button type="button" onClick={onClear} className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200">Cleared</button></div>}
       <div className="flex flex-wrap gap-2">{options.map((o) => <button key={o} type="button" onClick={() => setAmount(String(o))} className={`min-h-10 rounded-xl px-3 text-sm font-bold ${Number(amount) === o ? "bg-violet-600 text-white" : "bg-violet-50 text-violet-700"}`}>{o === status.left ? "All of it" : "This part"} · {money(o)}</button>)}</div>
       <div className="grid grid-cols-2 gap-3">
         <Label text="Amount paid"><input autoFocus type="number" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} /></Label>
         <Label text="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} /></Label>
       </div>
+      <Label text="Has it cleared?">
+        <select value={pending} onChange={(e) => setPending(e.target.value as PendingKind | "")} className={inputClass} data-testid="pay-pending">
+          <option value="">Yes, it's out of my account</option>
+          {PENDING_KINDS.map((k) => <option key={k} value={k}>Pending: {PENDING_LABEL[k].toLowerCase()}</option>)}
+        </select>
+      </Label>
       <p className="text-xs leading-5 text-slate-500">Paying less is fine: the rest stays due, and if it isn't paid by the end of the month it carries into next month.</p>
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
         <button type="submit" className={primary + " flex-1"}><Check size={17} /> Record payment</button>
@@ -603,6 +679,7 @@ function IncomeDialog({ start, sources, goals, today, onSave, onDelete, onClose 
 /** How a source pays, in words: "Every 2 weeks · $1,100 a check · Nov 6, Nov 20". */
 function sourceLine(s: IncomeSource, month: string) {
   const days = paydays(s, month);
+  if (s.frequency === "once") return `One time · ${money(s.amount)}${s.anchor ? ` · ${day(s.anchor)}` : " · add the date"}`;
   if (s.kind === "tips") return `Tips · about ${money(s.amount)} a week`;
   if (s.frequency === "irregular") return `Changes · about ${money(s.amount)} a month`;
   return `${FREQ_LABEL[s.frequency]} · ${money(s.amount)} ${s.kind === "paycheck" ? "a check" : "each time"}${days.length ? ` · ${days.map(day).join(", ")}` : s.frequency === "weekly" || s.frequency === "biweekly" ? " · add a payday" : ""}`;
@@ -613,22 +690,26 @@ function SourceEditor({ start, isNew, month, onSave, onDelete, onClose }: { star
   const [s, setS] = useState(start);
   const [amount, setAmount] = useState(start.amount ? String(start.amount) : "");
   const set = (p: Partial<IncomeSource>) => setS((x) => ({ ...x, ...p }));
-  const freq = (f: PayFrequency) => set({ frequency: f, days: f === "semimonthly" ? (s.days.length === 2 ? s.days : [1, 15]) : f === "monthly" ? [s.days[0] || 1] : [] });
-  const isTips = s.kind === "tips";
-  const fixed = !isTips && s.frequency !== "irregular";
+  const freq = (f: PayFrequency) => set({ frequency: f, days: f === "semimonthly" ? (s.days.length === 2 ? s.days : [1, 15]) : f === "monthly" ? [s.days[0] || 1] : [], ...(f === "once" && !s.anchor ? { anchor: `${month}-${String(new Date().getDate()).padStart(2, "0")}` } : {}) });
+  /** One-time money (a bonus, a single tip, a one-off gig) on every kind (the owner, Dec 12, 2026). */
+  const once = s.frequency === "once";
+  const isTips = s.kind === "tips" && !once;
+  const fixed = !isTips && s.frequency !== "irregular" && !once;
   const preview = { ...s, amount: Number(amount) || 0 };
   return <Modal title={isNew ? "Add income" : `Edit ${start.name || "income"}`} eyebrow="How you get paid" onClose={onClose}>
     <form onSubmit={(e) => { e.preventDefault(); if (!s.name.trim()) return; onSave({ ...s, name: s.name.trim().slice(0, 60), amount: Math.max(0, Number(amount) || 0), anchor: s.anchor || "" }); }} className="space-y-4" data-testid="budget-source-editor">
       <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 sm:grid-cols-4">{SOURCE_KINDS.map(([k, w]) => <button key={k} type="button" aria-pressed={s.kind === k}
-        onClick={() => set({ kind: k, frequency: k === "tips" || k === "gig" ? "irregular" : s.frequency === "irregular" ? (k === "paycheck" ? "biweekly" : "monthly") : s.frequency, days: k === "other" && s.frequency === "irregular" ? [1] : s.days })}
+        onClick={() => set({ kind: k, frequency: once ? "once" : k === "tips" || k === "gig" ? "irregular" : s.frequency === "irregular" ? (k === "paycheck" ? "biweekly" : "monthly") : s.frequency, days: k === "other" && s.frequency === "irregular" ? [1] : s.days })}
         className={`min-h-10 rounded-xl text-sm font-bold ${s.kind === k ? "bg-white text-slate-900 shadow" : "text-slate-600"}`}>{w}</button>)}</div>
       <Label text="Name"><input autoFocus required maxLength={60} value={s.name} onChange={(e) => set({ name: e.target.value })} className={inputClass} placeholder={isTips ? "Tips" : s.kind === "paycheck" ? "My job" : s.kind === "gig" ? "DoorDash" : "Child support"} /></Label>
-      {!isTips && <Label text="How often does it come?">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{(["weekly", "biweekly", "semimonthly", "monthly", "irregular"] as PayFrequency[]).map((f) =>
-          <button key={f} type="button" aria-pressed={s.frequency === f} onClick={() => freq(f)} className={`min-h-10 rounded-xl px-2 text-sm font-bold ${s.frequency === f ? "bg-violet-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{f === "semimonthly" ? "Twice a month" : FREQ_LABEL[f]}</button>)}</div>
+      {<Label text="How often does it come?">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{((s.kind === "tips" ? ["irregular", "once"] : ["weekly", "biweekly", "semimonthly", "monthly", "irregular", "once"]) as PayFrequency[]).map((f) =>
+          <button key={f} type="button" aria-pressed={s.frequency === f} onClick={() => freq(f)} className={`min-h-10 rounded-xl px-2 text-sm font-bold ${s.frequency === f ? "bg-violet-600 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`} data-testid={`source-freq-${f}`}>{f === "semimonthly" ? "Twice a month" : f === "irregular" && s.kind === "tips" ? "Most weeks" : FREQ_LABEL[f]}</button>)}</div>
+        {once && <p className="mt-1.5 text-[11px] text-slate-500">A bonus, a big tip, a one-off job: counted once, in the month it comes.</p>}
       </Label>}
       <div className="grid grid-cols-2 gap-3">
-        <Label text={isTips ? "A normal week of tips" : fixed ? (s.kind === "paycheck" ? "Take-home each check" : "Each time") : "A usual (slow) month"}><input type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} placeholder="$" /></Label>
+        <Label text={once ? "How much" : isTips ? "A normal week of tips" : fixed ? (s.kind === "paycheck" ? "Take-home each check" : "Each time") : "A usual (slow) month"}><input type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} placeholder="$" /></Label>
+        {once && <Label text="The day it comes"><input type="date" required value={s.anchor} onChange={(e) => set({ anchor: e.target.value })} className={inputClass} data-testid="source-once-date" /></Label>}
         {(s.frequency === "weekly" || s.frequency === "biweekly") && !isTips && <Label text="A payday (any one)"><input type="date" value={s.anchor} onChange={(e) => set({ anchor: e.target.value })} className={inputClass} /></Label>}
         {s.frequency === "monthly" && !isTips && <Label text="Day of the month"><input type="number" min={1} max={31} value={s.days[0] ?? 1} onChange={(e) => set({ days: [Math.min(31, Math.max(1, Math.round(Number(e.target.value)) || 1))] })} className={inputClass} /></Label>}
         {s.frequency === "semimonthly" && !isTips && <Label text="Which days?"><div className="flex items-center gap-2">
@@ -644,18 +725,54 @@ function SourceEditor({ start, isNew, month, onSave, onDelete, onClose }: { star
   </Modal>;
 }
 
-function ExpenseEditor({ start, categories, onSave, onDelete, onClose }: { start: Expense; categories: { id: string; name: string }[]; onSave: (x: Expense) => void; onDelete: (x: Expense) => void; onClose: () => void }) {
+/** A bill a charge can go toward: what's left to pay on it in the charge's month. */
+type BillOption = { id: string; name: string; left: number };
+
+/** Edit spending (Dec 11, 2026: "I should also be able to select category that exists in my bills … and also split"):
+ *  each part goes to a bill (it comes off what's left to pay) or a category. The first part is the rest of the amount. */
+function ExpenseEditor({ start, categories, billsFor, onSave, onDelete, onClose }: { start: Expense; categories: { id: string; name: string }[]; billsFor: (date: string) => BillOption[]; onSave: (x: Expense, lines: SpendLine[]) => void; onDelete: (x: Expense) => void; onClose: () => void }) {
   const [x, setX] = useState(start);
   const [amount, setAmount] = useState(String(start.amount));
+  const [first, setFirst] = useState(start.categoryId);
+  const [more, setMore] = useState<{ to: string; amount: string }[]>([]);
+  const bills = billsFor(x.date);
+  const total = cents(Number(amount) || 0);
+  const parts = more.reduce((t, m) => t + (Number(m.amount) || 0), 0);
+  const rest = cents(total - parts);
+  const options = <>
+    {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{bills.map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}{b.left > 0 ? ` · ${money(b.left)} left` : " · paid"}</option>)}</optgroup>}
+    <optgroup label="Categories">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></optgroup>
+  </>;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!(total > 0) || !x.date) return;
+    if (rest < 0) return;
+    onSave({ ...x, amount: total, note: x.note.trim().slice(0, 120) }, [{ to: first, amount: rest }, ...more.map((m) => ({ to: m.to, amount: cents(Number(m.amount) || 0) }))]);
+  };
   return <Modal title="Edit spending" eyebrow="Budget" onClose={onClose}>
-    <form onSubmit={(e) => { e.preventDefault(); const n = Number(amount); if (n > 0 && x.date) onSave({ ...x, amount: cents(n), note: x.note.trim().slice(0, 120) }); }} className="space-y-4">
+    <form onSubmit={save} className="space-y-4" data-testid="expense-editor">
       <div className="grid grid-cols-2 gap-3">
         <Label text="Amount"><input autoFocus type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} /></Label>
         <Label text="Date"><input type="date" value={x.date} onChange={(e) => setX({ ...x, date: e.target.value })} className={inputClass} /></Label>
       </div>
-      <Label text="Category"><select value={x.categoryId} onChange={(e) => setX({ ...x, categoryId: e.target.value })} className={inputClass}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></select></Label>
+      <div>
+        <p className="mb-1.5 text-sm font-semibold text-slate-700">{more.length ? "Split it" : "Goes to"}</p>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <select value={first} onChange={(e) => setFirst(e.target.value)} aria-label="Goes to" className={inputClass + " min-w-0 flex-1"} data-testid="expense-goes-to">{options}</select>
+            {more.length > 0 && <span className={`w-24 shrink-0 text-right text-sm font-semibold tabular-nums ${rest < 0 ? "text-rose-600" : "text-slate-700"}`} aria-label="The rest">{money(rest)}<span className="block text-[11px] font-medium text-slate-500">the rest</span></span>}
+          </div>
+          {more.map((m, i) => <div key={i} className="flex items-center gap-2" data-testid="expense-split-line">
+            <select value={m.to} onChange={(e) => setMore(more.map((v, j) => (j === i ? { ...v, to: e.target.value } : v)))} aria-label={`Part ${i + 2} goes to`} className={inputClass + " min-w-0 flex-1"}>{options}</select>
+            <input type="number" inputMode="decimal" min={0} step="0.01" value={m.amount} onChange={(e) => setMore(more.map((v, j) => (j === i ? { ...v, amount: e.target.value } : v)))} placeholder="$0.00" aria-label={`Part ${i + 2} amount`} className={inputClass + " w-24 shrink-0"} />
+            <button type="button" onClick={() => setMore(more.filter((_, j) => j !== i))} aria-label={`Remove part ${i + 2}`} className="grid h-10 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><Trash2 size={16} /></button>
+          </div>)}
+          <button type="button" onClick={() => setMore([...more, { to: bills[0] ? billTarget(bills[0].id) : categories[0]?.id ?? "", amount: "" }])} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-[#6e5ae0] hover:bg-violet-50" data-testid="expense-split"><Plus size={16} /> Split</button>
+          {rest < 0 && <p className="text-xs font-medium text-rose-600">The parts add up to more than {money(total)}.</p>}
+        </div>
+      </div>
       <Label text="What for?"><input value={x.note} maxLength={120} onChange={(e) => setX({ ...x, note: e.target.value })} className={inputClass} /></Label>
-      <div className="flex gap-2"><button type="submit" className={primary + " flex-1"}><Check size={17} /> Save</button><button type="button" onClick={() => onDelete(x)} className={danger}><Trash2 size={17} /> Delete</button></div>
+      <div className="flex gap-2"><button type="submit" disabled={rest < 0} className={primary + " flex-1 disabled:opacity-50"}><Check size={17} /> Save</button><button type="button" onClick={() => onDelete(x)} className={danger}><Trash2 size={17} /> Delete</button></div>
     </form>
   </Modal>;
 }

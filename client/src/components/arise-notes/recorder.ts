@@ -9,6 +9,8 @@ export type RecorderHooks = {
   onTick?: (secs: number) => void;
   /** The recording stopped by itself (the time limit, or the microphone went away). */
   onAutoStop?: (why: "limit" | "lost") => void;
+  /** Live words: the last few seconds as their own little file, every `previewSecs` (shown, then thrown away). */
+  onPreview?: (p: { blob: Blob; ext: RecordedPiece["ext"]; start: number; secs: number }) => void;
 };
 
 const TYPES: { mime: string; ext: RecordedPiece["ext"] }[] = [
@@ -33,9 +35,12 @@ export class NotesRecorder {
   private meter: ReturnType<typeof setInterval> | null = null;
   private stopping: Promise<void> | null = null;
   private warnedOnLimit = false;
+  /** The live-words recorder: a second, short recording of the same microphone, cut every previewSecs. */
+  private prev: { rec: MediaRecorder; start: number } | null = null;
   state: "idle" | "recording" | "paused" | "stopped" = "idle";
 
-  constructor(private hooks: RecorderHooks, private o: { pieceSecs: number; maxSecs: number }) {}
+  /** `stream`: record this sound instead of opening the microphone (Arise Notetaker mixes a call's voices into one). */
+  constructor(private hooks: RecorderHooks, private o: { pieceSecs: number; maxSecs: number; previewSecs?: number; stream?: MediaStream }) {}
 
   /** Seconds recorded so far (pauses don't count). */
   get elapsed(): number { return (this.activeMs + (this.state === "recording" ? performance.now() - this.resumedAt : 0)) / 1000; }
@@ -43,7 +48,7 @@ export class NotesRecorder {
   async start() {
     if (!canRecord()) throw new Error("Recording doesn't work in this browser. Try Chrome or Safari, or upload a file instead.");
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      this.stream = this.o.stream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e: any) {
       throw new Error(e?.name === "NotAllowedError" ? "Arise Notes needs your microphone. Allow it in your browser's settings (the lock or ⓘ next to the address), then try again." : "The microphone couldn't be opened. Check that nothing else is using it.");
     }
@@ -52,6 +57,7 @@ export class NotesRecorder {
     this.state = "recording";
     this.resumedAt = performance.now();
     this.newPiece(0);
+    if (this.o.previewSecs && this.hooks.onPreview) this.newPreview(0);
     this.timer = setInterval(() => this.tick(), 500);
     this.startMeter();
     void this.keepAwake();
@@ -80,6 +86,30 @@ export class NotesRecorder {
     this.piece = { idx: idx, start };
   }
 
+  /** A live-words bit. If this browser can't run two recordings of one microphone, live words just stay off. */
+  private newPreview(start: number) {
+    try {
+      const MR = (window as any).MediaRecorder;
+      const rec: MediaRecorder = new MR(this.stream!, { ...(this.type.mime ? { mimeType: this.type.mime } : {}), audioBitsPerSecond: 32_000 });
+      const chunks: Blob[] = [];
+      rec.ondataavailable = (e: BlobEvent) => { if (e.data?.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        if (this.state === "stopped") return; // the end of the recording: the real transcript is on its way
+        const secs = Math.max(0, this.elapsed - start);
+        const mime = (rec.mimeType || this.type.mime || "audio/webm").split(";")[0];
+        const ext: RecordedPiece["ext"] = /mp4|aac|m4a/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm";
+        if (chunks.length && secs >= 1) this.hooks.onPreview?.({ blob: new Blob(chunks, { type: mime }), ext, start: Math.round(start * 1000) / 1000, secs: Math.round(secs * 1000) / 1000 });
+      };
+      rec.start();
+      this.prev = { rec, start };
+    } catch { this.prev = null; this.o.previewSecs = 0; }
+  }
+  private cutPreview() {
+    const old = this.prev?.rec;
+    this.newPreview(this.elapsed);
+    try { old?.stop(); } catch { /* already stopped */ }
+  }
+
   /** Ends this piece and starts the next one straight away (the new one starts before the old stops, so nothing is missed). */
   private cut() {
     const old = this.rec;
@@ -98,6 +128,7 @@ export class NotesRecorder {
     this.hooks.onTick?.(now);
     if (now >= this.o.maxSecs) { void this.stop(); this.hooks.onAutoStop?.("limit"); return; }
     if (now - this.piece.start >= this.o.pieceSecs) this.cut();
+    if (this.o.previewSecs && this.prev && now - this.prev.start >= this.o.previewSecs) this.cutPreview();
     if (!this.warnedOnLimit && this.o.maxSecs - now <= 60) this.warnedOnLimit = true;
   }
 
@@ -124,12 +155,14 @@ export class NotesRecorder {
     if (this.state !== "recording" || !this.rec) return;
     this.activeMs += performance.now() - this.resumedAt;
     try { this.rec.pause(); } catch { /* old browser */ }
+    try { this.prev?.rec.pause(); } catch { /* old browser */ }
     this.state = "paused";
   }
   resume() {
     if (this.state !== "paused" || !this.rec) return;
     this.resumedAt = performance.now();
     try { this.rec.resume(); } catch { /* old browser */ }
+    try { this.prev?.rec.resume(); } catch { /* old browser */ }
     this.state = "recording";
     void this.keepAwake();
   }
@@ -143,6 +176,8 @@ export class NotesRecorder {
       if (this.meter) clearInterval(this.meter);
       document.removeEventListener("visibilitychange", this.onVisible);
       const rec = this.rec;
+      try { if (this.prev && this.prev.rec.state !== "inactive") this.prev.rec.stop(); } catch { /* stopped */ }
+      this.prev = null;
       const done = () => {
         this.stream?.getTracks().forEach((t) => t.stop());
         try { void this.audio?.close(); } catch { /* closed */ }

@@ -2,7 +2,7 @@
 //   the Reader iPhone app's pages (dist-app, built as inside the app) → "New here? A parent creates the account"
 //   → name, email, password → the plan page (no tour, no shortcut pop-up) → tap a plan → Safari's page
 //   (the website build, dist-web, on www.arisereader.com) opens already signed in → straight to the payment page.
-// Then To Duo's own sign-up (name, email, password only). The server is played by a small fake that keeps
+// Then To Do's own sign-up (name, email, password only). The server is played by a small fake that keeps
 // accounts and plans the way the real one does (sign-up makes the username from the email; one-use sign-in codes;
 // Reader locked until paid). Prints PASS/FAIL per step and exits 1 on any failure. Run by reader-signup-check.yml.
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
@@ -137,7 +137,7 @@ try {
   clearInterval(watch); clearInterval(watchBlank);
   check(await page.evaluate(() => (window).__samePage === 1).catch(() => false), "signing up doesn't reload the page");
   await writeFile("screens/blank-frames.txt", blanks.join("\n\n"));
-  const leftForm = seen.findIndex((t) => /Start your A\.R\.I\.S\.E\. Reader plan/.test(t));
+  const leftForm = seen.findIndex((t) => /Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/.test(t));
   check(!seen.some((t) => /account is ready/i.test(t)), "no 'your account is ready' box in between");
   check(leftForm < 0 || !seen.slice(leftForm).some((t) => /Parent Sign Up/.test(t)), "the sign-up form never flashes back");
   check(!seen.some((t) => t.trim() === ""), "no blank or spinner-only screen in between", `${seen.length} frames`);
@@ -145,7 +145,7 @@ try {
   await shot("3-after-signup");
   const after = await text();
   check(page.url().includes("#/subscribe"), "after sign-up the parent lands on the plan page", page.url());
-  check(/Start your A\.R\.I\.S\.E\. Reader plan/i.test(after), "plan page shows");
+  check(/Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/i.test(after), "plan page shows");
   check(!/A reminder to read|Watch yourself grow|Find your next book/i.test(after), "no student tour for a parent");
   check(!/Add to Home Screen|Home Screen/i.test(after), "no 'add to Home Screen' shortcut pop-up");
   check([...users.values()].some((r) => r.user.username === "testparent"), "username made from the email (testparent)");
@@ -159,7 +159,7 @@ try {
   const opened = page.waitForURL(/www\.arisereader\.com/, { timeout: 15000 }).then(() => true).catch(() => false);
   const safariSeen = [];
   const watchSafari = setInterval(() => { page.evaluate(() => location.host + " | " + document.body.innerText.slice(0, 120)).then((t) => safariSeen.push(t)).catch(() => {}); }, 80);
-  await page.getByTestId("reader-subscribe-plan-families").click();
+  await page.getByTestId("reader-subscribe-site").click();
   const wentToSite = await opened;
   check(wentToSite, "tapping a plan opens arisereader.com", page.url().slice(0, 80));
   check(/[?&]signin=[a-f0-9]{64}/.test(page.url()) || calls.includes("POST /api/auth/web-handoff/consume"), "it carries a one-use sign-in code (no password)");
@@ -190,7 +190,7 @@ try {
 }
 await browser.close();
 
-// ── To Duo's sign-up (the To Duo app's pages, dist-todo) ──
+// ── To Do's sign-up (the To Do app's pages, dist-todo) ──
 try {
   const b2 = await webkit.launch();
   const c2 = await b2.newContext({ ...devices["iPhone 14"], serviceWorkers: "block" });
@@ -202,18 +202,18 @@ try {
   await create.click();
   await p2.waitForTimeout(1500);
   await p2.screenshot({ path: "screens/6-todo-signup.png" });
-  check(!(await p2.getByTestId("native-username").isVisible().catch(() => false)), "To Duo sign-up asks no username");
+  check(!(await p2.getByTestId("native-username").isVisible().catch(() => false)), "To Do sign-up asks no username");
   await p2.getByTestId("native-name").fill("Test Person");
   await p2.getByTestId("native-signup-email").fill("person@example.com");
   await p2.getByTestId("native-password").fill("secret1234");
   await p2.getByRole("button", { name: /^Create account$/ }).click();
   await p2.waitForTimeout(2500);
   await p2.screenshot({ path: "screens/7-todo-code.png" });
-  check(/6-digit code|Confirm/i.test(await p2.evaluate(() => document.body.innerText)), "To Duo sign-up goes to the email code step");
-  check([...users.values()].some((r) => r.user.username === "person"), "To Duo username made from the email (person)");
+  check(/6-digit code|Confirm/i.test(await p2.evaluate(() => document.body.innerText)), "To Do sign-up goes to the email code step");
+  check([...users.values()].some((r) => r.user.username === "person"), "To Do username made from the email (person)");
   await b2.close();
 } catch (e) {
-  check(false, "To Duo sign-up ran to the end", String(e?.message || e).split("\n")[0]);
+  check(false, "To Do sign-up ran to the end", String(e?.message || e).split("\n")[0]);
 }
 
 // ── An app's "Get it on arisetodo.com" link, signed out in Safari: the All Access page, never the homepage ──
@@ -233,7 +233,7 @@ try {
   check(false, "All Access link check ran", String(e?.message || e).split("\n")[0]);
 }
 
-// ── To Duo in the app: no All Access on sign-up; after the walkthrough, the All Access pop-up once ──
+// ── To Do in the app: no All Access on sign-up; after the walkthrough, the All Access pop-up once ──
 try {
   const note4 = [];
   users.set("duo", { password: "duopass123", user: { id: 9500, username: "duo", displayName: "Duo Person", role: "todo", email: "duo@example.com" } });
@@ -244,10 +244,10 @@ try {
   await p4.goto("https://app.local/index.html#/signin", { waitUntil: "domcontentloaded" });
   await p4.waitForTimeout(4000);
   const welcome = await p4.evaluate(() => document.body.innerText);
-  check(!/All Access|\$10/.test(welcome), "To Duo's first screen shows no All Access price or link");
+  check(!/All Access|\$10/.test(welcome), "To Do's first screen shows no All Access price or link");
   await p4.getByRole("button", { name: /Create a free account/i }).first().click();
   await p4.waitForTimeout(1200);
-  check(!/All Access|\$10/.test(await p4.evaluate(() => document.body.innerText)), "To Duo's sign-up shows no All Access price or link");
+  check(!/All Access|\$10/.test(await p4.evaluate(() => document.body.innerText)), "To Do's sign-up shows no All Access price or link");
   await p4.getByRole("button", { name: /Sign in/i }).last().click().catch(() => {});
   await p4.waitForTimeout(800);
   await p4.getByTestId("native-username").fill("duo");
@@ -274,7 +274,7 @@ try {
   check(!(await p4.getByTestId("all-access-popup").isVisible().catch(() => false)), "it shows only once", note4.join(" | "));
   await b4.close();
 } catch (e) {
-  check(false, "To Duo All Access pop-up check ran", String(e?.message || e).split("\n")[0]);
+  check(false, "To Do All Access pop-up check ran", String(e?.message || e).split("\n")[0]);
 }
 
 if (errors.length) console.log("Page errors:\n  " + [...new Set(errors)].slice(0, 8).join("\n  "));

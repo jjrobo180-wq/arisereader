@@ -1,20 +1,17 @@
-// The SPED Exemplar Maker and the Kha ELA Worksheet Maker, opened from the Work Hub Lessons tab (next to "Worksheet maker").
-// They are the same tools that live in the Math Lessons app (pages/SpedExemplarMaker.tsx, pages/KhaElaMaker.tsx), shown full screen here.
+// The SPED Exemplar Maker, opened from the Work Hub Lessons tab (Create with AI → SPED exemplar). It is the same
+// tool that lives in the Math Lessons app (pages/SpedExemplarMaker.tsx), shown full screen here.
 import { Suspense, lazy } from "react";
 import { HubModal } from "./HubModal";
 import "@/pages/mathLessons.css";
 
 const Sped = lazy(() => import("@/pages/SpedExemplarMaker"));
-const Kha = lazy(() => import("@/pages/KhaElaMaker"));
 
-export type ExemplarTool = "sped" | "kha";
-
-export default function HubExemplarModal({ which, onClose }: { which: ExemplarTool; onClose: () => void }) {
+export default function HubExemplarModal({ onClose }: { onClose: () => void }) {
   return (
-    <HubModal title={which === "sped" ? "SPED Exemplar Maker" : "Kha ELA Worksheet Maker"} size="full" onClose={onClose}>
-      <div className="ml-root" style={{ minHeight: 0 }} data-testid={`exemplar-${which}`}>
+    <HubModal title="SPED Exemplar Maker" size="full" onClose={onClose}>
+      <div className="ml-root" style={{ minHeight: 0 }} data-testid="exemplar-sped">
         <main className="ml-main" style={{ padding: "0 0 24px" }}>
-          <Suspense fallback={<p role="status">Loading…</p>}>{which === "sped" ? <Sped /> : <Kha />}</Suspense>
+          <Suspense fallback={<p role="status">Loading…</p>}>{<Sped />}</Suspense>
         </main>
       </div>
     </HubModal>

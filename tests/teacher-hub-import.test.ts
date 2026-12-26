@@ -555,9 +555,18 @@ test("the new ways to add things are wired into the server and the Hub page", ()
   // the bigger request sizes are set before the site's general one
   assert.ok(index.indexOf('app.use("/api/teacher-hub/workspace", express.json({ limit: "6mb" }))') > 0);
   assert.ok(index.indexOf('app.use("/api/teacher-hub/import", express.json({ limit: "24mb" }))') < index.indexOf("app.use(\n  express.json({"));
-  for (const part of ["<HubImport ", "<HubLifeScreen which=\"calendar\" ", "useCalendarRefresh(", 'data-testid="hub-add-with-ai"', "mergeHubImport(", "cleanHubImport(items, TODAY())"]) assert.ok(page.includes(part), part);
+  for (const part of ["<HubImport ", "<HubLifeScreen which=\"calendar\" ", "useCalendarRefresh(", '<FillWithAiButton ', "mergeHubImport(", "cleanHubImport(items, TODAY())"]) assert.ok(page.includes(part), part);
   assert.ok(page.includes('{ id: "calendar", label: "Calendar"'));
   // nothing a teacher sends is written to the logs
   for (const line of server.split("\n").filter((l) => l.includes("console."))) assert.ok(/response\.status|error\?\.name/.test(line), line.trim());
-  assert.ok(read("client/src/components/teacher-hub/HubImport.tsx").includes("sent to an AI service to be read"), "the teacher is told where an upload goes");
+  assert.ok(/sent to an AI service to be read/i.test(read("client/src/components/teacher-hub/HubImport.tsx")), "the teacher is told where an upload goes");
+});
+
+test("the fill review says the day in words and shows the reminder's time (Dec 12, 2026)", () => {
+  const year = new Date().getUTCFullYear();
+  assert.equal(describeHubItem("tasks", { title: "Email the team", dueDate: `${year}-12-16`, dueTime: "15:00", recurring: "" }).detail, "Due Wed, Dec 16 · 3:00 PM".replace("Wed", new Date(`${year}-12-16T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })));
+  assert.equal(describeHubItem("tasks", { title: "Water plants", dueDate: "", dueTime: "", recurring: "Weekly" }).detail, "No due date · Weekly");
+  const sheet = read("client/src/components/teacher-hub/HubImport.tsx");
+  assert.match(sheet, /overflow-y-auto px-5 pb-4 pt-1 sm:px-6/, "room above the text box, so its focus ring isn't cut off");
+  assert.ok(!/block truncate text-\[12px\] text-slate-500">(or a screenshot|PDF)/.test(sheet), "the Photo and File labels wrap instead of being cut off");
 });

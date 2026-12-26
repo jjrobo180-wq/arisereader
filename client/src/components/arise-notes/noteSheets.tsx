@@ -9,6 +9,7 @@ import { notesApi, type FullNote, type HubTargets } from "./api";
 import { copyText, download, fileName, mailtoLink, noteDocx, notePdf, pdfCanShow, printNote } from "./exporters";
 import { Btn, Notice, PlanLock, Sheet, Spinner, Toggle, useToast } from "./ui";
 import type { AppCtx } from "./NotesApp";
+import { webOrigin } from "@/lib/nativeApp";
 
 const exportable = (n: FullNote) => ({ title: n.title, createdAt: n.createdAt, durationSecs: n.durationSecs, template: n.template, summary: n.summary, segments: n.segments, speakers: n.speakers });
 
@@ -46,7 +47,7 @@ export function PlannerSheet({ ctx, note, onClose, onDone }: { ctx: AppCtx; note
       const r = await notesApi.send(note.id, { hub, listId: hub === "life" ? listId : undefined, calendarId: hub === "life" ? calendarId : undefined, tasks: pickedTasks.map((x) => ({ id: x.id, title: x.title, who: x.who, due: x.due, time: x.time })), events: pickedEvents });
       announceSaved(hub === "work" ? "workhub" : "todo", ctx.me.user.id);
       const where = hub === "work" ? "WorkHub" : `LifeHub${r.list ? ` (${r.list})` : ""}`;
-      // Then the iPhone's own apps, when chosen. Arise To Duo already has them, so a problem here is
+      // Then the iPhone's own apps, when chosen. Todo Super App already has them, so a problem here is
       // said plainly and nothing is undone.
       const from = `From Arise Notes: ${note.title}`;
       const also: string[] = [];
@@ -166,7 +167,7 @@ export function ShareSheet({ ctx, note, onClose, onNote }: { ctx: AppCtx; note: 
   const [withTranscript, setWithTranscript] = useState(true);
   const can = ctx.me.features.export;
   const ex = exportable(note);
-  const linkUrl = note.shareToken ? `${window.location.origin}/notes/#/s/${note.shareToken}` : "";
+  const linkUrl = note.shareToken ? `${webOrigin()}/notes/#/s/${note.shareToken}` : "";
   const locked = () => { say("Exports come with Arise Notes Basic."); ctx.go({ name: "settings", tab: "plan" }); };
   const act = async (k: string, fn: () => Promise<void> | void) => { if (k !== "copy" && !can) return locked(); setBusy(k); try { await fn(); } catch (e: any) { say(e.message); } finally { setBusy(""); } };
   const row = (k: string, icon: ReactNode, label: string, fn: () => Promise<void> | void, lock = k !== "copy" && !can) =>

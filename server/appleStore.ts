@@ -68,9 +68,11 @@ export type AppleTransaction = {
   bundleId: string; productId: string; originalTransactionId: string; transactionId: string;
   expiresDate?: number; revocationDate?: number; signedDate?: number; purchaseDate?: number;
   appAccountToken?: string; environment?: "Production" | "Sandbox" | string;
+  /** 1: an introductory offer (the free trial); offerDiscountType "FREE_TRIAL". Price in thousandths. */
+  offerType?: number; offerDiscountType?: string; price?: number; currency?: string;
 };
 
-/** What an To Duo Unlimited purchase means right now: running until `endsAt`, or ended. */
+/** What an Todo Super App Unlimited purchase means right now: running until `endsAt`, or ended. */
 export function allAccessState(t: AppleTransaction, now: number): { active: boolean; endsAt: string | null } {
   if (t.revocationDate) return { active: false, endsAt: new Date(t.revocationDate).toISOString() };
   const ends = Number(t.expiresDate);

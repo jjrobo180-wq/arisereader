@@ -63,7 +63,7 @@ test("LifeHub's cleanLifeLayout accepts pinnable ids the same way WorkHub's clea
 test("cleanLayout with no pinnable argument at all behaves exactly as it always did (every existing call site)", () => {
   const layout = cleanLayout({});
   assert.ok(!layout.home.some((id) => isPinId(id)), "no pins appear unless a pinnable list is passed");
-  assert.equal(layout.home.length, 10, "the usual 10 built-in WorkHub Home parts, nothing more");
+  assert.equal(layout.home.length, 13, "the usual 13 built-in WorkHub Home parts (four of them the quick counts), nothing more");
 });
 
 test("WorkHub wires pinned Kit plugins and Notes apps into Home: catalog, tiles and the open actions they reuse", () => {
@@ -80,7 +80,8 @@ test("LifeHub wires pinned Notes apps into Home the same way", () => {
   assert.match(life, /openNotesApp=\{setNotesAppOpen\}/, "FamilyHome is given a way to open a pinned Notes app");
   const home = read("client/src/components/family-hub/FamilyHome.tsx");
   // Wrapped in the shared look (tests/tile-lifehub.test.ts), the pinned apps still go through cleanLifeLayout.
-  assert.match(home, /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, myNotesApps\.map\(\(p\) => p\.id\)\), "life"\);/);
+  // The family setup screen keeps its own look (no shared look there); LifeHub shares it.
+  assert.match(home, /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, myNotesApps\.map\(\(p\) => p\.id\)\), setupFamily \? undefined : "life"\);/);
   assert.match(home, /for \(const p of myNotesApps\) part\[pinId\(p\.id\)\] = \(/);
   assert.match(home, /onClick=\{\(\) => openNotesApp\(p\.id\)\}/);
   assert.match(home, /catalog=\{\[\.\.\.CATALOG, \.\.\.pinnedCatalog\]\}/);
@@ -95,5 +96,5 @@ test("WorkHub Home looks like LifeHub's: greeting, quick counts, soft cards, and
   assert.match(hub, /className="hub-home-life"/);
   assert.match(hub, /hub-paper hub-lifelook/);
   assert.ok(cleanLayout({}).home.includes("picture"), "the picture box is still a Home part");
-  assert.ok(cleanLayout({}).home.includes("stats"));
+  for (const id of ["stat-tasks", "stat-events", "stat-people", "stat-goals"]) assert.ok(cleanLayout({}).home.includes(id), id);
 });

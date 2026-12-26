@@ -2,7 +2,8 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HelpCircle, Lock, LogOut, Maximize2, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
+import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
+import { aiOffNow } from "@/lib/aiOff";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
 
@@ -11,6 +12,12 @@ export type MoreGroup = { title: string; items: MoreItem[] };
 
 /** Opens the first-run walkthrough again (components/AppWalkthrough.tsx). */
 export const WALKTHROUGH_EVENT = "arise:walkthrough";
+/** Opens Automations (components/AutomationsHost.tsx, in every hub). */
+export const OPEN_AUTOMATIONS_EVENT = "arise:automations-open";
+/** Asks to switch the AI off or on (AutomationsHost does it, with the account's sign-in). */
+export const TOGGLE_AI_EVENT = "arise:ai-toggle";
+/** Opens Feedback & issues (components/FeedbackHost.tsx, in every hub). */
+export const OPEN_FEEDBACK_EVENT = "arise:feedback-open";
 /** Opens the iPhone setup (notifications, iPhone Calendar, Apple Reminders) on its own, from the ⋯ menu. */
 export const IPHONE_SETUP_EVENT = "arise:iphone-setup";
 
@@ -18,23 +25,35 @@ export const IPHONE_SETUP_EVENT = "arise:iphone-setup";
 export function hubMoreGroups(o: {
   openNotifications: () => void; notificationSettings: () => void; customize: () => void; night: boolean; toggleNight: () => void;
   lock: () => void; gallery: () => void; privacy: () => void; signOut: () => void; extra?: MoreItem[];
+  /** The Plugin Store's Connections tab: Google, calendars, email, Apple (Dec 2, 2026). */ connections?: () => void;
+  /** WorkHub's Google and Apple Reminders boxes, kept here rather than under Tasks or on Home (Dec 5, 2026). */ googleApple?: () => void;
 }): MoreGroup[] {
   return [
     { title: "Notifications", items: [
       { id: "notification-settings", label: "Notification settings", detail: "Reminders on this phone and in the app", icon: <BellRing />, onClick: o.notificationSettings },
       // In the iPhone app: the first-run setup again, for anything skipped then.
-      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Notifications, Calendar and Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) },
+        { id: "apple-health", label: "Apple Health", detail: "What Todo Super App reads from and saves to Health", icon: <HeartPulse />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
     ] },
     { title: "Settings", items: [
       { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },
       { id: "customize", label: "Customize", detail: "Menu, Home, theme and split screen", icon: <Settings2 />, onClick: o.customize },
+      // Automations and the AI switch (the owner, Dec 11, 2026): rules that run themselves, without AI, and AI off for
+      // anyone who'd rather not use it. Every hub, and the phone's You sheet, since they all use these groups.
+      { id: "automations", label: "Automations", detail: "When something happens, do something. No AI.", icon: <Workflow />, onClick: () => window.dispatchEvent(new Event(OPEN_AUTOMATIONS_EVENT)) },
+      { id: "ai-switch", label: aiOffNow() ? "Turn the AI on" : "Turn the AI off", detail: aiOffNow() ? "The AI is off: nothing is sent to it" : "Hide Arise Intelligence and every AI feature", icon: <Sparkles />, onClick: () => window.dispatchEvent(new Event(TOGGLE_AI_EVENT)) },
+      // Arise Link (Dec 2, 2026, lib/ariseLink.tsx): keep Notes, Journal, plugins and Templates the same in your hubs.
+      { id: "arise-link", label: "Arise Link", detail: "Keep notes and plugins the same in your hubs", icon: <Link2 />, onClick: () => window.dispatchEvent(new Event("arise:link-open")) },
       { id: "night", label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
-      { id: "gallery", label: "Plugin Gallery", detail: "Add plugins and connections", icon: <ShoppingBag />, onClick: o.gallery },
+      // The Plugin Store isn't in this menu: it has its own button at the top of the page (PluginStoreButton, the owner, Dec 8, 2026).
+      ...(o.connections ? [{ id: "connections", label: "Connections", detail: "Google, calendars, email, iPhone", icon: <Plug />, onClick: o.connections }] : []),
+      ...(o.googleApple ? [{ id: "google-apple", label: "Connected accounts", detail: "Classroom, Docs, Calendar and Reminders", icon: <Plug />, onClick: o.googleApple }] : []),
       ...(o.extra ?? []),
     ] },
     { title: "Help & account", items: [
-      { id: "walkthrough", label: "How to use Arise To Duo", detail: "The quick tour again", icon: <HelpCircle />, onClick: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
+      { id: "walkthrough", label: "How to use Todo Super App", detail: "The quick tour again", icon: <HelpCircle />, onClick: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
+      { id: "feedback", label: "Feedback & issues", detail: "Report a problem or send an idea", icon: <MessageSquareWarning />, onClick: () => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT)) },
       { id: "privacy", label: "Account & privacy", detail: "Your account, data and deleting it", icon: <ShieldCheck />, onClick: o.privacy },
       { id: "signout", label: "Sign out", icon: <LogOut />, danger: true, onClick: o.signOut },
     ] },
@@ -42,6 +61,15 @@ export function hubMoreGroups(o: {
 }
 
 /** Opens the hub's notification list (the bell in the header). */
+/** The Plugin Store on its own at the top of every hub, next to the ⋯ menu, so it's easy to spot (the owner, Dec 8, 2026).
+ *  `quiet`: the plain top row of the quiet looks; otherwise the hub's header bar. */
+export function PluginStoreButton({ onClick, quiet, testId, className = "" }: { onClick: () => void; quiet?: boolean; testId: string; className?: string }) {
+  return <button type="button" onClick={onClick} data-testid={testId} aria-label="Plugin Store" title="Add plugins and Premium plugins"
+    className={`hub-store-btn ${quiet ? "hub-store-quiet h-9 rounded-md px-3 text-[13px]" : "h-11 rounded-xl px-4 text-sm"} inline-flex shrink-0 items-center gap-1.5 bg-[#6e5ae0] font-semibold text-white shadow-[0_6px_16px_#6e5ae033] transition hover:bg-[#5d49d4] ${className}`}>
+    <ShoppingBag size={quiet ? 15 : 16} aria-hidden />Plugin Store
+  </button>;
+}
+
 export const openNotificationBell = () => { document.querySelector<HTMLElement>('[data-testid="notification-bell"]')?.click(); };
 
 export function HubMoreMenu({ groups, status, open, setOpen, testId, buttonClass, panelClass = "" }: {

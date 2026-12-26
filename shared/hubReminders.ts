@@ -4,12 +4,15 @@
 //  The teacher's choices are in workspace.notify (see shared/hubNotify.ts).
 import { calendarEvents } from "./hubHidden";
 import { clock12, type Workspace } from "./teacherHub";
-import { HUB_MORNING_WINDOW_MINUTES, cleanHubNotify } from "./hubNotify";
+import { HUB_MORNING_WINDOW_MINUTES, cleanHubNotify, onVacation } from "./hubNotify";
 import { iepReminders } from "./hubIep";
 import { dailyReminderPlan, dueDailyReminders } from "./dailyCheckins";
-import { SEND_WINDOW_MINUTES as SEND_WINDOW } from "./todoNotify";
+import { SEND_WINDOW_MINUTES as SEND_WINDOW, type Weekday } from "./todoNotify";
+import { newsReminders } from "./newsReminders";
+import { cleanWorkReads } from "./workReads";
 
-export type HubReminder = { key: string; title: string; body: string; url: string };
+/** `news`: a News alert whose headline the server fills in (shared/newsReminders.ts). */
+export type HubReminder = { key: string; title: string; body: string; url: string; news?: { topic: string; place: string; index: number; mode?: "headline" | "brief" | "follow" } };
 
 export const HUB_REMINDER_URL = "/#/workhub";
 export const EVENT_HEADS_UP_MINUTES = 15;
@@ -64,6 +67,8 @@ const daysEvents = (workspace: Workspace, date: string) => {
 };
 export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: string, sent: Record<string, unknown> = {}): HubReminder[] {
   const { date, minutes } = localParts(nowMs, timeZone);
+  // Vacation mode: nothing from WorkHub while it's on (shared/hubNotify.ts).
+  if (onVacation(cleanHubNotify((workspace as any)?.notify), date)) return [];
   const prefs = cleanHubNotify(workspace.notify);
   const ahead = prefs.headsUp.minutes;
   const out: HubReminder[] = [];
@@ -78,7 +83,7 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
       const key = `event:${event.id}:${event.date}:${event.start}`;
       if (sent[key]) continue;
       const where = event.location ? ` · ${event.location}` : "";
-      out.push({ key, title: event.title || "Event", body: `Starts at ${clock12(event.start)}${where}`, url: HUB_REMINDER_URL });
+      out.push({ key, title: event.title || "Event", body: `Starts at ${clock12(event.start)}${where}`, url: `${HUB_REMINDER_URL}?go=calendar&focus=${encodeURIComponent(`event:${event.id}`)}` });
     }
   }
 
@@ -88,7 +93,7 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
       const key = `meeting:${meeting.id}:${date}:${meeting.time}`;
       if (sent[key]) continue;
       const where = meeting.room ? ` · ${meeting.room}` : "";
-      out.push({ key, title: `${meeting.type || "Meeting"}${meeting.student ? `: ${meeting.student}` : ""}`, body: `Starts at ${clock12(meeting.time)}${where}`, url: HUB_REMINDER_URL });
+      out.push({ key, title: `${meeting.type || "Meeting"}${meeting.student ? `: ${meeting.student}` : ""}`, body: `Starts at ${clock12(meeting.time)}${where}`, url: `${HUB_REMINDER_URL}?go=calendar` });
     }
   }
 
@@ -97,7 +102,7 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
       if (task.done || (task.dueDate || "").slice(0, 10) !== date || !task.dueTime || !soon(toMinutes(task.dueTime))) continue;
       const key = `task:${task.id}:${date}:${task.dueTime}`;
       if (sent[key]) continue;
-      out.push({ key, title: task.title || "To-do", body: `Due at ${clock12(task.dueTime)}`, url: HUB_REMINDER_URL });
+      out.push({ key, title: task.title || "To-do", body: `Due at ${clock12(task.dueTime)}`, url: `${HUB_REMINDER_URL}?go=tasks&task=${encodeURIComponent(task.id)}` });
     }
   }
 
@@ -105,7 +110,7 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
   // Health & Fitness check-ins remind from LifeHub, so they aren't sent twice.
   if (workspace.daily) {
     const plan = dailyReminderPlan({ settings: workspace.daily, cooked: false, family: { habits: [], routines: [], notify: undefined as never }, habits: false, routines: false }, date);
-    out.push(...dueDailyReminders(plan, { date, minutes, sent, keyPrefix: "daily:", url: HUB_REMINDER_URL, followUps: 0, every: 60, window: SEND_WINDOW }));
+    out.push(...dueDailyReminders(plan, { date, minutes, sent, keyPrefix: "daily:", url: HUB_REMINDER_URL, link: (id) => id === "custom:wartime" ? `${HUB_REMINDER_URL}?go=wartime` : `${HUB_REMINDER_URL}?go=tasks&focus=${encodeURIComponent(`checkin:${id}`)}`, followUps: 0, every: 60, window: SEND_WINDOW }));
   }
 
   const from = toMinutes(prefs.morning.time) ?? MORNING_FROM_HOUR * 60;
@@ -126,6 +131,12 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
         out.push({ key, title: "Today in your Arise WorkHub", body: `${bits.join(", ")}.${next}`, url: HUB_REMINDER_URL });
       }
     }
+  }
+  // News alerts for WorkHub's News plugin (Dec 16, 2026): only once News is added to WorkHub.
+  if (((workspace as any).sheetsInstalled ?? []).includes?.("work-news")) {
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() as Weekday;
+    const now = (hm: string) => { const at = toMinutes(hm); return at !== null && minutes >= at && minutes < at + SEND_WINDOW; };
+    out.push(...newsReminders(prefs.news, cleanWorkReads((workspace as any).reads).news, { date, weekday, sent, now, url: `${HUB_REMINDER_URL}?go=pro&app=news`, keyPrefix: "work:" }));
   }
   // IEP: progress checks coming up or missed, and IEP and reevaluation dates getting close (shared/hubIep.ts).
   if (prefs.morning.on && minutes >= from) {

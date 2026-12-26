@@ -25,7 +25,8 @@ test("on touch screens fields write at 16px so iPhone never zooms while typing",
 });
 
 test("night mode reaches the Pro apps, Office and AI Apps, and dark written colours turn light", () => {
-  for (const p of ["ProApps", "AriseOffice", "PremiumStudio"]) assert.match(readFileSync(new URL(`../client/src/pages/${p}.tsx`, import.meta.url), "utf8"), /\$\{hubNightClass\(\)\}/, p);
+  // AriseOffice only sends old links into the hub now (Dec 6, 2026); Essentials takes the hub's night mode there.
+  for (const p of ["ProApps", "PremiumStudio"]) assert.match(readFileSync(new URL(`../client/src/pages/${p}.tsx`, import.meta.url), "utf8"), /\$\{hubNightClass\(\)\}/, p);
   const css = readFileSync(new URL("../client/src/pages/todoNight.css", import.meta.url), "utf8");
   assert.ok(css.includes('.todo-night [class*="text-[#2"]') && css.includes('.todo-night [class*="bg-[#f"]'));
 });

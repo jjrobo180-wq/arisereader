@@ -1,5 +1,5 @@
 name: App Store screens
-# Phone-size screenshots of Arise To Duo and Podster to check layouts, buttons and colors before a release.
+# Phone-size screenshots of Arise To Do and Podster to check layouts, buttons and colors before a release.
 # Run it from the Actions tab (Run workflow); the pictures are in the run's "app-store-screens" artifact.
 on:
   workflow_dispatch:
@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - name: Build Arise and Podster
         run: |
-          npx vite build
-          npx vite build --config podscroll/vite.config.ts
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config podscroll/vite.config.ts
       - name: Build the Arise Notes looks preview (Notes needs an account, so its looks are drawn here)
         run: |
           mkdir -p dist/public/notes-looks
@@ -41,7 +41,7 @@ jobs:
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
       - name: Take the screenshots
         run: node script/appStoreScreens.mjs
       - name: Keep the screenshots on the app-store-screens branch too (readable without downloading the artifact)

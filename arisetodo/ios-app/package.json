@@ -2,7 +2,7 @@
   "name": "arisetodo-ios",
   "version": "0.1.0",
   "private": true,
-  "description": "Arise To Duo iPhone app",
+  "description": "Arise To Do iPhone app",
   "scripts": {
     "ios:add": "cap add ios",
     "ios:sync": "cap sync ios",
@@ -25,7 +25,10 @@
     "arise-widgets": "file:../../native/arise-widgets",
     "arise-native": "file:../../native/arise-native",
     "arise-watch": "file:../../native/arise-watch",
-    "arise-store": "file:../../native/arise-store"
+    "arise-store": "file:../../native/arise-store",
+    "arise-local-ai": "file:../../native/arise-local-ai",
+    "arise-carplay": "file:../../native/arise-carplay",
+    "arise-location": "file:../../native/arise-location"
   },
   "devDependencies": {
     "@capacitor/cli": "8.0.0"

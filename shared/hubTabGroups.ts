@@ -4,8 +4,8 @@
 import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
-  | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "gradeplans" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email";
+  | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "bible" | "study" | "sports" | "weather";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -24,7 +24,7 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "schedules", label: "Student schedules", tabs: ["schedules"] },
   // IEP is one place in the menu: meetings, notes, accommodations and progress on its own page, with the
   // Caseload and Minutes screens opened from inside it (they used to be separate menu items).
-  { id: "iep", label: "IEP", tabs: ["iep", "caseload", "minutes"] },
+  { id: "iep", label: "Case Manager", tabs: ["iep", "caseload", "minutes"] },
   // Prep: the planning-period checklist of jobs that repeat. Its own plugin, not part of IEP.
   { id: "prep", label: "Prep", tabs: ["prep"] },
   // Focus: focus blocks with breaks; in the iPhone app each shows in the Dynamic Island.
@@ -36,16 +36,20 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "profiles", label: "Student profiles", tabs: ["profiles"] },
   // Makeup tests (shared/hubMakeups.ts): replaced the Plugin Kit list of the same name.
   { id: "makeups", label: "Makeup tests", tabs: ["makeups"] },
+  // Missing work & retakes (shared/hubRetakes.ts): each missing or low assignment from the first email to done.
+  { id: "retakes", label: "Missing work & retakes", tabs: ["retakes"] },
   // Grade Plans (shared/gradePlans.ts): plans for missing and failed work, with emails and a retake time.
-  { id: "gradeplans", label: "Grade Plans", tabs: ["gradeplans"] },
+  { id: "gradeplans", label: "Missing and Make up Work Plans", tabs: ["gradeplans"] },
+  // Problem Solver (shared/problemSolver.ts): snap a problem, get checked steps and the answer.
+  { id: "solver", label: "Problem Solver", tabs: ["solver"] },
   { id: "coach", label: "Coach", tabs: ["coach"] },
   { id: "goals", label: "Goals", tabs: ["goals"] },
   { id: "tasks", label: "Tasks", tabs: ["tasks"] },
   { id: "notes", label: "Notes", tabs: ["notes"] },
   { id: "journal", label: "Journal", tabs: ["journal"] },
-  { id: "lessons", label: "Lessons", tabs: ["lessons"] },
+  { id: "lessons", label: "Lesson Planning", tabs: ["lessons"] },
   { id: "gradebook", label: "Gradebook", tabs: ["gradebook"] },
-  { id: "behavior", label: "Behavior", tabs: ["behavior"] },
+  { id: "behavior", label: "Student Behavior", tabs: ["behavior"] },
   // Hall passes and the Student wall (posts, messages and family links) are their own plugins, shared
   // with families and staff the same way as Behavior, Attendance and Gradebook (server/classRecords.ts).
   { id: "passes", label: "Hall passes", tabs: ["passes"] },
@@ -53,6 +57,30 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "wall", label: "Student wall", tabs: ["wall"] },
   { id: "parents", label: "Parents", tabs: ["parents"] },
   { id: "email", label: "Email", tabs: ["email"] },
+  // Arise Screen: movies and shows with trailers as a swipe feed (shared/screenFeed.ts), the same plugin as in LifeHub.
+  { id: "screen", label: "Arise Movies", tabs: ["screen"] },
+  // Wartime: World War II on the same day it happened (shared/wartime.ts), the same plugin as in LifeHub.
+  { id: "wartime", label: "Wartime", tabs: ["wartime"] },
+  // Fidget Spinners: the same ten spinners as in LifeHub.
+  { id: "spinners", label: "Fidget Spinners", tabs: ["spinners"] },
+  // Online quizzes (shared/onlineQuiz.ts): kids take them on their laptops; the same in LifeHub and FamilyHub.
+  { id: "quizzes", label: "Arise Quizzes", tabs: ["quizzes"] },
+  // The step-by-step kind (a reading part, then its question), to try beside Online quizzes and keep one.
+  { id: "stepquizzes", label: "Step-by-step quizzes", tabs: ["stepquizzes"] },
+  // Arise Chat (shared/teamChat.ts): Teams-style chat; the same plugin in LifeHub and FamilyHub.
+  { id: "teamchat", label: "Arise Messenger", tabs: ["teamchat"] },
+  // Daily Check-in: the 60-second check-in card, added from the Plugin Store (off until then).
+  { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
+  // Family Safety (shared/familySafety.ts): the same plugin as in FamilyHub and LifeHub.
+  { id: "safety", label: "Family Safety", tabs: ["safety"] },
+  // Sports (shared/todoSports.ts): the same plugin as in LifeHub and FamilyHub.
+  { id: "sports", label: "Sports", tabs: ["sports"] },
+  // Weather (Dec 16, 2026): the same plugin as in LifeHub and FamilyHub.
+  { id: "weather", label: "Weather", tabs: ["weather"] },
+  // Study (shared/study.ts): Quizlet-style sets, flashcards, Learn and Match; the same plugin as in LifeHub and FamilyHub.
+  { id: "study", label: "Study", tabs: ["study"] },
+  // Bible (shared/bibleDaily.ts): the same plugin as in LifeHub and FamilyHub.
+  { id: "bible", label: "Bible", tabs: ["bible"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
@@ -60,18 +88,18 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
 /** What a tab is called on the row of buttons inside its group. */
 export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   start: "Getting started", calendar: "Calendar", schedules: "Student schedules",
-  iep: "IEP", caseload: "Caseload", minutes: "Minutes", prep: "Prep", focus: "Focus", incidents: "Incident reports", oneonone: "1-on-1 meetings", profiles: "Student profiles", makeups: "Makeup tests", gradeplans: "Grade Plans", coach: "Coach",
+  iep: "Case Manager", caseload: "Caseload", minutes: "Minutes", prep: "Prep", focus: "Focus", incidents: "Incident reports", oneonone: "1-on-1 meetings", profiles: "Student profiles", makeups: "Makeup tests", gradeplans: "Missing and Make up Work Plans", solver: "Problem Solver", coach: "Coach",
   goals: "Goals",
   tasks: "Tasks", notes: "Notes", journal: "Journal",
-  lessons: "Lessons", gradebook: "Gradebook",
-  behavior: "Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email",
+  lessons: "Lesson Planning", gradebook: "Gradebook",
+  behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
+  parents: "Parents", email: "Email", screen: "Arise Movies", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
 
 /** A group's name when only one of its tabs shows. */
-const ALONE: Partial<Record<HubTab, string>> = { iep: "IEP", caseload: "IEP", minutes: "IEP", schedules: "Schedules" };
+const ALONE: Partial<Record<HubTab, string>> = { iep: "Case Manager", caseload: "Case Manager", minutes: "Case Manager", schedules: "Schedules" };
 
 export function groupOf(tab: HubTab) {
   return HUB_GROUPS.find((g) => g.tabs.includes(tab)) ?? HUB_GROUPS[0];
@@ -107,7 +135,8 @@ export function visibleGroups(visible: Partial<Record<HubTab, boolean>>, order?:
   const ids = ["home", ...cleanGroupOrder(order ?? [])];
   return ids
     .map((id) => HUB_GROUPS.find((g) => g.id === id))
-    .filter((g): g is (typeof HUB_GROUPS)[number] => !!g && groupTabs(g.id, visible, isAdmin).length > 0);
+    // Arise Reader came off every hub's menu (the owner, Dec 6, 2026): it is its own app (/reader), not a hub plugin.
+    .filter((g): g is (typeof HUB_GROUPS)[number] => !!g && g.id !== "arise" && groupTabs(g.id, visible, isAdmin).length > 0);
 }
 
 /** Where tapping a group goes: the tab used last in it, if it still shows, else its first tab. */

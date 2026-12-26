@@ -9,12 +9,16 @@
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import {
-  MAX_WIDGETS, WIDGET_CITIES, WIDGET_DEFS, WIDGET_GROUPS, WIDGET_SIZES, WIDGET_THEMES, cleanWidgets, dayKey, newWidget, themeOf, widgetDef,
+  MAX_WIDGETS, WIDGET_CITIES, WIDGET_DEFS, WIDGET_GROUPS, WIDGET_SIZES, WIDGET_THEMES, cleanWidgets, dayKey, newWidget, sizesFor, themeOf, widgetDef, widgetThemeOf,
   type WidgetGroup, type WidgetItem, type WidgetSize,
 } from "@shared/widgets";
 import { WIDGET_CSS, WidgetFace, fontOf, useNow } from "./WidgetFace";
+import { LaunchWidget, isLaunchType } from "./LaunchFaces";
+import { useNight } from "@/lib/useNight";
+/** A widget's theme, in its night colors while the hub is at night. */
+function useThemeOf() { const night = useNight("life"); return (id: string | undefined) => widgetThemeOf(id, night); }
 
-const SPAN: Record<WidgetSize, string> = { small: "col-span-1 row-span-1", wide: "col-span-2 row-span-1", large: "col-span-2 row-span-2" };
+const SPAN: Record<WidgetSize, string> = { small: "col-span-1 row-span-1", wide: "col-span-2 row-span-1", large: "col-span-2 row-span-2", full: "col-span-2 row-span-4" };
 /** One grid row: small widgets are about square on a phone. */
 export const ROW = "clamp(8.5rem, 22vw, 10.5rem)";
 /** Sizes in order, for the resize handle to step through. */
@@ -22,6 +26,7 @@ const SIZE_ORDER: WidgetSize[] = ["small", "wide", "large"];
 /** How many pixels of drag it takes to step the resize handle to the next size. */
 const RESIZE_STEP_PX = 56;
 const GROUP_NOTE: Record<WidgetGroup, string> = {
+  "Quick launch": "Full-size launchers, like the iPhone Home Screen ones: every button opens that part of the app.",
   Clocks: "Ten ways to tell the time, from classic to binary.",
   Calendars: "Today, this week, this month and the whole year.",
   Countdowns: "What's coming, what's done, and how far through the day you are.",
@@ -32,7 +37,8 @@ const GROUP_NOTE: Record<WidgetGroup, string> = {
 
 /** A widget's outside: its theme's background, text colour, border and typeface. */
 export function Shell({ item, children, className = "", style, onPointerDown }: { item: WidgetItem; children: React.ReactNode; className?: string; style?: CSSProperties; onPointerDown?: (e: ReactPointerEvent<HTMLDivElement>) => void }) {
-  const t = themeOf(item.theme);
+  const t = useThemeOf()(item.theme);
+  // A quick launch widget brings its own card (LaunchFaces.tsx): no theme, padding or border around it.
   return (
     <div className={`relative h-full overflow-hidden rounded-[1.6rem] p-4 ${className}`} onPointerDown={onPointerDown}
       style={{ background: t.bg, color: t.fg, fontFamily: fontOf(t), border: t.border === "transparent" ? "none" : `${t.id === "bold" ? 3 : 1}px solid ${t.border}`, boxShadow: t.id === "bold" ? "4px 4px 0 #000" : "0 1px 2px rgba(15,23,42,.06)", ...style }}>
@@ -115,12 +121,12 @@ function useWidgetResize(onResize: (id: string, size: WidgetSize) => void) {
   const [resizingId, setResizingId] = useState<string | null>(null);
   const [previewSize, setPreviewSize] = useState<WidgetSize | null>(null);
 
-  const start = (e: ReactPointerEvent<HTMLButtonElement>, id: string, startSize: WidgetSize) => {
+  const start = (e: ReactPointerEvent<HTMLButtonElement>, id: string, startSize: WidgetSize, order: WidgetSize[] = SIZE_ORDER) => {
     e.preventDefault();
     e.stopPropagation();
     const pointerId = e.pointerId;
     const startX = e.clientX, startY = e.clientY;
-    const startIndex = SIZE_ORDER.indexOf(startSize);
+    const startIndex = Math.max(0, order.indexOf(startSize));
     setResizingId(id);
     setPreviewSize(startSize);
     let current = startSize;
@@ -129,8 +135,8 @@ function useWidgetResize(onResize: (id: string, size: WidgetSize) => void) {
       const dx = ev.clientX - startX, dy = ev.clientY - startY;
       const dist = Math.max(dx, dy); // corner drag: either axis growing counts as "bigger"
       const steps = Math.round(dist / RESIZE_STEP_PX);
-      const nextIndex = Math.min(SIZE_ORDER.length - 1, Math.max(0, startIndex + steps));
-      current = SIZE_ORDER[nextIndex];
+      const nextIndex = Math.min(order.length - 1, Math.max(0, startIndex + steps));
+      current = order[nextIndex];
       setPreviewSize(current);
     };
     const finish = (ev: PointerEvent) => {
@@ -157,6 +163,7 @@ export default function WidgetBoard({ items: raw, setItems, makeId, accent = "bg
   /** The hub's main button colour (a Tailwind background class). */
   accent?: string;
 }) {
+  const tOf = useThemeOf();
   const items = useMemo(() => cleanWidgets(raw), [raw]);
   const now = useNow(1000);
   const [gallery, setGallery] = useState(false);
@@ -203,13 +210,15 @@ export default function WidgetBoard({ items: raw, setItems, makeId, accent = "bg
                 <Shell item={w} className={`group relative ${arranging ? "outline outline-2 outline-offset-2 outline-slate-400" : ""} ${isDropTarget ? "ring-2 ring-offset-2 ring-slate-900" : ""}`}
                   onPointerDown={arranging ? (e) => reorder.start(e, w.id) : undefined}
                   style={{ touchAction: arranging ? "none" : undefined, cursor: arranging ? "grab" : undefined }}>
-                  <WidgetFace item={w} theme={themeOf(w.theme)} now={now} size={liveSize} onChange={(p) => patch(w.id, p)} />
+                  {isLaunchType(w.type)
+                    ? <LaunchWidget type={w.type} theme={tOf(w.theme)} inert={arranging} />
+                    : <WidgetFace item={w} theme={tOf(w.theme)} now={now} size={liveSize} onChange={(p) => patch(w.id, p)} />}
                   <button type="button" onClick={() => setEditing(w.id)} aria-label={`Change ${widgetDef(w.type)?.name ?? "widget"}`}
                     className={`absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-base font-bold shadow-md transition focus-visible:opacity-100 active:scale-90 ${arranging ? "opacity-100" : "pointer-events-none opacity-0 focus-visible:pointer-events-auto [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100"}`}
                     style={{ background: "#ffffff", color: "#0f172a" }} data-testid={`widget-edit-${w.type}`}>✎</button>
                   {arranging && (
                     <button type="button" aria-label={`Resize ${widgetDef(w.type)?.name ?? "widget"}`} data-testid={`widget-resize-${w.type}`}
-                      onPointerDown={(e) => resize.start(e, w.id, w.size)}
+                      onPointerDown={(e) => resize.start(e, w.id, w.size, sizesFor(w.type))}
                       className="absolute bottom-2 right-2 inline-flex h-9 w-9 touch-none items-center justify-center rounded-full text-sm font-bold shadow-md active:scale-90"
                       style={{ background: "#ffffff", color: "#0f172a", cursor: "nwse-resize" }}>
                       <svg aria-hidden width="14" height="14" viewBox="0 0 14 14"><path d="M12 2 2 12M12 7 7 12M12 12h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -277,13 +286,16 @@ export function useWidgetKit(raw: unknown, setItems: (update: (items: WidgetItem
 
 /** One widget's face in its themed shell, filling whatever box it is put in. */
 export function WidgetCell({ item, now, onChange }: { item: WidgetItem; now: Date; onChange?: (p: Partial<WidgetItem>) => void }) {
-  return <Shell item={item}><WidgetFace item={item} theme={themeOf(item.theme)} now={now} size={item.size} onChange={onChange ?? (() => {})} /></Shell>;
+  const tOf = useThemeOf();
+  if (isLaunchType(item.type)) return <Shell item={item}><LaunchWidget type={item.type} theme={tOf(item.theme)} /></Shell>;
+  return <Shell item={item}><WidgetFace item={item} theme={tOf(item.theme)} now={now} size={item.size} onChange={onChange ?? (() => {})} /></Shell>;
 }
 
 // ── Gallery ──────────────────────────────────────────────────────────────────
 
 function Gallery({ now, onAdd, onClose, accent }: { now: Date; onAdd: (type: string) => void; onClose: () => void; accent: string }) {
-  const [group, setGroup] = useState<WidgetGroup>("Clocks");
+  const tOf = useThemeOf();
+  const [group, setGroup] = useState<WidgetGroup>("Quick launch");
   const [mood, setMood] = useState<"all" | "fun" | "serious">("all");
   const list = WIDGET_DEFS.filter((d) => d.group === group && (mood === "all" || d.mood === mood || d.mood === "both"));
   return (
@@ -306,8 +318,8 @@ function Gallery({ now, onAdd, onClose, accent }: { now: Date; onAdd: (type: str
             const sample = newWidget(d.id, `preview-${d.id}`, dayKey(now))!;
             return (
               <div key={d.id} className="flex flex-col gap-3 rounded-3xl border border-slate-200 bg-slate-50 p-3">
-                <div className={`pointer-events-none ${d.size === "small" ? "mx-auto aspect-square w-40" : "h-40"}`} aria-hidden>
-                  <Shell item={sample}><WidgetFace item={sample} theme={themeOf(sample.theme)} now={now} size={d.size === "large" ? "wide" : d.size} /></Shell>
+                <div className={`pointer-events-none ${d.size === "small" ? "mx-auto aspect-square w-40" : isLaunchType(d.id) ? "h-64" : "h-40"}`} aria-hidden>
+                  <Shell item={sample}>{isLaunchType(d.id) ? <LaunchWidget type={d.id} theme={tOf(sample.theme)} inert /> : <WidgetFace item={sample} theme={tOf(sample.theme)} now={now} size={d.size === "large" ? "wide" : d.size} />}</Shell>
                 </div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0"><p className="font-bold text-slate-900">{d.name}</p><p className="text-sm text-slate-600">{d.blurb}</p></div>
@@ -330,6 +342,7 @@ const field = "mt-1 block min-h-11 w-full rounded-xl border border-slate-200 bg-
 function Settings({ item, now, onChange, onRemove, onMove, onClose, accent }: {
   item: WidgetItem; now: Date; onChange: (p: Partial<WidgetItem>) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void; accent: string;
 }) {
+  const tOf = useThemeOf();
   const def = widgetDef(item.type)!;
   const has = (o: (typeof def.options)[number]) => def.options.includes(o);
   const tzs = item.tzs?.length ? item.tzs : ["America/New_York", "Europe/London", "Asia/Tokyo"];
@@ -345,8 +358,8 @@ function Settings({ item, now, onChange, onRemove, onMove, onClose, accent }: {
         <button type="button" onClick={onClose} className={`min-h-11 rounded-xl px-5 text-sm font-semibold text-white ${accent}`}>Done</button>
       </div>}>
       <div className="space-y-5" data-testid="widget-settings">
-        <div className={`pointer-events-none mx-auto ${item.size === "small" ? "aspect-square w-44" : item.size === "wide" ? "h-40 w-full" : "aspect-square w-full max-w-sm"}`} aria-hidden>
-          <Shell item={item}><WidgetFace item={item} theme={themeOf(item.theme)} now={now} size={item.size} /></Shell>
+        <div className={`pointer-events-none mx-auto ${item.size === "full" ? "h-[30rem] w-full max-w-sm" : item.size === "small" ? "aspect-square w-44" : item.size === "wide" ? "h-40 w-full" : "aspect-square w-full max-w-sm"}`} aria-hidden>
+          <Shell item={item}>{isLaunchType(item.type) ? <LaunchWidget type={item.type} theme={tOf(item.theme)} inert /> : <WidgetFace item={item} theme={tOf(item.theme)} now={now} size={item.size} />}</Shell>
         </div>
 
         <fieldset>
@@ -365,7 +378,7 @@ function Settings({ item, now, onChange, onRemove, onMove, onClose, accent }: {
         <fieldset>
           <legend className="text-sm font-semibold text-slate-700">Size</legend>
           <div className="mt-2 flex gap-2" role="radiogroup" aria-label="Size">
-            {WIDGET_SIZES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={item.size === s.id} onClick={() => onChange({ size: s.id })}
+            {WIDGET_SIZES.filter((s) => sizesFor(item.type).includes(s.id)).map((s) => <button key={s.id} type="button" role="radio" aria-checked={item.size === s.id} onClick={() => onChange({ size: s.id })}
               className={`min-h-11 flex-1 rounded-xl text-sm font-semibold transition ${item.size === s.id ? `${accent} text-white` : "bg-slate-100 text-slate-700"}`} data-testid={`widget-size-${s.id}`}>{s.label}</button>)}
           </div>
         </fieldset>

@@ -1,0 +1,12 @@
+# Checks that arisetodo.com's API answers, and how fast (run by hand when an app sits on a loading screen).
+name: Server probe
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for path in /api/version /api/auth/me /api/teacher-hub/workspace /api/arise-todo/workspace /api/hub-spaces /app; do
+            curl -s -o /tmp/body -w "$path -> %{http_code} in %{time_total}s, %{size_download} bytes\n" --max-time 40 "https://arisetodo.com$path" || echo "$path -> no answer in 40s"
+            head -c 200 /tmp/body; echo
+          done

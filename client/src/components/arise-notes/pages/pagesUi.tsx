@@ -2,7 +2,7 @@
 // appearance picker and the folder sheet.
 import { useEffect, useState, type CSSProperties } from "react";
 import { Fingerprint, KeyRound, Lock } from "lucide-react";
-import { PAGE_COLORS, PAGE_FONTS, PAGE_FONT_IDS, PAPER_THEMES, PAPER_THEME_IDS, type Folder, type PageLook, type PageMeta, type PageSettings, type Vault } from "@shared/arisePages";
+import { PAGE_COLORS, PAGE_FONTS, PAGE_FONT_IDS, PAPER_THEMES, paperColors, PAPER_THEME_IDS, type Folder, type PageLook, type PageMeta, type PageSettings, type Vault } from "@shared/arisePages";
 import { Btn, Notice, Sheet, Toggle } from "../ui";
 import { useAppearance } from "../appearance";
 import { pagesSyncFor, type PagesSync, type SyncState } from "./pagesSync";
@@ -36,8 +36,8 @@ export function loadPageFont(id: keyof typeof PAGE_FONTS) {
 }
 
 /** The note's paper as CSS: colour, font, size, spacing, ruled lines. */
-export function lookStyle(look: PageLook): CSSProperties {
-  const t = PAPER_THEMES[look.theme];
+export function lookStyle(look: PageLook, dark = false): CSSProperties {
+  const t = paperColors(look.theme, dark);
   const lh = Math.round(look.size * look.spacing);
   const lines = look.lines === "lined" ? `repeating-linear-gradient(to bottom, transparent 0, transparent ${lh - 1}px, ${t.line} ${lh - 1}px, ${t.line} ${lh}px)`
     : look.lines === "grid" ? `linear-gradient(${t.line} 1px, transparent 1px), linear-gradient(90deg, ${t.line} 1px, transparent 1px)`

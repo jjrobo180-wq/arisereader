@@ -1,7 +1,7 @@
 name: Sign-up check (a new family, start to payment, in a browser)
 # The Reader iPhone app's pages and the website, in an iPhone-sized Safari (WebKit), with a fake server:
 # a parent signs up, lands on the plan page, taps a plan, and Safari opens signed in on the payment page.
-# Also To Duo's sign-up. Screenshots and results go to the signup-check branch. See script/readerSignupCheck.mjs.
+# Also To Do's sign-up. Screenshots and results go to the signup-check branch. See script/readerSignupCheck.mjs.
 on:
   workflow_dispatch:
   push:
@@ -36,13 +36,13 @@ jobs:
       - name: Build the app's pages (as inside the iPhone apps)
         run: |
           grep -rl 'window.location.protocol === "capacitor:"' client/src | xargs sed -i 's/window.location.protocol === "capacitor:"/true/g'
-          VITE_NATIVE_APP=reader npx vite build && mv dist/public dist-app
-          VITE_NATIVE_APP=todo npx vite build && mv dist/public dist-todo
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=reader npx vite build && mv dist/public dist-app
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=todo npx vite build && mv dist/public dist-todo
           git checkout -- client/src
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps webkit
+          npx playwright install --with-deps webkit || { sleep 20; npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps webkit; }
       - name: Sign up, plan, pay
         timeout-minutes: 10
         run: node script/readerSignupCheck.mjs

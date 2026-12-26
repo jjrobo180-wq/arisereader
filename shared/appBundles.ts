@@ -5,7 +5,8 @@
 // everyone who already added one of them keeps it, now inside the new plugin.
 import type { FamilySection } from "./familyHub";
 
-/** "healthlite" is retired (no bundle): kept in the type so saved choices still read. */
+/** "healthlite" and "dailyhub" are retired (no bundle): kept in the type so saved choices still read. Daily Reads
+ *  (Dec 15, 2026) is four plugins again: News, Today in history, What's trending and Dictionary. */
 export type BundleId = "healthlite" | "inspire" | "kitchen" | "moneyhub" | "homehub" | "datehub" | "dailyhub" | "listhub" | "focushub";
 export type BundleMember = { id: FamilySection; label?: string; detail?: string };
 export type Bundle = {
@@ -35,8 +36,8 @@ export const BUNDLES: Bundle[] = [
   {
     id: "inspire", section: "inspire", name: "Journal & Inspiration", category: "Inspiration", icon: "NotebookPen", color: "#8b5cf6",
     tagline: "Journal, quotes, gratitude and more",
-    description: "Your daily moment of calm in one plugin: a journal with prompts, a motivational quote every day, gratitude, affirmations, pep talks and the Bible. Pick the pages you want and skip the rest.",
-    features: ["A journal with daily prompts", "A motivational quote every day", "Gratitude, affirmations and pep talks", "Verse of the day"],
+    description: "Your daily moment of calm in one plugin: a journal with prompts, a motivational quote every day, gratitude, affirmations and pep talks. Pick the pages you want and skip the rest.",
+    features: ["A journal with daily prompts", "A motivational quote every day", "Gratitude, affirmations and pep talks"],
     pickerTitle: "Pick your pages", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
     fixed: [],
     groups: [
@@ -48,17 +49,17 @@ export const BUNDLES: Bundle[] = [
         { id: "quotes", label: "Daily quote", detail: "A motivational quote every day" },
         { id: "affirmations" as FamilySection, label: "Affirmations" },
         { id: "pep-talks" as FamilySection, label: "Pep talks" },
-        { id: "bible", label: "Bible", detail: "Verse of the day and any passage" },
       ] },
     ],
   },
   {
     id: "kitchen", section: "kitchen", name: "Kitchen", category: "Kitchen", icon: "ChefHat", color: "#ea580c",
     tagline: "Plan meals, shop, cook",
-    description: "Plan the week, tap once to put what you need on your shopping list, and shop with one clean checklist. Your recipes live right here too. Add a pantry, freezer or kitchen timers if you want them.",
-    features: ["Plan the week in a glance", "One-tap shopping list from your plan or a recipe", "A clean, sorted checklist", "Recipes, pantry, freezer and timers if you want them"],
-    pickerTitle: "Extras for your kitchen", pickerIntro: "Shop, Plan and Recipes are always here. Add anything else you would use.",
-    fixed: ["meals", "grocery", "recipes"],
+    description: "Plan the week, tap once to put what you need on your shopping list, and shop with one clean checklist. Add a pantry, freezer or kitchen timers if you want them. Your recipes, with cook mode, are in the Recipes plugin.",
+    features: ["Plan the week in a glance", "One-tap shopping list from your plan", "A clean, sorted checklist", "Pantry, freezer and timers if you want them"],
+    pickerTitle: "Extras for your kitchen", pickerIntro: "Shop and Plan are always here. Add anything else you would use.",
+    // Recipes left the Kitchen for a Premium plugin of its own (Dec 14, 2026).
+    fixed: ["meals", "grocery"],
     groups: [
       { title: "Add to your kitchen", members: [
         { id: "timers", label: "Timers", detail: "Run several kitchen timers at once" },
@@ -84,13 +85,13 @@ export const BUNDLES: Bundle[] = [
   {
     id: "moneyhub", section: "moneyhub", name: "Money", category: "Money & home", icon: "Wallet", color: "#059669",
     tagline: "Budget, bills, loans and savings in one place",
-    description: "All your money tools in one plugin. Pick the pages you want, like a budget, subscriptions, loans, IOUs, allowance, savings jars, gift cards or a tip calculator, and switch between them with one tap.",
+    description: "All your money tools in one plugin. Pick the pages you want, like a budget, Arise Bank (your bank and card accounts, which fill in your spending), subscriptions, loans, IOUs, allowance, savings jars, gift cards or a tip calculator, and switch between them with one tap.",
     features: ["Pick only the pages you need", "Budget, bills and subscriptions", "Loans, mortgage and IOUs", "Allowance, savings jars and gift cards"],
     pickerTitle: "Pick your money tools", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
-    fixed: [],
+    // Budget & bills and Arise Bank are one: always there, side by side (Dec 7, 2026). The rest are picked.
+    fixed: ["money", "arise-bank"] as FamilySection[],
     groups: [
       { title: "Everyday", members: [
-        { id: "money" as FamilySection, label: "Budget & bills" },
         { id: "subscriptions" as FamilySection },
         { id: "jars" as FamilySection },
         { id: "tips" as FamilySection }
@@ -137,22 +138,6 @@ export const BUNDLES: Bundle[] = [
         { id: "gifts" as FamilySection },
         { id: "wishlist" as FamilySection },
         { id: "countdowns" as FamilySection }
-      ] },
-    ],
-  },
-  {
-    id: "dailyhub", section: "dailyhub", name: "Daily Reads", category: "Everyday", icon: "Newspaper", color: "#475569",
-    tagline: "News, history, trending and the dictionary",
-    description: "A little to read every day in one plugin. Pick news, today in history, what is trending and a dictionary.",
-    features: ["Pick only the pages you need", "News and trending", "Today in history", "A dictionary"],
-    pickerTitle: "Pick your reads", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
-    fixed: [],
-    groups: [
-      { title: "Read", members: [
-        { id: "news" as FamilySection },
-        { id: "history" as FamilySection },
-        { id: "trending" as FamilySection },
-        { id: "dictionary" as FamilySection }
       ] },
     ],
   },

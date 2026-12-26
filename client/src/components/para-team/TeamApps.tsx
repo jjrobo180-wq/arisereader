@@ -2,7 +2,7 @@
 // Polls, every Plugin Kit app from both hubs, and the Office apps) can be added to a team. Added
 // apps show in the team's menu and work just as they do in LifeHub, on one shared copy of the data
 // that everyone on the team sees and changes (shared/paraApps.ts). Office apps open the person's
-// own Arise Office, since those files belong to one account.
+// own Arise WorkHub Essentials, since those files belong to one account.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Lock, Plus, Puzzle, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { ICONS } from "@/components/plugin-store/PluginStore";
@@ -52,7 +52,7 @@ export function TeamStore() {
   const removeApp = (a: ParaApp) => setApps(settings.apps.filter((k) => k !== a.key), `${a.name} removed. Add it back any time; what's in it is kept.`);
 
   return <>
-    <SectionHead title="Plugin Gallery" line={`${all.length} apps from the Arise Plugin Gallery, ready for your team: polls, sign-up lists, trackers, checklists, calculators and more. What you put in a team app is shared with everyone on the team.`} />
+    <SectionHead title="Plugin Store" line={`${all.length} apps from the Arise Plugin Store, ready for your team: polls, sign-up lists, trackers, checklists, calculators and more. What you put in a team app is shared with everyone on the team.`} />
     {!manage && <p className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><Lock className="h-4 w-4 shrink-0" />Only the team's teacher can add or remove apps. You can open the ones already added from the menu.</p>}
     <div className="mb-3 flex flex-col gap-2 sm:flex-row">
       <label className="relative min-w-0 flex-1">
@@ -164,7 +164,7 @@ export function TeamAppPage({ appKey }: { appKey: string }) {
   const app = paraApp(appKey || "");
   const added = !!app && settingsOf(p).apps.includes(app.key);
   const { family, setFamily, editable } = useTeamFamily(p);
-  if (!app || !added) return <><SectionHead title="App not found" /><EmptyNote>That app isn't on this team any more. <button type="button" className={SMALL} onClick={() => p.go("store")}>Open the Plugin Gallery</button></EmptyNote></>;
+  if (!app || !added) return <><SectionHead title="App not found" /><EmptyNote>That app isn't on this team any more. <button type="button" className={SMALL} onClick={() => p.go("store")}>Open the Plugin Store</button></EmptyNote></>;
   const common = { family, setFamily, today: p.today, makeId, say: p.say };
   let body: ReactNode = null;
   if (app.kind === "office") {
@@ -173,7 +173,7 @@ export function TeamAppPage({ appKey }: { appKey: string }) {
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-white" style={{ background: app.color }}><Icon className="h-7 w-7" /></span>
       <h1 className="mt-3 text-2xl font-black text-slate-950">{app.name}</h1>
       <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{app.description}</p>
-      <p className="mx-auto mt-2 max-w-md text-xs text-slate-500">This one opens your own Arise Office in a new tab, and saves to your account. To share a file, add it to Docs & files.</p>
+      <p className="mx-auto mt-2 max-w-md text-xs text-slate-500">This one opens your own Arise WorkHub Essentials in a new tab, and saves to your account. To share a file, add it to Docs & files.</p>
       <button type="button" className={`${PRIMARY} mt-4`} onClick={() => openOffice(app)}><ExternalLink className="h-4 w-4" />Open {app.name}</button>
     </div>;
   } else if (app.kind === "kit") {
@@ -194,23 +194,25 @@ export function TeamAppPage({ appKey }: { appKey: string }) {
 }
 
 /** The menu entries for the team's apps, and the App Store. */
-export function TeamAppsNav({ current, onOpen, compact }: { current: string | null; onOpen: (key: string | null) => void; compact?: boolean }) {
+export function TeamAppsNav({ current, onOpen, compact, underline }: { current: string | null; onOpen: (key: string | null) => void; compact?: boolean; /** The hub's underlined tab row (pages/ParaTeam.tsx inside a hub). */ underline?: boolean }) {
   const p = usePara();
   const apps = teamApps(p);
-  const cls = (on: boolean) => compact
+  const cls = (on: boolean) => underline
+    ? `-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold transition ${on ? "border-[#6e5ae0] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`
+    : compact
     ? `relative inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700"}`
     : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[15px] ${on ? "bg-teal-700 font-bold text-white" : "font-semibold text-slate-700 hover:bg-white"}`;
   return <>
-    {!compact && apps.length > 0 && <p className="mt-3 px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Team apps</p>}
+    {!compact && !underline && apps.length > 0 && <p className="mt-3 px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Team apps</p>}
     {apps.map((a) => {
       const Icon = appIcon(a);
       return <button key={a.key} type="button" onClick={() => (a.kind === "office" ? openOffice(a) : onOpen(a.key))} aria-current={current === a.key ? "page" : undefined} className={cls(current === a.key)} data-testid={`para-nav-app-${a.key}`}>
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ background: a.color }}><Icon className="h-3.5 w-3.5" /></span>
-        <span className={compact ? "" : "min-w-0 flex-1 truncate"}>{a.name}</span>
+        <span className={compact || underline ? "" : "min-w-0 flex-1 truncate"}>{a.name}</span>
       </button>;
     })}
     <button type="button" onClick={() => onOpen(null)} aria-current={current === "" ? "page" : undefined} className={cls(current === "")} data-testid="para-nav-store">
-      <ShoppingBag className="h-[18px] w-[18px] shrink-0" /><span className={compact ? "" : "flex-1"}>Plugin Gallery</span>
+      <ShoppingBag className="h-[18px] w-[18px] shrink-0" /><span className={compact || underline ? "" : "flex-1"}>Plugin Store</span>
     </button>
   </>;
 }

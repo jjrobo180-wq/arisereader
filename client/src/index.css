@@ -233,6 +233,9 @@
 }
 
 @layer utilities {
+  /* Sideways rows scroll with no scrollbar showing. */
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
   input[type='search']::-webkit-search-cancel-button {
     @apply hidden;
   }
@@ -301,19 +304,20 @@ body.club-play-active .bq-setup { padding-bottom: calc(35px + var(--club-timer-h
   box-shadow:0 10px 28px rgba(124,58,237,.22);
 }
 
-/* Arise To Duo split screen (/duo): the split screen has one floating button for both panes
+/* Todo Super App split screen (/duo): the split screen has one floating button for both panes
    (pages/DuoSplit.tsx), so each pane's own Add and AI buttons are hidden. lib/duoPaneBridge.ts
    still presses them when the shared button is dropped on that pane. */
 html[data-duo-pane] [data-testid="life-add-button"],
 html[data-duo-pane] [data-testid="quick-add-event"],
-html[data-duo-pane] [data-testid="hub-chat-open"] { display: none !important; }
+html[data-duo-pane] [data-testid="hub-chat-open"],
+html[data-duo-pane] [data-phone-bar] :is([data-testid$="tab-add"], [data-testid$="tab-add-label"], [data-testid$="tab-ai"]) { display: none !important; }
 
 /* Each side of the split screen is phone-width or less (a regular iPhone held sideways gives each
-   side about 420 points), so its header keeps only the logo, search, alerts and ⋯ More. Switching
-   hubs is done from the handle on the fold, and Support is still in the hub itself. */
+   side about 420 points), so its header keeps the logo, the Work / Life / Family switch (icons only), search,
+   alerts and ⋯ More. The switch changes that side only (components/HubSwitch.tsx). Support is still in the hub. */
 html[data-duo-pane] [data-testid="hub-name"],
-html[data-duo-pane] [data-testid="support-button"],
-html[data-duo-pane] [data-testid="hub-todo-switch"] { display: none !important; }
+html[data-duo-pane] [data-testid="support-button"] { display: none !important; }
+html[data-duo-pane] [data-testid="hub-todo-switch"] span { display: none !important; }
 
 /* iPhone zooms the page in when you tap a text box with small type, and on a quick double tap. */
 html, body, button, a, input, select, textarea, [role="button"] { touch-action: manipulation; }
@@ -354,6 +358,64 @@ html body [data-light-island] [class*="text-[#1"], html body [data-light-island]
 html body [data-light-island] [class*="text-[#5"], html body [data-light-island] [class*="text-[#6"], html body [data-light-island] [class*="text-[#7"], html body [data-light-island] .text-slate-500, html body [data-light-island] .text-slate-600 { color: #5d5a6b !important; }
 html body [data-light-island] h1, html body [data-light-island] h2, html body [data-light-island] h3 { color: #111018 !important; }
 html body [data-light-island] .text-white { color: #ffffff !important; }
+/* The Tasks designs (TaskDesigns.tsx) are islands with their own ink: their headings keep it. */
+html body [data-light-island][data-task-design] :is(h1, h2, h3) { color: inherit !important; }
+/* Dark island: Arise Intelligence's chat in night mode (Nov 30, 2026). Its own dark colors, set as strongly as the
+   light island's, so no theme makes it see-through or leaves dark words on dark. */
+html body [data-dark-island] { color-scheme: dark; }
+html body [data-dark-island] section, html body [data-dark-island] .bg-white:not(.h-2), html body [data-dark-island] .bg-white\/95, html body [data-dark-island] .bg-white\/90 { background-color: #16141f !important; }
+html body [data-dark-island] section { color: #e7e4f3; border-color: #2a2738 !important; }
+html body [data-dark-island] .bg-slate-50, html body [data-dark-island] .hover\:bg-slate-50:hover { background-color: #1d1a29 !important; }
+html body [data-dark-island] .bg-slate-100, html body [data-dark-island] .hover\:bg-slate-100:hover { background-color: #25222f !important; }
+html body [data-dark-island] .bg-slate-200, html body [data-dark-island] .hover\:bg-slate-200:hover { background-color: #2f2b3d !important; }
+html body [data-dark-island] .bg-slate-300 { background-color: #3c3750 !important; }
+html body [data-dark-island] .bg-slate-800, html body [data-dark-island] .bg-slate-900 { background-color: #3a3456 !important; }
+html body [data-dark-island] .text-slate-950, html body [data-dark-island] .text-slate-900, html body [data-dark-island] .text-slate-800, html body [data-dark-island] [class*="text-[#1"] { color: #f2f0fa !important; }
+html body [data-dark-island] .text-slate-700, html body [data-dark-island] .text-slate-600 { color: #cdc9e0 !important; }
+html body [data-dark-island] .text-slate-500, html body [data-dark-island] .text-slate-400 { color: #a29eba !important; }
+html body [data-dark-island] .text-white { color: #ffffff !important; }
+/* Words written on a dark picture (a banner): white, whatever a hub's look does to white text elsewhere. The
+   words' own buttons (a white "New quiz") keep their dark words. */
+html body [data-on-photo], html body [data-on-photo] h1, html body [data-on-photo] h2, html body [data-on-photo] h3 { color: #ffffff !important; }
+html body [data-on-photo] p:not([class*="bg-"]) { color: rgba(255,255,255,.92) !important; }
+html body [data-dark-island] .border-slate-100, html body [data-dark-island] .border-slate-200, html body [data-dark-island] .divide-slate-100 > * + *, html body [data-dark-island] .border-b, html body [data-dark-island] .border-t { border-color: #2c2939 !important; }
+html body [data-dark-island] .border-slate-300, html body [data-dark-island] .border-slate-400, html body [data-dark-island] .focus\:border-slate-400:focus { border-color: #4a4561 !important; }
+html body [data-dark-island] .bg-emerald-50, html body [data-dark-island] .hover\:bg-emerald-100:hover { background-color: #10291f !important; }
+html body [data-dark-island] .border-emerald-200 { border-color: #1f5a43 !important; }
+html body [data-dark-island] .text-emerald-900, html body [data-dark-island] .text-emerald-800 { color: #a7f0cf !important; }
+html body [data-dark-island] .bg-amber-50 { background-color: #2a2110 !important; }
+html body [data-dark-island] .border-amber-200 { border-color: #5a4718 !important; }
+html body [data-dark-island] .text-amber-900 { color: #fbe3a0 !important; }
+html body [data-dark-island] .bg-violet-50, html body [data-dark-island] .hover\:bg-violet-100:hover { background-color: #241d3d !important; }
+html body [data-dark-island] .text-violet-900, html body [data-dark-island] .text-violet-800 { color: #dcd3ff !important; }
+html body [data-dark-island] .hover\:bg-rose-50:hover { background-color: #351620 !important; }
+html body [data-dark-island] .border-rose-200 { border-color: #6a2636 !important; }
+html body [data-dark-island] .text-rose-600, html body [data-dark-island] .hover\:text-rose-600:hover { color: #fb8aa0 !important; }
+html body [data-dark-island] input, html body [data-dark-island] textarea, html body [data-dark-island] select { background-color: #1d1a29 !important; color: #f2f0fa !important; border-color: #3a3650 !important; }
+html body [data-dark-island] input::placeholder, html body [data-dark-island] textarea::placeholder { color: #8a86a3 !important; }
+html body [data-dark-island] a { color: #b9aaff; }
+
+/* The rest of a light island (Arise Intelligence's chat, setup screens): its answer bubbles, gray text, borders and
+   text boxes stay light too, so no theme or night mode leaves dark boxes or dark words inside a light panel. */
+html body [data-light-island] .bg-slate-100, html body [data-light-island] .hover\:bg-slate-100:hover { background-color: #f1f5f9 !important; }
+html body [data-light-island] .bg-slate-200 { background-color: #e2e8f0 !important; }
+html body [data-light-island] .bg-emerald-50 { background-color: #ecfdf5 !important; }
+html body [data-light-island] .text-slate-700 { color: #334155 !important; }
+html body [data-light-island] .text-slate-400 { color: #64748b !important; }
+html body [data-light-island] .text-emerald-900 { color: #064e3b !important; }
+html body [data-light-island] .border-slate-200, html body [data-light-island] .border-slate-300, html body [data-light-island] .border-t, html body [data-light-island] .border-b { border-color: #e2e8f0 !important; }
+html body [data-light-island] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), html body [data-light-island] textarea, html body [data-light-island] select {
+  background-color: #ffffff !important; color: #111018 !important; -webkit-text-fill-color: #111018 !important; border-color: #cbd5e1 !important; }
+html body [data-light-island] input::placeholder, html body [data-light-island] textarea::placeholder { color: #6b7280 !important; -webkit-text-fill-color: #6b7280 !important; opacity: 1; }
+/* The Tasks designs (TaskDesigns.tsx) are light islands with their own look: their text boxes keep their own
+   background (a white box inside a grey search bar looked broken on a phone, Dec 5, 2026) and their lines keep the
+   design's own color. */
+html body [data-light-island][data-task-design] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="bg-"]),
+html body [data-light-island][data-task-design] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]).bg-transparent,
+html body [data-light-island][data-task-design] textarea:not([class*="bg-"]), html body [data-light-island][data-task-design] textarea.bg-transparent,
+html body [data-light-island][data-task-design] select:not([class*="bg-"]), html body [data-light-island][data-task-design] select.bg-transparent { background-color: transparent !important; border-color: transparent !important; -webkit-appearance: none; appearance: none; }
+html body [data-light-island][data-task-design] input::placeholder { color: #8e8e93 !important; -webkit-text-fill-color: #8e8e93 !important; }
+html body [data-light-island][data-task-design] :is(.border-t, .border-b, .border-slate-200, .border-slate-300) { border-color: var(--td-line) !important; }
 
 /* 2. Every dark theme and night mode: fixed dark text becomes the theme's text color, and fixed light
       backgrounds become its card color, so a word is never dark-on-dark (or light-on-light). */
@@ -1079,7 +1141,7 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 /* Arise Notes on the iPhone (main.tsx): everything a touch smaller (about 91%), like Apple's own apps.
    Text boxes stay 16px (above), so typing never zooms. */
 html.notes-app { font-size: 14.5px; }
-/* Arise Notes on the iPhone draws edge to edge, like Arise To Duo (todo-app.css): the clock's space is never
+/* Arise Notes on the iPhone draws edge to edge, like Todo Super App (todo-app.css): the clock's space is never
    taken as zero (the newer full-screen builds can report no safe area), so every header and Back button that
    steps clear of the clock through --sat stays below the time. */
 html.notes-app { --sat: max(env(safe-area-inset-top, 0px), var(--sat-device, 44px)); }
@@ -1117,7 +1179,7 @@ html.eyegaze-edge:not(.edge-screen) .sticky.top-0 { top: var(--sat); }
 html.duo-focus [data-duo-chrome] { display: none !important; }
 html.duo-focus [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; max-width: none !important; }
 html.duo-focus [data-duo-grid],
-html.duo-focus main[data-tour="life-content"] { padding-top: max(3.25rem, calc(env(safe-area-inset-top) + 2.75rem)) !important; }
+html.duo-focus main[data-tour="life-content"] { padding-top: calc(var(--sat,env(safe-area-inset-top)) + 4.5rem) !important; }
 @media (max-width: 1023px) {
   html.duo-focus [data-duo-grid],
   html.duo-focus main[data-tour="life-content"] { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
@@ -1133,5 +1195,82 @@ html.duo-focus main[data-tour="life-content"] { padding-top: max(3.25rem, calc(e
 @media (min-width: 640px) { .arise-sheet { animation: arise-sheet-pop .2s ease-out both; } }
 @media (prefers-reduced-motion: reduce) { .arise-sheet, .arise-sheet-shade { animation: none; } }
 
-/* TTS Buddy inside To Duo (components/super-apps/BuddyInDuo.tsx): its full-screen pages fit the hub's page. */
+/* A pop-up written as a plain form (labels over bordered boxes) inside the native sheet (`legacy`): its boxes are
+   white rounded fields on the grey page with no border and no glowing ring, its labels small grey captions, and
+   its main button an iPhone one, so every pop-up reads like Settings and Reminders, not a web form (Dec 25, 2026). */
+.ios-form { --ios-field: #fff; --ios-ink: #000; --ios-cap: #6e6e73; --ios-accent: #6e5ae0; color: var(--ios-ink); font-size: 17px; }
+.dark .ios-form, html.todo-night .ios-form { --ios-field: #2c2c2e; --ios-ink: #fff; --ios-cap: rgb(235 235 245 / .6); }
+.ios-form input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([data-plain]),
+.ios-form select:not([data-plain]),
+.ios-form textarea:not([data-plain]) {
+  background-color: var(--ios-field); color: var(--ios-ink); border: 0; border-radius: 10px; box-shadow: none; outline: none;
+  min-height: 44px; padding-left: 16px; padding-right: 16px; font-size: 17px; font-weight: 400; line-height: 1.3; -webkit-appearance: none; appearance: none; box-sizing: border-box;
+}
+.ios-form textarea:not([data-plain]) { padding-top: 11px; padding-bottom: 11px; resize: none; }
+.ios-form select:not([data-plain]) {
+  padding-right: 36px; background-repeat: no-repeat; background-position: right 14px center; background-size: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 1.8 9 4.5M3 7.5 6 10.2 9 7.5'/%3E%3C/svg%3E");
+}
+.ios-form input:focus, .ios-form select:focus, .ios-form textarea:focus { box-shadow: none !important; outline: none !important; border-color: transparent !important; }
+.ios-form input::placeholder, .ios-form textarea::placeholder { color: #c7c7cc; font-weight: 400; }
+.ios-form label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea),
+.ios-form label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea) > span:first-child {
+  color: var(--ios-cap); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+}
+.ios-form label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea) > :is(input, select, textarea) { margin-top: 6px; display: block; width: 100%; }
+.ios-form label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea) { padding-left: 4px; }
+.ios-form label:has(> input:not([type="checkbox"]):not([type="radio"]), > select, > textarea) > :is(input, select, textarea) { margin-left: -4px; width: calc(100% + 4px); }
+.ios-form button[type="submit"]:not([data-plain]) {
+  min-height: 50px; border-radius: 14px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; border: 0; box-shadow: none;
+}
+.ios-form button[type="submit"]:not([data-plain]):not(:disabled) { background-color: var(--ios-accent); color: #fff; }
+.ios-form button[type="submit"]:disabled { background-color: rgb(118 118 128 / .16); color: rgb(60 60 67 / .3); }
+.ios-form-footer button { min-height: 50px; border-radius: 14px; font-size: 17px; }
+.ios-form input::-webkit-date-and-time-value { text-align: left; }
+
+/* TTS Buddy inside To Do (components/super-apps/BuddyInDuo.tsx): its full-screen pages fit the hub's page. */
 .buddy-in-duo .min-h-\[100dvh\] { min-height: 68vh; }
+
+/* Chores: the "+XP" that floats up off a ticked chore. */
+@keyframes xpPop { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.8); } 20% { opacity: 1; transform: translate(-50%, -4px) scale(1.08); } 100% { opacity: 0; transform: translate(-50%, -26px) scale(1); } }
+@media (prefers-reduced-motion: reduce) { [class*="animate-[xpPop"] { animation: none !important; opacity: 0; } }
+
+/* Mindset: questions slide in, and the breathing circle grows for 4 seconds and shrinks for 6. */
+@keyframes mindIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mindBreathe { 0% { transform: scale(.55); } 40% { transform: scale(1); } 100% { transform: scale(.55); } }
+@media (prefers-reduced-motion: reduce) { [class*="animate-[mindBreathe"], [class*="animate-[mindIn"] { animation: none !important; } }
+
+/* Calculator answers (plugin-kit Result): always the deep purple card with white words, in every look and in night
+   mode. Some looks recolored the card and its pale violet words to the same color, so the hints couldn't be read. */
+html body [data-kit-result] { background-image: linear-gradient(135deg, #2d2555, #6d5ce7) !important; background-color: #2d2555 !important; color: #ffffff !important; }
+html body [data-kit-result] .text-violet-100, html body [data-kit-result] .text-violet-200 { color: rgba(255, 255, 255, .86) !important; }
+html body [data-kit-result] .text-white, html body [data-kit-result] p, html body [data-kit-result] span { color: inherit; }
+
+/* Quick tips and the walkthrough's cards follow night mode (the owner, Dec 5, 2026: "do a thorough check … to fix
+   dark mode"): a white card glared on a night page. */
+html[data-hub-night="1"] body [data-light-island] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) { background: #232323 !important; color: #e9e8ee !important; box-shadow: 0 18px 50px rgba(0,0,0,.5) !important; --tw-ring-color: rgba(255,255,255,.08) !important; }
+html[data-hub-night="1"] body [data-light-island] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) :is(.text-\[\#77748a\], .text-\[\#4b4858\]) { color: #a3a2a8 !important; }
+html[data-hub-night="1"] body [data-light-island] [data-testid="guide-tip"] .hover\:bg-black\/5:hover { background: rgba(255,255,255,.08) !important; }
+html[data-hub-night="1"] body [data-light-island] [data-testid="guide-tip-ok"] { background: #e9e8ee !important; color: #191919 !important; }
+/* The "Get the Todo Super App" card in night mode: dark, with its words light (Dec 5, 2026). */
+html[data-hub-night="1"] body [data-testid="get-todo-app"] { background: linear-gradient(135deg, #24203a 0%, #1f1c30 60%, #1c1c1f 100%) !important; border-color: #3a3456 !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] h2 { color: #f1effa !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] p { color: #b9b2ff !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] p.hidden.sm\:block:not(.uppercase) { color: #a3a2a8 !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app-hide"] { color: #a3a2a8 !important; }
+
+/* A search bar is a rounded box with a see-through text field inside (bg-transparent). Night mode, a hub's look and
+   the dark and light islands each color every text field, which painted that inner field as a black or navy bar
+   inside the box (Arise Messenger's "Search messages and files", Dec 11, 2026). A field that is see-through on
+   purpose stays see-through in every theme; the box around it carries the color. */
+html body :is(.todo-night, .hub-night, .hub-look, [data-dark-island], [data-light-island], [data-msg-night], [data-msg-look]) :is(input, textarea, select):is(.bg-transparent, .bg-none, .\!bg-transparent) { background-color: transparent !important; background-image: none !important; }
+
+/* A toast never covers or hides behind an open pop-up: lib/toastSpot.ts moves it (Dec 13, 2026). */
+
+/* No scroll bars anywhere, on phones or computers (the owner, Dec 12, 2026: "get rid of the scroll line bar from mobile
+   & desktop"). Everything still scrolls by swipe, wheel, trackpad and keyboard; only the bar is gone. */
+*, *::before, *::after { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+*::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
+
+/* Day ⇄ night at once (lib/instantTheme.ts, Dec 20, 2026): for the one frame a switch is painted in, nothing fades. */
+html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after { transition: none !important; }

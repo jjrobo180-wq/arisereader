@@ -2,34 +2,45 @@
 // #/fit on the website). Tabs: Today, up to three apps you pin (Train, Food and Run to start) and Apps,
 // where you add and arrange the rest (FitApps.tsx, shared/fitApps.ts). Data:
 // fitStore.ts → server/fit.ts. The look and motion follow the Cooked prototype (fitUi.tsx).
+import HealthSources from "@/components/HealthSources";
+import { isNativeApp } from "@/lib/nativeApp";
 import { FitTabsEditor } from "./FitTabsEditor";
+import { SettingsFrame } from "./FitSettingsFrame";
 import AllAccessPopup from "@/components/AllAccessPopup";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bell, Check, Crown, ChevronRight, Utensils, Plus, Droplets, Footprints, HeartPulse, Flame, Home, LayoutGrid, LogOut, Mic, Moon, Play, Scale, Settings, ShieldCheck, Timer, Trophy } from "lucide-react";
+import { Bell, Check, Crown, ChevronRight, Utensils, Plus, Droplets, Footprints, HeartPulse, Flame, Home, LayoutGrid, LogOut, Mic, Moon, Play, Scale, Settings, ShieldCheck, Target, Timer, Trophy } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { goToSignIn } from "@/lib/hubs";
-import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, weeklySets, type FitData, type Goal, type Units } from "@shared/fit";
+import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
 import { useFitData, useLibrary, type Update } from "./fitStore";
-import { ExerciseDetail, LiveWorkout, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
+import { ExerciseDetail, Library, LiveWorkout, ProgramDetail, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
 import { SmartWorkoutCard, smartWorkoutNow } from "./FitSmart";
+import { WEEK_GO_TITLE, WorkoutsWeek, type WeekGo } from "./FitWeek";
 import { CircleSheet } from "./FitCircle";
 import { BuddySheet } from "./FitBuddy";
-import { PlusProvider, usePlus } from "./FitPlus";
+import { PlusHost, PlusProvider, usePlus } from "./FitPlus";
 import { EatOut, NearbyGyms, RecipesSheet, prefetchNearby } from "./FitNearby";
 import { SiriSheet, useDeepLinks, type SiriAction } from "./FitSiri";
-import { ScanMachine } from "./FitGym";
+import { GymSheet, ScanMachine } from "./FitGym";
 import { programArt } from "./fitArt";
 import { SoundsScreen, PillowTracker } from "./FitSleepLab";
 import { CounterScreen } from "./FitMindExtras";
 import { SleepCheckIn, SleepSheet, sleepLine, useSleepAuto, type SleepGuess } from "./FitSleep";
+import { QuietSleep, QuietSounds } from "./QuietSleep";
+import { firstUpToday } from "@/lib/phoneUse";
 import { MedsApp, PeriodApp } from "./FitTrackers";
-import { MaxesApp, TemplatesApp } from "./FitMaxes";
+import { MaxesApp, TemplateEditor, TemplatesApp } from "./FitMaxes";
 import { AppsTab, APP_ICONS, FriendsApp, GuidedApp, RecoveryApp, StepsApp, WaterApp, YourAppsRow } from "./FitApps";
 import { FormCheck } from "./FitForm";
 import { FIT_APP_BY_ID, appsOf, type FitAppId } from "@shared/fitApps";
+import { FIT_GROUP_BY_ID, INLINE_PARTS, groupOf, groupPrefsOf, groupsOn, isGroupId, partsOn, type FitGroup, type FitGroupId, type FitPartId } from "@shared/fitGroups";
+import { FitGroupPage } from "./FitGroupPage";
+import { usePluginDots } from "@/lib/pluginDots";
+import { NativeSheet, SheetGroup, SheetRow } from "@/components/NativeSheet";
+import { GroceryList, MealPrep } from "./FitMealPrep";
 import { readiness } from "@shared/fitReadiness";
 import { addNight, emptySleep } from "@shared/fitSleep";
 import { SplitCard, VacationCard, VacationSheet } from "./FitVacation";
@@ -48,16 +59,16 @@ import { HealthSheet, RemindersSheet, useHealth } from "./FitHealth";
 import { saveToHealth } from "./fitNative";
 import { DIET_BY_ID, fastingStatus, pointsBudget, pointsOf } from "@shared/fitNutrition";
 import { videoOfTheDay } from "@shared/fitVideos";
-import { Bar, Btn, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
+import { Bar, Btn, FitPagesCtx, FitPlainCtx, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
 import { BloomFlower, BloomRitual, FitNav, LayoutPicker, ProTiles, StudioTrio, ZenRows, type DayVals } from "./FitLayouts";
 import { AskFitCard, FitAsk } from "./FitAsk";
 import { ProPlusAnalysis, ProPlusBoard } from "./FitProPlus";
 import { computeInsights } from "@shared/fitInsights";
 import { TipCard } from "./FitVideo";
 
-type Tab = "today" | "apps" | FitAppId;
+type Tab = "today" | "apps" | FitAppId | FitGroupId;
 /** Sheets that open over any tab (from Today, Siri or a link). */
-type Over = "" | "sounds" | "counter" | "pillow" | "vacation" | "circle" | "buddy" | "gyms" | "eat" | "recipes" | "siri" | "scan";
+type Over = "" | "grocery" | "sounds" | "counter" | "pillow" | "vacation" | "circle" | "buddy" | "gyms" | "eat" | "recipes" | "siri" | "scan" | "gym" | "library" | "ask";
 
 /** Ticks once a second while `on` (live timers on Today). */
 function useClock(on: boolean) {
@@ -187,7 +198,7 @@ function TodayTab({ layout, data, update, onApp, onAllApps, onStartProgram, onSe
     {analysis && insights && <ProPlusAnalysis i={insights} data={data} onClose={() => setAnalysis(false)} onAsk={() => { setAnalysis(false); setAsking(true); }} />}
   </>;
   // Each layout arranges the same few pieces its own way. Today stays short: check in, log food, today's
-  // goals (in To Duo they're on the Tasks screen instead), the workout and the week. Coach, split, Ask,
+  // goals (in To Do they're on the Tasks screen instead), the workout and the week. Coach, split, Ask,
   // form tips, calories and weight live on their tabs (Train, Food, Progress).
   const goalsHere = !duo && dayCard;
   const body = layout === "studio" ? <>{checkin}{logFood}{goalsHere}<StudioTrio v={v} open={open} />{heroTabs}{heroCard}{week}</>
@@ -200,16 +211,18 @@ function TodayTab({ layout, data, update, onApp, onAllApps, onStartProgram, onSe
   return <div data-layout={layout}>{header}{body}{footer}</div>;
 }
 
-/** On Train (moved off Today so Today stays short): Ask Cooked, the coach, your split and a trip. */
-function TrainExtras({ token, data, update, list, onStart, onCoach, onVacation }: { token: string | null; data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onStart: (a: NonNullable<ReturnType<typeof readActive>>) => void; onCoach: () => void; onVacation: () => void }) {
-  const [asking, setAsking] = useState(false);
+/** On Train (moved off Today so Today stays short): your split and a trip, under today's workout. Ask Fit is a small
+ *  button at the top of Train, and the trainer banner isn't on Train any more (Nov 29, 2026): your trainer is on
+ *  Today and in Coaching. */
+function TrainExtras({ data, update, onStart, onVacation }: { data: FitData; update: Update; onStart: (a: NonNullable<ReturnType<typeof readActive>>) => void; onVacation: () => void }) {
   return <div data-testid="fit-train-extras">
-    <div className="mt-1"><CoachCard token={token} data={data} list={list} onStart={onStart} onOpen={onCoach} /></div>
     <SplitCard data={data} update={update} onStart={onStart} />
     {data.vacation && <VacationCard data={data} onOpen={onVacation} />}
-    <AskFitCard onOpen={() => setAsking(true)} />
-    {asking && <FitAsk token={token} onClose={() => setAsking(false)} />}
   </div>;
+}
+function TrainWithAsk({ token, ...p }: Omit<Parameters<typeof TrainTab>[0], "onAsk"> & { token: string | null }) {
+  const [asking, setAsking] = useState(false);
+  return <><TrainTab {...p} onAsk={() => setAsking(true)} />{asking && <FitAsk token={token} onClose={() => setAsking(false)} />}</>;
 }
 
 /** This week, Monday to Sunday: a filled day for each day trained, today ringed, and the streak. */
@@ -246,7 +259,7 @@ function WeightCard({ data, update }: { data: FitData; update: Update }) {
   </Card></>;
 }
 
-function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onSettings: () => void; onClose: () => void; inline?: boolean }) {
+function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onSettings?: () => void; onClose: () => void; inline?: boolean }) {
   const u = data.profile.units;
   const rec = useMemo(() => [...records(data.workouts).entries()].sort((a, b) => b[1].e1rm - a[1].e1rm).slice(0, 10), [data.workouts]);
   const name = (id: string) => list.find((e) => e.id === id)?.name ?? CATALOG_BY_ID.get(id)?.name ?? id;
@@ -261,7 +274,7 @@ function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { da
   }), [data.workouts]);
   const sets = weeklySets(data.workouts, muscle);
   const food7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const k = dayKey(d); return { label: d.toLocaleDateString(undefined, { weekday: "narrow" }), value: Math.round(totals(data.foods.filter((f) => f.date === k)).kcal) }; });
-  return <Sheet title="Progress" onClose={onClose} inline={inline} testId="fit-progress" right={<button type="button" onClick={onSettings} aria-label="Settings" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }} data-testid="fit-settings"><Settings className="h-5 w-5" /></button>}>
+  return <Sheet title="Progress" onClose={onClose} inline={inline} testId="fit-progress" right={onSettings && <button type="button" onClick={onSettings} aria-label="Settings" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }} data-testid="fit-settings"><Settings className="h-5 w-5" /></button>}>
     <Title>Volume per week ({u})</Title><Card><Columns items={weeks} /></Card>
     <Title>Sets per muscle this week</Title><Card>{Object.keys(sets).length ? <ul className="space-y-2">{Object.entries(sets).sort((a, b) => b[1] - a[1]).map(([m, n]) => <li key={m} className="flex items-center gap-3"><span className="w-24 shrink-0 text-[14px] capitalize">{m}</span>
       <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: C.track }}><div className="h-full rounded-full" style={{ width: `${Math.min(100, (n / 20) * 100)}%`, background: n >= 10 ? C.lime : C.orange }} /></div><span className="w-6 text-right text-[13px] font-semibold tabular-nums">{n}</span></li>)}</ul>
@@ -276,7 +289,48 @@ function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { da
   </Sheet>;
 }
 
-function SettingsSheet({ data, update, say, onClose, onGoals, onTour, onAccount, onSiri, onApps }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
+/** Settings inside Todo Super App (Nov 25, 2026): To Do's own grouped list, with only what belongs to Health & Fitness.
+ *  To Do looks after the look, the theme and signing out, so Cooked's layouts, themes and Sign out aren't here. */
+function DuoSettings({ data, update, say, onClose, onGoals, onTour, onAccount, onSiri, onApps }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
+  const [sheet, setSheet] = useState<"" | "health" | "reminders">("");
+  const g = goals(data.profile, latestKg(data));
+  const [kcal, setKcal] = useState(data.profile.kcalGoal ? String(data.profile.kcalGoal) : "");
+  const { plus, status, ask } = usePlus();
+  const saveKcal = () => { const n = Number(kcal); if (kcal && n < 900) { say("Goals under 900 calories aren't safe without a doctor. Using the automatic goal."); setKcal(""); } update((d) => ({ ...d, profile: { ...d.profile, kcalGoal: n >= 900 ? n : undefined } })); if (n >= 900) say(`Calorie goal set to ${fmtNum(n)}.`); };
+  const go = <ChevronRight className="h-5 w-5 text-slate-300" />;
+  return <>
+    <SettingsFrame title="Health & Fitness" onClose={onClose} testId="fit-duo-settings">
+      <SheetGroup caption="Tabs"><SheetRow icon={<LayoutGrid />} color="#6e5ae0" label="Edit tabs" sub="Turn tabs and their parts on or off" onClick={onApps} right={go} testId="fit-settings-apps" /></SheetGroup>
+      <SheetGroup caption="Goals" note={`Automatic goal: ${fmtNum(g.kcal)} calories (maintenance about ${fmtNum(g.tdee)}). Leave blank to use it.`}>
+        <SheetRow icon={<Target />} color="#ff9500" label="Body and goal" sub={`${fmtNum(g.kcal)} cal · P ${g.p}g · C ${g.c}g · F ${g.f}g`} onClick={onGoals} right={go} />
+        <SheetRow icon={<Flame />} color="#ff3b30" label="Daily calories" right={<input inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, "").slice(0, 4))} onBlur={saveKcal} placeholder={String(g.kcal)} aria-label="Daily calorie goal" className="w-24 rounded-lg bg-slate-100 px-2 py-1.5 text-right text-[15px] tabular-nums text-slate-900" />} />
+      </SheetGroup>
+      <div className="px-4"><HealthSources /></div>
+      <SheetGroup caption="Units">
+        <div className="grid grid-cols-2 gap-1 p-1.5" role="radiogroup" aria-label="Units" data-testid="fit-units">{(["lb", "kg"] as const).map((v) => { const on = data.profile.units === v; return <button key={v} type="button" role="radio" aria-checked={on} onClick={() => update((d) => ({ ...d, profile: { ...d.profile, units: v } }))}
+          className={`rounded-xl px-3 py-2 text-left transition ${on ? "bg-[#6e5ae0] text-white" : "text-slate-600"}`}><span className="block text-[15px] font-bold">{v === "lb" ? "US" : "Metric"}</span><span className="block text-[12px] opacity-80">{v === "lb" ? "lb · miles · oz" : "kg · km · liters"}</span></button>; })}</div>
+      </SheetGroup>
+      <SheetGroup caption="iPhone">
+        <SheetRow icon={<HeartPulse />} color="#ff2d55" label="Apple Health" onClick={() => setSheet("health")} right={go} testId="fit-open-health" />
+        <SheetRow icon={<Bell />} color="#ff3b30" label="Notifications" onClick={() => setSheet("reminders")} right={go} testId="fit-open-reminders" />
+        <SheetRow icon={<Mic />} color="#5856d6" label="Siri & Shortcuts" onClick={onSiri} right={go} testId="fit-open-siri" />
+      </SheetGroup>
+      <SheetGroup caption="Premium"><SheetRow icon={<Crown />} color="#ffcc00" label={plus ? "You have Premium" : isNativeApp() || !status.price ? "Get Premium" : `Get Premium · ${status.price}`} onClick={() => ask()} right={go} testId="fit-settings-plus" /></SheetGroup>
+      <SheetGroup caption="Help & privacy" note="How-to videos play from YouTube. Exercise photos from wger.de. Food data from USDA FoodData Central and Open Food Facts.">
+        <SheetRow icon={<Play />} color="#34c759" label="How it works" onClick={onTour} right={go} testId="fit-open-tour" />
+        <SheetRow icon={<ShieldCheck />} color="#8e8e93" label="Account & privacy" onClick={onAccount} right={go} />
+      </SheetGroup>
+    </SettingsFrame>
+    {sheet === "health" && <HealthSheet data={data} update={update} onClose={() => setSheet("")} />}
+    {sheet === "reminders" && <RemindersSheet data={data} update={update} onClose={() => setSheet("")} />}
+  </>;
+}
+
+function SettingsSheet(p: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
+  const duo = useContext(InDuoCtx);
+  return duo ? <DuoSettings {...p} /> : <AppSettings {...p} />;
+}
+function AppSettings({ data, update, say, onClose, onGoals, onTour, onAccount, onSiri, onApps }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
   const [sheet, setSheet] = useState<"" | "health" | "reminders">("");
   const { logout } = useAuth();
   const g = goals(data.profile, latestKg(data));
@@ -327,7 +381,7 @@ function PlusButton() {
 function PlusRow() {
   const { plus, status, ask } = usePlus();
   return <Card onClick={() => ask()} className="!p-4" testId="fit-settings-plus"><div className="flex items-center gap-3"><Crown className="h-5 w-5" style={{ color: C.lime }} />
-    <span className="min-w-0 flex-1"><span className="block font-semibold">{plus ? "You have Fit+" : `Get Fit+ · ${status.price}`}</span><span className="block text-[13px]" style={{ color: C.dim }}>{status.pass.role === "owner" ? (status.pass.guest ? `Guest pass: ${status.pass.guest.name}` : "Guest pass: not shared yet") : status.pass.role === "guest" ? `Guest pass from ${status.pass.owner?.name}` : "Guest pass, plans and billing"}</span></span>
+    <span className="min-w-0 flex-1"><span className="block font-semibold">{plus ? "You have Fit+" : isNativeApp() ? "Get Fit+" : `Get Fit+ · ${status.price}`}</span><span className="block text-[13px]" style={{ color: C.dim }}>{isNativeApp() ? (plus ? "On your account" : "Subscribe with your Apple ID") : status.pass.role === "owner" ? (status.pass.guest ? `Guest pass: ${status.pass.guest.name}` : "Guest pass: not shared yet") : status.pass.role === "guest" ? `Guest pass from ${status.pass.owner?.name}` : "Guest pass, plans and billing"}</span></span>
     <ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>;
 }
 
@@ -344,19 +398,22 @@ export default function FitApp() {
   </PlusProvider>;
 }
 
-/** Cooked inside Arise To Duo (components/super-apps/CookedInDuo.tsx): To Duo draws the heading and the row of
- *  pages (`top`), Cooked draws the page in To Duo's look (useDuoLook), and its sheets open over To Duo. */
+/** Cooked inside Todo Super App (components/super-apps/CookedInDuo.tsx): To Do draws the heading and the row of
+ *  pages (`top`), Cooked draws the page in To Do's look (useDuoLook), and its sheets open over To Do. */
 export type FitEmbed = {
   night: boolean;
-  /** To Duo's heading and page row, given Cooked's pages: Today, every Cooked plugin with a screen, Plugins. */
-  top: (p: { tabs: { id: string; label: string }[]; tab: string; go: (id: string) => void; openSettings: () => void; editTabs: () => void }) => ReactNode;
-  /** The page to open on (a link into To Duo, like go=cooked&page=food). */
+  /** To Do's heading and page row, given Cooked's pages: Today, every Cooked plugin with a screen, Plugins. */
+  top: (p: { tabs: { id: string; label: string }[]; tab: string; go: (id: string) => void; openSettings: () => void; editTabs: () => void; groupWaiting: (id: string) => boolean }) => ReactNode;
+  /** The page to open on (a link into To Do, like go=cooked&page=food). */
   start?: string | null;
   /** A trainer's invite code from a link (#/to-do?go=cooked&coach=…). */
   coach?: string | null;
+  /** One Health & Fitness tracker as its own app (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS): only
+   *  its own screens, no Today and no other tabs. */
+  only?: FitGroup;
 };
 
-/** Cooked as a plugin inside Arise To Duo: the same screens and data, To Duo's look, To Duo's messages. */
+/** Cooked as a plugin inside Todo Super App: the same screens and data, To Do's look, To Do's messages. */
 export function FitInDuo({ say, embed }: { say: (m: string) => void; embed: FitEmbed }) {
   const [passCode, setPassCode] = useState<string | undefined>();
   return <PlusProvider say={say} passCode={passCode} onPassShown={() => setPassCode(undefined)}>
@@ -380,6 +437,22 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [tour, setTour] = useState(false);
   const [settings, setSettings] = useState(false);
   const [coach, setCoach] = useState(false);
+  /** In a hub, Workouts is the week (FitWeek.tsx). Everything else opens in the page (FitPagesCtx): a part of Train
+   *  (trainGoto: its programs, types, videos, templates or history), today's workout, or a workout being built. */
+  const [trainGoto, setTrainGoto] = useState<string | null>(null);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const [building, setBuilding] = useState<Routine | null>(null);
+  /** A plan opened from the week's "Pick a workout plan" (no plan yet). */
+  const [planOpen, setPlanOpen] = useState<string | null>(null);
+  const [pagesHost, setPagesHost] = useState<HTMLElement | null>(null);
+  // A screen opening or closing in the page starts at its top, like a new page.
+  useEffect(() => {
+    if (!pagesHost || typeof MutationObserver === "undefined") return;
+    let n = pagesHost.childElementCount;
+    const mo = new MutationObserver(() => { if (pagesHost.childElementCount !== n) { n = pagesHost.childElementCount; window.scrollTo({ top: 0 }); } });
+    mo.observe(pagesHost, { childList: true });
+    return () => mo.disconnect();
+  }, [pagesHost]);
   // Back from paying a trainer by card (#/fit?paid=cs_…): record it and say so.
   useEffect(() => {
     const m = /[?&]paid=(cs_[A-Za-z0-9_]+)/.exec(window.location.href); if (!m || !token) return;
@@ -396,27 +469,53 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [account, setAccount] = useState(false);
   const { plus, ask, loaded: plusLoaded } = usePlus();
   // Pro+ is Fit+: without it (or once it ends) the app shows the plain Pro layout.
-  // Inside To Duo, Today keeps one arrangement and To Duo's own type (the layouts are Cooked's own look).
+  // Inside To Do, Today keeps one arrangement and To Do's own type (the layouts are Cooked's own look).
   const layout = embed ? "athletic" : chosenLayout === "proplus" && !plus ? "pro" : chosenLayout;
   const [over, setOverRaw] = useState<Over>("");
   // Gyms near me and Eat out are Fit+.
   const setOver = (o: Over) => { if ((o === "gyms" || o === "eat") && !plus) { ask(o === "gyms" ? "gyms" : "eat-out"); return; } setOverRaw(o); };
   const [joinCode, setJoinCode] = useState<string | undefined>();
   const [snap, setSnap] = useState(false);
+  /** A reminder's "log dinner" (shared/notifyLinks.ts): the food log opens on that meal, ready to add. */
+  const [logMeal, setLogMeal] = useState<"breakfast" | "lunch" | "dinner" | "snack" | null>(null);
   const apps = appsOf(data.apps);
-  // Inside To Duo the row of pages has room for every added plugin with a screen of its own (the iPhone
+  // Inside To Do the row of pages has room for every added plugin with a screen of its own (the iPhone
   // app's tab bar holds three).
-  const tabIds = (embed ? apps.added : apps.tabs).filter((id) => FIT_APP_BY_ID.get(id)?.tab);
+  // Inside To Do (Nov 25, 2026) the tabs are groups of parts (shared/fitGroups.ts): Daily, Food, Training, Yoga,
+  // Progress and Friends, each a page with its parts in a row at the top. The iPhone app keeps its own tab bar.
+  const gprefs = groupPrefsOf(apps.groups, apps.added);
+  const groups = embed ? groupsOn(gprefs) : [];
+  const [partOf, setPartOf] = useState<Partial<Record<FitGroupId, FitPartId>>>({});
+  // Red dots (shared/pluginDots.ts): parts with something still to track today, and the tabs they're in.
+  const dots = usePluginDots();
+  const waiting = (part: string) => (dots[`fit:${part}`] ?? 0) > 0;
+  const groupWaiting = (id: string) => isGroupId(id) && partsOn(gprefs, FIT_GROUP_BY_ID.get(id)!).some((p) => waiting(p.id));
+  const tabIds: Tab[] = embed ? groups.map((g) => g.id) : apps.tabs.filter((id) => FIT_APP_BY_ID.get(id)?.tab);
+  /** Inside To Do: shows a part in its tab, if that tab and part are on. */
+  const showPart = (id: FitPartId): boolean => {
+    const g = groupOf(id);
+    if (embed?.only) return false; // a tracker on its own opens anything else over itself
+    if (!embed || !g || !groups.some((x) => x.id === g) || gprefs.partsOff.includes(id) || !INLINE_PARTS.has(id)) return false;
+    if (id === "eat" && !plus) { ask("eat-out"); return true; }
+    setApp(null); setPartOf((p) => ({ ...p, [g]: id })); go(g);
+    return true;
+  };
   const sleepAuto = useSleepAuto(data, update, loaded, say);
   // Siri, Shortcuts and links: run once the data is here (a link can arrive before it loads).
   const [pending, setPending] = useState<SiriAction | null>(null);
-  useDeepLinks((l) => { if (l.circle) { setJoinCode(l.circle); setOverRaw("circle"); } if (l.pass) onPass(l.pass); if (l.action) setPending(l.action); });
+  useDeepLinks((l) => { if (l.circle) { setJoinCode(l.circle); setOverRaw("circle"); } if (l.pass && !isNativeApp()) onPass(l.pass); if (l.action) setPending(l.action); });
   useEffect(() => { if (loaded && !data.onboarded) setSetup(true); }, [loaded, data.onboarded]);
   // A tab that was taken off the tab bar (here or on another device) goes back to Today.
-  // Inside To Duo there's no plugin store page: "apps" opens Edit tabs (FitTabsEditor.tsx) instead.
+  // Inside To Do there's no plugin store page: "apps" opens Edit tabs (FitTabsEditor.tsx) instead.
   const [editTabs, setEditTabs] = useState(false);
   useEffect(() => { if (embed && tab === "apps") { setTab("today"); setEditTabs(true); } }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (tab !== "today" && tab !== "apps" && !tabIds.includes(tab)) setTab("today"); }, [tab, tabIds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tab === "today" || tab === "apps" || tabIds.includes(tab)) return;
+    // Inside To Do a part's name (from a link, Today or an older saved tab) opens it in its tab.
+    const g = embed ? groupOf(tab) : null;
+    if (g && groups.some((x) => x.id === g)) { setPartOf((p) => ({ ...p, [g]: tab as FitPartId })); setTab(g); return; }
+    setTab("today");
+  }, [tab, tabIds.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(TAB_KEY, tab); } catch { /* not kept */ } }, [tab]);
   // Widgets (Home Screen and Lock Screen): what they show, and taps on their buttons (a glass of water).
   useEffect(() => { if (loaded) publishWidgets(fitWidgetSlots(data, latestKg(data))); }, [loaded, data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -438,7 +537,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     if (t === tab) return;
     haptic("light");
     if (!back) trail.current = [...trail.current.filter((x) => x !== t), tab].slice(-12);
-    setTab(t); setSnap(false); document.getElementById("fit-main")?.scrollTo({ top: 0 });
+    setTab(t); setSnap(false); setLogMeal(null); document.getElementById("fit-main")?.scrollTo({ top: 0 });
     if (embed) window.scrollTo({ top: 0 });
   };
   const goBack = () => {
@@ -447,7 +546,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     go(to ?? "today", true);
   };
   // iPhone swipe-back / browser back: one entry in the history while a screen other than Today is open.
-  // (Inside To Duo, To Duo's own Back looks after that.)
+  // (Inside To Do, To Do's own Back looks after that.)
   useEffect(() => {
     if (tab === "today" || embed) return;
     window.history.pushState({ fitTab: tab }, "");
@@ -457,6 +556,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Opens an app: its tab when it's on the tab bar, otherwise over whatever's showing. */
   const openApp = (id: FitAppId) => {
+    if (showPart(id)) return;
     if (id === "sounds" || id === "pillow") { if (!plus) { ask("sleep-lab"); return; } setOverRaw(id); return; }
     if (id === "counter") { setOverRaw("counter"); return; }
     if (id === "gyms" || id === "eat" || id === "recipes" || id === "scan") { setOver(id); return; }
@@ -484,7 +584,12 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       const at = data.sleep?.asleepAt;
       if (!at) { say("Sleep wasn't being tracked. Open Sleep to add last night."); openApp("sleep"); }
       else if (Date.now() - at < 30 * 60_000) { update((d) => ({ ...d, sleep: { ...(d.sleep ?? emptySleep()), asleepAt: undefined } })); say("That was under 30 minutes, so it wasn't saved."); }
-      else { update((d) => ({ ...d, sleep: addNight(d.sleep, at, Date.now(), undefined, { src: "button" }) })); say("Good morning. Last night is saved."); openApp("sleep"); }
+      else {
+        // Up since the first time the app was used this morning, if that was earlier than this tap.
+        const up = firstUpToday(), end = up && up - at >= 30 * 60_000 && up < Date.now() ? up : Date.now();
+        update((d) => ({ ...d, sleep: addNight(d.sleep, at, end, undefined, { src: "button" }) }));
+        say(`Good morning. Last night is saved: ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} to ${new Date(end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`); openApp("sleep");
+      }
     }
     else if (a === "sleep") openApp("sleep");
     else if (a === "yoga") openApp("yoga");
@@ -492,21 +597,61 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     else if (a === "meds") openApp("meds");
     else if (a === "period") openApp("period");
     else if (a === "run") openApp("run");
-    else if (a === "meal") { setSnap(true); openApp("food"); }
+    // Set after opening: switching to the Food tab clears them otherwise.
+    else if (a === "meal") { openApp("food"); setSnap(true); }
+    else if (a === "log-breakfast" || a === "log-lunch" || a === "log-dinner" || a === "log-snack") { openApp("food"); setLogMeal(a.slice(4) as "breakfast" | "lunch" | "dinner" | "snack"); }
+    else if (a === "train") openApp("train");
+    else if (a === "weigh-in") openApp("progress");
+    else if (a === "stretch") openApp("mobility");
+    else if (a === "fast") openApp("fast");
     else setOver(a === "scan" ? "scan" : a === "gyms" ? "gyms" : a === "recipes" ? "recipes" : "circle");
   }, [pending, loaded, plusLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = String(user?.displayName || "").trim().split(/\s+/)[0] || "";
-  const tabs: [Tab, string, typeof Home][] = [["today", "Today", Home], ...tabIds.map((id): [Tab, string, typeof Home] => { const a = FIT_APP_BY_ID.get(id)!; return [id, TAB_LABEL[id] ?? a.name, APP_ICONS[a.icon] ?? LayoutGrid]; }), ...(embed ? [] : [["apps", "Plugins", LayoutGrid] as [Tab, string, typeof Home]])];
+  const tabs: [Tab, string, typeof Home][] = embed ? [["today", "Today", Home], ...groups.map((g): [Tab, string, typeof Home] => [g.id, g.label, APP_ICONS[g.icon] ?? LayoutGrid])] : [["today", "Today", Home], ...(tabIds as FitAppId[]).map((id): [Tab, string, typeof Home] => { const a = FIT_APP_BY_ID.get(id)!; return [id, TAB_LABEL[id] ?? a.name, APP_ICONS[a.icon] ?? LayoutGrid]; }), ...(embed ? [] : [["apps", "Plugins", LayoutGrid] as [Tab, string, typeof Home]])];
   const startNow = (a: NonNullable<ReturnType<typeof readActive>>) => { setCoach(false); setActive(a); };
 
   /** One app's screen: as a tab (inline) or a sheet over everything. */
-  const screen = (id: FitAppId, inline: boolean, close: () => void) => {
+  const screen = (id: FitPartId, inline: boolean, close: () => void) => {
     switch (id) {
-      case "train": return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train"><TrainExtras token={token} data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} onCoach={() => setCoach(true)} onVacation={() => setOver("vacation")} /><TrainTab data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} /></Sheet>;
-      case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab token={token} data={data} update={update} say={say} snap={snap} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
+      case "prep": return <MealPrep inline={inline} token={token} data={data} update={update} say={say} onClose={close} onGrocery={() => { if (!showPart("grocery")) setOverRaw("grocery"); }} />;
+      case "grocery": return <GroceryList inline={inline} token={token} data={data} update={update} say={say} onClose={close} />;
+      case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
+      case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
+      case "train": {
+        const train = (done: () => void, goto?: string) => <TrainWithAsk token={token} goto={goto} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
+        // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.
+        if (embed && inline) {
+          const openTo = (id: WeekGo) => {
+            if (id === "templates" || id === "maxes") { if (only) setOnlyPart(id); else openApp(id); return; }
+            if (id === "empty") { setActive(startWorkout({ name: "Workout", exercises: [] })); return; }
+            if (id === "coach") { setCoach(true); return; }
+            if (id === "gym" || id === "scan" || id === "gyms" || id === "library" || id === "ask") { setOver(id); return; }
+            setTrainGoto(id);
+          };
+          return <div data-testid="fit-app-train">
+            <WorkoutsWeek data={data} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} onPlan={setPlanOpen} />
+            {planOpen && PROGRAM_BY_ID.get(planOpen) && <ProgramDetail p={PROGRAM_BY_ID.get(planOpen)!} data={data} update={update} list={list} onClose={() => setPlanOpen(null)}
+              onStartDay={() => { const prog = PROGRAM_BY_ID.get(planOpen)!; const next = nextProgramDay(prog, data.program?.id === prog.id ? data.program.done : []); setPlanOpen(null); setActive(startWorkout({ name: `${prog.name}: ${next.day.name}`, programId: prog.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) })); }} />}
+            {todayOpen && <Sheet title="Today's workout" onClose={() => setTodayOpen(false)} testId="fit-today-page"><SmartWorkoutCard data={data} list={list} onStart={(a) => { setTodayOpen(false); setActive(a); }} testId="fit-week-smart" /></Sheet>}
+            {trainGoto && <Sheet title={WEEK_GO_TITLE[trainGoto as WeekGo] ?? "Workouts"} onClose={() => setTrainGoto(null)} testId="fit-train-more">{train(() => setTrainGoto(null), trainGoto)}</Sheet>}
+            {building && <TemplateEditor routine={building} list={list} data={data} building onClose={() => setBuilding(null)}
+              onSave={(r) => { update((d) => ({ ...d, routines: [...d.routines.filter((x) => x.id !== r.id), r] })); setBuilding(null); say("Saved to your templates."); }}
+              onStartNow={(r) => { setBuilding(null); setActive(startWorkout({ name: r.name.trim() || "Workout", routineId: data.routines.some((x) => x.id === r.id) ? r.id : undefined, exercises: planned(data, r.exercises, list) })); }} />}
+          </div>;
+        }
+        return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train">{train(close)}</Sheet>;
+      }
+      case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;
-      case "sleep": return <SleepSheet inline={inline} data={data} update={update} say={say} onClose={close} onBreathe={() => openApp("mind")} />;
+      // Inside Todo Super App, Sleep Score is in the To Do look with every page and setting (QuietSleep, Dec 13, 2026);
+      // the Cooked app keeps its own Sleep screen.
+      case "sleep": if (embed) {
+        const page = <QuietSleep data={data} update={update} say={say} onBreathe={() => openApp("mind")} guess={sleepAuto.guess} onSkipGuess={sleepAuto.skip} onClose={inline ? undefined : close} />;
+        return inline ? page : <Layer><div className="qp fixed inset-0 z-[90] overflow-y-auto" style={{ paddingTop: "var(--sat,env(safe-area-inset-top,0px))", background: "var(--q-bg)" }} data-testid="quiet-sleep-layer">{page}</div></Layer>;
+      }
+      return <SleepSheet inline={inline} data={data} update={update} say={say} onClose={close} onBreathe={() => openApp("mind")}
+        checkin={sleepAuto.guess ? <SleepCheckIn guess={sleepAuto.guess} data={data} update={update} say={say} onSkip={sleepAuto.skip} /> : null} />;
       case "yoga": case "mobility": case "hiit": case "c25k": return <GuidedApp kind={id} inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "mind": return <GuidedApp kind="mind" inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "water": return <WaterApp inline={inline} data={data} update={update} say={say} onClose={close} />;
@@ -516,17 +661,29 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "recovery": return <RecoveryApp inline={inline} data={data} onClose={close} onBodyMap={() => setBody(true)} onSleep={() => openApp("sleep")} onYoga={() => openApp("yoga")} />;
       case "maxes": return <MaxesApp inline={inline} data={data} update={update} list={list} say={say} onClose={close} />;
       case "templates": return <TemplatesApp inline={inline} data={data} update={update} list={list} say={say} onStart={(a) => { close(); setActive(a); }} onClose={close} />;
-      case "progress": return <ProgressSheet inline={inline} data={data} update={update} list={list} onClose={close} onSettings={() => setSettings(true)} />;
+      // Inside Todo Super App the top bar already has the settings gear, so Fitness Stats shows no second one (Dec 13, 2026).
+      case "progress": return <ProgressSheet inline={inline} data={data} update={update} list={list} onClose={close} onSettings={embed && inline ? undefined : () => setSettings(true)} />;
       case "friends": return <FriendsApp inline={inline} token={token} onClose={close} onCircle={() => setOverRaw("circle")} onBuddy={() => setOverRaw("buddy")} />;
       default: return null;
     }
   };
-  const page = <>
+  // A tracker on its own: just its screens (and its tools), nothing else from Health & Fitness.
+  const only = embed?.only;
+  const [onlyPart, setOnlyPart] = useState<FitPartId | undefined>(only?.parts.find((x) => INLINE_PARTS.has(x.id))?.id);
+  const page = only ? <FitGroupPage group={only} parts={only.parts} current={onlyPart ?? only.parts[0].id} onPick={setOnlyPart}
+    onTool={(id) => openApp(id as FitAppId)} waiting={waiting} render={(id) => screen(id, true, () => {})} />
+  : <>
     {/* key={tab}: each tab's screen re-mounts, so it slides up into place and its rings and bars fill. */}
     <div key={tab} className="fit-in">
       {tab === "today" && <TodayTab layout={layout} data={data} update={update} onApp={openApp} onAllApps={() => go("apps")} onStartProgram={startProgram} onSettings={() => setSettings(true)} onCoach={() => setCoach(true)} onStart={startNow} onOver={setOver} token={token} user={first} list={list} sleepGuess={sleepAuto.guess} onSkipSleep={sleepAuto.skip} say={say} />}
       {tab === "apps" && <AppsTab data={data} update={update} say={say} onOpen={openApp} />}
-      {tab !== "today" && tab !== "apps" && screen(tab, true, goBack)}
+      {embed && isGroupId(tab) && (() => {
+        const g = FIT_GROUP_BY_ID.get(tab)!;
+        return <FitGroupPage group={g} parts={partsOn(gprefs, g)} current={partOf[g.id] ?? partsOn(gprefs, g)[0]?.id}
+          onPick={(id) => setPartOf((p) => ({ ...p, [g.id]: id }))} onTool={(id) => openApp(id as FitAppId)} waiting={waiting}
+          render={(id) => screen(id, true, () => go("today"))} />;
+      })()}
+      {tab !== "today" && tab !== "apps" && !isGroupId(tab) && screen(tab, true, goBack)}
     </div>
     {saving === "offline" && <p className="mt-6 text-center text-[12px]" style={{ color: C.dim }}>Offline: changes are kept on this phone and will save when you're back online.</p>}
   </>;
@@ -535,8 +692,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {active && <LiveWorkout active={active} setActive={setActive} data={data} update={update} list={list} say={say} />}
     {setup && <Onboarding data={data} update={update} edit={!!data.onboarded} onDone={() => setSetup(false)} />}
     {tour && <Layer><FeatureTour onClose={() => setTour(false)} /></Layer>}
-    {/* After setup (the first-run goals): the To Duo Unlimited pop-up, once. */}
-    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro="Cooked Fitness by Arise is free to use. Arise To Duo Unlimited adds Premium with a guest pass for a friend, plus the extras in To Duo, Notes and Podster." />}
+    {/* After setup (the first-run goals): the Todo Super App Unlimited pop-up, once. */}
+    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro={isNativeApp() ? "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium, plus the extras in To Do and Notes." : "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium with a guest pass for a friend, plus the extras in To Do, Notes and Podster."} />}
     {invite && token && <InviteJoinSheet token={token} code={invite} onClose={() => setInvite(null)} onJoined={() => { setInvite(null); setCoach(true); }} />}
     {coach && <CoachScreen token={token} me={Number(user?.id) || 0} data={data} update={update} list={list} onStart={startNow} onClose={() => setCoach(false)} />}
     {form && <FormCheck onClose={() => setForm(false)} />}
@@ -550,19 +707,31 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {over === "eat" && <EatOut data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "recipes" && <RecipesSheet data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "siri" && <SiriSheet onClose={() => setOver("")} />}
-    {over === "sounds" && <SoundsScreen onClose={() => setOver("")} />}
+    {over === "sounds" && (embed ? <QuietSounds onClose={() => setOver("")} /> : <SoundsScreen onClose={() => setOver("")} />)}
     {over === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "counter" && <CounterScreen kind="mind" update={update} say={say} onClose={() => setOver("")} />}
+    {over === "grocery" && <GroceryList token={token} data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "scan" && <ScanMachine data={data} update={update} onClose={() => setOver("")} />}
+    {over === "gym" && <GymSheet data={data} update={update} onClose={() => setOver("")} />}
+    {over === "library" && <Library list={list} data={data} onClose={() => setOver("")} />}
+    {over === "ask" && <FitAsk token={token} onClose={() => setOver("")} />}
     {account && <Layer><div className="fixed inset-0 z-[90]"><AccountPrivacy onClose={() => setAccount(false)} /></div></Layer>}
   </>;
-  // Inside To Duo: To Duo's heading and row of pages, then the page, in the page's own flow (To Duo scrolls).
-  if (embed) return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><div className="min-w-0" style={{ color: C.text, ...font }} data-testid="fit-app" data-fit-embed="duo">
-    {embed.top({ tabs: tabs.map(([id, label]) => ({ id, label })), tab, go: (id) => go(id as Tab), openSettings: () => setSettings(true), editTabs: () => setEditTabs(true) })}
-    {page}
+  // Inside To Do: To Do's heading and row of pages, then the page, in the page's own flow (To Do scrolls).
+  // Workouts (the tracker with Train, Templates and Maxes) in a hub: the plain hub look, and every screen in the page
+  // (the owner, Dec 7, 2026: "access everything without pop up"). Its screens go in data-fit-subpages (FitPagesCtx).
+  const workoutsPage = !!only?.parts.some((x) => x.id === "train");
+  if (embed) return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><FitPlainCtx.Provider value={workoutsPage}><FitPagesCtx.Provider value={workoutsPage ? pagesHost : null}>
+    <div className="min-w-0" style={{ color: C.text, ...font }} data-testid="fit-app" data-fit-embed="duo" data-fit-pages="" data-fit-workouts={workoutsPage ? "" : undefined}>
+    <div data-fit-pagebody="">
+      {embed.top({ tabs: tabs.map(([id, label]) => ({ id, label })), tab, go: (id) => go(id as Tab), openSettings: () => setSettings(true), editTabs: () => setEditTabs(true), groupWaiting })}
+      {page}
+    </div>
+    <div ref={setPagesHost} data-fit-subpages="" data-testid="fit-subpages" />
+    {workoutsPage && <PlusHost say={say} />}
     {sheets}
     {editTabs && <FitTabsEditor data={data} update={update} onClose={() => setEditTabs(false)} />}
-  </div></PointsModeCtx.Provider>;
+  </div></FitPagesCtx.Provider></FitPlainCtx.Provider></PointsModeCtx.Provider>;
   return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><div className="fixed inset-0 flex flex-col" style={{ background: glowBg, backgroundColor: C.bg, color: C.text, ...font }} data-testid="fit-app">
     <StatusShade />
     <main id="fit-main" className="min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-[max(14px,var(--sat,env(safe-area-inset-top,0px)))]">

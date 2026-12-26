@@ -67,4 +67,4 @@ jobs:
       - name: Type check
         run: npx tsc --project podscroll/tsconfig.json --noEmit
       - name: Build
-        run: npx vite build --config podscroll/vite.config.ts
+        run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config podscroll/vite.config.ts

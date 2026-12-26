@@ -3,19 +3,25 @@
 // app drawer (a round button that opens every section as app icons, with search). It can close with a Hide
 // button, by itself once a section is picked, or never. On a computer (lg and up) the sidebar is used instead.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Folder, LayoutGrid, Search, X } from "lucide-react";
-import { foldMenu, type MenuClose, type MenuEntry, type MenuFolder, type MenuSide } from "@shared/hubLayout";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Folder, LayoutGrid, Pencil, Plus, Search, X } from "lucide-react";
+import { arrangeDrawer, foldMenu, type MenuClose, type MenuFolder, type MenuSide } from "@shared/hubLayout";
 import { inDuoPane } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT } from "./PhoneTabBar";
 import { lockPageScroll } from "@/lib/scrollLock";
+import { AppDrawerGrid } from "./AppDrawerGrid";
+import { MenuTile } from "@/components/MenuTile";
 
-export type PhoneMenuItem = { id: string; label: string; icon: ReactNode; active: boolean; badge?: number; color?: string; onClick: () => void };
+export type PhoneMenuItem = { id: string; label: string; icon: ReactNode; active: boolean; badge?: number; color?: string; onClick: () => void;
+  /** Takes it out of the hub (the phone menu asks first: swipe the row left, or Edit). Left out: it can't be removed. */
+  onRemove?: () => void;
+  /** What removing it means, when it isn't "everything saved in it stays" (a template table goes with its rows). */
+  removeNote?: string };
 
 const KEY = "arise-life-rail";
 
 /** Whether the phone menu is showing, remembered on this device, and what the page must leave room for. */
 export function usePhoneMenu(side: MenuSide, close: MenuClose) {
-  // In a pane of the Arise To Duo split screen the menu starts tucked away, and opening it there
+  // In a pane of the Todo Super App split screen the menu starts tucked away, and opening it there
   // doesn't change how it starts everywhere else.
   const pane = inDuoPane();
   const [rail, setRailState] = useState(() => { if (pane) return false; try { return localStorage.getItem(KEY) !== "closed"; } catch { return true; } });
@@ -30,8 +36,10 @@ export function usePhoneMenu(side: MenuSide, close: MenuClose) {
 }
 
 /** The phone menu itself. `top` is how far below the top of the screen it starts (under the header). */
-export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 65, folders = [], deskDrawer = false, hideLauncher = false, hideTab = false, onFolders }: {
+export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 65, folders = [], deskDrawer = false, hideLauncher = false, hideTab = false, onFolders, drawerOrder, drawerHidden, onArrange }: {
   /** Saves folders made right in the drawer (press and hold an app, then tap another to group them). */ onFolders?: (next: MenuFolder[]) => void;
+  /** The drawer's order and removed apps (hold an app until they jiggle, then drag, or tap ✕), and saving them. */
+  drawerOrder?: string[]; drawerHidden?: string[]; onArrange?: (order: string[], hidden: string[]) => void;
   items: PhoneMenuItem[]; side: MenuSide; close: MenuClose; open: boolean; setRail: (open: boolean) => void; afterPick: () => void; top?: number;
   /** Menu folders from Customize. */ folders?: MenuFolder[];
   /** The app drawer is also the menu on a computer. */ deskDrawer?: boolean;
@@ -45,27 +53,6 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
   /** Inside the full app grid, tapping a folder drills into its own grid; a back button returns to the top level. */
   const [gridFolder, setGridFolder] = useState<string | null>(null);
   const swipe = useRef<number | null>(null);
-  // Arranging, like the iPhone: press and hold any app to start; tap one app, then another, to put them
-  // in a folder (or tap a folder to add the app to it). Inside a folder, take apps out or rename it.
-  const [editing, setEditing] = useState(false);
-  const [held, setHeld] = useState<string | null>(null);
-  const holdTimer = useRef<number | null>(null);
-  const holdFired = useRef(false);
-  const startHold = () => { if (!onFolders) return; holdFired.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { holdFired.current = true; setEditing(true); try { navigator.vibrate?.(15); } catch { /* fine */ } }, 480); };
-  const endHold = () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = null; };
-  const holdProps = { onPointerDown: startHold, onPointerUp: endHold, onPointerLeave: endHold, onPointerCancel: endHold, onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() };
-  const saveFolders = (next: MenuFolder[]) => onFolders?.(next.filter((f) => f.items.length > 0 || f.id === gridFolder));
-  const without = (fs: MenuFolder[], id: string) => fs.map((f) => ({ ...f, items: f.items.filter((x) => x !== id) }));
-  const tapInEdit = (id: string, folderId?: string) => {
-    if (folderId) { if (held) { saveFolders(without(folders, held).map((f) => (f.id === folderId ? { ...f, items: [...f.items, held] } : f))); setHeld(null); } else setGridFolder(folderId); return; }
-    if (!held) { setHeld(id); return; }
-    if (held === id) { setHeld(null); return; }
-    if (folders.length >= 12) { setHeld(null); return; }
-    const name = (window.prompt("Name this folder", "Folder") || "Folder").trim().slice(0, 30) || "Folder";
-    const nf: MenuFolder = { id: `f${Date.now().toString(36)}`, name, items: [held, id] };
-    saveFolders([...without(folders, held).map((f) => ({ ...f, items: f.items.filter((x) => x !== id) })), nf]);
-    setHeld(null);
-  };
   // The tab bar's Apps button opens this drawer.
   useEffect(() => {
     const show = () => setApps(true);
@@ -77,23 +64,32 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setApps(false); };
     const unlock = lockPageScroll();
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("keydown", esc); unlock(); setQuery(""); setGridFolder(null); setEditing(false); setHeld(null); };
+    return () => { document.removeEventListener("keydown", esc); unlock(); setQuery(""); setGridFolder(null); };
   }, [apps]);
   const pick = (item: PhoneMenuItem) => { item.onClick(); afterPick(); };
   const across = side === "top" || side === "bottom";
   const canHide = close !== "always";
+  // The side menu uses the app drawer's order and removed apps, and is arranged the same way: hold an app (or tap
+  // Edit at the end) to move apps up and down, remove them, or put them back.
+  const fixedId = (id: string) => id === "home" || id === "app-store";
+  const railItems = arrangeDrawer(items, drawerOrder ?? [], drawerHidden ?? []);
+  const removedItems = items.filter((i) => (drawerHidden ?? []).includes(i.id));
+  const [editing, setEditing] = useState(false);
+  const holdTimer = useRef<number | null>(null), held = useRef(false);
+  const hold = { onTouchStart: () => { held.current = false; if (onArrange) holdTimer.current = window.setTimeout(() => { held.current = true; setEditing(true); }, 550); },
+    onTouchEnd: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); }, onTouchMove: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); },
+    onContextMenu: (e: { preventDefault: () => void }) => { if (onArrange) { e.preventDefault(); setEditing(true); } } };
+  const save = (shown: string[], hidden: string[]) => onArrange?.([...shown, ...(drawerOrder ?? []).filter((id) => !shown.includes(id))], hidden);
+  const shownIds = railItems.map((i) => i.id);
+  const moveBy = (id: string, by: -1 | 1) => { const i = shownIds.indexOf(id), j = i + by; if (i < 0 || j < 0 || j >= shownIds.length || fixedId(shownIds[j])) return; const next = [...shownIds]; [next[i], next[j]] = [next[j], next[i]]; save(next, drawerHidden ?? []); };
+  const remove = (id: string) => save(shownIds.filter((x) => x !== id), [...(drawerHidden ?? []), id]);
+  const putBack = (id: string) => save([...shownIds, id], (drawerHidden ?? []).filter((x) => x !== id));
   const badge = (n?: number) => (n ? <span className="absolute right-1 top-0.5 min-w-[16px] rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-4 text-white">{n > 99 ? "99+" : n}</span> : null);
 
   const onPhone = side === "drawer" || side === "tabs";
   const searching = query.trim().length > 0;
   const openFolder = gridFolder ? folders.find((f) => f.id === gridFolder) : null;
-  // Searching looks across every app, folders included (flattened to plain tiles), so something
-  // tucked in a folder is still found. Not searching at the top level: folders collapse to one
-  // tile each, via foldMenu, until the person drills in. Inside a folder: just its own items.
-  const entries: MenuEntry<PhoneMenuItem>[] = searching
-    ? items.filter((i) => i.label.toLowerCase().includes(query.trim().toLowerCase())).map((item) => ({ kind: "item" as const, item }))
-    : openFolder ? openFolder.items.map((id) => items.find((i) => i.id === id)).filter((i): i is PhoneMenuItem => !!i).map((item) => ({ kind: "item" as const, item }))
-    : foldMenu(items, folders);
+  // The grid itself (search, folders, arranging): AppDrawerGrid.
   const drawer = !(onPhone || deskDrawer) ? null : <>
       {!apps && !hideLauncher && side !== "tabs" && <button type="button" onClick={() => setApps(true)} aria-label="Open all sections" data-testid="life-apps-open" data-duo-chrome=""
         onTouchStart={(e) => { swipe.current = e.touches[0].clientY; }} onTouchMove={(e) => { if (swipe.current !== null && swipe.current - e.touches[0].clientY > 30) { swipe.current = null; setApps(true); } }}
@@ -111,29 +107,9 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={openFolder ? `Search ${openFolder.name}` : "Search"} aria-label="Search sections" tabIndex={apps ? 0 : -1} className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-500" /></label>
             <button type="button" onClick={() => setApps(false)} aria-label="Close" tabIndex={apps ? 0 : -1} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
           </div>
-          {editing && <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-[13px] text-violet-900" data-testid="life-apps-editing">
-            <span className="min-w-0 flex-1">{openFolder ? "Tap − to take an app out of this folder." : held ? `Now tap another app to make a folder, or a folder to add ${items.find((i) => i.id === held)?.label ?? "it"} to it.` : "Tap an app, then another, to put them in a folder."}</span>
-            <button type="button" onClick={() => { setEditing(false); setHeld(null); }} className="min-h-9 shrink-0 rounded-full bg-violet-700 px-4 text-sm font-bold text-white" data-testid="life-apps-done">Done</button></div>}
-          {openFolder && !searching && <div className="-mt-1 flex items-center gap-2 px-4 pb-2"><p className="text-xs font-bold uppercase tracking-wide text-slate-400">{openFolder.name}</p>
-            {onFolders && <button type="button" onClick={() => { const n = window.prompt("Rename folder", openFolder.name)?.trim(); if (n) onFolders(folders.map((f) => (f.id === openFolder.id ? { ...f, name: n.slice(0, 30) } : f))); }} className="text-xs font-bold text-violet-700">Rename</button>}
-            {onFolders && <button type="button" onClick={() => { onFolders(folders.filter((f) => f.id !== openFolder.id)); setGridFolder(null); }} className="text-xs font-bold text-rose-600">Remove folder</button>}</div>}
-          <ul id="life-apps-list" style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} className="grid flex-1 grid-cols-4 content-start sm:grid-cols-6 gap-x-2 gap-y-5 overflow-y-auto overscroll-contain px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1">
-            {entries.map((entry) => entry.kind === "item" ? <li key={entry.item.id}>
-              <button type="button" tabIndex={apps ? 0 : -1} {...holdProps} onClick={() => { if (holdFired.current) { holdFired.current = false; return; } if (editing) { if (openFolder) return; tapInEdit(entry.item.id); return; } entry.item.onClick(); setApps(false); }} data-testid={`life-app-${entry.item.id}`}
-                className={`relative flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90 ${editing ? "arise-wiggle" : ""} ${held === entry.item.id ? "ring-4 ring-violet-400" : ""}`}>
-                {editing && openFolder && <span role="button" aria-label={`Take ${entry.item.label} out of the folder`} onClick={(e) => { e.stopPropagation(); saveFolders(without(folders, entry.item.id)); }} className="absolute left-1 top-0 z-10 grid h-6 w-6 place-items-center rounded-full bg-slate-700 text-[16px] font-bold leading-none text-white shadow">−</span>}
-                <span className={`inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm [&_svg]:h-7 [&_svg]:w-7 [&_svg]:text-white ${entry.item.active ? "bg-[#7968e5]" : "bg-[#292446]"}`} style={entry.item.color && !entry.item.active ? { backgroundColor: entry.item.color } : undefined}>{entry.item.icon}</span>
-                {badge(entry.item.badge)}
-                <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{entry.item.label}</span>
-              </button>
-            </li> : <li key={`folder-${entry.folder.id}`}>
-              <button type="button" tabIndex={apps ? 0 : -1} {...holdProps} onClick={() => { if (holdFired.current) { holdFired.current = false; return; } if (editing) { tapInEdit("", entry.folder.id); return; } setGridFolder(entry.folder.id); }} data-testid={`life-app-folder-${entry.folder.id}`} aria-label={`Open folder ${entry.folder.name}`} className="relative flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition active:scale-90">
-                <span className="grid h-14 w-14 grid-cols-2 gap-0.5 rounded-[1.1rem] bg-slate-200 p-2 shadow-sm">{Array.from({ length: 4 }, (_, i) => <span key={i} className="flex items-center justify-center rounded-[5px] bg-white text-slate-400 [&_svg]:h-3 [&_svg]:w-3">{entry.items[i]?.icon}</span>)}</span>
-                <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800"><Folder className="mr-0.5 -mt-0.5 inline h-2.5 w-2.5 text-slate-400" />{entry.folder.name}</span>
-              </button>
-            </li>)}
-            {!entries.length && <li className="col-span-full py-10 text-center text-sm text-slate-400">{searching ? "No matches." : "This folder is empty."}</li>}
-          </ul>
+          <AppDrawerGrid items={items.map((i) => ({ id: i.id, label: i.label, icon: i.icon, onClick: i.onClick, active: i.active, badge: i.badge, background: i.color, fixed: i.id === "home" || i.id === "app-store" }))}
+            folders={folders} onFolders={onFolders} order={drawerOrder} hidden={drawerHidden} onArrange={onArrange} open={apps} onClose={() => setApps(false)}
+            query={query} gridFolder={gridFolder} setGridFolder={setGridFolder} prefix="life" base="#292446" activeBg="#7968e5" listId="life-apps-list" />
         </div>
       </div>
     </>;
@@ -156,18 +132,45 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
       <div className={`flex ${across ? "snap-x gap-1 overflow-x-auto" : "h-full touch-pan-y flex-col gap-1 overflow-y-auto overscroll-contain px-1 py-1.5"} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
         {canHide && <button type="button" onClick={() => setRail(false)} aria-label="Hide menu" tabIndex={open ? 0 : -1} data-testid="life-rail-hide"
           className={`flex min-h-11 ${across ? "min-w-11 px-2" : "w-full"} shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-semibold text-slate-500 hover:bg-slate-100`}>{hideIcon}Hide</button>}
-        {foldMenu(items, folders).flatMap((entry) => entry.kind === "item" ? [entry.item] : [
+        {foldMenu(railItems, folders).flatMap((entry) => entry.kind === "item" ? [entry.item] : [
           <button key={`folder-${entry.folder.id}`} type="button" onClick={() => toggleFolder(entry.folder.id)} aria-expanded={openFolders.includes(entry.folder.id) || entry.items.some((i) => i.active)} tabIndex={open ? 0 : -1}
             className={`relative flex min-h-[52px] ${across ? "min-w-[64px] snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-center text-[10px] font-semibold ${entry.items.some((i) => i.active) ? "text-slate-900" : "text-slate-500"}`}>
             <span className="[&_svg]:h-5 [&_svg]:w-5"><Folder /></span><span className={`${across ? "w-[72px]" : "w-[66px]"} line-clamp-2 break-words text-center leading-[1.15]`}>{entry.folder.name}</span>
           </button>,
-          ...(openFolders.includes(entry.folder.id) || entry.items.some((i) => i.active) ? entry.items : [])]).map((item) => !("onClick" in item) ? item : <button key={item.id} type="button" onClick={() => pick(item)} aria-current={item.active ? "page" : undefined} tabIndex={open ? 0 : -1} data-testid={`life-menu-${item.id}`}
+          ...(openFolders.includes(entry.folder.id) || entry.items.some((i) => i.active) ? entry.items : [])]).map((item) => !("onClick" in item) ? item : <button key={item.id} type="button" onClick={() => { if (held.current) { held.current = false; return; } pick(item); }} {...hold} aria-current={item.active ? "page" : undefined} tabIndex={open ? 0 : -1} data-testid={`life-menu-${item.id}`}
           className={`relative flex min-h-[52px] ${across ? "min-w-[64px] snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-center text-[10px] font-semibold transition ${item.active ? "bg-[#292446] text-white" : "text-slate-500 hover:text-slate-900"}`}>
-          <span className="[&_svg]:h-5 [&_svg]:w-5">{item.icon}</span>
+          <MenuTile id={item.id} color={item.color}>{item.icon}</MenuTile>
           <span className={`${across ? "w-[72px]" : "w-[66px]"} line-clamp-2 break-words text-center leading-[1.15]`}>{item.label}</span>
           {badge(item.badge)}
         </button>)}
+        {onArrange && <button type="button" onClick={() => setEditing(true)} aria-label="Edit the menu" tabIndex={open ? 0 : -1} data-testid="life-rail-edit"
+          className={`flex min-h-[52px] ${across ? "min-w-[64px] snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100`}><Pencil className="h-5 w-5" />Edit</button>}
       </div>
     </nav>
+    {editing && onArrange && <div className="fixed inset-0 kb-sheet z-[490] flex items-end justify-center bg-slate-950/40 lg:hidden" onClick={() => setEditing(false)}>
+      <div role="dialog" aria-modal="true" aria-label="Edit the menu" data-testid="life-rail-editor" onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
+        <div className="flex items-center gap-2 px-5 pb-2 pt-4"><h2 className="flex-1 text-lg font-extrabold text-slate-900">Edit the menu</h2>
+          <button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-xl px-4 text-sm font-bold text-white bg-[#292446]">Done</button></div>
+        <p className="px-5 pb-2 text-sm text-slate-500">Move apps up and down, or remove them. The app drawer uses the same order.</p>
+        <ul className="flex-1 overflow-y-auto overscroll-contain px-3">
+          {railItems.map((item, n) => <li key={item.id} className="flex min-h-14 items-center gap-2 rounded-2xl px-2">
+            <MenuTile id={item.id} color={item.color} size="lg">{item.icon}</MenuTile>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{item.label}</span>
+            {!fixedId(item.id) && <>
+              <button type="button" onClick={() => moveBy(item.id, -1)} disabled={n === 0 || fixedId(railItems[n - 1]?.id)} aria-label={`Move ${item.label} up`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+              <button type="button" onClick={() => moveBy(item.id, 1)} disabled={n === railItems.length - 1} aria-label={`Move ${item.label} down`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+              <button type="button" onClick={() => remove(item.id)} aria-label={`Remove ${item.label} from the menu`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50"><X className="h-4 w-4" /></button>
+            </>}
+          </li>)}
+          {removedItems.length > 0 && <li className="px-2 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-slate-500">Removed</li>}
+          {removedItems.map((item) => <li key={item.id} className="flex min-h-14 items-center gap-2 rounded-2xl px-2 opacity-70">
+            <MenuTile id={item.id} color={item.color} size="lg">{item.icon}</MenuTile>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{item.label}</span>
+            <button type="button" onClick={() => putBack(item.id)} aria-label={`Put ${item.label} back`} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"><Plus className="h-4 w-4" />Put back</button>
+          </li>)}
+        </ul>
+      </div>
+    </div>}
   </>;
 }

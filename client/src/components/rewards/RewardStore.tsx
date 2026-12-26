@@ -85,7 +85,7 @@ export default function RewardStore({ token }: { token: string | null }) {
       <ul className="mt-3 space-y-1.5">{data.recent.map((e, i) => <li key={i} className="flex justify-between gap-3 text-sm"><span className="min-w-0 truncate text-slate-600">{e.what}</span><span className="shrink-0 font-semibold tabular-nums text-emerald-700">+{e.points.toLocaleString("en-US")}</span></li>)}</ul>
     </details>}
 
-    {asking && <div className="fixed inset-0 z-[500] flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" onClick={() => !busy && setAsking(null)}>
+    {asking && <div className="fixed inset-0 kb-sheet z-[500] flex items-end justify-center bg-slate-950/50 p-4 sm:items-center" role="dialog" aria-modal="true" onClick={() => !busy && setAsking(null)}>
       <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <span className={`grid h-12 w-12 place-items-center rounded-2xl ${KIND_COLOR[asking.kind]}`}>{KIND_ICON[asking.kind]}</span>
         <h2 className="mt-3 text-xl font-black text-slate-900">{asking.title}</h2>

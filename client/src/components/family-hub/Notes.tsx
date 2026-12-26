@@ -1,9 +1,11 @@
 // Family notes: wifi passwords, school info, grocery lists, gift ideas. Pin the ones you need most.
+import SharedSection from "@/components/collab/SharedSection";
 import { useEffect, useState } from "react";
 import { Pin, Plus, Search, StickyNote } from "lucide-react";
 import { NOTE_COLORS, type Note } from "@shared/familyHub";
 import { NoteTemplatesButton } from "@/components/NoteTemplatePicker";
 import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
+import { QUICK_NOTE_EVENT, takeQuickNote } from "@/lib/quickNote";
 import FullNoteEditor from "@/components/notes/FullNoteEditor";
 import { LockBadge, useLock } from "@/components/lock/PrivacyLock";
 import { useActiveLook } from "@/components/HubLook";
@@ -27,6 +29,13 @@ export default function Notes({ family, setFamily, makeId, say, heading }: Secti
   const notes = family.notes.filter((n) => !q || (n.title + " " + (hidden(n) ? "" : n.body)).toLowerCase().includes(q))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt));
   const blank = (title = ""): Note => ({ id: makeId(), title, body: "", color: NOTE_COLORS[family.notes.length % NOTE_COLORS.length], pinned: false, updatedAt: "" });
+  // "Quick note" on Spotlight's Home (lib/quickNote.ts): straight into a new note.
+  useEffect(() => {
+    const start = () => { if (takeQuickNote()) setEditing(blank()); };
+    start();
+    window.addEventListener(QUICK_NOTE_EVENT, start);
+    return () => window.removeEventListener(QUICK_NOTE_EVENT, start);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Saves as you type (the editor calls this). A note with nothing in it is never kept. */
   const upsert = (note: Note) => {
@@ -57,5 +66,8 @@ export default function Notes({ family, setFamily, makeId, say, heading }: Secti
 
     {editing && <FullNoteEditor note={editing} colors={NOTE_COLORS} pinLabel="Pin to Home" onSave={upsert} onClose={() => setEditing(null)}
       onDelete={family.notes.some((n) => n.id === editing.id) ? () => { if (confirmed("Delete this note?")) { setFamily((f) => ({ ...f, notes: f.notes.filter((n) => n.id !== editing.id) })); setEditing(null); say("Note deleted"); } } : undefined} />}
+    {/* Notes shared with people or a team (shared/collab.ts): "Share this" moves one of my notes into a shared copy. */}
+    <SharedSection kind="note" seeds={family.notes.filter((n) => !n.locked).map((n) => ({ id: n.id, title: n.title, data: () => ({ body: n.body }), moved: () => setFamily((f) => ({ ...f, notes: f.notes.filter((x) => x.id !== n.id) })) }))}
+      onKeep={(title, data) => upsert({ ...blank(title), body: data.body })} />
   </div>;
 }

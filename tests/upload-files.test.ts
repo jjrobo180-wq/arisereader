@@ -7,7 +7,6 @@ import { deflateRawSync } from "node:zlib";
 import { UploadError, pptxToText, readUploads } from "../server/uploadText";
 import { UPLOAD_LIMITS, UPLOAD_ACCEPT } from "../shared/uploads";
 import { registerSpedExemplarRoutes } from "../server/spedExemplar";
-import { registerKhaElaRoutes } from "../server/khaEla";
 import { memoryKV } from "../server/podcastDirectory";
 import type { SpedAsk } from "../server/spedExemplar";
 
@@ -75,7 +74,7 @@ test("bad files get a message a teacher can act on", () => {
   err([{ name: "empty.txt", data: "" }], /couldn’t be read/);
   err([{ name: "x.pdf", data: "!!!not base64!!!" }], /couldn’t be read/);
   err([{ name: "bad.docx", data: b64("this is not a zip") }], /could not be opened|damaged/i);
-  err(Array.from({ length: UPLOAD_LIMITS.files + 1 }, (_, i) => ({ name: `a${i}.txt`, data: b64("x") })), /up to 3 files/);
+  err(Array.from({ length: UPLOAD_LIMITS.files + 1 }, (_, i) => ({ name: `a${i}.txt`, data: b64("x") })), /up to 10 files/);
   err([{ name: "big.pdf", data: Buffer.concat([PDF, Buffer.alloc(UPLOAD_LIMITS.fileBytes)]).toString("base64") }], /too big/);
   assert.deepEqual(readUploads(undefined, 100), { text: "", attachments: [] });
 });
@@ -105,7 +104,7 @@ function appFor(register: (app: any, auth: any, deps: any) => void, deps: Record
 }
 const until = async (fn: () => Promise<any>, ok: (v: any) => boolean) => { for (let i = 0; i < 200; i++) { const v = await fn(); if (ok(v)) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error("timed out"); };
 
-for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes], ["Kha ELA", "/api/kha-ela", registerKhaElaRoutes]] as const) {
+for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes]] as const) {
   test(`${name}: a PDF plus a PowerPoint plus typed words all reach the AI`, async () => {
     const asked: SpedAsk[] = [];
     const call = appFor(register as any, { askAI: async (a: SpedAsk) => { asked.push(a); return "{}"; } });
@@ -126,15 +125,28 @@ for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exempl
   });
 }
 
-test("the server accepts big uploads on both routes, the buttons are wired, and the AI call sends PDFs as files", () => {
+test("the server accepts big uploads, the buttons are wired, and the AI call sends PDFs as files", () => {
   const index = read("server/index.ts");
-  assert.match(index, /sped-exemplar\|kha-ela[\s\S]{0,200}express\.json\(\{ limit: "50mb" \}\)/);
-  assert.ok(index.indexOf("sped-exemplar|kha-ela") < index.indexOf("  express.json({"), "the big limit is registered before the 100 kb default");
+  assert.match(index, /sped-exemplar\|teacher-hub[\s\S]{0,200}express\.json\(\{ limit: "50mb" \}\)/);
+  assert.ok(index.indexOf("sped-exemplar|teacher-hub") < index.indexOf("  express.json({"), "the big limit is registered before the 100 kb default");
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /testId="sped-files"/);
-  assert.match(read("client/src/pages/KhaElaMaker.tsx"), /testId="kha-files"/);
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /\{ title, grade, text, links, files: ready\.files, images:/);
   // PDFs are read in the browser first (words as text, a scan as page pictures): the site's AI can't open PDFs.
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /pdfsForAi\(files/);
-  assert.match(read("client/src/pages/KhaElaMaker.tsx"), /pdfsForAi\(files/);
   assert.match(read("server/spedExemplar.ts"), /type: "file"[\s\S]{0,120}data:application\/pdf|application\/pdf[\s\S]{0,200}type: "file"/);
+});
+
+test("up to 10 files and 10 photos at a time (30 MB together), and Grade Plans' server takes that much", () => {
+  assert.equal(UPLOAD_LIMITS.files, 10);
+  assert.equal(UPLOAD_LIMITS.photos, 10);
+  assert.equal(UPLOAD_LIMITS.totalBytes, 30_000_000);
+  const big = "A".repeat(Math.ceil((UPLOAD_LIMITS.fileBytes - 10) / 3) * 4);
+  assert.throws(() => readUploads(Array.from({ length: 6 }, (_, i) => ({ name: `a${i}.txt`, data: big })), 20_000), /add up to more than 30 MB/);
+  const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(src("server/index.ts"), /grade-plans\\\/ai\$\/, [^\n]*express\.json\(\{ limit: "60mb" \}\)/);
+  for (const f of ["client/src/components/teacher-hub/HubGradePlans.tsx", "client/src/components/teacher-hub/HubRetakes.tsx"]) {
+    assert.match(src(f), /p\.length >= UPLOAD_LIMITS\.photos/);
+    assert.match(src(f), /UPLOAD_LIMITS\.totalBytes/);
+  }
+  assert.match(src("server/gradePlans.ts"), /slice\(0, UPLOAD_LIMITS\.photos\)/);
 });

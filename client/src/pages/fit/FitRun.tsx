@@ -13,17 +13,14 @@ import { saveToHealth } from "./fitNative";
 import type { Update } from "./fitStore";
 import { latestKg } from "./FitFood";
 import { Btn, C, Card, Chips, Layer, Sheet, Title, display, fmtDur, font, inputCls, inputStyle, resolvedTheme, accentNow } from "./fitUi";
+import { addBaseMap, loadLeaflet as loadAppLeaflet } from "@/lib/baseMap";
 
 // ——— Leaflet, loaded once from cdnjs ————————————————————————————————————————————————————————————
 let leaflet: Promise<any> | null = null;
+/** Leaflet from the app's own files (no code from the internet in the iPhone app), kept on window for the effects. */
 function loadLeaflet(): Promise<any> {
   if ((window as any).L) return Promise.resolve((window as any).L);
-  leaflet ??= new Promise((ok, fail) => {
-    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
-    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"; js.async = true;
-    js.onload = () => ok((window as any).L); js.onerror = () => { leaflet = null; fail(new Error("The map couldn't load. Check your connection.")); };
-    document.head.appendChild(js);
-  });
+  leaflet ??= loadAppLeaflet().then((L) => { (window as any).L = L; return L; }).catch(() => { leaflet = null; throw new Error("The map couldn't load. Check your connection."); });
   return leaflet;
 }
 
@@ -38,7 +35,7 @@ function MapView({ path = [], lines = [], here, follow = false, className = "h-6
     loadLeaflet().then((L) => {
       if (!live || !box.current || map.current) return;
       map.current = L.map(box.current, { zoomControl: false, attributionControl: true }).setView(here ?? path[0] ?? lines[0]?.[0] ?? [39.5, -98.35], here || path.length || lines.length ? 15 : 4);
-      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${resolvedTheme() === "light" ? "light_all" : "dark_all"}/{z}/{x}/{y}{r}.png`, { maxZoom: 19, subdomains: "abcd", attribution: "© OpenStreetMap contributors © CARTO" }).addTo(map.current);
+      void addBaseMap(map.current, resolvedTheme() === "light" ? "light" : "dark");
       setTimeout(() => map.current?.invalidateSize(), 50);
     }).catch((e) => live && setErr(e.message));
     return () => { live = false; try { map.current?.remove(); } catch { /* gone */ } map.current = null; layers.current = {}; };
@@ -88,7 +85,7 @@ export function RunTracker({ data, update, onClose, say, trail }: { data: FitDat
       setHere(ll); setAcc(Math.round(pos.coords.accuracy)); setErr("");
       if (stateRef.current !== "running") return;
       setPoints((ps) => { const last = ps[ps.length - 1]; return acceptFix(last?.ll, ll, pos.coords.accuracy, last ? (pos.timestamp - last.at) / 1000 : 0) ? [...ps, { at: pos.timestamp, ll }] : ps; });
-    }, (e) => setErr(e.code === 1 ? "Location is off for Cooked. Turn it on in Settings → Cooked → Location." : "Looking for GPS… step outside for a clear view of the sky."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    }, (e) => setErr(e.code === 1 ? `Location is off for ${appNow()}. Turn it on in Settings → ${appNow()} → Location.` : "Looking for GPS… step outside for a clear view of the sky."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     let lock: any = null; (navigator as any).wakeLock?.request?.("screen").then((l: any) => { lock = l; }).catch(() => {});
     return () => { navigator.geolocation.clearWatch(id); try { lock?.release?.(); } catch { /* gone */ } };
   }, []);
@@ -156,11 +153,15 @@ export const lastPlace = (): Place | null => { const p = store.get(LOC_KEY); ret
 export const keepPlace = (p: Place) => store.set(LOC_KEY, p);
 
 /** Where the phone is: a recent fix right away when there is one (up to 10 minutes old), else a quick one. */
+// Inside Todo Super App the fitness pages set data-fit-duo, so name the app the person is in.
+const appNow = () => (document.documentElement.dataset.fitDuo ? "Todo Super App" : "Cooked");
+
 export function locate(): Promise<LatLng> {
   return new Promise((ok, fail) => {
     if (!navigator.geolocation) return fail(new Error("This phone can't share its location. Search for a town or park instead."));
     const done = (p: GeolocationPosition) => ok([p.coords.latitude, p.coords.longitude]);
-    const why = (e: GeolocationPositionError) => new Error(e.code === 1 ? "Location is off for Cooked. Turn it on in Settings › Cooked › Location, or search for a town or park." : "Couldn't find your location. Search for a town or park instead.");
+    const app = appNow();
+    const why = (e: GeolocationPositionError) => new Error(e.code === 1 ? `Location is off for ${app}. Turn it on in Settings › ${app} › Location, or search for a town or park.` : "Couldn't find your location. Search for a town or park instead.");
     navigator.geolocation.getCurrentPosition(done, (e) => {
       if (e.code === 1) return fail(why(e));
       // Timed out or no quick fix: one more try using GPS.

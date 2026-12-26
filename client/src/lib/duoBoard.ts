@@ -1,9 +1,10 @@
-// What the Arise To Duo iPhone widgets draw (native/widget-extension/DuoDesigns.swift): the 40 designs for
+// What the Todo Super App iPhone widgets draw (native/widget-extension/DuoDesigns.swift): the 40 designs for
 // small, medium, large and the Lock Screen all read this one "board" of the person's tasks: the counts, the
 // tasks that matter now, this week and this month. Sent as a slot named "duo.board" next to the other slots.
 // Pure (apart from publishDuoBoard), so it's tested.
 import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
-import { watchWidgetActions, type WidgetTap } from "@/lib/widgets";
+import { setAppBadge, watchWidgetActions, type WidgetTap } from "@/lib/widgets";
+import { cleanLifeWidgets } from "@shared/lifeWidgets";
 
 export type BoardTask = { id: string; title: string; due: string; time: string; done: boolean; listName?: string; completedAt?: string };
 export type BoardList = { name: string; color: string; count: number };
@@ -67,7 +68,7 @@ export function duoBoard(tasks: BoardTask[], lists: { name: string; color: strin
 const PLUGIN = /arise.?widgets/i;
 const sent = new Map<string, string>();
 /** Saves a slot as it is (the board and the focus timer have their own shapes, not the simple slot's). */
-function publishRaw(slot: Record<string, unknown> & { id: string }): void {
+export function publishRaw(slot: Record<string, unknown> & { id: string }): void {
   if (!isNativeApp() || !hasNativePlugin(PLUGIN)) return;
   const j = JSON.stringify(slot);
   if (sent.get(slot.id) === j) return;
@@ -120,8 +121,28 @@ export function publishDuoLinks(hub: "life" | "work", links: { id: string; title
   publishRaw({ id: hub === "work" ? "duo.links.work" : "duo.links", title: "Links", value: String(list.length), links: list });
 }
 
-/** The Rise Score widgets (native/widget-extension/DuoScores.swift) read this one "duo.scores" slot. */
-export function publishRiseScores(scores: import("@shared/riseScore").RiseScores): void {
-  const { started: _started, categories, ...rest } = scores;
-  publishRaw({ id: "duo.scores", title: "Rise Score", value: `${scores.overall}%`, scores: { ...rest, next: cut(rest.next, 60), categories: categories.map(({ name, percent, color }) => ({ name, percent, color })) } });
+/** The Life Score widgets (native/widget-extension/DuoScores.swift) read this one "duo.scores" slot (made by
+ *  shared/lifeInsights.ts lifeWidgetData). */
+/** Todo Super App's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
+export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData): void {
+  publishRaw({ id: "duo.fit", title: "Health & Fitness", value: `${fit.food.left}`, fit });
+}
+
+/** Accountability, Chores and Sleep (native/widget-extension/DuoLife.swift): one slot, "duo.life". Each plugin sends its
+ *  own part and the parts sent before are kept, so the widgets always have all three. */
+const lifeParts: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date"> = {};
+export function publishLifeWidgets(part: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date">): void {
+  Object.assign(lifeParts, part);
+  const d = new Date();
+  const life = cleanLifeWidgets({ date: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), ...lifeParts });
+  publishRaw({ id: "duo.life", title: "Life", value: life.acct ? `${life.acct.done}/${life.acct.due}` : "", life });
+}
+
+export function publishLifeScores(scores: ReturnType<typeof import("@shared/lifeInsights").lifeWidgetData>): void {
+  publishRaw({ id: "duo.scores", title: "Life Score", value: `${scores.today}`, scores: {
+    ...scores, next: cut(scores.next, 70), tip: cut(scores.tip, 80),
+    left: scores.left.map((l) => ({ ...l, what: cut(l.what, 70) })),
+  } });
+  // And on the app icon, the way Messages shows unread ones (native/arise-widgets: setBadge).
+  void setAppBadge(scores.leftCount);
 }

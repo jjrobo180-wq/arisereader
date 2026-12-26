@@ -77,7 +77,7 @@ export function RemindersSheet({ data, update, onClose }: { data?: FitData; upda
   const push = usePushPrefs();
   const sc = data?.sleep?.schedule, rm = data?.sleep?.remind;
   const sleep = sc ? { bed: sc.bed, wake: sc.wake, windDown: rm?.windDown ?? true, morning: rm?.morning ?? true, bedtime: rm?.bedtime ?? false } : null;
-  const save = async (next: Reminders, nextSleep = sleep) => { setR(next); setMsg(""); try { await applyReminders(next, nextSleep); setMsg(canUseNative() ? "Saved." : "Saved. Reminders ring on the Cooked iPhone app."); } catch (e: any) { setMsg(e.message); } };
+  const save = async (next: Reminders, nextSleep = sleep) => { setR(next); setMsg(""); try { await applyReminders(next, nextSleep); setMsg(canUseNative() ? "Saved." : "Saved. Reminders ring on the iPhone app."); } catch (e: any) { setMsg(e.message); } };
   const setSleep = (patch: Partial<NonNullable<typeof sleep>>) => {
     if (!sleep || !update) return;
     const next = { ...sleep, ...patch };

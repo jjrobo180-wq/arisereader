@@ -1,8 +1,9 @@
-// The premium apps' AI helper: POST /api/apps/ai { task, input }. The task picks one of the fixed
+// The premium plugins' AI helper: POST /api/apps/ai { task, input }. The task picks one of the fixed
 // instructions in shared/pro/aiTasks.ts; the person's words only fill it in. Answers are JSON.
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { AI_TASKS, cleanAiInput } from "@shared/pro/aiTasks";
+import { plainError } from "./plainError";
 
 export type ProAsk = (system: string, user: string, maxTokens: number) => Promise<string>;
 
@@ -40,7 +41,7 @@ export function registerProAppsAI(app: Express, authMiddleware: RequestHandler, 
       if (!out || typeof out !== "object") return res.status(502).json({ message: "The AI didn't send anything usable. Try again." });
       res.json({ result: out });
     } catch (e: any) {
-      res.status(502).json({ message: e?.message || "The AI couldn't help right now." });
+      res.status(502).json({ message: plainError(e, "The AI couldn't help right now.") });
     }
   });
 }

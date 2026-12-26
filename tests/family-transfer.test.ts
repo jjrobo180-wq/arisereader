@@ -30,13 +30,13 @@ test("Kitchen's share is Kitchen (it took over the old meal plan's id), not the 
   assert.deepEqual(itemForShare("app:potty"), { kind: "app", app: "life-pro-potty" });
   assert.deepEqual(itemForShare("life:tasks"), { kind: "tasks" });
   assert.equal(itemForShare("life:health:m1"), null, "Food & fitness is part of the retired Health app");
-  // A premium app that took over an AI tool keeps that tool's plugin id, the one the Plugin Gallery installs.
+  // A premium plugin that took over an AI tool keeps that tool's plugin id, the one the Plugin Store installs.
   assert.equal(proPluginId("journal"), "life-ai-journal-reflect");
   // Every app that can be shared has a place in a hub.
   for (const a of SHARED_APPS) assert.ok(itemForShare(a.id) || ["health", "cycle", "pills", "mood", "meditate", "habits", "gratitude", "checkups", "sleep", "workouts", "medical"].includes(a.section), a.id);
 });
 
-test("everything I share with my family moves to FamilyHub and leaves LifeHub, data and all, once", () => {
+test("everything I share with my family goes to FamilyHub and stays in LifeHub as a copy, data and all, once", () => {
   const kitchen = { ...emptyKitchen(), setup: true, choice: { rice: "Jasmine 5 lb" } } as any;
   const life = ws({
     sections: on("kitchen", "accountability", "calendar", "chores", "trips"),
@@ -58,9 +58,11 @@ test("everything I share with my family moves to FamilyHub and leaves LifeHub, d
 
   const after = outOfLife(life, m);
   const clean = cleanFamily(after.family as any);
-  for (const s of ["kitchen", "accountability", "calendar", "chores"] as const) assert.equal(clean.sections[s], false, s);
+  // Since Dec 20, 2026 they stay in LifeHub too, as copies of FamilyHub's (shared/familyCopy.ts).
+  for (const s of ["kitchen", "accountability", "calendar", "chores"] as const) assert.equal(clean.sections[s], true, s);
+  assert.deepEqual([...(clean.familyCopies ?? [])].sort(), ["accountability", "calendar", "chores", "kitchen"]);
   assert.equal(clean.sections.trips, true);
-  assert.deepEqual(clean.sheetsInstalled, ["life-pro-water"]);
+  assert.deepEqual(clean.sheetsInstalled, ["life-pro-potty", "life-pro-water"]);
   assert.deepEqual(after.family.kitchen, kitchen, "LifeHub keeps its copy");
   assert.deepEqual(after.tasks.map((t) => t.id), ["t1"], "to-do lists are copied: Tasks is in both hubs");
   assert.equal(clean.familyMoveV, TRANSFER_VERSION);
@@ -102,10 +104,11 @@ test("it runs from LifeHub and FamilyHub, and every app page and Family & settin
   assert.match(readFileSync("client/src/pages/FamilyHub.tsx", "utf8"), /useState<FamilyInfo \| null \| undefined>\(\(\) => readInfo\(user\?\.id\)\)/);
   const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(todo, /useFamilyTransfer\(\{ space: familySpace \? "family" : "life", on: sync\.loaded && !sync\.recovery/);
-  assert.match(todo, /shown === "family" \? <div className="space-y-6">\{LIFE_VIEWS\.family!\(appProps\)\}<MoveBetweenHubs /);
-  assert.match(todo, /sharedApp\.bar\}\{isSuperApp\(shown\) \? null : moveButton\}/);
+  assert.match(todo, /shown === "family" \? <div className="space-y-6">\{familySpace \? LIFE_VIEWS\.family!\(appProps\) : <Members \{\.\.\.appProps\} personal \/>\}\{!familySpace && <HubAutoOpenSettings [^\n]*\/>\}<MoveBetweenHubs /);
+  // Move is in a ··· menu since Dec 6, 2026 (the owner picked prototype 2), on the hub line's row since Dec 7.
+  assert.match(todo, /<PhoneRailStrip className="min-w-0 flex-1" [^\n]*\/>\{!osCore && !isPluginApp\(shown\) && moveButton\}/);
   assert.match(todo, /<SuperHeadExtra\.Provider value=\{moveButton\}>/, "a plugin's Move button sits in its heading row");
-  assert.match(todo, /banner=\{<>\{moveButton\}/);
+  assert.match(todo, /banner=\{<>\{moveButton && <div className="flex justify-end">\{moveButton\}<\/div>\}/);
   const hook = readFileSync("client/src/lib/useFamilyTransfer.ts", "utf8");
   assert.match(hook, /if \(put\?\.status !== 409\) return "failed";/, "a save that crossed another is tried once more");
   // The other hub is saved before the app is turned off here.

@@ -1,0 +1,34 @@
+name: To Do App Store screenshots (upload)
+# Puts the framed screenshots on the duo-store-screens branch on Arise To Do's App Store version that can still be
+# changed (.github/scripts/duo_store_screens.py). Doesn't submit.
+on:
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: "1 = take back the version waiting for review, add the screenshots and send it again"
+        required: false
+        default: "0"
+      list:
+        description: "1 = only list the screenshot sets on the newest versions (changes nothing)"
+        required: false
+        default: "0"
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: app-store
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: duo-store-screens
+          path: shots
+      - name: Upload
+        env:
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          PULL: ${{ github.event.inputs.pull }}
+          LIST: ${{ github.event.inputs.list }}
+        run: |
+          python3 .github/scripts/duo_store_screens.py

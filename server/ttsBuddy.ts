@@ -28,6 +28,7 @@ import {
   PICTURE_TEXT, foldLabelSteps, sameWords, weakSupports, cleanWorksheet, estimateTimes, isAnswered, noAcc, normClass, normPair, pairCode, questionCount, shownFor, spokenFor, supportsInput, tokens,
   type Acc, type Laptop, type Timed, type Worksheet,
 } from "../shared/ttsBuddy";
+import { plainError } from "./plainError";
 
 export type Spoken = { audio: Buffer; type?: string; words: Timed[]; duration: number };
 export type BuddyDeps = {
@@ -235,7 +236,7 @@ export function registerTtsBuddyRoutes(app: Express, deps: BuddyDeps = {}) {
     if (wait) return bad(res, 429, `That's a lot of worksheets today. Try again in ${waitWords(wait)}.`);
     readsByTeacher.fail(tid); readsByPlace.fail(place);
     let raw: any;
-    try { raw = looseJson(await readPhotos(images)); } catch (e: any) { console.error("[tts-buddy] read failed:", e?.message); return res.status(502).json({ message: e?.message || "Couldn't read that worksheet. Try again.", detail: String(e?.detail || "").slice(0, 600) }); }
+    try { raw = looseJson(await readPhotos(images)); } catch (e: any) { console.error("[tts-buddy] read failed:", e?.message); return res.status(502).json({ message: plainError(e, "Couldn't read that worksheet. Try again."), detail: String(e?.detail || "").slice(0, 600) }); }
     const ws = cleanWorksheet({ ...raw, pages: images.length }, randomUUID(), iso());
     ws.items = foldLabelSteps(ws.items);
     if (!ws.items.length) return bad(res, 422, "That doesn't look like a worksheet I can read. Try a clearer photo, straight on, with the whole page in view.");
@@ -413,7 +414,7 @@ export function registerTtsBuddyRoutes(app: Express, deps: BuddyDeps = {}) {
     if (wait) return bad(res, 429, `That's a lot of pages today. Try again in ${waitWords(wait)}.`);
     readsByTeacher.fail(tid); readsByPlace.fail(place);
     let raw: any;
-    try { raw = looseJson(await readPhotos([image])); } catch (e: any) { console.error("[tts-buddy] page read failed:", e?.message); return res.status(502).json({ message: e?.message || "Couldn't read that page. Try again.", detail: String(e?.detail || "").slice(0, 600) }); }
+    try { raw = looseJson(await readPhotos([image])); } catch (e: any) { console.error("[tts-buddy] page read failed:", e?.message); return res.status(502).json({ message: plainError(e, "Couldn't read that page. Try again."), detail: String(e?.detail || "").slice(0, 600) }); }
     const n = r.ws.pages + 1;
     const page = cleanWorksheet({ ...raw, pages: 1 }, r.ws.id, iso());
     page.items = foldLabelSteps(page.items);

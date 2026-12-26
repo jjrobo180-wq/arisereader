@@ -1,7 +1,7 @@
 // Cooked PT: the coaching app for personal trainers (the iPhone app built with VITE_NATIVE_APP=trainer,
 // and #/trainer on the website). Tabs: Clients, Inbox, Schedule, Library, Business. Clients come from
 // Cooked, with their training, food and health data shared automatically (server/coach.ts).
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Bell, Briefcase, CalendarDays, CheckSquare, ChevronRight, Dumbbell, Inbox, BookOpen, LayoutTemplate, LogOut, Megaphone, MessageCircle, Plus, Search, ShieldCheck, Sparkles, Square, Star, Trash2, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
@@ -11,7 +11,7 @@ import { startApplePush } from "@/lib/applePush";
 import { MODES, MODE_LABEL, PER_LABEL, SPECIALTIES, US_STATES, cleanTrainer, fromCents, money, type Library, type Mode, type Per, type Price, type PublicTrainer, type TrainerProfile } from "@shared/coach";
 import { Avatar, Stars, TrainerPage } from "../coach/CoachUi";
 import { ago, coachApi, post, put, shortDate, shrinkImage, usePoll, when, type ClientRow, type TrainerHome } from "../coach/coachApi";
-import { Btn, useDuoLook, C, Card, Chips, Field, Ring, Sheet, Title, display, font, glowBg, inputCls, inputStyle, stagger, useFitFonts, Layer, StatusShade, ThemePicker } from "../fit/fitUi";
+import { Btn, useDuoLook, C, Card, Chips, Field, Ring, Sheet, Title, display, font, glowBg, inputCls, inputStyle, stagger, useFitFonts, Layer, StatusShade, ThemePicker, InDuoCtx } from "../fit/fitUi";
 import { ClientSheet } from "./TrainerClient";
 import { FormBuilder, OwnExerciseSheet, ProgramBuilder, WorkoutBuilder, newId } from "./TrainerBuilder";
 import { AiBuilderSheet, InviteSheet, TemplatesSheet } from "./TrainerTemplates";
@@ -26,8 +26,8 @@ import { BrandCard } from "../coach/Brand";
 
 type Tab = "clients" | "inbox" | "schedule" | "library" | "business";
 
-/** Cooked PT inside Arise To Duo (components/super-apps/CookedPtInDuo.tsx): To Duo draws the heading and the
- *  row of pages (`top`, with what's waiting on each), Cooked PT the page, in To Duo's look and messages. */
+/** Cooked PT inside Todo Super App (components/super-apps/CookedPtInDuo.tsx): To Do draws the heading and the
+ *  row of pages (`top`, with what's waiting on each), Cooked PT the page, in To Do's look and messages. */
 export type TrainerEmbed = {
   night: boolean;
   say: (m: string) => void;
@@ -59,7 +59,7 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
     void post(token, "/trainer/listing/confirm", { session: m[1] }).then(() => { say("Your listing is live!"); reload(); setTab("business"); }).catch((e) => say(e.message));
   }, [token, reload]);
   const saveLib = async (library: Library) => { if (!data) return; setData({ ...data, library }); try { await put(token, "/trainer/library", { library }); } catch (e: any) { say(e.message); } };
-  const quick = data?.library.quickReplies ?? [];
+  const quick = data?.library?.quickReplies ?? [];
   const unread = (data?.clients ?? []).reduce((t, c) => t + c.unread, 0);
   const requests = (data?.clients ?? []).filter((c) => c.status === "requested").length;
   const tabs: [Tab, string, typeof Users, number][] = [["clients", "Clients", Users, requests], ["inbox", "Inbox", Inbox, unread], ["schedule", "Schedule", CalendarDays, 0], ["library", "Library", BookOpen, 0], ["business", "Business", Briefcase, 0]];
@@ -77,7 +77,7 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
     {bell && <TrainerNotificationsSheet onClose={() => setBell(false)} />}
     {open && data && <ClientSheet token={token} me={me} linkId={open.id} name={open.name} lib={data.library} saveLib={saveLib} quick={quick} say={say} onClose={() => { setOpen(null); reload(); }} />}
   </>;
-  // Inside To Duo: To Duo's heading and row of pages (with what's waiting on each), then the page.
+  // Inside To Do: To Do's heading and row of pages (with what's waiting on each), then the page.
   if (embed) return <div className="min-w-0" style={{ color: C.text, ...font }} data-testid="trainer-app" data-fit-embed="duo">
     {embed.top({ tabs: tabs.map(([id, label, , badge]) => ({ id, label, badge })), tab, go: (id) => setTab(id as Tab), openBell: () => setBell(true) })}
     {page}
@@ -104,6 +104,10 @@ function BellButton({ onClick }: { onClick: () => void }) {
 }
 
 function Header({ title, kicker, right }: { title: string; kicker?: string; right?: React.ReactNode }) {
+  // Inside Todo Super App, "Cooked PT" is already the page's heading and the open tab says which page this is, so the
+  // page's own title is a smaller second heading, not a second giant one (Dec 13, 2026).
+  const inDuo = useContext(InDuoCtx);
+  if (inDuo) return <div className="mb-3 flex items-end justify-between px-1"><div>{kicker && <p className="text-[13px]" style={{ color: C.dim }}>{kicker}</p>}<h2 className="text-[20px] font-bold leading-[1.15]" data-testid="tr-page-title">{title}</h2></div>{right}</div>;
   return <div className="mb-4 flex items-end justify-between px-1"><div>{kicker && <p className="text-[14px]" style={{ color: C.dim }}>{kicker}</p>}<h1 className="text-[46px] leading-[.95]" style={display}>{title}</h1></div>{right}</div>;
 }
 
@@ -307,7 +311,7 @@ function ListingEditor({ token, initial, onClose, onSaved }: { token: string | n
         <Field label="State"><select value={t.state} onChange={(e) => set({ state: e.target.value })} className={inputCls} style={inputStyle}><option value="">—</option>{US_STATES.map(([c]) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="ZIP"><input inputMode="numeric" value={t.zip} onChange={(e) => set({ zip: e.target.value.replace(/\D/g, "").slice(0, 5) })} className={inputCls} style={inputStyle} /></Field></div>
       <Title>Contact and links</Title>
-      {([["website", "Website", "yourgym.com"], ["bookingUrl", "Booking link (Calendly, Mindbody…)", "https://"], ["payUrl", "Payment link (Stripe, PayPal, Venmo…)", "https://"], ["instagram", "Instagram", "@handle"], ["email", "Email", "you@email.com"], ["phone", "Phone", "(555) 555-5555"]] as const).map(([k, l, ph]) => <Field key={k} label={l}><input value={t[k]} onChange={(e) => set({ [k]: e.target.value } as Partial<TrainerProfile>)} placeholder={ph} className={inputCls} style={inputStyle} /></Field>)}
+      {([["website", "Website", "yourgym.com"], ["bookingUrl", "Booking link", "https://"], ["payUrl", "Payment link", "https://"], ["instagram", "Instagram", "@handle"], ["email", "Email", "you@email.com"], ["phone", "Phone", "(555) 555-5555"]] as const).map(([k, l, ph]) => <Field key={k} label={l}><input value={t[k]} onChange={(e) => set({ [k]: e.target.value } as Partial<TrainerProfile>)} placeholder={ph} className={inputCls} style={inputStyle} /></Field>)}
       <Field label="Welcome message (sent when you accept a client)"><textarea value={t.welcome} onChange={(e) => set({ welcome: e.target.value.slice(0, 600) })} rows={3} placeholder="Welcome aboard! First, answer your check-in…" className="w-full rounded-[12px] p-3 text-[17px] outline-none" style={inputStyle} /></Field>
       <label className="flex items-center gap-3 rounded-[12px] p-3" style={{ background: C.card }}><input type="checkbox" checked={t.accepting} onChange={(e) => set({ accepting: e.target.checked })} className="h-6 w-6 accent-[var(--fit-accent)]" /><span className="font-semibold">Taking new clients</span></label>
     </div>

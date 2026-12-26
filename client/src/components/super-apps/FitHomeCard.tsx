@@ -1,4 +1,4 @@
-// Arise To Duo's Home widget for Health & Fitness (Nov 24, 2026): today's calories left as a ring, with water, protein,
+// Todo Super App's Home widget for Health & Fitness (Nov 24, 2026): today's calories left as a ring, with water, protein,
 // workouts this week and the streak. The same numbers as the iPhone widget (lib/fitWidgets.ts, fitDuoSlot).
 // A tap opens Health & Fitness. FitHomeCard is the card on the normal Home; FitTileBody is the Tile theme's face.
 import type { ReactNode } from "react";
@@ -15,7 +15,7 @@ function useStats() {
   return fitHomeStats(data, kg);
 }
 
-function Ring({ value, size = 64, stroke = 7, color = "#ff5a1f", track = "#ffe3d6", children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
+function Ring({ value, size = 64, stroke = 7, color = "#ff5a1f", track = "rgba(255, 90, 31, 0.18)", children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value || 0));
   return (
     <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
@@ -32,8 +32,8 @@ export default function FitHomeCard({ onOpen }: { onOpen: () => void }) {
   const s = useStats();
   const items = [
     { icon: <Droplets size={15} />, label: "Water", value: s.water?.value ?? "0", sub: s.water?.detail ?? "", color: "#1b8ef2" },
-    { icon: <Beef size={15} />, label: "Protein", value: s.protein?.value ?? "0g", sub: s.protein?.detail ?? "", color: "#c2410c" },
-    { icon: <Dumbbell size={15} />, label: "Workouts", value: s.workouts?.value ?? "0", sub: "this week", color: "#6e5ae0" },
+    { icon: <Beef size={15} />, label: "Protein", value: s.protein?.value ?? "0g", sub: s.protein?.detail ?? "", color: "#ea580c" },
+    { icon: <Dumbbell size={15} />, label: "Workouts", value: s.workouts?.value ?? "0", sub: "this week", color: "#7c6cf0" },
     { icon: <Flame size={15} />, label: "Streak", value: s.streak?.value ?? "0", sub: s.streak?.detail ?? "", color: "#e11d48" },
   ];
   return (

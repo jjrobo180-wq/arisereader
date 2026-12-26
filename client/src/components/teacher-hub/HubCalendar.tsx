@@ -186,7 +186,7 @@ async function readCalendarLink(token: string | null, url: string) {
 /** A connected calendar's events: from its link, or from the phone itself for the iPhone Calendar. */
 async function readCalendar(token: string | null, url: string): Promise<{ name: string; events: Omit<HubEvent, "id" | "calendarId">[] }> {
   if (!isIphoneCalendar(url)) return readCalendarLink(token, url);
-  if (!inIphoneApp()) throw new Error("Your iPhone Calendar refreshes when you open your Hub in the Arise To Duo iPhone app.");
+  if (!inIphoneApp()) throw new Error("Your iPhone Calendar refreshes when you open your Hub in the Todo Super App iPhone app.");
   return { name: "iPhone Calendar", events: await readIphoneEvents() };
 }
 
@@ -557,7 +557,7 @@ export function CalendarPanel({ workspace, setWorkspace, token, makeId, title = 
             <div data-testid="agenda-today-empty">
               <Empty>{agendaDay !== today ? "Nothing on this day." : earlier > 0 && !showPast ? "Nothing else on today." : "Nothing on today."} Week and Month show what is coming up.</Empty>
             </div>
-          ) : <Empty>Nothing coming up. Tap Add event, connect a calendar, or use Add with AI on a screenshot of your calendar.</Empty>
+          ) : <Empty>Nothing coming up. Tap Add event, connect a calendar, or use Fill with AI on a screenshot of your calendar.</Empty>
         )}
 
         {view === "week" && (

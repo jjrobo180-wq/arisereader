@@ -9,11 +9,11 @@ import { describeStoredType, ACCOUNTABILITY_BELL_TYPE } from "../shared/notifica
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("the menu has one IEP item that holds Caseload and Minutes", () => {
+test("the menu has one Case Manager item (was IEP) that holds Caseload and Minutes", () => {
   assert.equal(HUB_GROUPS.some((g) => g.id === ("minutes" as string) || g.id === ("caseload" as string)), false);
   assert.equal(groupOf("caseload").id, "iep");
   assert.equal(groupOf("minutes").id, "iep");
-  assert.equal(groupLabel("iep", { iep: true, caseload: true, minutes: true }), "IEP");
+  assert.equal(groupLabel("iep", { iep: true, caseload: true, minutes: true }), "Case Manager");
 });
 
 test("an accountability alert shows in the bell and opens LifeHub's Accountability", () => {

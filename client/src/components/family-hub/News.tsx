@@ -1,71 +1,224 @@
-// Current news: live headlines by topic, plus local news for your town. Links open the full story.
-import { useEffect, useState } from "react";
-import { ExternalLink, MapPin, Newspaper, RefreshCw, Settings2 } from "lucide-react";
+// News (a premium plugin, Dec 15, 2026): live headlines by topic, your town's news, words you follow and search, in
+// three ways to read: Live (a timeline that grows as stories come in), Swipe (one story at a time) and Digest (a few
+// from each topic), plus Saved to read later. The owner picked prototypes 3, 4 and 5 and asked for all of them in one.
+// Alerts (headlines, a morning brief, followed words) are set in Notifications; the bell here opens them.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BellRing, EyeOff, Hash, MapPin, Newspaper, Plus, RefreshCw, Search, Settings2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import { NEWS_TOPICS, type Headline } from "@shared/todoNews";
-import { Empty, PageHead, Panel, inputClass, plain, primary, soft, type SectionProps } from "./ui";
+import { ago, cleanFollows, grouped, readId, timeGroup } from "@shared/dailyReads";
+import { Empty, Panel, inputClass, plain, primary, soft, type SectionProps } from "./ui";
+import {
+  AlertsButton, Badge, Chips, DigestGroup, DigestRow, IconButton, Loading, NewBanner, ReadsHead, SavedList, SwipeDeck, Timeline, TimelineRow,
+  openNotificationSettings, shareRead, useNewSinceLastVisit, useOpened, useReadView, useSaved, type ReadItem, type SwipeCard,
+} from "./reads/ReadsKit";
 
-const ago = (iso: string) => {
-  if (!iso) return "";
-  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
-  return m < 60 ? `${Math.max(1, m)} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} hr ago` : new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const TOPIC_COLOR: Record<string, string> = {
+  top: "#e11d48", local: "#db2777", NATION: "#2563eb", WORLD: "#0d9488", BUSINESS: "#ca8a04", TECHNOLOGY: "#7c3aed",
+  HEALTH: "#16a34a", SCIENCE: "#0891b2", SPORTS: "#ea580c", ENTERTAINMENT: "#c026d3", search: "#475569", follow: "#4f46e5",
 };
+const REFRESH_MS = 5 * 60_000;
+type Feed = { items: Headline[]; busy: boolean; error: string; updatedAt: string };
+const none: Feed = { items: [], busy: false, error: "", updatedAt: "" };
 
-export default function News({ family, setFamily }: SectionProps) {
+/** One feed (a topic, a town, a followed word or a search), with a quiet refresh every few minutes. */
+function useHeadlines(topic: string, q: string, round: number, enabled = true) {
   const { token } = useAuth();
-  const prefs = family.news;
-  const tabs = NEWS_TOPICS.filter((t) => prefs.topics.includes(t.id));
-  const [topic, setTopic] = useState<string>(tabs[0]?.id || "top");
-  const [state, setState] = useState<{ items: Headline[]; busy: boolean; error: string; updatedAt: string }>({ items: [], busy: false, error: "", updatedAt: "" });
-  const [placeDraft, setPlaceDraft] = useState(prefs.place);
-  const [search, setSearch] = useState("");
-  const [custom, setCustom] = useState(false);
-  const [round, setRound] = useState(0);
-  const needsPlace = topic === "local" && !prefs.place;
-
-  useEffect(() => {
-    if (needsPlace) { setState({ items: [], busy: false, error: "", updatedAt: "" }); return; }
-    const ctrl = new AbortController();
-    setState((s) => ({ ...s, busy: true, error: "" }));
-    const q = topic === "local" ? prefs.place : topic === "search" ? search : "";
-    fetch(`${API_BASE}/api/arise-todo/news?topic=${encodeURIComponent(topic)}&q=${encodeURIComponent(q)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: ctrl.signal })
+  const [feed, setFeed] = useState<Feed>(none);
+  const [waiting, setWaiting] = useState<Headline[] | null>(null);
+  const items = useRef<Headline[]>([]);
+  const load = useCallback((quiet: boolean, signal?: AbortSignal) => {
+    if (!quiet) setFeed((s) => ({ ...s, busy: true, error: "" }));
+    return fetch(`${API_BASE}/api/arise-todo/news?topic=${encodeURIComponent(topic)}&q=${encodeURIComponent(q)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal })
       .then(async (r) => { const b = await r.json().catch(() => null); if (!r.ok) throw new Error(b?.message || "The news can't be reached right now."); return b; })
-      .then((b) => setState({ items: b.items || [], busy: false, error: "", updatedAt: b.updatedAt || "" }))
-      .catch((e: Error) => { if (!ctrl.signal.aborted) setState({ items: [], busy: false, error: e.message, updatedAt: "" }); });
-    return () => ctrl.abort();
-  }, [topic, prefs.place, search, round, token, needsPlace]);
+      .then((b) => {
+        const next: Headline[] = b.items || [];
+        if (quiet && items.current.length) {
+          const had = new Set(items.current.map((h) => h.link));
+          if (next.some((h) => !had.has(h.link))) setWaiting(next); // shown with the "new stories" button
+          return;
+        }
+        items.current = next; setWaiting(null);
+        setFeed({ items: next, busy: false, error: "", updatedAt: b.updatedAt || "" });
+      })
+      .catch((e: Error) => { if (!signal?.aborted && !quiet) setFeed({ ...none, error: e.message }); });
+  }, [topic, q, token]);
+  useEffect(() => {
+    if (!enabled) { items.current = []; setFeed(none); setWaiting(null); return; }
+    const ctrl = new AbortController();
+    items.current = []; setWaiting(null);
+    void load(false, ctrl.signal);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, REFRESH_MS);
+    return () => { ctrl.abort(); window.clearInterval(timer); };
+  }, [load, round, enabled]);
+  const fresh = waiting ? waiting.filter((h) => !items.current.some((x) => x.link === h.link)).length : 0;
+  const showNew = () => { if (!waiting) return; items.current = waiting; setFeed((s) => ({ ...s, items: waiting, updatedAt: new Date().toISOString() })); setWaiting(null); };
+  return { ...feed, fresh, showNew };
+}
 
+export default function News({ family, setFamily, say }: SectionProps) {
+  const prefs = family.news;
+  const follows = prefs.follows ?? [];
+  const muted = prefs.muted ?? [];
+  const alerts = family.notify.news;
+  const [view, setView] = useReadView("news", family, setFamily);
+  const saved = useSaved(family, setFamily, say);
+  const { opened, mark } = useOpened("news");
+  const topics = NEWS_TOPICS.filter((t) => prefs.topics.includes(t.id));
+  const [tab, setTab] = useState<string>(topics[0]?.id || "top"); // a topic id, "follow:<word>" or "search"
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState("");
+  const [custom, setCustom] = useState(false);
+  const [placeDraft, setPlaceDraft] = useState(prefs.place);
+  const [followDraft, setFollowDraft] = useState("");
+  const [round, setRound] = useState(0);
   const setPrefs = (patch: Partial<typeof prefs>) => setFamily((f) => ({ ...f, news: { ...f.news, ...patch } }));
-  const [lead, ...rest] = state.items;
 
-  return <div className="space-y-6">
-    <PageHead eyebrow="News" title="Today's news" blurb="Headlines from news outlets across the country, updated through the day. Tap a story to read it on the publisher's site."
-      action={<button onClick={() => setCustom(!custom)} className={plain + " min-h-11"}><Settings2 size={16} /> Topics</button>} />
-    {custom && <Panel title="Your topics">
-      <div className="flex flex-wrap gap-1.5">{NEWS_TOPICS.map((t) => { const on = prefs.topics.includes(t.id); return <button key={t.id} onClick={() => setPrefs({ topics: on ? prefs.topics.filter((x) => x !== t.id) : [...prefs.topics, t.id] })} aria-pressed={on} disabled={on && prefs.topics.length === 1}
-        className={`min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-violet-600 text-white ring-violet-600" : "bg-white text-slate-600 ring-slate-200"}`}>{t.label}</button>; })}</div>
-      <form onSubmit={(e) => { e.preventDefault(); setPrefs({ place: placeDraft.trim().slice(0, 60) }); }} className="mt-4 flex max-w-md gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Your town, e.g. Denver, CO" aria-label="Town for local news" className={inputClass} /><button type="submit" className={primary}>Save</button></form>
-    </Panel>}
-    <div className="flex flex-wrap items-center gap-1.5">
-      {tabs.map((t) => <button key={t.id} onClick={() => setTopic(t.id)} aria-pressed={topic === t.id} className={`min-h-10 rounded-xl px-4 text-xs font-bold ring-1 ${topic === t.id ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-600 ring-slate-200"}`}>{t.id === "local" && prefs.place ? `📍 ${prefs.place.split(",")[0]}` : t.label}</button>)}
-      <form onSubmit={(e) => { e.preventDefault(); const q = (e.currentTarget.elements.namedItem("q") as HTMLInputElement).value.trim(); if (q) { setSearch(q); setTopic("search"); } }} className="ml-auto flex gap-2"><input name="q" placeholder="Search news" aria-label="Search news" className={inputClass + " min-h-10 w-44"} /><button type="submit" className={soft}>Search</button></form>
-      <button onClick={() => setRound((r) => r + 1)} className={plain} aria-label="Refresh"><RefreshCw size={15} className={state.busy ? "animate-spin" : ""} /></button>
+  const follow = tab.startsWith("follow:") ? tab.slice(7) : "";
+  const topic = follow ? "search" : tab;
+  const q = follow || (tab === "local" ? prefs.place : tab === "search" ? search : "");
+  const needsPlace = tab === "local" && !prefs.place;
+  const feed = useHeadlines(topic, q, round, view !== "saved" && view !== "digest" && !needsPlace && (tab !== "search" || !!search));
+  const visible = useMemo(() => feed.items.filter((h) => !muted.includes(h.source)), [feed.items, muted]);
+  const ids = useMemo(() => visible.map((h) => readId("news", h.link)), [visible]);
+  const isNew = useNewSinceLastVisit(`news:${tab}`, ids);
+  const color = TOPIC_COLOR[follow ? "follow" : tab] || "#475569";
+  const label = (t: string) => t.startsWith("follow:") ? t.slice(7) : t === "search" ? `“${search}”` : NEWS_TOPICS.find((x) => x.id === t)?.label || "News";
+
+  const asItem = (h: Headline, t = tab): ReadItem => ({ id: readId("news", h.link), kind: "news", title: h.title, detail: label(t), url: h.link, source: h.source });
+  const mute = (source: string) => { if (!source) return; setPrefs({ muted: [...muted, source].slice(0, 40) }); say(`You won't see ${source} here. Undo in Topics.`); };
+  const addFollow = (w: string) => {
+    const next = cleanFollows([...follows, w]);
+    if (next.length === follows.length) { say(follows.length >= 12 ? "You can follow up to 12." : "Already following that."); return; }
+    setPrefs({ follows: next }); setFollowDraft(""); setTab(`follow:${next[next.length - 1]}`); say(`Following ${next[next.length - 1]}`);
+  };
+  const turnOnAlerts = () => setFamily((f) => ({ ...f, notify: { ...f.notify, news: { ...f.notify.news, on: true, follow: { ...f.notify.news.follow, on: f.news.follows?.length ? true : f.notify.news.follow.on } } } }));
+
+  const chips = [
+    ...topics.map((t) => ({ id: t.id as string, label: t.id === "local" && prefs.place ? <><MapPin size={13} />{prefs.place.split(",")[0]}</> : t.label })),
+    ...follows.map((w) => ({ id: `follow:${w}`, label: <><Hash size={13} />{w}</> })),
+    ...(search ? [{ id: "search", label: <><Search size={13} />{search}</> }] : []),
+  ];
+
+  const head = <ReadsHead kind="news" eyebrow="News" live={view === "live"} tint="#e11d48" view={view} setView={setView} savedCount={saved.saved.filter((s) => s.kind === "news").length}
+    title={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+    blurb="Headlines from outlets across the country, your town and the things you follow, updated through the day. Tap a story to read it on the publisher's site."
+    action={<>
+      <AlertsButton on={alerts.on || alerts.brief.on || alerts.follow.on} />
+      <button type="button" onClick={() => setCustom(!custom)} aria-expanded={custom} className={plain}><Settings2 size={15} />Topics</button>
+      <button type="button" onClick={() => setRound((r) => r + 1)} className={plain} aria-label="Refresh"><RefreshCw size={15} className={feed.busy ? "animate-spin" : ""} /></button>
+    </>} />;
+
+  const settings = custom && <Panel eyebrow="Make it yours" title="Topics, town and follows">
+    <p className="text-xs font-bold text-slate-600">Topics</p>
+    <div className="mt-2 flex flex-wrap gap-1.5">{NEWS_TOPICS.map((t) => { const on = prefs.topics.includes(t.id); return <button key={t.id} type="button" onClick={() => setPrefs({ topics: on ? prefs.topics.filter((x) => x !== t.id) : [...prefs.topics, t.id] })} aria-pressed={on} disabled={on && prefs.topics.length === 1}
+      className={`min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-[#232139] text-white ring-[#232139]" : "bg-white text-slate-600 ring-slate-200"}`}>{t.label}</button>; })}</div>
+    <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <form onSubmit={(e) => { e.preventDefault(); setPrefs({ place: placeDraft.trim().slice(0, 60) }); say(placeDraft.trim() ? `Local news for ${placeDraft.trim()}` : "Town cleared"); }}>
+        <label className="text-xs font-bold text-slate-600" htmlFor="news-town">Your town, for Local</label>
+        <div className="mt-2 flex gap-2"><input id="news-town" value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" className={inputClass} /><button type="submit" className={primary}>Save</button></div>
+      </form>
+      <form onSubmit={(e) => { e.preventDefault(); if (followDraft.trim()) addFollow(followDraft); }}>
+        <label className="text-xs font-bold text-slate-600" htmlFor="news-follow">Follow a word: a team, a company, a person, a place</label>
+        <div className="mt-2 flex gap-2"><input id="news-follow" value={followDraft} onChange={(e) => setFollowDraft(e.target.value)} placeholder="Broncos" maxLength={40} className={inputClass} /><button type="submit" className={primary} disabled={!followDraft.trim()}><Plus size={15} />Follow</button></div>
+        {follows.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{follows.map((w) => <span key={w} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-indigo-50 pl-3 text-xs font-bold text-indigo-700">#{w}
+          <button type="button" onClick={() => { setPrefs({ follows: follows.filter((x) => x !== w) }); if (tab === `follow:${w}`) setTab(topics[0]?.id || "top"); }} aria-label={`Stop following ${w}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl hover:text-indigo-900"><X size={13} /></button></span>)}</div>}
+      </form>
     </div>
+    {muted.length > 0 && <div className="mt-5"><p className="text-xs font-bold text-slate-600">Hidden outlets</p><div className="mt-2 flex flex-wrap gap-1.5">{muted.map((m) => <button key={m} type="button" onClick={() => setPrefs({ muted: muted.filter((x) => x !== m) })} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-600 hover:bg-slate-200"><EyeOff size={13} />{m}<X size={12} /></button>)}</div></div>}
+  </Panel>;
 
-    {needsPlace ? <Panel><Empty icon={<MapPin size={26} />} title="Where are you?" action={<form onSubmit={(e) => { e.preventDefault(); if (placeDraft.trim()) setPrefs({ place: placeDraft.trim().slice(0, 60) }); }} className="flex gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" aria-label="Your town" className={inputClass} /><button type="submit" className={primary}>Show</button></form>}>Type your town or city to see local news.</Empty></Panel>
-      : state.error ? <Panel><Empty icon={<Newspaper size={26} />} title="No news right now" action={<button onClick={() => setRound((r) => r + 1)} className={soft}>Try again</button>}>{state.error}</Empty></Panel>
-      : state.busy && !state.items.length ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{Array.from({ length: 6 }, (_, i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-white" />)}</div>
-      : !state.items.length ? <Panel><Empty icon={<Newspaper size={26} />} title="No stories found">Try another topic or search.</Empty></Panel>
-      : <div className="space-y-4">
-        {lead && <a href={lead.link} target="_blank" rel="noopener noreferrer" className="block rounded-[1.5rem] bg-[#292446] p-6 text-white shadow-[0_12px_24px_#2924461f] hover:bg-[#332d57]">
-          <p className="text-[11px] font-black uppercase tracking-wider text-[#bcb2ff]">{lead.source}{lead.published ? ` · ${ago(lead.published)}` : ""}</p>
-          <p className="mt-2 text-2xl font-black leading-tight">{lead.title}</p>
-          <p className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-white/70">Read the story <ExternalLink size={12} /></p></a>}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rest.map((h) => <a key={h.link} href={h.link} target="_blank" rel="noopener noreferrer" className="group flex flex-col rounded-2xl border border-[#e7e8f0] bg-white p-4 shadow-[0_3px_16px_#17152b08] hover:border-violet-200">
-          <p className="text-[11px] font-bold text-slate-500">{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</p>
-          <p className="mt-1 text-sm font-bold leading-snug text-slate-800 group-hover:text-violet-700">{h.title}</p></a>)}</div>
-        <p className="text-[11px] text-slate-400">Headlines via Google News. Stories belong to their publishers.</p>
-      </div>}
+  const alertCard = view === "live" && !alerts.on && !alerts.brief.on && !alerts.follow.on && <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 p-4 ring-1 ring-rose-100" data-testid="news-alert-card">
+    <BellRing size={20} className="shrink-0 text-rose-600" />
+    <p className="min-w-0 flex-1 text-sm text-slate-700"><b className="text-slate-900">Get the news on your phone.</b> Headlines through the day, a morning brief and alerts for what you follow.</p>
+    <button type="button" onClick={() => { turnOnAlerts(); say("News alerts are on. Change them any time in Notifications."); }} className={primary}>Turn on</button>
+    <button type="button" onClick={openNotificationSettings} className={plain}>Settings</button>
+  </div>;
+
+  const bar = <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="min-w-0 sm:flex-1"><Chips label="Topics" value={tab} onChange={setTab} items={chips} /></div>
+    <form onSubmit={(e) => { e.preventDefault(); const s = draft.trim(); if (s) { setSearch(s); setTab("search"); if (view === "digest" || view === "saved") setView("live"); } }} className="flex gap-2">
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Search the news" aria-label="Search the news" className={inputClass + " !min-h-10 flex-1 sm:w-48 sm:flex-none"} />
+      <button type="submit" className={soft} aria-label="Search"><Search size={15} /></button>
+    </form>
+  </div>;
+
+  const body = (() => {
+    if (view === "saved") return <SavedList kind="news" family={family} setFamily={setFamily} say={say} />;
+    if (view === "digest") return <Digest topics={topics.map((t) => t.id)} follows={follows} place={prefs.place} muted={muted} round={round} saved={saved} opened={opened} mark={mark} say={say}
+      open={(t) => { setTab(t); setView("live"); }} />;
+    if (needsPlace) return <Panel><Empty icon={<MapPin size={26} />} title="Where are you?" action={<form onSubmit={(e) => { e.preventDefault(); if (placeDraft.trim()) setPrefs({ place: placeDraft.trim().slice(0, 60) }); }} className="flex gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" aria-label="Your town" className={inputClass} /><button type="submit" className={primary}>Show</button></form>}>Type your town or city to see its news.</Empty></Panel>;
+    if (feed.error) return <Panel><Empty icon={<Newspaper size={26} />} title="No news right now" action={<button type="button" onClick={() => setRound((r) => r + 1)} className={soft}>Try again</button>}>{feed.error}</Empty></Panel>;
+    if (feed.busy && !visible.length) return <Loading text="Getting the news…" />;
+    if (!visible.length) return <Panel><Empty icon={<Newspaper size={26} />} title="No stories found">Try another topic or search.</Empty></Panel>;
+    if (view === "swipe") {
+      const cards: SwipeCard[] = visible.map((h) => ({ id: readId("news", h.link), color, tag: label(tab), kicker: <>{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</>, title: h.title, href: h.link, item: asItem(h) }));
+      return <SwipeDeck cards={cards} isSaved={saved.isSaved} onSave={(item) => saved.toggle(item)} onOpen={(c) => mark(c.id)} emptyText="No stories here yet." say={say} />;
+    }
+    const now = new Date();
+    return <div className="space-y-2">
+      <NewBanner count={feed.fresh} onClick={feed.showNew} label={feed.fresh === 1 ? "new story" : "new stories"} />
+      <div className="rounded-[1.5rem] bg-white px-4 pb-2 pt-4 shadow-[0_3px_16px_#17152b08] ring-1 ring-[#e7e8f0] sm:px-6">
+        <Timeline groups={grouped(visible, (h) => timeGroup(h.published, now)).map((g) => ({ group: g.group, items: g.items.map((h) => {
+          const id = readId("news", h.link);
+          return <TimelineRow key={h.link} tag={label(tab)} tagColor={color} meta={<>{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</>} title={h.title} href={h.link}
+            faded={opened.has(id)} isNew={isNew.has(id)} big={h === visible[0]} saved={saved.isSaved(id)} onSave={() => saved.toggle(asItem(h))} onShare={() => shareRead(h.title, h.link, say)} onOpen={() => mark(id)}
+            extra={h.source ? <IconButton label={`Hide ${h.source}`} onClick={() => mute(h.source)}><EyeOff size={15} /></IconButton> : undefined} />;
+        }) }))} />
+      </div>
+      <p className="px-1 text-[11px] text-slate-400">Headlines via Google News{feed.updatedAt ? `, updated ${ago(feed.updatedAt)}` : ""}. Stories belong to their publishers. New stories show up on their own every few minutes.</p>
+    </div>;
+  })();
+
+  return <div className="space-y-5">
+    {head}
+    {settings}
+    {alertCard}
+    {view !== "saved" && view !== "digest" && bar}
+    {body}
   </div>;
 }
+
+/** Digest: three from each of your topics and each word you follow. */
+function Digest({ topics, follows, place, muted, round, saved, opened, mark, say, open }: {
+  topics: string[]; follows: string[]; place: string; muted: string[]; round: number; saved: ReturnType<typeof useSaved>; opened: Set<string>; mark: (id: string) => void; say: (m: string) => void; open: (tab: string) => void;
+}) {
+  const { token } = useAuth();
+  const groups = useMemo(() => [
+    ...topics.filter((t) => t !== "local" || place).slice(0, 8).map((t) => ({ tab: t, topic: t, q: t === "local" ? place : "", title: t === "local" ? `Local · ${place.split(",")[0]}` : NEWS_TOPICS.find((x) => x.id === t)?.label || t, color: TOPIC_COLOR[t] || "#475569" })),
+    ...follows.slice(0, 6).map((w) => ({ tab: `follow:${w}`, topic: "search", q: w, title: `# ${w}`, color: TOPIC_COLOR.follow })),
+  ], [topics, follows, place]);
+  const [data, setData] = useState<Record<string, Headline[] | "error">>({});
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setData({});
+    for (const g of groups) {
+      fetch(`${API_BASE}/api/arise-todo/news?topic=${encodeURIComponent(g.topic)}&q=${encodeURIComponent(g.q)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: ctrl.signal })
+        .then(async (r) => { if (!r.ok) throw new Error(); return (await r.json()).items as Headline[]; })
+        .then((items) => setData((d) => ({ ...d, [g.tab]: items })))
+        .catch(() => { if (!ctrl.signal.aborted) setData((d) => ({ ...d, [g.tab]: "error" })); });
+    }
+    return () => ctrl.abort();
+  }, [groups, round, token]);
+  const seen = new Set<string>(); // a story in two topics shows once
+  const total = Object.values(data).reduce((n, v) => n + (Array.isArray(v) ? Math.min(3, v.length) : 0), 0);
+  return <div className="space-y-4" data-testid="news-digest">
+    <p className="text-sm text-slate-500">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })} · {total ? `${total} stories, three from each` : "Putting your digest together…"}</p>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{groups.map((g) => {
+      const v = data[g.tab];
+      const list = Array.isArray(v) ? v.filter((h) => !muted.includes(h.source) && !seen.has(h.link)).slice(0, 3) : [];
+      list.forEach((h) => seen.add(h.link));
+      return <DigestGroup key={g.tab} title={g.title} color={g.color} count={Array.isArray(v) ? v.length : undefined}
+        more={<button type="button" onClick={() => open(g.tab)} className="mt-2 min-h-9 text-xs font-bold text-violet-700 hover:underline">See all {g.title.replace(/^# /, "")} →</button>}>
+        {v === undefined ? <li className="py-6"><span className="block h-4 w-2/3 animate-pulse rounded bg-slate-100" /></li>
+          : v === "error" || !list.length ? <li className="py-4 text-sm text-slate-500">{v === "error" ? "Couldn't load these right now." : "Nothing new here."}</li>
+          : list.map((h) => { const id = readId("news", h.link); return <DigestRow key={h.link} badge={<Badge name={h.source || g.title} />} title={<span className={opened.has(id) ? "text-slate-400" : ""}>{h.title}</span>}
+              meta={<>{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</>} href={h.link} onOpen={() => mark(id)} saved={saved.isSaved(id)}
+              onSave={() => saved.toggle({ id, kind: "news", title: h.title, detail: g.title, url: h.link, source: h.source })} />; })}
+      </DigestGroup>;
+    })}</div>
+    <p className="text-[11px] text-slate-400">Headlines via Google News. Stories belong to their publishers.</p>
+  </div>;
+}
+

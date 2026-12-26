@@ -1,4 +1,4 @@
-// Arise WorkHub: Student profiles (a Plugin Gallery plugin). A shortcut to every student's whole profile: search,
+// Arise WorkHub: Student profiles (a Plugin Store plugin). A shortcut to every student's whole profile: search,
 // pin the students you open most, see who you opened last, and open a profile right here (caseload and
 // supplementary students alike). The profile itself is HubStudentProfile.tsx.
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";

@@ -2,8 +2,8 @@
 // each part: what is coming up, meetings, meeting and class notes, the student's profile,
 // accommodations, progress monitoring and minutes. Pick one student at the top to see just theirs.
 // The rules are in shared/hubIep.ts.
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, CalendarClock, Check, ChevronDown, ChevronLeft, Copy, ListChecks, NotebookPen, Timer, TrendingUp, UserRound, FileText, Paperclip, Plus, Printer, Sparkles, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AlertCircle, CalendarClock, FileCheck2, Check, ChevronDown, ChevronLeft, Copy, ListChecks, NotebookPen, Timer, TrendingUp, UserRound, FileText, Paperclip, Plus, Printer, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { CHECK_CHOICES, COMMON_ACCOMMODATIONS, accommodationList, accommodationText, checkEvery, cleanIepNotes, cleanPmFiles, iepComingUp, newIepNote, noteGroup, noteText, pmSheetHtml, pmStatus, type IepNote, type IepNoteKind, type NoteGroup, type PmFile, type PmState } from "@shared/hubIep";
 import { friendlyDate } from "@shared/hubDates";
 import { goalProgress, withPoint } from "@shared/hubProgress";
@@ -14,9 +14,11 @@ import { HubModal } from "./HubModal";
 import { GhostButton, PrimaryButton } from "./ui";
 import { MakeGoalQuiz, StudentQuizzes } from "./HubGoalQuiz";
 import { WorksheetMaker } from "./HubWorksheet";
+import { ModTestsPage, OPEN_MOD_TESTS, openModTests } from "./HubModTests";
+import { cleanModTests, daysUntil, readiness, sortTests, testsBadge } from "@shared/modTests";
 
 type Setter = React.Dispatch<React.SetStateAction<Workspace>>;
-export type IepTab = "overview" | "meetings" | "notes" | "profile" | "accommodations" | "progress" | "minutes";
+export type IepTab = "overview" | "meetings" | "notes" | "profile" | "accommodations" | "progress" | "minutes" | "tests";
 /** The parts of an IEP, as a folder of small apps: the home page shows one tile for each, and inside any of them the others are one tap away. */
 const APPS: { key: Exclude<IepTab, "overview">; label: string; blurb: string; icon: ReactNode; tint: string }[] = [
   { key: "meetings", label: "Meetings", blurb: "Plan and run IEP meetings", icon: <CalendarClock className="h-5 w-5" />, tint: "bg-violet-50 text-violet-700" },
@@ -25,6 +27,7 @@ const APPS: { key: Exclude<IepTab, "overview">; label: string; blurb: string; ic
   { key: "accommodations", label: "Accommodations", blurb: "What each student gets", icon: <ListChecks className="h-5 w-5" />, tint: "bg-emerald-50 text-emerald-700" },
   { key: "progress", label: "Progress", blurb: "Goals, scores and checks", icon: <TrendingUp className="h-5 w-5" />, tint: "bg-rose-50 text-rose-700" },
   { key: "minutes", label: "Minutes", blurb: "Classes, minutes and notes", icon: <Timer className="h-5 w-5" />, tint: "bg-slate-100 text-slate-700" },
+  { key: "tests", label: "Modified tests", blurb: "Upcoming tests, modified and ready to print", icon: <FileCheck2 className="h-5 w-5" />, tint: "bg-indigo-50 text-indigo-700" },
 ];
 
 const panel = "rounded-3xl bg-white ring-1 ring-slate-200/70";
@@ -60,6 +63,13 @@ export function IepPage({ workspace, setWorkspace, makeId, today, token, meeting
   const name = student?.name ?? "";
   const mine = <T extends { student: string }>(list: T[]) => (student ? list.filter((x) => x.student === name) : list);
   const app = APPS.find((a) => a.key === tab);
+  // Minutes → a class → "Modified tests": opens here, at that test.
+  const [openTest, setOpenTest] = useState<string | null>(null);
+  useEffect(() => {
+    const go = (e: Event) => { setOpenTest((e as CustomEvent).detail?.testId ?? null); setTab("tests"); window.scrollTo({ top: 0 }); };
+    window.addEventListener(OPEN_MOD_TESTS, go);
+    return () => window.removeEventListener(OPEN_MOD_TESTS, go);
+  }, []);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="iep-page">
@@ -93,6 +103,7 @@ export function IepPage({ workspace, setWorkspace, makeId, today, token, meeting
       {tab === "progress" && <Progress workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} token={token} goals={mine(workspace.goals)} student={student} />}
       {tab === "progress" && goals}
       {tab === "minutes" && minutes}
+      {tab === "tests" && <ModTestsPage workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} token={token} studentName={name} openId={openTest} onOpened={() => setOpenTest(null)} />}
     </div>
   );
 }
@@ -100,11 +111,17 @@ export function IepPage({ workspace, setWorkspace, makeId, today, token, meeting
 // ─── The folder: one tile for each part of an IEP ────────────────────────────
 
 function Overview({ workspace, today, studentName, onPick, go }: { workspace: Workspace; today: string; studentName: string; onPick: (id: string | null) => void; go: (t: IepTab) => void }) {
-  const due = useMemo(() => iepComingUp(workspace, today).filter((d) => !studentName || d.student === studentName), [workspace.students, workspace.goals, workspace.meetings, today, studentName]);
+  const due = useMemo(() => {
+    // Tests coming up (IEP → Modified tests) sit with the rest, named by their class.
+    const tests = sortTests(cleanModTests((workspace as any).modTests), today).upcoming.filter((t) => (!studentName || t.students.includes(studentName)) && daysUntil(t.date, today) <= 45)
+      .map((t) => ({ key: `test:${t.id}`, student: t.classTitle, what: `${t.title}${readiness(t).ready ? "" : " (to modify)"}`, date: t.date, daysLeft: daysUntil(t.date, today), kind: "test" as const }));
+    return [...iepComingUp(workspace, today).filter((d) => !studentName || d.student === studentName), ...tests].sort((a, b) => a.date.localeCompare(b.date));
+  }, [workspace.students, workspace.goals, workspace.meetings, (workspace as any).modTests, today, studentName]);
   // Supplementary students aren't on the IEP caseload, so the IEP folder lists only the caseload.
   const students = studentName ? workspace.students.filter((s) => s.name === studentName) : workspace.students.filter((s) => !s.supplementary).sort((a, b) => a.name.localeCompare(b.name));
   const notes = cleanIepNotes(workspace.iepNotes);
-  const KIND_TAB: Record<string, IepTab> = { iep: "meetings", reeval: "meetings", meeting: "meetings", check: "progress" };
+  const KIND_TAB: Record<string, IepTab> = { iep: "meetings", reeval: "meetings", meeting: "meetings", check: "progress", test: "tests" };
+  const tests = cleanModTests((workspace as any).modTests);
   const own = <T extends { student: string }>(list: T[]) => (studentName ? list.filter((x) => x.student === studentName) : list);
   const goalsHere = own(workspace.goals);
   const late = goalsHere.filter((g) => pmStatus(g, today).state === "overdue").length;
@@ -119,6 +136,7 @@ function Overview({ workspace, today, studentName, onPick, go }: { workspace: Wo
     accommodations: { text: `${accCount} listed` },
     progress: late ? { text: `${late} check${late === 1 ? "" : "s"} late`, hot: true } : soon ? { text: `${soon} due soon`, hot: true } : { text: `${goalsHere.length} goal${goalsHere.length === 1 ? "" : "s"}` },
     minutes: { text: "This week" },
+    tests: testsBadge(studentName ? tests.filter((t) => t.students.includes(studentName)) : tests, today),
   };
   return (
     <>
@@ -134,7 +152,7 @@ function Overview({ workspace, today, studentName, onPick, go }: { workspace: Wo
       <section className={panel} data-testid="iep-coming-up">
         <div className="px-4 pt-4"><h3 className={h3}>Coming up</h3></div>
         {due.length ? <ul className="mx-2 divide-y divide-slate-100 pb-2">{due.slice(0, 12).map((d) => (
-          <li key={d.key}><button type="button" onClick={() => go(KIND_TAB[d.kind])} className="flex w-full items-center gap-3 px-2 py-2.5 text-left">
+          <li key={d.key}><button type="button" onClick={() => (d.kind === "test" ? openModTests(d.key.slice(5)) : go(KIND_TAB[d.kind]))} className="flex w-full items-center gap-3 px-2 py-2.5 text-left">
             <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${d.daysLeft < 0 ? "bg-red-50 text-red-600" : d.daysLeft <= 7 ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>{d.daysLeft < 0 ? <AlertCircle className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}</span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium text-slate-900">{d.what}</span><span className="block truncate text-xs text-slate-500">{d.student}{d.student ? " · " : ""}{friendlyDate(d.date, today)}</span></span>
             <span className={`shrink-0 text-xs font-semibold ${d.daysLeft < 0 ? "text-red-600" : d.daysLeft <= 7 ? "text-amber-700" : "text-slate-500"}`}>{daysWords(d.daysLeft)}</span>

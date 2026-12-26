@@ -1,4 +1,6 @@
 import AdminRewards from "@/components/rewards/AdminRewards";
+import AdminChallenges from "@/components/admin/AdminChallenges";
+import AdminParentMessages from "@/components/admin/AdminParentMessages";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import QuizCheckPanel, { needsBookCheck } from "@/components/QuizCheckPanel";
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from "react";
@@ -40,6 +42,12 @@ import BookPointsSwitch from "@/components/admin/BookPointsSwitch";
 import { ARISE_POINTS, cleanPages, pointsForBook } from "@shared/bookPoints";
 // charts are only downloaded when the Stats tab is opened
 const AdminStats = lazy(() => import("@/components/admin/AdminStats"));
+// The admin's own competitions: goals, a leaderboard page, an end date and a banner each.
+const AdminCompetitions = lazy(() => import("@/components/admin/AdminCompetitions"));
+// Releases: TestFlight and App Review with buttons.
+const AdminReleases = lazy(() => import("@/components/admin/AdminReleases"));
+// The plugin builder: new Plugin Store plugins made here.
+const AdminPluginBuilder = lazy(() => import("@/components/admin/AdminPluginBuilder"));
 import {
   ActionMenu, AdminSection, CountBadge, EmptyState, INPUT_CLASS, PersonRow, SELECT_CLASS, SegmentedTabs, StatTile, StatusPill,
 } from "@/components/admin/AdminUi";
@@ -54,7 +62,7 @@ import InvitePrizesEditor from "@/components/InvitePrizesEditor";
 import FamilyEmailSettings from "@/components/FamilyEmailSettings";
 import { cn } from "@/lib/utils";
 import {
-  Users, KeyRound, Send, Trophy, BookOpen, Eye, PlusCircle, ImagePlus, Mail, Inbox, X, ClipboardPaste, Copy, LogOut,
+  Users, KeyRound, Send, Trophy, Rocket, Puzzle, BookOpen, Eye, PlusCircle, ImagePlus, Mail, Inbox, X, ClipboardPaste, Copy, LogOut,
   MessageSquarePlus, CheckCircle2, Search, ChevronDown, ChevronLeft, ChevronRight, Building, FileQuestion, FileSearch,
   RotateCcw, Brain, Trash2, BarChart3, Gift, Check, ShieldCheck, Clock3, Archive, Printer, LayoutDashboard, ListTodo,
   GraduationCap, Library, Settings, BellRing, Megaphone, Gamepad2, Sparkles, MoreVertical, UserPlus, PartyPopper,
@@ -2545,6 +2553,9 @@ Generate exactly 10 questions.`;
     { id: "inbox", label: "Inbox", icon: Inbox, badge: unreadMsgCount },
     { id: "people", label: "People", icon: Users, badge: peopleAttention },
     { id: "library", label: "Library", icon: Library },
+    { id: "competitions", label: "Competitions", icon: Trophy },
+    { id: "releases", label: "Releases", icon: Rocket },
+    { id: "builder", label: "Plugin builder", icon: Puzzle },
     { id: "schools", label: "Schools & plans", icon: School },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -3741,6 +3752,12 @@ Generate exactly 10 questions.`;
         <h1 className="text-xl font-black sm:text-2xl">Schools & plans</h1>
         <p className="mt-1 text-sm text-muted-foreground">Schools, classes and Premium plans.</p>
       </div>
+      <AdminSection id="reading-challenges" icon={Trophy} tone="amber" title="Reading challenges" description="Make a challenge, choose its look and see its leaderboard.">
+        <AdminChallenges token={token} />
+      </AdminSection>
+      <AdminSection id="message-parents" icon={Mail} tone="violet" title="Message parents" description="Pick who gets it, let the AI write it, check it, then send.">
+        <AdminParentMessages token={token} />
+      </AdminSection>
       <AdminSection id="reward-store" icon={Gift} tone="violet" title="Reader Reward Store">
         <AdminRewards token={token} />
       </AdminSection>
@@ -4131,6 +4148,7 @@ Generate exactly 10 questions.`;
           <AdminSection id="competition" icon={Trophy} tone="amber" title="Competition">
             <div className="space-y-4">
               <p className="text-xs text-muted-foreground">A.R.I.S.E. gives no prizes of its own. Parents, teachers and schools put up their own prizes, and those show on the competition page for their readers.</p>
+              <button type="button" onClick={() => { setTab("competitions"); window.scrollTo({ top: 0 }); }} className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-left text-sm font-semibold text-amber-700 hover:bg-amber-500/15 dark:text-amber-300" data-testid="open-competitions">Make a competition with goals, a leaderboard, an end date and a banner → Competitions</button>
               {compMsg && <span className="text-xs text-green-400">{compMsg}</span>}
 
               {/* Monthly */}
@@ -4452,6 +4470,9 @@ Generate exactly 10 questions.`;
           )}
           {tab === "people" && peopleTabContent}
           {tab === "library" && libraryTab}
+          {tab === "builder" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminPluginBuilder token={token || getTokenFromCookie() || ""} /></Suspense>}
+          {tab === "releases" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminReleases token={token || getTokenFromCookie() || ""} /></Suspense>}
+          {tab === "competitions" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminCompetitions token={token || getTokenFromCookie() || ""} students={students} /></Suspense>}
           {tab === "schools" && schoolsTab}
           {tab === "settings" && settingsTab}
         </main>

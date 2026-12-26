@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
 import { API_BASE } from "@/lib/queryClient";
 import { isTodoHost } from "@/lib/hubs";
+import "../signin-day.css";
 import {
   ArrowLeft, ArrowRight, BookOpen, Briefcase, Check, ChevronRight, Eye, EyeOff,
   GraduationCap, Heart, LockKeyhole, Sparkles, UserRound, Users
@@ -25,6 +26,10 @@ const studentAccounts = [
   { label: "Reading at home", description: "A parent makes the account first, then adds you", path: "/parent-signup", icon: UserRound },
 ] as const;
 
+/** The homepage's wall of job names, faint behind arisetodo.com's sign-in card. */
+const SIGNIN_JOBS = ["Nurses", "Teachers", "Barbers", "Realtors", "Parents", "Students", "Contractors", "Nannies", "Coaches", "Designers", "Drivers", "Founders", "Writers", "Stylists", "Cleaners", "Mechanics", "Everyone"];
+const SIGNIN_WALL = Array.from({ length: 12 }, (_, i) => Array.from({ length: 12 }, (_, j) => SIGNIN_JOBS[(i * 5 + j) % SIGNIN_JOBS.length]));
+
 export default function SignIn() {
   const { login, signInWithApple } = useAuth();
   const [, navigate] = useLocation();
@@ -33,9 +38,9 @@ export default function SignIn() {
   const [who, setWho] = useState<Who>(() => !onTodo && /[?&]as=student(?:&|$)/.test(window.location.hash) ? "student" : "adult");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  // arisetodo.com's "I'm a teacher" / "I'm a parent" buttons open /signin?create: the Arise To Duo account form
+  // arisetodo.com's "I'm a teacher" / "I'm a parent" buttons open /signin?create: the Todo Super App account form
   // straight away (not Arise Reader's teacher or parent sign-up).
-  const [personalSignup, setPersonalSignup] = useState(() => { try { return /[?&]create\b/.test(window.location.hash) && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname); } catch { return false; } });
+  const [personalSignup, setPersonalSignup] = useState(() => { try { return /[?&]create\b/.test(window.location.hash) && /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname); } catch { return false; } });
   const [email, setEmail] = useState("");
   /** Set once the sign-up has sent a code: the form becomes "type the code we emailed you". */
   const [codeFor, setCodeFor] = useState("");
@@ -48,6 +53,8 @@ export default function SignIn() {
   const [showAccounts, setShowAccounts] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
   const adult = who === "adult";
+  // arisereader.com, teachers and parents: Arise Reader now opens as a plugin inside their hub.
+  const readerAdult = adult && !onTodo;
   // "Student sign in" and "Sign in" links switch the tab even when this screen is already open.
   useEffect(() => {
     const sync = () => setWho(!onTodo && /[?&]as=student(?:&|$)/.test(window.location.hash) ? "student" : "adult");
@@ -200,55 +207,7 @@ export default function SignIn() {
     </button>
   );
 
-  return (
-    <div className="min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]" style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
-      <header className="border-b border-[#e8eafb] bg-white/90 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <button type="button" onClick={goHome} className="flex items-center gap-3 text-left" aria-label="A.R.I.S.E. home">
-            <span className="grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-[#5b53df] text-white shadow-md shadow-violet-200"><BookOpen size={24} strokeWidth={2.3}/></span>
-            <span>
-              <span className="block text-[19px] font-black leading-tight tracking-[-.05em]">A.R.I.S.E.</span>
-              <span className="block text-[10px] font-bold uppercase tracking-[.13em] text-[#717a95]">Reader · WorkHub · LifeHub</span>
-            </span>
-          </button>
-          <button type="button" onClick={goHome} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#e2e5f3] bg-white px-4 text-sm font-bold text-[#3a4162] transition hover:border-[#7b73ec] hover:text-[#5b53df]">
-            <ArrowLeft size={17}/> Back to home
-          </button>
-        </div>
-      </header>
-
-      <main className="relative mx-auto grid grid-cols-1 min-h-[calc(100dvh-83px)] w-full max-w-6xl items-center gap-12 overflow-hidden px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,1fr)_450px] lg:gap-20 lg:py-16">
-        <section className="relative order-2 max-w-xl lg:order-1">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dcd7fd] bg-[#eeebff] px-4 py-2 text-[11px] font-black uppercase tracking-[.12em] text-[#6257d7]">
-            <Sparkles size={15}/> {onTodo ? "One sign-in for everyone" : adult ? "One sign-in for teachers and families" : "Your reading adventure awaits"}
-          </div>
-          <h1 className="max-w-lg text-4xl font-black leading-[1.09] tracking-[-.06em] sm:text-5xl xl:text-6xl">
-            {adult ? <>Welcome back. <span className="text-[#5b53df]">Your hub is ready.</span></> : <>Welcome back to <span className="text-[#5b53df]">your next chapter.</span></>}
-          </h1>
-          <p className="mt-6 max-w-md text-base font-medium leading-8 text-[#68728b] sm:text-lg">
-            {onTodo
-              ? "Your Work and Life hubs, for anyone: home, family, work, school and everything in between. Already use Arise Reader? Same username and password."
-              : adult
-              ? "Teachers open Arise WorkHub. Parents open Arise LifeHub. Same username and password on arisereader.com and arisetodo.com."
-              : "Your books, quizzes, rewards, and favorite learning spaces are all right where you left them."}
-          </p>
-          <div className="mt-10 grid grid-cols-1 max-w-lg gap-4 sm:grid-cols-2">
-            <div className="rounded-[22px] border border-[#deddf8] bg-white p-5 shadow-[0_12px_40px_rgba(68,56,122,.05)]">
-              <span className="grid grid-cols-1 h-10 w-10 place-items-center rounded-xl bg-[#e9f9ee] text-[#2f9967]">{adult ? <Briefcase size={21}/> : <BookOpen size={21}/>}</span>
-              <div className="mt-3 font-black">{onTodo ? "Work" : adult ? "Teachers" : "Read and discover"}</div>
-              <p className="mt-1 text-xs leading-5 text-[#707992]">{onTodo ? "Projects, meetings, to-dos and your workday in WorkHub." : adult ? "Your class, caseload, plans and Arise Reader tools in WorkHub." : "Find another great story."}</p>
-            </div>
-            <div className="rounded-[22px] border border-[#deddf8] bg-white p-5 shadow-[0_12px_40px_rgba(68,56,122,.05)]">
-              <span className="grid grid-cols-1 h-10 w-10 place-items-center rounded-xl bg-[#f4eaff] text-[#795ed6]">{adult ? <Heart size={21}/> : <Sparkles size={21}/>}</span>
-              <div className="mt-3 font-black">{onTodo ? "Life" : adult ? "Parents" : "Keep growing"}</div>
-              <p className="mt-1 text-xs leading-5 text-[#707992]">{onTodo ? "Home, family, calendar, health and everyday plans in LifeHub." : adult ? "Your family, to-dos, calendar and your child's reading in LifeHub." : "Celebrate every reading win."}</p>
-            </div>
-          </div>
-          <p className="mt-7 flex items-start gap-2 text-xs font-semibold text-[#7d839d]"><Check size={16} className="mt-0.5 shrink-0 text-[#409b72]"/> Designed for students, educators, families, and every kind of learner.</p>
-        </section>
-
-        <section className="relative order-1 z-10 lg:order-2">
-          <div className="pointer-events-none absolute -inset-5 -z-10 rounded-[40px] bg-gradient-to-br from-[#e5ddff] via-[#f4f1ff] to-[#dcf8f9] blur-lg"/>
+  const card = (<>
           <div className="rounded-[28px] border border-[#e3e5f6] bg-white p-6 shadow-[0_24px_70px_rgba(65,51,139,.10)] sm:p-8">
             {codeFor ? (
               /* The account exists but is switched off until this code is typed back. */
@@ -278,7 +237,7 @@ export default function SignIn() {
             ) : personalSignup ? (
               <section aria-label="Create your personal A.R.I.S.E. account">
                 <div className="mb-7">
-                  <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Arise To Duo" : "Personal Life Hub"}</p>
+                  <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Todo Super App" : "Personal Life Hub"}</p>
                   <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Create your free account</h2>
                   <p className="mt-2 text-sm leading-6 text-[#737b94]">{onTodo ? "For anyone. No school or work email needed. You get both hubs, Work and Life." : "No school account needed. Your tasks and lists will be saved to your account."}</p>
                 </div>
@@ -317,9 +276,9 @@ export default function SignIn() {
               ))}
             </div>}
             <div className="mb-7">
-              <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Arise To Duo" : adult ? "Teachers and parents" : "Student sign in"}</p>
+              <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Todo Super App" : adult ? "Teachers and parents" : "Student sign in"}</p>
               <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Sign in</h2>
-              <p className="mt-2 text-sm text-[#737b94]">{onTodo ? "Your hubs open as soon as you sign in." : adult ? "Your hub opens as soon as you sign in." : "Use the username and password from your teacher or parent."}</p>
+              <p className="mt-2 text-sm text-[#737b94]">{onTodo ? "Your hubs open as soon as you sign in." : adult ? "Teachers and parents: Arise Reader is now a plugin in your hub. Sign in and you'll find it there." : "Use the username and password from your teacher or parent."}</p>
             </div>
             <form onSubmit={handleLogin} className="space-y-5">
               <div>
@@ -396,8 +355,141 @@ export default function SignIn() {
             <a href={LEGAL.terms} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Terms of Use</a>
             <a href={LEGAL.support} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center underline-offset-4 hover:underline">Support</a>
           </nav>
+  </>);
+
+  // arisetodo.com (the owner picked version 2, Dec 23, 2026): the homepage's white and purple look, a
+  // centered card over the faint wall of job names, and the three hubs underneath. Colours in signin-day.css.
+  if (onTodo) return (
+    <div className="signin-day min-h-[100dvh] bg-[#f5f5f7] text-[#19203b]" style={{fontFamily:"Inter,system-ui,sans-serif"}}>
+      <header className="relative z-10 border-b border-[#e8eafb] bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
+          <button type="button" onClick={goHome} className="flex items-center gap-2.5 text-left" aria-label="Todo Super App home" data-testid="todo-signin-name">
+            <img src="/home-v2/img/app-icon.png" alt="" width={32} height={32} className="h-8 w-8 rounded-lg"/>
+            <span className="signin-day-name whitespace-nowrap text-[17px] font-bold tracking-[-.02em] sm:text-[18px]">Todo Super App <small className="hidden text-[13px] font-medium tracking-normal text-[#6e6e73] sm:inline">by Arise</small></span>
+          </button>
+          <button type="button" onClick={goHome} className="inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#e2e5f3] bg-white px-4 text-sm font-semibold text-[#3a4162] transition hover:border-[#7b73ec] hover:text-[#5b53df]">
+            <ArrowLeft size={16}/> Back to home
+          </button>
+        </div>
+      </header>
+      <main className="relative overflow-hidden px-4 pb-10 pt-7 sm:px-8 sm:pt-8">
+        <div aria-hidden="true" className="signin-wall" data-testid="signin-wall">
+          {SIGNIN_WALL.map((row, i) => <div key={i} style={{transform: `translateX(${-(i % 3) * 80}px)`}}>{row.map((w, j) => <span key={j}>{w}</span>)}</div>)}
+        </div>
+        <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-5">
+          <h1 className="signin-day-title text-center text-[32px] font-bold leading-[1.06] tracking-[-.035em] sm:text-[44px]">
+            Welcome back. <span className="text-[#5b53df]">Your hub is ready.</span>
+          </h1>
+          <div className="w-full max-w-[500px]">{card}</div>
+          <div className="flex flex-wrap justify-center gap-2" data-testid="signin-hubs">
+            {([["WorkHub", Briefcase], ["LifeHub", Heart], ["FamilyHub", Users]] as const).map(([label, Icon]) => (
+              <span key={label} className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e7f4] bg-white px-3 py-2 text-[13px] font-semibold text-[#3a4162] sm:px-3.5 sm:text-sm"><Icon size={16} className="text-[#5b53df]"/>{label}</span>
+            ))}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+
+  return (
+    // arisereader.com keeps its own look.
+    <div className="min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]" style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
+      <header className="border-b border-[#e8eafb] bg-white/90 backdrop-blur-lg">
+        <div className={`mx-auto flex ${readerAdult ? "max-w-7xl" : "max-w-6xl"} flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8`}>
+          {onTodo ? (
+            <button type="button" onClick={goHome} className="text-left text-[22px] font-extrabold leading-none tracking-[-.04em]" aria-label="Todo Super App home" data-testid="todo-signin-name">
+              Todo <span className="font-semibold text-[#9a9aa5]">Super App</span>
+              <small className="mt-1 block text-[11px] font-semibold tracking-normal text-[#9a9aa5]">by Arise</small>
+            </button>
+          ) : (
+          <button type="button" onClick={goHome} className="flex items-center gap-3 text-left" aria-label="A.R.I.S.E. home">
+            <span className="grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-[#5b53df] text-white shadow-md shadow-violet-200"><BookOpen size={24} strokeWidth={2.3}/></span>
+            <span>
+              <span className="block text-[19px] font-black leading-tight tracking-[-.05em]">A.R.I.S.E.</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[.13em] text-[#717a95]">Reader · now in the Todo Super App</span>
+            </span>
+          </button>
+          )}
+          <button type="button" onClick={goHome} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#e2e5f3] bg-white px-4 text-sm font-bold text-[#3a4162] transition hover:border-[#7b73ec] hover:text-[#5b53df]">
+            <ArrowLeft size={17}/> Back to home
+          </button>
+        </div>
+      </header>
+
+      <main className={`relative mx-auto grid grid-cols-1 min-h-[calc(100dvh-83px)] w-full items-center overflow-hidden px-5 py-12 sm:px-8 lg:py-16 ${readerAdult ? "max-w-7xl gap-10 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-14" : "max-w-6xl gap-12 lg:grid-cols-[minmax(0,1fr)_450px] lg:gap-20"}`}>
+        {readerAdult ? <ReaderMovedPanel /> : (
+        <section className="relative order-2 max-w-xl lg:order-1">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dcd7fd] bg-[#eeebff] px-4 py-2 text-[11px] font-black uppercase tracking-[.12em] text-[#6257d7]">
+            <Sparkles size={15}/> {onTodo ? "One sign-in for everyone" : adult ? "One sign-in for teachers and families" : "Your reading adventure awaits"}
+          </div>
+          <h1 className="max-w-lg text-4xl font-black leading-[1.09] tracking-[-.06em] sm:text-5xl xl:text-6xl">
+            {adult ? <>Welcome back. <span className="text-[#5b53df]">Your hub is ready.</span></> : <>Welcome back to <span className="text-[#5b53df]">your next chapter.</span></>}
+          </h1>
+          <p className="mt-6 max-w-md text-base font-medium leading-8 text-[#68728b] sm:text-lg">
+            {onTodo
+              ? "Your Work and Life hubs, for anyone: home, family, work, school and everything in between. Already use Arise Reader? Same username and password."
+              : "Your books, quizzes, rewards, and favorite learning spaces are all right where you left them."}
+          </p>
+          <div className="mt-10 grid grid-cols-1 max-w-lg gap-4 sm:grid-cols-2">
+            <div className="rounded-[22px] border border-[#deddf8] bg-white p-5 shadow-[0_12px_40px_rgba(68,56,122,.05)]">
+              <span className="grid grid-cols-1 h-10 w-10 place-items-center rounded-xl bg-[#e9f9ee] text-[#2f9967]">{adult ? <Briefcase size={21}/> : <BookOpen size={21}/>}</span>
+              <div className="mt-3 font-black">{onTodo ? "Work" : adult ? "Teachers" : "Read and discover"}</div>
+              <p className="mt-1 text-xs leading-5 text-[#707992]">{onTodo ? "Projects, meetings, to-dos and your workday in WorkHub." : adult ? "Your class, caseload, plans and Arise Reader tools in WorkHub." : "Find another great story."}</p>
+            </div>
+            <div className="rounded-[22px] border border-[#deddf8] bg-white p-5 shadow-[0_12px_40px_rgba(68,56,122,.05)]">
+              <span className="grid grid-cols-1 h-10 w-10 place-items-center rounded-xl bg-[#f4eaff] text-[#795ed6]">{adult ? <Heart size={21}/> : <Sparkles size={21}/>}</span>
+              <div className="mt-3 font-black">{onTodo ? "Life" : adult ? "Parents" : "Keep growing"}</div>
+              <p className="mt-1 text-xs leading-5 text-[#707992]">{onTodo ? "Home, family, calendar, health and everyday plans in LifeHub." : adult ? "Your family, to-dos, calendar and your child's reading in LifeHub." : "Celebrate every reading win."}</p>
+            </div>
+          </div>
+          <p className="mt-7 flex items-start gap-2 text-xs font-semibold text-[#7d839d]"><Check size={16} className="mt-0.5 shrink-0 text-[#409b72]"/> Designed for students, educators, families, and every kind of learner.</p>
+        </section>
+        )}
+
+        <section className={`relative order-1 z-10 ${readerAdult ? "lg:order-1" : "lg:order-2"}`}>
+          <div className="pointer-events-none absolute -inset-5 -z-10 rounded-[40px] bg-gradient-to-br from-[#e5ddff] via-[#f4f1ff] to-[#dcf8f9] blur-lg"/>
+          {card}
         </section>
       </main>
     </div>
+  );
+}
+
+/** arisereader.com, teachers and parents: what changed, and a drawing of the hub with the Arise Reader
+ *  plugin open, so people can see where it went. */
+function ReaderMovedPanel() {
+  const rail = ["To-dos", "Calendar", "Notes"];
+  return (
+    <section className="relative order-2 lg:order-2" aria-labelledby="reader-moved">
+      <div className="rounded-[32px] bg-[#eeecff] p-6 sm:p-10">
+        <p className="text-xs font-black uppercase tracking-[.14em] text-[#5b53df]">What's new</p>
+        <h1 id="reader-moved" className="mt-3 max-w-xl text-3xl font-black leading-[1.08] tracking-[-.045em] sm:text-[40px]">Your reading tools now sit next to everything else.</h1>
+        <p className="mt-3 max-w-xl text-base font-medium leading-7 text-[#555b78]">Arise Reader is now a plugin in the Todo Super App. Teachers open it from WorkHub, parents from LifeHub, right beside to-dos, the calendar and notes. Same username and password as always.</p>
+        <div aria-hidden="true" className="mt-7 grid overflow-hidden rounded-[20px] bg-white shadow-[0_30px_70px_rgba(61,52,140,.18)] sm:grid-cols-[180px_minmax(0,1fr)]">
+          <div className="hidden flex-col gap-1.5 border-r border-[#ececf5] bg-[#f7f7fc] px-3.5 py-4 sm:flex">
+            <div className="px-2 pb-3 pt-1 text-[13px] font-black">WorkHub</div>
+            {rail.map(r => <div key={r} className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">{r}</div>)}
+            <div className="px-2.5 pb-1 pt-3 text-[10px] font-black tracking-[.12em] text-[#9a9db0]">PLUGINS</div>
+            <div className="flex items-center gap-2 rounded-[10px] bg-[#5b53df] px-2.5 py-2 text-[13px] font-black text-white"><BookOpen size={15}/> Arise Reader</div>
+            <div className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">Chat</div>
+            <div className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">Kanban</div>
+          </div>
+          <div className="flex min-h-[300px] flex-col gap-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-lg font-black tracking-[-.03em]">Arise Reader · My class</div>
+              <span className="rounded-full bg-[#eeecff] px-3 py-1.5 text-xs font-black text-[#5b53df]">Plugin</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {([["Students", "w-11"], ["Assignments", "w-14"], ["Reading time", "w-9"]] as const).map(([l, w]) => (
+                <div key={l} className="rounded-[14px] bg-[#f7f7fc] p-3.5"><div className="truncate text-[11px] font-bold text-[#8b8fa6]">{l}</div><div className={`mt-2.5 h-2.5 ${w} rounded bg-[#d8d5fb]`}/></div>
+              ))}
+            </div>
+            <div className="flex flex-1 flex-col gap-3 rounded-[14px] border border-[#ececf5] p-4">
+              {["w-1/2", "w-4/5", "w-2/3", "w-3/4", "w-2/5"].map(w => <div key={w} className={`h-2.5 ${w} rounded bg-[#e9e9f3]`}/>)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -131,7 +131,18 @@ export function undoTask(tasks: Task[], id: string, nowMs: number): Task[] {
 }
 
 /** The boxes of the to-do pop-up. */
-export type TaskFields = { title: string; dueDate: string; dueTime?: string; recurring: string; priority: boolean; notes?: string; /** The list it goes on; "" for none. Left out keeps the list it is on. */ listId?: string; /** What it is linked to (shared/hubLinks.ts). Left out keeps the links it has. */ links?: HubLink[] };
+export type TaskFields = { title: string; dueDate: string; dueTime?: string; recurring: string; priority: boolean; notes?: string; /** The list it goes on; "" for none. Left out keeps the list it is on. */ listId?: string; /** What it is linked to (shared/hubLinks.ts). Left out keeps the links it has. */ links?: HubLink[];
+  /** People tagged on it (shared/taskTags.ts); an empty list takes everyone off. Left out keeps the tags it has. `taggedBy` is who is saving. */
+  tags?: { id: number; name: string }[]; taggedBy?: number };
+
+/** The tag fields a save puts on a to-do: the people (cleaned) and who tagged them, or nothing for none. */
+function tagChanges(fields: TaskFields): Pick<Task, "tags" | "taggedBy"> {
+  if (!fields.tags) return {};
+  const seen = new Set<number>();
+  const tags = fields.tags.filter((p) => p && Number.isSafeInteger(p.id) && p.id > 0 && !seen.has(p.id) && (seen.add(p.id), true))
+    .slice(0, 20).map((p) => ({ id: p.id, name: String(p.name || "Someone").slice(0, 60) }));
+  return tags.length ? { tags, ...(fields.taggedBy ? { taggedBy: fields.taggedBy } : {}) } : {};
+}
 
 /**
  * Saves the to-do pop-up. A new to-do goes at the end. An edited one stays the same to-do: same place,
@@ -142,11 +153,15 @@ export function saveTask(tasks: Task[], id: string | null, fields: TaskFields, m
   if (!title) return tasks;
   const notes = (fields.notes || "").trim().slice(0, 1000);
   const dueTime = fields.dueDate && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(fields.dueTime || "") ? fields.dueTime : undefined;
-  const changes = { title, dueDate: fields.dueDate, ...(dueTime ? { dueTime } : {}), recurring: fields.recurring, ...(fields.priority ? { priority: "high" as const } : {}), ...(notes ? { notes } : {}), ...(fields.listId ? { listId: fields.listId.slice(0, 60) } : {}), ...(fields.links ? { links: cleanLinks(fields.links) } : {}) };
+  const changes = { title, dueDate: fields.dueDate, ...(dueTime ? { dueTime } : {}), recurring: fields.recurring, ...(fields.priority ? { priority: "high" as const } : {}), ...(notes ? { notes } : {}), ...(fields.listId ? { listId: fields.listId.slice(0, 60) } : {}), ...(fields.links ? { links: cleanLinks(fields.links) } : {}), ...tagChanges(fields) };
   if (!id) return [...tasks, { id: makeId(), ...changes, done: false }];
   if (!tasks.some((t) => t.id === id)) return tasks;
   // A repeating to-do's "where it was" only makes sense while its due date and rhythm are untouched.
-  return tasks.map((t) => { if (t.id !== id) return t; const { priority: _drop, notes: _notes, dueTime: _time, rolled, listId, ...rest } = t; return { ...rest, ...(fields.listId === undefined && listId ? { listId } : {}), ...changes, ...(rolled && t.dueDate === changes.dueDate && t.recurring === changes.recurring ? { rolled } : {}) }; });
+  return tasks.map((t) => { if (t.id !== id) return t; const { priority: _drop, notes: _notes, dueTime: _time, rolled, listId, ...kept } = t;
+    // Tags sent (even none) replace the ones it had; left out, it keeps them.
+    const { tags: _tags, taggedBy: _by, ...untagged } = kept;
+    const rest = fields.tags === undefined ? kept : untagged;
+    return { ...rest, ...(fields.listId === undefined && listId ? { listId } : {}), ...changes, ...(rolled && t.dueDate === changes.dueDate && t.recurring === changes.recurring ? { rolled } : {}) }; });
 }
 
 /** A to-do that was cleared away, with the place it had, so it can be put back. */

@@ -3,11 +3,11 @@
 // Bulletins that are up today also show at the top of everyone's Today page. A bulletin can carry
 // clickable links and several photos and documents; the files are the team's own uploads (kept in
 // Documents › Bulletin board) and open through the same private, short-lived links as any team file.
-import { Fragment, useEffect, useRef, useState, type ClipboardEvent } from "react";
-import { AlertTriangle, ExternalLink, FileText, Image as ImageIcon, Link2, Loader2, Paperclip, Plus, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ClipboardEvent, type MouseEvent } from "react";
+import { AlertTriangle, ChevronLeft, ChevronRight, ExternalLink, FileText, Image as ImageIcon, Link2, Loader2, Paperclip, Plus, X } from "lucide-react";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import { Field, Labeled } from "@/components/teacher-hub/ui";
-import { BULLETIN_COLORS, BULLETIN_MAX, addDaysKey, bulletinUp, cleanUrl, isImageType, ofKind, weekEnd, type BulletinData, type BulletinFile, type ParaItem } from "@shared/paraTeam";
+import { BULLETIN_COLORS, BULLETIN_MAX, addDaysKey, bulletinMatches, bulletinOtherLinks, bulletinUp, cleanUrl, isImageType, ofKind, shortUrlLabel, weekEnd, type BulletinData, type BulletinFile, type ParaItem } from "@shared/paraTeam";
 import { Area, DeleteButton, EmptyNote, PRIMARY, SECOND, SMALL, SectionHead, Who, dayWords, usePara } from "./kit";
 
 /** Sticky-note colours: light paper with a darker edge, readable in print and grayscale. */
@@ -42,7 +42,7 @@ function Linkified({ text }: { text: string }) {
   }
   out.push(text.slice(last));
   return <>{out.map((part, i) => typeof part === "string" ? <Fragment key={i}>{part}</Fragment>
-    : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="break-all font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950">{part.label}</a>)}</>;
+    : <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" title={part.href} className="break-words font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950">{shortUrlLabel(part.href)}</a>)}</>;
 }
 
 /** A photo on a bulletin, loaded through a short-lived private link (kept for a while so the board doesn't ask again). */
@@ -70,7 +70,7 @@ function BulletinPhoto({ f, tall }: { f: BulletinFile; tall?: boolean }) {
 /** The links, photos and documents on a bulletin. */
 function BulletinAttachments({ b, compact }: { b: BulletinData; compact?: boolean }) {
   const p = usePara();
-  const files = b.files ?? [], links = b.links ?? [];
+  const files = b.files ?? [], links = bulletinOtherLinks(b);
   const pics = files.filter((f) => isImageType(f.contentType)), docs = files.filter((f) => !isImageType(f.contentType));
   const shown = compact ? pics.slice(0, 3) : pics;
   if (!files.length && !links.length) return null;
@@ -91,29 +91,77 @@ function BulletinAttachments({ b, compact }: { b: BulletinData; compact?: boolea
   );
 }
 
-/** One note on the board. */
-export function BulletinNote({ b, onEdit, compact }: { b: ParaItem<"bulletin">; onEdit?: () => void; compact?: boolean }) {
+/** One note on the board. With onOpen, tapping the note (or "Read full note") opens it in full. */
+export function BulletinNote({ b, onEdit, onOpen, compact }: { b: ParaItem<"bulletin">; onEdit?: () => void; onOpen?: () => void; compact?: boolean }) {
   const p = usePara();
   const tone = NOTE_TONE[b.data.color] || NOTE_TONE.yellow;
+  // A tap on the note itself opens it; a tap on a link, photo or button inside it does its own thing.
+  const tap = (e: MouseEvent) => { if (onOpen && !(e.target as HTMLElement).closest("a,button")) onOpen(); };
   return (
-    <article className={`flex min-w-0 flex-col gap-2 rounded-xl border-t-[6px] p-4 shadow-sm ${b.data.important ? "ring-2 ring-rose-500" : ""}`}
-      style={{ background: tone.paper, borderTopColor: tone.edge }} aria-label={b.data.title || "Bulletin"}>
+    <article className={`flex min-w-0 flex-col gap-2 rounded-xl border-t-[6px] p-4 shadow-sm ${b.data.important ? "ring-2 ring-rose-500" : ""} ${onOpen ? "cursor-pointer transition hover:shadow-md" : ""}`}
+      style={{ background: tone.paper, borderTopColor: tone.edge }} aria-label={b.data.title || "Bulletin"} onClick={tap}>
       <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
         {b.data.important && <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-white"><AlertTriangle className="h-3 w-3" />Important</span>}
         <span>{bulletinWhen(b.data, p.today)}</span>
       </div>
-      {b.data.title && <h3 className={`${compact ? "text-base" : "text-lg"} font-extrabold leading-snug text-slate-950`}>{b.data.title}</h3>}
+      {b.data.title && <h3 className={`${compact ? "text-base" : "text-lg"} font-extrabold leading-snug text-slate-950`}>
+        {onOpen ? <button type="button" onClick={onOpen} className="text-left hover:underline focus-visible:underline">{b.data.title}</button> : b.data.title}</h3>}
       {b.data.body && <p className={`whitespace-pre-wrap break-words text-slate-800 ${compact ? "line-clamp-4 text-sm" : "text-[15px] leading-relaxed"}`}><Linkified text={b.data.body} /></p>}
       <BulletinAttachments b={b.data} compact={compact} />
       <div className="mt-auto flex flex-wrap items-center gap-1 pt-1">
         <Who id={b.createdBy} at={b.createdAt} />
-        {onEdit && p.mayEdit(b) && <span className="ml-auto flex items-center">
-          <button type="button" className={SMALL} onClick={onEdit}>Edit</button>
-          <DeleteButton label="Take down" onDelete={() => p.act(() => p.api.remove(b.id), "Taken down.")} />
-        </span>}
+        <span className="ml-auto flex items-center">
+          {onOpen && <button type="button" className={`${SMALL} font-bold text-teal-800`} onClick={onOpen}>Read full note</button>}
+          {onEdit && p.mayEdit(b) && <>
+            <button type="button" className={SMALL} onClick={onEdit}>Edit</button>
+            <DeleteButton label="Take down" onDelete={() => p.act(() => p.api.remove(b.id), "Taken down.")} />
+          </>}
+        </span>
       </div>
     </article>
   );
+}
+
+/** A bulletin in full: the whole message, every photo, document and link, with Previous / Next through the list it came from. */
+function BulletinReader({ list, b, onGo, onEdit, onClose }: { list: ParaItem<"bulletin">[]; b: ParaItem<"bulletin">; onGo: (id: string) => void; onEdit: () => void; onClose: () => void }) {
+  const p = usePara();
+  const tone = NOTE_TONE[b.data.color] || NOTE_TONE.yellow;
+  const at = list.findIndex((x) => x.id === b.id);
+  const prev = at > 0 ? list[at - 1] : null, next = at >= 0 && at < list.length - 1 ? list[at + 1] : null;
+  return (
+    <HubModal title={b.data.title || "Bulletin"} size="lg" onClose={onClose} closeOnBackdrop
+      footer={<div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex gap-2">
+          {prev && <button type="button" className={SECOND} onClick={() => onGo(prev.id)}><ChevronLeft className="h-4 w-4" />Previous</button>}
+          {next && <button type="button" className={SECOND} onClick={() => onGo(next.id)}>Next<ChevronRight className="h-4 w-4" /></button>}
+        </span>
+        <span className="flex gap-2">
+          {p.mayEdit(b) && <button type="button" className={SECOND} onClick={onEdit}>Edit</button>}
+          <button type="button" className={PRIMARY} onClick={onClose}>Close</button>
+        </span>
+      </div>}>
+      <article className={`grid gap-3 rounded-xl border-t-[6px] p-4 ${b.data.important ? "ring-2 ring-rose-500" : ""}`} style={{ background: tone.paper, borderTopColor: tone.edge }}>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700">
+          {b.data.important && <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-white"><AlertTriangle className="h-3 w-3" />Important</span>}
+          <span>{bulletinWhen(b.data, p.today)}</span>
+          {list.length > 1 && at >= 0 && <span className="ml-auto text-slate-600">{at + 1} of {list.length}</span>}
+        </div>
+        {b.data.body && <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-slate-900"><Linkified text={b.data.body} /></p>}
+        <BulletinAttachments b={b.data} />
+        <Who id={b.createdBy} at={b.createdAt} />
+      </article>
+    </HubModal>
+  );
+}
+
+/** Opens bulletins in full (and to edit) from any list of them: the board, and Today. Render `node` once on the page. */
+export function useBulletinViewer(list: ParaItem<"bulletin">[]) {
+  const [state, setState] = useState<{ id: string; mode: "read" | "edit" } | null>(null);
+  const b = state ? list.find((x) => x.id === state.id) : undefined;
+  const node = !state || !b ? null : state.mode === "edit"
+    ? <BulletinForm initial={b.data} id={b.id} onClose={() => setState(null)} />
+    : <BulletinReader list={list} b={b} onGo={(id) => setState({ id, mode: "read" })} onEdit={() => setState({ id: b.id, mode: "edit" })} onClose={() => setState(null)} />;
+  return { open: (id: string) => setState({ id, mode: "read" }), edit: (id: string) => setState({ id, mode: "edit" }), node };
 }
 
 export function BulletinSection({ focus }: { focus?: string }) {
@@ -124,7 +172,9 @@ export function BulletinSection({ focus }: { focus?: string }) {
   const now = all.filter((b) => bulletinUp(b.data, p.today)).sort((a, b) => Number(b.data.important) - Number(a.data.important) || b.createdAt.localeCompare(a.createdAt));
   const soon = all.filter((b) => b.data.from > p.today).sort((a, b) => a.data.from.localeCompare(b.data.from));
   const past = all.filter((b) => b.data.until && b.data.until < p.today).sort((a, b) => b.data.until.localeCompare(a.data.until));
-  const list = view === "now" ? now : view === "soon" ? soon : past;
+  const [query, setQuery] = useState("");
+  const list = bulletinMatches(view === "now" ? now : view === "soon" ? soon : past, query);
+  const viewer = useBulletinViewer(list);
 
   return <>
     <SectionHead title="Bulletin board" line="Post a note for the day or the week: reminders, changes, shout-outs. Everyone on the team sees it, and today's notes show on Today."
@@ -134,12 +184,14 @@ export function BulletinSection({ focus }: { focus?: string }) {
         <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-9 rounded-lg px-3 ${view === v ? "bg-white text-slate-950 shadow-sm" : "text-slate-600"}`}>{label}</button>
       ))}
     </div>
-    {list.length === 0 ? <EmptyNote>{view === "now" ? "Nothing on the board today. Post the first bulletin." : view === "soon" ? "Nothing scheduled to go up later." : "No past bulletins yet."}</EmptyNote> : (
+    {all.length > 3 && <div className="mb-4 max-w-sm"><Field value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the board" aria-label="Search the board" /></div>}
+    {list.length === 0 ? <EmptyNote>{query.trim() ? "No bulletins match that search." : view === "now" ? "Nothing on the board today. Post the first bulletin." : view === "soon" ? "Nothing scheduled to go up later." : "No past bulletins yet."}</EmptyNote> : (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {list.map((b) => <BulletinNote key={b.id} b={b} onEdit={() => setForm({ id: b.id, data: b.data })} />)}
+        {list.map((b) => <BulletinNote key={b.id} b={b} onOpen={() => viewer.open(b.id)} onEdit={() => viewer.edit(b.id)} />)}
       </div>
     )}
     {form && <BulletinForm initial={form.data} id={form.id} onClose={() => setForm(null)} />}
+    {viewer.node}
   </>;
 }
 

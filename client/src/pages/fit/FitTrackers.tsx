@@ -1,6 +1,7 @@
 // Two Cooked health plugins: the Medicine tracker (shared/fitMeds.ts) and the Period tracker
 // (shared/fitCycle.ts). Both keep their records with the rest of a person's Cooked data.
-import { useEffect, useMemo, useState } from "react";
+import HealthSources from "@/components/HealthSources";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, Pill, Plus, SkipForward, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { dayKey, uid, type FitData } from "@shared/fit";
 import { MED_COLORS, adherence, daysLeft, dosesOn, markDose, needsRefill, type FitMed } from "@shared/fitMeds";
@@ -58,6 +59,7 @@ export function MedsApp({ data, update, say, inline, onClose }: { data: FitData;
       <div className="space-y-2">{list.map((m) => { const left = daysLeft(m); return <Card key={m.id} onClick={() => setEditing(m)} className="!p-3" testId="fit-meds-row"><div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: m.color + "33", color: m.color }}><Pill className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="truncate text-[16px] font-semibold">{m.name}</div><div className="truncate text-[13px]" style={{ color: C.dim }}>{m.times.map(clock12).join(", ")} · {m.days.length === 7 ? "every day" : m.days.map((d) => DAY_LETTERS[d]).join(" ")}{left !== null ? ` · ${m.supply} left` : ""}</div></div><Pencil className="h-4 w-4" style={{ color: C.dim }} /></div></Card>; })}</div>
     </>}
     <p className="mt-4 px-1 text-[12px]" style={{ color: C.dim }}>Reminders come from the iPhone app. This is a helper, not medical advice: follow what your doctor and pharmacist tell you.</p>
+    <div className="mt-1 px-1"><HealthSources topics={["medicine"]} label="Medicine information sources" tone={{ link: C.lime, soft: C.dim, ink: C.text }} /></div>
     {editing && <MedEditor med={editing} isNew={!list.some((x) => x.id === editing.id)} onSave={save} onDelete={() => remove(editing.id)} onClose={() => setEditing(null)} />}
   </Sheet>;
 }
@@ -99,6 +101,12 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
   const [note, setNote] = useState(entry.note);
   useEffect(() => setNote(entryOn(cycle, date).note), [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const days = Array.from({ length: 14 }, (_, i) => shift(today, i - 10));
+  // The row opens on the day that's picked (today), not on the oldest day with today off the right edge (the owner's audit, Dec 13, 2026).
+  const dayRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = dayRow.current, on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+  }, [date]);
   const phaseWord = s.phase === "period" ? "Period" : s.phase === "fertile" ? "Fertile window" : s.phase === "follicular" ? "Before the fertile window" : s.phase === "luteal" ? "After ovulation" : "";
   const nextLine = s.nextStart ? (s.late ? `${s.late} day${s.late === 1 ? "" : "s"} later than expected` : s.daysUntil === 0 ? "Expected today" : `Expected in ${s.daysUntil} day${s.daysUntil === 1 ? "" : "s"} (${pretty(s.nextStart)})`) : "Log the first day of your period to see predictions.";
 
@@ -110,7 +118,7 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
       {s.fertileStart && s.fertileEnd && <p className="mt-1 text-[14px]" style={{ color: C.dim }}>Fertile window {pretty(s.fertileStart)} to {pretty(s.fertileEnd)}. {s.fromHistory ? `Average cycle ${s.cycleLength} days.` : "Using a 28-day cycle until you've logged a few."}</p>}
       <Btn className="mt-3 w-full" onClick={() => { haptic("success"); setDate(today); save({ flow: entryOn(cycle, today).flow === "none" ? "medium" : entryOn(cycle, today).flow }); say("Period logged for today."); }} testId="fit-period-start"><Plus className="h-4 w-4" /> Period started today</Btn>
     </Card>
-    <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Pick a day">
+    <div ref={dayRow} className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Pick a day">
       {days.map((d) => { const e = entryOn(cycle, d), on = d === date; return <button key={d} type="button" onClick={() => setDate(d)} aria-pressed={on} className="flex w-12 shrink-0 flex-col items-center gap-1 rounded-[14px] py-2" style={{ background: on ? C.lime : C.card, color: on ? "var(--fit-on-accent)" : C.text }}>
         <span className="text-[11px] font-semibold">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "narrow" })}</span>
         <span className="text-[16px] font-semibold">{Number(d.slice(8))}</span>
@@ -119,10 +127,11 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
     </div>
     <Card className="mt-3" testId="fit-period-day">
       <div className="text-[17px] font-semibold">{date === today ? "Today" : pretty(date)}</div>
-      <Field label="Flow"><div className="mt-1 grid grid-cols-5 gap-1.5">{(["none", ...FLOWS] as Flow[]).map((f) => <button key={f} type="button" onClick={() => { haptic("light"); save({ flow: f }); }} aria-pressed={entry.flow === f} className="min-h-11 rounded-[12px] px-1 text-[12.5px] font-semibold" style={chip(entry.flow === f, C.pink)} data-testid={`fit-flow-${f}`}>{FLOW_LABEL[f]}</button>)}</div></Field>
+      <Field label="Flow"><div className="mt-1 grid grid-cols-5 gap-1.5">{(["none", ...FLOWS] as Flow[]).map((f) => <button key={f} type="button" onClick={() => { haptic("light"); save({ flow: f }); }} aria-pressed={entry.flow === f} className="min-h-11 rounded-[12px] px-1 text-[12.5px] font-semibold" style={f === "none" ? (entry.flow === f ? { background: C.text, color: C.bg } : chip(false)) : chip(entry.flow === f, C.pink)} data-testid={`fit-flow-${f}`}>{FLOW_LABEL[f]}</button>)}</div></Field>
       <Field label="How you feel"><div className="mt-1 flex flex-wrap gap-1.5">{SYMPTOMS.map((x) => { const on = entry.symptoms.includes(x); return <button key={x} type="button" onClick={() => save({ symptoms: on ? entry.symptoms.filter((y) => y !== x) : [...entry.symptoms, x] })} aria-pressed={on} className="min-h-10 rounded-full px-3 text-[14px] font-semibold" style={chip(on, C.orange)}>{x}</button>; })}</div></Field>
       <Field label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== entry.note && save({ note })} placeholder="Anything to remember" maxLength={300} className={inputCls} style={inputStyle} /></Field>
     </Card>
-    <p className="mt-4 px-1 text-[12px]" style={{ color: C.dim }}>Predictions are estimates from your own history, for planning. They are not birth control or medical advice. Your records stay in your Cooked account.</p>
+    <p className="mt-4 px-1 text-[12px]" style={{ color: C.dim }}>Predictions are estimates from your own history, for planning. They are not birth control or medical advice. Your records stay in your own account.</p>
+    <div className="mt-1 px-1"><HealthSources topics={["cycle"]} label="Cycle information sources" tone={{ link: C.lime, soft: C.dim, ink: C.text }} /></div>
   </Sheet>;
 }

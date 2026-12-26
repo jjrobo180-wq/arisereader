@@ -1,4 +1,4 @@
--- FamilyHub: one shared Arise To Duo hub for a whole family, beside each person's own LifeHub and WorkHub.
+-- FamilyHub: one shared Arise To Do hub for a whole family, beside each person's own LifeHub and WorkHub.
 -- The person who starts it owns it; others join with its code. Everyone in it reads and saves the same workspace.
 create table if not exists public.family_spaces (
   owner_id integer primary key references public.users(id) on delete cascade,

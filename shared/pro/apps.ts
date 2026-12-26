@@ -1,4 +1,4 @@
-// The Arise premium apps: one list of every app with what the App Store shows for it. The apps
+// The Arise premium plugins: one list of every app with what the App Store shows for it. The apps
 // themselves live in client/src/components/pro (one file per group) and open at #/pro?app=<id>.
 // Icons are names from client/src/components/plugin-kit/kitIcons.ts.
 
@@ -20,10 +20,10 @@ export const PRO_GROUPS: Record<ProGroup, { label: string; category: string; col
 /** Groups whose apps are built and listed in the App Store. Groups are added as they're finished. */
 export const PRO_LIVE_GROUPS: readonly ProGroup[] = ["health", "fitness", "mind", "work", "meetings", "school"];
 
-/** Older single-purpose AI tools in the App Store that a premium app now does (with the same AI
- *  built in). Their store entries open the premium app and keep their ids, so existing installs stay. */
+/** Older single-purpose AI tools in the App Store that a premium plugin now does (with the same AI
+ *  built in). Their store entries open the premium plugin and keep their ids, so existing installs stay. */
 export const AI_TOOL_TO_PRO: Readonly<Record<string, string>> = {
-  "meeting-agenda": "agenda", "meeting-summary": "minutes", flashcards: "flashcards", quiz: "quiz-maker", "essay-outline": "essay", vocab: "vocab",
+  "meeting-agenda": "agenda", "meeting-summary": "minutes", flashcards: "flashcards", "essay-outline": "essay", vocab: "vocab",
   "journal-reflect": "journal", "thought-reframe": "thoughts", "workout-plan": "workouts",
 };
 
@@ -106,7 +106,6 @@ export const PRO_APPS: ProApp[] = [
 
   // ─── School ───
   a("school", "flashcards", "Flashcards", "Library", "#16a34a", "Study smarter with spaced review", "Make decks and study with spaced repetition — cards you miss come back sooner. Quiz mode, shuffle, and AI-made cards.", ["Spaced repetition (Leitner boxes)", "Study and quiz modes", "AI cards from notes", "Images-free, fast and offline"], { ai: true }),
-  a("school", "quiz-maker", "Quiz Maker", "HelpCircle", "#2563eb", "Make a quiz, take a quiz", "Build multiple-choice quizzes and play them with a score and review. AI can write the questions from a topic or notes.", ["Multiple choice", "Score and review", "AI-written questions", "Print with answer key"], { ai: true }),
   a("school", "gpa", "GPA Calculator", "GraduationCap", "#7c3aed", "Weighted and unweighted GPA", "Add classes, credits and grades by semester for your GPA, weighted for honors and AP, and see your cumulative GPA.", ["Weighted and unweighted", "Semesters and cumulative", "Letter or percent grades", "What-if"]),
   a("school", "final-grade", "Final Grade Calculator", "Percent", "#0ea5e9", "What do I need on the final?", "Enter your current grade and the final's weight to see the score you need for an A, B or C.", ["Score needed for each grade", "Category weights", "What-if", "Clear explanation"]),
   a("school", "citations", "Citation Maker", "Quote", "#475569", "APA, MLA and Chicago", "Cite books, websites, articles and videos in APA 7, MLA 9 or Chicago, and build a bibliography you can copy.", ["APA, MLA, Chicago", "Books, websites, articles, videos", "Bibliography list, sorted", "Copy with formatting"]),
@@ -156,4 +155,6 @@ export const PRO_APPS: ProApp[] = [
 
 export const proApp = (id: string) => PRO_APPS.find((x) => x.id === id);
 
-export const liveProApps = (): ProApp[] => PRO_APPS.filter((x) => PRO_LIVE_GROUPS.includes(x.group));
+/** Premium plugins the owner removed (Dec 2, 2026: Quiz Maker; Arise Quizzes makes quizzes). Their saved data is kept. */
+export const RETIRED_PRO_APPS: ReadonlySet<string> = new Set(["quiz-maker"]);
+export const liveProApps = (): ProApp[] => PRO_APPS.filter((x) => PRO_LIVE_GROUPS.includes(x.group) && !RETIRED_PRO_APPS.has(x.id));

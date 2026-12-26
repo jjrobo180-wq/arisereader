@@ -1,10 +1,8 @@
-// A PDF turned into pictures of its pages, in the browser (pdf.js, loaded from its CDN only when needed, like the
-// QR reader). The AI reads pictures reliably; a PDF sent as a file can be turned down (a locked or unusual PDF,
-// as school systems often print). Locked-for-editing PDFs with no open password still draw fine.
-const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
-const WORKER = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
-let lib: Promise<any> | null = null;
-const load = () => (lib ??= import(/* @vite-ignore */ PDFJS).then((m: any) => { m.GlobalWorkerOptions.workerSrc = WORKER; return m; }).catch((e) => { lib = null; throw e; }));
+// A PDF turned into pictures of its pages, in the browser (pdf.js). The AI reads pictures reliably; a PDF sent as a
+// file can be turned down (a locked or unusual PDF, as school systems often print). Locked-for-editing PDFs with no
+// open password still draw fine. pdf.js is part of the app (lib/pdfKit.ts, Dec 20, 2026), not loaded from a CDN.
+import { loadPdfjs } from "./pdfKit";
+const load = (): Promise<any> => loadPdfjs();
 
 /** JPEG data URLs of the first pages (wide enough for small print to read). */
 export async function pdfToImages(file: Blob, maxPages = 4, width = 1800): Promise<string[]> {
@@ -23,6 +21,51 @@ export async function pdfToImages(file: Blob, maxPages = 4, width = 1800): Promi
       ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, viewport }).promise;
       out.push(canvas.toDataURL("image/jpeg", 0.85));
+      page.cleanup?.();
+    }
+  } finally { void doc.destroy?.(); }
+  return out;
+}
+
+/** The PDF's pages as pictures, every page (up to `maxPages`), with each picture's size: what Arise Sign shows and signs. */
+export async function pdfPagePictures(file: Blob, maxPages = 40, width = 1400): Promise<{ jpeg: string; w: number; h: number }[]> {
+  const pdfjs = await load();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const out: { jpeg: string; w: number; h: number }[] = [];
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(3, width / base.width) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) break;
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      out.push({ jpeg: canvas.toDataURL("image/jpeg", 0.86), w: canvas.width, h: canvas.height });
+      page.cleanup?.();
+    }
+  } finally { void doc.destroy?.(); }
+  return out;
+}
+
+/** The PDF's words with where each sits, as fractions of its page (for "Find the signature lines"). */
+export async function pdfWords(file: Blob, maxPages = 40): Promise<{ page: number; text: string; x: number; y: number; w: number; h: number }[]> {
+  const pdfjs = await load();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const out: { page: number; text: string; x: number; y: number; w: number; h: number }[] = [];
+  try {
+    for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
+      const page = await doc.getPage(n);
+      const vp = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      for (const it of content.items as any[]) {
+        if (typeof it?.str !== "string" || !it.str.trim()) continue;
+        const [, , , d, e, f] = it.transform as number[];
+        const h = Math.abs(it.height || d || 10);
+        out.push({ page: n - 1, text: it.str, x: e / vp.width, y: 1 - (f + h) / vp.height, w: (it.width || 0) / vp.width, h: h / vp.height });
+      }
       page.cleanup?.();
     }
   } finally { void doc.destroy?.(); }

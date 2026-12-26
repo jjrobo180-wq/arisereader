@@ -1,4 +1,4 @@
-// "Add a file" for the Exemplar Makers (SPED Exemplar Maker, Kha ELA): PDF, Word, Excel, PowerPoint, CSV or text. The files are sent
+// "Add a file" for the Exemplar Makers (SPED Exemplar Maker): PDF, Word, Excel, PowerPoint, CSV or text. The files are sent
 // to the server as they are (base64) and read there (server/uploadText.ts); nothing is read in the browser except the bytes.
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, type UploadedFile } from "@shared/uploads";
 
@@ -17,6 +17,7 @@ export default function UploadPicker({ files, setFiles, onError, testId }: { fil
     for (const f of [...picked]) {
       if (next.length >= UPLOAD_LIMITS.files) { onError(`Up to ${UPLOAD_LIMITS.files} files at a time.`); break; }
       if (f.size > UPLOAD_LIMITS.fileBytes) { onError(`“${f.name}” is too big. The most for one file is ${Math.round(UPLOAD_LIMITS.fileBytes / 1_000_000)} MB.`); continue; }
+      if (next.reduce((s, x) => s + x.data.length * 0.75, 0) + f.size > UPLOAD_LIMITS.totalBytes) { onError(`All the files together can be up to ${Math.round(UPLOAD_LIMITS.totalBytes / 1_000_000)} MB.`); continue; }
       try { next.push({ name: f.name, data: await toBase64(f) }); } catch { onError(`“${f.name}” couldn’t be read. Try adding it again.`); }
     }
     setFiles(next);

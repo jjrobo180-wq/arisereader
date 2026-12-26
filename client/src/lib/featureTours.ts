@@ -71,7 +71,7 @@ export const FEATURE_TOURS: Record<TutorialRole, FeatureTourStep[]> = {
     },
     {
       title: "A.R.I.S.E. 2.0 Live Quiz Games",
-      subtitle: "Kahoot-style live classroom play",
+      subtitle: "Live classroom quiz games",
       emoji: "⚡",
       details: [
         "Join teacher-hosted live quiz games with a short game code.",

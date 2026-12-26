@@ -2,13 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import {
   AlertTriangle, BarChart3, Bell, BookPlus, Brain, CheckCircle2, ChevronRight, Eye, FileSearch, Gift,
-  GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, ShieldCheck, TrendingUp, UserPlus, Users, X,
+  ChevronLeft, GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, Settings, ShieldCheck, TrendingUp, UserPlus, Users, X,
+  Palmtree,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { onNotificationsRefresh, relativeTime, sessionToken } from "@/lib/notifications";
-import { notifSkin, notifWords } from "@/components/notifSkins";
+import { notifSkin, notifWords, quietLookNow } from "@/components/notifSkins";
 import "@/components/notifSkins.css";
 import { CONNECT_INVITE_URL, type FeedCategory, type FeedItem, type FeedResponse } from "@shared/notifications";
 import { addDismissals, cleanKeys, dismissedKeys, isLocalKey, parseDismissals, type Dismissal } from "@shared/notificationDismiss";
@@ -67,16 +68,25 @@ export function NotificationBell({
   extraItems,
   triggerClassName,
   onSettings,
+  paused,
+  label,
 }: {
   refreshKey?: number;
-  onNavigate?: (type: ActionableType, id: number) => void;
+  /** Opens what an item is about. Return false when this hub has nowhere to take it: the bell then shows the whole
+   *  notification itself, so a tap always opens something (the owner, Dec 12, 2026: "most notifications don't open"). */
+  onNavigate?: (type: ActionableType, id: number) => void | boolean;
   onCounts?: (counts: NotificationCounts) => void;
   /** More items for this hub, listed with the account's own (see shared/lifeAlerts.ts). */
   extraItems?: FeedItem[];
   /** Replaces the bell button's look, for a header that has its own style. */
   triggerClassName?: string;
+  /** A word beside the bell ("Notifications", in the quiet side menu), with the count at the end of the row instead of a badge. */
+  label?: string;
   /** Adds a "Notification settings" row at the bottom of the dropdown. */
   onSettings?: () => void;
+  /** Vacation mode (shared/hubNotify.ts): no badge and nothing listed while it's on, only a note with a way back
+   *  (and a way to look anyway). Nov 25, 2026. */
+  paused?: { note: string; onResume: () => void };
 }) {
   const { token, user } = useAuth();
   const [, navigate] = useLocation();
@@ -85,6 +95,8 @@ export function NotificationBell({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  // A notification with nowhere to go, opened in the panel itself: its whole title and message.
+  const [detail, setDetail] = useState<FeedItem | null>(null);
   // Items already read or dismissed here, hidden at once while the server catches up.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   // Cleared "life:" / "work:" items: this browser's copy, joined by the account's copy on every load.
@@ -117,7 +129,7 @@ export function NotificationBell({
     return () => window.removeEventListener("storage", onStorage);
   }, [cache]);
   const [actionError, setActionError] = useState("");
-  const [position, setPosition] = useState<{ top: number; right: number; mobile: boolean }>({ top: 64, right: 16, mobile: true });
+  const [position, setPosition] = useState<{ top: number; right: number; left?: number; mobile: boolean }>({ top: 64, right: 16, mobile: true });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -190,7 +202,9 @@ export function NotificationBell({
   const items = useMemo(() => [...(extraItems ?? []), ...feed.items].filter((item) => !hidden.has(item.key) && !clearedKeys.has(item.key)), [extraItems, feed.items, hidden, clearedKeys]);
   const actions = items.filter((item) => item.kind === "action");
   const updates = items.filter((item) => item.kind === "update");
-  const badge = actions.length + updates.length;
+  const [peek, setPeek] = useState(false);
+  const quiet = !!paused && !peek;
+  const badge = paused ? 0 : actions.length + updates.length;
 
   useEffect(() => {
     onCountsRef.current?.({ actionCount: actions.length, updateCount: updates.length, unreadCount: badge, inboxUnread: feed.inboxUnread || 0 });
@@ -200,8 +214,13 @@ export function NotificationBell({
   const place = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     const mobile = window.innerWidth < 640;
+    // In the quiet side menu (label) the bell is on the left edge: the panel opens beside the menu, not under it.
+    if (label && rect && !mobile) {
+      setPosition({ top: Math.max(8, Math.min(Math.round(rect.top), window.innerHeight - 660)), right: 0, left: Math.round(rect.right + 10), mobile });
+      return;
+    }
     setPosition({ top: Math.round((rect?.bottom ?? 56) + 8), right: Math.max(8, Math.round(window.innerWidth - (rect?.right ?? window.innerWidth - 16))), mobile });
-  }, []);
+  }, [label]);
   useLayoutEffect(() => {
     if (!open) return;
     place();
@@ -259,22 +278,24 @@ export function NotificationBell({
   const toggle = () => {
     const next = !open;
     setOpen(next);
+    setDetail(null);
     if (next) { setActionError(""); void load(); }
   };
 
+  // The hub opens it; when it can't (no link, or nowhere in this hub for it), the notification opens here instead.
+  const goTo = (item: FeedItem) => {
+    if (item.target && onNavigate && onNavigate(item.target.type, item.target.id) !== false) { setDetail(null); setOpen(false); return; }
+    setDetail(item);
+  };
   const openItem = (item: FeedItem) => {
-    if (item.kind === "action") {
-      // Opening a task keeps it in the list until the task itself is done.
-      setOpen(false);
-      if (item.target) onNavigate?.(item.target.type, item.target.id);
-      return;
-    }
+    // Opening a task keeps it in the list until the task itself is done.
+    if (item.kind === "action") { goTo(item); return; }
     void markSeen([item.key]);
     // Connect is its own page outside this app, so it opens with a full page load (same sign-in).
     if (item.target?.type === "connect") { setOpen(false); window.location.assign(CONNECT_INVITE_URL); return; }
     const quiz = quizLink(item.target);
     if (quiz) { setOpen(false); navigate(quiz); return; }
-    if (item.target) { setOpen(false); onNavigate?.(item.target.type, item.target.id); }
+    goTo(item);
   };
 
   const clearAll = async () => {
@@ -289,7 +310,7 @@ export function NotificationBell({
   const renderItem = (item: FeedItem) => {
     const style = CATEGORY_STYLE[item.category] || CATEGORY_STYLE.info;
     const Icon = style.icon;
-    const linked = item.kind === "action" ? !!item.target && !!onNavigate : true;
+    const linked = true;
     return (
       <li key={item.key} className="nf-row group flex items-stretch" data-cat={item.category} data-kind={item.kind}>
         <button
@@ -345,15 +366,17 @@ export function NotificationBell({
       ref={panelRef}
       role="dialog"
       aria-label="Notifications"
-      style={position.mobile ? { top: position.top, left: 8, right: 8 } : { top: position.top, right: position.right, width: 420 }}
+      style={position.mobile ? { top: position.top, left: 8, right: 8 } : position.left !== undefined ? { top: position.top, left: position.left, width: 420 } : { top: position.top, right: position.right, width: 420 }}
       className="hub-notif fixed z-[10000] flex max-h-[min(78vh,640px)] flex-col overflow-hidden"
       data-skin={skin || "plain"}
+      data-quiet-look={skin === "quiet" ? quietLookNow() : undefined}
+      data-quiet-night={skin === "quiet" && typeof document !== "undefined" && document.querySelector("[data-quiet-night]") ? "" : undefined}
     >
       <div className="nf-head flex shrink-0 items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="nf-h text-sm font-black">{words.title}</p>
           <p className="nf-sub mt-0.5 text-xs">
-            {!loaded ? "Checking…" : badge === 0 ? "Nothing new" : [actions.length && `${actions.length} need${actions.length === 1 ? "s" : ""} you`, updates.length && `${updates.length} update${updates.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+            {quiet ? "Paused while you're on vacation" : !loaded ? "Checking…" : actions.length + updates.length === 0 ? "Nothing new" : [actions.length && `${actions.length} need${actions.length === 1 ? "s" : ""} you`, updates.length && `${updates.length} update${updates.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -362,6 +385,12 @@ export function NotificationBell({
           </button>
           {items.length > 0 && (
             <button type="button" onClick={() => void clearAll()} className="nf-btn px-2 py-1.5 text-xs font-bold">{words.clear}</button>
+          )}
+          {/* Notification settings straight from the top, without scrolling to the bottom (Dec 13, 2026). */}
+          {onSettings && (
+            <button type="button" onClick={() => { setOpen(false); onSettings(); }} className="nf-btn grid grid-cols-1 h-8 w-8 place-items-center" aria-label="Notification settings" title="Notification settings" data-testid="notif-settings-top">
+              <Settings className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
       </div>
@@ -374,7 +403,27 @@ export function NotificationBell({
       )}
 
       <div className="nf-list flex-1 overflow-y-auto overscroll-contain">
-        {!loaded ? (
+        {quiet ? (
+          <div className="px-5 py-10 text-center" data-testid="notification-bell-paused">
+            <div className="nf-icon nf-empty-icon mx-auto grid grid-cols-1 h-12 w-12 place-items-center"><Palmtree className="h-6 w-6" /></div>
+            <p className="nf-h mt-3 text-sm font-black">On vacation</p>
+            <p className="nf-sub mt-1 text-xs">{paused!.note}</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button type="button" onClick={() => { paused!.onResume(); setOpen(false); }} className="nf-btn px-3 py-1.5 text-xs font-bold">I'm back</button>
+              {items.length > 0 && <button type="button" onClick={() => setPeek(true)} className="nf-btn px-3 py-1.5 text-xs font-bold">Show them anyway ({items.length})</button>}
+            </div>
+          </div>
+        ) : detail ? (
+          <div className="px-4 py-4" data-testid="notification-detail">
+            <button type="button" onClick={() => setDetail(null)} className="nf-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold"><ChevronLeft className="h-3.5 w-3.5" /> All notifications</button>
+            <p className="nf-h mt-3 text-[15px] font-black leading-snug [overflow-wrap:anywhere]">{detail.title}</p>
+            <p className="nf-time mt-1 text-[11px] font-semibold">{relativeTime(detail.createdAt)}</p>
+            {detail.body ? <p className="nf-body mt-3 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{detail.body}</p> : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { void markSeen([detail.key]); setDetail(null); }} className="nf-btn px-3 py-1.5 text-xs font-bold">{detail.kind === "action" ? "Dismiss" : "Done"}</button>
+            </div>
+          </div>
+        ) : !loaded ? (
           <p className="nf-sub py-10 text-center text-sm">Checking notifications…</p>
         ) : items.length === 0 ? (
           <div className="px-5 py-10 text-center">
@@ -413,12 +462,15 @@ export function NotificationBell({
         onClick={toggle}
         data-testid="notification-bell"
         className={triggerClassName ?? "relative grid grid-cols-1 h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted"}
-        aria-label={badge ? `Notifications, ${badge} new` : "Notifications"}
+        // A labelled row ("Notifications") is read by the name it shows, so voice control and screen readers agree with the screen.
+        aria-label={`${label || "Notifications"}${badge ? `, ${badge} new` : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className={triggerClassName ? "h-[17px] w-[17px]" : "h-5 w-5 text-foreground"} />
-        {badge > 0 && (
+        <Bell className={label ? "h-4 w-4 shrink-0" : triggerClassName ? "h-[17px] w-[17px]" : "h-5 w-5 text-foreground"} />
+        {label && <span className="truncate">{label}</span>}
+        {label && badge > 0 && <span className="ml-auto text-[12px] font-normal text-[#6b6a66]">{badge > 99 ? "99+" : badge}</span>}
+        {!label && badge > 0 && (
           <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-black leading-none text-white ring-2 ring-background">
             {badge > 99 ? "99+" : badge}
           </span>

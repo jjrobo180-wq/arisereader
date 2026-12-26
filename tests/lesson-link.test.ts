@@ -1,11 +1,10 @@
 // "Paste a link to the lesson": the page's words are read on the server (server/pageText.ts) for the SPED Exemplar Maker
-// and the Kha ELA maker. The web is not touched: a stand-in plays the page reader, and the address checks run for real.
+// (Kha ELA was removed Dec 2, 2026). The web is not touched: a stand-in plays the page reader, and the address checks run for real.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PageError, fetchPageText, linksFrom, pagesText } from "../server/pageText";
 import { registerSpedExemplarRoutes } from "../server/spedExemplar";
-import { registerKhaElaRoutes } from "../server/khaEla";
 import { memoryKV } from "../server/podcastDirectory";
 import type { SpedAsk } from "../server/spedExemplar";
 
@@ -33,7 +32,7 @@ test("the pages' words are marked with where they came from and cut to the limit
   assert.match(t, /^Lesson page: Lesson 8 \(im\.kendallhunt\.com\)\n/);
 });
 
-/** A stand-in for Express, as in tests/kha-ela.test.ts. */
+/** A stand-in for Express. */
 function appFor(register: (app: any, auth: any, deps: any) => void, deps: Record<string, unknown>) {
   type Route = { method: string; re: RegExp; keys: string[]; handlers: ((req: any, res: any, next: any) => unknown)[] };
   const routes: Route[] = [];
@@ -56,7 +55,7 @@ function appFor(register: (app: any, auth: any, deps: any) => void, deps: Record
 const until = async (fn: () => Promise<any>, ok: (v: any) => boolean) => { for (let i = 0; i < 200; i++) { const v = await fn(); if (ok(v)) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error("timed out"); };
 const PAGE = { url: "https://im.kendallhunt.com/MS/students/2/1/index.html", title: "Grade 7 Unit 4 Lesson 8", text: "Warm-up. Activity 1: solve 3x = 12. Cool-down. ".repeat(10) };
 
-for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes], ["Kha ELA", "/api/kha-ela", registerKhaElaRoutes]] as const) {
+for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes]] as const) {
   test(`${name}: a link alone is enough, its page is read and its words reach the AI`, async () => {
     const asked: SpedAsk[] = [], fetched: string[] = [];
     const call = appFor(register as any, { askAI: async (a: SpedAsk) => { asked.push(a); return "{}"; }, fetchPage: async (u: string) => { fetched.push(u); return PAGE; } });
@@ -88,10 +87,8 @@ for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exempl
   });
 }
 
-test("both makers have a link box that is sent with the build", () => {
-  const sped = read("client/src/pages/SpedExemplarMaker.tsx"), kha = read("client/src/pages/KhaElaMaker.tsx");
+test("the maker has a link box that is sent with the build", () => {
+  const sped = read("client/src/pages/SpedExemplarMaker.tsx");
   assert.match(sped, /\{ title, grade, text, links, files: ready\.files, images:/);
   assert.match(sped, /data-testid="sped-links"/);
-  assert.match(kha, /\{ settings: s, text, links, files: ready\.files, images:/);
-  assert.match(kha, /data-testid="kha-links"/);
 });

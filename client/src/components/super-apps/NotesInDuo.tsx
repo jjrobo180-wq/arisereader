@@ -1,5 +1,5 @@
-// Arise Notes inside Arise To Duo: Notes' own screens and notes (signed in with the To Duo account), in To
-// Duo's colors, under To Duo's heading and row of pages. Which pages show is picked with the settings button;
+// Arise Notes inside Todo Super App: Notes' own screens and notes (signed in with the To Do account), in To
+// Duo's colors, under To Do's heading and row of pages. Which pages show is picked with the settings button;
 // the Notes plugins (Docs, Sheets, Slides, whiteboard…) are its Plugins page.
 import { useMemo, useState } from "react";
 import { superAppOf } from "@shared/superApps";
@@ -16,7 +16,7 @@ export default function NotesInDuo({ family, setFamily, night, start }: { family
   const duo = useMemo<NotesDuo>(() => ({
     night, start,
     top: ({ page, go }) => <>
-      <SuperHead app={app} onSettings={() => setPicking(true)} settingsLabel="Pick your Arise Notes pages" tabs={<PageStrip app={app} pages={pages.includes(page) ? pages : [...pages, page]} current={page} onPick={go} />} />
+      <SuperHead app={app} onSettings={() => go("settings")} settingsLabel="Arise Notes settings" tabs={<PageStrip app={app} pages={pages.includes(page) ? pages : [...pages, page]} current={page} onPick={go} onEdit={() => setPicking(true)} />} />
     </>,
   }), [night, start, pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="super-arisenotes" data-testid="super-app-arisenotes">

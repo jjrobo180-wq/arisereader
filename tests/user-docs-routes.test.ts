@@ -1,4 +1,4 @@
-// A.R.I.S.E. Office storage smoke tests: real Express routes, fake private storage.
+// Arise WorkHub Essentials storage smoke tests: real Express routes, fake private storage.
 // No production account or student data is used.
 import test from "node:test";
 import assert from "node:assert/strict";
