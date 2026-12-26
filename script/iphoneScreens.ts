@@ -88,7 +88,7 @@ if (ONLY.length) items = items.filter((it) => ONLY.some((o) => it.name.includes(
 items = items.filter((_, i) => i % SHARDS === SHARD);
 
 await mkdir(`${OUT}/shots`, { recursive: true });
-type Result = { look: string; mode: string; part: string; name: string; top: "ok" | "two-tone" | "none"; strip?: string; below?: string; share?: number; boxes: string[]; cut: string[]; under?: string[]; stack?: string[]; note?: string; shot?: string; painted?: string };
+type Result = { look: string; mode: string; part: string; name: string; top: "ok" | "two-tone" | "late" | "see-through" | "none"; strip?: string; below?: string; share?: number; boxes: string[]; cut: string[]; under?: string[]; stack?: string[]; note?: string; shot?: string; painted?: string };
 const results: Result[] = [];
 
 async function serve(ctx: BrowserContext, signedIn: boolean) {
@@ -281,9 +281,21 @@ const stackAt = (p: Page, sat: number) => p.evaluate((sat) => Array.from(documen
   return `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 50)} [${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}] bg ${cs.backgroundColor}${cs.backgroundImage !== "none" ? " img" : ""} ${pin} pe:${cs.pointerEvents} z:${cs.zoom}`;
 }), sat);
 
+/** Waits for the strip behind the clock to stop changing (a plugin still opening), up to about 1.5s. */
+async function stripSettled(p: Page) {
+  let was = "";
+  for (let i = 0; i < 6; i++) {
+    const now = await p.evaluate(() => document.documentElement.getAttribute("data-clock-strip") || "").catch(() => "");
+    if (i && now === was) return;
+    was = now;
+    await p.waitForTimeout(250);
+  }
+}
+
 async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
   await p.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
   await p.waitForTimeout(350);
+  await stripSettled(p);
   const sat = await p.evaluate(() => parseFloat(getComputedStyle(document.body, "::after").height) || 0).catch(() => 0);
   if (SELFTEST) await p.evaluate(() => document.documentElement.classList.remove("clock-painted")).catch(() => {});
   const painted = await p.evaluate(() => document.documentElement.getAttribute("data-clock-strip") || "").catch(() => "");
@@ -293,6 +305,16 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
     const png = await p.screenshot({ clip: { x: 0, y: 0, width: W, height: Math.ceil(sat + 10) }, type: "png" });
     const t = await topCheck(png, Math.round(sat));
     r.top = t.two ? "two-tone" : "ok";
+    if (t.two && painted === "transparent") {
+      // The strip lets the page show itself there (a game's own drawing reaching up under the clock): what's under the
+      // clock is the page's own picture, not a color laid over it.
+      r.top = "see-through"; r.note = `the page's own picture under the clock (strip ${t.strip}, below ${t.below})`;
+    } else if (t.two) {
+      // Still there a moment later? Otherwise the strip only caught up late (a plugin that was still opening).
+      await p.waitForTimeout(1200);
+      const again = await topCheck(await p.screenshot({ clip: { x: 0, y: 0, width: W, height: Math.ceil(sat + 10) }, type: "png" }), Math.round(sat));
+      if (!again.two) { r.top = "late"; r.note = `two tones at first (strip ${t.strip}, below ${t.below}), gone a moment later`; }
+    }
     if (t.two) { r.strip = t.strip; r.below = t.below; r.share = t.share; r.stack = await stackAt(p, Math.round(sat)).catch(() => []); }
     r.under = await underClock(p, Math.round(sat)).catch(() => []);
   } else r.note = "no strip behind the clock";
@@ -306,7 +328,7 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
   results.push(r);
   // Kept as it goes, so a run that's stopped keeps what it measured.
   if (results.length % 15 === 0) await writeFile(`${OUT}/results-${LOOK}-${MODE}-${SHARD}.json`, JSON.stringify(results, null, 1)).catch(() => {});
-  console.log(`${r.top === "two-tone" ? "✗ TOP" : "·"} ${it.name}${r.top === "two-tone" ? ` strip ${r.strip} / below ${r.below} (${Math.round((r.share || 0) * 100)}%) painted ${painted}` : ""}${r.boxes.length ? ` BOX ${r.boxes[0]}` : ""}${r.cut.length ? ` CUT ${r.cut[0]}` : ""}${r.under?.length ? ` UNDER ${r.under[0]}` : ""}`);
+  console.log(`${r.top === "two-tone" ? "✗ TOP" : r.top === "late" || r.top === "see-through" ? `~ ${r.top.toUpperCase()} (${r.note})` : "·"} ${it.name}${r.top === "two-tone" ? ` strip ${r.strip} / below ${r.below} (${Math.round((r.share || 0) * 100)}%) painted ${painted}` : ""}${r.boxes.length ? ` BOX ${r.boxes[0]}` : ""}${r.cut.length ? ` CUT ${r.cut[0]}` : ""}${r.under?.length ? ` UNDER ${r.under[0]}` : ""}`);
   if (r.stack?.length) for (const line of r.stack) console.log(`    ${line}`);
   if (process.env.DIAG && ONLY.length) console.log(`    diag: ${await p.evaluate(process.env.DIAG).catch((e) => String(e))}`);
 }
@@ -374,5 +396,6 @@ if (work.length) {
 }
 await browser.close();
 await writeFile(`${OUT}/results-${LOOK}-${MODE}-${SHARD}.json`, JSON.stringify(results, null, 1));
+const late = results.filter((r) => r.top === "late");
 const bad = results.filter((r) => r.top === "two-tone"), boxes = results.filter((r) => r.boxes.length), cut = results.filter((r) => r.cut.length), under = results.filter((r) => r.under?.length);
-console.log(`Done: ${results.length} screens in ${LOOK} ${MODE}. Two tones at the top: ${bad.length}. Boxes: ${boxes.length}. Cut off: ${cut.length}. Under the clock: ${under.length}.`);
+console.log(`Done: ${results.length} screens in ${LOOK} ${MODE}. Two tones at the top: ${bad.length} (late: ${late.length}). Boxes: ${boxes.length}. Cut off: ${cut.length}. Under the clock: ${under.length}.`);

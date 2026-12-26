@@ -135,6 +135,8 @@ jobs:
             const lines = [`# iPhone screen check`, ``, `${rows.length} screens. Two tones at the top: ${two.length}. Boxes: ${box.length}. Cut off: ${cut.length}. Under the clock: ${under.length}. Not measured: ${none.length}.`, ``];
             const list = (title, xs, f) => { lines.push(`## ${title} (${xs.length})`, ""); for (const r of xs.slice(0, 400)) lines.push(`- ${r.look} ${r.mode} ${r.name}: ${f(r)}${r.shot ? ` (shots/${r.shot})` : ""}`); lines.push(""); };
             list("Two tones at the top", two, (r) => `strip ${r.strip}, below ${r.below}, ${Math.round(r.share * 100)}% of the width; painted ${r.painted}`);
+            list("Late: two tones at first, gone a moment later", rows.filter((r) => r.top === "late"), (r) => r.note || "");
+            list("See-through: the page's own picture under the clock", rows.filter((r) => r.top === "see-through"), (r) => r.note || "");
             list("Boxes", box, (r) => r.boxes[0]);
             list("Cut off", cut, (r) => r.cut[0]);
             list("Under the clock", under, (r) => r.under.join("; "));

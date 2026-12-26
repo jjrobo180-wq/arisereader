@@ -271,8 +271,9 @@ function lengthIn(v: string, of: number): number {
 
 /** A box's background at a screen point, its top layer first: each gradient worked out there, as it's sized,
  *  placed and repeated, then the color. `add` takes each layer; "picture" when a picture shows there (nothing opaque
- *  above it), "opaque" once nothing below can show. `area` is the box on the screen, `z` its zoom. */
-export function backgroundAt(cs: CSSStyleDeclaration, area: ScreenRect, z: number, x: number, y: number, add: (c: RGBA) => boolean): "picture" | "opaque" | "" {
+ *  above it), "opaque" once nothing below can show. `area` is the box on the screen, `z` its zoom. With
+ *  `skipPictures` a picture is passed over (its color there can't be read) and the layers below it count. */
+export function backgroundAt(cs: CSSStyleDeclaration, area: ScreenRect, z: number, x: number, y: number, add: (c: RGBA) => boolean, skipPictures = false): "picture" | "opaque" | "" {
   const clip = cs.backgroundClip || (cs as unknown as { webkitBackgroundClip?: string }).webkitBackgroundClip || "";
   if (/\btext\b/.test(clip)) return ""; // a gradient in the letters only
   const img = cs.backgroundImage;
@@ -302,7 +303,7 @@ export function backgroundAt(cs: CSSStyleDeclaration, area: ScreenRect, z: numbe
       if (repX === "no-repeat") { if (u < 0 || u > tw) continue; } else u = ((u % tw) + tw) % tw;
       if (repY === "no-repeat") { if (v < 0 || v > th) continue; } else v = ((v % th) + th) % th;
       const g = gradientAt(layer, u / tw, v / th, tw, th);
-      if (!g) return "picture";
+      if (!g) { if (skipPictures) continue; return "picture"; }
       if (add(g)) return "opaque";
     }
   }
@@ -338,6 +339,18 @@ function pinned(el: Element | null): boolean {
   const m = note(el);
   if (m.pinned === undefined) { const p = getComputedStyle(el).position; m.pinned = p === "fixed" || p === "sticky" || pinned(el.parentElement); }
   return m.pinned;
+}
+
+/** Whether `el`, drawn from `top` (screen px, `offTop` the frame it's in), reaches up under the clock: it starts at
+ *  the top of the screen and nothing around it cuts it off lower down (a page that starts under the hub's top). */
+function reachesTop(el: Element, top: number, offTop: number): boolean {
+  if (top + offTop > 1) return false;
+  for (let n = el.parentElement; n && n.tagName !== "BODY" && n.tagName !== "HTML"; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowY !== "visible" || cs.overflowX !== "visible" || cs.clipPath !== "none") { if (rectOf(n).top + offTop > 1) return false; }
+    if (cs.position === "fixed") break;
+  }
+  return true;
 }
 
 /** How far down its page `el` starts, scrolling aside: 0 for something at the very top. */
@@ -380,10 +393,22 @@ function pseudoBox(el: Element, ps: CSSStyleDeclaration, win: Window): ScreenRec
   const L = v(ps.left), R = v(ps.right), T = v(ps.top), B = v(ps.bottom), W = v(ps.width), H = v(ps.height);
   const width = !Number.isNaN(W) ? W : cb.width - (Number.isNaN(L) ? 0 : L) - (Number.isNaN(R) ? 0 : R);
   const height = !Number.isNaN(H) ? H : cb.height - (Number.isNaN(T) ? 0 : T) - (Number.isNaN(B) ? 0 : B);
-  const left = !Number.isNaN(L) ? cb.left + L : !Number.isNaN(R) ? cb.right - R - width : cb.left;
-  const top = !Number.isNaN(T) ? cb.top + T : !Number.isNaN(B) ? cb.bottom - B - height : cb.top;
+  let left = !Number.isNaN(L) ? cb.left + L : !Number.isNaN(R) ? cb.right - R - width : cb.left;
+  let top = !Number.isNaN(T) ? cb.top + T : !Number.isNaN(B) ? cb.bottom - B - height : cb.top;
   if (!(width > 0) || !(height > 0)) return null;
-  return { left, top, right: left + width, bottom: top + height, width, height };
+  // Moved or scaled (a bar parked above the screen until it slides in): where it's drawn, about its middle.
+  let w = width, h = height;
+  const m = /^matrix(3d)?\(([^)]*)\)$/.exec(ps.transform || "");
+  if (m) {
+    const v = m[2].split(",").map((n) => parseFloat(n));
+    const [sx, sy, tx, ty] = m[1] ? [v[0], v[5], v[12], v[13]] : [v[0], v[3], v[4], v[5]];
+    if ([sx, sy, tx, ty].some((n) => Number.isNaN(n))) return null;
+    const cx = left + w / 2 + tx * z, cy = top + h / 2 + ty * z;
+    w = Math.abs(w * sx); h = Math.abs(h * sy);
+    left = cx - w / 2; top = cy - h / 2;
+    if (!(w > 0) || !(h > 0)) return null;
+  }
+  return { left, top, right: left + w, bottom: top + h, width: w, height: h };
 }
 
 /** One spot of a canvas, video or picture, when the page may read it (for the clock's text over it). */
@@ -400,7 +425,9 @@ function mediaPixel(el: Element, x: number, y: number): RGBA | null {
     reader.clearRect(0, 0, 1, 1);
     reader.drawImage(src, Math.max(0, Math.min(w - 1, Math.floor(((x - r.left) / r.width) * w))), Math.max(0, Math.min(h - 1, Math.floor(((y - r.top) / r.height) * h))), 1, 1, 0, 0, 1, 1);
     const d = reader.getImageData(0, 0, 1, 1).data; // throws for another site's picture: then it isn't known
-    return d[3] ? [d[0], d[1], d[2], d[3] / 255] : null;
+    // A 3D drawing reads back empty or plain black once it's on the screen: not known either.
+    if (!d[3] || (el.tagName === "CANVAS" && d[3] === 255 && !d[0] && !d[1] && !d[2])) return null;
+    return [d[0], d[1], d[2], d[3] / 255];
   } catch { return null; }
 }
 
@@ -408,7 +435,7 @@ function mediaPixel(el: Element, x: number, y: number): RGBA | null {
 let lastError = "";
 
 /** What `doc` shows at (x, y), as the strip should copy it. */
-function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0): Paint {
+function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0, offTop = 0): Paint {
   const win = doc.defaultView || window;
   const vw = win.innerWidth, vh = win.innerHeight;
   const layers: RGBA[] = [];
@@ -450,7 +477,7 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
         try { inner = (el as HTMLIFrameElement).contentDocument; } catch { inner = null; }
         if (inner?.body) {
           const r = rectOf(el);
-          const p = paintAt(inner, x - r.left, Math.max(0, y - r.top), stripH, depth + 1);
+          const p = paintAt(inner, x - r.left, Math.max(0, y - r.top), stripH, depth + 1, offTop + r.top);
           if (isClear(p)) return { clear: p.clear ? settle(p.clear) : null };
           if (add(p)) break;
           continue;
@@ -459,9 +486,14 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
       const tag = el.tagName.toUpperCase();
       if (MEDIA.has(tag) || tag === "SVG") {
         // A photo, video or drawing that fills the top (a game's canvas, a cover picture): the strip lets it show.
-        // A small one (an icon, a card's picture under a dimmed backdrop) is passed over.
+        // One that starts lower down (a plugin's scene under the hub's top) gives the color it has right there, when
+        // it can be read. A small one (an icon, a card's picture under a dimmed backdrop) is passed over.
         const r = rectOf(el);
-        if (surface && r.width >= vw * 0.5 && r.height >= Math.min(120, vh * 0.15)) { const px = mediaPixel(el, x, y); return { clear: px ? settle(px) : null }; }
+        if (surface && r.width >= vw * 0.5 && r.height >= Math.min(120, vh * 0.15)) {
+          const px = mediaPixel(el, x, y);
+          if (reachesTop(el, r.top, offTop)) return { clear: px ? settle(px) : null };
+          if (px) { if (add(px)) break; }
+        }
         continue;
       }
       // What's laid over the box (::after, then ::before), then the box's own background.
@@ -474,14 +506,16 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
         if (!box || x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
         const own = alpha;
         alpha = own * Number(ps.opacity || 1);
-        const res = backgroundAt(ps, box, zoomAt(el), x, y, add);
+        // A picture that reaches up under the clock shows itself there; one that starts lower down is passed over.
+        const res = backgroundAt(ps, box, zoomAt(el), x, y, add, !(surface && reachesTop(el, box.top, offTop)));
         alpha = own;
-        if (res === "picture" && surface) return { clear: null };
+        if (res === "picture") return { clear: null };
         if (res === "opaque") { done = true; break; }
       }
       if (done) break;
-      const res = backgroundAt(cs, rectOf(el), zoomAt(el), x, y, add);
-      if (res === "picture" && surface) return { clear: null }; // a picture: let it show under the clock
+      const box = rectOf(el);
+      const res = backgroundAt(cs, box, zoomAt(el), x, y, add, !(surface && reachesTop(el, box.top, offTop)));
+      if (res === "picture") return { clear: null }; // a picture: let it show under the clock
       if (res === "opaque") break;
     } catch (e) {
       lastError = `${el.tagName.toLowerCase()}.${String((el as HTMLElement).className || "").slice(0, 40)}: ${String(e).slice(0, 120)}`;
@@ -548,7 +582,7 @@ export function installClockStrip(): void {
   installed = true;
   if (CHECK) (window as unknown as { __clockStrip?: unknown }).__clockStrip = { measure: () => measureStrip(), error: () => lastError };
   const html = document.documentElement;
-  let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0;
+  let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0, burstStart = 0, lastChange = 0;
   // While measuring, decorations that ignore taps (pointer-events: none) still count as what's drawn there, in the
   // page and in the frames on it (a game's own page).
   const probes = new WeakMap<Document, HTMLStyleElement>();
@@ -575,10 +609,12 @@ export function installClockStrip(): void {
     if (document.hidden || !html.classList.contains("todo-edge") || !document.body) return;
     busy = true; last = Date.now();
     try {
-      // The quick look sees only what takes taps. After a change (not a scroll), and every so often, the full look
-      // sees the decorations too; a screen where they make a difference gets the full look while it scrolls as well.
+      // The quick look sees only what takes taps. Soon after a change (a plugin opening, a sheet), and every so often,
+      // the full look sees the decorations too; a screen where they make a difference gets it while it scrolls as well.
       let m: ReturnType<typeof measureStrip>;
-      if ((seeThrough || changed) && last - lastFull > 900) {
+      // Quickly in the first moments of a change (a plugin opening), then every so often while it keeps changing (a game).
+      const wait = changed && last - burstStart < 1500 ? 250 : 900;
+      if ((seeThrough || changed) && last - lastFull > wait) {
         // Marked first, so a screen that can't be read is tried again after a while, not over and over.
         lastFull = last;
         changed = false;
@@ -587,11 +623,11 @@ export function installClockStrip(): void {
         seeThrough = !!m && !!quick && m.background !== quick.background;
       } else if (seeThrough) {
         // A screen whose decorations change the color: it keeps the full look's color until the next full look.
-        window.setTimeout(schedule, lastFull + 920 - last);
+        window.setTimeout(schedule, lastFull + wait + 20 - last);
         return;
       } else {
         m = measureStrip();
-        if (changed) window.setTimeout(schedule, lastFull + 920 - last); // the full look follows shortly
+        if (changed) window.setTimeout(schedule, lastFull + wait + 20 - last); // the full look follows shortly
       }
       if (!m) return;
       if (m.background !== shown) {
@@ -622,7 +658,13 @@ export function installClockStrip(): void {
     if (timer) return;
     timer = window.setTimeout(() => requestAnimationFrame(run), Math.max(16, last + 90 - Date.now()));
   };
-  const change = () => { changed = true; schedule(); };
+  const change = () => {
+    const now = Date.now();
+    if (now - lastChange > 1000) burstStart = now;
+    lastChange = now;
+    changed = true;
+    schedule();
+  };
   new MutationObserver(change).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "src", "data-phone-look", "data-spot-top", "data-quiet-look", "data-screen"] });
   new MutationObserver(change).observe(html, { attributes: true, attributeFilter: ["class"] });
   window.addEventListener("scroll", schedule, { capture: true, passive: true });

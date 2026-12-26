@@ -155,6 +155,13 @@ test("every layer of a background is worked out right under the clock: radial, c
   assert.match(strip, /for \(const which of \["::after", "::before"\]\)/);
   assert.match(strip, /if \(surface && r\.width >= vw \* 0\.5 && r\.height >= Math\.min\(120, vh \* 0\.15\)\)/);
   assert.match(strip, /"\*\{pointer-events:auto!important\}"/, "in a game's own page (a frame) too");
+  // A bar parked above the screen until it slides in (Chime of Aoren's) isn't there; a scene that starts below the
+  // hub's top (Atmosphere) gives its own color there instead of showing what's above it.
+  assert.match(strip, /const m = \/\^matrix\(3d\)\?\\\(\(\[\^\)\]\*\)\\\)\$\/\.exec\(ps\.transform \|\| ""\);/);
+  assert.match(strip, /if \(reachesTop\(el, r\.top, offTop\)\) return \{ clear: px \? settle\(px\) : null \};\n\s+if \(px\) \{ if \(add\(px\)\) break; \}/);
+  assert.match(strip, /const res = backgroundAt\(cs, box, zoomAt\(el\), x, y, add, !\(surface && reachesTop\(el, box\.top, offTop\)\)\);/, "a photo that starts lower down is passed over");
+  // Soon after a change the full look follows (a quarter second), so a plugin that opens gets its color right away.
+  assert.match(strip, /const wait = changed && last - burstStart < 1500 \? 250 : 900;/);
 });
 
 test("everything that leaves room for the clock leaves the app's room (--sat), never the 0 the phone can report", async () => {
