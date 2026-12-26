@@ -5,6 +5,7 @@
 //   then "Add a task…" with a black +, and a white card for each list ("HOME 2 of 4") with round checkboxes.
 // Shared (lists shared with people or a team, and to-dos you were tagged on) is drawn by HubTasks under this.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useBleed } from "./SpotlightHome";
 import { SPOT_FILTERS, spotGroups, spotTasksHead, spotWhen, type SpotFilter, type SpotList, type SpotTaskLike } from "@shared/spotlight";
 
 export default function SpotlightTasks<T extends SpotTaskLike & { location?: string }>(p: {
@@ -35,7 +36,8 @@ export default function SpotlightTasks<T extends SpotTaskLike & { location?: str
   const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; p.add(t); setText(""); };
   const empty = p.filter === "done" ? "Nothing checked off yet." : p.filter === "upcoming" ? "Nothing scheduled ahead." : "Nothing left for today. Add one above.";
 
-  return <div className="spot-tasks spot-bleed" data-testid="spot-tasks">
+  const bleed = useBleed<HTMLDivElement>();
+  return <div ref={bleed} className="spot-tasks spot-bleed" data-testid="spot-tasks">
     <section className="spot-band spot-band-tasks">
       <div className="spot-row">
         {p.onBack && <button type="button" className="spot-round" aria-label="Back to Home" onClick={p.onBack} data-testid="spot-back">

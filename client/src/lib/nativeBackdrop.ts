@@ -114,10 +114,10 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       // Measured without the color this painted last time, or the page would only ever read that color back.
       const keep = [html.style.backgroundColor, body.style.backgroundColor];
       html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1];
-      const hex = shownBackground(el) || solidBackground(el);
+      let hex = shownBackground(el) || solidBackground(el);
       html.style.backgroundColor = keep[0]; body.style.backgroundColor = keep[1];
       if (!hex) return;
-      const clock = el.hasAttribute("data-spot-top") ? "#18181b" : hex;
+      const clock = el.hasAttribute("data-spot-top") ? (hex = "#18181b") : hex;
       if (hex + clock === shown) return;
       shown = hex + clock;
       html.style.backgroundColor = hex;

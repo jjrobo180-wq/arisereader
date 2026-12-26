@@ -132,7 +132,8 @@ function shortDay(day: string): string { return new Date(`${day}T12:00:00`).toLo
 
 /** "JR" from "Jermaine Robinson", "J" from "jermaine". */
 export function initialsOf(name: string): string {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  // Words that start with a letter only: "Jermaine (Admin)" is "J", never "J(".
+  const parts = (name || "").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
   if (!parts.length) return "Y";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }

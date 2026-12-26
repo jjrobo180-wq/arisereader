@@ -4,7 +4,7 @@
 //   events, and New task / Quick note;
 //   then Overview (This week, the bell, you), search, four cards of the hub's real numbers, and Up next.
 // The rest of Home (whatever else the person keeps there) follows below. Styles: spotlight.css (.spot-*).
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { HUBS_OPEN_EVENT } from "@/lib/hubSpaces";
 
 export type SpotEvent = { id: string; title: string; when: string; color: string; onClick?: () => void };
@@ -26,7 +26,8 @@ export default function SpotlightHome(p: {
   /** Right under the band (the trial note), when there is one. */
   below?: ReactNode;
 }) {
-  return <div className="spot-home spot-bleed" data-testid="spot-home">
+  const bleed = useBleed<HTMLDivElement>();
+  return <div ref={bleed} className="spot-home spot-bleed" data-testid="spot-home">
     <section className="spot-band" data-testid="home-greeting">
       <div className="spot-row">
         <img src="/app-icons/todo.svg" alt="" className="spot-appicon" />
@@ -83,4 +84,27 @@ export default function SpotlightHome(p: {
       </div>
     </section>
   </div>;
+}
+
+/** The band reaches the screen's own edges, whatever the page's side padding is on this phone (it stopped a few
+ *  points short on an iPhone, Dec 25, 2026). */
+export function useBleed<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.marginLeft = "0px"; el.style.marginRight = "0px";
+      const r = el.getBoundingClientRect();
+      if (!el.offsetWidth) return;
+      const z = r.width / el.offsetWidth || 1;
+      el.style.marginLeft = `${-r.left / z}px`;
+      el.style.marginRight = `${-(document.documentElement.clientWidth - r.right) / z}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const t = window.setTimeout(fit, 400);
+    return () => { window.removeEventListener("resize", fit); window.clearTimeout(t); };
+  }, []);
+  return ref;
 }

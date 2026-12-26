@@ -75,6 +75,8 @@ test("under a to-do's name", () => {
   assert.equal(initialsOf("Jermaine Robinson"), "JR");
   assert.equal(initialsOf("jermaine"), "J");
   assert.equal(initialsOf(""), "Y");
+  assert.equal(initialsOf("Jermaine (Admin)"), "J", "no brackets or signs as letters");
+  assert.equal(initialsOf("Jermaine Robinson (Owner)"), "JR");
   assert.equal(listWords(["Eggs", "Milk", "Cranberries", "Bread"]), "Eggs, milk, cranberries…");
 });
 
@@ -123,6 +125,9 @@ test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHu
   assert.match(bar, /data-phone-bar="spotlight"/);
   assert.match(menu, /plm-spot-seg/);
   const css = readFileSync("client/src/spotlight.css", "utf8");
-  assert.match(css, /html\.todo-edge body:has\(\[data-phone-look="spotlight"\]\[data-spot-top\]\)::after/);
+  assert.match(css, /html\.todo-edge:has\(\[data-phone-look="spotlight"\]\[data-spot-top\]\) body::after \{ background-color: var\(--spot-dark\) !important; \}/, "behind the clock: the band's color");
+  assert.match(css, /html:has\(\[data-phone-look="spotlight"\]:not\(\[data-phone-night\]\):not\(\[data-spot-top\]\)\)/, "the gray page color never wins over the band");
+  assert.match(readFileSync("client/src/lib/nativeBackdrop.ts", "utf8"), /hasAttribute\("data-spot-top"\) \? \(hex = "#18181b"\)/, "the iPhone's own strips take the band's color too");
+  assert.match(readFileSync("client/src/components/spotlight/SpotlightTasks.tsx", "utf8"), /ref=\{bleed\}/, "edge to edge on every phone");
   assert.doesNotMatch(css, /\[data-testid="home-greeting"\] \{ display: block; padding: 22px/, "the old dark card skin is gone");
 });

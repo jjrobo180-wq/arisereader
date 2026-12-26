@@ -31,9 +31,10 @@
 [data-phone-look="spotlight"] { --sp-page: #f2f2f5; --sp-card: #ffffff; --sp-ink: #111113; --sp-muted: #6e6e76; --sp-line: #e3e3e8; --sp-ring: #c4c4cc; --sp-field: #e4e4e8; --sp-chip: #f2f2f5; --sp-good-bg: #e8f5ee; --sp-good: #166534; --sp-bad-bg: #fdecec; --sp-bad: #b91c1c; --sp-fill: #111113; --sp-fill-ink: #ffffff; --sp-accent: #6d5dfc; }
 [data-phone-look="spotlight"][data-phone-night] { --sp-page: #0b0b0c; --sp-card: #1c1c1f; --sp-ink: #f4f4f5; --sp-muted: #a1a1aa; --sp-line: #2e2e33; --sp-ring: #52525b; --sp-field: #1c1c1f; --sp-chip: #2c2c30; --sp-good-bg: #12301f; --sp-good: #6ee7a0; --sp-bad-bg: #3a1618; --sp-bad: #fca5a5; --sp-fill: #ffffff; --sp-fill-ink: #111113; }
 [data-phone-look="spotlight"] { background: var(--sp-page) !important; }
-html:has([data-phone-look="spotlight"]:not([data-phone-night])), html:has([data-phone-look="spotlight"]:not([data-phone-night])) body { background: #f2f2f5 !important; }
-html:has([data-phone-look="spotlight"][data-phone-night]), html:has([data-phone-look="spotlight"][data-phone-night]) body { background: #0b0b0c !important; }
-html.todo-edge body:has([data-phone-look="spotlight"][data-spot-top])::after { background-color: var(--spot-dark) !important; }
+html:has([data-phone-look="spotlight"]:not([data-phone-night]):not([data-spot-top])), html:has([data-phone-look="spotlight"]:not([data-phone-night]):not([data-spot-top])) body { background: #f2f2f5 !important; }
+html:has([data-phone-look="spotlight"][data-phone-night]:not([data-spot-top])), html:has([data-phone-look="spotlight"][data-phone-night]:not([data-spot-top])) body { background: #0b0b0c !important; }
+/* Home, Tasks and the Store: behind the clock is the band's own color, never the page's gray (the owner, Dec 25, 2026). */
+html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-look="spotlight"][data-spot-top]) body, html.todo-edge:has([data-phone-look="spotlight"][data-spot-top]) body::after { background-color: var(--spot-dark) !important; }
 [data-phone-look="spotlight"] main { font-family: Inter, var(--quiet-apple); }
 [data-phone-look="spotlight"] .plm-pagehead .quiet-title { font: 700 34px/1.15 Inter, var(--quiet-apple); letter-spacing: -0.02em; color: var(--sp-ink); }
 /* Soft white cards, no outlines (the owner: "the insane lines"), on every other screen. */
@@ -43,6 +44,8 @@ html.todo-edge body:has([data-phone-look="spotlight"][data-spot-top])::after { b
 [data-phone-look="spotlight"] [data-duo-grid]:has(.spot-bleed) { padding-top: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
 /* The page keeps 18px at each side on these screens (above), so the band reaches past it to the edges. */
 .spot-bleed { margin-left: -18px; margin-right: -18px; margin-top: 0 !important; }
+/* A touch smaller than the canvas (the owner, Dec 25, 2026: "zoom out on the theme, it's so big"). */
+[data-phone-look] .spot-band, [data-phone-look] .spot-over, [data-phone-look] .spot-tasks-body, .spot-store-head .spot-band, .spot-store-chips, [data-quiet-store="spotlight"] .spot-pick, [data-quiet-store="spotlight"] .spot-store-list, .spot-bar > *, .plm-spot .plm-panel > * { zoom: .87; }
 .spot-home, .spot-tasks, .spot-store-head { font-family: Inter, var(--quiet-apple); color: var(--sp-ink); -webkit-font-smoothing: antialiased; }
 .spot-home button, .spot-tasks button, .spot-store-head button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .spot-home :is(h1, h2, p), .spot-tasks :is(h1, h2, p), .spot-store-head :is(h1, h2, p) { margin: 0; }
