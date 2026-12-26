@@ -68,6 +68,8 @@ export type AppleTransaction = {
   bundleId: string; productId: string; originalTransactionId: string; transactionId: string;
   expiresDate?: number; revocationDate?: number; signedDate?: number; purchaseDate?: number;
   appAccountToken?: string; environment?: "Production" | "Sandbox" | string;
+  /** 1: an introductory offer (the free trial); offerDiscountType "FREE_TRIAL". Price in thousandths. */
+  offerType?: number; offerDiscountType?: string; price?: number; currency?: string;
 };
 
 /** What an Todo Super App Unlimited purchase means right now: running until `endsAt`, or ended. */

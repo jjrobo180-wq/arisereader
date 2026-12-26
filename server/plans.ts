@@ -36,6 +36,7 @@ import {
 } from "../shared/plans";
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
+import { appleChange, appleDetail, appleNoticeKind, isAppleTrial, type MemberEventKind } from "../shared/memberActivity";
 import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_LEFT, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
 import { PLUGIN_COUNT_LABEL } from "../shared/pluginCount";
 import { TEAM, clampPeople, teamPrice } from "../shared/teams";
@@ -1338,6 +1339,12 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if ((await read(APPLE.token(token))) !== String(userId)) await write(APPLE.token(token), String(userId));
     return token;
   };
+  /** Who hears about sign-ups' memberships changing (server/memberActivity.ts, through the admin's routes). */
+  type MemberChange = { kind: MemberEventKind; userId: number; detail: string; test?: boolean; key?: string };
+  const memberListeners: ((c: MemberChange) => void)[] = [];
+  const memberChanged = (c: MemberChange) => { for (const fn of memberListeners) { try { fn(c); } catch { /* never in the purchase's way */ } } };
+  const appleTest = (t: AppleTransaction) => !!t.environment && t.environment !== "Production";
+
   /** Saves what an Apple-signed Todo Super App Unlimited purchase says, for `userId`. A live plan from the website or
    *  the admin is never replaced by an Apple one that has ended. */
   const applyAppleTransaction = (userId: number, t: AppleTransaction) => serial(async () => {
@@ -1346,14 +1353,30 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if (held && held.source !== "apple" && grantLive(held, now()) && !state.active) return held;
     if (held && held.source === "apple" && held.appleOriginalTransactionId === t.originalTransactionId && Date.parse(held.updatedAt) > (t.signedDate ?? 0) && held.endsAt && state.endsAt && Date.parse(held.endsAt) > Date.parse(state.endsAt)) return held;
     if (held && held.source === "stripe" && grantLive(held, now())) return held;
+    const prev = held?.source === "apple" ? held : null;
+    const change = appleChange(prev && { originalTransactionId: prev.appleOriginalTransactionId, endsAt: prev.endsAt, status: prev.status, appleTrial: prev.appleTrial }, t, now());
+    // A cancellation (renewal switched off) holds until the period runs out or Apple says it renews.
+    const sameTerm = !!prev && prev.appleOriginalTransactionId === String(t.originalTransactionId) && prev.endsAt === state.endsAt;
     const grant: PlanGrant = {
       kind: "all_access", ownerId: userId, buyerId: userId, source: "apple", status: state.active ? "active" : "canceled", seats: 1,
       endsAt: state.endsAt, updatedAt: iso(t.signedDate ?? now()), appleOriginalTransactionId: String(t.originalTransactionId), appleProductId: t.productId,
-      note: t.environment && t.environment !== "Production" ? `Apple ${t.environment}` : undefined,
+      ...(state.active && isAppleTrial(t) ? { appleTrial: true } : {}),
+      ...(state.active && sameTerm && prev?.cancelAtPeriodEnd ? { cancelAtPeriodEnd: true } : {}),
+      note: appleTest(t) ? `Apple ${t.environment}` : undefined,
     };
     await saveGrant(grant);
     await write(APPLE.tx(String(t.originalTransactionId)), String(userId));
+    if (change) memberChanged({ kind: change, userId, detail: appleDetail(change, t), test: appleTest(t), key: `${change}-${t.transactionId || t.originalTransactionId}` });
     return grant;
+  });
+  /** Apple's word on whether it will renew (from a notice's signed renewal info). */
+  const applyAppleRenewal = (userId: number, originalTransactionId: string, autoRenew: boolean) => serial(async () => {
+    const held = await readGrant("all_access", userId, true);
+    if (!held || held.source !== "apple" || held.appleOriginalTransactionId !== originalTransactionId) return;
+    const cancelling = !autoRenew && grantLive(held, now());
+    if (!!held.cancelAtPeriodEnd === cancelling) return;
+    const { cancelAtPeriodEnd: _was, ...rest } = held;
+    await saveGrant({ ...rest, ...(cancelling ? { cancelAtPeriodEnd: true } : {}), updatedAt: iso(Math.max(now(), Date.parse(held.updatedAt) || 0)) });
   });
   /** Whose purchase this is: the account named by its token, or the one it was first saved for. */
   const appleOwner = async (t: AppleTransaction): Promise<number | null> => {
@@ -1407,7 +1430,15 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const t = appleTransaction(signed);
       const owner = await appleOwner(t);
       if (!owner) { console.warn("[plans] Apple notification for an unknown purchase:", n?.notificationType, t.originalTransactionId); return void res.json({ ok: true }); }
-      await applyAppleTransaction(owner, t);
+      const saved = await applyAppleTransaction(owner, t);
+      // Whether it will renew: signed separately; a cancellation shows only here.
+      let renewal: { autoRenewStatus?: number; originalTransactionId?: string } | null = null;
+      try { renewal = n?.data?.signedRenewalInfo ? verifyAppleJws<any>(n.data.signedRenewalInfo, { now: now(), ...(deps.appleVerify ?? {}) }) : null; } catch { renewal = null; }
+      if (renewal && (renewal.autoRenewStatus === 0 || renewal.autoRenewStatus === 1) && String(renewal.originalTransactionId ?? t.originalTransactionId) === String(t.originalTransactionId)) {
+        await applyAppleRenewal(owner, String(t.originalTransactionId), renewal.autoRenewStatus === 1);
+      }
+      const notice = appleNoticeKind(n?.notificationType, n?.subtype);
+      if (notice) memberChanged({ kind: notice, userId: owner, detail: appleDetail(notice, t, saved?.endsAt), test: appleTest(t), key: `${notice}-${n?.notificationUUID || `${t.originalTransactionId}-${n?.signedDate || now()}`}` });
       res.json({ ok: true });
     } catch (e: any) {
       if (e instanceof AppleVerifyError) return void res.status(400).json({ message: "Not from Apple." });
@@ -2293,7 +2324,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return { cents: charge.cents - charge.refundedCents, at: charge.at };
   };
 
-  return { notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, webTrialDays, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
+  return { onMember: (fn: (c: MemberChange) => void) => { memberListeners.push(fn); }, notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, webTrialDays, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
 }
 
 export type Plans = ReturnType<typeof registerPlanRoutes>;

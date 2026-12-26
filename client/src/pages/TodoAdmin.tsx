@@ -11,6 +11,7 @@ import {
   PAGE_SIZES, PLAN_FILTERS, PLAN_FILTER_LABEL, ROLE_FILTERS, ROLE_LABEL, SORTS, SORT_LABEL, TRIAL_CHOICES,
   type Overview, type Person, type PersonSort, type PlanFilter, type RoleFilter, type ProgramId, type ProgramMembership, type ProgramRow, type ProgramStats,
 } from "@shared/todoAdmin";
+import { MEMBER_EVENT_LABEL, MEMBER_EVENT_TONE, type MemberEvent } from "@shared/memberActivity";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { TipsEditor } from "@/components/admin/TipsEditor";
 
@@ -149,6 +150,68 @@ function OverviewPanel({ data, error, onRetry }: { data: Overview | null; error:
         ) : <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">{m.note}</p>}
       </Section>
     </div>
+  );
+}
+
+// ─── Sign-ups and memberships, as they happen ────────────────────────────
+
+type Activity = { events: MemberEvent[]; week: { signup: number; trial: number; paid: number; cancelled: number } };
+const TONE_STYLE = { good: "bg-emerald-100 text-emerald-800", bad: "bg-rose-100 text-rose-800", plain: "bg-sky-100 text-sky-800" } as const;
+const ACTIVITY_FILTERS = [
+  { id: "all", label: "Everything" },
+  { id: "signup", label: "Sign-ups" },
+  { id: "member", label: "Trials and memberships" },
+] as const;
+
+function ActivityPanel({ api, onOpen }: { api: ReturnType<typeof useApi>; onOpen: (id: number) => void }) {
+  const [data, setData] = useState<Activity | null>(null);
+  const [error, setError] = useState("");
+  const [show, setShow] = useState<(typeof ACTIVITY_FILTERS)[number]["id"]>("all");
+  const [count, setCount] = useState(20);
+  const load = useCallback(async () => {
+    try { setData(await api<Activity>("/api/todo-admin/activity")); setError(""); } catch (e: any) { setError(e.message); }
+  }, [api]);
+  useEffect(() => { void load(); const t = window.setInterval(() => void load(), 60_000); return () => window.clearInterval(t); }, [load]);
+  const rows = (data?.events ?? []).filter((e) => show === "all" || (show === "signup" ? e.kind === "signup" : e.kind !== "signup"));
+  return (
+    <Section title="Sign-ups and memberships" hint="Every new account, free trial, payment and cancellation, newest first. Each one is also sent to your iPhone as it happens.">
+      {data && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="activity-week">
+          <Stat label="Sign-ups" value={n(data.week.signup)} sub="Last 7 days" />
+          <Stat label="Free trials" value={n(data.week.trial)} sub="Started, last 7 days" />
+          <Stat label="New paying" value={n(data.week.paid)} sub="Last 7 days" tone={data.week.paid ? "good" : undefined} />
+          <Stat label="Cancelled" value={n(data.week.cancelled)} sub="Or refunded, last 7 days" tone={data.week.cancelled ? "warn" : undefined} />
+        </div>
+      )}
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Show">
+        {ACTIVITY_FILTERS.map((f) => (
+          <button key={f.id} type="button" role="tab" aria-selected={show === f.id} onClick={() => { setShow(f.id); setCount(20); }}
+            className={`min-h-11 shrink-0 rounded-full border-2 px-4 text-sm font-bold ${show === f.id ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>{f.label}</button>
+        ))}
+      </div>
+      {error && !data && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error} <button type="button" onClick={() => void load()} className="font-bold underline">Try again</button></p>}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        {!data && !error && <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>}
+        {data && rows.length === 0 && <div className="p-8 text-center text-sm text-slate-500" data-testid="activity-empty">Nothing yet. New sign-ups and memberships will show here from now on.</div>}
+        {rows.length > 0 && (
+          <ul className="divide-y divide-slate-100" data-testid="activity-list">
+            {rows.slice(0, count).map((e) => (
+              <li key={e.id}>
+                <button type="button" onClick={() => onOpen(e.userId)} className="flex w-full min-w-0 items-start gap-3 px-4 py-3 text-left hover:bg-slate-50">
+                  <span className={`mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${TONE_STYLE[MEMBER_EVENT_TONE[e.kind]]}`}>{MEMBER_EVENT_LABEL[e.kind]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-900">{e.name || e.email || `Account ${e.userId}`}{e.test && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">Test</span>}</span>
+                    <span className="block truncate text-xs text-slate-500">{[e.email && e.email !== e.name ? e.email : "", e.detail].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-slate-500" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {rows.length > count && <button type="button" className={btnLine} onClick={() => setCount((c) => c + 30)}>Show more</button>}
+    </Section>
   );
 }
 
@@ -469,6 +532,8 @@ export default function TodoAdmin() {
       </header>
 
       <div className="mx-auto max-w-6xl space-y-8 px-3 py-5 sm:px-5 sm:py-8">
+        <ActivityPanel api={api} onOpen={setOpen} />
+
         <Section title="Programs" hint="Each program's numbers. Tap one to list only its members below.">
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="program-cards">
             {(programs ?? []).map((g) => (

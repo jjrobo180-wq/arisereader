@@ -6,6 +6,8 @@
 import type { Express, RequestHandler } from "express";
 import { ACTIVITY_KEY_PREFIX, addDays, dayKey, fetchAll, isDemoUsername, parseActivityDay, type PresenceTracker } from "./adminStats";
 import { Refused, type Plans } from "./plans";
+import { createMemberActivity, type MemberActivity } from "./memberActivity";
+import { memberTally } from "../shared/memberActivity";
 import { ONLINE_WINDOW_MS } from "../shared/adminStats";
 import { onVipList } from "../shared/plans";
 import { isSampleAccount } from "../shared/sampleAccounts";
@@ -39,10 +41,21 @@ export function registerTodoAdminRoutes(
     /** Deletes an account and everything that belongs to it. `blockedBy` names what stopped it. */
     deleteAccount?: (userId: number) => Promise<{ blockedBy?: string }>;
     now?: () => number;
+    /** Sign-ups, trials, payments and cancellations (server/memberActivity.ts): the list and the iPhone alerts. */
+    members?: MemberActivity;
   },
 ) {
   const now = deps.now ?? Date.now;
   const T = deps.plans.adminTodo;
+  // Every sign-up and membership change goes on the admin's list and to the admin's iPhone.
+  const members = deps.members ?? createMemberActivity({
+    db: deps.db,
+    notify: async (m) => (await import("./pushNotifications")).notifyAdmins(m),
+  });
+  if (!deps.members) {
+    deps.plans.onMember?.((c) => { void members.report(c); });
+    members.start();
+  }
 
   // ─── Reading the people ───────────────────────────────────────────────────
   let loaded: Loaded | null = null;
@@ -162,6 +175,15 @@ export function registerTodoAdminRoutes(
     if (!u) throw new Refused("That person could not be found.", 404);
     return u;
   };
+
+  // ─── Activity: sign-ups, trials, payments and cancellations, newest first ──
+  app.get("/api/todo-admin/activity", auth, admin, async (_req: any, res: any) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const events = await members.list();
+      res.json({ events, week: memberTally(events, now()) });
+    } catch (e) { fail(res, e, "activity"); }
+  });
 
   // ─── Overview: how many people are using the site ─────────────────────────
   app.get("/api/todo-admin/overview", auth, admin, async (_req: any, res: any) => {

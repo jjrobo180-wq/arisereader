@@ -243,6 +243,8 @@ export type PlanGrant = {
   /** Bought in an iPhone app: Apple's id for the subscription (the same through every renewal). */
   appleOriginalTransactionId?: string;
   appleProductId?: string;
+  /** Bought in an iPhone app and still in Apple's free trial (not yet charged). */
+  appleTrial?: boolean;
   note?: string;
   /** A school that is always Premium at no charge: no student limit, no end date, nothing to pay. */
   free?: boolean;

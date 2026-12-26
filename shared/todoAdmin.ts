@@ -39,7 +39,7 @@ export const TODO_PLAN_KINDS: readonly PlanKind[] = ["todo_unlimited", "todo_unl
 
 export function infoFromGrant(g: PlanGrant, now: number): PlanInfo {
   return {
-    kind: g.kind, source: g.source, status: g.status, live: grantLive(g, now), endsAt: g.endsAt ?? null, trial: !!g.trial,
+    kind: g.kind, source: g.source, status: g.status, live: grantLive(g, now), endsAt: g.endsAt ?? null, trial: !!g.trial || !!g.appleTrial,
     cancelAtPeriodEnd: !!g.cancelAtPeriodEnd, ...(g.stripeCustomerId ? { customerId: g.stripeCustomerId } : {}),
     ...(g.stripeSubscriptionId ? { subscriptionId: g.stripeSubscriptionId } : {}), ...(g.note ? { note: g.note } : {}),
   };
@@ -74,6 +74,10 @@ export function planView(info: PlanInfo | null, vip: boolean, now: number, /** A
     return info.endsAt
       ? { tier: "trial", label: "Free trial", detail: `${free} until ${dayWords(info.endsAt)}`, endsAt: info.endsAt, canceling: false, unlimited: true }
       : { tier: "gift", label: "Free access", detail: `${free}, no end date`, endsAt: null, canceling: false, unlimited: true };
+  }
+  // Apple's free trial: nothing charged yet. Apple charges on its last day unless they cancel.
+  if (info.source === "apple" && info.trial) {
+    return { tier: "trial", label: "Free trial", detail: info.cancelAtPeriodEnd ? `Cancelled: ends ${dayWords(info.endsAt)}` : `Apple charges ${dayWords(info.endsAt)}`, endsAt: info.endsAt, canceling: info.cancelAtPeriodEnd, unlimited: true };
   }
   if (info.status === "past_due") return { tier: "past_due", label: "Payment failed", detail: `${name}${price ? ` · ${price}` : ""} · card was declined`, endsAt: info.endsAt, canceling: false, unlimited: !family };
   return {
