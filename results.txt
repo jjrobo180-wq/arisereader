@@ -1,0 +1,16 @@
+iphone-safari: 2 task checkboxes on screen
+iphone-safari: tap Done: Task 155 -> saves sent: 0; open tasks saved 2 → 2 (NOT TICKED)
+iphone-safari: no quick-add box visible
+iphone-safari: page errors: TypeError: undefined is not an object (evaluating 'x.withMe') | TypeError: undefined is not an object (evaluating 'u.items.length')
+phone-chrome: 2 task checkboxes on screen
+phone-chrome: tap Done: Task 155 -> saves sent: 0; open tasks saved 2 → 2 (NOT TICKED)
+phone-chrome: no quick-add box visible
+phone-chrome: page errors: x.withMe is not iterable | TypeError: Cannot read properties of undefined (reading 'length')
+    at je (https://arisetodo.com/assets/SharedSection-CpDlZBIK.js:1:15279)
+    at Ts (https://arisetodo.com/assets/AuthContext-CDRriN7
+desktop: 2 task checkboxes on screen
+desktop: tap Done: Task 155 -> saves sent: 0; open tasks saved 2 → 2 (NOT TICKED)
+desktop: no quick-add box visible
+desktop: page errors: x.withMe is not iterable | TypeError: Cannot read properties of undefined (reading 'length')
+    at je (https://arisetodo.com/assets/SharedSection-CpDlZBIK.js:1:15279)
+    at Ts (https://arisetodo.com/assets/AuthContext-CDRriN7
