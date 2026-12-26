@@ -217,9 +217,11 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
     if (out[3] < 0.995) out = over(out, [255, 255, 255, 1]);
     return out;
   };
+  // Under something see-through (a sheet's dimmed backdrop, a frosted header) everything drawn there shows, cards too.
+  let through = false;
   for (const el of doc.elementsFromPoint(x, y)) {
     if (el === doc.body || el === doc.documentElement) break;
-    if (!isSurface(el, y, stripH, win)) continue;
+    if (!through && !isSurface(el, y, stripH, win)) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === "hidden" || cs.display === "contents") continue;
     const alpha = opacityOf(el);
@@ -236,7 +238,7 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
         continue;
       }
     }
-    if (MEDIA.has(el.tagName) || el.tagName.toLowerCase() === "svg") return "clear";
+    if (MEDIA.has(el.tagName) || el.tagName.toLowerCase() === "svg") { if (through) continue; return "clear"; }
     const img = cs.backgroundImage;
     if (img && img !== "none") {
       const r = rectOf(el);
@@ -245,11 +247,13 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
       if (!g) return "clear"; // a picture: let it show under the clock
       layers.push([g[0], g[1], g[2], g[3] * alpha]);
       if (g[3] * alpha >= 0.995) break;
+      through = true;
     }
     const c = parseColor(cs.backgroundColor);
     if (c && c[3] > 0) {
       layers.push([c[0], c[1], c[2], c[3] * alpha]);
       if (c[3] * alpha >= 0.995) break;
+      through = true;
     }
   }
   return settle();
