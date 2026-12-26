@@ -33,3 +33,9 @@ test("the iPhone launch screen is navy with the icon, not the placeholder", () =
   assert.match(readFileSync("arisetodo/ios-app/configure-ios.py", "utf8"), /splash-2732\.png/);
   assert.ok(readFileSync("arisetodo/ios-app/splash-2732.png").length > 1000);
 });
+
+test("a change to the opening screen goes to TestFlight by itself", () => {
+  const wf = readFileSync(".github/workflows/arisetodo-signed-release.yml", "utf8");
+  assert.match(wf, /- 'client\/todo-loading\.html'/);
+  assert.match(wf, /- 'vite\.todo\.config\.ts'/);
+});

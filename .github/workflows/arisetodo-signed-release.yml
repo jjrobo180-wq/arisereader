@@ -22,6 +22,9 @@ on:
       - 'arisetodo/ios-app/**'
       - 'client/src/**'
       - 'client/index.html'
+      # The opening screen and the To Do build's own settings (Dec 26, 2026: a new opening screen started no build).
+      - 'client/todo-loading.html'
+      - 'vite.todo.config.ts'
       - 'shared/**'
       - 'native/**'
 # One build at a time: a change saved while one is building waits, and only the newest waiting change is built next.
