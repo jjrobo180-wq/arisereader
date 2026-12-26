@@ -326,8 +326,10 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
     } else if (t.two) {
       // Still there a moment later? Otherwise the strip only caught up late (a plugin that was still opening).
       await p.waitForTimeout(1200);
+      const now = await p.evaluate(() => document.documentElement.getAttribute("data-clock-strip") || "").catch(() => "");
       const again = await topCheck(await p.screenshot({ clip: { x: 0, y: 0, width: W, height: Math.ceil(sat + 10) }, type: "png" }), Math.round(sat));
       if (!again.two) { r.top = "late"; r.note = `two tones at first (strip ${t.strip}, below ${t.below}), gone a moment later`; }
+      else if (now === "transparent") { r.top = "see-through"; r.note = `the page's own picture under the clock, once the strip caught up (strip ${again.strip}, below ${again.below})`; }
     }
     if (t.two) { r.strip = t.strip; r.below = t.below; r.share = t.share; r.stack = await stackAt(p, Math.round(sat)).catch(() => []); }
     r.under = await underClock(p, Math.round(sat)).catch(() => []);

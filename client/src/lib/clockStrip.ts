@@ -431,6 +431,54 @@ function mediaPixel(el: Element, x: number, y: number): RGBA | null {
   } catch { return null; }
 }
 
+/** The share of a normal spread below z (for a blurred shadow's soft edge: CSS blurs with a standard deviation of
+ *  half the blur). */
+function phi(z: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp((-z * z) / 2);
+  const q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - q : q;
+}
+
+/** A panel pinned over the page that throws a shadow beside it (Rail's menu: its shadow darkens the dimmed page
+ *  right of it, a few shades the strip didn't have). */
+type Caster = { rect: ScreenRect; shadows: { x: number; y: number; blur: number; spread: number; c: RGBA }[] };
+let casters = new Map<Element, Caster>();
+
+/** The outer shadows of a box, in screen px. */
+export function shadowsOf(boxShadow: string, z: number): Caster["shadows"] {
+  if (!boxShadow || boxShadow === "none") return [];
+  const out: Caster["shadows"] = [];
+  for (const part of topLevel(boxShadow)) {
+    if (/\binset\b/.test(part)) continue;
+    const cm = /(rgba?\([^)]*\)|hsla?\([^)]*\)|color\([^)]*\)|(?:ok)?(?:lch|lab)\([^)]*\)|#[0-9a-f]{3,8}\b)/i.exec(part);
+    const c = cm ? parseColor(cm[1]) : [0, 0, 0, 1] as RGBA;
+    if (!c || c[3] <= 0) continue;
+    const lens = (cm ? part.replace(cm[1], " ") : part).trim().split(/\s+/).filter(Boolean).map((v) => parseFloat(v));
+    if (lens.length < 2 || lens.some((v) => Number.isNaN(v))) continue;
+    const [x, y, blur = 0, spread = 0] = lens;
+    out.push({ x: x * z, y: y * z, blur: Math.max(0, blur) * z, spread: spread * z, c });
+  }
+  return out;
+}
+
+/** `p` at (x, y) with the shadows thrown over it by the panels pinned beside it. */
+function shaded(p: Paint, x: number, y: number): Paint {
+  if (isClear(p) || !casters.size) return p;
+  let out = p;
+  for (const k of casters.values()) {
+    const r = k.rect;
+    if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) continue; // on the panel itself: its own color
+    for (const sh of k.shadows) {
+      const sig = Math.max(sh.blur / 2, 0.01);
+      const L = r.left + sh.x - sh.spread, R = r.right + sh.x + sh.spread, T = r.top + sh.y - sh.spread, B = r.bottom + sh.y + sh.spread;
+      const a = sh.c[3] * (phi((R - x) / sig) - phi((L - x) / sig)) * (phi((B - y) / sig) - phi((T - y) / sig));
+      if (a > 0.002) out = over([sh.c[0], sh.c[1], sh.c[2], a], out);
+    }
+  }
+  return out;
+}
+
 /** The last thing that went wrong while looking (the iPhone screen check prints it). */
 let lastError = "";
 
@@ -472,6 +520,10 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0,
       if (cs.visibility === "hidden" || cs.display === "contents") continue;
       alpha = opacityOf(el);
       if (alpha < 0.03) continue;
+      if (!depth && surface && pinned(el) && cs.boxShadow && cs.boxShadow !== "none" && !casters.has(el)) {
+        const sh = shadowsOf(cs.boxShadow, zoomAt(el));
+        if (sh.length) casters.set(el, { rect: rectOf(el), shadows: sh.map((x) => ({ ...x, c: [x.c[0], x.c[1], x.c[2], x.c[3] * alpha] as RGBA })) });
+      }
       if (el.tagName === "IFRAME" && depth < 2) {
         let inner: Document | null = null;
         try { inner = (el as HTMLIFrameElement).contentDocument; } catch { inner = null; }
@@ -536,26 +588,38 @@ export function measureStrip(doc: Document = document): { background: string; cl
   const vw = win.innerWidth;
   if (!stripH || !vw) return null;
   const y = Math.min(win.innerHeight - 1, stripH + 1);
-  const at = (x: number) => paintAt(doc, Math.max(1, Math.min(vw - 1, x)), y, stripH);
-  const coarse = [2, vw * 0.25, vw * 0.5, vw * 0.75, vw - 2].map((x) => ({ x, p: at(x) }));
-  const clock = at(vw * 0.13);
+  casters = new Map();
+  const raw = (x: number) => paintAt(doc, Math.max(1, Math.min(vw - 1, x)), y, stripH);
+  const at = (x: number) => shaded(raw(x), x, y);
+  // The first look across also finds the panels that throw a shadow beside them; then each point gets theirs.
+  const first = [2, vw * 0.25, vw * 0.5, vw * 0.75, vw - 2, vw * 0.13].map((x) => ({ x, p: raw(x) }));
+  const coarse = first.slice(0, 5).map((s) => ({ x: s.x, p: shaded(s.p, s.x, y) }));
+  const clock = shaded(first[5].p, first[5].x, y);
   if (coarse.every((s) => same(s.p, coarse[0].p))) return { background: css(coarse[0].p), clock, top: coarse[0].p };
-  // The screen changes color along the strip: sample every 12px, then find each edge to the pixel.
+  // The screen changes color along the strip: sample every 12px. Many changes: a gradient under the strip, so it
+  // follows the samples. A few: each found to the pixel, a hard edge where the color jumps (a side panel) and straight
+  // lines where it fades (a panel's shadow, a glow).
+  const seen = new Map<number, Paint>();
+  const look = (x: number) => { let p = seen.get(x); if (!p) { p = at(x); seen.set(x, p); } return p; };
   const fine: { x: number; p: Paint }[] = [];
-  for (let x = 1; x < vw; x += 12) fine.push({ x, p: at(x) });
-  fine.push({ x: vw - 1, p: at(vw - 1) });
-  const stops: string[] = [];
-  let from = 0, cur = fine[0];
+  for (let x = 1; x < vw; x += 12) fine.push({ x, p: look(x) });
+  fine.push({ x: vw - 1, p: look(vw - 1) });
+  let changes = 0;
+  for (let i = 1, cur = fine[0].p; i < fine.length; i++) if (!same(cur, fine[i].p)) { changes++; cur = fine[i].p; }
+  if (changes > 12) return { background: `linear-gradient(to right, ${fine.map((s) => `${css(s.p)} ${Math.round(s.x)}px`).join(", ")})`, clock, top: coarse[2].p };
+  const stops: string[] = [`${css(fine[0].p)} 0px`];
+  let cur = fine[0].p;
   for (let i = 1; i < fine.length; i++) {
-    if (same(fine[i].p, cur.p)) continue;
-    let lo = fine[i - 1].x, hi = fine[i].x;
-    while (hi - lo > 1) { const mid = Math.round((lo + hi) / 2); if (same(at(mid), cur.p)) lo = mid; else hi = mid; }
-    stops.push(`${css(cur.p)} ${from}px`, `${css(cur.p)} ${hi}px`);
-    from = hi; cur = fine[i];
+    const a = fine[i - 1], b = fine[i];
+    if (same(cur, b.p)) continue;
+    let lo = a.x, hi = b.x;
+    while (hi - lo > 1) { const mid = Math.round((lo + hi) / 2); if (same(look(mid), cur)) lo = mid; else hi = mid; }
+    const edge = look(hi);
+    if (same(edge, b.p)) stops.push(`${css(cur)} ${lo}px`, `${css(b.p)} ${hi}px`);
+    else stops.push(`${css(cur)} ${lo}px`, `${css(edge)} ${hi}px`, `${css(b.p)} ${Math.round(b.x)}px`);
+    cur = b.p;
   }
-  stops.push(`${css(cur.p)} ${from}px`, `${css(cur.p)} 100%`);
-  // Many small steps: a gradient under the strip, so it follows the gradient instead of stepping.
-  if (stops.length > 24) return { background: `linear-gradient(to right, ${fine.map((s) => `${css(s.p)} ${Math.round(s.x)}px`).join(", ")})`, clock, top: coarse[2].p };
+  stops.push(`${css(cur)} 100%`);
   return { background: `linear-gradient(to right, ${stops.join(", ")})`, clock, top: coarse[2].p };
 }
 
@@ -663,7 +727,10 @@ export function installClockStrip(): void {
     if (now - lastChange > 1000) burstStart = now;
     lastChange = now;
     changed = true;
-    schedule();
+    // Right away, before the page's next work: a plugin that opens and then gets busy starting up (Haven City) keeps
+    // the main thread for a moment, and the strip kept the screen before's color until it was done.
+    if (now - last > 90 && !busy && !timer) run();
+    else schedule();
   };
   new MutationObserver(change).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "src", "data-phone-look", "data-spot-top", "data-quiet-look", "data-screen"] });
   new MutationObserver(change).observe(html, { attributes: true, attributeFilter: ["class"] });
