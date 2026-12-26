@@ -17,5 +17,6 @@ html.todo-edge header.sticky.top-0:not([role="dialog"] *):not(.fixed *):not(.an-
    full-screen page or a sheet's dimmed backdrop is copied too, never left in two tones. */
 html.todo-edge body::after { content: ""; position: fixed; inset: 0 0 auto; height: var(--sat); background-color: inherit; z-index: 2147483600; pointer-events: none; }
 html.todo-edge.clock-painted body::after { background: var(--clock-strip) !important; }
-/* A page with no such header (sign-in, plain pages) starts below the clock. */
-html.todo-edge body:not(:has(header.sticky.top-0)):not(:has(.los)):not(:has(.an-root)) #root { padding-top: var(--sat); }
+/* A page with no such header (sign-in, plain pages) starts below the clock. Arise Standby and Sleep Studio
+   (.ambient-root) draw their scene to the top of the screen, behind the clock, their header below it. */
+html.todo-edge body:not(:has(header.sticky.top-0)):not(:has(.los)):not(:has(.an-root)):not(:has(.ambient-root)) #root { padding-top: var(--sat); }

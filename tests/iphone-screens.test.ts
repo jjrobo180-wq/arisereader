@@ -94,6 +94,11 @@ test("plugins have no box of their own: they sit on the hub's page", () => {
   assert.equal(dark["--q-bg"], "#0a0a0a");
   assert.equal(qpSurfaces([25, 25, 25], true), null, "night: the hub's own night colors");
   assert.match(read("client/src/components/quiet-plugin/QuietKit.tsx"), /style=\{fit\.style \|\| style \? \{ \.\.\.fit\.style, \.\.\.style \} : undefined\}/);
+  // Arise Standby and Sleep Studio draw their scene behind the clock (its vignette made the strip a shade off).
+  assert.match(read("client/src/todo-app.css"), /:not\(:has\(\.ambient-root\)\) #root \{ padding-top: var\(--sat\); \}/);
+  assert.match(read("client/src/pages/AmbientStandby.css"), /\.ambient-header \{ padding: max\(22px,var\(--sat,env\(safe-area-inset-top\)\)\)/);
+  // Arise Memories too (the iPhone screen check found its cream box on Lilac's white page).
+  assert.match(read("client/src/components/memories/memories.css"), /\.memories-app \{[^}]*background: none;[^}]*border-radius: 0;/);
 });
 
 test("the podcast feed fits above the bottom bar in a hub on a phone", () => {
