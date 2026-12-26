@@ -1,6 +1,7 @@
 // One table made from a template (shared/hubTemplates.ts): Notion-style views of the same rows (Table, Board,
 // Calendar, Cards), totals at the top, and every column, cell and formula editable. Saved with the hub by its
 // owner (HubTables.tsx), which passes each change back through onChange.
+import { NativeSheet } from "@/components/NativeSheet";
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, BarChart3, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, Filter, LayoutGrid, List, MoreHorizontal, Plus, Search, Star, Table as TableIcon, Trash2, X } from "lucide-react";
 import {
@@ -100,13 +101,8 @@ function SetsEditor({ sets, cols, exclude, onChange }: { sets: TSet[]; cols: TCo
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return <div className="fixed inset-0 kb-sheet z-[90] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onClick={onClose} data-light-island>
-    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
-      <div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-[19px] font-bold text-slate-900">{title}</h3>
-        <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button></div>
-      {children}
-    </div>
-  </div>;
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy inPlace zClass="z-[90]" rootAttrs={{ "data-light-island": "" }}>{children}</NativeSheet>;
 }
 
 /** compact: inside a page (Plugin Maker's database block), with a smaller title. */

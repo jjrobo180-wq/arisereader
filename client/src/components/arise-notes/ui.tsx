@@ -1,4 +1,5 @@
 // Small building blocks for the Arise Notes screens (classes in notes.css).
+import { NativeSheet } from "@/components/NativeSheet";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Loader2, Lock, X } from "lucide-react";
 
@@ -28,26 +29,10 @@ export function Section({ title, icon, right, children, className = "" }: { titl
   </section>;
 }
 
-/** A sheet that slides up from the bottom (a centered card on wide screens). Esc or the backdrop closes it. */
+/** A sheet that slides up from the bottom, the iPhone's own kind (components/NativeSheet.tsx); a centred card on wide
+ *  screens. Escape, the backdrop or pulling it down closes it. */
 export function Sheet({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, textarea, select, button:not([data-close])")?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); before?.focus?.(); };
-  }, [onClose]);
-  return <div className="fixed inset-0 kb-sheet z-[400] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
-    <button type="button" aria-label="Close" data-close className="an-sheet-back absolute inset-0 h-full w-full cursor-default" onClick={onClose} />
-    <div ref={ref} className={`an-fade relative max-h-[92dvh] w-full overflow-y-auto an-sheet-card bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-[28px] ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
-      <div className="mb-4 flex items-center gap-3">
-        <h2 className="min-w-0 flex-1 an-display text-[22px]">{title}</h2>
-        <IconBtn label="Close" data-close onClick={onClose}><X className="h-5 w-5" /></IconBtn>
-      </div>
-      {children}
-    </div>
-  </div>;
+  return <NativeSheet title={title} label={typeof title === "string" ? title : undefined} onClose={onClose} doneLabel="" legacy inPlace wide={wide} zClass="z-[400]">{children}</NativeSheet>;
 }
 
 export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; disabled?: boolean }) {

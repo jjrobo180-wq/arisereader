@@ -1,4 +1,5 @@
 // Pieces shared by Arise Sheets, Docs and Slides: menus, toolbar buttons, colour pickers, dialogs.
+import { NativeSheet } from "@/components/NativeSheet";
 import { isNativeApp } from "@/lib/nativeApp";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -165,24 +166,8 @@ export function ColorGrid({ value, onPick, resetLabel = "Reset" }: { value?: str
 // ─── Dialogs ────────────────────────────────────────────────────────────────
 
 export function Dialog({ title, onClose, children, footer, wide, testId }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; testId?: string }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    document.addEventListener("keydown", k, true);
-    return () => document.removeEventListener("keydown", k, true);
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 kb-sheet z-[900] flex items-end justify-center bg-slate-900/40 p-0 text-slate-900 sm:items-center sm:p-4" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-office-float="">
-      <div role="dialog" aria-label={title} data-testid={testId} className={`flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl ${wide ? "sm:max-w-3xl" : "sm:max-w-md"}`}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
-          <h2 className="text-base font-black">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={18} /></button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto px-5 py-4 text-sm">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
-  );
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy footer={footer} wide={wide} testId={testId} zClass="z-[900]" rootAttrs={{ "data-office-float": "" }}>{children}</NativeSheet>;
 }
 
 export const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold";

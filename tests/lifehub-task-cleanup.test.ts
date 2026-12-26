@@ -42,11 +42,21 @@ test("recurring tasks still spawn their next occurrence on completion, independe
   assert.match(life, /const next = nextDate\(task\.due, task\.repeat\);/);
 });
 
-test("the \"Add a new task\" modal is shorter: tighter spacing and a taller scroll ceiling so it fits a short screen", () => {
+test("LifeHub and FamilyHub's task sheet is the iPhone sheet WorkHub's to-dos use, not a web form (Dec 25, 2026)", () => {
   const life = read("client/src/pages/AriseTodo.tsx");
-  const modal = life.slice(life.indexOf('{editing && <div className="fixed inset-0'), life.indexOf("</form>\n      </div>\n    </div>}"));
-  assert.match(modal, /max-h-\[96dvh\]/, "taller ceiling than before (94dvh)");
-  assert.match(modal, /overscroll-contain/);
-  assert.match(modal, /className="space-y-3"/, "tighter form spacing than the old space-y-4");
-  assert.match(modal, /p-4 shadow-2xl sm:max-w-lg sm:rounded-\[1\.5rem\] sm:p-6/, "tighter padding than the old p-5/sm:p-7");
+  const sheet = life.slice(life.indexOf("{editing && (() => {"), life.indexOf("<ShareNews token={token} />"));
+  assert.match(sheet, /<NativeSheet title=\{saved \? "Details" : "New Task"\}/, "Cancel, the title and Add at the top, like Reminders");
+  assert.match(sheet, /zClass="z-\[700\]"/, "above the sticky-note tab (z-640) and the menu tab");
+  for (const part of ["life-task-title", "life-task-date-switch", "life-task-time-switch", "life-task-repeat", "life-task-list", "life-task-priority"]) assert.ok(sheet.includes(`"${part}"`), part);
+  assert.match(sheet, /data-autofocus/, "the title is where typing starts");
+  assert.doesNotMatch(sheet, /inputClass|autoFocus|<select className=/, "no web-form boxes");
+  assert.match(read("client/src/components/teacher-hub/HubTaskEdit.tsx"), /zClass="z-\[700\]"/, "WorkHub's too");
+});
+
+test("a sheet's title box is focused once it has slid up, so the keyboard doesn't make it jump", () => {
+  const src = read("client/src/components/NativeSheet.tsx");
+  assert.match(src, /addEventListener\("animationend", onEnd\)/);
+  assert.match(src, /window\.setTimeout\(typeHere, 380\)/);
+  assert.match(src, /first\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(src, /h-\[calc\(100dvh-max\(0\.75rem,var\(--sat/, "fills the phone under the clock");
 });

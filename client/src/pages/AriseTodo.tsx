@@ -4,6 +4,9 @@ import { openMailLater } from "@/lib/mailOpen";
 import { openMakerLater } from "@/lib/makerOpen";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
+import { NativeSheet, SheetGroup, SheetRow, SheetSwitch } from "@/components/NativeSheet";
+import { friendlyDate } from "@shared/hubDates";
+import { CalendarDays as SheetCalIcon, Clock as SheetClockIcon, Repeat as SheetRepeatIcon, List as SheetListIcon, Flag as SheetFlagIcon, ChevronsUpDown as SheetUpDown } from "lucide-react";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu, isEssential as isMenuEssential, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
@@ -2467,49 +2470,90 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </main></HubTasksContext.Provider>
     </div>
 
-    {editing && <div className="fixed inset-0 kb-sheet z-[500] flex items-end justify-center bg-[#16152a]/65 p-0 backdrop-blur-sm sm:items-center sm:p-4 duo-book:items-stretch duo-book:justify-start duo-book:bg-[#16152a]/25 duo-book:p-0 duo-book:backdrop-blur-none" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditing(null); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="todo-modal-title" className="max-h-[96dvh] w-full overflow-y-auto overscroll-contain rounded-t-[1.5rem] bg-white p-4 shadow-2xl sm:max-w-lg sm:rounded-[1.5rem] sm:p-6 duo-book:h-[100dvh] duo-book:max-h-none duo-book:w-[var(--duo-left)] duo-book:max-w-none duo-book:rounded-none duo-book:rounded-r-[1.5rem] duo-book:p-5">
-        <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.15em] text-violet-600">{duo.isDuo ? "Todo Super App" : "Arise LifeHub"}</p><h2 id="todo-modal-title" className="mt-1 text-lg font-black sm:text-xl">{data.tasks.some(item => item.id === editing.id) ? "Edit task" : "Add a new task"}</h2></div><button onClick={() => setEditing(null)} aria-label="Close task editor" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>
-        <form onSubmit={saveTask} className="space-y-3">
-          <label className="block text-xs font-bold text-slate-600">Task name<input autoFocus required maxLength={200} value={editing.title} onChange={event => typeTitle(event.target.value)} className={inputClass + " mt-1.5"} placeholder="e.g. Dentist tomorrow 3pm" data-testid="life-task-title" /></label>
-          {smartFound && <p className="-mt-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="life-task-smart"><CalendarClock size={14} /> Due {smartLabel(smartFound)} · from “{smartFound.matched}”</p>}
-          <label className="block text-xs font-bold text-slate-600">Notes (optional)<textarea rows={2} maxLength={2000} value={editing.notes} onChange={event => setEditing({ ...editing, notes: event.target.value })} className={inputClass + " mt-1.5 py-3"} placeholder="Add more details..." /></label>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-bold text-slate-600">List<select className={inputClass + " mt-1.5"} value={editing.listId} onChange={event => setEditing({ ...editing, listId: event.target.value })}>{data.lists.map(list => <option key={list.id} value={list.id}>{list.name}</option>)}</select></label>
-            <label className="block text-xs font-bold text-slate-600">Priority<select className={inputClass + " mt-1.5"} value={editing.priority} onChange={event => setEditing({ ...editing, priority: event.target.value as Priority })}><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
-            <label className="block text-xs font-bold text-slate-600">Due date<input type="date" className={inputClass + " mt-1.5"} value={editing.due} onChange={event => { smartRef.current = null; setEditing({ ...editing, due: event.target.value, repeat: event.target.value ? editing.repeat : "none" }); }} /></label>
-            <label className="block text-xs font-bold text-slate-600">Time (optional)<input type="time" className={inputClass + " mt-1.5"} value={editing.time} onChange={event => setEditing({ ...editing, time: event.target.value })} /></label>
-            <label className="block text-xs font-bold text-slate-600">Repeat<select className={inputClass + " mt-1.5"} disabled={!editing.due} value={editing.repeat} onChange={event => setEditing({ ...editing, repeat: event.target.value as Repeat })}><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label>
-          </div>
-          <div>
-            <p className="text-xs font-bold text-slate-600">Assigned to</p>
-            {members.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <button type="button" onClick={() => setEditing({ ...editing, assignee: "" })} aria-pressed={!editing.assignee} className={`min-h-10 rounded-xl px-3 text-xs font-bold ring-1 ${!editing.assignee ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-500 ring-slate-200"}`}>Nobody</button>
-              {members.map(m => { const on = editing.assignee.trim().toLowerCase() === m.name.toLowerCase(); return <button type="button" key={m.id} aria-pressed={on} onClick={() => setEditing({ ...editing, assignee: on ? "" : m.name })} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 pr-3 text-xs font-bold ring-1 bg-white text-slate-600 ring-slate-200" style={on ? { background: m.color, color: "#fff", boxShadow: `0 0 0 1px ${m.color}` } : undefined}><span className="text-base leading-none">{m.emoji || "🙂"}</span>{m.name}</button>; })}
-            </div>}
-            <input className={inputClass + " mt-2"} maxLength={100} value={editing.assignee} onChange={event => setEditing({ ...editing, assignee: event.target.value })} placeholder={members.length ? "…or type any name" : "Me, partner, kid's name…"} aria-label="Assigned to" />
-            <p className="mt-1.5 text-xs leading-5 text-slate-500">{members.length ? "Tap a family member, or type someone else's name." : "Add your family in “Family & settings” to pick them with one tap."}</p>
-          </div>
-          {focusSupported() && !editing.done && data.tasks.some(item => item.id === editing.id) && <div className="rounded-2xl bg-violet-50 p-3 ring-1 ring-violet-100" data-testid="life-task-focus">
-            {focus?.id === editing.id
-              ? <div className="flex flex-wrap items-center gap-2"><TimerNav size={17} className="text-violet-700" /><p className="min-w-0 flex-1 text-sm font-bold text-violet-900">Focusing until {new Date(focus.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p><button type="button" onClick={endFocus} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-violet-700 ring-1 ring-violet-200">Stop</button></div>
-              : <><p className="flex items-center gap-1.5 text-xs font-bold text-violet-900"><TimerNav size={15} /> Focus on this task</p>
-                <p className="mt-0.5 text-xs text-violet-800/80">A timer on your Lock Screen and in the Dynamic Island. Tap Done there when you finish.</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">{FOCUS_MINUTES.map(m => <button key={m} type="button" onClick={() => { const saved = data.tasks.find(item => item.id === editing.id); if (saved) void beginFocus(saved, m); }} className="min-h-10 rounded-xl bg-white px-3 text-xs font-bold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100" data-testid={`life-task-focus-${m}`}>{m} min</button>)}</div></>}
-          </div>}
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-            <button type="submit" className={buttonClass + " flex-1 bg-[#6e5ce1] px-5 text-white hover:bg-[#5a48cb]"}><Check size={17} /> Save task</button>
-            <button type="button" onClick={() => setEditing(null)} className={buttonClass + " border border-slate-200 bg-white text-slate-600"}>Cancel</button>
-            {data.tasks.some(item => item.id === editing.id) && <>
-              {editing.archived
-                ? <button type="button" onClick={() => unarchiveTask(editing)} title="Restore from archive" aria-label="Restore from archive" className={buttonClass + " border border-slate-200 bg-white text-slate-600"}><ArchiveRestore size={17} /></button>
-                : <button type="button" onClick={() => archiveTask(editing)} title="Archive task" aria-label="Archive task" className={buttonClass + " border border-slate-200 bg-white text-slate-600"}><Archive size={17} /></button>}
-              <button type="button" onClick={() => removeTask(editing)} title="Delete task" aria-label="Delete task" className={buttonClass + " border border-rose-100 bg-rose-50 text-rose-600"}><Trash2 size={17} /></button>
-            </>}
-          </div>
+    {/* A task's details, laid out like the iPhone's Reminders (components/NativeSheet.tsx), the same sheet as WorkHub's
+        to-dos: Cancel and Add at the top, the title and notes, then grouped rows. It fills the phone under the clock
+        and keeps its size when the keyboard comes up, so nothing jumps (Dec 25, 2026). */}
+    {editing && (() => {
+      const saved = data.tasks.some(item => item.id === editing.id);
+      const list = data.lists.find(l => l.id === editing.listId);
+      const chip = (active: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-medium ${active ? "bg-[#6e5ae0] text-white" : "bg-[#f2f2f7] text-slate-800"}`;
+      const submit = () => saveTask({ preventDefault: () => {} } as unknown as FormEvent);
+      const setDue = (due: string) => { smartRef.current = null; setEditing({ ...editing, due, time: due ? editing.time : "", repeat: due ? editing.repeat : "none" }); };
+      const repeatName = ({ none: "Never", daily: "Every day", weekly: "Every week", monthly: "Every month" } as Record<string, string>)[editing.repeat] || "Never";
+      return <NativeSheet title={saved ? "Details" : "New Task"} onClose={() => setEditing(null)} onDone={submit} doneLabel={saved ? "Done" : "Add"} doneDisabled={!editing.title.trim()} testId="life-task-sheet" label={saved ? "Edit task" : "Add a new task"} zClass="z-[700]">
+        <form onSubmit={saveTask} data-testid="life-task-form">
+          <SheetGroup>
+            <div className="px-4 py-3">
+              <textarea data-autofocus required maxLength={200} rows={1} value={editing.title} onChange={event => typeTitle(event.target.value.replace(/\n/g, " "))} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); submit(); } }}
+                placeholder="Title" aria-label="Task name" data-testid="life-task-title" className="block w-full resize-none bg-transparent text-[17px] font-semibold leading-snug outline-none [field-sizing:content] placeholder:text-slate-400" />
+              {smartFound && <p className="mt-1 text-[13px] font-medium text-[#6e5ae0]" data-testid="life-task-smart">Due {smartLabel(smartFound)} · from “{smartFound.matched}”</p>}
+            </div>
+            <div className="px-4 py-3"><textarea rows={2} maxLength={2000} value={editing.notes} onChange={event => setEditing({ ...editing, notes: event.target.value })} placeholder="Notes" aria-label="Notes"
+              className="block w-full resize-none bg-transparent text-[15px] leading-snug text-slate-700 outline-none [field-sizing:content] placeholder:text-slate-400" /></div>
+          </SheetGroup>
+
+          <SheetGroup>
+            <SheetRow icon={<SheetCalIcon />} color="#ff3b30" label="Date" sub={editing.due ? friendlyDate(editing.due, currentDay) : undefined}
+              right={<SheetSwitch on={!!editing.due} label="Due date" onChange={on => setDue(on ? currentDay : "")} testId="life-task-date-switch" />}>
+              {editing.due && <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick due dates">
+                  {([["Today", currentDay], ["Tomorrow", addDays(currentDay, 1)], ["Next week", addDays(currentDay, 7)]] as const).map(([label, value]) => <button key={label} type="button" data-haptic="select" className={chip(editing.due === value)} onClick={() => setDue(value)}>{label}</button>)}
+                </div>
+                <input type="date" aria-label="Due date" value={editing.due} onChange={event => setDue(event.target.value)} className="min-h-10 w-full rounded-[10px] bg-[#f2f2f7] px-3 text-[16px] outline-none" data-testid="life-task-due" />
+              </div>}
+            </SheetRow>
+            <SheetRow icon={<SheetClockIcon />} color="#007aff" label="Time" sub={editing.time ? new Date(`2000-01-01T${editing.time}`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : undefined}
+              right={<SheetSwitch on={!!editing.time} disabled={!editing.due} label="Due time (optional)" onChange={on => setEditing({ ...editing, time: on ? "09:00" : "" })} testId="life-task-time-switch" />}>
+              {editing.time && <input type="time" aria-label="Due time" value={editing.time} onChange={event => setEditing({ ...editing, time: event.target.value })} className="min-h-10 w-full rounded-[10px] bg-[#f2f2f7] px-3 text-[16px] outline-none" />}
+            </SheetRow>
+            <SheetRow icon={<SheetRepeatIcon />} color="#8e8e93" label={<span className={editing.due ? "" : "text-slate-400"}>Repeat</span>}
+              right={<label className={`relative flex min-h-11 max-w-[55%] items-center gap-1 text-[17px] ${editing.due ? "text-slate-500" : "text-slate-300"}`}><span className="truncate">{repeatName}</span><SheetUpDown className="h-4 w-4 shrink-0" />
+                <select aria-label="Repeat" disabled={!editing.due} value={editing.repeat} onChange={event => setEditing({ ...editing, repeat: event.target.value as Repeat })} className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default" data-testid="life-task-repeat">
+                  <option value="none">Never</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option>
+                </select></label>} />
+          </SheetGroup>
+
+          <SheetGroup>
+            <SheetRow icon={<SheetListIcon />} color={list?.color || "#5856d6"} label="List"
+              right={<label className="relative flex min-h-11 max-w-[55%] items-center gap-1 text-[17px] text-slate-500"><span className="truncate">{list?.name || "None"}</span><SheetUpDown className="h-4 w-4 shrink-0" />
+                <select aria-label="List" value={editing.listId} onChange={event => setEditing({ ...editing, listId: event.target.value })} className="absolute inset-0 cursor-pointer opacity-0" data-testid="life-task-list">{data.lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>} />
+            <SheetRow icon={<SheetFlagIcon />} color="#ff9500" label="Priority">
+              <div role="radiogroup" aria-label="Priority" className="grid grid-cols-3 rounded-[9px] bg-[#767680]/[.12] p-[2px]" data-testid="life-task-priority">
+                {(["low", "normal", "high"] as Priority[]).map(p => <button key={p} type="button" role="radio" aria-checked={editing.priority === p} data-haptic="select" onClick={() => setEditing({ ...editing, priority: p })}
+                  className={`min-h-8 rounded-[7px] text-[13px] font-semibold capitalize transition ${editing.priority === p ? "bg-white text-slate-900 shadow-[0_3px_8px_rgba(0,0,0,.12),0_3px_1px_rgba(0,0,0,.04)]" : "text-slate-600"}`}>{p}</button>)}
+              </div>
+            </SheetRow>
+          </SheetGroup>
+
+          <SheetGroup caption="Assigned to" note={members.length ? "Tap a family member, or type someone else's name." : "Add your family in “Family & settings” to pick them with one tap."}>
+            <div className="space-y-2.5 px-4 py-3">
+              {members.length > 0 && <div className="flex flex-wrap gap-1.5">
+                <button type="button" data-haptic="select" onClick={() => setEditing({ ...editing, assignee: "" })} aria-pressed={!editing.assignee} className={chip(!editing.assignee)}>Nobody</button>
+                {members.map(m => { const on = editing.assignee.trim().toLowerCase() === m.name.toLowerCase(); return <button type="button" key={m.id} aria-pressed={on} data-haptic="select" onClick={() => setEditing({ ...editing, assignee: on ? "" : m.name })} className={chip(on)} style={on ? { background: m.color } : undefined}><span className="text-base leading-none">{m.emoji || "🙂"}</span>{m.name}</button>; })}
+              </div>}
+              <input maxLength={100} value={editing.assignee} onChange={event => setEditing({ ...editing, assignee: event.target.value })} placeholder={members.length ? "Or type any name" : "Me, partner, kid's name…"} aria-label="Assigned to"
+                className="min-h-10 w-full rounded-[10px] bg-[#f2f2f7] px-3 text-[16px] outline-none placeholder:text-slate-400" />
+            </div>
+          </SheetGroup>
+
+          {focusSupported() && !editing.done && saved && <SheetGroup caption="Focus" note="A timer on your Lock Screen and in the Dynamic Island. Tap Done there when you finish.">
+            <div className="px-4 py-3" data-testid="life-task-focus">
+              {focus?.id === editing.id
+                ? <div className="flex items-center gap-2"><TimerNav size={17} className="text-[#6e5ae0]" /><p className="min-w-0 flex-1 text-[15px] font-semibold">Focusing until {new Date(focus.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p><button type="button" onClick={endFocus} className="min-h-9 rounded-full bg-[#f2f2f7] px-3.5 text-[15px] font-medium text-[#ff3b30]">Stop</button></div>
+                : <div className="flex flex-wrap gap-1.5">{FOCUS_MINUTES.map(m => <button key={m} type="button" data-haptic="select" onClick={() => { const task = data.tasks.find(item => item.id === editing.id); if (task) void beginFocus(task, m); }} className={chip(false)} data-testid={`life-task-focus-${m}`}>{m} min</button>)}</div>}
+            </div>
+          </SheetGroup>}
+
+          {saved && <SheetGroup>
+            {editing.archived
+              ? <button type="button" onClick={() => unarchiveTask(editing)} className="flex min-h-[44px] w-full items-center justify-center gap-2 text-[17px] text-[#6e5ae0] active:bg-black/5"><ArchiveRestore className="h-4 w-4" /> Restore from Archive</button>
+              : <button type="button" onClick={() => archiveTask(editing)} className="flex min-h-[44px] w-full items-center justify-center gap-2 text-[17px] text-[#6e5ae0] active:bg-black/5"><Archive className="h-4 w-4" /> Archive Task</button>}
+            <button type="button" onClick={() => removeTask(editing)} data-haptic="warning" className="flex min-h-[44px] w-full items-center justify-center gap-2 text-[17px] text-[#ff3b30] active:bg-black/5" data-testid="life-task-delete"><Trash2 className="h-4 w-4" /> Delete Task</button>
+          </SheetGroup>}
+          <button type="submit" hidden />
         </form>
-      </div>
-    </div>}
+      </NativeSheet>;
+    })()}
   <ShareNews token={token} />
   </div></PrivacyLockProvider>;
 }

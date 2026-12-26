@@ -4,6 +4,7 @@
 import "./pk.css";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { NativeSheet } from "@/components/NativeSheet";
 
 export function useToast() {
   const [text, setText] = useState("");
@@ -14,23 +15,10 @@ export function useToast() {
   return { say, node };
 }
 
-/** A sheet over the app: from the bottom on a phone, centred on a computer. Escape or the backdrop closes it. */
+/** A sheet over the app: the iPhone's own kind (components/NativeSheet.tsx), full height under the clock with Cancel
+ *  at the top; centred on a computer. Escape, the backdrop or pulling it down closes it. */
 export function Sheet({ title, onClose, children, wide, testId }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; testId?: string }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
-  return <div className="kb-sheet fixed inset-0 z-[85] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
-    <div className="pk-sheet-back absolute inset-0" onClick={onClose} />
-    <div className={`pk-sheet relative max-h-[88vh] w-full overflow-y-auto rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
-      <div className="mb-4 flex items-center gap-3">
-        <h2 className="min-w-0 flex-1 truncate text-lg font-black">{title}</h2>
-        <button type="button" className="pk-icon-btn" onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
-      </div>
-      {children}
-    </div>
-  </div>;
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy inPlace wide={wide} testId={testId} zClass="z-[85]">{children}</NativeSheet>;
 }
 
 export function Toggle({ on, onChange, label, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {

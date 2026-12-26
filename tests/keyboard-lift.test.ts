@@ -24,8 +24,10 @@ test("the bottom safe-area padding doesn't vanish and jump when the keyboard ope
   assert.match(css, /:root \{ --sab-live: env\(safe-area-inset-bottom, 0px\); \}/);
   assert.match(css, /html\.kb-lift-on \{ --sab-live: 0px; \}/);
   assert.match(css, /\.kb-pad-anim \{ transition: padding-bottom/);
-  for (const f of ["client/src/components/LifeAssistant.tsx", "client/src/components/NativeSheet.tsx", "client/src/components/teacher-hub/HubModal.tsx"]) {
+  for (const f of ["client/src/components/LifeAssistant.tsx", "client/src/components/NativeSheet.tsx"]) {
     const s = readFileSync(f, "utf8");
     assert.match(s, /var\(--sab-live\)\)\] kb-pad-anim/, f);
   }
+  // HubModal is the native sheet now (Dec 25, 2026), so it keeps the same padding.
+  assert.match(readFileSync("client/src/components/teacher-hub/HubModal.tsx", "utf8"), /<NativeSheet /);
 });

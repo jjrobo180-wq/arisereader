@@ -26,8 +26,10 @@ test("every sheet that sits at the bottom of the screen can move up above the ke
     }
   }
   assert.ok(sheets.length >= 20, `${sheets.length} sheets`);
-  assert.ok(sheets.some((s) => s.includes("family-hub/ui.tsx")), "LifeHub's sheets");
-  assert.ok(sheets.some((s) => s.includes("teacher-hub/HubModal.tsx")), "WorkHub's sheets");
+  // LifeHub's and WorkHub's pop-ups are the native sheet now (Dec 25, 2026).
+  assert.ok(sheets.some((s) => s.includes("components/NativeSheet.tsx")), "the native sheet");
+  assert.match(read("client/src/components/family-hub/ui.tsx"), /<NativeSheet /, "LifeHub's sheets");
+  assert.match(read("client/src/components/teacher-hub/HubModal.tsx"), /<NativeSheet /, "WorkHub's sheets");
 });
 
 test("the keyboard watcher is on for the whole app, and the sheets fit the visible screen", () => {

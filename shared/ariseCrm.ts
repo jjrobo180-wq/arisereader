@@ -235,6 +235,27 @@ export function searchCrm(data: CrmData, q: string) {
 }
 
 // ─── Sample data, to try it out ─────────────────────────────────────────────
+/** Sample records have their own ids (sc1, sd1, st1, sm1, sa1); anything a person adds gets a random one. */
+const SAMPLE_ID = /^s[cdtma]\d+$/;
+export const isSampleId = (id: string) => SAMPLE_ID.test(String(id || ""));
+/** The CRM still has sample deals, contacts, tasks, meetings or activity in it. */
+export function hasSample(data: CrmData): boolean {
+  return [data.deals, data.contacts, data.tasks, data.meetings, data.activity].some((xs) => xs.some((x) => isSampleId(x.id)));
+}
+/** Takes the samples out and keeps everything the person added (a task of theirs on a sample deal loses only the link). */
+export function withoutSample(data: CrmData): CrmData {
+  const keep = <T extends { id: string }>(xs: T[]) => xs.filter((x) => !isSampleId(x.id));
+  const unlink = <T extends { dealId?: string }>(x: T): T => (x.dealId && isSampleId(x.dealId) ? { ...x, dealId: "" } : x);
+  return cleanCrm({
+    ...data,
+    deals: keep(data.deals).map((d) => (d.contactId && isSampleId(d.contactId) ? { ...d, contactId: "" } : d)),
+    contacts: keep(data.contacts),
+    tasks: keep(data.tasks).map(unlink),
+    meetings: keep(data.meetings),
+    activity: keep(data.activity).map(unlink),
+  });
+}
+
 export function sampleCrm(today: string, nowIso: string): CrmData {
   const c = (i: number, name: string, company: string, role: string) => ({ id: `sc${i}`, name, company, role, email: `${name.split(" ")[0].toLowerCase()}@example.com`, phone: "", createdAt: nowIso });
   const contacts: Contact[] = [c(1, "Elena Cruz", "Cedar & Co. Law", "Office manager"), c(2, "Marcus Hill", "Oakline Realty", "Owner"), c(3, "Priya Shah", "Northside Fitness", "General manager"), c(4, "Dana Lee", "Bright Smiles Dental", "Practice manager"), c(5, "Sam Patel", "Maple Grove School", "Principal"), c(6, "Ben Ortiz", "Lakeview Bakery", "Owner")];

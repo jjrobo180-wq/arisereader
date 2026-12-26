@@ -1,6 +1,7 @@
 // The pieces the plugins in Todo Super App's new look are built from (qp.css): a page head, underlined tabs, buttons,
 // chips, cards, rows, checks, fields, sheets, rings and bars. Plain React, no state of their own beyond what each
 // piece needs, so every plugin (Accountability, Chores, Sleep Score, Arise Local, Arise Design) looks the same.
+import { NativeSheet } from "@/components/NativeSheet";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import "./qp.css";
@@ -87,13 +88,8 @@ export function QpEmpty({ title, children, action }: { title?: ReactNode; childr
 }
 
 export function QpSheet({ title, onClose, children, wide, testId }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; testId?: string }) {
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  return <div className="qp qp-sheet-wrap kb-sheet" style={{ padding: 0, borderRadius: 0, background: "rgba(15,15,15,.42)" }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} className={`qp-sheet ${wide ? "is-wide" : ""}`} data-testid={testId}>
-      <div className="qp-sheet-head"><h2 className="qp-sheet-title">{title}</h2><QpIconButton onClick={onClose} label="Close"><X size={18} /></QpIconButton></div>
-      {children}
-    </div>
-  </div>;
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026); "qp" keeps its colours.
+  return <NativeSheet title={title} label={typeof title === "string" ? title : undefined} onClose={onClose} doneLabel="" legacy inPlace wide={wide} testId={testId} zClass="z-[520]"><div className="qp" style={{ background: "transparent", padding: 0, borderRadius: 0 }}>{children}</div></NativeSheet>;
 }
 
 /** "3/5" in a thin ring. */

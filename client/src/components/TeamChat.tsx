@@ -2,6 +2,7 @@
 // "Classic Teams" one: a rail (Activity, Chat, Teams, Saved), the list beside it, and the conversation with its tabs
 // (Chat, Files, Notes, To-dos). Threads, pinned messages, people and "Catch me up" open in a panel on the right.
 // On a phone it's one column at a time.
+import { NativeSheet } from "@/components/NativeSheet";
 import { withSubHub } from "@/lib/hubScope";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useHubFill } from "@/lib/hubFill";
@@ -78,13 +79,8 @@ const Badge = ({ n, at = false }: { n: number; at?: boolean }) => n > 0
   ? <span className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-full px-1.5 text-[11px] font-black text-white ${at ? "bg-rose-600" : "bg-[#6e5ae0]"}`}>{at && <AtSign className="h-3 w-3" />}{n > 50 ? "50+" : n}</span> : null;
 
 function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  return <div className="fixed inset-0 kb-sheet z-[700] flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-4" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className={`max-h-[90dvh] w-full overflow-y-auto rounded-t-[1.5rem] bg-white p-5 shadow-2xl sm:rounded-[1.5rem] ${wide ? "sm:max-w-xl" : "sm:max-w-md"}`}>
-      <div className="mb-4 flex items-center gap-2"><h2 className="flex-1 text-lg font-black text-slate-900">{title}</h2><button type="button" onClick={onClose} className={iconBtn} aria-label="Close"><X className="h-5 w-5" /></button></div>
-      {children}
-    </div>
-  </div>;
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy inPlace wide={wide} zClass="z-[700]">{children}</NativeSheet>;
 }
 
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {

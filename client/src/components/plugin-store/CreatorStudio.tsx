@@ -3,7 +3,7 @@
 // editor: pick a kind (checklist, list, daily tracker, card deck, template files), fill it in, see it live, set a
 // price, send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
 // Template files (Dec 10, 2026) go straight from the browser to storage through a signed upload link.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CircleDollarSign, Eye, ImagePlus, Link2, Loader2, Pencil, Plus, Send, Trash2, Upload } from "lucide-react";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -28,16 +28,23 @@ const STATUS: Record<string, [string, string]> = {
   rejected: ["Sent back", "bg-rose-100 text-rose-800"], hidden: ["Hidden after reports", "bg-rose-100 text-rose-800"],
 };
 const blank = (kind: CreatorKind): CreatorDef => ({ kind, name: "", tagline: "", description: "", features: [], category: "Everyday", icon: kind === "files" ? "FileSpreadsheet" : "ListChecks", color: CREATOR_COLORS[0], ...(kind === "list" ? { fields: [{ label: "Name", type: "text" }], statuses: [] } : {}), ...(kind === "cards" ? { noun: "card", cards: [] } : {}), ...(kind === "checklist" ? { items: [] } : {}), ...(kind === "files" ? { files: [], link: "" } : {}) });
+// "New plugin" opens Plugin Maker, the new maker (its own Sell sends it to the same check and the Marketplace).
+const MakerApp = lazy(() => import("@/components/plugin-maker/MakerApp"));
 const backTo = () => (isNativeApp() ? "https://arisetodo.com/" : window.location.href.split("#")[0].split("?")[0]);
 
 export default function CreatorStudio({ api, say, today, openPlugin, openCreator }: { api: Api; say: (m: string) => void; today: string; openPlugin: (id: string) => void; openCreator: (handle: string) => void }) {
   const [me, setMe] = useState<Me | null>(null);
   const [editing, setEditing] = useState<{ id?: string; def: CreatorDef; price: number } | null>(null);
   const [page, setPage] = useState(false);
+  const [making, setMaking] = useState(false);
   const load = useCallback(() => api<Me>("/api/creator/me").then(setMe).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { void load(); }, [load]);
   if (!me) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--s-faint)]" /></div>;
   if (!me.me?.handle) return <Handle api={api} say={say} onDone={load} />;
+  if (making) return <div className="space-y-4" data-testid="creator-maker">
+    <Back onClick={() => { setMaking(false); void load(); }} />
+    <SuperBoundary name="Plugin Maker"><Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--s-faint)]" /></div>}><MakerApp /></Suspense></SuperBoundary>
+  </div>;
   if (page) return <PageEditor api={api} say={say} start={me.me} onDone={() => { setPage(false); void load(); }} />;
   if (editing) return <Editor api={api} say={say} today={today} start={editing} payoutsReady={me.payouts.started} founders={me.founders ?? FOUNDERS_SPECIAL} onDone={() => { setEditing(null); void load(); }} />;
   return <div className="space-y-6" data-testid="creator-studio">
@@ -57,7 +64,7 @@ export default function CreatorStudio({ api, say, today, openPlugin, openCreator
         <h2 id="st-mine" className="text-[22px] font-bold text-[var(--s-text)]">Your plugins and templates</h2>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setEditing({ def: blank("files"), price: 0 })} className={solid} data-testid="creator-new-template"><Upload className="h-4 w-4" />Upload a template or GPT</button>
-          <button type="button" onClick={() => setEditing({ def: blank("checklist"), price: 0 })} className={softBtn} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
+          <button type="button" onClick={() => setMaking(true)} className={softBtn} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
         </div>
       </div>
       {me.mine.length ? <ul className="space-y-3">{me.mine.map((p) => {

@@ -8,7 +8,7 @@ import {
   OPEN_STAGES, STAGE_LABEL, agenda, daySummary, greeting, homeKpis, largestOpen, monogram, priorities, revenueByMonth, searchCrm, shortDate, timeLabel, usd,
   type CrmData, type Deal, type Stage,
 } from "@shared/ariseCrm";
-import { Bell, Chevron, RevenueChart, TaskRow, Welcome } from "./CrmApp";
+import { Bell, Chevron, RevenueChart, SampleBanner, TaskRow, Welcome } from "./CrmApp";
 
 export type PhoneView = "overview" | "deals" | "contacts";
 export type PhoneAdd = "deal" | "contact" | "task" | "meeting" | "log";
@@ -18,6 +18,8 @@ type Props = {
   view: PhoneView; onView: (v: PhoneView) => void; onClose?: () => void;
   onOpenDeal: (id: string) => void; onOpenContact: (id: string) => void; onNewDeal: (stage?: Stage) => void;
   onAdd: (what: PhoneAdd) => void; onToggleTask: (id: string) => void; onSample: () => void; onClear: () => void;
+  /** Sample deals are in: show the way out. */
+  demo?: boolean; onStartOwn?: () => void;
 };
 
 export default function CrmPhone(p: Props) {
@@ -25,6 +27,7 @@ export default function CrmPhone(p: Props) {
   return <div className="crm-m" data-testid="crm-phone">
     <Hero {...p} />
     <div className="crm-m-body">
+      {p.demo && p.onStartOwn && <SampleBanner onStartOwn={p.onStartOwn} />}
       {p.view === "overview" && (p.empty
         ? <Welcome onSample={p.onSample} onNewDeal={() => p.onNewDeal()} onContact={() => p.onAdd("contact")} />
         : <Home {...p} />)}

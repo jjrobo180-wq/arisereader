@@ -72,7 +72,7 @@ export function TaskModal({ task, startTitle = "", today, onSave, onClose, onDel
   // A to-do's details, laid out like the iPhone's Reminders (components/NativeSheet.tsx): Cancel and Done at the
   // top, the title and notes, then grouped rows with switches for the date, time, repeat, list and importance.
   return (
-    <NativeSheet title={task ? "Details" : "New To-do"} onClose={onClose} onDone={() => save()} doneLabel={task ? "Done" : "Add"} doneDisabled={!draft.title.trim()} testId="task-sheet" label={task ? "Edit to-do" : "New to-do"}>
+    <NativeSheet title={task ? "Details" : "New To-do"} onClose={onClose} onDone={() => save()} doneLabel={task ? "Done" : "Add"} doneDisabled={!draft.title.trim()} testId="task-sheet" label={task ? "Edit to-do" : "New to-do"} zClass="z-[700]">
       <form onSubmit={save} data-testid="task-form">
         <SheetGroup>
           <div className="px-4 py-3">

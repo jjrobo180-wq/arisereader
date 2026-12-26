@@ -16,7 +16,9 @@ test("the Family calendar's pop-ups sit in a spaced list, the case this guards",
   const cal = readFileSync("client/src/components/family-hub/FamilyCalendar.tsx", "utf8");
   assert.match(cal, /return <div className="space-y-5">/);
   const ui = readFileSync("client/src/components/family-hub/ui.tsx", "utf8");
-  assert.match(ui, /fixed inset-0 kb-sheet/);
+  // Its Modal is the native sheet now (Dec 25, 2026), which is a kb-sheet.
+  assert.match(ui, /<NativeSheet /);
+  assert.match(readFileSync("client/src/components/NativeSheet.tsx", "utf8"), /fixed inset-0 kb-sheet/);
 });
 
 test("at night the lines between a pop-up's rows are dark, not white", () => {

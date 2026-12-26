@@ -3,6 +3,7 @@
 // hub. "Share this" moves one of mine into a shared copy (its contents come along); then I add people (email or
 // username) or a whole team from Chat, to view or to edit. Inside: the contents, comments with @mentions, and an
 // activity feed. Kept on the server (server/collab.ts), not in anyone's hub file, so everyone sees the same thing.
+import { NativeSheet } from "@/components/NativeSheet";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ChevronLeft, Loader2, MessageSquare, Plus, Share2, Trash2, Users, X } from "lucide-react";
@@ -62,12 +63,8 @@ export default function SharedSection<K extends CollabKind>({ kind, seeds = [], 
 }
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => lockPageScroll({ fixed: true }), []);
-  return createPortal(<div className="fixed inset-0 z-[9500] flex items-end justify-center bg-black/30 sm:items-center kb-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
-    <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-      <div className="mb-3 flex items-center justify-between"><h2 className="text-[17px] font-black">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100"><X size={16} /></button></div>
-      {children}
-    </div></div>, document.body);
+  // The iPhone's own sheet (components/NativeSheet.tsx), the same everywhere (Dec 25, 2026).
+  return <NativeSheet title={title} onClose={onClose} doneLabel="" legacy zClass="z-[9500]">{children}</NativeSheet>;
 }
 
 function CollabScreen<K extends CollabKind>({ item, c, onClose, onKeep }: { item: CollabView<K>; c: ReturnType<typeof useCollab<K>>; onClose: () => void; onKeep?: (title: string, data: CollabData[K]) => void }) {

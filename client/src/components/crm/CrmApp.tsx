@@ -2,6 +2,7 @@
 // with the greeting and today's agenda, and on the right the month's numbers, revenue won, priorities and the largest
 // deals; plus a deal board and contacts. A premium plugin in every hub (#/pro?app=crm, opened inside the hub by
 // pages/ProApps.tsx). Saved to the person's account (app data "crm"). The rules: shared/ariseCrm.ts. Look: crm.css.
+import { haptic } from "@/lib/haptics";
 import "./crm.css";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -11,7 +12,7 @@ import { useAppData } from "@/lib/cloudDocs";
 import { Sheet, newId, useToast } from "@/components/premium-kit/kit";
 import {
   OPEN_STAGES, STAGES, STAGE_LABEL, agenda, chartPaths, cleanCrm, daySummary, emptyCrm, greeting, homeKpis, largestOpen, localDay, monogram, moveDeal,
-  priorities, removeContact, removeDeal, revenueByMonth, sampleCrm, searchCrm, shortDate, stageTotals, timeLabel, toggleTask, usd, usdShort,
+  priorities, removeContact, removeDeal, revenueByMonth, sampleCrm, hasSample, withoutSample, searchCrm, shortDate, stageTotals, timeLabel, toggleTask, usd, usdShort,
   type Contact, type CrmData, type Deal, type Meeting, type Stage, type Task,
 } from "@shared/ariseCrm";
 
@@ -82,13 +83,16 @@ function CrmScreen({ start, onClose, layout }: { start: View; onClose?: () => vo
   };
   const searching = q.trim().length > 0;
 
-  const sample = () => { update(() => sampleCrm(today, new Date().toISOString())); say("Sample deals added. Clear them any time in Deals."); };
+  const sample = () => { update(() => sampleCrm(today, new Date().toISOString())); say("Sample deals added. Tap Start Fresh any time to remove them."); };
+  const demo = hasSample(data);
+  // Leaves the sample deals behind and keeps anything you added (Dec 25, 2026: "I can't switch from demo mode").
+  const startOwn = () => { haptic("success"); update((x) => withoutSample(x)); setView("overview"); say("Sample deals removed. Your CRM is ready for your own."); };
   const clear = () => { if (window.confirm("Clear everything in your CRM? Deals, contacts, tasks, meetings and activity are all removed.")) { update(() => emptyCrm()); setView("overview"); say("Your CRM is empty again."); } };
 
   return <div className={`crm-root crm-full pk-root${phone ? " crm-phone" : ""}`} style={{ ["--pk-accent" as any]: "#5b3df5" }} role="dialog" aria-modal="true" aria-label="Arise CRM" data-testid="crm-app">
     {phone ? <CrmPhone data={data} today={today} nowMin={nowMin} hour={now.getHours()} first={first} fullName={fullName} empty={empty} view={view} onView={(v) => { setView(v); setQ(""); }} onClose={onClose}
       onOpenDeal={(id) => setOpen({ kind: "deal", id })} onOpenContact={(id) => setOpen({ kind: "contact", id })} onNewDeal={(stage) => setOpen({ kind: "deal", id: null, stage })}
-      onAdd={(w) => setOpen(w === "contact" ? { kind: "contact", id: null } : w === "deal" ? { kind: "deal", id: null } : { kind: w })} onToggleTask={(id) => update((x) => toggleTask(x, id, today))} onSample={sample} onClear={clear} />
+      onAdd={(w) => setOpen(w === "contact" ? { kind: "contact", id: null } : w === "deal" ? { kind: "deal", id: null } : { kind: w })} onToggleTask={(id) => update((x) => toggleTask(x, id, today))} onSample={sample} onClear={clear} demo={demo} onStartOwn={startOwn} />
     : <><Panel first={first} data={data} today={today} nowMin={nowMin} hour={now.getHours()} view={view} onView={(v) => { setView(v); setQ(""); }} onClose={onClose}
       onNewDeal={() => setOpen({ kind: "deal", id: null })} onLog={() => setOpen({ kind: "log" })} onAddMeeting={() => setOpen({ kind: "meeting" })} />
     <main className="crm-main">
@@ -105,6 +109,7 @@ function CrmScreen({ start, onClose, layout }: { start: View; onClose?: () => vo
       {searching
         ? <Results data={data} q={q} onDeal={(id) => setOpen({ kind: "deal", id })} onContact={(id) => setOpen({ kind: "contact", id })} />
         : <>
+          {demo && <SampleBanner onStartOwn={startOwn} />}
           {view === "overview" && (empty
             ? <Welcome onSample={sample} onNewDeal={() => setOpen({ kind: "deal", id: null })} onContact={() => setOpen({ kind: "contact", id: null })} />
             : <Overview data={data} today={today} onToggle={(id) => update((x) => toggleTask(x, id, today))} onOpenDeal={(id) => setOpen({ kind: "deal", id })} onAddTask={() => setOpen({ kind: "task" })} onAllDeals={() => setView("deals")} />)}
@@ -303,6 +308,14 @@ export function RevenueChart({ months }: { months: { month: string; label: strin
   </section>;
 }
 const monthLong = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" });
+
+/** Shown while sample deals are in: what they are, and one tap to start with your own. */
+export function SampleBanner({ onStartOwn }: { onStartOwn: () => void }) {
+  return <div className="crm-card mt-4 flex items-center gap-3 px-4 py-3" role="status" data-testid="crm-sample-banner">
+    <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">You're looking at sample deals</span><span className="crm-sub block text-[13px]">Remove them and start with your own. Anything you added stays.</span></span>
+    <button type="button" className="min-h-11 shrink-0 rounded-full bg-[#5b3df5] px-4 text-[15px] font-semibold text-white active:opacity-70" onClick={onStartOwn} data-testid="crm-start-own">Start Fresh</button>
+  </div>;
+}
 
 export function Welcome({ onSample, onNewDeal, onContact }: { onSample: () => void; onNewDeal: () => void; onContact: () => void }) {
   return <div className="crm-card crm-fade mt-[22px] px-6 py-12 text-center" data-testid="crm-welcome">
