@@ -1399,6 +1399,20 @@ function TeacherHubPage() {
     toggleWorkPlugin(p, false);
     toasts.show(`${p.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => toggleWorkPlugin(p, true) }]);
   };
+  /** A template table out of the menu (it goes with its rows), with Undo. */
+  const removeWorkTable = (t: { id: string; name: string }) => {
+    const before = (workspace as any).tables;
+    setWorkspace((prev) => ({ ...prev, tables: cleanTables((prev as any).tables).filter((x) => x.id !== t.id) } as Workspace));
+    if (kitOpen === `tables:${t.id}`) setKitOpen(null);
+    toasts.show(`${t.name} removed.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, tables: before } as Workspace)) }]);
+  };
+  /** A kit out of the menu, with Undo. */
+  const removeWorkKit = (d: { id: string; name: string }) => {
+    const before: string[] | undefined = (workspace as any).kitInstalled;
+    setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
+    if (kitOpen === d.id) setKitOpen(null);
+    toasts.show(`${d.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
+  };
   /** Hide (a built-in app) or remove (an app from the Plugin Store) one app of the menu, with Undo. */
   const dropGroup = (item: (typeof menu)[number], removing: boolean) => {
     const before = { visibleTabs: workspace.visibleTabs, adminPicksTabs: (workspace as any).adminPicksTabs };
@@ -1619,8 +1633,26 @@ function TeacherHubPage() {
   // menu style does on a phone, with the same items as the app drawer. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideScreen ? phoneLookOf(layout.menuLook, night) : null;
   const drawerNow = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? []);
+  /** Taking a plugin out right in the phone menu (swipe its row left, or Edit; the menu asks first, Dec 26, 2026): the
+   *  same as the computer menu's ×, with Undo. Built-in apps (Home, Tasks…), the Plugin Store and Arise Learning stay. */
+  const workPhoneRemove = (id: string): { run: () => void; note?: string } | null => {
+    const entry = menu.find((m) => m.id === id);
+    if (entry) return isStoreGroup(entry) ? { run: () => dropGroup(entry, true) } : null;
+    const closeIn = (p: Plugin) => { if (p.target.kind !== "officeApp") return; const inHub = inHubOf(p.target.href); if (inHub && kitOpen === inHub) setKitOpen(null); };
+    const app = (p: Plugin | undefined, after?: (p: Plugin) => void) => p ? { run: () => { removeWorkApp(p); after?.(p); } } : null;
+    if (id === "arise-tips") return app(PLUGINS.find((x) => x.hub === "work" && x.target.kind === "tips"), () => setTipsOpen(false));
+    if (id.startsWith("notes-app-")) return app(myNotesApps.find((x) => `notes-app-${x.id}` === id));
+    if (id.startsWith("sheets-app-")) return app(mySheetsApps.find((x) => `sheets-app-${x.id}` === id));
+    if (id.startsWith("game-app-")) return app(myGames.find((x) => `game-app-${x.id}` === id), closeIn);
+    if (id.startsWith("office-app-")) return app(myOfficeApps.find((x) => `office-app-${x.id}` === id), closeIn);
+    if (id === "drive-app") return app(drivePlugin, () => setDriveOpen(false));
+    if (id === "drop-app") return app(dropPlugin, () => setDropOpen(false));
+    if (id.startsWith("kit-tables:")) { const t = myTables.find((x) => `kit-tables:${x.id}` === id); return t ? { note: "This deletes the table and everything in it.", run: () => removeWorkTable(t) } : null; }
+    if (id.startsWith("kit-")) { const d = myKits.find((x) => `kit-${x.id}` === id); return d ? { run: () => removeWorkKit(d) } : null; }
+    return null;
+  };
   const phoneLookItems: PhoneMenuItem[] = [...drawerNow.filter((d) => d.id === "home"), ...sortByUse(drawerNow.filter((d) => d.id !== "home"), (d) => d.label, menuUse, layout.menuSort)]
-    .map((d) => ({ id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick }));
+    .map((d) => { const r = workPhoneRemove(d.id); return { id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick, ...(r ? { onRemove: r.run, removeNote: r.note } : {}) }; });
   // Spotlight (components/spotlight/): Home's dark band and Overview, and Tasks' dark header, as in LifeHub, on a phone
   // and on a computer (in the white panel beside the dark menu).
   const spotOn = phoneLook === "spotlight" || (quiet && layout.menuLook === "spotlight");
@@ -1923,24 +1955,14 @@ function TeacherHubPage() {
                   className={`flex min-h-[52px] min-w-0 ${across ? "snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:text-left md:text-sm ${on ? "bg-indigo-600 text-white md:bg-indigo-600" : "text-slate-600 hover:text-indigo-700 md:hover:bg-slate-100"}`}>
                   <MenuTile id={a.id} color={a.color}><GamesIcon className="h-4 w-4 shrink-0" /></MenuTile><span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span>
                 </button> }); });
-              myTables.forEach((t) => { const on = kitOpen === `tables:${t.id}`; extras.push({ key: `table:${t.id}`, label: t.name, remove: () => {
-                const before = (workspace as any).tables;
-                setWorkspace((prev) => ({ ...prev, tables: cleanTables((prev as any).tables).filter((x) => x.id !== t.id) } as Workspace));
-                if (on) setKitOpen(null);
-                toasts.show(`${t.name} removed.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, tables: before } as Workspace)) }]);
-              }, node: (<div key={`table-${t.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+              myTables.forEach((t) => { const on = kitOpen === `tables:${t.id}`; extras.push({ key: `table:${t.id}`, label: t.name, remove: () => removeWorkTable(t), node: (<div key={`table-${t.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { closeApps(); setKitOpen(`tables:${t.id}`); afterPick(); }} aria-current={on ? "page" : undefined} data-testid={`hub-table-${t.id}`} data-hub-nav title={t.name}
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${on ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
                   <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: t.color }}><TemplateIcon name={t.icon} className="h-3.5 w-3.5" /></span>
                   <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{t.name}</span>
                 </button>
               </div>) }); });
-              myKits.forEach((d) => { const Icon = kitIcon(d.icon); extras.push({ key: `kit:${d.id}`, label: d.name, remove: () => {
-                const before: string[] | undefined = (workspace as any).kitInstalled;
-                setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
-                if (kitOpen === d.id) setKitOpen(null);
-                toasts.show(`${d.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
-              }, node: (<div key={`kit-${d.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+              myKits.forEach((d) => { const Icon = kitIcon(d.icon); extras.push({ key: `kit:${d.id}`, label: d.name, remove: () => removeWorkKit(d), node: (<div key={`kit-${d.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                   <button type="button" onClick={() => { closeApps(); openKit(d.id); afterPick(); }} aria-current={kitOpen === d.id ? "page" : undefined} data-testid={`hub-kit-${d.id}`} data-hub-nav
                     className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${kitOpen === d.id ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
                     <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm ring-1 ring-black/5 [&_svg]:h-4 [&_svg]:w-4" style={{ backgroundColor: d.color }}><Icon className="h-3.5 w-3.5" /></span>

@@ -11,7 +11,11 @@ import { lockPageScroll } from "@/lib/scrollLock";
 import { AppDrawerGrid } from "./AppDrawerGrid";
 import { MenuTile } from "@/components/MenuTile";
 
-export type PhoneMenuItem = { id: string; label: string; icon: ReactNode; active: boolean; badge?: number; color?: string; onClick: () => void };
+export type PhoneMenuItem = { id: string; label: string; icon: ReactNode; active: boolean; badge?: number; color?: string; onClick: () => void;
+  /** Takes it out of the hub (the phone menu asks first: swipe the row left, or Edit). Left out: it can't be removed. */
+  onRemove?: () => void;
+  /** What removing it means, when it isn't "everything saved in it stays" (a template table goes with its rows). */
+  removeNote?: string };
 
 const KEY = "arise-life-rail";
 

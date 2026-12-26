@@ -1524,6 +1524,42 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
     { id: "app-store", label: "Plugin Store", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
   ];
+  /** Taking a plugin out right in the phone menu (swipe its row left, or Edit; the menu asks first, Dec 26, 2026): the
+   *  same as the computer menu's ×. Its data stays and adding it back brings it all back; a template table goes with its
+   *  rows. Home, the Plugin Store, Arise Learning, Notifications and the hub's own apps can't be removed. */
+  const phoneRemove = (id: string): { run: () => void; note?: string } | null => {
+    const gone = (name: string) => setMessage(`${name} removed. Add it back any time from the Plugin Store.`);
+    const plugin = (p: Plugin | undefined, after?: () => void) => p ? { run: () => { togglePlugin(p, false); after?.(); gone(p.name); } } : null;
+    if ((TOGGLEABLE as readonly string[]).includes(id)) {
+      // A group (two or more of its apps on) goes as the one row it is.
+      const members = groupMembers(id, sections);
+      const ids = (members.length > 1 ? members : [id as FamilySection]);
+      const name = groupLabel(id, sections, SECTION_INFO[id as FamilySection].label);
+      return { run: () => { setFamily((f) => ({ ...f, sections: { ...f.sections, ...Object.fromEntries(ids.map((k) => [k, false])) } })); if (ids.includes(shown)) goSection("home"); gone(name); } };
+    }
+    if (id === "arise-tips") return plugin(PLUGINS.find((p) => p.hub === "life" && p.target.kind === "tips"), () => setTipsOpen(false));
+    if (id.startsWith("notes-app-")) return plugin(myNotesApps.find((p) => `notes-app-${p.id}` === id));
+    if (id.startsWith("sheets-app-")) return plugin(pinnableSheets.find((p) => `sheets-app-${p.id}` === id));
+    if (id.startsWith("office-app-")) { const p = installedOffice.find((x) => `office-app-${x.id}` === id); return plugin(p, () => { if (p && p.target.kind === "officeApp" && kitOpen === `pro:${proAppOf(p.target.href)}`) setKitOpen(null); }); }
+    if (id.startsWith("game-app-")) { const p = installedGames.find((x) => `game-app-${x.id}` === id); return plugin(p, () => { if (p && gameOpen(p)) setKitOpen(null); }); }
+    if (id === "drive-app") return plugin(drivePlugin, () => setDriveOpen(false));
+    if (id === "drop-app") return plugin(dropPlugin, () => setDropOpen(false));
+    if (id.startsWith("kit-fit:")) {
+      const t = myTrackers.find((x) => `kit-fit:${x.id}` === id); if (!t) return null;
+      return { run: () => { setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, t.id, false) })); if (kitOpen === `fit:${t.id}`) setKitOpen(null); gone(t.name); } };
+    }
+    if (id.startsWith("kit-tables:")) {
+      const t = myTables.find((x) => `kit-tables:${x.id}` === id); if (!t) return null;
+      return { note: "This deletes the table and everything in it.", run: () => { setFamily((f) => ({ ...f, tables: cleanTables(f.tables).filter((x) => x.id !== t.id) })); if (kitOpen === `tables:${t.id}`) setKitOpen(null); setMessage(`${t.name} removed.`); } };
+    }
+    if (id.startsWith("kit-")) {
+      const d = myKits.find((x) => `kit-${x.id}` === id); if (!d) return null;
+      return { run: () => { setFamily((f) => ({ ...f, kitInstalled: (f.kitInstalled ?? []).filter((k) => k !== d.id) })); if (kitOpen === d.id) setKitOpen(null); gone(d.name); } };
+    }
+    return null;
+  };
+  /** The phone menu's items, each with its remove when it has one. */
+  const withRemove = (list: PhoneMenuItem[]): PhoneMenuItem[] => list.map((i) => { const r = phoneRemove(i.id); return r ? { ...i, onRemove: r.run, removeNote: r.note } : i; });
   /** The phone menu's and app drawer's folders: the person's own, plus Games holding every added game. */
   const lifeMenuFolders = withGamesFolder(layout.folders, installedGames.map((p) => `game-app-${p.id}`));
   // Passcode lock (components/lock/PrivacyLock.tsx): which app is open, and the apps that can be locked.
@@ -2283,7 +2319,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
       status={isSampleMode() ? "Sample profile: nothing is saved" : sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
-    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
+    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={withRemove([...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)])} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
       initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomizing(true); }} onSettings={() => setYouOpen(true)} />}

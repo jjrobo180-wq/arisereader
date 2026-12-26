@@ -12,14 +12,17 @@
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Home as HomeIcon, Lightbulb, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
+import { haptic } from "@/lib/haptics";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { HUBS_OPEN_EVENT, HubsSheetHost, MirrorMark, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
+import { REMOVE_WIDTH as REMOVE_W, swipeDirection, swipeEnd, swipeOffset } from "@shared/menuSwipe";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
@@ -138,6 +141,85 @@ function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left
   };
 }
 
+/** A plugin's row that can be taken out of the hub (the owner, Dec 26, 2026: "users can delete plugins on this screen
+ *  on mobile"), the iPhone's way: swipe it left for a red Remove (all the way across asks at once), or Edit puts a red
+ *  minus beside it that does the same. A tap on an open row closes it; scrolling up and down still scrolls. */
+function SwipeRow({ rowKey, open, onOpen, onAsk, editing, label, children }: {
+  rowKey: string; open: boolean; onOpen: (key: string | null) => void; onAsk: () => void; editing: boolean; label: string; children: ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; base: number; dir: "h" | "v" | null; w: number } | null>(null);
+  const last = useRef(0);
+  const moved = useRef(false);
+  const [drag, setDrag] = useState<number | null>(null);
+  const offset = drag ?? (open ? -REMOVE_W : 0);
+  const start = (e: TouchEvent) => {
+    const t = e.touches[0];
+    touch.current = { x: t.clientX, y: t.clientY, base: open ? -REMOVE_W : 0, dir: null, w: box.current?.offsetWidth || 240 };
+    last.current = open ? -REMOVE_W : 0; moved.current = false;
+  };
+  const move = (e: TouchEvent) => {
+    const s = touch.current; if (!s) return;
+    const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (!s.dir) { const d = swipeDirection(dx, dy); if (!d) return; s.dir = d === "across" ? "h" : "v"; }
+    if (s.dir !== "h") return;
+    moved.current = true;
+    e.stopPropagation();
+    last.current = swipeOffset(s.base, dx, s.w);
+    setDrag(last.current);
+  };
+  const end = (e: TouchEvent) => {
+    const s = touch.current; touch.current = null;
+    if (!s || s.dir !== "h") return;
+    // Not the drawer's own swipe-left-to-close too.
+    e.stopPropagation();
+    // Only the tap this swipe itself might end in is ignored, not the next one (Remove).
+    window.setTimeout(() => { moved.current = false; }, 350);
+    const then = swipeEnd(last.current, s.w);
+    setDrag(null);
+    if (then === "ask") { onOpen(null); haptic("warning"); onAsk(); return; }
+    if (then === "open") { if (!open) haptic("selection"); onOpen(rowKey); } else onOpen(null);
+  };
+  return <div ref={box} className="plm-swipe" onTouchStart={start} onTouchMove={move} onTouchEnd={end} onTouchCancel={() => { touch.current = null; setDrag(null); }}
+    onClickCapture={(e) => {
+      if (moved.current) { moved.current = false; e.preventDefault(); e.stopPropagation(); return; }
+      if (open && !(e.target as HTMLElement).closest(".plm-swipe-act")) { e.preventDefault(); e.stopPropagation(); onOpen(null); }
+    }} data-open={open ? "" : undefined} data-testid="phone-look-swipe">
+    {offset < 0 && <button type="button" className="plm-swipe-act" style={{ width: -offset }} tabIndex={open ? 0 : -1}
+      onClick={(e) => { e.stopPropagation(); onOpen(null); onAsk(); }} aria-label={`Remove ${label}`} data-testid="phone-look-remove">Remove</button>}
+    <div className={`plm-swipe-body${drag === null ? " plm-swipe-settle" : ""}`} style={offset ? { transform: `translateX(${offset}px)` } : undefined}>
+      {editing && <button type="button" className="plm-minus" aria-label={`Remove ${label}`} aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); haptic("selection"); onOpen(open ? null : rowKey); }} data-testid="phone-look-minus"><span aria-hidden /></button>}
+      {children}
+    </div>
+  </div>;
+}
+
+/** "Remove “Chores”?", the iPhone's own way: a sheet from the bottom with the red choice and Cancel under it. */
+function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; dark: boolean; onCancel: () => void; onRemove: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancel.current?.focus({ preventScroll: true });
+    // Escape closes this, not the whole menu under it.
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [onCancel]);
+  return createPortal(<div className={`plm-ask${dark ? " plm-ask-dark" : ""}`} data-testid="phone-look-remove-ask">
+    <div className="plm-ask-shade" onClick={onCancel} aria-hidden />
+    <div role="alertdialog" aria-modal="true" aria-labelledby="plm-ask-title" aria-describedby="plm-ask-note" className="plm-ask-sheet">
+      <div className="plm-ask-card">
+        <div className="plm-ask-words">
+          <p id="plm-ask-title" className="plm-ask-title">Remove “{item.label}”?</p>
+          <p id="plm-ask-note" className="plm-ask-note">{item.removeNote || "Everything saved in it stays. Add it back any time from the Plugin Store."}</p>
+        </div>
+        <button type="button" className="plm-ask-btn plm-ask-red" onClick={onRemove} data-testid="phone-look-remove-yes">Remove Plugin</button>
+      </div>
+      <button ref={cancel} type="button" className="plm-ask-btn plm-ask-cancel" onClick={onCancel} data-testid="phone-look-remove-cancel">Cancel</button>
+    </div>
+  </div>, document.body);
+}
+
 /** The Plugin Store's id in each hub's list: LifeHub and FamilyHub ("app-store"), WorkHub ("store"). */
 const STORE_IDS = new Set(["app-store", "store"]);
 
@@ -201,6 +283,11 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const [openGroups, toggleGroup] = useOpenMenuGroups();
   const [pins, togglePinned] = usePinnedPlugins(current);
   const [hubsOpen, setHubsOpen] = useState(false); // the hub drop-down under the hub's name
+  // Removing plugins: Edit's red minuses, the one row slid open, and the plugin being asked about.
+  const [editing, setEditing] = useState(false);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [asking, setAsking] = useState<PhoneMenuItem | null>(null);
+  useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); } }, [open]);
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -227,10 +314,27 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {hubsOpen && <div className="plm-hub-drop" data-testid="phone-look-hub-drop"><HubSwitch current={current} list /></div>}
   </>;
   const label = (text: string) => <div className="quiet-label">{text}</div>;
+  /** A row that can be removed gets the swipe and Edit's minus; the others keep their place in Edit. */
+  const removable = (item: PhoneMenuItem, inner: ReactNode, where: string) => {
+    if (!item.onRemove) return editing
+      ? <div key={`${where}:${item.id}`} className="plm-swipe-body"><span className="plm-minus plm-minus-none" aria-hidden />{inner}</div>
+      : <Fragment key={`${where}:${item.id}`}>{inner}</Fragment>;
+    const key = `${where}:${item.id}`;
+    return <SwipeRow key={key} rowKey={key} open={openRow === key} onOpen={setOpenRow} onAsk={() => setAsking(item)} editing={editing} label={item.label}>{inner}</SwipeRow>;
+  };
+  const canEdit = items.some((i) => !!i.onRemove);
+  /** The plugins' heading with Edit (Done while editing) at its end. */
+  const pluginsLabel = (text: string, cls = "quiet-label") => <div className={`${cls} plm-label-row`}><span>{text}</span>
+    {canEdit && <button type="button" className="plm-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); setOpenRow(null); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}</div>;
+  const dark = look === "night" || look === "spotlight" || (typeof document !== "undefined" && !!document.querySelector("[data-phone-night]"));
+  const ask = asking && <RemoveAsk item={asking} dark={dark} onCancel={() => setAsking(null)}
+    onRemove={() => { const it = asking; setAsking(null); setOpenRow(null); haptic("success"); it.onRemove?.(); }} />;
   /** The plugins in groups (Health & fitness, Money…), each folded under its name until tapped (Dec 7, 2026). */
   /** A plugin row with its star, to put it in Pinned or take it out. */
-  const starred = (item: PhoneMenuItem, node: ReactNode) => <div key={item.id} className="plm-pinrow">{node}
-    <PinStar on={pins.includes(item.id)} label={item.label} onToggle={() => togglePinned(item.id)} className="plm-star" /></div>;
+  const starred = (item: PhoneMenuItem, node: ReactNode, where = "list") => {
+    const inner = <div className="plm-pinrow">{node}<PinStar on={pins.includes(item.id)} label={item.label} onToggle={() => togglePinned(item.id)} className="plm-star" /></div>;
+    return removable(item, inner, where);
+  };
   const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") => {
     // Tasks, Calendar and Notes in their own section on top, always open (Dec 12, 2026); not repeated below.
     const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
@@ -238,9 +342,9 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     return <>
       {/* Pinned: the starred plugins, on top and always open (20 at most), above Essentials (the owner, Dec 20, 2026). */}
       {pinned.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-pinned">Pinned</div>}
-      {pinned.map((item) => starred(item, draw(item, list.indexOf(item))))}
+      {pinned.map((item) => starred(item, draw(item, list.indexOf(item)), "pinned"))}
       {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
-      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)))}</Fragment>)}
+      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)), "ess")}</Fragment>)}
       {groupMenu(rest, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
       const on = openGroups.has(group) || inGroup.some((x) => x.active);
       return <Fragment key={group}>
@@ -266,19 +370,21 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
-      {hubTitle("plm-ws-title", ws)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{label("Plugins")}
+      {hubTitle("plm-ws-title", ws)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{pluginsLabel("Plugins")}
       {home && row(home, 0)}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
+    {ask}
   </div>;
 
   if (look === "finder") return <div className={`plm plm-finder${closing ? " plm-closing" : ""}`} data-quiet-look="finder" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}>
       {searchRow}{label("Favorites")}
-      {home && row(home, 0)}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
+      {home && row(home, 0)}{aiRow}{inboxAndStore("quiet-row")}{hubList}{pluginsLabel("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
+    {ask}
   </div>;
 
   if (look === "ipad") {
@@ -298,24 +404,26 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         </>}
         {full && <>
           <label className="plm-isearch"><Search className="h-4 w-4 shrink-0" aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plugins" aria-label="Search plugins" data-testid="phone-look-ipad-search" /></label>
-          <p className="plm-ilabel">ALL PLUGINS</p>
+          {pluginsLabel("ALL PLUGINS", "plm-ilabel")}
           {(() => { const tile = (item: PhoneMenuItem) => <button key={item.id} type="button" className="plm-irow plm-irow-tile" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
             <span aria-hidden style={{ background: dot(item, plugins.indexOf(item)) }} />{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>;
             return query.trim() ? list.map(tile) : grouped(list, tile, "plm-group plm-group-ipad"); })()}
           {list.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
         </>}
       </div>
+      {ask}
     </div>;
   }
 
   if (look === "lilac") return <div className={`plm plm-lilac${closing ? " plm-closing" : ""}`} data-quiet-look="lilac" data-testid={testId}>
     <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
       {hubTitle("plm-lilac-title")}
-      {home && row(home, 0)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{label("Plugins")}
+      {home && row(home, 0)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{pluginsLabel("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
     {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
     <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page" />
+    {ask}
   </div>;
 
   // Spotlight (the canvas "Spotlight theme", Menu screen): the dark menu behind the page; each row fades in a moment
@@ -347,11 +455,16 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         {canSwitch && seg.length > 1 && step(<div role="group" aria-label="Hubs" className="plm-spot-seg" data-testid="phone-look-hub-seg">
           {[...seg].sort((x, y) => segOrder.indexOf(x.id) - segOrder.indexOf(y.id)).map((h) => <a key={h.id} href={h.href} onClick={(e) => { onClose(); go(h.href, e); }} aria-current={h.on ? "page" : undefined}>{h.name.replace(/^Arise\s+/i, "").replace(/Hub$/i, "") || h.name}</a>)}
         </div>)}
-        {step(<>{home && bigRow(home, ESS.home)}{ess.map((item) => bigRow(item, ESS[item.id]))}
-          <button type="button" className="plm-spot-row" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">{ic(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}<span className="flex-1">Ask AI</span></button></>)}
-        {step(<p className="plm-spot-label">Your plugins</p>)}
-        {step(<>{rest.map((item, i) => <button key={item.id} type="button" className="plm-spot-plugin" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
-          <span aria-hidden className="plm-spot-sq" style={{ background: dot(item, i + 1) }} /><span className="min-w-0 flex-1 truncate">{item.label}</span>{!!item.badge && <span className="plm-spot-count">{item.badge}</span>}</button>)}
+        {/* Everything Lilac's menu has (the owner, Dec 26, 2026): Search, Notifications, a star to pin, Pinned on top, the
+            plugins in their categories, and removing one (swipe it left, or Edit). */}
+        {step(<>{home && bigRow(home, ESS.home)}
+          <button type="button" className="plm-spot-row" onClick={search} data-testid="phone-look-search">{ic(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>)}<span className="flex-1">Search</span></button>
+          {ess.map((item) => starred(item, bigRow(item, ESS[item.id]), "ess"))}
+          <button type="button" className="plm-spot-row" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">{ic(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}<span className="flex-1">Ask AI</span></button>
+          {inbox("plm-spot-row plm-spot-inbox")}</>)}
+        {step(pluginsLabel("Your plugins", "plm-spot-label"))}
+        {step(<>{grouped(rest, (item) => <button key={item.id} type="button" className="plm-spot-plugin" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+          <span aria-hidden className="plm-spot-sq" style={{ background: dot(item) }} /><span className="min-w-0 flex-1 truncate">{item.label}</span>{!!item.badge && <span className="plm-spot-count">{item.badge}</span>}</button>, "plm-group plm-spot-group")}
           {openStore && <button type="button" className="plm-spot-plugin plm-spot-store" onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><span aria-hidden className="plm-spot-sq plm-spot-sq-add" />Plugin Store</button>}
           {tipsItem && <button type="button" className="plm-spot-plugin" aria-current={tipsItem.active ? "page" : undefined} onClick={() => pick(tipsItem)} data-testid="phone-look-tips"><span aria-hidden className="plm-spot-sq" style={{ background: "#eab308" }} />{tipsItem.label}</button>}</>, "plm-spot-plugins")}
         {step(<div className="plm-spot-foot">
@@ -361,6 +474,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       </aside>
       {/* The page itself sits here, slid aside: tapping it closes the menu. */}
       <button type="button" className="plm-spot-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-spotlight-page" />
+      {ask}
     </div>;
   }
 
@@ -370,9 +484,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}
       onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a[href^='#/']"); if (a && a.closest("nav[aria-label='Switch app']") && a.getAttribute("aria-current") !== "page") try { sessionStorage.setItem(REOPEN, "1"); } catch { /* not kept */ } }}>
       {hubTitle("plm-rail-title")}
-      {home && row(home, 0)}{searchRow}{inboxAndStore("quiet-row")}{aiRow}{label("Plugins")}
+      {home && row(home, 0)}{searchRow}{inboxAndStore("quiet-row")}{aiRow}{pluginsLabel("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
+    {ask}
   </div>;
 
   // Night
@@ -388,9 +503,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         <button type="button" className="plm-nrow" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">Ask AI</button>
         <button type="button" className="plm-nrow" onClick={search} data-testid="phone-look-search">Search everything</button>
       </>}
-      <p className="plm-nlabel">Plugins</p>
+      {pluginsLabel("Plugins", "plm-nlabel")}
       {query ? found.map((item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot")) : grouped(plugins, (item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot"), "plm-group plm-group-night")}
       {query && found.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
     </div>
+    {ask}
   </div>;
 }
