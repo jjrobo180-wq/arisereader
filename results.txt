@@ -1,0 +1,20 @@
+iphone: gallery open: true; count ""
+iphone: tier buttons: 
+iphone: premium heading: false, mini heading: false
+iphone: premium rail: 
+iphone: mini shelves: 
+iphone: FAILED locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('plugin-tier-btn-premium')
+
+iphone: page errors: none
+desktop: gallery open: true; count ""
+desktop: tier buttons: 
+desktop: premium heading: false, mini heading: false
+desktop: premium rail: 
+desktop: mini shelves: 
+desktop: FAILED locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('plugin-tier-btn-premium')
+
+desktop: page errors: none
