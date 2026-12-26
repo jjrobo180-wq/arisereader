@@ -113,7 +113,8 @@ const TEMP = /(-?\d+(?:\.\d+)?)\s*°?\s*(f|fahrenheit|c|celsius|centigrade|k|kel
 function unitAnswer(q: string): string | null {
   const t = q.toLowerCase().replace(/,/g, "").replace(/\?+$/, "").trim();
   const tm = TEMP.exec(t);
-  if (tm && /\b(to|in|into|convert|=|what is|how (hot|cold|warm)|degrees?)\b|°/.test(t)) {
+  // A lone "k" counts only with a target or a degree sign ("what is a 401k" is a retirement plan, not 401 kelvin).
+  if (tm && /\b(to|in|into|convert|=|what is|how (hot|cold|warm)|degrees?)\b|°/.test(t) && !(tm[2] === "k" && !tm[3] && !/°|degrees?|kelvin/.test(t))) {
     const v = Number(tm[1]); const from = tm[2][0], to = (tm[3]?.[0]) ?? (from === "f" ? "c" : "f");
     const c = from === "c" ? v : from === "f" ? (v - 32) * 5 / 9 : v - 273.15;
     const out = to === "c" ? c : to === "f" ? c * 9 / 5 + 32 : c + 273.15;
@@ -198,8 +199,9 @@ function dateAnswer(q: string, now: Date): string | null {
   if (/^(what('?s| is) (today'?s date|the date( today)?|today)|what day is (it|today)|today'?s date|what is the date)$/.test(t)) return `Today is ${longDay(today)}.`;
   if (/\b(leap year)\b/.test(t)) { const y = Number(/\b(\d{4})\b/.exec(t)?.[1] ?? now.getFullYear()); const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; return `${y} ${leap ? "is" : "isn't"} a leap year.`; }
   // Holidays: "when is thanksgiving", "how many days until christmas", "what day is easter 2027".
+  // Only a question about when it is: "what is christmas" and "history of halloween" are for the facts.
   const h = holidayIn(t);
-  if (h) {
+  if (h && (/\b(when|what day|which day|what date|date|days|how (many|long|soon)|until|till|til|left|is it|this year|next year|fall|falls|land|lands|weekday)\b/.test(t) || /\b(19|20)\d{2}\b/.test(t) || t.trim().split(/\s+/).length <= 2)) {
     const yr = /\b(20\d{2}|19\d{2})\b/.exec(t)?.[1];
     let d = h.on(yr ? Number(yr) : now.getFullYear());
     if (!yr && d < today) d = h.on(now.getFullYear() + 1);
@@ -231,6 +233,11 @@ function dateAnswer(q: string, now: Date): string | null {
 }
 
 /** Calculator, units, dates, holidays and clocks: an answer, or null. */
+/** When a holiday named in a question falls next ("Easter is Sunday, March 28, 2027 (in 93 days)."), or null. */
+export function holidayDate(q: string, now: Date): string | null {
+  const h = holidayIn(q.toLowerCase());
+  return h ? computeAnswer(`when is ${h.names[0]}`, now) : null;
+}
 export function computeAnswer(q: string, now: Date): string | null {
   return dateAnswer(q, now) ?? unitAnswer(q) ?? mathAnswer(q);
 }

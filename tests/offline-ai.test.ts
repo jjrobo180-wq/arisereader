@@ -142,9 +142,13 @@ test("common knowledge: places, science, cooking, the calculator, units, dates a
 });
 
 test("it says plainly what it can't do, and lets the cloud AI answer when there's internet", () => {
+  // Offline Ari writes a poem itself now (shared/offlineAi/create.ts), but not "confidently": with internet, the cloud
+  // AI still writes it.
   const r = ask("write me a poem about cats");
   assert.equal(r.confident, false); assert.deepEqual(r.actions, []);
-  assert.match(r.reply, /don't know|not sure|don't have/); assert.match(r.reply, /Online/);
+  assert.match(r.reply, /^\*\*A poem about a cat\*\*/);
+  const u = ask("what is the zorbleflax quotient of a snarkel");
+  assert.equal(u.confident, false); assert.match(u.reply, /don't know|not sure|don't have|can't/);
   assert.match(ask("help").reply, /remind me to call mom/);
   assert.deepEqual(clauses("add milk and eggs to groceries and remind me to call mom"), ["add milk and eggs to groceries", "remind me to call mom"]);
 });

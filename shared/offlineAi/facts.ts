@@ -185,12 +185,20 @@ onPackChange(() => { every = null; vocab = null; packNamed = null; rarity = null
 // when every word of that name is in the question, it's what was asked about, ahead of a person whose name is only
 // close ("Bill Gates", "Agatha Christie").
 let packNamed: { a: string; g: string[][]; name: number }[] | null = null;
+// Words that ask nothing in particular ("who is the Eiffel Tower" is still just "the Eiffel Tower").
+const GENERIC = new Set("who what where when which why how is are was were the a an of tell me about facts fact info information know something some do does did you can could should i my eat eats have has give get".split(" "));
 export function packNameAnswer(q: string): string | null {
   packNamed ??= parseQa(packQa()).map((f) => { const g = f.g ?? groupsOf(f.k); return { a: f.a, g, name: g.filter((x) => x.length === 1 && !/^(what|is|a|an|the|who|was|does|do|of)$/.test(x[0])).length }; }).filter((x) => x.name >= 2);
   const t = tok(q);
-  let best: string | null = null, score = 0;
-  for (const f of packNamed) if (matches(t, f.g) && f.name > score) { best = f.a; score = f.name; }
-  return best;
+  let best: { a: string; g: string[][] } | null = null, score = 0;
+  for (const f of packNamed) if (matches(t, f.g) && f.name > score) { best = f; score = f.name; }
+  if (!best) return null;
+  // A more specific fact about the same thing wins ("how tall is the Eiffel Tower" gets its height, not the overview),
+  // when it names the thing too.
+  const other = bestFact(q), named = best.g.filter((x) => x.length === 1).map((x) => x[0]);
+  const tt = fixWords(t), asksMore = other?.g.flat().filter((w) => !w.includes(" ") && has(tt, w) && !named.includes(w) && !GENERIC.has(w)).length ?? 0;
+  if (other && asksMore && other.a !== best.a && other.score > keyScore(tt, best.g) + 0.5 && named.every((w) => tok(other.a).includes(` ${w}`))) return other.a;
+  return best.a;
 }
 /** Every built-in fact (the hand-written ones, the tables, the everyday Q&A and the dated ones), made once. */
 export function allFacts(): Fact[] { return built().map((x) => x.f); }
@@ -209,44 +217,56 @@ function fixWords(t: string): string {
   return ` ${t.trim().split(" ").map((w) => {
     if (w.length < 5 || vocab!.has(w) || vocab!.has(w.replace(/s$/, ""))) return w;
     let best = w, bd = 9;
-    for (const v of vocab!) { if (v.length < 5 || Math.abs(v.length - w.length) > 2 || v[0] !== w[0]) continue; const d = editDistance(w, v, allowed(v)); if (d <= allowed(v) && d < bd) { best = v; bd = d; } }
+    // A word Ari knows elsewhere is left as typed; otherwise a letter or two off, two only for a long typed word
+    // ("moraine" isn't a typo for "migraine").
+    if (extraKnown(w)) return w;
+    for (const v of vocab!) { if (v.length < 5 || Math.abs(v.length - w.length) > 2 || v[0] !== w[0]) continue; const d = editDistance(w, v, allowed(v)); if (d <= allowed(v) && (d < 2 || (allowed(w) >= 2 && w.slice(0, 3) === v.slice(0, 3))) && d < bd) { best = v; bd = d; } }
     return best;
   }).join(" ")} `;
 }
 
 /** The best fact for a question (most words matched), from the built-in ones and any the admin added. */
-export function factAnswer(q: string, extra: Fact[] = []): string | null {
-  const t = fixWords(tok(q));
-  let best: Fact | null = null, score = 0;
-  const pool = [...extra.map((f) => ({ f, g: groupsOf(f.k), mine: true })), ...built().map((x) => ({ ...x, mine: false }))];
-  for (const { f, g: groups, mine } of pool) {
-    if (!matches(t, groups)) continue;
-    const s = groups.flat().filter((w) => w.split(" ").every((x) => has(t, x))).join(" ").length + (mine ? 1 : 0);
-    if (s > score) { best = f; score = s; }
+export function factAnswer(q: string, extra: Fact[] = []): string | null { return bestFact(q, extra)?.a ?? null; }
+/** How much a fact's key says about a question (0 when it doesn't match), as factAnswer weighs it. */
+export function keyScore(t: string, groups: string[][]): number {
+  if (!matches(t, groups)) return 0;
+  const weight = rareWeight();
+  let s = 0, len = 0;
+  for (const group of groups) {
+    let gb = 0;
+    for (const alt of group) { const parts = alt.split(" "); if (parts.every((x) => has(t, x))) { gb = Math.max(gb, parts.reduce((a, x) => a + weight(x), 0)); len += alt.length; } }
+    // Between two keys that say the same, one whose word came from a long catch-all list ("what|tell|about|…|cook")
+    // loses to one that asks for it by itself ("cook lentils").
+    s += group.length > 6 ? gb - 0.002 : gb;
   }
-  return best?.a ?? null;
+  return s + len / 1000;
+}
+function bestFact(q: string, extra: Fact[] = []): { a: string; score: number; g: string[][] } | null {
+  const t = fixWords(tok(q));
+  let best: Fact | null = null, score = 0, bestG: string[][] = [];
+  const pool = [...extra.map((f) => ({ f, g: groupsOf(f.k), mine: true })), ...built().map((x) => ({ ...x, mine: false }))];
+  // The fact whose key says the most about the question wins: each matched word counts by how rare it is across all
+  // the facts, so "chicken" + "fridge" (how long cooked chicken keeps) beats "refrigerator" alone (how a fridge works),
+  // and the length of the words matched settles ties, as before.
+  for (const { f, g: groups, mine } of pool) {
+    const k = keyScore(t, groups);
+    if (!k) continue;
+    const s = k + (mine ? 0.5 : 0);
+    if (s > score) { best = f; score = s; bestG = groups; }
+  }
+  return best ? { a: best.a, score, g: bestG } : null;
 }
 
 /** The facts that share the most words with a question, best first, for the phone's own AI model to answer from
  *  (shared/phoneAi.ts): "the Eiffel Tower" finds the Eiffel Tower's entries even when the question is worded in a way
  *  no fact matches exactly. Words that say little ("what", "about", "tell") don't count. */
-export function relatedFacts(question: string, n = 4): string[] {
+export function relatedFacts(question: string, n = 4, strict = false): string[] {
   const t = fixWords(tok(question));
   const stem = (w: string) => w.replace(/(es|s)$/, "");
   const words = new Set(t.trim().split(" ").filter((w) => w.length > 2 && !STOP.has(w)).flatMap((w) => [w, w.replace(/s$/, ""), stem(w)]));
   if (!words.size) return [];
   const pool = built();
-  // How rare each word is across all the facts ("photosynthesis" says much more than "old"), and each answer's words.
-  if (!rarity) {
-    const df = new Map<string, number>(), said = new Map<string, Set<string>>();
-    for (const { f, g } of pool) {
-      for (const w of new Set(g.flat().flatMap((x) => x.split(" ")))) df.set(w, (df.get(w) ?? 0) + 1);
-      if (!said.has(f.a)) said.set(f.a, new Set(tok(f.a).trim().split(" ").filter((w) => w.length > 2).flatMap((w) => [w, stem(w)])));
-    }
-    rarity = { df, n: pool.length, said };
-  }
-  const r = rarity;
-  const weight = (w: string) => Math.max(0.5, Math.log(r.n / (1 + (r.df.get(w) ?? 0))));
+  const weight = rareWeight(), r = rarity!;
   const asked = [...new Set(t.trim().split(" ").filter((w) => w.length > 2 && !STOP.has(w)))];
   const scored = new Map<string, number>();
   for (const { f, g } of pool) {
@@ -261,12 +281,17 @@ export function relatedFacts(question: string, n = 4): string[] {
     // The words of the question that the answer itself uses ("spring" in "Japan's best time is spring"), and how many
     // of the question's words it covers in all: a fact about two of them beats one about a single rarer word.
     const said = r.said.get(f.a)!, keyWords = new Set(g.flat().flatMap((x) => x.split(" ")));
-    let covered = 0;
+    let covered = 0, inKey = 0, keyWeight = 0, allWeight = 0;
     for (const w of asked) {
-      const inAnswer = said.has(w) || said.has(stem(w));
+      const inAnswer = said.has(w) || said.has(stem(w)), key = keyWords.has(w) || keyWords.has(stem(w)) || keyWords.has(w.replace(/s$/, ""));
       if (inAnswer) s += 0.6 * weight(w);
-      if (inAnswer || keyWords.has(w) || keyWords.has(stem(w)) || keyWords.has(w.replace(/s$/, ""))) covered++;
+      if (inAnswer || key) covered++;
+      if (key) { inKey++; keyWeight += weight(w); }
+      allWeight += weight(w);
     }
+    // Strict (an answer shown on its own, as "the closest thing I know"): its key must have every word that was asked,
+    // and the answer must itself use each of them ("what happens when you die" isn't about Die Hard).
+    if (strict && (asked.length === 1 || covered < Math.max(2, Math.ceil(asked.length * 0.67)) || inKey < asked.length || keyWeight < allWeight * 0.75 || !asked.every((w) => saysRoot(said, w)))) continue;
     s *= covered;
     if (s > (scored.get(f.a) ?? 0)) scored.set(f.a, s);
   }
@@ -276,8 +301,34 @@ export function relatedFacts(question: string, n = 4): string[] {
   return top.filter(([, v]) => v >= bar).slice(0, n).map(([a]) => a);
 }
 let rarity: { df: Map<string, number>; n: number; said: Map<string, Set<string>> } | null = null;
+/** A word without its ending ("formed" → "form", "taxes" → "tax"). */
+const root = (w: string) => w.replace(/(ies)$/, "y").replace(/(ing|ed|es|s|ly|er)$/, "");
+/** Whether an answer's words include a word with the same root. */
+function saysRoot(said: Set<string>, w: string): boolean {
+  const r = root(w);
+  if (r.length < 3) return said.has(w);
+  for (const x of said) if (root(x) === r) return true;
+  return false;
+}
+/** How much a word of a fact's key says: rare words ("photosynthesis") far more than common ones ("old"). Also keeps
+ *  each answer's own words, for relatedFacts. Made once per pack. */
+function rareWeight(): (w: string) => number {
+  if (!rarity) {
+    const pool = built(), stem = (w: string) => w.replace(/(es|s)$/, "");
+    const df = new Map<string, number>(), said = new Map<string, Set<string>>();
+    for (const { f, g } of pool) {
+      for (const w of new Set(g.flat().flatMap((x) => x.split(" ")).map(one))) df.set(w, (df.get(w) ?? 0) + 1);
+      if (!said.has(f.a)) said.set(f.a, new Set(tok(f.a).trim().split(" ").filter((w) => w.length > 2).flatMap((w) => [w, stem(w)])));
+    }
+    rarity = { df, n: pool.length, said };
+  }
+  const r = rarity;
+  return (w: string) => Math.max(0.5, Math.log(r.n / (1 + (r.df.get(one(w)) ?? 0))));
+}
+/** One form for a word and its plural ("lentil", "lentils"), so both count as rare as each other. */
+const one = (w: string) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
 // The words of a request (write, plan, explain) say what to do, not what it's about, so they don't pick facts either.
-const STOP = new Set("write writing draft poem story essay email letter note message caption speech toast short shorter long longer explain summarize summarise summary plan planning help ideas idea list tips suggest suggestions brainstorm describe year years old kid kids child simple simply words sentence sentences paragraph rewrite reword rephrase better nicer funny what whats when where which who whom whose why how the and for are was were is does did do can could would should will about tell me you your yours this that these those there their them they with from have has had any some more most much many give make please into onto than then also just like know need want get got its it's our out over very really thing things kind sort way ways".split(" "));
+const STOP = new Set("write writing draft poem story essay email letter note message caption speech toast short shorter long longer explain summarize summarise summary plan planning help ideas idea list tips suggest suggestions brainstorm describe year years old kid kids child simple simply words sentence sentences paragraph rewrite reword rephrase better nicer funny what whats when where which who whom whose why how the and for are was were is does did do can could would should will about tell me you your yours this that these those there their them they with from have has had any some more most much many give make please into onto than then also just like know need want get got its it's our out over very really thing things kind sort way ways ok okay best good great fun stuff made done off after before without under".split(" "));
 
 /** Another fact about the same thing (for "tell me more"): the one sharing the most words with what was said, not
  *  one already given. */

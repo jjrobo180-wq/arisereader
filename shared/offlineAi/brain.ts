@@ -12,18 +12,19 @@ import { writeAnswer } from "./write";
 import { playGame } from "./games";
 import { packSet } from "./pack";
 import { paletteFor, type Visual } from "./visual";
-import { computeAnswer } from "./compute";
+import { computeAnswer, holidayDate } from "./compute";
+import { createAnswer } from "./create";
 import { factAnswer, knownWord, packNameAnswer, type Fact } from "./facts";
 import { placeAnswer } from "./places";
 import { findFood } from "./foods";
 import { fixTyping } from "./fuzzy";
 import { expense, removeFood, feeling, manyTasks, potty } from "./more";
-import { moreMath, calorieAnswer } from "./math2";
+import { moreMath, calorieAnswer, wordSums } from "./math2";
 import { peopleAnswer } from "./people";
 import { worldAnswer } from "./world";
 import { wordAnswer } from "./words";
 import { talk, dontKnow, pick, type Turn } from "./talk";
-import { relatedFact, allFacts } from "./facts";
+import { relatedFact, relatedFacts, allFacts } from "./facts";
 import { countryMoreAnswer } from "./countries2";
 import { elementMoreAnswer } from "./elements2";
 import { people2Answer } from "./people2";
@@ -411,7 +412,11 @@ function dataAnswer(q: string, ctx: OfflineContext): string | null {
   const all = rows(pic);
   const day = /tomorrow/.test(t) ? addDays(today, 1) : parseWhen(t.replace(/\b(what|on|my|calendar|schedule|have|do i)\b/g, " "), ctx.now).date ?? (/today|tonight/.test(t) ? today : undefined);
   const list = (rs: Row[]) => rs.map((r) => `- ${noRefs(r.line)}`).join("\n");
-  if (/\b(calendar|schedule|events?|appointments?|plans|busy|free)\b/.test(t) || (/\bwhat do i have\b|\bwhat'?s (on|happening|going on)\b|\banything (on|for)\b/.test(t) && day)) {
+  // Their own calendar: "what's on my calendar", "am I free Friday", "my plans tomorrow". Not "what does free mean",
+  // "free things to do" or "what is a calendar", which are about the word.
+  const mine = /\b(my|i|i'?m|me|we|our|us)\b/.test(t) || !!day;
+  const freeMe = /\b(am i|are we|i'?m|we'?re|be|i be) (free|busy)\b|\b(free|busy) (on|at|this|next|tomorrow|today|tonight|morning|afternoon|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\bfree time\b|\bwhen am i\b/.test(t);
+  if ((mine && /\b(calendar|schedule|events?|appointments?|plans)\b/.test(t)) || freeMe || (/\bwhat do i have\b|\bwhat'?s (on|happening|going on)\b|\banything (on|for)\b/.test(t) && day)) {
     const d = day ?? today;
     const evs = all.filter((r) => r.kind === "e" && r.date === d);
     const due = /\b(calendar|events?|appointments?)\b/.test(t) ? [] : all.filter((r) => r.kind === "t" && r.date === d);
@@ -420,6 +425,13 @@ function dataAnswer(q: string, ctx: OfflineContext): string | null {
     return `${cap(niceDay(d, today))}:${evs.length ? `\n${list(evs)}` : ""}${due.length ? `\nTo-dos due:\n${list(due)}` : ""}`;
   }
   if (/\boverdue\b|\blate\b|\bbehind\b/.test(t)) { const od = all.filter((r) => r.kind === "t" && r.date && r.date < today); return od.length ? `Overdue:\n${list(od)}` : "Nothing is overdue. Nice!"; }
+  // The rest are about their own lists and logs: "what are some good habits", "how do I set goals", "how much
+  // protein do I need" and "how do I make a to-do list" are general questions, for the knowledge.
+  const tt = t.trim().replace(/^(what'?s|whats)\b/, "what is");
+  const personal = /\b(my|mine|our|me|us)\b|\b(do|did|have|had) i (have|had|got|log|logged|eat|eaten|ate|drink|drunk|drank|do|done|did|finish|finished)\b|\bi'?ve\b|\bam i\b|\b(today|tonight|tomorrow|yesterday|this week|left|so far|due)\b|^any\b/.test(tt);
+  const general = /^(how (do|can|should|to|would)|what (is|are) (a |an |the )?(good|best|healthy|some)|why|tips)\b/.test(tt);
+  const own = (personal && !general) || /^(show|list|read)\b|^what (is|are) (on )?(the|my) (grocery|shopping|to-?do)/.test(tt);
+  if (!own) return null;
   if (/\b(to-?dos?|tasks?|to do list|need to do|have to do|reminders)\b/.test(t)) {
     const open = all.filter((r) => r.kind === "t");
     const pick = day ? open.filter((r) => r.date === day) : open;
@@ -494,13 +506,21 @@ function datedTask(q: string, now: Date): Out {
  *  cloud AI should answer when there's internet). */
 /** Every kind of knowledge, in the order that gives the most specific answer. */
 const capitalOf = (n: string) => COUNTRY_LIST.find((c) => c.name === n)?.capital;
-const know = (q: string, ctx: OfflineContext) => geo3Answer(q, ctx.now) ?? computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? presidentParty(q) ?? packNameAnswer(q) ?? people2Answer(q, presidentsIn) ?? peopleAnswer(q)
+const know = (q: string, ctx: OfflineContext) => wordSums(q.toLowerCase().replace(/,(?=\d{3}\b)/g, "")) ?? geo3Answer(q, ctx.now) ?? computeAnswer(q, ctx.now) ?? moreMath(q, ctx.now) ?? calorieAnswer(q) ?? presidentParty(q) ?? packNameAnswer(q) ?? longerPerson(q, people2Answer(q, presidentsIn), peopleAnswer(q)) ?? peopleAnswer(q)
   ?? elementMoreAnswer(q) ?? countries3Answer(q) ?? worldAnswer(q) ?? countryMoreAnswer(q, capitalOf) ?? placeAnswer(q) ?? natureAnswer(q) ?? extraAnswer(q) ?? sports2Answer(q) ?? medicalAnswer(q) ?? spaceAnswer(q) ?? newsAnswer(q, ctx.now) ?? historyAnswer(q, presidentName) ?? geo2Answer(q) ?? mediaAnswer(q) ?? translateAnswer(q) ?? wordAnswer(q) ?? meaningAnswer(q) ?? factAnswer(q, ctx.facts ?? []) ?? wordAnswer(q, true);
 
+/** Of two people found, the one whose name is longer when it starts with the other's ("Martin Luther King Jr.", not
+ *  "Martin Luther", for "who was martin luther king jr"). */
+function longerPerson(q: string, a: string | null, b: string | null): string | null {
+  if (!a || !b || a === b) return a;
+  const who = (x: string) => (/^(.+?) (?:is|was|were) /.exec(x)?.[1] ?? "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+  const wa = who(a), wb = who(b), tq = q.toLowerCase().replace(/[^a-z ]/g, " ");
+  return wa && wb.length > wa.length && wb.startsWith(wa) && tq.includes(wb.split(" ").slice(0, 3).join(" ")) ? b : a;
+}
 /** A fun fact, different each time it's asked. */
 let facts: string[] | null = null;
 const funFact = (now: Date, seed: string) => {
-  facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/\byou\b|\byour\b|^(To |Use |Cook |Press |Open |Go )/.test(a));
+  facts ??= allFacts().map((f) => f.a).filter((a) => a.length > 40 && a.length < 220 && !/\byou\b|\byour\b|^(To |Use |Cook |Press |Open |Go )|^[^.:]*\bideas\b[^.:]*:/i.test(a));
   return pick([...facts, ...packSet("facts")], seed + now.getSeconds() + now.getMilliseconds(), now);
 };
 
@@ -525,6 +545,11 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
   if (about) {
     const x = (about[1] ?? about[2] ?? about[3]).trim();
     const w = last.q.replace(/[?!.]+$/, "").split(/\s+/);
+    // A number takes the place of the number like it ("and 20%?" after "what's 15% of 80").
+    if (/^\$?\d[\d.,]*%?$/.test(x)) {
+      const pct = x.endsWith("%"), at = w.findIndex((v) => /^\$?\d[\d.,]*%?$/.test(v) && v.endsWith("%") === pct);
+      if (at >= 0) { const a = know([...w.slice(0, at), x, ...w.slice(at + 1)].join(" "), ctx); if (a && a !== last.a) return { reply: a, actions: [], confident: true, kind: "answer" }; }
+    }
     // Swap a name in the last question for the new one, longest names (from the end) first.
     for (let n = Math.min(3, w.length - 1); n >= 1; n--) for (let i = w.length - n; i >= 1; i--) {
       const ask = [...w.slice(0, i), x, ...w.slice(i + n)].join(" ");
@@ -549,7 +574,82 @@ function followUp(q: string, ctx: OfflineContext): OfflineResult | null {
   return null;
 }
 
+/** Arise Offline AI's answer. Two questions in one ("what's the capital of France and Germany", "how tall is
+ *  Everest and K2") get both answers. */
 export function offlineAnswer(question: string, ctx: OfflineContext): OfflineResult {
+  const full = answerOne(question, ctx);
+  const both = full.kind === "answer" && full.confident ? twoInOne(question, full.reply, ctx) : null;
+  if (both) return { ...full, reply: both };
+  // "What is Easter" gets what it is and when it is next.
+  if (full.kind === "answer" && full.confident && /^(what('?s| is)|tell me about|explain|history of|why do we celebrate)\b/i.test(question.trim())) {
+    const when = holidayDate(question, ctx.now);
+    if (when && !full.reply.includes(when) && !/\b20\d\d\b/.test(full.reply)) return { ...full, reply: `${full.reply}\n\n${when}` };
+  }
+  return full;
+}
+function twoInOne(question: string, fullReply: string, ctx: OfflineContext): string | null {
+  const q = question.trim().replace(/[?!.]+$/, "");
+  const m = /^(.*\b(?:what|who|where|when|how|which|is|are|was|were|does|do|did)\b.*?)\s*,?\s+(?:and|&)\s+(.+)$/i.exec(q);
+  if (!m || /\bbetween\b|\b(difference|compare|vs|versus)\b/i.test(q) || m[2].split(/\s+/).length > 8) return null;
+  const left = answerOne(m[1], ctx);
+  if (left.kind !== "answer" || !left.confident) return null;
+  const turn = { q: m[1], a: left.reply, kind: "answer", at: Date.now() };
+  const rightQ = /^(what|who|where|when|how|which|is|are|was|were|does|do|did|can|why)\b/i.test(m[2]) ? m[2] : `what about ${m[2]}`;
+  const right = answerOne(rightQ, { ...ctx, history: [...(ctx.history ?? []), turn] });
+  if (right.kind !== "answer" || !right.confident || right.reply === left.reply || /closest thing I know/.test(left.reply + right.reply)) return null;
+  // Two answers about one thing ("a last will and testament") aren't two questions.
+  const start = (x: string) => x.toLowerCase().split(/\s+/).slice(0, 4).join(" ");
+  const said = (m[2].toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !/^(the|what|about|and)$/.test(w));
+  if (start(left.reply) === start(right.reply) || (said.length && said.every((w) => left.reply.toLowerCase().includes(w)))) return null;
+  // Only when the question as a whole got just one of the two answers (so "Romeo and Juliet" stays one thing).
+  if (fullReply !== left.reply && fullReply !== right.reply) return null;
+  return `${left.reply}\n\n${right.reply}`;
+}
+
+/** "what is the meaning of the word serendipity", "what does the word ubiquitous mean" → "what does serendipity
+ *  mean". With `loose`, also "serendipity meaning" and "what is the meaning of serendipity" (tried only when nothing
+ *  else knew them, so "gratitude meaning" keeps its fuller answer). */
+function wordMeaning(q: string, loose = false): string {
+  const t = q.trim().replace(/[?!.]+$/, "");
+  const m = /^(?:what(?:'s| is) the (?:meaning|definition) of the word|whats the meaning of the word|what does the word|define the word|meaning of the word|definition of the word|the meaning of the word)\s+["“']?([a-z'-]+)["”']?(?:\s+mean)?$/i.exec(t)
+    ?? (loose ? /^(?:what(?:'s| is) the (?:meaning|definition) of|whats the meaning of)\s+["“']?([a-z'-]+)["”']?$/i.exec(t) ?? /^["“']?([a-z'-]+)["”']?\s+(?:meaning|definition)$/i.exec(t) : null);
+  return m && !/^(life|it|this|that|love)$/i.test(m[1]) ? `what does ${m[1]} mean` : q;
+}
+/** The thing the last answers were about ("the Eiffel Tower", "dolphin"), for "how tall is it", "what do they eat". */
+function lastSubjects(ctx: OfflineContext): string[] {
+  const out: string[] = [];
+  const PRON = /\b(it|its|they|them|their|this|that|he|she|his|her|him)\b/i;
+  for (const h of [...(ctx.history ?? [])].reverse().slice(0, 6)) {
+    if (h.kind !== "answer" && h.kind !== "data") continue;
+    const t = h.q.toLowerCase().replace(/[?!.]+$/, "").trim();
+    const m = /^(?:what|who|where)(?: is|'s| are| was| were) (?:a |an |the )?(.+)$/.exec(t) ?? /^(?:tell me|teach me|talk) about (?:a |an |the )?(.+)$/.exec(t)
+      ?? /^(?:fun |interesting )?(?:facts?|info|information) (?:about|on) (?:a |an |the )?(.+)$/.exec(t) ?? /^(?:explain|describe|define) (?:a |an |the )?(.+)$/.exec(t)
+      ?? /^how (?:tall|big|old|far|long|deep|heavy|fast|large|high|wide|hot|cold|many people live in) (?:is |are |was |were )?(?:a |an |the )?(.+)$/.exec(t)
+      ?? /^who (?:invented|discovered|built|wrote|painted|founded|created|made|designed) (?:a |an |the )?(.+)$/.exec(t)
+      ?? /^how many \w+ (?:does|do|did|is|are|in|on) (?:a |an |the )?(.+?)(?: have| has)?$/.exec(t);
+    let x = m?.[1]?.trim();
+    if (!x || PRON.test(x) || x.split(/\s+/).length > 5) {
+      const a = /^(?:The |A |An )?([A-Z][\w'’.\- ]{1,40}?) (?:is|are|was|were|has|have|covers) /.exec(h.a);
+      x = a && !PRON.test(a[1]) ? a[1] : undefined;
+    }
+    if (x && !out.some((o) => o.toLowerCase() === x!.toLowerCase())) out.push(x.replace(/^(capital of|population of) /, ""));
+  }
+  return out;
+}
+/** "how tall is it", "what do they eat", "which is taller": asked again about what was just talked about. */
+function aboutLast(q: string, ctx: OfflineContext): string | null {
+  const subs = lastSubjects(ctx);
+  if (!subs.length) return null;
+  const t = q.replace(/[?!.]+$/, "");
+  const cmp = /^which (?:one )?(?:is|was|are|were) (\w+er|more \w+|older|bigger|taller|longer|larger|smaller|faster|heavier|deeper|higher|closer|farther)$/i.exec(t);
+  if (cmp && subs.length >= 2) return compare(`which is ${cmp[1]}, ${subs[1]} or ${subs[0]}`, (x) => know(x, ctx));
+  if (!/\b(it|its|they|them|their|this|that)\b/i.test(t) || /\b(what time is it|what day is it|is it (going to|gonna)|how is it going|it'?s)\b/i.test(t)) return null;
+  const s = subs[0].replace(/^(a|an|the) /i, "");
+  const ask = t.replace(/\b(its|their)\b/i, `${s}'s`).replace(/\b(it|they|them|this|that)\b/i, s);
+  return ask === t ? null : know(ask, ctx);
+}
+
+function answerOne(question: string, ctx: OfflineContext): OfflineResult {
   // A game in progress, or starting one.
   const game = playGame(question);
   if (game) return { reply: game.reply, actions: [], confident: true, kind: "chat" };
@@ -565,12 +665,16 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
     const list = [...(BUILT[kind] ?? []), ...packSet(kind as "advice" | "quotes" | "compliments")];
     return { reply: list[Math.floor(Math.random() * list.length)], actions: [], confident: true, kind: "chat" };
   }
+  // Poems and stories, written for Arise (the phone's own AI model writes them on phones that have one).
+  // Not "confident": with internet the cloud AI writes it, and the phone's own model when it has one.
+  const made = createAnswer(question);
+  if (made) return { reply: made.reply, actions: [], confident: false, kind: "write" };
   // Writing help reads their own words as typed (a typo to fix mustn't be auto-corrected first).
   const wrote = writeAnswer(question, ctx.now, ctx.history ?? [], ctx.name);
   if (wrote) return { reply: wrote.reply, actions: [], confident: true, kind: "write" };
   const pal = paletteFor(question);
   if (pal) return { reply: pal.reply, actions: [], confident: true, kind: "answer", visual: pal.visual };
-  const q = fixTyping(normalize(question), knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
+  const q = fixTyping(normalize(wordMeaning(question)), knownWord).replace(/^(hey |hi |ok |okay )?(ari|arise)[,:]?\s+/i, "").replace(/^(can you|could you|would you|will you|please|do you know|i want to know|i wanna know|i was wondering|quick question|question)[,:]?\s+/i, "").replace(/\s+please[.!]?$/i, "").trim();
   if (/^(help|what can you do|what do you do|how do (i|you) use (you|this)|commands)\??$/i.test(q)) return { reply: OFFLINE_HELP, actions: [], confident: true, kind: "help" };
   // Talking, and follow-ups about the last answer, before anything is read as a command ("okay" adds nothing).
   // "how are you in Spanish" is a translation, not small talk.
@@ -586,7 +690,7 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
   const subject = aboutWho && /^(who|what|when|where|how|which|is|was|did|does|were)\b/i.test(q) && /\b(he|she|his|her|him)\b/i.test(q) ? aboutWho : undefined;
   if (subject) {
     const ask = q.replace(/\b(his|her)\b/i, `${subject}'s`).replace(/\b(he|she|him)\b/i, subject);
-    const a = know(ask, ctx);
+    const a = ageAnswer(ask, ctx.now, (x) => know(x, ctx)) ?? know(ask, ctx);
     if (a) return { reply: a, actions: [], confident: true, kind: "answer" };
     // When they were born or died, from the short bio's years.
     const bio = know(`who was ${subject}`, ctx) ?? "";
@@ -634,10 +738,29 @@ export function offlineAnswer(question: string, ctx: OfflineContext): OfflineRes
     const r = COMMANDS(c, ctx, all);
     if (r) { actions.push(...r.actions); if (r.reply) notes.push(r.reply); }
   }
-  if (actions.length || notes.length) return { reply: notes.join(" "), actions, confident: actions.length > 0, kind: "action" };
+  // A question that only got a "how long was the walk?" back ("what is yoga", "when do babies start walking") wasn't
+  // a log entry: it goes on to the knowledge below.
+  // "benefits of yoga" isn't a log entry either, when Ari knows about it.
+  const knownInstead = !actions.length && notes.length && !isQ && !/\b(i|i'?m|i'?ve|i'?d|my|me|we|our)\b/i.test(q) ? know(q, ctx) : null;
+  if (knownInstead) return { reply: knownInstead, actions: [], confident: true, kind: "answer" };
+  if (actions.length || (notes.length && !isQ)) return { reply: notes.join(" "), actions, confident: actions.length > 0, kind: "action" };
   // A sum or conversion said without a question word ("12*7", "5 miles in km").
   const calc = know(q, ctx);
   if (calc) return { reply: calc, actions: [], confident: true, kind: "answer" };
+  const again = aboutLast(q, ctx);
+  if (again) return { reply: again, actions: [], confident: true, kind: "answer" };
+  const meant = wordMeaning(q, true);
+  const word = meant !== q ? know(meant, ctx) : null;
+  if (word) return { reply: word, actions: [], confident: true, kind: "answer" };
+  // Not known exactly: the closest thing Ari does know, said as that, rather than nothing (still not "confident", so
+  // the cloud AI or the phone's own model answers when it can).
+  const near = nearestFact(q);
+  if (near) return { reply: `I don't have an exact answer to that offline. Here's the closest thing I know:\n\n${near}`, actions: [], confident: false, kind: "help" };
   return { reply: dontKnow(q, ctx.now), actions: [], confident: false, kind: "help" };
+}
+/** The fact closest to a question nobody answered, when it's clearly about the same thing. */
+function nearestFact(q: string): string | null {
+  if (q.trim().split(/\s+/).length < 3) return null;
+  return relatedFacts(q, 1, true)[0] ?? null;
 }
 void niceClock;

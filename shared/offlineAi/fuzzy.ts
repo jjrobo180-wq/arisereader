@@ -88,9 +88,15 @@ export function findEntity<T>(q: string, list: T[], names: (x: T) => string[], e
       const joined = nw.join(" ");
       for (let i = 0; i + nw.length <= qw.length; i++) {
         const cand = qw.slice(i, i + nw.length).join(" ");
-        const d = cand === joined ? 0 : joined.length < exactBelow ? 9 : editDistance(cand, joined, allowed(joined));
+        // A letter or two off counts ("voltage" isn't "voltaren", "moraine" isn't "migraine"),
+        // and never when what they typed is itself a word Ari knows ("ireland" isn't a typo for "iceland").
+        // (Two letters off only when what they typed is long too; one letter off by the name's length: "japn" is Japan.)
+        const room = allowed(joined);
+        let d = cand === joined ? 0 : joined.length < exactBelow || (nw.length === 1 && extraKnown(cand)) ? 9 : editDistance(cand, joined, room);
+        // (Two letters off only when the word starts the same: "scratching" isn't "stretching".)
+        if (d === 2 && (allowed(cand) < 2 || cand.slice(0, 3) !== joined.slice(0, 3))) d = 9;
         const exact = d === 0, bestExact = bestD === 0;
-        if (d <= allowed(joined) && ((exact && !bestExact) || (exact === bestExact && (joined.length > bestLen || (joined.length === bestLen && d < bestD))))) { best = x; bestLen = joined.length; bestD = d; }
+        if (d <= room && ((exact && !bestExact) || (exact === bestExact && (joined.length > bestLen || (joined.length === bestLen && d < bestD))))) { best = x; bestLen = joined.length; bestD = d; }
       }
     }
   }
@@ -112,5 +118,8 @@ let extraWords: Set<string> | null = null;
 export function addVocab(data: () => unknown) { extraText.push(data); extraWords = null; }
 export function extraKnown(w: string): boolean {
   extraWords ??= new Set(extraText.map((f) => JSON.stringify(f())).join(" ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9']+/).filter((x) => x.length >= 4));
-  return extraWords.has(w) || extraWords.has(w.replace(/s$/, ""));
+  if (extraWords.has(w) || extraWords.has(w.replace(/s$/, ""))) return true;
+  // The same word with an ending ("scratching" is "scratch", "baking" is "bake"), so it isn't "fixed" into another.
+  const base = w.replace(/(ing|ed|es|er|ly)$/, "");
+  return base.length >= 4 && base !== w && (extraWords.has(base) || extraWords.has(`${base}e`) || (/(.)\1$/.test(base) && extraWords.has(base.slice(0, -1))));
 }

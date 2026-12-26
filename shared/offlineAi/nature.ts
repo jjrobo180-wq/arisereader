@@ -224,6 +224,10 @@ const bare = (n: string) => n.replace(/ \(.*\)/, "");
 export function natureAnswer(q: string): string | null {
   const t = plainWords(q).join(" ");
   if (/\bhow long\b.*\blive\b|\blifespan\b|\bhow old\b/.test(t)) return null;
+  // Food questions about the animal, not questions about what it eats: "how long to cook chicken", "can dogs eat
+  // grapes" (whether a food is safe for a pet), "is turkey healthy", "chicken recipes".
+  if (/\b(cook|cooks|cooking|cooked|bake|baked|roast|roasted|grill|grilled|fry|fried|boil|boiled|smoke|smoked|thaw|defrost|marinate|recipe|recipes|oven|temperature|temp|internal|done|calories|protein|healthy|serve|leftovers?|fridge|freezer|raw|undercooked)\b/.test(t)) return null;
+  if (/\b(can|could|should|is it (?:ok|okay|safe|bad)(?: for)?|are|is) (?:my )?(?:a |an |the )?\w+ (?:eat|have|drink)\b|\b(safe|toxic|poisonous|bad|ok|okay) for (?:my )?\w+\b/.test(t)) return null;
   if (!/\b(eat|eats|food|diet|feed on|live|lives|habitat|found|mammal|reptile|bird|fish|insect|amphibian|kind of animal|type of animal|big|large|tall|long|heavy|weigh|size)\b/.test(t)) return null;
   const a = findEntity(q, ANIMALS, (x) => [x.name, x.plural, bare(x.name), x.name.replace(/ \((.*)\)/, " $1"), ...(/\((.*)\)/.exec(x.name) ? [/\((.*)\)/.exec(x.name)![1]] : [])].filter((n) => n.length >= 3), 7);
   if (!a) return null;

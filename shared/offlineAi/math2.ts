@@ -15,8 +15,38 @@ const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
 const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString("en-US") : (Math.round(n * 10000) / 10000).toLocaleString("en-US", { maximumFractionDigits: 4 }));
 const nums = (s: string) => (s.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 
+const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+/** Everyday money and measuring sums said in words: splitting a bill, saving every month, feet and inches. */
+export function wordSums(t: string): string | null {
+  // "split a $60 bill 4 ways", "divide $85 between 3 people", "split $120 4 ways with a 20% tip".
+  let m = /\b(?:split|divide|share)\s+(?:a |the |our )?\$?(\d+(?:\.\d+)?)\s*(?:dollars?\s*)?(?:bill|check|tab|dinner|meal|cost)?\s*(?:(?:with|plus|and)\s+(?:a\s+)?(\d+(?:\.\d+)?)\s*%\s*tip\s*)?(?:\s*(?:between|among|by|for|into)\s+)?(\d+)\s*(?:ways|people|persons|friends|of us)?(?:\s*(?:with|plus|and)\s+(?:a\s+)?(\d+(?:\.\d+)?)\s*%\s*tip)?\b/.exec(t);
+  if (m && Number(m[3]) >= 2) {
+    const total = Number(m[1]), tip = Number(m[2] ?? m[4] ?? 0), n = Number(m[3]);
+    const all = total * (1 + tip / 100), each = Math.round((all / n) * 100) / 100;
+    return tip ? `With a ${tip}% tip the total is ${money(Math.round(all * 100) / 100)}, so each of ${n} people pays ${money(each)}.` : `${money(total)} split ${n} ways is ${money(each)} each.`;
+  }
+  // "if I save $100 a month, how much will I have in a year".
+  m = /\bsave\s+\$?(\d+(?:\.\d+)?)\s*(?:dollars?\s*)?(?:a|per|each|every)\s+(day|week|month|year)\b.*?\b(?:in|after|for|by)\s+(a|an|one|two|three|four|five|six|ten|\d+)\s+(days?|weeks?|months?|years?)\b/.exec(t);
+  if (m) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10 };
+    const perYear: Record<string, number> = { day: 365, week: 52, month: 12, year: 1 };
+    const n = words[m[3]] ?? Number(m[3]), unit = m[4].replace(/s$/, "");
+    const periods = Math.round((n / perYear[unit]) * perYear[m[2]] * 100) / 100;
+    const total = Math.round(Number(m[1]) * periods * 100) / 100;
+    return `Saving ${money(Number(m[1]))} a ${m[2]} for ${n} ${unit}${n === 1 ? "" : "s"} adds up to ${money(total)}, before any interest.`;
+  }
+  // "5 feet 10 inches in cm", "5'10\" to meters".
+  m = /\b(\d+)\s*(?:feet|foot|ft|')\s*(\d+(?:\.\d+)?)\s*(?:inches|inch|in|"|”)?\s*(?:to|in|into|=)\s*(cm|centimeters?|centimetres?|meters?|metres?|m)\b/.exec(t);
+  if (m) {
+    const cm = (Number(m[1]) * 12 + Number(m[2])) * 2.54;
+    return /^c/.test(m[3]) ? `${m[1]} ft ${m[2]} in is about ${Math.round(cm * 10) / 10} cm.` : `${m[1]} ft ${m[2]} in is about ${Math.round(cm) / 100} m.`;
+  }
+  return null;
+}
 export function moreMath(q: string, now: Date): string | null {
   const t = q.toLowerCase().replace(/,(?=\d{3}\b)/g, "");
+  const said = wordSums(t);
+  if (said) return said;
   // Roman numerals both ways.
   const toR = /\b(\d{1,4})\s+(?:in|to|as|into)\s+roman(?: numerals?)?\b|\broman numerals? (?:for|of)\s+(\d{1,4})\b/.exec(t);
   if (toR) { const n = Number(toR[1] ?? toR[2]); if (n >= 1 && n <= 3999) return `${fmt(n)} in Roman numerals is ${toRoman(n)}.`; return "Roman numerals only go from 1 to 3,999."; }

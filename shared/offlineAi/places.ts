@@ -314,6 +314,11 @@ export function placeAnswer(q: string): string | null {
   }
   if (/\b(currency|money)\b/.test(t) && co) return `${Named(co)} uses the ${co.currency}.`;
   if (/\bcontinent\b/.test(t) && co) return `${Named(co)} is in ${co.continent}.`;
+  // "where is Peru", "where is Japan located": the continent and the capital (a state's region is in the pack).
+  if (/\b(where is|where'?s|where are|located|location of|where on (the )?(map|earth))\b/.test(t) && co && !wantsState && !/\b(capital|city|cities|river|mountain|lake|park|tower|bridge|museum|monument)\b/.test(t)) {
+    if (co.name === "Georgia" && !/\bcountry\b/.test(t)) return "The country of Georgia is in the Caucasus, where Europe meets Asia, on the Black Sea; its capital is Tbilisi. The US state of Georgia is in the southeastern United States; its capital is Atlanta.";
+    return `${Named(co)} is a country in ${co.continent}. Its capital is ${co.capital}.`;
+  }
   if (/\b(abbreviation|abbreviated|postal code)\b/.test(t) && st) return `${st.name}'s abbreviation is ${st.abbr}.`;
   // Planets.
   const pl = findIn(PLANET_LIST, (p) => [p.name], q);

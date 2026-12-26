@@ -73,6 +73,8 @@ export function shorten(text: string): string {
 
 // ---- Formal and casual ----
 const FORMAL: [RegExp, string][] = [
+  [/\basap\b/gi, "as soon as possible"], [/\bfyi\b/gi, "for your information"], [/\bbtw\b/gi, "by the way"], [/\bthx\b|\bty\b/gi, "thank you"], [/^(hiya|yo|sup)\b[,!]?\s*/i, "Hello, "],
+  [/\bgonna\b/gi, "going to"], [/\bwanna\b/gi, "want to"], [/\bgotta\b/gi, "have to"], [/\bkinda\b/gi, "somewhat"], [/\byeah\b|\byep\b|\byup\b/gi, "yes"], [/\bnope\b/gi, "no"],
   [/\b(tmrw|tmr|tmw|2moro|2morrow)\b/gi, "tomorrow"], [/\s*\b(lol|lmao|haha+|hehe|rofl)\b/gi, ""], [/\bu\b/gi, "you"], [/\bur\b/gi, "your"], [/\b(pls|plz)\b/gi, "please"],
   [/\bidk\b/gi, "I do not know"], [/\brn\b/gi, "right now"], [/\b(bc|cuz|cos)\b/gi, "because"], [/\bw\//gi, "with "], [/\bthru\b/gi, "through"], [/\btho\b/gi, "though"],
   [/(^|[.!?]\s+|,\s+)(can't|cannot|won't|will not) make it\b/gi, "$1I $2 make it"],
@@ -102,9 +104,21 @@ export const formal = (t: string) => fixText(swap(t, FORMAL).replace(/\s*,\s*(Th
 export const casual = (t: string) => swap(t, CASUAL);
 
 // ---- Messages from templates ----
-type Slots = { to: string; toName: string; about: string; when: string; me: string; kind: "email" | "note" | "text" | "letter" | "card" };
+type Slots = { to: string; toName: string; about: string; when: string; me: string; kind: "email" | "note" | "text" | "letter" | "card"; /** What it's for: "my birthday party". */ event?: string };
 const fill = (s: string, v: Slots) => s.replace(/ on \{when\}/g, v.when && /^(today|tomorrow|yesterday|tonight)$/.test(v.when) ? " {when}" : " on {when}").replace(/\{to\}/g, v.toName || "[Name]").replace(/\{about\}/g, v.about || "[what it's about]").replace(/\{when\}/g, v.when || "[day]").replace(/\{me\}/g, v.me || "[Your name]");
 const TEMPLATES: { re: RegExp; title: string; subject?: string; body: (v: Slots) => string }[] = [
+  // Before the plain thank-you note: these say more about what's wanted.
+  { re: /\b(after (the |my |an |our )?interview|interview thank|thank(s| you)\b.{0,30}\binterview)\b/i, title: "Thank-you after an interview", subject: "Thank you for your time", body: () => `Hi {to},\n\nThank you for taking the time to meet with me about the [job title] role. I enjoyed learning more about [something specific you discussed], and I'm even more excited about the chance to join the team.\n\n[One line on why you're a strong fit.]\n\nPlease let me know if there's anything else I can send. I look forward to hearing from you.\n\nBest regards,\n{me}` },
+  { re: /\b(day off|days off|time off|pto|vacation (days?|request|time)|leave request|request(ing)? leave|take (a |the )?day|personal day)\b/i, title: "Time-off request", subject: "Time-off request: {when}", body: () => `Hi {to},\n\nI'd like to request ${"{when}"} off [for a personal matter / for a family event]. I'll make sure [my work is covered / my tasks are finished] before then, and [coworker's name] has agreed to help with anything urgent.\n\nPlease let me know if that works, or if you'd like me to adjust anything.\n\nThank you,\n{me}` },
+  { re: /\b(raise|salary increase|pay increase|more money at work|promotion)\b/i, title: "Asking for a raise", subject: "Request to discuss my compensation", body: () => `Hi {to},\n\nCould we find time in the next week or two to talk about my role and compensation?\n\nOver the past [time period], I've [accomplishment, with a number if you can], [second accomplishment], and taken on [new responsibility]. I've also looked at typical pay for similar roles in our area, and I'd like to discuss an adjustment to [amount or range].\n\nI really enjoy working here and want to keep growing with the team. Thank you for considering it.\n\nBest,\n{me}` },
+  { re: /\b(extension|more time|extend (the |my )?deadline|deadline extension|late (assignment|homework|paper))\b/i, title: "Asking for an extension", subject: "Request for an extension on {about}", body: () => `Hi {to},\n\nI'm writing to ask for a short extension on [assignment or project], currently due [date]. [Brief, honest reason.] I've already [what you've finished so far], and I can have it to you by [new date].\n\nThank you for considering this, and please let me know if that works.\n\nBest,\n{me}` },
+  { re: /\b(landlord|repair request|maintenance request|(something|it|the \w+) (is )?broken|needs? (to be )?(fixed|repaired)|leak|leaking)\b/i, title: "Repair request", subject: "Repair needed at [your address/unit]", body: () => `Hi {to},\n\nI'm writing to let you know that [what's broken, e.g. the kitchen sink is leaking] in [unit/address] since [date]. [How it's affecting you.]\n\nCould you please arrange a repair? I'm available [days/times], and you're welcome to enter with notice if I'm not home.\n\nThank you,\n{me}\n[Phone number]` },
+  { re: /\b(invite|invitation|inviting)\b(?!.*\b(decline|accept)\b)/i, title: "Invitation", subject: "You're invited!", body: (v) => `Hi {to},\n\nI'd love for you to come to ${v.event ?? "[event]"}${v.when ? " on {when}" : " on [day and date]"} at [time], at [place]. [What to expect: food, games, dress code.]\n\nPlease let me know by [date] if you can make it. I hope to see you there!\n\n{me}` },
+  { re: /\b(gentle reminder|friendly reminder|remind(er)? (email|message|note|text)|reminding (them|him|her|everyone))\b/i, title: "Friendly reminder", subject: "Friendly reminder: {about}", body: (v) => `Hi {to},\n\nJust a friendly reminder about ${v.about ? "{about}" : "[what's coming up]"}${v.when ? " {when}" : " on [date]"}. [Anything they need to bring or do.]\n\nLet me know if you have any questions.\n\nThanks,\n{me}` },
+  { re: /\b(favor|ask(ing)? for help|need (your |some )?help with|could you help)\b/i, title: "Asking a favor", subject: "A quick favor", body: () => `Hi {to},\n\nI hope you're doing well. I wanted to ask a small favor: could you [the favor] by [when]? [Why it would help.]\n\nNo pressure at all if you're busy; I completely understand. Thank you either way!\n\n{me}` },
+  { re: /\b(love (note|letter|message|text)|anniversary|miss you|romantic)\b/i, title: "Love note", body: () => `{to},\n\nI just wanted to tell you how much I love you. [A favorite memory together.] You make ordinary days feel special, and I'm so grateful you're mine.\n\n[Something you're looking forward to together.]\n\nAll my love,\n{me}` },
+  { re: /\b(christmas|holiday|new year'?s?|season'?s) (card|message|greeting|greetings|wishes|letter|text)\b|\bmerry christmas (message|text|card)\b/i, title: "Holiday message", body: () => `Dear {to},\n\nWishing you a merry Christmas and a happy New Year! I hope this season brings you rest, laughter and time with the people you love. [A personal line: a memory from this year, or something you're looking forward to.]\n\nWarmly,\n{me}` },
+  { re: /\b(farewell|goodbye|leaving|last day|retir(e|ing|ement)|moving away)\b/i, title: "Farewell message", subject: "Thank you, and goodbye for now", body: () => `Hi {to},\n\n[Today is my last day / You're leaving soon], and I wanted to say thank you. Working with you has meant a lot to me, especially [a specific memory or thing you'll miss].\n\nI'd love to stay in touch: [your email or phone]. Wishing you all the best in what comes next.\n\n{me}` },
   { re: /\b(thank|thanks|thank-you|thank you)\b/i, title: "Thank-you note", subject: "Thank you", body: (v) => `Hi {to},\n\nThank you so much for ${v.about ? "{about}" : "[what they did]"}. It really meant a lot to me, and I'm grateful for your kindness.\n\nThanks again,\n{me}` },
   { re: /\b(absent|absence|excuse|out sick|sick note|miss(ed|ing)? (school|class))\b|\b(note|email|letter) (to|for) (the |my )?(teacher|school)\b/i, title: "Absence note", subject: "Absence on {when}", body: () => `Dear {to},\n\nPlease excuse [child's name] from school on {when}. ${"[He/She/They] [was/will be] absent because of {about}."}\n\nPlease let me know if there's any work [he/she/they] should make up. Thank you for your understanding.\n\nSincerely,\n{me}\n[Phone number]` },
   { re: /\b(sick day|calling (in )?sick|call (in )?sick|not feeling well|can'?t come (in|to work)|out of work|(i'?m|i am|feeling|been|being|got|getting) sick|sick (today|tomorrow))\b/i, title: "Sick day email", subject: "Out sick {when}", body: () => `Hi {to},\n\nI'm not feeling well and won't be able to come in {when}. I'll keep an eye on email for anything urgent, and [coworker's name] can help with [task] while I'm out.\n\nI expect to be back [day]. Thank you for understanding.\n\nBest,\n{me}` },
@@ -136,7 +150,8 @@ function slots(q: string, now: Date, me?: string): Slots {
   const aboutM = /\b(?:for|about|regarding|because(?: of)?|since|on)\s+(?!(?:my|the|a)\s+(?:boss|teacher)\b)(.+?)(?:\s+(?:to|for)\s+(?:my|the|our)\s+(?:\w+))?[.?!]*$/i.exec(q.replace(toM?.[0] ?? "\u0000", " "));
   let about = aboutM ? aboutM[1].replace(/\b(today|tomorrow|tonight|yesterday|on \w+day|next \w+|this \w+)\b/gi, "").replace(/\s+/g, " ").trim() : "";
   if (/^(being|me|him|her|it|that|this)$/i.test(about)) about = "";
-  return { to: toM?.[1] ?? "", toName, about, when: w.date ? niceDay(w.date, dayKey(now)) : /\btoday\b/i.test(q) ? "today" : "", me: me ?? "", kind };
+  const ev = /\b(?:to|for) (?:my |our |the |a |an )?((?:[\w'-]+ ){0,3}(?:party|dinner|lunch|brunch|wedding|shower|bbq|barbecue|cookout|game night|celebration|picnic|meeting|event|graduation|reunion|playdate|sleepover|potluck|gathering))\b/i.exec(q)?.[1];
+  return { to: toM?.[1] ?? "", toName, about, when: w.date ? niceDay(w.date, dayKey(now)) : /\btoday\b/i.test(q) ? "today" : "", me: me ?? "", kind, ...(ev ? { event: /^(birthday|wedding|graduation)/i.test(ev) ? `my ${ev}` : `our ${ev}` } : {}) };
 }
 
 /** The text to work on: after a colon or in quotes, or else the last thing written in this chat. */
@@ -148,6 +163,20 @@ function target(q: string, history: Turn[]): string {
   return last ? last.a.replace(/^\*\*[^*]+\*\*\n\n?/, "").replace(/^Subject: .*\n\n/, "").replace(/\n\n_[^_]+_$/, "").trim() : "";
 }
 
+const SUM_STOP = new Set("the a an and or but of to in on at for with by from is are was were be been being it its this that these those as if then than so not no we you they he she i me my our your their his her them us will would can could should may might must do does did have has had there here about into over after before also just very more most some any all each".split(" "));
+/** The main points of a piece of text, picked out of it: the sentences that share the most important words with the
+ *  rest, kept in their order (an "extractive" summary, done on the device). */
+export function summarize(text: string): { summary: string; points: string[] } {
+  const sentences = text.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+["”')]*|[^.!?]+$/g)?.map((x) => x.trim()).filter((x) => x.length > 2) ?? [];
+  if (sentences.length <= 2) return { summary: sentences.join(" "), points: sentences };
+  const words = (x: string) => x.toLowerCase().match(/[a-z0-9'’]+/g)?.filter((w) => w.length > 2 && !SUM_STOP.has(w)) ?? [];
+  const freq = new Map<string, number>();
+  for (const s of sentences) for (const w of new Set(words(s))) freq.set(w, (freq.get(w) ?? 0) + 1);
+  const score = sentences.map((s, i) => { const ws = words(s); return ws.reduce((a, w) => a + (freq.get(w) ?? 0), 0) / Math.sqrt(ws.length || 1) + (i === 0 ? 1.5 : 0) + (/\b\d|\b(must|need|please|important|deadline|due|by)\b/i.test(s) ? 0.8 : 0); });
+  const keep = Math.max(1, Math.min(4, Math.round(sentences.length / 3)));
+  const top = score.map((v, i) => [v, i] as const).sort((a, b) => b[0] - a[0]).slice(0, keep).map(([, i]) => i).sort((a, b) => a - b);
+  return { summary: top.map((i) => sentences[i]).join(" "), points: sentences.filter((s) => /\b\d|\b(must|need|please|bring|deadline|due|by|moved|cancel|cancelled|change|changed)\b/i.test(s)).slice(0, 4) };
+}
 /** Writing help, or null when the message isn't asking for it. */
 export function writeAnswer(question: string, now: Date, history: Turn[] = [], me?: string): WriteReply | null {
   const q = question.trim();
@@ -157,6 +186,23 @@ export function writeAnswer(question: string, now: Date, history: Turn[] = [], m
     if (!text) return { reply: "Paste the text after a colon, like: fix the spelling: i definately recieved it", kind: "write" };
     const r = fixText(text);
     return { reply: r.changes.length ? `**Fixed**\n\n${r.text}\n\n_Changes: ${r.changes.slice(0, 8).join("; ")}${r.changes.length > 8 ? "…" : ""}_` : `I didn't find any spelling or grammar mistakes I know how to fix.\n\n${text}`, kind: "write" };
+  }
+  // Summarize: the main sentences, and the details to act on.
+  if (/^(please )?(summari[sz]e|sum up|tl;?dr|give me (a |the )?(summary|gist|key points|main points)( of)?|what are the (key|main) points( of)?|key points( of)?)\b/i.test(q)) {
+    // "Summarize Moby-Dick" is about a book, not text to shorten: only text they gave, or "summarize this".
+    const given = /["“][\s\S]{3,}["”]\s*$|^[^:\n]{0,80}:\s*\S/.test(q);
+    if (!given && !/^(please )?(summari[sz]e|sum up|tl;?dr|give me (a |the )?(summary|gist|key points|main points)( of)?|key points( of)?)\s*(this|that|it|my \w+|the text|this text|for me)?\s*[.!?]*$/i.test(q)) return null;
+    const text = target(q, history);
+    if (!text) return { reply: "Paste the text after a colon, like: summarize this: (your text)", kind: "write" };
+    const r = summarize(text);
+    const pts = r.points.filter((p) => !r.summary.includes(p));
+    return { reply: `**Summary**\n\n${r.summary}${pts.length ? `\n\n**Also worth noting**\n${pts.map((p) => `- ${p}`).join("\n")}` : ""}`, kind: "write" };
+  }
+  // Rewrite: tidy the wording and fix the spelling.
+  if (/^(please )?(rewrite|re-?word|rephrase|reword|paraphrase|clean up|improve|polish)( this| it| that| my \w+)?\s*:/i.test(q)) {
+    const text = target(q, history);
+    const out = fixText(swap(text, FORMAL)).text;
+    return { reply: `**Rewritten**\n\n${out}${out === text ? "\n\n_It already reads well; I didn't find anything to change._" : ""}`, kind: "write" };
   }
   if (/^(please )?(make (it|this|that|my \w+) (shorter|more concise|brief(er)?)|shorten|trim|cut down|condense|tighten)\b/i.test(q)) {
     const text = target(q, history);
@@ -173,7 +219,7 @@ export function writeAnswer(question: string, now: Date, history: Turn[] = [], m
     return { reply: `**${up ? "More formal" : "More casual"}**\n\n${out}${out === text ? "\n\n_I didn't find words to change; it may already be that tone._" : ""}`, kind: "write" };
   }
   // Write a message.
-  if (!/^(please )?(help me )?(write|draft|compose|make|create|give me|i need)\b.{0,40}\b(email|e-mail|note|letter|message|text|card|reply|response|dm)\b/i.test(q) && !/\b(email|note|letter|message|text|card) (to|for) .{0,40}\b(saying|that says|about|for)\b/i.test(q)) return null;
+  if (!/^(please )?(help me )?(write|draft|compose|make|create|give me|i need)\b.{0,40}\b(email|e-mail|note|letter|message|text|card|reply|response|dm|invitation|invite|announcement)\b/i.test(q) && !/\b(email|note|letter|message|text|card) (to|for) .{0,40}\b(saying|that says|about|for)\b/i.test(q)) return null;
   const t = TEMPLATES.find((x) => x.re.test(q));
   const v = slots(q, now, me);
   const tip = "_Fill in the [brackets]. Say \"make it more formal\", \"more casual\" or \"shorter\" to change it._";

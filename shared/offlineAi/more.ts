@@ -76,6 +76,19 @@ const FEEL: [RegExp, number][] = [
   [/\b(tired|stressed|anxious|sad|down|worried|overwhelmed|frustrated|exhausted|lonely|sick|grumpy|annoyed|nervous|drained|irritated|upset|cranky|unmotivated)\b/, 2],
   [/\b(terrible|awful|horrible|miserable|depressed|hopeless|the worst|devastated)\b/, 1],
 ];
+// What Ari says back to a feeling (the check-in is logged either way).
+const FEEL_BACK: [RegExp, string][] = [
+  [/\b(stressed|overwhelmed)\b/, "Stress is tough. Try a few slow breaths (in for 4, out for 6), then pick just one small thing to do next. Want help breaking your to-dos into steps?"],
+  [/\b(anxious|nervous|worried)\b/, "That's a hard feeling. Slow breathing helps: in for 4, hold for 4, out for 6. Naming what's worrying you, or writing it down, can shrink it a little."],
+  [/\b(sad|down|upset)\b/, "I'm sorry you're feeling down. Be gentle with yourself today. A short walk, some daylight, or a message to someone you like can help a little."],
+  [/\blonely\b/, "I'm sorry you're feeling that way. Reaching out to one person, even with a short text, can help."],
+  [/\b(tired|exhausted|drained)\b/, "Rest counts as productive. A glass of water, a short break, or an early night can help."],
+  [/\bsick\b/, "Feel better soon. Rest, fluids, and see a doctor if it gets worse or doesn't improve."],
+  [/\b(frustrated|annoyed|irritated|grumpy|cranky)\b/, "That's frustrating. A few minutes away from whatever's causing it can reset things."],
+  [/\bunmotivated\b/, "Start tiny: pick one task that takes 5 minutes and just do that. Momentum usually follows."],
+  [/\bbored\b/, "Want a joke, a riddle, a fun fact, or a quick 10-minute workout idea?"],
+  [/\b(grateful|blessed|proud)\b/, "That's wonderful. Moments like that are worth noticing."],
+];
 /** "I'm feeling stressed", "feeling great today", "mood: tired": into today's mood check-in. */
 export function feeling(q: string, now: Date): Out {
   const m = /^(?:i\s*'?\s*a?m\s+(?:feeling\s+|so\s+|really\s+|very\s+|kinda\s+|kind of\s+|pretty\s+)*|i\s+feel\s+(?:so\s+|really\s+|very\s+)?|feeling\s+(?:so\s+|really\s+)?|my mood is\s+|mood\s*[:=-]\s*|log (?:my )?mood\s*(?:as\s+)?[:-]?\s*)(.+)$/i.exec(clean(q));
@@ -85,7 +98,9 @@ export function feeling(q: string, now: Date): Out {
   if (!hit) return null;
   // Someone feeling hopeless or worse gets a kind word as well; the log is still theirs.
   const care = hit[1] === 1 ? " I'm sorry it's so hard right now. If you're struggling, please reach out to someone you trust, or call or text 988 (in the US) to talk to someone any time." : "";
-  return { actions: [{ type: "log_day", text: cap(clean(q)), mood: hit[1], date: dayKey(now) }], ...(care ? { reply: `Logged how you're feeling.${care}` } : {}) };
+  // A word back, the way a friend would answer, as well as the check-in.
+  const word = care || ` ${FEEL_BACK.find(([re]) => re.test(said))?.[1] ?? (hit[1] >= 4 ? "Love to hear that!" : hit[1] === 2 ? "I'm sorry it's a rough one. Want a joke, a fun fact, or help picking one small next step?" : "Thanks for checking in.")}`;
+  return { actions: [{ type: "log_day", text: cap(clean(q)), mood: hit[1], date: dayKey(now) }], reply: `Logged how you're feeling.${word}` };
 }
 
 // ── Several to-dos at once ────────────────────────────────────────────────────────────────────────────────

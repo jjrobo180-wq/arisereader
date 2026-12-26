@@ -546,7 +546,7 @@ export function geo2Answer(q: string): string | null {
     if (/\b(where|countries|through|flow|located)\b/.test(t)) return `The ${r[0]} flows through ${r[2]}, into ${r[3]}.`;
   }
   const m = findEntity(q, MOUNTAINS, (x) => [x[0], x[0].replace(/^Mount /, "")].filter((n) => n.length >= 2));
-  if (m && /\b(tall|high|height|elevation|where|located|how big)\b/.test(t)) return /\b(where|located)\b/.test(t) ? `${m[0]} is in ${m[2]}.` : `${m[0]} is ${/about/.test(m[1]) ? m[1] : m[1]} feet (about ${Math.round(Number(m[1].replace(/[^\d]/g, "")) * 0.3048).toLocaleString("en-US")} m) tall, in ${m[2]}.`;
+  if (m && /\b(tall|high|height|elevation|where|located|how big)\b/.test(t)) return /\b(where|located)\b/.test(t) ? `${m[0]} is ${/\bborder\b/.test(m[2]) ? "on" : "in"} ${m[2]}.` : `${m[0]} is ${/about/.test(m[1]) ? m[1] : m[1]} feet (about ${Math.round(Number(m[1].replace(/[^\d]/g, "")) * 0.3048).toLocaleString("en-US")} m) tall, in ${m[2]}.`;
   const o = findEntity(q, OTHER, (x) => [x[0]].filter((n) => n.length >= 4));
   if (o && /\b(what|where|tell me about|facts?|how (big|deep|large))\b/.test(t)) return `${o[0]}: ${o[2]}.`;
   const c = findEntity(q, CITIES, (x) => [x[0], x[0].replace(/ \(.*\)/, "")].filter((n) => n.length >= 4));

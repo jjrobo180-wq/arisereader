@@ -46,7 +46,8 @@ test("the app's own replies keep working", () => {
   assert.match(ask("i want to die"), /not have to go through it alone|don't have to go through it alone/);
   for (const q of ["i'm sad", "i'm stressed", "remind me to journal tonight", "add tea to my shopping list"]) assert.equal(at(q).kind, "action", q);
   assert.equal(at("im bored").kind, "chat");
-  assert.match(ask("tell me a story"), /Once upon a time/);
+  // A whole story now (shared/offlineAi/create.ts), not the one-line one.
+  assert.match(ask("tell me a story"), /The end\.$/);
   assert.match(ask("lets play hangman"), /Hangman/);
   for (const q of ["what is a good deal", "do you hate mondays", "how do you get there"]) assert.doesNotMatch(ask(q), /grief|letting you down|I'm here/, q);
 });

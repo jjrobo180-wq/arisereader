@@ -20,7 +20,8 @@ test("every animal, food and job answers, asked more than one way", () => {
   installPack(buildPack(""));
   for (const [n, , a] of ANIMALS) { assert.equal(ask(`what's ${art(n)} ${n}`), a, n); assert.equal(ask(`what is ${art(n)} ${n}?`), a, n); }
   for (const [n, , a] of FOODS) { assert.equal(ask(`what is ${n}`), a, n); assert.equal(ask(`what's in ${n}`), a, n); }
-  for (const [n, , a] of JOBS) { assert.equal(ask(`what does ${art(n)} ${n} do`), a, n); assert.equal(ask(`how do I become ${art(n)} ${n}`), a, n); }
+  // "How do I become an astronaut" gets the fuller NASA requirements (qa3.ts), which say more about becoming one.
+  for (const [n, , a] of JOBS) { assert.equal(ask(`what does ${art(n)} ${n} do`), a, n); const b = ask(`how do I become ${art(n)} ${n}`); assert.ok(b === a || (n === "astronaut" && /To become a NASA astronaut/.test(b)), n); }
   assert.match(ask("what's an orca"), /largest member of the dolphin family/);
   assert.match(ask("what's a killer whale"), /largest member of the dolphin family/);
 });
