@@ -2222,7 +2222,9 @@ const APPLE_ART = `.ps-art{-webkit-mask-image:linear-gradient(180deg,#000 66%,tr
 function Cover({ art, alt, eager, playing, children }: { art: string; alt: string; eager: boolean; playing: boolean; children?: ReactNode }) {
   const big = hiRes(art, 1200);
   const run = (a: string) => (playing ? a : "none");
-  return <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px)] max-w-full">
+  // As big as the screen allows, and never so big that the words and buttons under it go past the card's bottom
+  // (19rem: the space above it and everything below it).
+  return <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px,calc(100cqh-19rem))] max-w-full">
     <style>{COVER_MOTION}</style>
     <img src={big} alt="" aria-hidden referrerPolicy="no-referrer" className="es-m pointer-events-none absolute inset-[4%] h-[92%] w-[92%] rounded-[28px] object-cover blur-[60px]" style={{ animation: run("esGlow 7s ease-in-out infinite"), opacity: playing ? undefined : 0.3, transition: "opacity 1s" }} />
     <div className="es-m relative h-full w-full" style={{ animation: run("esBreathe 6s ease-in-out infinite") }}>
@@ -2333,7 +2335,9 @@ function Card(p: CardProps) {
     </article>;
   }
 
-  return <article data-i={p.i} className="relative h-full snap-start overflow-hidden [scroll-snap-stop:always]" aria-label={ep ? `${ep.title}, ${item.show.name}` : item.show.name}>
+  // The card is a size container: its cover fits the card's own height (Cover below), so in a hub, where the card is
+  // shorter than the screen, the title, progress and play buttons all still show (the owner, Dec 26, 2026).
+  return <article data-i={p.i} className="relative h-full snap-start overflow-hidden [container-type:size] [scroll-snap-stop:always]" aria-label={ep ? `${ep.title}, ${item.show.name}` : item.show.name}>
     {p.full ? <>
       {/* Full screen: the art itself fills the page, drifting while it plays. */}
       <div className="absolute inset-0 overflow-hidden">

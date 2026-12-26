@@ -114,3 +114,9 @@ test("a gradient gives the strip the color right under it, at any angle and with
   // A picture under a gradient, or a picture alone: let it show.
   assert.equal(gradientAt("url(a.png)", 0.5, 0.5, 10, 10), null);
 });
+
+test("the podcast card's cover fits the card's own height, so its buttons show", () => {
+  const src = read("client/src/components/family-hub/earshot/EarshotPlayer.tsx");
+  assert.match(src, /className="relative h-full snap-start overflow-hidden \[container-type:size\] \[scroll-snap-stop:always\]"/);
+  assert.match(src, /w-\[min\(calc\(100vw-1\.5rem\),60svh,680px,calc\(100cqh-19rem\)\)\]/);
+});
