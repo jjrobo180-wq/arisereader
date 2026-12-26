@@ -304,6 +304,8 @@ async function measureOnce(p: Page, it: Pick<Item, "part" | "name">) {
     await p.screenshot({ path: `${OUT}/shots/${r.shot}`, type: "jpeg", quality: 60 }).catch(() => {});
   }
   results.push(r);
+  // Kept as it goes, so a run that's stopped keeps what it measured.
+  if (results.length % 15 === 0) await writeFile(`${OUT}/results-${LOOK}-${MODE}-${SHARD}.json`, JSON.stringify(results, null, 1)).catch(() => {});
   console.log(`${r.top === "two-tone" ? "✗ TOP" : "·"} ${it.name}${r.top === "two-tone" ? ` strip ${r.strip} / below ${r.below} (${Math.round((r.share || 0) * 100)}%) painted ${painted}` : ""}${r.boxes.length ? ` BOX ${r.boxes[0]}` : ""}${r.cut.length ? ` CUT ${r.cut[0]}` : ""}${r.under?.length ? ` UNDER ${r.under[0]}` : ""}`);
   if (r.stack?.length) for (const line of r.stack) console.log(`    ${line}`);
   if (process.env.DIAG && ONLY.length) console.log(`    diag: ${await p.evaluate(process.env.DIAG).catch((e) => String(e))}`);

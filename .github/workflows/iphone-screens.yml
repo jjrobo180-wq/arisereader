@@ -36,6 +36,10 @@ on:
         description: 'With "only": a script run on each of those screens, its result printed (for finding a cause)'
         required: false
         default: ''
+      parallel:
+        description: 'How many machines at once (leave room for the TestFlight build and the tests)'
+        required: false
+        default: '12'
 permissions:
   contents: write
 concurrency:
@@ -68,7 +72,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 24
+      max-parallel: ${{ fromJSON(github.event.inputs.parallel || '12') }}
       matrix:
         look: ${{ fromJSON(github.event.inputs.looks || '["quiet","lilac","rail","side","spotlight","classic","desktop","tile"]') }}
         mode: ${{ fromJSON(github.event.inputs.modes || '["day","night"]') }}
