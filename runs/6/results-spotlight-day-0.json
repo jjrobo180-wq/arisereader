@@ -1,0 +1,29 @@
+[
+ {
+  "look": "spotlight",
+  "mode": "day",
+  "part": "chrome",
+  "name": "life/home",
+  "top": "two-tone",
+  "boxes": [],
+  "cut": [],
+  "painted": "#f2f2f5",
+  "strip": "#f2f2f5",
+  "below": "#18181b",
+  "share": 0.77,
+  "stack": [
+   "section.spot-band [0,81 402x420] bg rgb(24, 24, 27)  pe:auto z:0.87",
+   "div.spot-home spot-bleed [0,70 402x900] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div.space-y-4 sm:space-y-6 [20,70 416x1550] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div.relative [20,70 416x1550] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div. [20,70 416x1550] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div.mx-auto max-w-[1250px] [20,70 416x1550] bg rgba(0, 0, 0, 0)  pe:auto z:0.88",
+   "main.min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 [0,62 402x1469] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div.flex min-h-[calc(100vh-4rem)] w-full flex-col lg:f [0,62 402x1469] bg rgba(0, 0, 0, 0)  pe:auto z:1",
+   "div.min-h-screen bg-[#f6f7fc] text-slate-900    [0,62 402x1469] bg rgb(242, 242, 245)  pe:auto z:1",
+   "div. [0,0 402x1531] bg rgba(0, 0, 0, 0)  pe:auto z:1"
+  ],
+  "under": [],
+  "shot": "spotlight-day-life_home.jpg"
+ }
+]
