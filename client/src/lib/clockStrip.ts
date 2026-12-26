@@ -251,14 +251,21 @@ export function installClockStrip(): void {
     try {
       // The quick look sees only what takes taps. After a change (not a scroll), and every so often, the full look
       // sees the decorations too; a screen where they make a difference gets the full look while it scrolls as well.
-      let m = measureStrip();
-      if (seeThrough || (changed && last - lastFull > 300)) {
-        const f = full();
+      let m: ReturnType<typeof measureStrip>;
+      if ((seeThrough || changed) && last - lastFull > 900) {
+        const quick = measureStrip();
+        m = full();
         lastFull = last;
-        seeThrough = !!f && !!m && f.background !== m.background;
-        m = f;
+        seeThrough = !!m && !!quick && m.background !== quick.background;
+        changed = false;
+      } else if (seeThrough) {
+        // A screen whose decorations change the color: it keeps the full look's color until the next full look.
+        window.setTimeout(schedule, lastFull + 920 - last);
+        return;
+      } else {
+        m = measureStrip();
+        if (changed) window.setTimeout(schedule, lastFull + 920 - last); // the full look follows shortly
       }
-      changed = false;
       if (!m) return;
       if (m.background !== shown) {
         shown = m.background;
@@ -289,7 +296,7 @@ export function installClockStrip(): void {
   for (const ev of ["transitionend", "animationend", "resize", "load"]) window.addEventListener(ev, change, { capture: true, passive: true });
   for (const ev of ["hashchange", "popstate", "orientationchange"]) window.addEventListener(ev, change);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { shown = ""; style = ""; change(); } });
-  // Anything that changed without telling (a font arriving, a CSS animation's last frame): looked at again now and then.
-  window.setInterval(() => { if (!document.hidden) change(); }, 1500);
+  // Anything that changed without telling (a font arriving, a CSS animation's last frame): a quick look now and then.
+  window.setInterval(() => { if (!document.hidden) schedule(); }, 1500);
   change();
 }

@@ -32,6 +32,10 @@ on:
         description: 'Self-test: "1" paints the strip the old way, to show the check catches two tones'
         required: false
         default: ''
+      diag:
+        description: 'With "only": a script run on each of those screens, its result printed (for finding a cause)'
+        required: false
+        default: ''
 permissions:
   contents: write
 concurrency:
@@ -94,6 +98,7 @@ jobs:
           SHARD_LIST: ${{ github.event.inputs.shards || '[0,1,2,3]' }}
           ONLY: ${{ github.event.inputs.only }}
           SELFTEST: ${{ github.event.inputs.selftest }}
+          DIAG: ${{ github.event.inputs.diag }}
           OUT: iphone
         run: |
           export SHARDS=$(node -e "console.log(JSON.parse(process.env.SHARD_LIST).length)")
@@ -122,12 +127,13 @@ jobs:
           node -e '
             const fs = require("fs");
             const rows = fs.readdirSync("out").filter((f) => f.startsWith("results-")).flatMap((f) => JSON.parse(fs.readFileSync("out/" + f, "utf8")));
-            const two = rows.filter((r) => r.top === "two-tone"), box = rows.filter((r) => r.boxes && r.boxes.length), cut = rows.filter((r) => r.cut && r.cut.length), none = rows.filter((r) => r.top === "none");
-            const lines = [`# iPhone screen check`, ``, `${rows.length} screens. Two tones at the top: ${two.length}. Boxes: ${box.length}. Cut off: ${cut.length}. Not measured: ${none.length}.`, ``];
+            const two = rows.filter((r) => r.top === "two-tone"), box = rows.filter((r) => r.boxes && r.boxes.length), cut = rows.filter((r) => r.cut && r.cut.length), under = rows.filter((r) => r.under && r.under.length), none = rows.filter((r) => r.top === "none");
+            const lines = [`# iPhone screen check`, ``, `${rows.length} screens. Two tones at the top: ${two.length}. Boxes: ${box.length}. Cut off: ${cut.length}. Under the clock: ${under.length}. Not measured: ${none.length}.`, ``];
             const list = (title, xs, f) => { lines.push(`## ${title} (${xs.length})`, ""); for (const r of xs.slice(0, 400)) lines.push(`- ${r.look} ${r.mode} ${r.name}: ${f(r)}${r.shot ? ` (shots/${r.shot})` : ""}`); lines.push(""); };
             list("Two tones at the top", two, (r) => `strip ${r.strip}, below ${r.below}, ${Math.round(r.share * 100)}% of the width; painted ${r.painted}`);
             list("Boxes", box, (r) => r.boxes[0]);
             list("Cut off", cut, (r) => r.cut[0]);
+            list("Under the clock", under, (r) => r.under.join("; "));
             list("Not measured", none, (r) => r.note || "");
             fs.writeFileSync("out/SUMMARY.md", lines.join("\n"));
             console.log(lines.slice(0, 3).join("\n"));
