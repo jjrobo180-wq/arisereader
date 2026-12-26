@@ -201,3 +201,25 @@ html[data-hub-look] [data-testid="notification-bell"] > span { background: var(-
 /* The quiet styles at night (data-quiet-night, from the hub page). */
 .hub-notif[data-skin="quiet"][data-quiet-night] { --nf-bg: #202020; --nf-head: #202020; --nf-ink: #e3e3e1; --nf-muted: #9b9a97; --nf-line: #2f2f2f; --nf-hover: #2c2c2c; --nf-accent: #e3e3e1; --nf-chip: #2c2c2c; --nf-chip-ink: #e3e3e1; --nf-alert: #3a2222; --nf-alert-ink: #ff8a80; --nf-sec: rgba(32,32,32,.96); --nf-shadow: 0 16px 40px rgba(0,0,0,.55); --nf-border: 1px solid #2f2f2f; }
 .hub-notif[data-skin="quiet"][data-quiet-night]:is([data-quiet-look="finder"], [data-quiet-look="ipad"]) { --nf-bg: #2b2b2e; --nf-head: #2b2b2e; --nf-ink: #f5f5f7; --nf-muted: #a1a1a6; --nf-line: #3a3a3c; --nf-hover: #323235; --nf-accent: #0a84ff; --nf-chip: #1d2b3d; --nf-chip-ink: #4aa3ff; }
+
+/* ── Spotlight (phone and computer, Dec 25, 2026): the band's near-black on top, a white list with no purple, the
+   hub's Inter type, and red only for what needs you. Night: dark cards. ── */
+.hub-notif[data-skin="spotlight"] {
+  --nf-bg: #ffffff; --nf-head: #18181b; --nf-ink: #111113; --nf-muted: #6e6e76; --nf-line: #ececf0; --nf-hover: #f5f5f7;
+  --nf-accent: #111113; --nf-chip: #f2f2f5; --nf-chip-ink: #3f3f46; --nf-alert: #fdecec; --nf-alert-ink: #b91c1c;
+  --nf-sec: rgba(255,255,255,.96); --nf-dot-needs: #dc2626; --nf-dot-upd: #a1a1aa;
+  --nf-radius: 18px; --nf-chip-radius: 12px; --nf-font: Inter, -apple-system, "SF Pro Text", system-ui, sans-serif; --nf-title-font: var(--nf-font);
+  --nf-shadow: 0 24px 70px rgba(0,0,0,.28); --nf-border: 0;
+}
+.hub-notif[data-skin="spotlight"] .nf-head { border-bottom: 0; }
+.hub-notif[data-skin="spotlight"] .nf-head .nf-h { color: #ffffff; font-size: 16px; font-weight: 700; }
+.hub-notif[data-skin="spotlight"] .nf-head :is(.nf-sub, .nf-btn) { color: #a1a1aa; }
+.hub-notif[data-skin="spotlight"] .nf-head .nf-btn:hover { background: #2c2c30; color: #ffffff; }
+.hub-notif[data-skin="spotlight"] :is(.font-black, .font-extrabold) { font-weight: 600 !important; }
+.hub-notif[data-skin="spotlight"] .nf-label { letter-spacing: .06em; font-weight: 700; color: #6e6e76; }
+.hub-notif[data-skin="spotlight"] .nf-open { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+html:has([data-phone-night][data-phone-look="spotlight"], [data-quiet-night][data-quiet-look="spotlight"]) .hub-notif[data-skin="spotlight"] {
+  --nf-bg: #1c1c1f; --nf-ink: #f4f4f5; --nf-muted: #a1a1aa; --nf-line: #2e2e33; --nf-hover: #232326; --nf-accent: #f4f4f5;
+  --nf-chip: #2c2c30; --nf-chip-ink: #e4e4e7; --nf-alert: #3a1618; --nf-alert-ink: #fca5a5; --nf-sec: rgba(28,28,31,.96); --nf-head: #0e0e10;
+}
+

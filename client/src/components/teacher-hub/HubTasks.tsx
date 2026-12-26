@@ -27,7 +27,7 @@ import type { DailyApi } from "@/components/daily/useDailyCheckins";
 import { TaggedYou } from "@/components/teacher-hub/TaskTags";
 import SharedSection from "@/components/collab/SharedSection";
 import SpotlightTasks from "@/components/spotlight/SpotlightTasks";
-import { usePhoneLook } from "@/lib/usePhoneLook";
+import { useSpotlightLook } from "@/lib/usePhoneLook";
 import type { SpotFilter } from "@shared/spotlight";
 
 /** "Julian Sikora + 2 more" for a to-do's links (the things still there). */
@@ -228,7 +228,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   // Customize is gone: Simple list is the only design (the owner, Dec 13, 2026).
   const lookMenu = (_dark = false) => null;
   // Spotlight on a phone (components/spotlight/SpotlightTasks.tsx): its own dark header and list cards, in every hub.
-  const spotlight = usePhoneLook() === "spotlight";
+  const spotlight = useSpotlightLook();
   const [spotFilter, setSpotFilter] = useSavedChoice<SpotFilter>(plain ? "life-spot-filter" : "hub-spot-filter", "today", ["today", "upcoming", "shared", "done"]);
   const spotAdd = (title: string) => {
     if (sendAsk(title, listId !== "all" ? { listId } : {})) return;

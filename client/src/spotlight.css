@@ -240,3 +240,48 @@ html.plm-spot-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 !
 [data-phone-look="spotlight"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c30; }
 /* At night the slid page gets a faint edge, so it doesn't melt into the dark menu. */
 html.plm-spot-on [data-phone-look="spotlight"][data-phone-night] main[data-tour] { background: #0b0b0c; box-shadow: -18px 0 50px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.12); }
+
+/* ══ The hub pill's menu and the bell at the top of the band (the owner, Dec 25, 2026: "pressing Work does nothing … the
+   notification bell needs to be at the top") ══ */
+.spot-hubpick { position: relative; flex-shrink: 0; }
+.spot-hubmenu { min-width: 230px; }
+.spot-hubmenu .spot-menu-label { padding: 8px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #a1a1aa; }
+.spot-hubmenu :is(a, button) { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 9px; font-size: 15px; color: #f4f4f5 !important; text-decoration: none; }
+.spot-hubmenu :is(a, button):hover { background: rgba(255,255,255,.06); }
+.spot-hubmenu a[aria-current="page"] { background: rgba(255,255,255,.08); font-weight: 600; }
+.spot-hubmenu .spot-menu-sub { padding-left: 30px; font-size: 14px; min-height: 38px; }
+.spot-hubmenu .spot-menu-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spot-hubmenu .spot-menu-check { color: #ffffff; font-weight: 700; }
+.spot-hubmenu .spot-menu-line { display: block; height: 1px; margin: 6px 4px; background: rgba(255,255,255,.1); }
+.spot-band .spot-bell-top { flex-shrink: 0; }
+.spot-band .spot-bell-top :is(button) { width: 38px !important; height: 38px !important; border-radius: 19px !important; background: #2c2c30 !important; color: #ffffff !important; }
+.spot-band .spot-bell-top svg { width: 18px !important; height: 18px !important; }
+.spot-band .spot-bell-top button > span.absolute { top: 7px !important; right: 8px !important; box-shadow: 0 0 0 2px #2c2c30 !important; }
+
+/* ══ A computer (the owner, Dec 25, 2026: the computer "doesn't look like Spotlight"): the same Home and Tasks as the
+   phone, in the white panel beside the dark menu, the band a rounded dark card, laid out for a wide screen. ══ */
+[data-quiet-look="spotlight"] { --sp-page: #f2f2f5; --sp-card: #ffffff; --sp-ink: #111113; --sp-muted: #6e6e76; --sp-line: #e3e3e8; --sp-ring: #c4c4cc; --sp-field: #e4e4e8; --sp-chip: #f2f2f5; --sp-good-bg: #e8f5ee; --sp-good: #166534; --sp-bad-bg: #fdecec; --sp-bad: #b91c1c; --sp-fill: #111113; --sp-fill-ink: #ffffff; --sp-accent: #6d5dfc; }
+[data-quiet-night][data-quiet-look="spotlight"] { --sp-page: #0b0b0c; --sp-card: #1c1c1f; --sp-ink: #f4f4f5; --sp-muted: #a1a1aa; --sp-line: #2e2e33; --sp-ring: #52525b; --sp-field: #1c1c1f; --sp-chip: #2c2c30; --sp-good-bg: #12301f; --sp-good: #6ee7a0; --sp-bad-bg: #3a1618; --sp-bad: #fca5a5; --sp-fill: #ffffff; --sp-fill-ink: #111113; }
+[data-quiet-look="spotlight"] .spot-bleed { margin: 0 auto !important; }
+[data-quiet-look="spotlight"] :is(.spot-home, .spot-tasks) { max-width: 1120px; }
+[data-quiet-look="spotlight"] .spot-band { border-radius: 20px; padding: 26px 32px 30px; }
+[data-quiet-look="spotlight"] .spot-home .spot-band { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-row { grid-column: 1 / -1; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-date { grid-column: 1; grid-row: 2; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-hello { grid-column: 1; grid-row: 3; font-size: 40px; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-summary { grid-column: 1; grid-row: 4; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-actions { grid-column: 1; grid-row: 5; max-width: 440px; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-today-head { grid-column: 2; grid-row: 2; margin-top: 30px; }
+[data-quiet-look="spotlight"] .spot-home .spot-band > .spot-events { grid-column: 2; grid-row: 3 / span 3; }
+[data-quiet-look="spotlight"] .spot-home .spot-event { padding: 10px 12px; border-radius: 12px; background: #232326; }
+[data-quiet-look="spotlight"] .spot-home .spot-event:hover { background: #2c2c30; }
+[data-quiet-look="spotlight"] .spot-over { padding: 28px 0 8px; }
+[data-quiet-look="spotlight"] .spot-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-quiet-look="spotlight"] .spot-home .spot-stat:hover, [data-quiet-look="spotlight"] .spot-home .spot-search:hover { filter: brightness(.985); }
+[data-quiet-look="spotlight"] .spot-below { padding: 16px 0 0; }
+[data-quiet-look="spotlight"] .spot-tasks-body { padding: 20px 0 8px; }
+[data-quiet-look="spotlight"] .spot-chips { margin-right: 0; padding-right: 0; }
+@media (max-width: 1100px) {
+  [data-quiet-look="spotlight"] .spot-home .spot-band { display: block; }
+  [data-quiet-look="spotlight"] .spot-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -16,3 +16,18 @@ export function usePhoneLook(): string {
   }, []);
   return look;
 }
+
+const readSpot = () => typeof document !== "undefined" && !!document.querySelector('[data-phone-look="spotlight"], [data-quiet-look="spotlight"]');
+/** Whether the open hub is in Spotlight, on a phone (data-phone-look) or on a computer (data-quiet-look, the side menu
+ *  style): Spotlight's Tasks is drawn on both (the owner, Dec 25, 2026). */
+export function useSpotlightLook(): boolean {
+  const [on, setOn] = useState(readSpot);
+  useEffect(() => {
+    const check = () => setOn(readSpot());
+    check();
+    const watch = new MutationObserver(check);
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-phone-look", "data-quiet-look"] });
+    return () => watch.disconnect();
+  }, []);
+  return on;
+}

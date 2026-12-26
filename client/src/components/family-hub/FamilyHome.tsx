@@ -29,6 +29,7 @@ import FamilyBulletins from "./FamilyBulletins";
 import { cleanWidgets } from "@shared/widgets";
 import { Avatar, Bar, Panel, Stat, clock12, memberOf, primary, shortDate, type SectionProps } from "./ui";
 import SpotlightHome from "@/components/spotlight/SpotlightHome";
+import type { HubSwitchCurrent } from "@/components/HubSwitch";
 import { familyCards, spotHello, spotSummary, spotWhen, tasksLeft, type SpotTaskLike } from "@shared/spotlight";
 
 const PART_ICONS: Record<LifePart, HomePart["icon"]> = { bulletins: Megaphone, recap: History, fitness: Flame, greeting: Sun, widgets: AlarmClock, "stat-tasks": ListTodo, "stat-chores": Sparkles, "stat-events": CalendarDays, "stat-bills": Receipt, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
@@ -36,7 +37,7 @@ const CATALOG: HomePart[] = LIFE_PARTS.map((p) => ({ id: p.id, label: p.label, i
 
 /** Spotlight on a phone (components/spotlight/SpotlightHome.tsx): what the hub hands Home for its top. */
 export type FamilySpot = {
-  hubLabel: string; initials: string; bell: () => ReactNode; onYou: () => void; onSearch: () => void;
+  hubLabel: string; current: HubSwitchCurrent; initials: string; bell: () => ReactNode; onYou: () => void; onSearch: () => void;
   onNewTask: () => void; onQuickNote: () => void; onAddEvent: () => void;
   /** The to-dos with what the cards need (when each was checked off, its list). */
   tasks: SpotTaskLike[]; onOpenTask: (id: string) => void;
@@ -245,7 +246,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     return { left, next, cards, calName };
   })() : null;
   return <WidgetLinksProvider page={family.linkPage} open={() => go("links")}><div className="space-y-4 sm:space-y-6">
-    {spot && spotTop && <SpotlightHome hubLabel={spot.hubLabel} date={shortDate(today, { weekday: "long", month: "long", day: "numeric" })}
+    {spot && spotTop && <SpotlightHome hubLabel={spot.hubLabel} current={spot.current} date={shortDate(today, { weekday: "long", month: "long", day: "numeric" })}
       hello={spotHello(new Date().getHours(), name)} summary={spotSummary(spotTop.left.length, spotTop.next ? { title: spotTop.next.title, time: spotTop.next.time } : null)}
       events={events.map((e) => ({ id: e.id, title: e.title, when: [e.time ? clock12(e.time) : "All day", e.location || spotTop.calName(e.calendarId)].filter(Boolean).join(" · "), color: family.calendars.find((c) => c.id === e.calendarId)?.color || "#a1a1aa", onClick: () => go("calendar") }))}
       onAddEvent={spot.onAddEvent} onNewTask={spot.onNewTask} onQuickNote={spot.onQuickNote}
