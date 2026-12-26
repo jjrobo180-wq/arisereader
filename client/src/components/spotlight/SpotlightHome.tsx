@@ -5,6 +5,7 @@
 //   then Overview (This week, the bell, you), search, four cards of the hub's real numbers, and Up next.
 // The rest of Home (whatever else the person keeps there) follows below. Styles: spotlight.css (.spot-*).
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { screenRect, zoomOf } from "@/lib/zoomRect";
 import { HUBS_OPEN_EVENT } from "@/lib/hubSpaces";
 import { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { useHubChips } from "@/components/family-hub/PhoneLookMenu";
@@ -137,21 +138,13 @@ export function useBleed<T extends HTMLElement>() {
     if (!el.closest("[data-phone-look]")) return;
     const fit = () => {
       el.style.marginLeft = "0px"; el.style.marginRight = "0px";
-      const r = el.getBoundingClientRect();
       if (!el.offsetWidth) return;
-      const z = r.width / el.offsetWidth || 1;
+      // In the screen's own pixels: the page around Spotlight is zoomed (.88, quiet-menu.css), and iPhone Safari reports
+      // positions inside it in its zoomed units, so the band stopped 48px short of the right edge, a grey corner beside
+      // it at the top (the iPhone screen check, Dec 26, 2026). The margins are in the band's own zoomed units.
+      const r = screenRect(el), z = zoomOf(el) || 1;
       el.style.marginLeft = `${-r.left / z}px`;
       el.style.marginRight = `${-(document.documentElement.clientWidth - r.right) / z}px`;
-      // The band and the parts under it are a touch smaller (zoom: .87, spotlight.css). iPhone Safari shrinks their
-      // width with them, so they stopped 48px short of the right edge, a grey corner beside the band at the top (the
-      // iPhone screen check, Dec 26, 2026): each is widened until it is as wide as the screen-wide box around it.
-      const full = el.getBoundingClientRect().width;
-      for (const kid of Array.from(el.children) as HTMLElement[]) {
-        if (Number(getComputedStyle(kid).zoom || 1) === 1) continue;
-        kid.style.width = "";
-        const seen = kid.getBoundingClientRect().width, own = parseFloat(getComputedStyle(kid).width);
-        if (seen > 0 && own > 0 && Math.abs(seen - full) > 1) kid.style.width = `${(own * full) / seen}px`;
-      }
     };
     fit();
     window.addEventListener("resize", fit);

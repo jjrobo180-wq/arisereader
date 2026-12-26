@@ -101,3 +101,16 @@ test("the podcast feed fits above the bottom bar in a hub on a phone", () => {
   assert.match(src, /const room = Math\.round\(bar\.getBoundingClientRect\(\)\.top - top - 12\);/);
   assert.match(src, /style=\{!standalone && !full && fitH \? \{ height: fitH \} : undefined\}/);
 });
+
+test("a gradient gives the strip the color right under it, at any angle and with its stops where they're set", async () => {
+  const { gradientAt } = await import("../client/src/lib/clockStrip");
+  const g = "linear-gradient(rgb(0, 0, 0) 0%, rgb(200, 200, 200) 100%)";
+  assert.equal(toHex(gradientAt(g, 0.5, 0.5, 400, 800)!), "#646464", "halfway down");
+  assert.equal(toHex(gradientAt("linear-gradient(180deg, rgb(0, 0, 0) 0%, rgb(0, 0, 0) 10%, rgb(255, 255, 255) 10%)", 0.5, 0.08, 400, 800)!), "#000000", "a hard stop");
+  assert.equal(toHex(gradientAt("linear-gradient(90deg, rgb(0, 0, 0), rgb(250, 250, 250))", 0.2, 0.5, 400, 800)!), "#323232");
+  // Lilac's page: a soft gradient, so the strip takes the shade just under the clock, not the top's.
+  const lilac = "linear-gradient(rgb(233, 224, 251) 0%, rgb(223, 215, 247) 100%)";
+  assert.notEqual(toHex(gradientAt(lilac, 0.5, 64 / 874, 402, 874)!), "#e9e0fb");
+  // A picture under a gradient, or a picture alone: let it show.
+  assert.equal(gradientAt("url(a.png)", 0.5, 0.5, 10, 10), null);
+});

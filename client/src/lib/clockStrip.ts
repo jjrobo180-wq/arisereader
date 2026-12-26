@@ -13,6 +13,7 @@
 // has, so nothing scrolls under the time. See-through layers are mixed with what's below them; a photo, video or
 // drawing at the top leaves the strip see-through, so it shows itself. The clock's text turns white on dark.
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
+import { screenRect, zoomReportsLocal, type ScreenRect } from "@/lib/zoomRect";
 
 type RGBA = [number, number, number, number];
 /** What a point under the strip shows: a color, or "see-through" (a photo or video there shows itself). */
@@ -73,29 +74,99 @@ export const toHex = (c: RGBA) => "#" + c.slice(0, 3).map((v) => Math.round(clam
 /** True for a color dark enough for white clock text. */
 export const isDark = (c: RGBA) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 140;
 
-/** The color a gradient shows at its top edge, at `t` (0-1) across, from its computed CSS. Null for a picture. */
-export function gradientTop(css: string, t: number): RGBA | null {
-  if (/url\(/.test(css)) return null;
-  const g = /(?:-webkit-)?(?:repeating-)?(linear|radial|conic)-gradient\((.*)\)/.exec(css);
-  if (!g) return null;
-  const colors = (g[2].match(/(rgba?\([^)]*\)|color\([^)]*\)|ok(?:lch|lab)\([^)]*\)|#[0-9a-f]{3,8}\b|transparent)/gi) || []).map(parseColor).filter((c): c is RGBA => !!c);
-  if (!colors.length) return null;
-  if (g[1] !== "linear" || colors.length === 1) return colors[0];
-  const head = g[2].split(",")[0].trim();
-  let at = 0; // where along the gradient its top edge is (0 = first color)
-  if (/^to top\b|^0deg$|^360deg$/.test(head)) at = 1;
-  else if (/^to (right|left)$|^(90|270)deg$/.test(head)) at = /left|270/.test(head) ? 1 - t : t;
-  else if (/^to (top|bottom) (left|right)$|^-?\d+(\.\d+)?deg$/.test(head)) at = /top/.test(head) ? 1 - t * 0.5 : t * 0.5;
-  const pos = at * (colors.length - 1), i = Math.min(colors.length - 2, Math.floor(pos)), f = pos - i;
-  return [0, 1, 2, 3].map((k) => colors[i][k] * (1 - f) + colors[i + 1][k] * f) as RGBA;
+/** Splits a CSS list at its top-level commas (not the ones inside rgb(…)). */
+function topLevel(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) { out.push(list.slice(from, i).trim()); from = i + 1; }
+  }
+  out.push(list.slice(from).trim());
+  return out;
 }
+
+const COLOR = /^(rgba?\([^)]*\)|color\([^)]*\)|ok(?:lch|lab)\([^)]*\)|#[0-9a-f]{3,8}\b|transparent)/i;
+
+/** The color a gradient shows at a point in its box: `tx`, `ty` are 0-1 across and down, `w`×`h` the box's size.
+ *  Null for a picture (url). Linear gradients at any angle, with their color stops where they're set; a radial or
+ *  conic one gives its first color. */
+export function gradientAt(css: string, tx: number, ty: number, w: number, h: number): RGBA | null {
+  if (/url\(/.test(css)) return null;
+  const g = /(?:-webkit-)?(repeating-)?(linear|radial|conic)-gradient\((.*)\)/.exec(css);
+  if (!g) return null;
+  const parts = topLevel(g[3]);
+  let head = "";
+  if (parts.length && !COLOR.test(parts[0])) head = parts.shift()!.toLowerCase();
+  const stops = parts.map((part) => {
+    const m = COLOR.exec(part);
+    const c = m ? parseColor(m[1]) : null;
+    const rest = m ? part.slice(m[1].length).trim().split(/\s+/).filter(Boolean) : [];
+    return { c, at: rest.map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : NaN)).filter((v) => !Number.isNaN(v)) };
+  }).filter((s): s is { c: RGBA; at: number[] } => !!s.c);
+  if (!stops.length) return null;
+  if (g[2] !== "linear" || stops.length === 1) return stops[0].c;
+  // Where the point falls along the gradient line (0 at its start, 1 at its end), as CSS draws it.
+  const deg = (() => {
+    const corner = Math.atan2(h, w) * (180 / Math.PI);
+    if (!head || head === "to bottom") return 180;
+    if (head === "to top") return 0;
+    if (head === "to right") return 90;
+    if (head === "to left") return 270;
+    if (head === "to top right" || head === "to right top") return corner;
+    if (head === "to bottom right" || head === "to right bottom") return 180 - corner;
+    if (head === "to bottom left" || head === "to left bottom") return 180 + corner;
+    if (head === "to top left" || head === "to left top") return 360 - corner;
+    const n = parseFloat(head);
+    if (head.endsWith("turn")) return n * 360;
+    if (head.endsWith("grad")) return n * 0.9;
+    if (head.endsWith("rad")) return (n * 180) / Math.PI;
+    return Number.isNaN(n) ? 180 : n;
+  })();
+  const a = (deg * Math.PI) / 180, len = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)) || 1;
+  let p = ((tx * w - w / 2) * Math.sin(a) - (ty * h - h / 2) * Math.cos(a)) / len + 0.5;
+  // The stops' places: as set, else spread evenly between their neighbours (the first at 0, the last at 1).
+  const at: number[] = stops.map((s) => (s.at.length ? s.at[0] : NaN));
+  if (Number.isNaN(at[0])) at[0] = 0;
+  if (Number.isNaN(at[at.length - 1])) at[at.length - 1] = 1;
+  for (let i = 1; i < at.length; i++) {
+    if (!Number.isNaN(at[i])) { at[i] = Math.max(at[i], at[i - 1]); continue; }
+    let j = i; while (Number.isNaN(at[j])) j++;
+    for (let k = i; k < j; k++) at[k] = at[i - 1] + ((at[j] - at[i - 1]) * (k - i + 1)) / (j - i + 1);
+  }
+  if (g[1] && at[at.length - 1] > at[0]) { const span = at[at.length - 1] - at[0]; p = at[0] + ((((p - at[0]) % span) + span) % span); }
+  if (p <= at[0]) return stops[0].c;
+  if (p >= at[at.length - 1]) return stops[stops.length - 1].c;
+  let i = 0; while (i < at.length - 2 && p > at[i + 1]) i++;
+  const f = at[i + 1] > at[i] ? (p - at[i]) / (at[i + 1] - at[i]) : 0;
+  return [0, 1, 2, 3].map((k) => stops[i].c[k] * (1 - f) + stops[i + 1].c[k] * f) as RGBA;
+}
+
+/** The color a gradient shows at its top edge, at `t` (0-1) across. Null for a picture. */
+export const gradientTop = (css: string, t: number): RGBA | null => gradientAt(css, t, 0, 100, 100);
 
 const MEDIA = new Set(["IMG", "VIDEO", "CANVAS", "PICTURE", "OBJECT", "EMBED"]);
 
 // One look at the screen at a time: what's been worked out about each part, so the parts every point shares (the hub,
 // its page) are read once per look, not once per point.
-let memo = new Map<Element, { pinned?: boolean }>();
+let memo = new Map<Element, { pinned?: boolean; zoom?: number; rect?: ScreenRect }>();
 const note = (el: Element) => { let m = memo.get(el); if (!m) { m = {}; memo.set(el, m); } return m; };
+
+/** The zoom `el` is drawn at (its own times its parents'), once per look. */
+function zoomAt(el: Element | null): number {
+  if (!el || el.nodeType !== 1) return 1;
+  const m = note(el);
+  if (m.zoom === undefined) { const v = parseFloat(getComputedStyle(el).zoom); m.zoom = (v > 0 ? v : 1) * zoomAt(el.parentElement); }
+  return m.zoom;
+}
+/** Where `el` is on the screen, in the screen's pixels (inside a zoomed part iPhone Safari reports its own units). */
+function rectOf(el: Element): ScreenRect {
+  const m = note(el);
+  if (!m.rect) m.rect = screenRect(el, zoomAt(el));
+  return m.rect;
+}
 
 /** True when `el` or something around it is pinned to the screen (fixed or sticky). */
 function pinned(el: Element | null): boolean {
@@ -107,14 +178,15 @@ function pinned(el: Element | null): boolean {
 
 /** How far down its page `el` starts, scrolling aside: 0 for something at the very top. */
 function pageTop(el: Element, win: Window): number {
-  let y = el.getBoundingClientRect().top + win.scrollY;
-  for (let n = el.parentElement; n && n.tagName !== "BODY" && n.tagName !== "HTML"; n = n.parentElement) y += n.scrollTop;
+  const local = zoomReportsLocal();
+  let y = rectOf(el).top + win.scrollY;
+  for (let n = el.parentElement; n && n.tagName !== "BODY" && n.tagName !== "HTML"; n = n.parentElement) y += n.scrollTop * (local ? zoomAt(n) : 1);
   return y;
 }
 
 /** Whether `el`, drawn at the point just under the strip, is part of "the page" there (see the top of this file). */
 function isSurface(el: Element, y: number, stripH: number, win: Window): boolean {
-  const r = el.getBoundingClientRect(), vw = win.innerWidth, vh = win.innerHeight;
+  const r = rectOf(el), vw = win.innerWidth, vh = win.innerHeight;
   if (r.width < 2 || r.height < 2) return false;
   if (pinned(el)) return r.top <= y && (r.width >= vw * 0.6 || r.height >= vh * 0.5);
   if (r.height >= vh * 0.9) return true;
@@ -156,7 +228,7 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
       let inner: Document | null = null;
       try { inner = (el as HTMLIFrameElement).contentDocument; } catch { inner = null; }
       if (inner?.body) {
-        const r = el.getBoundingClientRect();
+        const r = rectOf(el);
         const p = paintAt(inner, x - r.left, Math.max(0, y - r.top), stripH, depth + 1);
         if (p === "clear") return "clear";
         layers.push([p[0], p[1], p[2], p[3] * alpha]);
@@ -167,8 +239,9 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0)
     if (MEDIA.has(el.tagName) || el.tagName.toLowerCase() === "svg") return "clear";
     const img = cs.backgroundImage;
     if (img && img !== "none") {
-      const r = el.getBoundingClientRect();
-      const g = gradientTop(img, r.width ? (x - r.left) / r.width : 0);
+      const r = rectOf(el);
+      // Several layers (a gradient over a picture): the top one decides, unless it's see-through.
+      const g = gradientAt(topLevel(img)[0], r.width ? (x - r.left) / r.width : 0, r.height ? (y - r.top) / r.height : 0, r.width || 1, r.height || 1);
       if (!g) return "clear"; // a picture: let it show under the clock
       layers.push([g[0], g[1], g[2], g[3] * alpha]);
       if (g[3] * alpha >= 0.995) break;

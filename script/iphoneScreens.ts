@@ -251,6 +251,10 @@ async function measure(p: Page, it: Pick<Item, "part" | "name">) {
 }
 /** Words or buttons the strip behind the clock covers (a title starting under the time). */
 const underClock = (p: Page, sat: number) => p.evaluate((sat) => {
+  // Inside zoomed parts iPhone Safari reports positions in their own units (lib/zoomRect.ts): into the screen's.
+  const t = document.createElement("div"); t.style.cssText = "position:absolute;left:-9999px;width:100px;height:1px;zoom:.5"; document.body.appendChild(t);
+  const local = Math.abs(t.getBoundingClientRect().width - 100) < 25; t.remove();
+  const zoomOf = (e: Element | null) => { let z = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const v = parseFloat(getComputedStyle(n).zoom); if (v > 0 && v !== 1) z *= v; } return local ? z : 1; };
   const out: string[] = [];
   const seen = new Set<Element>();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -260,7 +264,8 @@ const underClock = (p: Page, sat: number) => p.evaluate((sat) => {
     if (!el || text.length < 2 || seen.has(el)) continue;
     seen.add(el);
     const range = document.createRange(); range.selectNodeContents(n);
-    const r = range.getBoundingClientRect();
+    const raw = range.getBoundingClientRect(), z = zoomOf(el);
+    const r = { top: raw.top * z, bottom: raw.bottom * z, left: raw.left * z, right: raw.right * z, width: raw.width * z, height: raw.height * z };
     if (r.width < 4 || r.height < 6 || r.bottom <= 2 || r.top >= sat - 3 || r.right < 0 || r.left > innerWidth) continue;
     let o = 1; for (let e: Element | null = el; e; e = e.parentElement) { const cs = getComputedStyle(e); o *= Number(cs.opacity); if (cs.visibility === "hidden") o = 0; } if (o < 0.3) continue;
     if (el.closest("[aria-hidden='true'], .sr-only, #todo-boot")) continue;
