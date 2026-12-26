@@ -56,3 +56,9 @@ test("a computer gets Spotlight's Home and Tasks, in every hub", () => {
   assert.match(css, /\[data-quiet-look="spotlight"\] \.spot-stats \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
   assert.match(css, /\[data-quiet-look="spotlight"\] \.spot-home \.spot-band > \.spot-events \{ grid-column: 2;/);
 });
+
+test("on a computer the band and the widgets under it share one column", () => {
+  assert.match(css, /\[data-quiet-look="spotlight"\] \.quiet-main:has\(\.spot-home, \.spot-tasks\) \{ padding-left: max\(40px, calc\(\(100% - 1280px\) \/ 2\)\) !important; padding-right: max\(40px, calc\(\(100% - 1280px\) \/ 2\)\) !important; \}/);
+  assert.match(css, /\[data-quiet-look="spotlight"\] :is\(\.spot-home, \.spot-tasks\) \{ max-width: none; width: 100%; \}/);
+  assert.match(css, /\[data-quiet-look="spotlight"\] \.spot-bleed \{ margin: 0 !important; \}/, "not centered in a narrower box");
+});

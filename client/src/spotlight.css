@@ -262,8 +262,13 @@ html.plm-spot-on [data-phone-look="spotlight"][data-phone-night] main[data-tour]
    phone, in the white panel beside the dark menu, the band a rounded dark card, laid out for a wide screen. ══ */
 [data-quiet-look="spotlight"] { --sp-page: #f2f2f5; --sp-card: #ffffff; --sp-ink: #111113; --sp-muted: #6e6e76; --sp-line: #e3e3e8; --sp-ring: #c4c4cc; --sp-field: #e4e4e8; --sp-chip: #f2f2f5; --sp-good-bg: #e8f5ee; --sp-good: #166534; --sp-bad-bg: #fdecec; --sp-bad: #b91c1c; --sp-fill: #111113; --sp-fill-ink: #ffffff; --sp-accent: #6d5dfc; }
 [data-quiet-night][data-quiet-look="spotlight"] { --sp-page: #0b0b0c; --sp-card: #1c1c1f; --sp-ink: #f4f4f5; --sp-muted: #a1a1aa; --sp-line: #2e2e33; --sp-ring: #52525b; --sp-field: #1c1c1f; --sp-chip: #2c2c30; --sp-good-bg: #12301f; --sp-good: #6ee7a0; --sp-bad-bg: #3a1618; --sp-bad: #fca5a5; --sp-fill: #ffffff; --sp-fill-ink: #111113; }
-[data-quiet-look="spotlight"] .spot-bleed { margin: 0 auto !important; }
-[data-quiet-look="spotlight"] :is(.spot-home, .spot-tasks) { max-width: 1120px; }
+[data-quiet-look="spotlight"] .spot-bleed { margin: 0 !important; }
+/* One column for the whole page, the band and everything under it (the owner, Dec 25, 2026: "the widgets [should be]
+   aligned with the banner"): the panel's own sides set it, not a narrower box for the band, so every card's edges
+   line up with the band's. */
+[data-quiet-look="spotlight"] .quiet-main:has(.spot-home, .spot-tasks) { padding-left: max(40px, calc((100% - 1280px) / 2)) !important; padding-right: max(40px, calc((100% - 1280px) / 2)) !important; }
+[data-quiet-look="spotlight"] :is(.spot-home, .spot-tasks) { max-width: none; width: 100%; }
+[data-quiet-look="spotlight"] .spot-stats { gap: 20px; }
 [data-quiet-look="spotlight"] .spot-band { border-radius: 20px; padding: 26px 32px 30px; }
 [data-quiet-look="spotlight"] .spot-home .spot-band { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
 [data-quiet-look="spotlight"] .spot-home .spot-band > .spot-row { grid-column: 1 / -1; }
