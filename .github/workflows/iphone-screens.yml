@@ -91,7 +91,17 @@ jobs:
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          timeout 600 npx playwright install --with-deps webkit || { sleep 20; timeout 600 npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; timeout 600 npx playwright install --with-deps webkit; }
+          # The runner's own apt can still be busy (Dec 26, 2026: "Could not get lock /var/lib/dpkg/lock-frontend"):
+          # wait for it to be free before each try.
+          free() { for i in $(seq 1 72); do sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1 || return 0; sleep 5; done; }
+          ok=0
+          for n in 1 2 3; do
+            free
+            if timeout 600 npx playwright install --with-deps webkit; then ok=1; break; fi
+            [ "$n" = 2 ] && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+            sleep 15
+          done
+          [ "$ok" = 1 ]
       - name: Open every screen and measure its top
         timeout-minutes: 65
         env:
