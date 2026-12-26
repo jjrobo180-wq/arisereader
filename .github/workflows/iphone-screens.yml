@@ -1,0 +1,148 @@
+name: iPhone screen check (the top of every screen, every look, day and night)
+# script/iphoneScreens.ts in shards: Todo Super App's own iPhone build (vite.todo.config.ts with VITE_IPHONE_CHECK=1, so
+# it runs as the iPhone app does) in iPhone Safari's engine on an iPhone 16 Pro's screen opens the sign-in and setup
+# screens, every hub screen and every plugin in one look, day or night, and measures the top of each from its picture:
+# the strip behind the clock against what's right below it (two tones), plugins drawn in a box of their own, and panels
+# cut off by the bottom bar. Results are on the iphone-screens branch, with a picture of each screen that failed.
+# The App Store build never sets VITE_IPHONE_CHECK (arisetodo-signed-release.yml; tests/iphone-screens.test.ts).
+on:
+  workflow_dispatch:
+    inputs:
+      looks:
+        description: 'Looks (JSON list)'
+        required: false
+        default: '["quiet","lilac","rail","side","spotlight","classic","desktop","tile"]'
+      modes:
+        description: 'Modes (JSON list)'
+        required: false
+        default: '["day","night"]'
+      parts:
+        description: 'Parts (comma list): signin, setup, chrome, life-sections, family, work-tabs, life-plugins, work-plugins'
+        required: false
+        default: 'signin,setup,chrome,life-sections,family,work-tabs,life-plugins,work-plugins'
+      shards:
+        description: 'Shards per look and mode (JSON list of indexes, and the count is its length)'
+        required: false
+        default: '[0,1,2,3]'
+      only:
+        description: 'Only screens whose name has one of these (comma list), for a quick recheck'
+        required: false
+        default: ''
+      selftest:
+        description: 'Self-test: "1" paints the strip the old way, to show the check catches two tones'
+        required: false
+        default: ''
+permissions:
+  contents: write
+concurrency:
+  group: iphone-screens-${{ github.ref }}-${{ github.event.inputs.looks }}-${{ github.event.inputs.only }}-${{ github.event.inputs.selftest }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the iPhone app's page, to run as the iPhone app
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          VITE_IPHONE_CHECK: "1"
+        run: npx vite build --config vite.todo.config.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-app
+          path: dist/public/
+          retention-days: 2
+  check:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 24
+      matrix:
+        look: ${{ fromJSON(github.event.inputs.looks || '["quiet","lilac","rail","side","spotlight","classic","desktop","tile"]') }}
+        mode: ${{ fromJSON(github.event.inputs.modes || '["day","night"]') }}
+        shard: ${{ fromJSON(github.event.inputs.shards || '[0,1,2,3]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: iphone-app
+          path: dist/public/
+      - name: Install a browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          timeout 600 npx playwright install --with-deps webkit || { sleep 20; timeout 600 npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; timeout 600 npx playwright install --with-deps webkit; }
+      - name: Open every screen and measure its top
+        timeout-minutes: 65
+        env:
+          LOOK: ${{ matrix.look }}
+          MODE: ${{ matrix.mode }}
+          PARTS: ${{ github.event.inputs.parts || 'signin,setup,chrome,life-sections,family,work-tabs,life-plugins,work-plugins' }}
+          SHARD: ${{ matrix.shard }}
+          SHARD_LIST: ${{ github.event.inputs.shards || '[0,1,2,3]' }}
+          ONLY: ${{ github.event.inputs.only }}
+          SELFTEST: ${{ github.event.inputs.selftest }}
+          OUT: iphone
+        run: |
+          export SHARDS=$(node -e "console.log(JSON.parse(process.env.SHARD_LIST).length)")
+          npx tsx script/iphoneScreens.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-results-${{ matrix.look }}-${{ matrix.mode }}-${{ matrix.shard }}
+          path: iphone/
+          retention-days: 7
+  merge:
+    needs: check
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: iphone-results-*
+          path: all
+          merge-multiple: true
+      - name: Keep the results and pictures on the iphone-screens branch
+        run: |
+          mkdir -p out/shots
+          cp all/results-*.json out/ 2>/dev/null || true
+          cp all/shots/* out/shots/ 2>/dev/null || true
+          node -e '
+            const fs = require("fs");
+            const rows = fs.readdirSync("out").filter((f) => f.startsWith("results-")).flatMap((f) => JSON.parse(fs.readFileSync("out/" + f, "utf8")));
+            const two = rows.filter((r) => r.top === "two-tone"), box = rows.filter((r) => r.boxes && r.boxes.length), cut = rows.filter((r) => r.cut && r.cut.length), none = rows.filter((r) => r.top === "none");
+            const lines = [`# iPhone screen check`, ``, `${rows.length} screens. Two tones at the top: ${two.length}. Boxes: ${box.length}. Cut off: ${cut.length}. Not measured: ${none.length}.`, ``];
+            const list = (title, xs, f) => { lines.push(`## ${title} (${xs.length})`, ""); for (const r of xs.slice(0, 400)) lines.push(`- ${r.look} ${r.mode} ${r.name}: ${f(r)}${r.shot ? ` (shots/${r.shot})` : ""}`); lines.push(""); };
+            list("Two tones at the top", two, (r) => `strip ${r.strip}, below ${r.below}, ${Math.round(r.share * 100)}% of the width; painted ${r.painted}`);
+            list("Boxes", box, (r) => r.boxes[0]);
+            list("Cut off", cut, (r) => r.cut[0]);
+            list("Not measured", none, (r) => r.note || "");
+            fs.writeFileSync("out/SUMMARY.md", lines.join("\n"));
+            console.log(lines.slice(0, 3).join("\n"));
+          '
+          # Each run in a folder of its own on the iphone-screens branch (the newest few kept), so runs side by side
+          # never overwrite each other.
+          for i in 1 2 3 4 5; do
+            rm -rf br
+            git clone -q --depth 1 -b iphone-screens "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" br 2>/dev/null || { mkdir br && git -C br init -q -b iphone-screens; }
+            mkdir -p br/runs && rm -rf "br/runs/${{ github.run_number }}" && cp -r out "br/runs/${{ github.run_number }}"
+            ls -1 br/runs | sort -n | head -n -8 | while read old; do rm -rf "br/runs/$old"; done
+            cd br
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+            git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "iPhone screen check run ${{ github.run_number }} (${GITHUB_SHA::7})" || exit 0
+            git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" iphone-screens && exit 0
+            cd ..; sleep $((RANDOM % 9 + 3))
+          done
+          exit 1
