@@ -25,3 +25,10 @@ test("arisereader.com homepage keeps what the live page did", () => {
   const siteLinks = [...html.matchAll(/<a [^>]*href="\/[^"]*"[^>]*>/g)].map((m) => m[0]);
   assert.ok(siteLinks.length > 20 && siteLinks.every((a) => /target="_(top|blank)"/.test(a)), "links open in the whole window when the page is in the app's frame");
 });
+
+test("arisereader.com homepage: icons, not emojis, and headline words that aren't clipped", () => {
+  const emoji = html.match(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{F8FF}]/gu) || [];
+  assert.deepEqual([...new Set(emoji)].filter((c) => c !== "✓"), [], "no emojis on the page");
+  assert.match(html, /<svg class="ic" viewBox="0 0 24 24"/, "line icons instead");
+  assert.match(html, /\.wd \.w\{[^}]*padding:\.06em \.12em \.22em;margin:-\.06em -\.12em -\.22em\}\.wd\.done \.w\{overflow:visible\}/, "the word reveal leaves room for letter edges and tails, then stops clipping");
+});
