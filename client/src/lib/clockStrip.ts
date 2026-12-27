@@ -729,7 +729,7 @@ export function installClockStrip(): void {
     changed = true;
     // Right away, before the page's next work: a plugin that opens and then gets busy starting up (Haven City) keeps
     // the main thread for a moment, and the strip kept the screen before's color until it was done.
-    if (now - last > 90 && !busy && !timer) run();
+    if (now - last > 90 && !busy) run();
     else schedule();
   };
   new MutationObserver(change).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "src", "data-phone-look", "data-spot-top", "data-quiet-look", "data-screen"] });

@@ -101,7 +101,7 @@ test("plugins have no box of their own: they sit on the hub's page", () => {
   assert.match(read("client/src/components/quiet-plugin/QuietKit.tsx"), /style=\{fit\.style \|\| style \? \{ \.\.\.fit\.style, \.\.\.style \} : undefined\}/);
   // Arise Standby and Sleep Studio draw their scene behind the clock (its vignette made the strip a shade off).
   assert.match(read("client/src/todo-app.css"), /:not\(:has\(\.ambient-root\)\) #root \{ padding-top: var\(--sat\); \}/);
-  assert.match(read("client/src/pages/AmbientStandby.css"), /\.ambient-header \{ padding: max\(22px,var\(--sat,env\(safe-area-inset-top\)\)\)/);
+  assert.match(read("client/src/pages/AmbientStandby.css"), /\.ambient-header \{ padding: max\(22px,calc\(var\(--sat,env\(safe-area-inset-top\)\) \+ 8px\)\)/);
   // Arise Memories too (the iPhone screen check found its cream box on Lilac's white page).
   assert.match(read("client/src/components/memories/memories.css"), /\.memories-app \{[^}]*background: none;[^}]*border-radius: 0;/);
 });
@@ -178,7 +178,7 @@ test("every layer of a background is worked out right under the clock: radial, c
   // Soon after a change the full look follows (a quarter second), so a plugin that opens gets its color right away.
   assert.match(strip, /const wait = changed && last - burstStart < 1500 \? 250 : 900;/);
   // A change is looked at right away, before a plugin that's starting up keeps the phone busy (Haven City).
-  assert.match(strip, /if \(now - last > 90 && !busy && !timer\) run\(\);\n\s+else schedule\(\);/);
+  assert.match(strip, /if \(now - last > 90 && !busy\) run\(\);\n\s+else schedule\(\);/);
 });
 
 test("everything that leaves room for the clock leaves the app's room (--sat), never the 0 the phone can report", async () => {
