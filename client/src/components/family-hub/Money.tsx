@@ -15,7 +15,7 @@ import {
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import {
   billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, clearBillInMonth, PENDING_KINDS, PENDING_LABEL, PENDING_SHORT, type PendingKind, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
-  paydays, paydaysToConfirm, receivedIn, countIncomeIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
+  paydays, paydaysToConfirm, receivedIn, countIncomeIn, moveMoneyIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
@@ -116,6 +116,15 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const [shownFor, setShownFor] = useState(month);
   if (shownFor !== month) { setShownFor(month); setExpense((x) => ({ ...x, date: month === today.slice(0, 7) ? today : sameDayIn(today, month) })); }
   const setMoney = (f: (m: typeof plan) => typeof plan) => setFamily((fam) => ({ ...fam, money: f(fam.money) }));
+  const nextMonth = shiftMonth(month, 1);
+  const monthWord = (m: string) => fromDay(`${m}-01`).toLocaleDateString(undefined, { month: "long" });
+  // Money in counted in another month (Dec 27, 2026: the balance in December had January's early paycheck in it).
+  const movedIn = family.money.moneyInMonth;
+  const moveIn = (from: string, to: string) => {
+    const { pay } = moveMoneyIn(family.money, from, to, today.slice(0, 7));
+    setMoney((m) => moveMoneyIn(m, from, to, today.slice(0, 7)).plan);
+    say(`Money in from ${monthWord(from)} now counts in ${monthWord(to)}${pay ? `, with the pay that came early` : ""}`);
+  };
   /** A payment can wait before it clears (an ACH draft, a mailed check): the bill shows "Pending" until it's marked cleared.
    *  Quick pay uses the bill's own "usually waits" setting (the owner, Dec 12, 2026: "add a pending waiting for ach draft"). */
   const pay = (b: PlanBill, amount: number, date = inMonth, pending: PendingKind | undefined = b.pendsAs) => {
@@ -181,6 +190,13 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-violet-600" checked={!onlyHand} onChange={(e) => setOnlyHand(!e.target.checked)} />
       <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{live ? (onlyHand ? "Off: only what's in your bank counts, less the bills still due." : "On: pay that hasn't reached your bank yet counts too. Pay already in your bank is counted once.") : onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
     </label>
+    {movedIn?.from === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="budget-money-in-away">
+      <span className="min-w-0 flex-1 text-slate-600">{label}'s money in counts in {monthWord(movedIn.to)}.</span>
+      <button type="button" onClick={() => moveIn(movedIn.to, month)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Count in {monthWord(month)}</button>
+    </div> : movedIn?.to === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm" data-testid="budget-money-in-here">
+      <span className="min-w-0 flex-1 text-violet-900">Money in from {monthWord(movedIn.from)} counts here.</span>
+      <button type="button" onClick={() => moveIn(month, movedIn.from)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100">Count in {monthWord(movedIn.from)}</button>
+    </div> : isNow && (live || pic.onHand !== 0) && <button type="button" onClick={() => moveIn(month, nextMonth)} className="mt-3 text-sm font-bold text-violet-700 hover:underline" data-testid="budget-money-in-next">Paid early? Count {live ? "your bank balance" : "money on hand"} in {monthWord(nextMonth)}</button>}
   </section>;
 
   const alerts = [
@@ -360,11 +376,9 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const monthIncome = incomeIn(plan, month).sort((a, z) => z.date.localeCompare(a.date));
   // Came this month but counted in another one ("Count it in January": pay that came early for a holiday).
   const movedOut = plan.incomeLog.filter((e) => e.date.startsWith(month) && incomeMonth(e) !== month).sort((a, z) => z.date.localeCompare(a.date));
-  const nextMonth = shiftMonth(month, 1);
-  const monthWord = (m: string) => fromDay(`${m}-01`).toLocaleDateString(undefined, { month: "long" });
   const countIn = (e: IncomeEntry, m: string) => { setMoney((x) => countIncomeIn(x, e.id, m)); say(m === e.date.slice(0, 7) ? `Counted in ${monthWord(m)} again` : `${money(e.amount)} now counts in ${monthWord(m)}`); };
-  // Pay in a month's last week may be next month's, paid early for a holiday or a weekend.
-  const lateInMonth = (e: IncomeEntry) => !isMoved(e) && Number(e.date.slice(8, 10)) > lastDayOf(month) - 7 && (e.kind === "pay" || e.kind === "other");
+  // Pay in a month's last ten days may be next month's, paid early for a holiday or a weekend.
+  const lateInMonth = (e: IncomeEntry) => !isMoved(e) && Number(e.date.slice(8, 10)) > lastDayOf(month) - 10 && (e.kind === "pay" || e.kind === "other");
   const maxTip = Math.max(1, ...tw.weeks.map((w) => w.total));
   const incomeTab = <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
     <div className="space-y-5">
@@ -416,7 +430,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
             <button type="button" onClick={() => setHeld({ id: makeId(), name: "", amount: 0 })} className={soft} data-testid="money-in-add"><Plus size={15} /> Add</button>
           </div>
           {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => o.bank ? <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-bank">
-            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">{!o.month || o.month === today.slice(0, 7) ? "From your bank · updates by itself" : `From your bank · its balance in ${new Date(`${o.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" })}`}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">{!o.month || o.month === today.slice(0, 7) ? "From your bank · updates by itself" : movedIn?.to === o.month && movedIn.from === today.slice(0, 7) ? `From your bank · ${monthWord(movedIn.from)}'s balance, counted here · updates by itself` : `From your bank · its balance in ${new Date(`${o.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" })}`}</span></span>
             <span className={`font-semibold tabular-nums ${o.amount < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(o.amount)}</span>
           </li> : <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
             <button type="button" onClick={() => setHeld({ ...o })} className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900">{o.name}</button>
@@ -425,6 +439,16 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
             <button type="button" onClick={() => { setMoney((m) => ({ ...m, onHand: m.onHand.filter((x) => x.id !== o.id) })); say(`${o.name} removed`); }} aria-label={`Remove ${o.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={15} /></button>
           </li>)}</ul>}
           {plan.onHand.length > 0 && <p className="mt-2 flex justify-between text-sm font-semibold text-slate-900"><span>Total on hand</span><span className="tabular-nums" data-testid="money-in-total">{money(onHandTotal(plan))}</span></p>}
+          {movedIn?.from === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="money-in-moved-away">
+            <span className="min-w-0 flex-1 text-slate-600">{label}'s money in counts in {monthWord(movedIn.to)}{isNow ? ", and your bank's balance keeps going there this month" : ""}.</span>
+            <button type="button" onClick={() => moveIn(movedIn.to, month)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Count in {monthWord(month)}</button>
+          </div> : movedIn?.to === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm" data-testid="money-in-moved-here">
+            <span className="min-w-0 flex-1 text-violet-900">Money in from {monthWord(movedIn.from)} counts here.</span>
+            <button type="button" onClick={() => moveIn(month, movedIn.from)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100">Count in {monthWord(movedIn.from)}</button>
+          </div> : isNow && plan.onHand.length > 0 && <div className="mt-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="money-in-move">
+            <span className="min-w-0 flex-1 text-slate-600">Paid early for next month? Count this money in {monthWord(nextMonth)} instead.</span>
+            <button type="button" onClick={() => moveIn(month, nextMonth)} className="shrink-0 rounded-full bg-violet-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-violet-700" data-testid="money-in-count-next">Count in {monthWord(nextMonth)}</button>
+          </div>}
         </div>
       </Panel>
     </div>

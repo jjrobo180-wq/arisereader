@@ -56,6 +56,9 @@ export type MoneyPlan = {
   /** The months (YYYY-MM) where "Count expected pay" is turned off. Each month is its own: turning it off in one
    *  month never changes another (Nov 20, 2026). `onHandOnly` above is the old all-months switch, read as this month only. */
   onHandMonths?: string[];
+  /** "Count in January" for Money in (the owner, Dec 27, 2026: pay came early for the holiday, so the money in the
+   *  bank in December is January's). While it's `from`, the bank's balance is written into `to`. */
+  moneyInMonth?: { from: string; to: string };
   /** A month that has been changed has its own copy of the bills, income and spending limits, so editing one month
    *  never touches another. A month with no copy shows the plan as it was set up. See viewMonth / editMonth. */
   months?: Record<string, MonthLayer>;
@@ -136,6 +139,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     ...(Array.isArray(r.onHandMonths) && r.onHandMonths.some((m: unknown) => typeof m === "string" && /^\d{4}-\d{2}$/.test(m))
       ? { onHandMonths: [...new Set((r.onHandMonths as unknown[]).filter((m): m is string => typeof m === "string" && /^\d{4}-\d{2}$/.test(m)))].slice(-120) } : {}),
     ...(cleanMonths(r.months) ? { months: cleanMonths(r.months) } : {}),
+    ...(r.moneyInMonth && isMonth(r.moneyInMonth.from) && isMonth(r.moneyInMonth.to) && r.moneyInMonth.from !== r.moneyInMonth.to ? { moneyInMonth: { from: r.moneyInMonth.from, to: r.moneyInMonth.to } } : {}),
     sources: rows(r.sources, MONEY_LIMITS.sources, cleanSource),
     onHand: rows(r.onHand, MONEY_LIMITS.onHand, (o) => {
       const name = typedEnd(str(o.name, 60));
@@ -259,6 +263,31 @@ export function copyMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: Budg
     money = { ...money, onHand: onHand.slice(-MONEY_LIMITS.onHand) };
   }
   return { money };
+}
+/** The month the bank's balance goes in today: this month, or the one it was moved to ("Count in January"). */
+export const moneyInTarget = (plan: Pick<MoneyPlan, "moneyInMonth">, month: string) => (plan.moneyInMonth?.from === month ? plan.moneyInMonth.to : month);
+/** Counts a month's Money in (the bank's balance and money typed in) in another month, and keeps counting the bank's
+ *  balance there while `from` is this month. Pay that came in `from`'s last week is in that balance, so it counts in
+ *  `to` too (otherwise `to` would count that paycheck twice: in the balance and as pay still coming). Moving back
+ *  undoes both. */
+export function moveMoneyIn<T extends MoneyPlan>(plan: T, from: string, to: string, nowMonth: string): { plan: T; pay: number } {
+  const back = plan.moneyInMonth?.from === to && plan.moneyInMonth.to === from;
+  const moving = plan.onHand.filter((o) => (o.month ?? nowMonth) === from);
+  const banks = new Set(moving.filter((o) => o.bank).map((o) => o.name));
+  const onHand = [
+    ...plan.onHand.filter((o) => (o.month ?? nowMonth) !== from && !(o.bank && o.month === to && banks.has(o.name))),
+    ...moving.map((o) => ({ ...o, month: to, ...(o.bank ? { id: o.id.endsWith(`-${from}`) ? `${o.id.slice(0, -from.length)}${to}`.slice(0, 100) : o.id } : {}) })),
+  ].slice(-MONEY_LIMITS.onHand);
+  const last = lastDayOf(from) - 10; // pay in the last ten days: Christmas Eve pay is the reason this exists
+  let pay = 0;
+  const incomeLog = plan.incomeLog.map((e) => {
+    if (to > from && e.kind === "pay" && e.date.startsWith(from) && !e.month && Number(e.date.slice(8, 10)) > last) { pay++; return { ...e, month: to }; }
+    if (back && e.date.startsWith(to) && e.month === from) { pay++; const { month: _m, ...rest } = e; return rest; }
+    return e;
+  });
+  const { moneyInMonth: _old, ...rest } = plan;
+  const keep = back ? {} : from >= nowMonth ? { moneyInMonth: { from, to } } : plan.moneyInMonth ? { moneyInMonth: plan.moneyInMonth } : {};
+  return { plan: { ...rest, ...keep, onHand, incomeLog } as T, pay };
 }
 /** The money in for a month. Older entries without a month count in `current` (this month) only. */
 export const onHandIn = (plan: MoneyPlan, month: string, current: string) => plan.onHand.filter((o) => (o.month ?? current) === month);

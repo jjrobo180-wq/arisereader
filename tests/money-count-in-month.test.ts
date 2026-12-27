@@ -50,3 +50,53 @@ test("the Income screen offers it: a button on late-month pay, a Counts in choic
   assert.match(src, /data-testid="budget-income-moved-out"/);
   assert.match(src, /Came \{day\(e\.date\)\}, counted in \{monthWord\(month\)\}/);
 });
+
+// Dec 27, 2026: "the money in still counts in December but I need my money in/current balance to be able to be
+// switched to a different month".
+import { moveMoneyIn, moneyInTarget, budgetScreen } from "../shared/moneyPlan";
+import { syncCash } from "../shared/bankFeed";
+import { emptyFamily } from "../shared/familyHub";
+
+const bankRow = { id: "bank-cash-acct1-2026-12", name: "Chime ••4304", amount: 2600, month: "2026-12", bank: true as const };
+const cash = [{ id: "acct1", name: "Chime", mask: "4304", institution: "Chime", amount: 2650 }];
+
+test("Count in January: December's bank balance and typed-in money move to January, with the early paycheck", () => {
+  const p = plan({ onHand: [bankRow, { id: "c", name: "Cash", amount: 40, month: "2026-12" }] });
+  const { plan: q, pay } = moveMoneyIn(p, "2026-12", "2027-01", "2026-12");
+  assert.equal(pay, 1);
+  assert.deepEqual(q.onHand.map((o) => [o.id, o.month]), [["bank-cash-acct1-2027-01", "2027-01"], ["c", "2027-01"]]);
+  assert.deepEqual(q.moneyInMonth, { from: "2026-12", to: "2027-01" });
+  assert.equal(receivedIn(q, "2027-01"), 2000);
+  assert.equal(moneyInTarget(q, "2026-12"), "2027-01");
+});
+
+test("the screens follow: December has no balance, January has it and doesn't count the early paycheck twice", () => {
+  const f = { ...emptyFamily(), money: moveMoneyIn(plan({ onHand: [bankRow] }), "2026-12", "2027-01", "2026-12").plan };
+  const dec = budgetScreen(f, "2026-12", "2026-12-27"), jan = budgetScreen(f, "2027-01", "2026-12-27");
+  assert.equal(dec.pic.onHand, 0);
+  assert.equal(jan.pic.onHand, 2600);
+  assert.equal(jan.pic.live, true);
+  assert.equal(jan.pic.coming, 0, "January's paycheck is already in the balance");
+});
+
+test("bank updates in December keep going to January, and moving it back undoes everything", () => {
+  const f = { ...emptyFamily(), money: moveMoneyIn(plan({ onHand: [bankRow] }), "2026-12", "2027-01", "2026-12").plan };
+  const synced = syncCash(f, cash, "2026-12-28");
+  assert.deepEqual(synced.money.onHand.map((o) => [o.month, o.amount]), [["2027-01", 2650]]);
+  const { plan: back } = moveMoneyIn(synced.money, "2027-01", "2026-12", "2026-12");
+  assert.equal(back.moneyInMonth, undefined);
+  assert.deepEqual(back.onHand.map((o) => [o.id, o.month]), [["bank-cash-acct1-2026-12", "2026-12"]]);
+  assert.equal(receivedIn(back, "2026-12"), 2000);
+  assert.deepEqual(syncCash({ ...f, money: back }, cash, "2026-12-29").money.onHand.map((o) => o.month), ["2026-12"]);
+});
+
+test("once January comes, the bank writes January as usual and the switch is kept", () => {
+  const f = { ...emptyFamily(), money: moveMoneyIn(plan({ onHand: [bankRow] }), "2026-12", "2027-01", "2026-12").plan };
+  assert.deepEqual(syncCash(f, cash, "2027-01-02").money.onHand.map((o) => [o.month, o.amount]), [["2027-01", 2650]]);
+  assert.deepEqual(cleanMoney(JSON.parse(JSON.stringify(f.money))).moneyInMonth, { from: "2026-12", to: "2027-01" });
+});
+
+test("the Budget offers it at the top and on Money in", () => {
+  const src = readFileSync("client/src/components/family-hub/Money.tsx", "utf8");
+  for (const id of ["budget-money-in-next", "budget-money-in-away", "budget-money-in-here", "money-in-count-next", "money-in-moved-away", "money-in-moved-here"]) assert.match(src, new RegExp(`data-testid="${id}"`));
+});

@@ -5,7 +5,7 @@
 // This file is the logic both sides share: what counts as spending, which budget category it goes in, and how
 // repeating charges are found.
 import type { Bill, BudgetCategory, Expense, Family } from "./familyHub";
-import { MONEY_LIMITS, billStatus, payBillInMonth, viewMonth, type IncomeEntry, type OnHand, type PlanBill } from "./moneyPlan";
+import { MONEY_LIMITS, billStatus, moneyInTarget, payBillInMonth, viewMonth, type IncomeEntry, type OnHand, type PlanBill } from "./moneyPlan";
 
 export type BankAccount = {
   id: string; itemId: string; name: string; mask: string; type: string; subtype: string;
@@ -115,9 +115,10 @@ export const cashName = (a: BankCash) => {
   const lead = inst && !name.toLowerCase().startsWith(inst.toLowerCase()) ? `${inst} ` : "";
   return `${lead}${name}${a.mask ? ` ••${a.mask}` : ""}`.slice(0, 60);
 };
-/** Money in, from the bank: this month's balance rows replaced with the bank's own (none left when no bank is connected). */
+/** Money in, from the bank: this month's (or the month it counts in) balance rows replaced with the bank's own (none left when no bank is connected). */
 export function syncCash(f: Family, cash: BankCash[], today: string): Family {
-  const month = today.slice(0, 7);
+  // "Count in January": while it's the month that was moved, the balance goes in the month it was moved to.
+  const month = moneyInTarget(f.money, today.slice(0, 7));
   const rowsNow: OnHand[] = cash.map((a) => ({ id: cashId(a.id, month), name: cashName(a), amount: dollars(a.amount), month, bank: true as const }));
   const old = f.money.onHand;
   const same = rowsNow.length === old.filter((o) => o.bank && o.month === month).length && rowsNow.every((r) => old.some((o) => o.id === r.id && o.amount === r.amount && o.name === r.name));
