@@ -101,7 +101,7 @@ test("plugins have no box of their own: they sit on the hub's page", () => {
   assert.match(read("client/src/components/quiet-plugin/QuietKit.tsx"), /style=\{fit\.style \|\| style \? \{ \.\.\.fit\.style, \.\.\.style \} : undefined\}/);
   // Arise Standby and Sleep Studio draw their scene behind the clock (its vignette made the strip a shade off).
   assert.match(read("client/src/todo-app.css"), /:not\(:has\(\.ambient-root\)\) #root \{ padding-top: var\(--sat\); \}/);
-  assert.match(read("client/src/pages/AmbientStandby.css"), /\.ambient-header \{ padding: max\(22px,var\(--sat,env\(safe-area-inset-top\)\)\)/);
+  assert.match(read("client/src/pages/AmbientStandby.css"), /\.ambient-header \{ padding: max\(22px,calc\(var\(--sat,env\(safe-area-inset-top\)\) \+ 8px\)\)/);
   // Arise Memories too (the iPhone screen check found its cream box on Lilac's white page).
   assert.match(read("client/src/components/memories/memories.css"), /\.memories-app \{[^}]*background: none;[^}]*border-radius: 0;/);
 });
@@ -160,6 +160,11 @@ test("every layer of a background is worked out right under the clock: radial, c
   assert.equal(layers(tile, 100, 100).out.length, 2);
   assert.deepEqual(layers(style({ backgroundImage: "linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))", backgroundClip: "text" }), 100, 63).out, [], "a gradient in the letters only");
   assert.equal(layers(style({ backgroundImage: "linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url(\"photo.jpg\")" }), 100, 63).res, "picture");
+  // A panel's shadow over the page beside it (Rail's menu over the dimmed page) darkens the strip there too.
+  const { shadowsOf } = await import("../client/src/lib/clockStrip");
+  assert.deepEqual(shadowsOf("rgba(0, 0, 0, 0.18) 8px 0px 30px 0px", 1), [{ x: 8, y: 0, blur: 30, spread: 0, c: [0, 0, 0, 0.18] }]);
+  assert.deepEqual(shadowsOf("rgba(0, 0, 0, 0.42) 0px 0px 22px 7px inset", 1), [], "an inset shadow stays inside its box");
+  assert.equal(shadowsOf("none", 1).length, 0);
   // What lies over a page counts too (::before and ::after), and a canvas or photo that fills the top shows itself.
   const strip = read("client/src/lib/clockStrip.ts");
   assert.match(strip, /for \(const which of \["::after", "::before"\]\)/);
@@ -172,6 +177,8 @@ test("every layer of a background is worked out right under the clock: radial, c
   assert.match(strip, /const res = backgroundAt\(cs, box, zoomAt\(el\), x, y, add, !\(surface && reachesTop\(el, box\.top, offTop\)\)\);/, "a photo that starts lower down is passed over");
   // Soon after a change the full look follows (a quarter second), so a plugin that opens gets its color right away.
   assert.match(strip, /const wait = changed && last - burstStart < 1500 \? 250 : 900;/);
+  // A change is looked at right away, before a plugin that's starting up keeps the phone busy (Haven City).
+  assert.match(strip, /if \(now - last > 90 && !busy\) run\(\);\n\s+else schedule\(\);/);
 });
 
 test("everything that leaves room for the clock leaves the app's room (--sat), never the 0 the phone can report", async () => {
@@ -191,6 +198,8 @@ test("everything that leaves room for the clock leaves the app's room (--sat), n
       assert.doesNotMatch(line, bare, `${f}:${i + 1}`);
     });
   }
+  // Inside the phone looks' zoomed pages (.88) the room is counted in their own points, so it's the same on the screen.
+  assert.match(read("client/src/quiet-menu.css"), /\[data-phone-look\] main > \.mx-auto,\n[^\n]*\{ --sat: calc\(max\(env\(safe-area-inset-top, 0px\), var\(--sat-device, 44px\)\) \/ \.88\); \}/);
   // The arcade's games leave it too: their menus, Skybound's title and map, and the games in a frame (told by the hub).
   assert.match(read("client/src/pages/AuroraRally.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);
   assert.match(read("client/src/pages/PaintballArena.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);

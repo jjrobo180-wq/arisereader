@@ -62,7 +62,7 @@ export const newsPhotoPage = (a: NewsArticle) => (a.photo?.file ? `${COMMONS}Fil
 /** Real photos the browser has already found for stories, by slug (filled by client/src/lib/readPhotos.ts). */
 export const readPhotoFound: Record<string, string> = {};
 /** Bumped when covers change, so browsers don't keep showing an old cached drawing. */
-export const NEWS_COVER_VERSION = 3;
+export const NEWS_COVER_VERSION = 4;
 /** The library cover: the real photo when a story has one, otherwise its drawn cover. */
 export const newsCoverSrc = (a: NewsArticle) => readPhotoFound[a.slug] ?? newsPhotoUrl(a, 500) ?? `/api/news/cover/${a.slug}?v=${NEWS_COVER_VERSION}`;
 

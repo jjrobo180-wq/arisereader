@@ -59,6 +59,8 @@ export default function ReaderEyeGaze() {
     return () => { root.classList.remove("eye-gaze", "eye-gaze-typing"); };
   }, [on, typing]);
   useEffect(() => { const open = () => setSettings(true); window.addEventListener(OPEN_GAZE_SETTINGS, open); return () => window.removeEventListener(OPEN_GAZE_SETTINGS, open); }, []);
+  // The eye gaze screens' own Pause buttons (gaze/kit.tsx).
+  useEffect(() => { const pause = () => setPaused(true); window.addEventListener("arise-eye-gaze-pause", pause); return () => window.removeEventListener("arise-eye-gaze-pause", pause); }, []);
   useEffect(() => { if (!on) { setPaused(false); setTyping(null); } }, [on]);
 
   // Look to press.
@@ -73,7 +75,8 @@ export default function ReaderEyeGaze() {
       Object.assign(r.style, { display: "block", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
     };
     const arm = (el: HTMLElement) => {
-      const ms = el.hasAttribute("data-gaze-resume") ? live.current.resume : live.current.ms;
+      // "Keep going" and "Hand in my quiz" need a longer look, so they aren't pressed by accident.
+      const ms = el.hasAttribute("data-gaze-resume") || el.hasAttribute("data-gaze-long") ? live.current.resume : live.current.ms;
       place();
       const b = bar.current;
       if (b) { b.style.transition = "none"; b.style.width = "0%"; void b.offsetWidth; b.style.transition = `width ${ms}ms linear`; b.style.width = "100%"; }

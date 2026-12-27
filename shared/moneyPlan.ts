@@ -21,7 +21,9 @@ export type IncomeSource = {
   /** A payday you know (weekly and every-two-weeks pay count from it), or the day one-time money comes ("once"). */
   anchor: string;
 };
-export type IncomeEntry = { id: string; sourceId: string; date: string; amount: number; kind: "pay" | "tips" | "bonus" | "other"; note: string };
+/** `month`: the month it counts in, when that isn't the month it came in ("Count it in January": pay that came early
+ *  for a holiday is for the month it pays for; the owner, Dec 26, 2026). Its `date` stays the day it came. */
+export type IncomeEntry = { id: string; sourceId: string; date: string; amount: number; kind: "pay" | "tips" | "bonus" | "other"; note: string; month?: string };
 /** Money you already have on hand (cash, checking, a jar): counted in what's left to spend. */
 export type OnHand = { id: string; name: string; amount: number;
   /** The month it's money in for ("2026-11"). Each month is its own: money in for one month never counts in
@@ -54,6 +56,9 @@ export type MoneyPlan = {
   /** The months (YYYY-MM) where "Count expected pay" is turned off. Each month is its own: turning it off in one
    *  month never changes another (Nov 20, 2026). `onHandOnly` above is the old all-months switch, read as this month only. */
   onHandMonths?: string[];
+  /** "Count in January" for Money in (the owner, Dec 27, 2026: pay came early for the holiday, so the money in the
+   *  bank in December is January's). While it's `from`, the bank's balance is written into `to`. */
+  moneyInMonth?: { from: string; to: string };
   /** A month that has been changed has its own copy of the bills, income and spending limits, so editing one month
    *  never touches another. A month with no copy shows the plan as it was set up. See viewMonth / editMonth. */
   months?: Record<string, MonthLayer>;
@@ -134,6 +139,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     ...(Array.isArray(r.onHandMonths) && r.onHandMonths.some((m: unknown) => typeof m === "string" && /^\d{4}-\d{2}$/.test(m))
       ? { onHandMonths: [...new Set((r.onHandMonths as unknown[]).filter((m): m is string => typeof m === "string" && /^\d{4}-\d{2}$/.test(m)))].slice(-120) } : {}),
     ...(cleanMonths(r.months) ? { months: cleanMonths(r.months) } : {}),
+    ...(r.moneyInMonth && isMonth(r.moneyInMonth.from) && isMonth(r.moneyInMonth.to) && r.moneyInMonth.from !== r.moneyInMonth.to ? { moneyInMonth: { from: r.moneyInMonth.from, to: r.moneyInMonth.to } } : {}),
     sources: rows(r.sources, MONEY_LIMITS.sources, cleanSource),
     onHand: rows(r.onHand, MONEY_LIMITS.onHand, (o) => {
       const name = typedEnd(str(o.name, 60));
@@ -141,7 +147,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
       return name && num(o.amount, 0, 100_000_000) > 0 ? { id: str(o.id, 100), name, amount: cents(num(o.amount, 0, 100_000_000)), ...(isMonth(o.month) ? { month: o.month } : {}) } : null;
     }),
     incomeLog: rows(r.incomeLog, MONEY_LIMITS.incomeLog, (e) => isDay(e.date) && num(e.amount, 0, 10_000_000) > 0
-      ? { id: str(e.id, 100), sourceId: str(e.sourceId, 100), date: e.date, amount: cents(num(e.amount, 0, 10_000_000)), kind: oneOf(e.kind, ["pay", "tips", "bonus", "other"] as const, "pay"), note: str(e.note, 120) } : null),
+      ? { id: str(e.id, 100), sourceId: str(e.sourceId, 100), date: e.date, amount: cents(num(e.amount, 0, 10_000_000)), kind: oneOf(e.kind, ["pay", "tips", "bonus", "other"] as const, "pay"), note: str(e.note, 120), ...(isMonth(e.month) && e.month !== e.date.slice(0, 7) ? { month: e.month } : {}) } : null),
     payments: rows(r.payments, MONEY_LIMITS.payments, (p) => isMonth(p.month) && isDay(p.date) && num(p.amount, 0, 10_000_000) > 0
       ? { id: str(p.id, 100), billId: str(p.billId, 100), month: p.month, amount: cents(num(p.amount, 0, 10_000_000)), date: p.date, ...(PENDING_KINDS.includes(p.pending) ? { pending: p.pending } : {}) } : null),
     goals: rows(r.goals, MONEY_LIMITS.goals, (g) => {
@@ -258,6 +264,31 @@ export function copyMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: Budg
   }
   return { money };
 }
+/** The month the bank's balance goes in today: this month, or the one it was moved to ("Count in January"). */
+export const moneyInTarget = (plan: Pick<MoneyPlan, "moneyInMonth">, month: string) => (plan.moneyInMonth?.from === month ? plan.moneyInMonth.to : month);
+/** Counts a month's Money in (the bank's balance and money typed in) in another month, and keeps counting the bank's
+ *  balance there while `from` is this month. Pay that came in `from`'s last week is in that balance, so it counts in
+ *  `to` too (otherwise `to` would count that paycheck twice: in the balance and as pay still coming). Moving back
+ *  undoes both. */
+export function moveMoneyIn<T extends MoneyPlan>(plan: T, from: string, to: string, nowMonth: string): { plan: T; pay: number } {
+  const back = plan.moneyInMonth?.from === to && plan.moneyInMonth.to === from;
+  const moving = plan.onHand.filter((o) => (o.month ?? nowMonth) === from);
+  const banks = new Set(moving.filter((o) => o.bank).map((o) => o.name));
+  const onHand = [
+    ...plan.onHand.filter((o) => (o.month ?? nowMonth) !== from && !(o.bank && o.month === to && banks.has(o.name))),
+    ...moving.map((o) => ({ ...o, month: to, ...(o.bank ? { id: o.id.endsWith(`-${from}`) ? `${o.id.slice(0, -from.length)}${to}`.slice(0, 100) : o.id } : {}) })),
+  ].slice(-MONEY_LIMITS.onHand);
+  const last = lastDayOf(from) - 10; // pay in the last ten days: Christmas Eve pay is the reason this exists
+  let pay = 0;
+  const incomeLog = plan.incomeLog.map((e) => {
+    if (to > from && e.kind === "pay" && e.date.startsWith(from) && !e.month && Number(e.date.slice(8, 10)) > last) { pay++; return { ...e, month: to }; }
+    if (back && e.date.startsWith(to) && e.month === from) { pay++; const { month: _m, ...rest } = e; return rest; }
+    return e;
+  });
+  const { moneyInMonth: _old, ...rest } = plan;
+  const keep = back ? {} : from >= nowMonth ? { moneyInMonth: { from, to } } : plan.moneyInMonth ? { moneyInMonth: plan.moneyInMonth } : {};
+  return { plan: { ...rest, ...keep, onHand, incomeLog } as T, pay };
+}
 /** The money in for a month. Older entries without a month count in `current` (this month) only. */
 export const onHandIn = (plan: MoneyPlan, month: string, current: string) => plan.onHand.filter((o) => (o.month ?? current) === month);
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
@@ -315,9 +346,29 @@ export function expectedFrom(s: IncomeSource, month: string): number {
 }
 export const expectedIncome = (plan: MoneyPlan, month: string) => cents(plan.sources.reduce((t, s) => t + expectedFrom(s, month), 0));
 export const onHandTotal = (plan: MoneyPlan) => cents(plan.onHand.reduce((t, o) => t + o.amount, 0));
-export const receivedIn = (plan: MoneyPlan, month: string) => cents(plan.incomeLog.filter((e) => e.date.startsWith(month)).reduce((t, e) => t + e.amount, 0));
-/** A source's paycheck on a day, if it was logged (so it shows as received). */
-export const loggedPay = (plan: MoneyPlan, sourceId: string, date: string) => plan.incomeLog.find((e) => e.sourceId === sourceId && e.date === date && e.kind === "pay");
+/** The month money counts in: its own `month` if it was moved ("Count it in January"), otherwise the month it came. */
+export const incomeMonth = (e: Pick<IncomeEntry, "date" | "month">) => e.month ?? e.date.slice(0, 7);
+/** Money that came in another month but counts in this one, or came in this one and counts in another. */
+export const isMoved = (e: Pick<IncomeEntry, "date" | "month">) => !!e.month && e.month !== e.date.slice(0, 7);
+export const incomeIn = (plan: MoneyPlan, month: string) => plan.incomeLog.filter((e) => incomeMonth(e) === month);
+export const receivedIn = (plan: MoneyPlan, month: string) => cents(incomeIn(plan, month).reduce((t, e) => t + e.amount, 0));
+/** Money that came in this month but counts in a later one: it's in the bank now, but it's for next month. */
+export const heldForLater = (plan: MoneyPlan, month: string) => cents(plan.incomeLog.filter((e) => e.date.startsWith(month) && incomeMonth(e) > month).reduce((t, e) => t + e.amount, 0));
+/** Counts a logged entry in another month (or back in the month it came, with that month). */
+export function countIncomeIn<T extends Pick<MoneyPlan, "incomeLog">>(plan: T, id: string, month: string): T {
+  return { ...plan, incomeLog: plan.incomeLog.map((e) => {
+    if (e.id !== id) return e;
+    const { month: _old, ...rest } = e;
+    return month === e.date.slice(0, 7) ? rest : { ...rest, month };
+  }) };
+}
+/** A source's paycheck on a day, if it was logged (so it shows as received). A paycheck that came early and was
+ *  moved into this month ("Count it in January") stands for the month's first payday from the same source. */
+export const loggedPay = (plan: MoneyPlan, sourceId: string, date: string) => plan.incomeLog.find((e) => e.sourceId === sourceId && e.date === date && e.kind === "pay")
+  ?? plan.incomeLog.find((e) => e.sourceId === sourceId && e.kind === "pay" && isMoved(e) && e.month === date.slice(0, 7) && (() => {
+    const src = plan.sources.find((x) => x.id === sourceId);
+    return !!src && paydays(src, date.slice(0, 7))[0] === date;
+  })());
 /** Tips by week for the last few weeks, and the average (so a server sees what a normal week brings). */
 export function tipWeeks(plan: MoneyPlan, today: string, weeks = 8) {
   const out: { start: string; total: number }[] = [];
@@ -451,8 +502,9 @@ export function monthPicture(plan: MoneyPlan, bills: PlanBill[], expenses: Expen
   // Income to plan with: what's expected, or what's come in if that's more (a big tip week, a bonus).
   const income = Math.max(expected, received);
   const planned = cents(billsOwed + budgeted + goals + plan.cushion);
-  const onHand = onHandTotal(plan);
   const live = plan.onHand.some((o) => o.bank);
+  // The bank's balance has pay that came early for next month in it: that money is next month's, not this one's.
+  const onHand = cents(onHandTotal(plan) - (live ? heldForLater(plan, month) : 0));
   if (plan.onHandOnly) {
     // Only money in hand: it already has this month's pay and spending in it, so take off only what's still owed.
     const budgetLeft = cents(Math.max(0, budgeted - spent));
@@ -494,7 +546,8 @@ export function safeToSpend(plan: MoneyPlan, bills: PlanBill[], expenses: Expens
   // Tips, gig pay, bonuses and other money logged since this check came in add to what's safe to spend.
   const extra = cents(plan.incomeLog.filter((e) => e.kind !== "pay" && e.date >= now.start && e.date <= today).reduce((t, e) => t + e.amount, 0));
   const nextDay = addDaysTo(now.end, 1);
-  return { amount: cents(now.amount + extra + onHandTotal(plan) - now.billTotal - now.goalTotal - spent), spent, extra, until: nextDay, days: Math.max(1, daysApart(today, nextDay)), period: now };
+  const held = plan.onHand.some((o) => o.bank) ? heldForLater(plan, month) : 0;
+  return { amount: cents(now.amount + extra + onHandTotal(plan) - held - now.billTotal - now.goalTotal - spent), spent, extra, until: nextDay, days: Math.max(1, daysApart(today, nextDay)), period: now };
 }
 
 // ─── Goals ───
@@ -543,7 +596,7 @@ export function suggestSpending(afterBills: number) {
 export function monthCsv(plan: MoneyPlan, bills: PlanBill[], expenses: Expense[], budget: BudgetCategory[], month: string) {
   const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
   const lines = ["Date,Type,What,Category,Amount"];
-  for (const e of plan.incomeLog.filter((x) => x.date.startsWith(month))) lines.push([e.date, "Income", q(e.note || plan.sources.find((s) => s.id === e.sourceId)?.name || e.kind), q(e.kind), e.amount.toFixed(2)].join(","));
+  for (const e of incomeIn(plan, month)) lines.push([e.date, "Income", q(e.note || plan.sources.find((s) => s.id === e.sourceId)?.name || e.kind), q(e.kind), e.amount.toFixed(2)].join(","));
   for (const p of plan.payments.filter((x) => x.month === month)) lines.push([p.date, "Bill", q(bills.find((b) => b.id === p.billId)?.name || "Bill"), q(bills.find((b) => b.id === p.billId)?.category || ""), (-p.amount).toFixed(2)].join(","));
   for (const e of expenses.filter((x) => x.date.startsWith(month))) lines.push([e.date, "Spending", q(e.note), q(budget.find((c) => c.id === e.categoryId)?.name || "Other"), (-e.amount).toFixed(2)].join(","));
   return lines.sort((a, b) => (a.startsWith("Date") ? -1 : b.startsWith("Date") ? 1 : a.localeCompare(b))).join("\n");

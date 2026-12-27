@@ -8,13 +8,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { speakCharacterAI, stopSpeaking } from "@/lib/tts";
 import { COMPREHENSION, COMPREHENSION_PROMPTS, comprehensionState, type ComprehensionAnswers, type PromptId } from "@shared/comprehension";
 
-export default function ComprehensionQuestions({ value, onChange, startNumber, only }: {
+export default function ComprehensionQuestions({ value, onChange, startNumber }: {
   value: ComprehensionAnswers;
   onChange: (next: ComprehensionAnswers) => void;
   /** The number after the last multiple-choice question. */
   startNumber: number;
-  /** Eye gaze mode shows one question on each page (shared/eyeGazeMode.ts): which one. The intro shows with the first. */
-  only?: number;
 }) {
   const [speaking, setSpeaking] = useState<PromptId | null>(null);
   useEffect(() => () => stopSpeaking(), []);
@@ -30,7 +28,7 @@ export default function ComprehensionQuestions({ value, onChange, startNumber, o
 
   return (
     <section className="mt-8" aria-labelledby="comprehension-title" data-testid="comprehension-section">
-      {(only === undefined || only === 0) && <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 p-4">
+      <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/10 p-4">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-500"><PenLine className="h-5 w-5" /></div>
           <div className="min-w-0">
@@ -41,11 +39,10 @@ export default function ComprehensionQuestions({ value, onChange, startNumber, o
             </p>
           </div>
         </div>
-      </div>}
+      </div>
 
       <div className="mt-4 space-y-4">
         {COMPREHENSION_PROMPTS.map((p, i) => {
-          if (only !== undefined && i !== only) return null;
           const text = value[p.id] || "";
           const short = state === "incomplete" && text.trim().length < COMPREHENSION.minChars;
           return (

@@ -99,7 +99,10 @@ builds = q("builds", **{"filter[app]": app["id"], "sort": "-uploadedDate", "limi
                         "include": "preReleaseVersion", "filter[preReleaseVersion.platform]": PLATFORM})
 # BUILD picks one build by its number (Dec 23, 2026: two builds of the same change, one from each kind of Mac).
 want = (os.environ.get("BUILD") or "").strip()
-build = next((b for b in builds["data"] if b["attributes"]["version"] == want), None) if want else (builds["data"][0] if builds["data"] else None)
+# "768" finds build 768.1 too (Dec 26, 2026: "768" matched nothing, so the version fell back to 1.0).
+build = next((b for b in builds["data"] if b["attributes"]["version"] in (want, f"{want}.1") or b["attributes"]["version"].split(".")[0] == want), None) if want else (builds["data"][0] if builds["data"] else None)
+if want and not build:
+    sys.exit(f"No processed build {want} among the newest ten: {', '.join(b['attributes']['version'] for b in builds['data'])}")
 if want and not build:
     problems.append(f"Build {want} isn't processed in TestFlight yet.")
 pre = {x["id"]: x["attributes"] for x in builds.get("included", []) if x["type"] == "preReleaseVersions"}
@@ -196,6 +199,18 @@ if any(v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") f
     sys.exit(0)
 
 want = WANT_VERSION or (pre.get(build["relationships"]["preReleaseVersion"]["data"]["id"], {}).get("version") if build else "1.0") or "1.0"
+if not version:
+    # A version with the build's number may already be there past the newest five (Dec 26, 2026: "The version number
+    # has been previously used"): look for it by its number, in any state.
+    same = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": PLATFORM, "filter[versionString]": want, "limit": 5})["data"]
+    for v in same:
+        print(f"Found version {v['attributes']['versionString']}: {v['attributes']['appStoreState']} (id {v['id']})")
+    open_same = [v for v in same if v["attributes"]["appStoreState"] in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")]
+    if open_same:
+        version = open_same[0]
+    elif same and MODE == "submit":
+        print(f"Version {want} is already used ({same[0]['attributes']['appStoreState']}). Build a newer version number, or submit with version set.")
+        sys.exit(1)
 if not version and MODE == "submit":
     version = api("appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {"platform": PLATFORM, "versionString": want},
                                                  "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})["data"]

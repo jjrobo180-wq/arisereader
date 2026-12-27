@@ -3,7 +3,8 @@
  * Never redirect to an unknown artist image or an unlicensed non-free thumbnail.
  */
 import type { Express } from "express";
-import { NEWS_ARTICLES } from "../shared/ariseNews";
+import { NEWS_ARTICLES, newsPhotoUrl } from "../shared/ariseNews";
+import { coverKey, sharedCovers } from "./coverCache";
 import { newsCoverSvg } from "../shared/newsArt";
 
 type VerifiedPhoto = { url: string; page: string; author: string; license: string; alt: string };
@@ -104,22 +105,39 @@ export async function resolveLicensedPhoto(article: (typeof NEWS_ARTICLES)[numbe
 }
 
 export function registerNewsPhotoRoutes(app: Express) {
-  // Look every story's photo up once in the background, so the shelf's first visitor doesn't wait.
+  // Each story's photo, fetched once and kept (server/coverCache.ts): the shelf asks for 500 px, a story's top
+  // picture for 960 px. Every cover is fetched and saved in the background after a start.
+  const widths = [500, 960];
+  const photoAddress = async (article: (typeof NEWS_ARTICLES)[number], w: number): Promise<string | null> => {
+    if (article.photo?.file) return newsPhotoUrl(article, w);
+    if (!article.photo?.wikipediaTitle) return null;
+    const found = await resolveLicensedPhoto(article);
+    // Wikimedia's sized copies: ask for this width instead of the 1280 px one.
+    return found ? found.url.replace(/\/(\d+)px-([^/]+)$/, (_m, _n, name) => `/${w}px-${name}`) : null;
+  };
   if (process.env.NODE_ENV !== "test") setTimeout(async () => {
-    for (const a of NEWS_ARTICLES) if (a.photo?.wikipediaTitle) await resolveLicensedPhoto(a).catch(() => null);
-  }, 20_000).unref?.();
+    const covers = await sharedCovers();
+    for (const a of NEWS_ARTICLES) {
+      const url = await photoAddress(a, 500).catch(() => null);
+      if (!url) continue;
+      const key = coverKey("news", `${a.slug}-500`, url);
+      if (!(await covers.has(key))) await covers.get(key, url).catch(() => null);
+    }
+  }, 30_000).unref?.();
   app.get("/api/news/cover/:slug", async (req, res) => {
     const article = NEWS_ARTICLES.find(a => a.slug === req.params.slug);
     if (!article) { res.status(404).end(); return; }
-    const photo = article.photo?.wikipediaTitle ? await resolveLicensedPhoto(article) : null;
-    if (photo) {
-      res.set("Cache-Control", "public, max-age=21600");
-      res.redirect(302, photo.url);
-      return;
+    const w = widths.includes(Number(req.query.w)) ? Number(req.query.w) : 500;
+    const url = await photoAddress(article, w).catch(() => null);
+    if (url) {
+      const covers = await sharedCovers();
+      const key = coverKey("news", `${article.slug}-${w}`, url);
+      const cover = await covers.get(key, url);
+      if (cover) { covers.send(req, res, cover, key); return; }
     }
     // No silently invented photos: an unmistakable original SVG fallback if a real,
-    // reusable image could not be verified.
-    res.type("image/svg+xml").set("Cache-Control", "no-store").send(newsCoverSvg(article));
+    // reusable image could not be found (tried again in an hour).
+    res.type("image/svg+xml").set("Cache-Control", "public, max-age=3600").send(newsCoverSvg(article));
   });
   app.get("/api/news/photo-credit/:slug", async (req, res) => {
     const article = NEWS_ARTICLES.find(a => a.slug === req.params.slug && !!a.photo?.wikipediaTitle);

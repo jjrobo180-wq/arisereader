@@ -177,6 +177,7 @@ import { bookingHubsFor, registerAriseBookingsRoutes } from "./ariseBookings";
 import { registerReadLaterRoutes } from "./readLater";
 import { registerAriseScanRoutes } from "./ariseScan";
 import { registerCloudFileRoutes } from "./cloudFiles";
+import { coverKey, sharedCovers } from "./coverCache";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
 import { registerMenuUseRoutes } from "./menuUse";
@@ -4036,42 +4037,57 @@ export async function registerRoutes(
     res.json({ totalBooks: allBooks.length, withPoints: withPoints.length, mambaFound: !!mamba, mambaId: mamba?.id });
   });
 
+  // A book's cover, fetched from its home site once and then kept (server/coverCache.ts), so covers load fast.
+  const bookCoverUrl = async (bookId: number): Promise<string | null> => {
+    const all = await storage.getAllBooks().catch(() => [] as any[]);
+    const hit = (all as any[]).find((b: any) => Number(b.id) === bookId);
+    if (hit) return hit.coverUrl || null;
+    const one = await storage.getBook(bookId).catch(() => null);
+    return one?.coverUrl || null;
+  };
   app.get("/api/book-cover/:id", async (req, res) => {
     try {
       const bookId = Number(req.params.id);
       if (!Number.isFinite(bookId)) return res.status(400).end();
-
-      const book = await storage.getBook(bookId);
-      if (!book?.coverUrl) return res.status(404).end();
+      const coverUrl = await bookCoverUrl(bookId);
+      if (!coverUrl) return res.status(404).end();
 
       // Local covers live in the built client under /covers/*.
       // Redirect them instead of passing a relative path to Node fetch(),
       // which requires an absolute URL and was causing iARISE covers to 502.
-      if (book.coverUrl.startsWith("/")) {
-        res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
-        return res.redirect(302, book.coverUrl);
+      if (coverUrl.startsWith("/")) {
+        res.setHeader("Cache-Control", "public, max-age=2592000, stale-while-revalidate=31536000");
+        return res.redirect(302, coverUrl);
       }
-
-      const upstream = await fetch(book.coverUrl, {
-        headers: {
-          // Wikimedia refuses requests without a descriptive user agent
-          "User-Agent": "ARISEReader/1.0 (https://www.arisereader.com; reading app for schools)",
-          "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-        },
-        signal: AbortSignal.timeout(10000),
-      }).catch(() => null);
+      const key = coverKey("book", bookId, coverUrl);
+      const covers = await sharedCovers();
+      const cover = await covers.get(key, coverUrl);
       // If the server can't fetch it, let the browser try the picture itself.
-      if (!upstream || !upstream.ok) return res.redirect(302, book.coverUrl);
-
-      const type = upstream.headers.get("content-type") || "image/jpeg";
-      const bytes = Buffer.from(await upstream.arrayBuffer());
-      res.setHeader("Content-Type", type);
-      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
-      res.send(bytes);
+      if (!cover) { res.setHeader("Cache-Control", "public, max-age=600"); return res.redirect(302, coverUrl); }
+      covers.send(req, res, cover, key);
     } catch {
       res.status(502).end();
     }
   });
+  // Every cover is fetched and saved once in the background after a start, so the first reader to open a shelf
+  // doesn't wait either. Gentle: two at a time, skipping covers already saved.
+  if (process.env.NODE_ENV !== "test") setTimeout(async () => {
+    try {
+      const all = (await storage.getAllBooks().catch(() => [])) as any[];
+      const todo = all.filter((b: any) => b.pointsValue > 0 && b.coverUrl && /^https?:\/\//.test(b.coverUrl));
+      let i = 0;
+      const covers = await sharedCovers();
+      const worker = async () => {
+        while (i < todo.length) {
+          const b = todo[i++];
+          const key = coverKey("book", b.id, b.coverUrl);
+          if (!(await covers.has(key))) await covers.get(key, b.coverUrl);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      console.log(`[covers] ${todo.length} book covers ready`);
+    } catch (e: any) { console.error("[covers] warm:", e?.message); }
+  }, 45_000).unref?.();
 
   // The book catalog for teachers: every book a student can take a quiz on, with its grade band and
   // points, so a teacher can see what's in the library and send students to the right books.

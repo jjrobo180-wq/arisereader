@@ -91,13 +91,14 @@ jobs:
       - name: Install a browser
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          # The runner's own apt can still be busy (Dec 26, 2026: "Could not get lock /var/lib/dpkg/lock-frontend"):
-          # wait for it to be free before each try.
-          free() { for i in $(seq 1 72); do sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1 || return 0; sleep 5; done; }
+          # apt can still be busy, the runner's own or a try cut off by its time limit while the mirror was slow (Dec 26,
+          # 2026: "Could not get lock /var/lib/dpkg/lock-frontend. It is held by process … (apt-get)"): wait for it to
+          # finish before each try, and give a slow mirror time.
+          free() { for i in $(seq 1 180); do pgrep -x apt-get >/dev/null || pgrep -x apt >/dev/null || pgrep -x dpkg >/dev/null || return 0; sleep 5; done; }
           ok=0
           for n in 1 2 3; do
             free
-            if timeout 600 npx playwright install --with-deps webkit; then ok=1; break; fi
+            if timeout 1500 npx playwright install --with-deps webkit; then ok=1; break; fi
             [ "$n" = 2 ] && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
             sleep 15
           done

@@ -113,7 +113,8 @@ jobs:
           # build asks App Store Connect which version is still open and moves to the next one by itself
           # (.github/scripts/next_app_version.py). FLOOR is the lowest it will use, and what it builds if Apple can't be asked.
           # The widget, share and watch extensions copy it from the app.
-          FLOOR=1.0.9
+          # 1.0.14 went to App Review on Dec 26, 2026; next_app_version.py moves past it by itself.
+          FLOOR=1.0.14
           VERSION="$(python3 ../../.github/scripts/next_app_version.py com.arisereader.arisetodo "$FLOOR")"
           [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "::error::Not a version: $VERSION"; exit 1; }
           echo "Version $VERSION, build $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"

@@ -28,6 +28,7 @@ import { useState, useEffect, lazy, Suspense, type ComponentType } from "react";
 const PageStickies = lazy(() => import("./components/PageStickies"));
 // Eye gaze mode for Arise Reader (shared/eyeGazeMode.ts): bigger, look to press, Up and Down, letter keys.
 const ReaderEyeGaze = lazy(() => import("./components/eye-gaze/ReaderEyeGaze"));
+const GazeHome = lazy(() => import("./components/eye-gaze/gaze/GazeHome"));
 const FitApp = lazy(() => import("@/pages/fit/FitApp"));
 // Not on anyone's first screen, so not in the code every app loads at start (tests/startup-size.test.ts).
 const ReaderFirstRun = lazy(() => import("@/components/ReaderFirstRun"));
@@ -600,6 +601,8 @@ function PageFallback({ path }: { path: string }) {
 
 function AppRoutes() {
   const { user, isLoading, token } = useAuth();
+  // Eye gaze mode: a student's Library is the one built for eye gaze (components/eye-gaze/gaze/GazeHome.tsx).
+  const [gazeRoutes] = useEyeGaze(user?.id, !!user?.is_eye_gaze_user);
   // In the iPhone apps: hand Apple's running Todo Super App Unlimited subscriptions (renewals) to the server.
   useEffect(() => { if (user && token) startAppleSync(token); }, [user, token]);
   // Todo Super App: open the hub a time or place rule picks when the app opens (lib/hubAutoOpen.ts).
@@ -1006,7 +1009,7 @@ function AppRoutes() {
         {isEyeGazeStudent ? <Redirect to="/eye-gaze-home" replace /> : <ProtectedRoute><Polls /></ProtectedRoute>}
       </Route>
       <Route path="/library">
-        <ProtectedRoute>{isEyeGazeStudent ? <Redirect to="/eye-gaze-lessons" replace /> : <Library />}</ProtectedRoute>
+        <ProtectedRoute>{isEyeGazeStudent ? <Redirect to="/eye-gaze-lessons" replace /> : gazeRoutes.on && user?.role === "student" ? <Suspense fallback={null}><GazeHome /></Suspense> : <Library />}</ProtectedRoute>
       </Route>
       <Route path="/avatar-world">
         {user && !user.isAdmin && user.role === "student" && !user.is_eye_gaze_user && !isReaderApp()
