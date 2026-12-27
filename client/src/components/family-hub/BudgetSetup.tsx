@@ -32,9 +32,10 @@ const Money$ = ({ value, onChange, label, placeholder = "0" }: { value: string; 
 const Field = ({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) =>
   <label className="block min-w-0"><span className="mb-1.5 block text-xs font-bold text-slate-600">{label}</span>{children}{hint && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}</label>;
 
-export default function BudgetSetup({ family, today, makeId, onDone, onClose }: { family: Family; today: string; makeId: () => string; onDone: (r: SetupResult) => void; onClose: () => void }) {
+/** `onBills`: just the Bills screen, to change the recurring bills without redoing the setup (Dec 27, 2026). */
+export default function BudgetSetup({ family, today, makeId, onDone, onClose, onBills }: { family: Family; today: string; makeId: () => string; onDone: (r: SetupResult) => void; onClose: () => void; onBills?: (bills: PlanBill[]) => void }) {
   const old = family.money;
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(onBills ? STEPS.indexOf("Bills") : 0);
   const [who, setWho] = useState<MoneyPlan["who"]>(old.who);
   const [earn, setEarn] = useState<Set<Earn>>(() => {
     const s = new Set<Earn>(old.sources.map((x) => x.kind as Earn));
@@ -99,16 +100,17 @@ export default function BudgetSetup({ family, today, makeId, onDone, onClose }: 
     });
   };
 
+  const buildBills = (): PlanBill[] => bills.filter((b) => b.on && b.name.trim() && n(b.amount) > 0).map((b) => {
+    const amount = cents(n(b.amount));
+    const d1 = Math.min(31, Math.max(1, Math.round(n(b.day)) || 1));
+    if (!b.split) return { id: b.id, name: b.name.trim().slice(0, 80), amount, dueDay: d1, category: b.category, autopay: b.autopay, paid: b.paid };
+    const d2 = Math.min(31, Math.max(1, Math.round(n(b.day2)) || 15));
+    const second = cents(Math.min(amount, n(b.amount2) || amount / 2));
+    const parts = [{ day: d1, amount: cents(amount - second) }, { day: d2, amount: second }].sort((a, c) => a.day - c.day).filter((p) => p.amount > 0);
+    return { id: b.id, name: b.name.trim().slice(0, 80), amount, dueDay: parts[parts.length - 1].day, category: b.category, autopay: b.autopay, paid: b.paid, ...(parts.length > 1 ? { parts } : {}) };
+  });
   const finish = () => {
-    const keptBills: PlanBill[] = bills.filter((b) => b.on && b.name.trim() && n(b.amount) > 0).map((b) => {
-      const amount = cents(n(b.amount));
-      const d1 = Math.min(31, Math.max(1, Math.round(n(b.day)) || 1));
-      if (!b.split) return { id: b.id, name: b.name.trim().slice(0, 80), amount, dueDay: d1, category: b.category, autopay: b.autopay, paid: b.paid };
-      const d2 = Math.min(31, Math.max(1, Math.round(n(b.day2)) || 15));
-      const second = cents(Math.min(amount, n(b.amount2) || amount / 2));
-      const parts = [{ day: d1, amount: cents(amount - second) }, { day: d2, amount: second }].sort((a, c) => a.day - c.day).filter((p) => p.amount > 0);
-      return { id: b.id, name: b.name.trim().slice(0, 80), amount, dueDay: parts[parts.length - 1].day, category: b.category, autopay: b.autopay, paid: b.paid, ...(parts.length > 1 ? { parts } : {}) };
-    });
+    const keptBills = buildBills();
     // Categories: the chosen ones with their amounts; any with spending already logged stay (so nothing is lost).
     const budget: BudgetCategory[] = cats.filter((c) => c.name.trim() && (c.on || family.expenses.some((e) => e.categoryId === c.id)))
       .map((c) => ({ id: c.id, name: c.name.trim().slice(0, 40), limit: c.on ? cents(n(c.amount)) : 0 }));
@@ -252,6 +254,14 @@ export default function BudgetSetup({ family, today, makeId, onDone, onClose }: 
     }
   })();
 
+  if (onBills) return <Modal title="Recurring bills" eyebrow="This month and every month after" onClose={onClose} wide>
+    <div data-testid="budget-recurring-bills" data-step="Bills">{body}</div>
+    <div className="sticky bottom-0 -mx-5 mt-6 flex items-center gap-2 border-t border-slate-100 bg-white px-5 pt-4 sm:-mx-7 sm:px-7">
+      <button type="button" onClick={onClose} className={plain}>Cancel</button>
+      <span className="flex-1" />
+      <button type="button" onClick={() => onBills(buildBills())} className={primary + " px-5"} data-testid="budget-recurring-save"><Check size={16} /> Save bills</button>
+    </div>
+  </Modal>;
   return <Modal title={STEPS[step] === "Who" ? "Let's build your budget" : STEPS[step]} eyebrow={`Step ${step + 1} of ${STEPS.length}`} onClose={onClose} wide>
     <div className="mb-5 flex gap-1" aria-hidden>{STEPS.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-violet-600" : "bg-slate-200"}`} />)}</div>
     <div data-testid="budget-setup" data-step={STEPS[step]}>{body}</div>

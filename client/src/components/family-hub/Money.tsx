@@ -10,12 +10,11 @@ import { BANK_UPDATED } from "@/lib/bankBridge";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Wallet, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download,
-  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock,
-} from "lucide-react";
+  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock, Repeat } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import {
   billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, clearBillInMonth, PENDING_KINDS, PENDING_LABEL, PENDING_SHORT, type PendingKind, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
-  paydays, paydaysToConfirm, receivedIn, countIncomeIn, moveMoneyIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
+  paydays, paydaysToConfirm, receivedIn, editRecurringBills, countIncomeIn, moveMoneyIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
@@ -77,6 +76,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   /** The first time Money opens, it asks right away for the pay and bills that are the same every month (Dec 7, 2026).
    *  "Not now" leaves the Start card on the page. */
   const [setup, setSetup] = useState(() => { if (family.money.setUp) return false; try { return localStorage.getItem(SETUP_LATER) !== "1"; } catch { return false; } });
+  // Just the recurring bills, without redoing the setup (Dec 27, 2026).
+  const [recurring, setRecurring] = useState(false);
   const closeSetup = () => { setSetup(false); try { localStorage.setItem(SETUP_LATER, "1"); } catch { /* not kept */ } };
   /** What the budget was before the last setup, so it can be put back in one tap. */
   const [undo, setUndo] = useState<Pick<typeof family, "money" | "bills" | "budget" | "income"> | null>(null);
@@ -133,6 +134,11 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   };
   const clear = (b: PlanBill) => { setFamily((f) => ({ ...f, ...clearBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id) })); say(`${b.name} cleared`); };
   const unpay = (b: PlanBill) => { setFamily((f) => ({ ...f, ...unpayBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, b.id) })); say(`${b.name} marked unpaid for ${label}`); };
+  const saveRecurring = (next: PlanBill[]) => {
+    setUndo({ money: family.money, bills: family.bills, budget: family.budget, income: family.income });
+    setFamily((f) => ({ ...f, ...editRecurringBills({ money: f.money, bills: f.bills as PlanBill[] }, next, today.slice(0, 7)) }));
+    setRecurring(false); say("Bills saved for this month and every month after");
+  };
   const doneSetup = (r: SetupResult) => {
     setUndo({ money: family.money, bills: family.bills, budget: family.budget, income: family.income });
     setFamily((f) => ({ ...f, money: { ...r.money, months: undefined }, bills: r.bills, budget: r.budget, income: r.income })); setSetup(false); go("overview"); say("Your budget is ready");
@@ -333,7 +339,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   </div>;
 
   // Bills
-  const billsTab = <Panel title={`Bills for ${label}`} right={<div className="flex flex-wrap items-center gap-1.5"><ShareButton target="bills" title="Our bills" say={say} compact /><button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add bill</button></div>}>
+  const billsTab = <Panel title={`Bills for ${label}`} right={<div className="flex flex-wrap items-center gap-1.5"><ShareButton target="bills" title="Our bills" say={say} compact />{plan.setUp && <button type="button" onClick={() => setRecurring(true)} className={plain} data-testid="budget-edit-recurring"><Repeat size={15} /> Edit recurring bills</button>}<button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add bill</button></div>}>
     {bills.length ? <>
       <ul className="divide-y divide-slate-100">{billRows.map((r) => billRow(r))}</ul>
       <div className="mt-3 border-t border-slate-100 pt-3"><div className="mb-1.5 flex justify-between text-xs font-bold text-slate-600"><span>{money(pic.billsPaid)} paid</span><span>{money(pic.billsOwed)} this month</span></div><Bar value={pic.billsPaid} max={pic.billsOwed || 1} color="#22c55e" /></div>
@@ -548,6 +554,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     </div>
 
     {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={closeSetup} />}
+    {recurring && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={() => setRecurring(false)} onBills={saveRecurring} />}
     {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} oneOff={oneOff(editBill)} monthLabel={label} onClose={() => setEditBill(null)}
       onSave={(b, every) => { if (every) setFamily((f) => ({ ...f, ...billEveryMonth({ money: f.money, bills: f.bills as PlanBill[] }, b) })); else editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(every ? "Bill saved for every month" : `Bill saved for ${label}`); }}
       onDelete={(b) => { if (confirmed(`Remove the bill "${b.name}" from ${label}? Other months keep it.`)) { editThisMonth((v) => ({ ...v, bills: v.bills.filter((x) => x.id !== b.id) })); setEditBill(null); say(`Bill removed from ${label}`); } }} />}
@@ -577,7 +584,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
         say(real.some((l) => l.to.startsWith("bill:")) ? `Saved · ${real.filter((l) => l.to.startsWith("bill:")).map((l) => `${money(l.amount)} off ${bills.find((b) => b.id === l.to.slice(5))?.name ?? "the bill"}`).join(", ")}` : "Saved");
       }}
       onDelete={(x) => { setFamily((f) => ({ ...f, expenses: f.expenses.filter((e) => e.id !== x.id) })); setEditExpense(null); say("Removed"); }} />}
-    {settings && <SettingsDialog style={plan.style} cushion={plan.cushion} carry={!!plan.carryBills} onClose={() => setSettings(false)} onRedo={() => { setSettings(false); setSetup(true); }}
+    {settings && <SettingsDialog style={plan.style} cushion={plan.cushion} carry={!!plan.carryBills} onClose={() => setSettings(false)} onRedo={() => { setSettings(false); setSetup(true); }} onBills={() => { setSettings(false); setRecurring(true); }}
       onSave={(style, cushion, carry) => { setMoney((m) => ({ ...m, style, cushion, carryBills: carry || undefined })); setSettings(false); say("Settings saved"); }} />}
     {goal && <GoalEditor goal={goal} isNew={!plan.goals.some((g) => g.id === goal.id)} onClose={() => setGoal(null)}
       onSave={(g) => { setMoney((m) => ({ ...m, goals: m.goals.some((x) => x.id === g.id) ? m.goals.map((x) => (x.id === g.id ? g : x)) : [...m.goals, g] })); setGoal(null); say("Goal saved"); }}
@@ -829,7 +836,7 @@ function ExpenseEditor({ start, categories, billsFor, onSave, onDelete, onClose 
   </Modal>;
 }
 
-function SettingsDialog({ style, cushion, carry, onSave, onRedo, onClose }: { style: PlanStyle; cushion: number; carry: boolean; onSave: (style: PlanStyle, cushion: number, carry: boolean) => void; onRedo: () => void; onClose: () => void }) {
+function SettingsDialog({ style, cushion, carry, onSave, onRedo, onBills, onClose }: { style: PlanStyle; cushion: number; carry: boolean; onSave: (style: PlanStyle, cushion: number, carry: boolean) => void; onRedo: () => void; onBills: () => void; onClose: () => void }) {
   const [st, setSt] = useState(style);
   const [cb, setCb] = useState(carry);
   const [c, setC] = useState(cushion ? String(cushion) : "");
@@ -846,6 +853,7 @@ function SettingsDialog({ style, cushion, carry, onSave, onRedo, onClose }: { st
       </label>
       <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
         <button type="submit" className={primary + " flex-1"}><Check size={17} /> Save</button>
+        <button type="button" onClick={onBills} className={plain} data-testid="budget-settings-bills"><Repeat size={15} /> Edit recurring bills</button>
         <button type="button" onClick={onRedo} className={plain}><RotateCcw size={15} /> Redo setup questions</button>
       </div>
     </form>
