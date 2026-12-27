@@ -44,6 +44,8 @@ export const TODO_LEFT_OUT_FILES = [
     "PointsSideTab", "AvatarWorldSideTab", "AdvisoryChallenge"].map((p) => `client/src/components/${p}`),
   // Arise Reader's eye gaze mode (Dec 26, 2026): only the Reader turns it on.
   "client/src/components/eye-gaze/ReaderEyeGaze",
+  "client/src/components/eye-gaze/gaze/GazeHome", "client/src/components/eye-gaze/gaze/GazeStory", "client/src/components/eye-gaze/gaze/GazeQuiz",
+  "client/src/components/eye-gaze/gaze/GazeResult",
 ];
 
 /** Files inside a left-out folder that To Do itself uses (the Plugin Store's Bookstore uses the reading fonts). */

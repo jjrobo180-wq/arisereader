@@ -64,22 +64,33 @@ test("a quiz in eye gaze mode: each question on its own page, then each written 
   assert.deepEqual(steps[5], { kind: "written", index: 0 });
 });
 
-test("it is wired into the Reader: the menu, the quiz, the stories, the whole app; not in the To Do app", () => {
-  const quiz = readFileSync("client/src/pages/Quiz.tsx", "utf8");
-  assert.match(quiz, /useGazeMode\(\)/);
-  assert.match(quiz, /gazeShows\("question", idx\)/);
-  assert.match(quiz, /only=\{gazeOn && gazeStep\.kind === "written"/);
-  const story = readFileSync("client/src/pages/news/NewsArticle.tsx", "utf8");
-  assert.match(story, /pageStory\(article\.body, wordsForScreen/);
-  const lib = readFileSync("client/src/pages/Library.tsx", "utf8");
-  assert.match(lib, /data-testid="menu-eye-gaze"[^\n]*openGazeSettings\(\)/);
+test("eye gaze mode has its own screens: the Library, a story page by page, a quiz one question at a time; not in the To Do app", () => {
   const app = readFileSync("client/src/App.tsx", "utf8");
+  assert.match(app, /gazeRoutes\.on && user\?\.role === "student" \? <Suspense fallback=\{null\}><GazeHome \/><\/Suspense> : <Library \/>/);
   assert.match(app, /<ReaderEyeGaze \/>/);
-  assert.ok(todoLeavesOut("client/src/components/eye-gaze/ReaderEyeGaze.tsx"));
+  const quiz = readFileSync("client/src/pages/Quiz.tsx", "utf8");
+  assert.match(quiz, /if \(gazeOn && !camera && questions\.length\) \{\n\s+return \(\n\s+<GazeQuiz /);
+  assert.match(quiz, /if \(gazeOn && !gazePlainResult\) \{\n\s+return \(\n\s+<GazeResult /);
+  assert.match(readFileSync("client/src/pages/news/NewsArticle.tsx", "utf8"), /if \(gazeOn\) \{\n\s+return <GazeStory /);
+  assert.match(readFileSync("client/src/components/eye-gaze/gaze/GazeStory.tsx", "utf8"), /pageStory\(article\.body/);
+  const gq = readFileSync("client/src/components/eye-gaze/gaze/GazeQuiz.tsx", "utf8");
+  assert.match(gq, /role="radio"/);
+  assert.match(gq, /data-gaze-long/); // handing it in needs a longer look
+  const home = readFileSync("client/src/components/eye-gaze/gaze/GazeHome.tsx", "utf8");
+  for (const route of ["/live-quiz", "/scene-live", "/study", "/reading-level-up"]) assert.ok(home.includes(`navigate("${route}")`), route);
+  assert.match(home, /readCover\(a\)/);
+  assert.match(home, /\/api\/book-cover\//);
+  // The screens cover the whole iPhone screen, under the status bar too.
+  const css = readFileSync("client/src/components/eye-gaze/gaze/gaze.css", "utf8");
+  assert.match(css, /\.gz-screen \{ position: fixed; inset: 0;/);
+  assert.match(css, /var\(--sat, env\(safe-area-inset-top/);
+  assert.match(readFileSync("client/src/pages/Library.tsx", "utf8"), /data-testid="menu-eye-gaze"[^\n]*openGazeSettings\(\)/);
+  for (const f of ["ReaderEyeGaze", "gaze/GazeHome", "gaze/GazeStory", "gaze/GazeQuiz", "gaze/GazeResult"]) assert.ok(todoLeavesOut(`client/src/components/eye-gaze/${f}.tsx`), f);
   const layer = readFileSync("client/src/components/eye-gaze/ReaderEyeGaze.tsx", "utf8");
   // Taps never press by looking; the eye gaze accounts' own pages keep their own look-to-press; Pause has a way back.
   assert.match(layer, /pointerType === "touch"\) return/);
   assert.match(layer, /\^\\\/eye-gaze/);
   assert.match(layer, /data-gaze-resume/);
-  assert.ok(!/speechSynthesis/.test(layer));
+  assert.match(layer, /arise-eye-gaze-pause/);
+  for (const f of ["ReaderEyeGaze.tsx", "gaze/kit.tsx", "gaze/GazeStory.tsx", "gaze/GazeQuiz.tsx"]) assert.ok(!/speechSynthesis/.test(readFileSync(`client/src/components/eye-gaze/${f}`, "utf8")), f);
 });
