@@ -69,6 +69,21 @@ def main():
         app = apps[0]["id"]
         store = q(f"apps/{app}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 200})["data"]
         store_versions = [(x["attributes"].get("versionString"), x["attributes"].get("appStoreState") or x["attributes"].get("appVersionState") or "") for x in store]
+        # A version sent to review closes the train of the build on it too, and that build can carry a higher number
+        # than the version (Dec 27, 2026: App Store 1.0.14 went out with a 1.0.15 build, so 1.0.15 was closed while
+        # nothing called 1.0.15 was on the App Store, and every new 1.0.15 build was turned away).
+        for x in sorted(store, key=lambda x: parse(x["attributes"].get("versionString")) or (0, 0, 0))[-3:]:
+            state = x["attributes"].get("appStoreState") or x["attributes"].get("appVersionState") or ""
+            if state in OPEN_STATES:
+                continue
+            try:
+                b = q(f"appStoreVersions/{x['id']}/build")["data"]
+                train = b and q(f"builds/{b['id']}/preReleaseVersion")["data"]["attributes"].get("version")
+                if train and parse(train) and parse(train) != parse(x["attributes"].get("versionString")):
+                    store_versions.append((train, state))
+                    print(f"App Store version {x['attributes'].get('versionString')} has a {train} build: {train} is closed too", file=sys.stderr)
+            except Exception as e:  # noqa: BLE001
+                print(f"(couldn't read the build on {x['attributes'].get('versionString')}: {e})", file=sys.stderr)
         pre = q("preReleaseVersions", **{"filter[app]": app, "filter[platform]": "IOS", "limit": 200})["data"]
         trains = [x["attributes"].get("version") for x in pre]
         chosen = next_version(floor, store_versions, trains)
