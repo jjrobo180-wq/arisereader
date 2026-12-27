@@ -198,6 +198,8 @@ test("everything that leaves room for the clock leaves the app's room (--sat), n
       assert.doesNotMatch(line, bare, `${f}:${i + 1}`);
     });
   }
+  // Inside the phone looks' zoomed pages (.88) the room is counted in their own points, so it's the same on the screen.
+  assert.match(read("client/src/quiet-menu.css"), /\[data-phone-look\] main > \.mx-auto,\n[^\n]*\{ --sat: calc\(max\(env\(safe-area-inset-top, 0px\), var\(--sat-device, 44px\)\) \/ \.88\); \}/);
   // The arcade's games leave it too: their menus, Skybound's title and map, and the games in a frame (told by the hub).
   assert.match(read("client/src/pages/AuroraRally.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);
   assert.match(read("client/src/pages/PaintballArena.tsx"), /pt-\[calc\(1rem\+var\(--sat,0px\)\)\]/);

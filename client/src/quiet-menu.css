@@ -561,6 +561,11 @@ body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-runn
   /* WorkHub's page has no .mx-auto wrapper, so it was left at full size: its Home, Edit button and cards drew about
      15% bigger than LifeHub's (the owner, Dec 13, 2026). The same .88 on each part of its page; the hub line, the page head and the side rail stay full size, as in LifeHub. */
   html:not([data-td-page]) [data-phone-hub="work"] main[data-tour="hub-content"] > :not(.plm-side):not(.plm-railstrip):not(.quiet-page-head):not([data-testid="get-todo-app"]):not(.mx-auto) { zoom: .88; }
+  /* In those zoomed parts a point is .88 of the screen's, so the clock's room (--sat, todo-app.css) is counted in
+     their own points: whatever opens from them over the screen (Mindset's questions, a kit, a game) clears the clock
+     exactly, instead of starting 7 points up under it (the iPhone screen check, Dec 26, 2026). */
+  html.todo-edge:not([data-duo-pane]):not([data-td-page]) [data-phone-look] main > .mx-auto,
+  html.todo-edge:not([data-duo-pane]):not([data-td-page]) [data-phone-hub="work"] main[data-tour="hub-content"] > :not(.plm-side):not(.plm-railstrip):not(.quiet-page-head):not([data-testid="get-todo-app"]):not(.mx-auto) { --sat: calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 44px)) / .88); }
   [data-phone-look] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
   [data-phone-look] main [data-page-head] [data-page-eyebrow] { display: none; }
   [data-phone-look] main [data-page-head] h1 { font: 700 30px/1.15 "Inter", system-ui, sans-serif !important; letter-spacing: -.01em; }
