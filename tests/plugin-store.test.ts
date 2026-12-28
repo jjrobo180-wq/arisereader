@@ -315,7 +315,7 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
   // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
   // day, and the Super app card is not shown a second time lower down.
-  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
+  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.id === DISCOVER_TOP\) \?\? live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
   const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections[0] && discoverList("));
   assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
   assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");

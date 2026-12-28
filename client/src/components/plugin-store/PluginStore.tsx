@@ -6,6 +6,7 @@
 // pushing the page sideways), the list scrolls on its own without dragging the page behind it, and
 // buttons keep their width when Add turns into Added, so tapping one never moves anything else.
 // Its colours come from one palette, in day or night, so the hub's night mode can't half-darken it.
+import { trackStep } from "@/lib/userSteps";
 import { isNativeApp } from "@/lib/nativeApp";
 import { inAppBack, isHubSwitch, replaceHub } from "@/lib/inAppBack";
 import { markNew, markUsed } from "@/lib/newPlugins";
@@ -210,8 +211,15 @@ const TIER_BLURB: Record<PluginTier, string> = {
   game: "Board, card, word and brain games, each its own plugin. Play the computer or someone you know.",
 };
 
+/** Discover's top card (Dec 28, 2026). */
+const DISCOVER_TOP = "life-fit-workouts";
+/** Free plugins listed on the Premium shelf too. */
+const ON_PREMIUM_SHELF = ["life-fit-workouts"];
+
 export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, sharedBy, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
+  // Where new users stop (shared/userSteps.ts): they found the Plugin Store.
+  useEffect(() => { trackStep(user?.id, "store"); }, [user?.id]);
   /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
   const [creatorPreview, setCreatorPreview] = useState(false);
@@ -385,7 +393,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     .sort((a, b) => a.on - b.on || a.i - b.i)[0]?.p);
   const premiumList = useMemo(() => {
     const order = (p: Plugin) => PREMIUM_SHELVES.indexOf(p.shelf || "");
-    return live.filter((p) => p.tier === "premium").map((p, i) => ({ p, i })).sort((a, b) => order(a.p) - order(b.p) || a.i - b.i).map((x) => x.p);
+    const paid = live.filter((p) => p.tier === "premium").map((p, i) => ({ p, i })).sort((a, b) => order(a.p) - order(b.p) || a.i - b.i).map((x) => x.p);
+    // Free plugins shown with the Premium ones (still free to add): Workouts (the owner, Dec 28, 2026).
+    return [...live.filter((p) => ON_PREMIUM_SHELF.includes(p.id)), ...paid];
   }, [live]);
 
   // The hub can refuse an add (the free plan's plugins are used up: it opens the upgrade box instead),
@@ -796,8 +806,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // (shared/storeDiscover.ts), a Premium spotlight and the Arcade. The shelves follow below as before.
   const [discoverMonth] = useState(() => new Date().getMonth());
   const premiumPick = useMemo(() => live.find((p) => p.tier === "premium" && p.shelf === "Super apps" && p.id !== spotlight?.id) ?? null, [live, spotlight]);
-  /** The phone's top card (Dec 19, 2026): Arise Mail, or the Super app pick where a hub has no Mail. */
-  const topPick = useMemo(() => live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick]);
+  /** The phone's top card: Workouts (the owner, Dec 28, 2026, in place of Arise Email), or Arise Email, or the Super app
+   *  pick where a hub has neither. */
+  const topPick = useMemo(() => live.find((p) => p.id === DISCOVER_TOP) ?? live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick]);
   const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth), [live, topPick, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   const sellOn = creators && CREATOR_STORE_OPEN;
   const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
@@ -813,7 +824,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     {topPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
       <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: topPick.color }} aria-hidden />
       <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(topPick.color, "#ffffff", 0.45) }} aria-hidden />
-      <span className={`relative ${eyebrow}`} style={{ color: mix(topPick.color, "#ffffff", 0.5) }}>Super app</span>
+      <span className={`relative ${eyebrow}`} style={{ color: mix(topPick.color, "#ffffff", 0.5) }}>{topPick.tier === "premium" ? "Super app" : "Featured"}</span>
       <span className="relative mt-1.5 block max-w-[14rem] text-[24px] font-extrabold leading-[1.15]">{topPick.name}</span>
       <span className="relative mt-2 line-clamp-2 max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{topPick.tagline}</span>
       <span className="relative mt-4 flex gap-2">

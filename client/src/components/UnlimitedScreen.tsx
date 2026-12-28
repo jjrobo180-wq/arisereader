@@ -15,6 +15,7 @@ import { lockPageScroll } from "@/lib/scrollLock";
 import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { haptic, tapFeel } from "@/lib/haptics";
 import { IOS, IOS_CSS, IOS_PAGE, IosButton, IosClose } from "@/components/setup/ios";
+import { trackStep } from "@/lib/userSteps";
 
 // Three lines (the owner, Dec 24, 2026: "don't mention the Arise Notes Plus").
 export const UNLIMITED_LINES = [`All ${PLUGIN_COUNT_LABEL} plugins, even premium`, "Unlimited Arise Intelligence", `${ALL_ACCESS.storageGb} GB of storage`];
@@ -34,11 +35,14 @@ export default function UnlimitedScreen({ token, onClose, onBought }: { token: s
     void appStoreCountry().then((c) => { if (c) setUs(c === "USA"); });
   }, [apple]);
   useEffect(() => lockPageScroll({ fixed: true }), []);
+  // Where new users stop (shared/userSteps.ts).
+  useEffect(() => { trackStep(null, "saw_unlimited"); }, []);
   useEffect(() => { sendBackdrop("#f5f3ff"); return () => { window.dispatchEvent(new Event(BACKDROP_REFRESH)); }; }, []);
   const inApp = apple && !!price;
 
   const buy = async () => {
     if (!token || busy) return;
+    if (trialDays > 0) trackStep(null, "tapped_trial");
     setBusy("buy"); setMsg("");
     try {
       const r = await buyAllAccessWithApple(token);

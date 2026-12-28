@@ -1,4 +1,6 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { trackStep } from "@/lib/userSteps";
+import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
 import { openMailLater } from "@/lib/mailOpen";
 import { openMakerLater } from "@/lib/makerOpen";
@@ -491,6 +493,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     const t = window.setTimeout(() => { void scheduleNativeReminders(familySpace ? "family" : "life", data).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [data, user, familySpace]);
+  // Where new users stop (shared/userSteps.ts): "open" once a day, and the welcome mornings kept up to date
+  // (lib/welcomeNudges.ts); and a first task, however it was added.
+  useEffect(() => {
+    if (!user) return;
+    const seen = () => { if (document.visibilityState === "visible") { trackStep(user.id, "open"); void keepWelcomeNudges(user.id); } };
+    seen(); document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [user?.id]);
+  useEffect(() => { if (user && data.tasks.length > 0) trackStep(user.id, "first_task"); }, [user?.id, data.tasks.length]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindData = useRef(data); remindData.current = data;
   useEffect(() => {
@@ -2106,13 +2117,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) togglePlugin(p, true); } }} />
     <FeedbackHost hub={customSpace?.name ?? (familySpace ? "FamilyHub" : "LifeHub")} />
     <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
-    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
+    {setupOpen && <DuoSetup onFirstTask={(title) => setData((d) => ({ ...d, tasks: [...d.tasks, { ...emptyTask(d.lists[0]?.id ?? "personal"), title, due: currentDay }] }))} userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}
       onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} />}
     {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). */}
-    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
+    <AllAccessPopup later userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
     {removing && <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="life-remove-title" data-testid="life-remove-confirm" onClick={() => setRemoving(null)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 id="life-remove-title" className="text-base font-bold text-slate-900">Remove {removing.label} from your menu?</h2>

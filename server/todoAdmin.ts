@@ -7,6 +7,7 @@ import type { Express, RequestHandler } from "express";
 import { ACTIVITY_KEY_PREFIX, addDays, dayKey, fetchAll, isDemoUsername, parseActivityDay, type PresenceTracker } from "./adminStats";
 import { Refused, type Plans } from "./plans";
 import { createMemberActivity, type MemberActivity } from "./memberActivity";
+import { createUserSteps, stepFromBody } from "./userSteps";
 import { memberTally } from "../shared/memberActivity";
 import { ONLINE_WINDOW_MS } from "../shared/adminStats";
 import { onVipList } from "../shared/plans";
@@ -52,10 +53,26 @@ export function registerTodoAdminRoutes(
     db: deps.db,
     notify: async (m) => (await import("./pushNotifications")).notifyAdmins(m),
   });
+  // Where new users stop (shared/userSteps.ts): the app's steps, and the free trial from Apple's purchase.
+  const steps = createUserSteps({ db: deps.db, now });
   if (!deps.members) {
-    deps.plans.onMember?.((c) => { void members.report(c); });
+    deps.plans.onMember?.((c) => { void members.report(c); if (!c.test && (c.kind === "trial" || c.kind === "paid")) void steps.record(c.userId, "trial"); });
     members.start();
   }
+  app.post("/api/me/step", auth, async (req: any, res: any) => {
+    const s = stepFromBody(req.body);
+    const id = Number(req.user?.id);
+    if (!s || !Number.isInteger(id)) return void res.status(400).json({ message: "Not a step." });
+    await steps.record(id, s.step, s.day);
+    res.json({ ok: true });
+  });
+  app.get("/api/todo-admin/steps", auth, admin, async (req: any, res: any) => {
+    try {
+      res.set("Cache-Control", "no-store");
+      const days = [7, 14, 30, 90].includes(Number(req.query?.days)) ? Number(req.query.days) : 30;
+      res.json(await steps.report(days));
+    } catch (e) { fail(res, e, "steps"); }
+  });
 
   // ─── Reading the people ───────────────────────────────────────────────────
   let loaded: Loaded | null = null;

@@ -1,4 +1,6 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { trackStep } from "@/lib/userSteps";
+import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
 import { refreshLaunchWidget } from "@/lib/duoLaunch";
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
@@ -735,6 +737,15 @@ function TeacherHubPage() {
     const t = window.setTimeout(() => { void scheduleNativeReminders("work", workspace).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [workspace, loaded]);
+  // Where new users stop (shared/userSteps.ts): "open" once a day, the welcome mornings kept up to date
+  // (lib/welcomeNudges.ts), and a first task, however it was added.
+  useEffect(() => {
+    if (!user) return;
+    const seen = () => { if (document.visibilityState === "visible") { trackStep(user.id, "open"); void keepWelcomeNudges(user.id); } };
+    seen(); document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [user?.id]);
+  useEffect(() => { if (user && loaded && (workspace.tasks?.length ?? 0) > 0) trackStep(user.id, "first_task"); }, [user?.id, loaded, workspace.tasks?.length]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
@@ -1684,7 +1695,7 @@ function TeacherHubPage() {
           return events.length;
         }} />}
       {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup later userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
