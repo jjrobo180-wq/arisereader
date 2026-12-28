@@ -315,6 +315,7 @@ import { HubEndedNote, HubTrialNote, useHubTrial } from "@/components/HubTrialNo
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { isNativeApp } from "@/lib/nativeApp";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
+import { installDrakeTaps } from "@/lib/drakeTaps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
 import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
@@ -738,7 +739,7 @@ function TeacherHubPage() {
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
     if (!user || !isNativeApp() || space) return;
-    installReminderTaps();
+    installReminderTaps(); installDrakeTaps();
     const again = () => { void scheduleNativeReminders("work", remindWorkspace.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
     window.addEventListener(REMINDERS_CHANGED, again); document.addEventListener("visibilitychange", front);
