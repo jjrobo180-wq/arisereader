@@ -29,7 +29,7 @@ test("Discover uses the admin's rows in order, as many as the admin picks", () =
 test("the server keeps the layout: everyone reads it, only the admin saves it", async () => {
   const settings = new Map<string, string>();
   const routes: Record<string, any[]> = {};
-  const app: any = { get: (p: string, ...h: any[]) => (routes[`GET ${p}`] = h), put: (p: string, ...h: any[]) => (routes[`PUT ${p}`] = h), delete: () => {} };
+  const app: any = { get: (p: string, ...h: any[]) => (routes[`GET ${p}`] = h), put: (p: string, ...h: any[]) => (routes[`PUT ${p}`] = h), post: () => {}, delete: () => {} };
   registerHubTemplateRoutes(app, (_q: any, _s: any, n: any) => n(), { getSetting: async (k) => settings.get(k) ?? "", upsertSetting: async (k, v) => { settings.set(k, v); }, isAdmin: (u) => u?.admin === true });
   const call = async (key: string, req: any) => { let out: any, code = 200; const res = { set() {}, status(c: number) { code = c; return res; }, json(b: any) { out = b; return res; } }; await routes[key].at(-1)(req, res); return { code, out }; };
   assert.deepEqual((await call("GET /api/store/layout", {})).out, { layout: {} });

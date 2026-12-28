@@ -5,3 +5,5 @@ About this version (1.0.11), in reply to the Guideline 4.1 and 5.6 notice of Dec
 - All screenshots are new and show only our own app with made-up sample data (no real banks, shops or other apps' names).
 
 New in this build: Arise Offline AI works on the device with no internet. While online, it can download more questions and answers and dated news from our own server (plain text, read by code already in the app; it never downloads code), so its knowledge stays current. Everything else in the notes above still applies.
+
+Mini apps (guideline 4.7): the Plugin Store has "Mini apps by Arise", small HTML5 plug-ins made by us and hosted on arisetodo.com. Each runs in a sealed frame with no access to the app, the phone's features or the internet, and sees no user data (it can only keep its own saved data). Every one is rated 4+, has "Report a problem", and is listed with universal links at https://arisetodo.com/mini-apps. They're the same for everyone, including App Review.

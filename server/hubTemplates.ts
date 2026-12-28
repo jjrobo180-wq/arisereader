@@ -17,6 +17,7 @@ import type { Express, RequestHandler } from "express";
 import { cleanTemplateDef, cleanTemplateDefs, TEMPLATE_LIMITS, type HubTemplateDef } from "../shared/hubTemplates";
 import { STARTER_TEMPLATES } from "../shared/hubTemplatesStarter";
 import { cleanStoreLayout, STORE_LAYOUT_KEY } from "../shared/storeLayout";
+import { registerMiniAppRoutes } from "./miniApps";
 
 export const TEMPLATES_KEY = "hub_templates";
 type Stored = { added: HubTemplateDef[]; hidden: string[] };
@@ -41,6 +42,8 @@ export function catalogOf(st: Stored): HubTemplateDef[] {
 }
 
 export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, deps: HubTemplateDeps) {
+  // Mini apps (server/miniApps.ts) ride along here, so routes.ts needn't change.
+  registerMiniAppRoutes(app, auth, deps);
   const load = async () => readStored(await deps.getSetting(TEMPLATES_KEY).catch(() => ""));
   app.get("/api/templates", async (_req, res) => {
     try {
