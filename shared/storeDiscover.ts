@@ -40,8 +40,9 @@ export function findInStore<T extends { id: string }>(list: readonly T[], id: st
 
 /** The collections to show this month, each with its plugins found in the open hub's store (at least two each),
  *  seasonal ones first, at most `max`. */
-export function discoverCollections<T extends { id: string }>(list: readonly T[], month: number, max = 2): { c: DiscoverCollection; items: T[] }[] {
-  const ready = DISCOVER_COLLECTIONS
+export function discoverCollections<T extends { id: string }>(list: readonly T[], month: number, max = 2, from: readonly DiscoverCollection[] = DISCOVER_COLLECTIONS): { c: DiscoverCollection; items: T[] }[] {
+  // `from`: the admin's rows from the server (shared/storeLayout.ts), else the built-in ones.
+  const ready = from
     .filter((c) => !c.months || c.months.includes(month))
     .map((c) => ({ c, items: c.ids.map((id) => findInStore(list, id)).filter((p): p is T => !!p) }))
     .filter((x) => x.items.length >= 2);

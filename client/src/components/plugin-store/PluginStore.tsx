@@ -18,7 +18,10 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { discoverCollections } from "@shared/storeDiscover";
+import { discoverCollections, findInStore } from "@shared/storeDiscover";
+import { layoutCollections } from "@shared/storeLayout";
+import { useStoreLayout } from "@/lib/storeLayout";
+import StoreLayoutEditor from "./StoreLayoutEditor";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft, Gamepad2 as Gamepad2Tile } from "lucide-react";
@@ -808,8 +811,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const premiumPick = useMemo(() => live.find((p) => p.tier === "premium" && p.shelf === "Super apps" && p.id !== spotlight?.id) ?? null, [live, spotlight]);
   /** The phone's top card: Workouts (the owner, Dec 28, 2026, in place of Arise Email), or Arise Email, or the Super app
    *  pick where a hub has neither. */
-  const topPick = useMemo(() => live.find((p) => p.id === DISCOVER_TOP) ?? live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick]);
-  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth), [live, topPick, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The top card and the Discover rows: as the admin set them on the server (shared/storeLayout.ts), else the built-in ones.
+  const shop = useStoreLayout();
+  const topPick = useMemo(() => (shop.top ? findInStore(live, shop.top) : undefined) ?? live.find((p) => p.id === DISCOVER_TOP) ?? live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick, shop.top]);
+  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth, shop.rows ?? 2, layoutCollections(shop)), [live, topPick, discoverMonth, shop]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [editLayout, setEditLayout] = useState(false);
   const sellOn = creators && CREATOR_STORE_OPEN;
   const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
   const eyebrow = "text-[11.5px] font-extrabold uppercase tracking-[.12em]";
@@ -845,10 +851,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <ChevronRightStrip className="h-4 w-4 shrink-0 text-[var(--s-sub)]" aria-hidden />
     </button>}
 
-    {collections[0] && discoverList(collections[0].c, collections[0].items)}
+    {collections.slice(0, 1).map((x) => <div key={x.c.id}>{discoverList(x.c, x.items)}</div>)}
 
 
-    {collections[1] && discoverList(collections[1].c, collections[1].items)}
+    {collections.slice(1).map((x) => <div key={x.c.id}>{discoverList(x.c, x.items)}</div>)}
 
     {gameCount > 0 && <div data-testid="discover-arcade">
       <div className="mb-2.5 flex items-baseline justify-between">
@@ -966,7 +972,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setArcOn(!!to.arcade); setQuery(""); setMarketOpen(undefined);
   };
   /** "Made with Plugin Maker": approved plugins people built, right in the store (MadeByPeople.tsx). */
-  const madeRow = () => creators ? <MadeByPeople token={token} ring={ring} onOpen={(id) => { goSide({ view: "creators" }); setMarketOpen(id); }} /> : null;
+  const madeRow = () => creators ? <MadeByPeople token={token} ring={ring} pinned={shop.pinned} onOpen={(id) => { goSide({ view: "creators" }); setMarketOpen(id); }} /> : null;
   const sideSel = arcOn ? "arcade" : connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
   /** Marketplace (CreatorShelf): what people make and sell, and selling your own. In every layout of the store: the
    *  chips above, the side list and the quiet store's chips and Today (the owner, Dec 10, 2026: it wasn't in the
@@ -1383,6 +1389,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more
               picks beside it, a list of Arise's picks and small plugins added in one tap. Phones keep the card below. */}
+          {/* The admin changes the top card, the rows and the pinned Plugin Maker plugins for everyone (shared/storeLayout.ts). */}
+          {user?.isAdmin && token && browsing && tier === "all" && view === "discover" && <div className="flex justify-end">
+            <button type="button" onClick={() => setEditLayout(true)} className={`inline-flex h-9 items-center rounded-full bg-[var(--s-raised)] px-4 text-[13.5px] font-semibold text-[var(--s-text)] ${ring}`} data-testid="store-edit-layout">Edit the store</button>
+          </div>}
+          {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
           {browsing && tier === "all" && view === "discover" && spotlight && <div className="hidden lg:block">{todaySection(spotlight)}</div>}
           {browsing && tier === "all" && view === "discover" && <div className="lg:hidden">{discoverPhone(spotlight)}</div>}
 

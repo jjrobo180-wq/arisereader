@@ -229,6 +229,13 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
       const { problems } = cleanCreatorDef(p.pending?.def ?? p.def);
       if (problems.length) throw new Refused(`Before it can be checked, it needs ${problems.join(", ")}.`);
       if (p.price > 0 && !(await get<any>(K.connect(u), null))?.account) throw new Refused("To sell it, set up payouts first so we can pay you. Or make it free.");
+      // The admin is the one who checks: the admin's own plugin goes live for everyone at once, with no queue
+      // (the owner, Dec 28, 2026: new plugins "pushed directly to the users' app", no app update).
+      if (isAdmin(req)) {
+        const live: CreatorPlugin = { ...p, ...(p.pending ? { def: p.pending.def, price: p.pending.price, pending: null } : {}), status: "live", note: "", publishedAt: p.publishedAt ?? now(), updatedAt: now() };
+        await savePlugin(live);
+        return { plugin: view(live), message: "It's live in the Plugin Store for everyone now." };
+      }
       const next: CreatorPlugin = p.status === "live" || p.status === "hidden" ? { ...p, updatedAt: now() } : { ...p, status: "review", note: "", updatedAt: now() };
       await savePlugin(next);
       const def = p.pending?.def ?? p.def;
