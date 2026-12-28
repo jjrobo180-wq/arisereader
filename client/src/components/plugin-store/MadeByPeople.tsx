@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { priceLabel } from "@shared/creatorStore";
+import { pinnedFirst } from "@shared/storeLayout";
 
 export type MadeItem = { id: string; handle: string; price: number; owned?: boolean; def: { name: string; tagline: string; icon: string; color: string; kind: string } };
 let cache: { token: string; at: number; list: MadeItem[] } | null = null;
@@ -27,8 +28,9 @@ export function useMadeByPeople(token: string | null): MadeItem[] {
 }
 
 /** A row of them, in the store's own colors. Nothing shows when there are none yet. */
-export default function MadeByPeople({ token, onOpen, onMake, ring }: { token: string | null; onOpen: (id: string) => void; onMake?: () => void; ring: string }) {
-  const list = useMadeByPeople(token);
+export default function MadeByPeople({ token, onOpen, onMake, ring, pinned }: { token: string | null; onOpen: (id: string) => void; onMake?: () => void; ring: string; pinned?: string[] }) {
+  // The ones the admin pinned on the server (shared/storeLayout.ts) come first.
+  const list = pinnedFirst(useMadeByPeople(token), pinned);
   if (!list.length && !onMake) return null;
   return <section aria-labelledby="ps-made" data-testid="store-made-by-people">
     <div className="mb-3 flex items-baseline justify-between gap-3">

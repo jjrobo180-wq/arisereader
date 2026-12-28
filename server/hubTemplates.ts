@@ -8,9 +8,15 @@
 // DELETE /api/templates/:id    the admin: take one out of the gallery (copies people made are theirs and stay).
 //
 // Saved in the settings table as "hub_templates" ({ added: [...], hidden: [...] }).
+//
+// The Plugin Store's layout (shared/storeLayout.ts) lives here too, the same way:
+// GET  /api/store/layout        everyone (kept 2 minutes): the top card, the Discover rows, the pinned Plugin Maker plugins
+// PUT  /api/store/layout        the admin: saves the whole layout ({} = back to the built-in one)
+// Saved in the settings table as "store_layout".
 import type { Express, RequestHandler } from "express";
 import { cleanTemplateDef, cleanTemplateDefs, TEMPLATE_LIMITS, type HubTemplateDef } from "../shared/hubTemplates";
 import { STARTER_TEMPLATES } from "../shared/hubTemplatesStarter";
+import { cleanStoreLayout, STORE_LAYOUT_KEY } from "../shared/storeLayout";
 
 export const TEMPLATES_KEY = "hub_templates";
 type Stored = { added: HubTemplateDef[]; hidden: string[] };
@@ -61,5 +67,17 @@ export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, de
     const next: Stored = { added: st.added.filter((x) => x.id !== tid), hidden: STARTER_TEMPLATES.some((s) => s.id === tid) ? [...new Set([...st.hidden, tid])] : st.hidden };
     await deps.upsertSetting(TEMPLATES_KEY, JSON.stringify(next));
     res.json({ ok: true });
+  });
+
+  app.get("/api/store/layout", async (_req, res) => {
+    res.set("Cache-Control", "public, max-age=120");
+    try { res.json({ layout: cleanStoreLayout(JSON.parse((await deps.getSetting(STORE_LAYOUT_KEY).catch(() => "")) || "{}")) }); }
+    catch { res.json({ layout: {} }); }
+  });
+  app.put("/api/store/layout", auth, async (req: any, res) => {
+    if (!deps.isAdmin(req.user)) return res.status(403).json({ message: "Only the admin can change the Plugin Store." });
+    const layout = { ...cleanStoreLayout(req.body?.layout ?? req.body), at: Date.now() };
+    await deps.upsertSetting(STORE_LAYOUT_KEY, JSON.stringify(layout));
+    res.json({ layout });
   });
 }
