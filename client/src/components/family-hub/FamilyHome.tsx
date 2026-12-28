@@ -45,7 +45,9 @@ export type FamilySpot = {
   below?: () => ReactNode;
 };
 
-export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null }: SectionProps & {
+export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null, first = null }: SectionProps & {
+  /** Shown right under the hello (the "Add plugins" card of a new person's first days, components/AddPluginsCard.tsx). */
+  first?: ReactNode;
   /** Spotlight's Home top in place of the hello, the counts and the agenda (the rest of Home stays below it). */
   spot?: FamilySpot | null;
   /** The recap card (Yesterday / Last 7 days, components/family-hub/Recaps.tsx): one more card of Home to move. */
@@ -230,6 +232,9 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     return { ...t, faces: faces[key], photos: shots?.length ? shots : undefined };
   });
   if (spot && !tileMode) for (const k of ["greeting", "stat-tasks", "stat-chores", "stat-events", "stat-bills", "agenda"]) part[k] = null;
+  // Under the hello, moving with it; with no hello on Home (Spotlight, the tiles) it goes on top.
+  const firstOnTop = !!first && (!!spot || tileMode || !part.greeting);
+  if (first && !firstOnTop) part.greeting = <div className="space-y-4">{part.greeting}{first}</div>;
   const spotTop = spot && !tileMode ? (() => {
     const now = new Date();
     const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -254,6 +259,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
       stats={spotTop.cards.map((c) => ({ ...c, onClick: () => go(c.go as FamilySection) }))}
       upNext={spotTop.left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today, onToggle: () => onToggleTask(t.id), onOpen: () => spot.onOpenTask(t.id) }))}
       onSeeAll={() => go("tasks")} below={spot.below?.()} />}
+    {firstOnTop && first}
     {setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
       <span className="self-start rounded-2xl bg-white/10 p-3 text-[#bcb2ff] sm:self-auto"><UserPlus size={26} /></span>
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>

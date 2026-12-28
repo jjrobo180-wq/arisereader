@@ -15,6 +15,7 @@
 // and every tap is felt (lib/haptics.ts tapFeel; Continue "medium", picks "selection", the routine "success").
 import { trackStep } from "@/lib/userSteps";
 import { planWelcome } from "@/lib/welcomeNudges";
+import { startAddPlugins } from "@/lib/addPlugins";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SETUP_LOOKS, onSetupLook, setMenuLook, setTheme, type AnyLayout, type MenuLook } from "@shared/hubLayout";
@@ -174,6 +175,8 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     trackStep(userId, "setup");
     // The two welcome mornings (shared/welcomeNudges.ts), worded from what setup made.
     planWelcome(userId, { wake, ...(first ? { first } : {}), routine: !!plan });
+    // "Add plugins" on Home for the next 3 days (components/AddPluginsCard.tsx).
+    startAddPlugins(userId);
     window.setTimeout(() => {
       try { localStorage.setItem(DONE_KEY(userId), "1"); sessionStorage.setItem(SETUP_HANDOFF, String(history.length)); } catch { /* shown again next time */ }
       markSeen("setup"); onClose();

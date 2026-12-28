@@ -789,3 +789,45 @@ span.plm-minus-none { display: inline-block; }
 .plm-ask-dark .plm-ask-cancel { background: #2c2c2e; color: #b3a6ff; }
 .plm-ask-dark .plm-ask-btn:active { background: rgba(255, 255, 255, .08); }
 @media (prefers-reduced-motion: reduce) { .plm-ask-sheet, .plm-ask-shade { animation: none; } .plm-swipe-settle { transition: none; } }
+
+/* "Get More Plugins": the Plugin Store as a purple row in every phone menu look (the owner, Dec 28, 2026). */
+.plm .plm-panel .plm-more { flex: none; align-self: stretch; display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin: 12px 0 6px; padding: 12px 14px; border: 0; border-radius: 16px;
+  background: #5b45d6 !important; color: #ffffff !important; text-align: left; font: inherit; box-shadow: 0 6px 18px rgba(91, 69, 214, .28); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.plm .plm-panel .plm-more:active { transform: scale(.98); background: #4d39c4 !important; }
+.plm .plm-panel .plm-more:focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
+.plm-more-icon { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, .18); }
+.plm-more-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.plm .plm-panel .plm-more-title { font-size: 17px; font-weight: 600; line-height: 1.2; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plm .plm-panel .plm-more-sub { font-size: 13px; line-height: 1.2; color: rgba(255, 255, 255, .85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plm .plm-panel .plm-more > svg { flex: none; }
+/* Lilac's and Spotlight's menus are narrow columns beside the page: the same row, a size smaller. */
+:is(.plm-lilac, .plm-spot) .plm-panel .plm-more { gap: 10px; padding: 10px; }
+:is(.plm-lilac, .plm-spot) .plm-more-icon { width: 32px; height: 32px; border-radius: 9px; }
+:is(.plm-lilac, .plm-spot) .plm-panel .plm-more-title { font-size: 15px; }
+:is(.plm-lilac, .plm-spot) .plm-panel .plm-more-sub { font-size: 12px; }
+.plm-spot .plm-panel .plm-more { margin: 14px 0 4px; box-shadow: none; }
+.plm-night .plm-panel .plm-more { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .plm .plm-panel .plm-more:active { transform: none; } }
+
+/* "Add plugins" on Home for a new person's first 3 days (components/AddPluginsCard.tsx; the owner, Dec 28, 2026). */
+.apc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: #ffffff; border: 1px solid #e6e3f3; box-shadow: 0 1px 3px rgba(20, 16, 60, .08); color: #1c1a33; text-align: left; }
+.apc-head { display: flex; align-items: flex-start; gap: 12px; }
+.apc-mark { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: #ece8ff; }
+.apc-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.apc .apc-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; color: inherit; letter-spacing: 0; }
+.apc .apc-line { margin: 0; font-size: 14px; line-height: 1.4; color: #5f5c75; }
+.apc .apc-x { width: 32px; height: 32px; flex: none; margin: -4px -6px 0 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent !important; color: #8a87a0; cursor: pointer; }
+.apc .apc-x:active { background: #f1effa !important; }
+.apc-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.apc .apc-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 76px; padding: 10px 4px; border: 0; border-radius: 14px; background: #f3f1fa !important; color: #1c1a33; font-size: 13px; font-weight: 500; cursor: pointer; }
+.apc .apc-pick:active { background: #e9e5f8 !important; }
+.apc-pick-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; }
+.apc .apc-open { min-height: 46px; border: 0; border-radius: 14px; background: #5b45d6 !important; color: #ffffff !important; font-size: 16px; font-weight: 600; cursor: pointer; }
+.apc .apc-open:active { background: #4d39c4 !important; }
+.apc :is(.apc-x, .apc-pick, .apc-open):focus-visible { outline: 2px solid #5b45d6; outline-offset: 2px; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc { background: #202020; border-color: #2e2e2e; color: #ececec; box-shadow: none; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-line { color: #a6a6a6; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc-mark { background: #2d2752; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-pick { background: #2a2a2a !important; color: #ececec; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-x { color: #a6a6a6; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc-mark svg { stroke: #b3a6ff; }

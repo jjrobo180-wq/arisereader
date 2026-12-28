@@ -309,6 +309,7 @@ import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
+import AddPluginsCard from "@/components/AddPluginsCard";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -2388,11 +2389,13 @@ function TeacherHubPage() {
                     const hour = new Date().getHours();
                     const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
                     const first = (user.displayName || "").split(" ")[0];
-                    return <header className="flex flex-wrap items-start justify-between gap-4" data-testid="home-greeting">
+                    const hello_ = <header className="flex flex-wrap items-start justify-between gap-4" data-testid="home-greeting">
                       <div><p className="mb-1.5 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7] sm:mb-2">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
                         <h1 className="text-2xl font-black tracking-tight text-[#232139] sm:text-4xl">{hello}{first ? `, ${first}` : ""}<span className="text-[#7866e1]">.</span></h1>
                         <p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">Here's what's happening in your workspace today.</p></div>
                     </header>;
+                    // "Add plugins" under the hello for a new person's first 3 days, as in LifeHub (the owner, Dec 28, 2026).
+                    return <div className="space-y-4">{hello_}<AddPluginsCard userId={user.id} hub="work" onStore={(pid) => { setStoreOpenApp(pid ?? null); setStore(true); }} /></div>;
                   })(),
                   // LifeHub's quick counts, with WorkHub's numbers, each its own card to move (Dec 13, 2026). Each one opens its screen.
                   ...(() => {

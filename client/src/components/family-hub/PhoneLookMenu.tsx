@@ -13,7 +13,7 @@
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Home as HomeIcon, Lightbulb, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
+import { ChevronDown, Home as HomeIcon, Lightbulb, Plus, Search, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { haptic } from "@/lib/haptics";
@@ -359,8 +359,12 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   };
   const testId = `phone-look-${look}`;
   /** The Plugin Store, pinned beside the Inbox (the notification button) in every look. */
-  const store = (cls: string, icon = true) => openStore ? <button type="button" className={`${cls} plm-store`} onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">
-    {icon && <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />}Plugin Store</button> : null;
+  // The Store as a purple "Get More Plugins" row, the same in every look (the owner, Dec 28, 2026: "1 & 4 make it
+  // exact like the prototype"): people didn't find the Store behind the tab bar's Plugins.
+  const store = (_cls?: string, _icon?: boolean) => openStore ? <button type="button" className="plm-more" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">
+    <span className="plm-more-icon" aria-hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><path d="M16.75 13.5v6.5M13.5 16.75h6.5" /></svg></span>
+    <span className="plm-more-text"><span className="plm-more-title">Get More Plugins</span><span className="plm-more-sub">Browse the Plugin Store</span></span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m9 5 7 7-7 7" /></svg></button> : null;
   /** The notification button with the Plugin Store pinned right under it. */
   const tips = (cls: string, icon = true) => tipsItem ? <button type="button" className={cls} aria-current={tipsItem.active ? "page" : undefined} onClick={() => pick(tipsItem)} data-testid="phone-look-tips">
     {icon && <Lightbulb className="h-4 w-4 shrink-0" aria-hidden />}{tipsItem.label}</button> : null;
@@ -462,10 +466,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
           {ess.map((item) => starred(item, bigRow(item, ESS[item.id]), "ess"))}
           <button type="button" className="plm-spot-row" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">{ic(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}<span className="flex-1">Ask AI</span></button>
           {inbox("plm-spot-row plm-spot-inbox")}</>)}
+        {openStore && step(store())}
         {step(pluginsLabel("Your plugins", "plm-spot-label"))}
         {step(<>{grouped(rest, (item) => <button key={item.id} type="button" className="plm-spot-plugin" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
           <span aria-hidden className="plm-spot-sq" style={{ background: dot(item) }} /><span className="min-w-0 flex-1 truncate">{item.label}</span>{!!item.badge && <span className="plm-spot-count">{item.badge}</span>}</button>, "plm-group plm-spot-group")}
-          {openStore && <button type="button" className="plm-spot-plugin plm-spot-store" onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><span aria-hidden className="plm-spot-sq plm-spot-sq-add" />Plugin Store</button>}
           {tipsItem && <button type="button" className="plm-spot-plugin" aria-current={tipsItem.active ? "page" : undefined} onClick={() => pick(tipsItem)} data-testid="phone-look-tips"><span aria-hidden className="plm-spot-sq" style={{ background: "#eab308" }} />{tipsItem.label}</button>}</>, "plm-spot-plugins")}
         {step(<div className="plm-spot-foot">
           {onLook && <button type="button" className="plm-spot-plugin" onClick={() => { onClose(); onLook(); }} data-testid="phone-look-look"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /></svg>Look</button>}
