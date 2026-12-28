@@ -51,7 +51,7 @@ export function registerMiniAppRoutes(app: Express, auth: RequestHandler, deps: 
   });
   app.get("/mini-apps", (_req, res) => {
     const list = miniCatalog().map((e) => e.app);
-    res.type("html").send(page("Arise mini apps", `<h1>Arise mini apps</h1><p>Mini apps made by Arise for the Arise To Do app (HTML5 plug-ins). Each runs sealed off: no internet, no access to your other data, and every one is rated 4+. Open one on an iPhone with Arise To Do to use it in the app.</p>
+    res.type("html").send(page("Arise mini apps", `<h1>Arise mini apps</h1><p>Mini apps made by Arise for the Todo Super App (HTML5 plug-ins). Each runs sealed off: no internet, no access to your other data, and every one is rated 4+. Open one on an iPhone with Todo Super App to use it in the app.</p>
 <ul>${list.map((a) => `<li><a href="/mini-apps/${a.id}"><b>${esc(a.name)}</b></a><br>${esc(a.tagline)}<br><span class="tag">${esc(a.category)} · Rated ${a.age} · Version ${a.version}</span></li>`).join("")}</ul>`));
   });
   app.get("/mini-apps/:id", (req, res) => {

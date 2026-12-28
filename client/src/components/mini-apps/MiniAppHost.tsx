@@ -45,7 +45,7 @@ export default function MiniAppHost({ app, token, onClose }: { app: MiniApp; tok
   };
 
   return <div className="fixed inset-0 z-[95] flex flex-col bg-[var(--s-bg,#fbf9f7)]" role="dialog" aria-modal="true" aria-label={title} data-testid="mini-app-host">
-    <div className="flex items-center gap-2 border-b border-[var(--s-line,#ece8e3)] px-2 pb-2" style={{ paddingTop: "max(env(safe-area-inset-top), 8px)" }}>
+    <div className="flex items-center gap-2 border-b border-[var(--s-line,#ece8e3)] px-2 pb-2" style={{ paddingTop: "max(var(--sat, env(safe-area-inset-top)), 8px)" }}>
       <button type="button" onClick={onClose} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full text-[var(--s-text,#1d1b1a)]"><ChevronLeft className="h-5 w-5" /></button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[16px] font-bold text-[var(--s-text,#1d1b1a)]">{title}</p>
