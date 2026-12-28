@@ -146,11 +146,11 @@ jobs:
           printf '%s' "$IOS_DISTRIBUTION_CERT_BASE64" | base64 -D > "$RUNNER_TEMP/signing.p12"
           printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/profile.mobileprovision"
           # Sign in with Apple, Apple Health and push notifications on the App ID, and a profile that includes them (same certificate).
-          python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/profile.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS
+          python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/profile.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS ASSOCIATED_DOMAINS
           # CarPlay audio is a capability Apple grants on request (developer.apple.com/contact/carplay) and that is turned
           # on for the App ID in the developer website. Once it is, use a profile that has it; until then, build without it.
           cp "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/carplay.mobileprovision"
-          python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/carplay.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS CARPLAY_AUDIO || true
+          python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/carplay.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS ASSOCIATED_DOMAINS CARPLAY_AUDIO || true
           if security cms -D -i "$RUNNER_TEMP/carplay.mobileprovision" 2>/dev/null | grep 'com.apple.developer.carplay-audio' >/dev/null; then
             cp "$RUNNER_TEMP/carplay.mobileprovision" "$RUNNER_TEMP/profile.mobileprovision"
           fi
@@ -201,6 +201,16 @@ jobs:
             echo "Push notifications: entitlement enabled ($APS)"
           else
             echo "::warning::The provisioning profile has no Push Notifications capability. Building without server notifications."
+          fi
+          # Universal links for mini apps (arisetodo.com/mini-apps/<id>, App Store guideline 4.7.4).
+          if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.associated-domains' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.associated-domains' "$ENT" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.associated-domains array' "$ENT"
+            /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.associated-domains:0 string applinks:arisetodo.com' "$ENT"
+            USE_ENT=1
+            echo "Universal links: applinks:arisetodo.com (mini apps)"
+          else
+            echo "::warning::The provisioning profile has no Associated Domains capability. Building without universal links for mini apps."
           fi
           if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.carplay-audio' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
             python3 podscroll/ios-app/configure-carplay.py arisetodo/ios-app/ios/App/App/Info.plist --entitlements "$ENT"

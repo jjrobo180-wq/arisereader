@@ -2,7 +2,7 @@
 provisioning profile that includes them, signed for the SAME distribution certificate as before.
 
 Usage: apple_signing.py <bundle id> <profile.mobileprovision> CAPABILITY [CAPABILITY ...]
-  CAPABILITY: APPLE_ID_AUTH (Sign in with Apple), HEALTHKIT, PUSH_NOTIFICATIONS or APP_GROUPS.
+  CAPABILITY: APPLE_ID_AUTH (Sign in with Apple), HEALTHKIT, PUSH_NOTIFICATIONS, APP_GROUPS or ASSOCIATED_DOMAINS.
 When <profile> does not exist yet, set SEED_PROFILE to another profile signed by the same certificate
 (a widget extension has no profile of its own to start from).
 
@@ -24,6 +24,8 @@ import urllib.parse
 import urllib.request
 
 ENTITLEMENT = {"APPLE_ID_AUTH": "com.apple.developer.applesignin", "HEALTHKIT": "com.apple.developer.healthkit", "PUSH_NOTIFICATIONS": "aps-environment", "APP_GROUPS": "com.apple.security.application-groups"}
+# Universal links (Dec 28, 2026): arisetodo.com/mini-apps/<id> opens the mini app in Arise To Do (App Store 4.7.4).
+ENTITLEMENT["ASSOCIATED_DOMAINS"] = "com.apple.developer.associated-domains"
 # Capabilities Apple grants on request ("managed capabilities", like CarPlay). They're turned on for the App ID
 # in the developer website (Identifiers → the App ID → Additional Capabilities), not through this API; here we
 # only ask for a profile that includes them.

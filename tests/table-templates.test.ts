@@ -107,7 +107,7 @@ test("the starter templates cover money, home, family, everyday, work and teachi
 test("server: templates added by the admin reach everyone, replace a starter by id, and can be taken out; others can't change them", async () => {
   const { registerHubTemplateRoutes, TEMPLATES_KEY } = await import("../server/hubTemplates");
   const routes = new Map<string, Function[]>();
-  const app: any = { get: (p: string, ...h: Function[]) => routes.set(`GET ${p}`, h), put: (p: string, ...h: Function[]) => routes.set(`PUT ${p}`, h), delete: (p: string, ...h: Function[]) => routes.set(`DELETE ${p}`, h) };
+  const app: any = { post: (p: string, ...h: Function[]) => routes.set(`POST ${p}`, h), get: (p: string, ...h: Function[]) => routes.set(`GET ${p}`, h), put: (p: string, ...h: Function[]) => routes.set(`PUT ${p}`, h), delete: (p: string, ...h: Function[]) => routes.set(`DELETE ${p}`, h) };
   const settings = new Map<string, string>();
   let who: any = { id: 1, isAdmin: true };
   const auth = (req: any, _res: any, next: Function) => { req.user = who; next(); };
