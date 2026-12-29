@@ -1,0 +1,20 @@
+life-day: stopped early: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('safety-tab-people')
+
+life-night: stopped early: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('safety-tab-people')
+
+life-studio: stopped early: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('safety-tab-people')
+
+work-day: stopped early: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('safety-tab-people')
+
+work-night: stopped early: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('safety-tab-people')
+
