@@ -76,7 +76,7 @@ test("each game is its own plugin in every hub, and opens inside the hub (the ow
     for (const g of GAMES) {
       const p = officeAppPlugin(hub, gamePluginId(hub, g.id));
       assert.ok(p && games.includes(p), `${hub}: ${g.id}`);
-      assert.equal(p!.name, g.title);
+      assert.equal(p!.name, g.name, "named for the game it is (Dec 29, 2026)");
       assert.equal(p!.category, "Games");
       assert.deepEqual(p!.target, { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) });
       assert.ok(isAddable(p!));
@@ -96,7 +96,7 @@ test("each game is its own plugin in every hub, and opens inside the hub (the ow
 test("games count toward the plugin total, and each one is one of Free's apps (Dec 22, 2026)", () => {
   assert.equal(pluginTotal(), new Set(["life", "work"].flatMap((h) => pluginsFor(h as "life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => galleryName(p.name).toLowerCase()))).size);
   const names = new Set(pluginsFor("life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => p.name.toLowerCase()));
-  for (const g of GAMES) assert.ok(names.has(g.title.toLowerCase()), `${g.title} is counted`);
+  for (const g of GAMES) assert.ok(names.has(g.name.toLowerCase()), `${g.name} is counted`);
   assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-game-four", "life-game-checkers", "life-office-doc"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:life-game-four", "sheets:life-game-checkers", "sheets:life-office-doc"]);
   assert.deepEqual(workApps({ sheetsInstalled: ["work-game-four", "work-game-word-tiles"] }), ["sheets:work-game-four", "sheets:work-game-word-tiles"]);
   const store = read("client/src/components/plugin-store/PluginStore.tsx");

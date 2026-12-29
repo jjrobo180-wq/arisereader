@@ -340,7 +340,8 @@ const CLASSROOM_APPS: readonly Plugin[] = [
  *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
  *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
 const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...ADVENTURE_GAMES.map((g) => ADVENTURE_PLUGIN(hub, g)), ...ROAD_GAMES.map((g) => ROAD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
-  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
+  // Named for the game it is ("Checkers", not "Kingmaker"), the owner, Dec 29, 2026; the arcade keeps its titles.
+  id: gamePluginId(hub, g.id), hub, name: g.name, tagline: g.tagline,
   description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
   features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
   category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
@@ -938,6 +939,33 @@ export const GALLERY_MERGES: { keep: string; name?: string; tagline?: string; dr
 ];
 const DROPPED = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
 const RENAMED = new Map<string, { name?: string; tagline?: string }>(GALLERY_MERGES.filter((m) => m.keep && (m.name || m.tagline)).map((m) => [m.keep, m]));
+// Names that say what each plugin is (the owner, Dec 29, 2026: the names "may be difficult for people to know what it
+// is"). Code-named games are called by the game they are; vague one-word names say what they do.
+const CLEAR_NAMES: Record<string, { name: string; tagline?: string }> = {
+  "Family Safety": { name: "Family Location Sharing" },
+  "Drive": { name: "Photo & File Storage" },
+  "Drop": { name: "Send Files to Your Devices" },
+  "Mindset": { name: "Daily Mindset Cards" },
+  "Prep": { name: "Repeating Prep Checklist" },
+  "Coach": { name: "Teaching Coach" },
+  "Focus": { name: "Focus Timer" },
+  "Polls": { name: "Family Polls" },
+  "Kitchen": { name: "Meal Planner & Groceries" },
+  "Para Team": { name: "Paraprofessional Team" },
+  "Arise Local": { name: "Local Places & Reviews" },
+  "Recovery": { name: "Workout Recovery" },
+  "Steps": { name: "Step Counter" },
+  "Water": { name: "Water Tracker" },
+  "Medicine": { name: "Medicine Tracker" },
+  "Fasting": { name: "Fasting Timer" },
+  "Trips": { name: "Trip Planner" },
+  "Relationships": { name: "Relationship Tips" },
+  "Arise Classroom": { name: "Homeschool Classroom" },
+  "Book Store": { name: "Free Classic Books" },
+  "Minutes": { name: "Service Minutes Log" },
+  "Lists": { name: "Lists: Reading, Watch & Bucket" },
+};
+for (const [old, v] of Object.entries(CLEAR_NAMES)) if (!RENAMED.has(old)) RENAMED.set(old, v);
 // In the gallery, Health & Fitness is the bundle of its tracker plugins (Water, Sleep, Food Diary, Workouts…) (Nov 29, 2026); in the menu it keeps its name.
 RENAMED.set("Arise Health & Fitness", { name: "Arise Health and Fitness plugin bundle" });
 /** The gallery's name for an app (after the merges above). */
