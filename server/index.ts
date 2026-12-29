@@ -5,6 +5,7 @@ installAi();
 import express, { Response, NextFunction } from 'express';
 import type { Request } from 'express';
 import { authMiddleware, registerRoutes } from "./routes";
+import { registerAppMessageRoutes } from "./appMessages";
 import { loggablePath } from "./logPath";
 import { registerHomeWorldRoutes } from "./homeWorld";
 import { serveStatic } from "./static";
@@ -405,6 +406,7 @@ app.use((req, res, next) => {
 (async () => {
   await registerRoutes(httpServer, app);
   registerHomeWorldRoutes(app);
+  registerAppMessageRoutes(app, authMiddleware); // the admin's update pop-up and notifications
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

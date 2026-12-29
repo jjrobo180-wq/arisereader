@@ -15,6 +15,7 @@ import { MEMBER_EVENT_LABEL, MEMBER_EVENT_TONE, type MemberEvent } from "@shared
 import type { FunnelRow, UserStep } from "@shared/userSteps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { TipsEditor } from "@/components/admin/TipsEditor";
+import AdminMessages from "@/components/admin/AdminMessages";
 
 type ListData = { rows: (Person & { memberships: ProgramMembership[] })[]; page: number; pages: number; total: number; counts: Record<PlanFilter, number>; moneyAvailable: boolean };
 type Payment = { id: string; at: string; cents: number; refundedCents: number; description: string };
@@ -585,6 +586,8 @@ export default function TodoAdmin() {
       </header>
 
       <div className="mx-auto max-w-6xl space-y-8 px-3 py-5 sm:px-5 sm:py-8">
+        <AdminMessages api={api} />
+
         <ActivityPanel api={api} onOpen={setOpen} />
 
         <StepsPanel api={api} onOpen={setOpen} />

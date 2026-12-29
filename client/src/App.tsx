@@ -26,6 +26,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { lastKnownLocked, readerLocked, teacherLocked, usePlan } from "@/lib/plan";
 import { useState, useEffect, lazy, Suspense, type ComponentType } from "react";
 const PageStickies = lazy(() => import("./components/PageStickies"));
+const UpdatePrompt = lazy(() => import("./components/UpdatePrompt"));
 // Eye gaze mode for Arise Reader (shared/eyeGazeMode.ts): bigger, look to press, Up and Down, letter keys.
 const ReaderEyeGaze = lazy(() => import("./components/eye-gaze/ReaderEyeGaze"));
 const GazeHome = lazy(() => import("./components/eye-gaze/gaze/GazeHome"));
@@ -1371,6 +1372,8 @@ function AppInner() {
           {user && !isTodoHostName(window.location.hostname.toLowerCase()) && !(window.location.protocol === "capacitor:" && !isReaderApp()) && <Suspense fallback={null}><ReaderEyeGaze /></Suspense>}
           {/* Sticky notes on any page, LifeHub and FamilyHub too, for everyone signed in to Todo Super App (not students, not in a game). */}
           {stickiesHere && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
+          {/* The App Store has a newer Todo Super App: a pop-up asks to update (shared/appUpdate.ts). */}
+          {isNativeApp() && nativeFlavor() === "todo" && <Suspense fallback={null}><UpdatePrompt /></Suspense>}
         </EyeGazeSiteShell>
       </Router>
     </>
