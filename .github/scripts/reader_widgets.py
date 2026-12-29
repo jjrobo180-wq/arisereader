@@ -89,6 +89,52 @@ if not os.path.exists(ENT):
 ''')
     print("App.entitlements: shared keychain group")
 
+# iOS 26's grey "scroll edge effect" behind the clock: the page under it showed a discoloured band instead of its
+# own colour (the owner, Dec 28, 2026: "still shows the discolor, it's supposed to match the background"). The To
+# Do app switches it off in native/arise-widgets (AriseEdgeEffects.swift); the Reader app does the same here: when
+# the app starts, each time it comes back, and whenever the page scrolls (iOS turns it back on by itself).
+src = open(DELEGATE, encoding="utf-8").read()
+if "ReaderEdgeEffects" not in src:
+    hook = "        // Opened from a link while closed: hand it on once the app is up.\n"
+    if hook not in src:
+        sys.exit("SceneDelegate doesn't look like adopt_uiscene.py's: the edge effect fix wasn't added")
+    src = src.replace(hook, """        // No grey band behind the clock (ReaderEdgeEffects, below).
+        DispatchQueue.main.async { [weak self] in
+            ReaderEdgeEffects.install(on: (self?.window?.rootViewController as? CAPBridgeViewController)?.bridge?.webView)
+        }
+""" + hook, 1)
+    if "import WebKit" not in src:
+        src = src.replace("import Capacitor", "import Capacitor\nimport WebKit", 1)
+    src += """
+
+/// Keeps iOS 26's top and bottom scroll edge effects off, so the page's own colour shows behind the clock.
+final class ReaderEdgeEffects: NSObject {
+    private static var offsetWatch: NSKeyValueObservation?
+    private static var insetWatch: NSKeyValueObservation?
+    private static var activeWatch: NSObjectProtocol?
+    static func hide(_ scroll: UIScrollView?) {
+        guard let scroll = scroll else { return }
+        if #available(iOS 26.0, *) {
+            if !scroll.topEdgeEffect.isHidden { scroll.topEdgeEffect.isHidden = true }
+            if !scroll.bottomEdgeEffect.isHidden { scroll.bottomEdgeEffect.isHidden = true }
+        }
+    }
+    static func install(on webView: WKWebView?) {
+        guard let webView = webView else { return }
+        let scroll = webView.scrollView
+        hide(scroll)
+        offsetWatch = scroll.observe(\\.contentOffset, options: [.new]) { view, _ in hide(view) }
+        insetWatch = scroll.observe(\\.adjustedContentInset, options: [.new]) { view, _ in hide(view) }
+        if let old = activeWatch { NotificationCenter.default.removeObserver(old) }
+        activeWatch = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak webView] _ in
+            hide(webView?.scrollView)
+        }
+    }
+}
+"""
+    open(DELEGATE, "w", encoding="utf-8").write(src)
+    print("AppDelegate: scroll edge effects off")
+
 here = os.path.dirname(os.path.abspath(__file__))
 widgets = os.path.join(here, "..", "..", "reader", "ios-app", "widgets")
 dest = os.path.join(os.path.dirname(os.path.dirname(DELEGATE)), "ReaderWidgets")
