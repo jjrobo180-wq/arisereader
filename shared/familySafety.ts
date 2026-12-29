@@ -10,6 +10,10 @@
 // SOS sends a notification with the person's location to everyone in their family. It does not contact emergency
 // services: the screen offers a Call 911 button that opens the phone's dialer, and the person places that call.
 
+import {
+  cleanCrash, cleanInfo, cleanSchedule, cleanTrail, cleanTrip, plusAlert,
+  type AlertSchedule, type CrashCheck, type EmergencyInfo, type PlusEvent, type PlusEventKind, type SafetyTrip, type TrailPoint,
+} from "./familySafetyPlus";
 export const SAFETY_SECTION = "safety";
 /** Where a tapped alert opens: Family Safety in FamilyHub. */
 export const SAFETY_URL = "/#/familyhub?go=safety";
@@ -17,8 +21,8 @@ export const SAFETY_URL = "/#/familyhub?go=safety";
 export type SafetyPlace = { id: string; name: string; lat: number; lng: number; /** meters */ radius: number };
 /** One location reading from a phone. `speed` is meters a second (null when the phone doesn't know). */
 export type SafetyFix = { lat: number; lng: number; acc: number; speed: number | null; at: number; battery: number | null };
-export type SafetyEventKind = "arrive" | "leave" | "sos" | "safe" | "drive";
-export type SafetyEvent = { id: string; kind: SafetyEventKind; userId: number; at: number; placeId?: string; placeName?: string; lat?: number; lng?: number; note?: string };
+export type SafetyEventKind = "arrive" | "leave" | "sos" | "safe" | "drive" | PlusEventKind;
+export type SafetyEvent = { id: string; kind: SafetyEventKind; userId: number; at: number; placeId?: string; placeName?: string; lat?: number; lng?: number; mph?: number; battery?: number; note?: string };
 /** A finished drive. Speeds are km/h, distance km. Hard brakes and hard starts are estimated from the speed the
  *  phone reports between readings a few seconds apart, so they're a guide, not a measurement. */
 export type SafetyDrive = { id: string; start: number; end: number; km: number; topKph: number; avgKph: number; hardBrakes: number; hardStarts: number; fastKm: number; from?: string; to?: string };
@@ -42,13 +46,23 @@ export type MemberSafety = {
   drives: SafetyDrive[];
   events: SafetyEvent[];
   sos: SafetySos | null;
+  // The extra features (shared/familySafetyPlus.ts).
+  /** Where I went today, kept only while I share. */
+  trail: TrailPoint[];
+  lowBatterySent: boolean;
+  speedAlertAt: number;
+  crash: CrashCheck | null;
+  trip: SafetyTrip | null;
+  schedule: AlertSchedule;
+  info: EmergencyInfo | null;
 };
 /** Someone added with a link (Dec 29, 2026, the owner: "send a message with link & the person receiving shouldn't
  *  have to log in"). They open the link in any browser: they see where the person who sent it is, and can share where
  *  they are back, while the page is open. Only a hash of the link's secret is kept (`key`). */
-export type SafetyGuest = { id: string; name: string; key: string; by: number; fromName: string; created: number; sharing: boolean; fix: SafetyFix | null };
+export type SafetyGuest = { id: string; name: string; key: string; by: number; fromName: string; created: number; sharing: boolean; fix: SafetyFix | null;
+  /** The link ends by itself at this time, or when the one who sent it gets to this place. */ endsAt?: number; untilPlace?: string; untilName?: string };
 /** What the family shares: the places that send alerts, and the people added by link. */
-export type FamilySafety = { places: SafetyPlace[]; guests: SafetyGuest[] };
+export type FamilySafety = { places: SafetyPlace[]; guests: SafetyGuest[]; /** Tell the family when someone drives faster than this (0 = off). */ speedMph: number };
 export const MAX_GUESTS = 30;
 
 export const MAX_PLACES = 20;
@@ -68,8 +82,9 @@ export const HARD_MS2 = 3.5;
 /** Above this many km/h counts toward "fast" distance (about 80 mph). */
 export const FAST_KPH = 129;
 
-export const emptyMember = (): MemberSafety => ({ sharing: false, shareDrives: false, linkVisible: false, alerts: true, fix: null, inside: [], drive: null, drives: [], events: [], sos: null });
-export const emptyFamily = (): FamilySafety => ({ places: [], guests: [] });
+export const emptyMember = (): MemberSafety => ({ sharing: false, shareDrives: false, linkVisible: false, alerts: true, fix: null, inside: [], drive: null, drives: [], events: [], sos: null,
+  trail: [], lowBatterySent: false, speedAlertAt: 0, crash: null, trip: null, schedule: cleanSchedule(null), info: null });
+export const emptyFamily = (): FamilySafety => ({ places: [], guests: [], speedMph: 0 });
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -118,7 +133,8 @@ export function cleanFamily(raw: any): FamilySafety {
     const c = cleanGuest(g);
     if (c && !seen.has(c.id) && guests.length < MAX_GUESTS) { seen.add(c.id); guests.push(c); }
   }
-  return { places, guests };
+  const sp = num(raw?.speedMph);
+  return { places, guests, speedMph: sp !== null && sp >= 25 && sp <= 120 ? Math.round(sp) : 0 };
 }
 
 export function cleanGuest(raw: any): SafetyGuest | null {
@@ -126,7 +142,7 @@ export function cleanGuest(raw: any): SafetyGuest | null {
   const name = text(raw.name, 40), by = num(raw.by), created = num(raw.created) ?? 0;
   if (!name || by === null || !Number.isSafeInteger(by)) return null;
   const sharing = raw.sharing === true;
-  return { id: raw.id, name, key: raw.key, by, fromName: text(raw.fromName, 40) || "Someone", created, sharing, fix: sharing && raw.fix ? cleanFix(raw.fix, num(raw.fix?.at) ?? 0) : null };
+  return { id: raw.id, name, key: raw.key, by, fromName: text(raw.fromName, 40) || "Someone", created, sharing, fix: sharing && raw.fix ? cleanFix(raw.fix, num(raw.fix?.at) ?? 0) : null , ...(num(raw.endsAt) !== null ? { endsAt: raw.endsAt } : {}), ...(idOk(raw.untilPlace) ? { untilPlace: raw.untilPlace, untilName: text(raw.untilName, 40) || "a place" } : {}) };
 }
 
 /** The words that go with a link, ready for a text message. */
@@ -149,12 +165,21 @@ export function cleanMember(raw: any): MemberSafety {
   m.drives = Array.isArray(raw.drives) ? raw.drives.filter((d: any) => d && idOk(d.id) && Number.isFinite(d.start) && Number.isFinite(d.end)).slice(0, MAX_DRIVES) : [];
   m.events = Array.isArray(raw.events) ? raw.events.filter((e: any) => e && idOk(e.id) && Number.isFinite(e.at)).slice(0, MAX_EVENTS) : [];
   m.sos = raw.sos && Number.isFinite(raw.sos.at) ? { at: raw.sos.at, ...(num(raw.sos.lat) !== null && num(raw.sos.lng) !== null ? { lat: raw.sos.lat, lng: raw.sos.lng } : {}), ...(text(raw.sos.note, 200) ? { note: text(raw.sos.note, 200) } : {}) } : null;
+  // A day back from the newest point (each new reading trims it again, shared/familySafetyPlus.ts addToTrail).
+  const newest = Array.isArray(raw.trail) ? raw.trail.reduce((t: number, p: any) => (typeof p?.at === "number" && p.at > t ? p.at : t), 0) : 0;
+  m.trail = m.sharing ? cleanTrail(raw.trail, newest) : [];
+  m.lowBatterySent = raw.lowBatterySent === true;
+  m.speedAlertAt = num(raw.speedAlertAt) ?? 0;
+  m.crash = m.sharing ? cleanCrash(raw.crash) : null;
+  m.trip = m.sharing ? cleanTrip(raw.trip) : null;
+  m.schedule = cleanSchedule(raw.schedule);
+  m.info = cleanInfo(raw.info);
   return m;
 }
 
 /** Turning sharing off stops it and forgets where I was and the drive in progress (saved drives stay until deleted). */
 export function setSharing(m: MemberSafety, on: boolean): MemberSafety {
-  return on ? { ...m, sharing: true } : { ...m, sharing: false, fix: null, inside: [], drive: null };
+  return on ? { ...m, sharing: true } : { ...m, sharing: false, fix: null, inside: [], drive: null, trail: [], crash: null, trip: null };
 }
 
 /** The places a reading is in. Leaving needs the reading to be clearly outside (the radius plus its accuracy, at
@@ -255,6 +280,7 @@ export function sayAgo(at: number, now: number): string {
 
 /** The notification an event sends to the rest of the family (a finished drive sends none). */
 export function alertFor(e: SafetyEvent, who: string): { title: string; body: string } | null {
+  if (e.kind === "checkin" || e.kind === "lowBattery" || e.kind === "speed" || e.kind === "crash" || e.kind === "tripDone" || e.kind === "tripLate") return plusAlert({ ...e, kind: e.kind } as PlusEvent, who);
   if (e.kind === "arrive") return { title: `${who} got to ${e.placeName ?? "a saved place"}`, body: `${who} arrived at ${e.placeName ?? "a saved place"}.` };
   if (e.kind === "leave") return { title: `${who} left ${e.placeName ?? "a saved place"}`, body: `${who} left ${e.placeName ?? "a saved place"}.` };
   if (e.kind === "sos") return { title: `SOS from ${who}`, body: `${who} pressed SOS in Family Safety${e.lat !== undefined ? ". Tap to see where they are." : "."}${e.note ? ` "${e.note}"` : ""}` };

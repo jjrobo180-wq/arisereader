@@ -67,7 +67,7 @@ function draw(){
 function show(){
   var ps=people(),list=$("people");
   $("title").textContent=data.them?(ps.filter(function(p){return p.sharing}).length>1?"Here's where everyone is":"Here's where "+data.from+" is"):data.from+" isn't sharing right now";
-  $("sub").textContent=data.them?"":"When "+data.from+" turns on location sharing, they'll show here.";
+  $("sub").textContent=(data.them?"":"When "+data.from+" turns on location sharing, they'll show here. ")+(data.endsAt?"This link ends at "+new Date(data.endsAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+".":data.untilName?"This link ends when "+data.from+" gets to "+data.untilName+".":"");
   list.innerHTML="";
   ps.forEach(function(p,i){if(!p.sharing&&!p.sender)return;var c=el("div","card person"),av=el("div","av",(p.name||"?").charAt(0).toUpperCase());av.style.background=COLORS[i%COLORS.length];c.appendChild(av);
     var t=el("div");t.style.minWidth="0";t.appendChild(el("p",null,p.name)).style.fontWeight="800";
@@ -75,7 +75,10 @@ function show(){
     var pills=el("div","pills");if(p.sos)pills.appendChild(el("span","pill sos","SOS"));
     if(p.sharing&&typeof p.battery==="number")pills.appendChild(el("span","pill"+(p.battery<=0.15?" low":""),"🔋 "+Math.round(p.battery*100)+"%"));
     if(p.sharing&&(p.driving||p.place))pills.appendChild(el("span","pill",ago(p.at,data.now)));
-    if(pills.childNodes.length)t.appendChild(pills);c.appendChild(t);
+    if(pills.childNodes.length)t.appendChild(pills);
+    if(p.info){var inf=el("div","muted");inf.style.marginTop="6px";inf.style.fontSize="14px";[["Allergies",p.info.allergies],["Medicines",p.info.meds],["Conditions",p.info.conditions],["Blood type",p.info.blood]].forEach(function(r){if(r[1])inf.appendChild(el("p",null,r[0]+": "+r[1]))});
+      (p.info.contacts||[]).forEach(function(k){var q=el("p");q.appendChild(document.createTextNode("Contact: "+k.name+" "));if(k.phone){var a=el("a",null,k.phone);a.href="tel:"+k.phone.replace(/[^0-9+]/g,"");q.appendChild(a)}inf.appendChild(q)});t.appendChild(inf)}
+    c.appendChild(t);
     if(p.sharing){var a=el("a","dir","Directions");a.href="https://maps.apple.com/?daddr="+p.lat+","+p.lng;a.target="_blank";a.rel="noreferrer";c.appendChild(a)}
     list.appendChild(c)});
   $("shareCard").hidden=false;
