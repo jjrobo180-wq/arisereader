@@ -177,8 +177,9 @@ test("every layer of a background is worked out right under the clock: radial, c
   assert.match(strip, /const res = backgroundAt\(cs, box, zoomAt\(el\), x, y, add, !\(surface && reachesTop\(el, box\.top, offTop\)\)\);/, "a photo that starts lower down is passed over");
   // Soon after a change the full look follows (a quarter second), so a plugin that opens gets its color right away.
   assert.match(strip, /const wait = changed && last - burstStart < 1500 \? 250 : 900;/);
-  // A change is looked at right away, before a plugin that's starting up keeps the phone busy (Haven City).
-  assert.match(strip, /if \(now - last > 90 && !busy\) run\(\);\n\s+else schedule\(\);/);
+  // A change is looked at right away, before a plugin that's starting up keeps the phone busy (Haven City), except
+  // in the middle of a scroll, which it would stall (Dec 28, 2026): then it follows a moment later.
+  assert.match(strip, /if \(now - last > 90 && !busy && !scrolling\(\)\) run\(\);\n\s+else schedule\(\);/);
 });
 
 test("everything that leaves room for the clock leaves the app's room (--sat), never the 0 the phone can report", async () => {

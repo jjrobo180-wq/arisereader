@@ -10,6 +10,7 @@ import CrmPhone from "./CrmPhone";
 import { useAuth } from "@/context/AuthContext";
 import { useAppData } from "@/lib/cloudDocs";
 import { Sheet, newId, useToast } from "@/components/premium-kit/kit";
+import { lockPageScroll } from "@/lib/scrollLock";
 import {
   OPEN_STAGES, STAGES, STAGE_LABEL, agenda, chartPaths, cleanCrm, daySummary, emptyCrm, greeting, homeKpis, largestOpen, localDay, monogram, moveDeal,
   priorities, removeContact, removeDeal, revenueByMonth, sampleCrm, hasSample, withoutSample, searchCrm, shortDate, stageTotals, timeLabel, toggleTask, usd, usdShort,
@@ -47,9 +48,7 @@ export default function CrmApp({ start = "overview", onClose, inline, layout }: 
   const body = <CrmScreen start={start} onClose={onClose} layout={layout} />;
   useEffect(() => {
     if (inline) return;
-    const html = document.documentElement, was = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => { html.style.overflow = was; };
+    return lockPageScroll({ fixed: true }); // the shared lock: closing in any order never leaves the page locked
   }, [inline]);
   if (inline || typeof document === "undefined") return body;
   return createPortal(body, document.body);

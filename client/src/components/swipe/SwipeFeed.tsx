@@ -3,6 +3,7 @@
 // a computer; `next()` moves on after a button tap.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 export type SwipeFeedHandle = { next: () => void; goTo: (i: number, instant?: boolean) => void };
 
@@ -45,9 +46,9 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
     };
     window.addEventListener("keydown", key);
     if (inline) return () => window.removeEventListener("keydown", key);
-    const html = document.documentElement, was = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", key); html.style.overflow = was; };
+    // The shared lock (lib/scrollLock.ts): a sheet opened over the feed can't leave the page locked after both close.
+    const release = lockPageScroll({ fixed: true });
+    return () => { window.removeEventListener("keydown", key); release(); };
   }, [goTo, onClose, inline]);
 
   const scrolled = () => {

@@ -984,11 +984,11 @@ const layout = () => { combo = document.documentElement.classList.contains('comb
   W = stick.clientWidth - X0; H = stick.clientHeight; top = combo ? 28 : W < 700 ? 16 : 60; const cap = W < 700 ? 206 : combo ? 222 : 226; room = H - top - cap;
   const lab = b => [b[0], b[1], b[2], b[3] + 34];
   const B = { intro: box(mac, phA, phB), all: lab(box(vis, tv, mac, ipad, wch, duo, phA)), mac: box(mac), phA: box(phA), ipad: box(ipad), duo: box(duo), wch: box(wch), tv: box(tv), vis: box(vis) };
-  // wide screens step through the tour, so each camera move starts the moment a step does
-  const sh = combo ? [[0,'intro',.94],[.265,'intro',.94],[.31,'mac',.92],[.37,'phA',.84],[.5,'all',.98],[.52,'all',.98],[.585,'ipad',.86],[.65,'duo',.86],[.725,'wch',.8],[.795,'tv',.86],[.865,'vis',.86],[.95,'all',.98],[1,'all',.98]] : SHOTS;
+  // every screen follows the page as it scrolls, so one camera path with a pause on each device serves them all
+  const sh = SHOTS;
   K = sh.map(([p, k, f]) => { const [x0, y0, x1, y1] = B[k]; return [p, (x0 + x1) / 2, (y0 + y1) / 2, Math.min(W * f / (x1 - x0), room * f / (y1 - y0)) * (combo ? .8 + .2 * Math.max(0, Math.min(1, window.__hf || 0)) : 1)]; }); };
 // zoom eases in log space so moving between near and far shots feels even
-const cam = p => { let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (combo ? x => x : eio)(cl((p - a[0]) / (b[0] - a[0] || 1))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.exp(Math.log(a[3]) + (Math.log(b[3]) - Math.log(a[3])) * t)]; };
+const cam = p => { let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = eio(cl((p - a[0]) / (b[0] - a[0] || 1))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.exp(Math.log(a[3]) + (Math.log(b[3]) - Math.log(a[3])) * t)]; };
 const spots = [[.28,.34,mac],[.34,.4,phA],[.555,.62,ipad],[.625,.69,duo],[.695,.76,wch],[.765,.83,tv],[.835,.9,vis]];
 const all = [mac, phA, ipad, vis, tv, wch, duo];
 const caps = [...story.querySelectorAll('.cap')];
@@ -1045,36 +1045,23 @@ const paint = q => { const p = P0 + q * (1 - P0);
 let target = 0, curP = 0, auto = false, live = true, last = -1, touched = false;
 const born = performance.now();
 // how far through the tour the page is, counted from where the screen pins (below the menu on wide screens)
-const pinTop = () => parseFloat(getComputedStyle(stick).top) || 0;
+let pinT = null; // read once, not on every frame (each read made the phone work out the page's styles again)
+const pinTop = () => pinT ?? (pinT = parseFloat(getComputedStyle(stick).top) || 0);
 const range = () => Math.max(0, story.offsetHeight - stick.offsetHeight);
 const startY = () => story.getBoundingClientRect().top + scrollY - pinTop();
 const measure = () => { const R = range(); target = R > 0 ? cl((scrollY - startY()) / R) : 0; };
-// wide screens: each scroll plays one whole step, however fast the wheel turns, and the page waits until the tour is done
-const STEPS = [.26, .31, .37, .52, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
-let step = -1, tw = null, quiet = 0, lastAbs = 0, doneAt = 0;
-const nearest = q => STEPS.reduce((b, v, i) => Math.abs(v - q) < Math.abs(STEPS[b] - q) ? i : b, 0);
-const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 2100 + Math.min(1, Math.abs(to - curP) * 3) * 1500 };
-  scrollTo({ top: Math.round(startY() + to * range()), behavior: 'instant' }); };
-const pinned = () => { const y = scrollY, S = startY(); return y >= S - 2 && y <= S + range() + 2; };
-const stepBy = (dir, e, fresh) => { if (!combo || auto || !pinned()) return; if (step < 0) step = nearest(curP);
-  // a new swipe near the end of a step starts the next one right away; the glide of the last swipe never does
-  if (!fresh || (tw && (performance.now() - tw.t0) / tw.d < .45)) { e.preventDefault(); return; }
-  const nx = step + dir; if (nx < 0 || nx >= STEPS.length) { step = -1; return; } // past either end the page scrolls on
-  e.preventDefault(); go(nx); };
-addEventListener('wheel', e => { touched = true; if (e.ctrlKey || !e.deltaY) return; const now = performance.now(), a = Math.abs(e.deltaY);
-  // a new flick or wheel notch counts; the glide that follows a trackpad flick does not
-  const fresh = now - quiet > 220 || a > lastAbs * 1.8 + 4 || (!tw && now - doneAt > 120 && a >= lastAbs && a >= 40); quiet = now; lastAbs = a;
-  stepBy(Math.sign(e.deltaY), e, fresh); }, { passive: false });
-addEventListener('keydown', e => { touched = true; if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
-  const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (dir) stepBy(dir, e, !e.repeat || !tw); });
-['touchstart', 'pointerdown'].forEach(t => addEventListener(t, () => touched = true, { passive: true }));
-// anywhere else (touch, the scroll bar), the tour follows the page but never faster than its transitions can play
-const VMAX = .006;
+// Every screen: the page scrolls by itself, with the wheel, the keys, a trackpad or a finger, and the tour follows it.
+// (Wide screens used to play one whole step per scroll and swallow the wheel until it was done, 2 to 3.6 seconds,
+// so the page seemed to freeze: the owner, Dec 28, 2026.) Nothing here ever stops the page from scrolling.
+let tw = null, step = -1;
+['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(t => addEventListener(t, () => touched = true, { passive: true }));
+// the tour follows the page closely, easing over a few frames, so it never trails behind and looks stuck
+const VMAX = .04;
 const loop = () => { if (live || auto || tw) {
-    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (1 - (1 - t) ** 3); /* starts moving the moment you scroll, then settles gently */ if (t >= 1) { tw = null; doneAt = performance.now(); } }
+    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (1 - (1 - t) ** 3); /* starts moving the moment you scroll, then settles gently */ if (t >= 1) tw = null; }
     else if (!auto) { measure(); const d = target - curP;
       // a page that opens part way down (a reload) starts there, without racing through the steps it skipped
-      if (!touched && performance.now() - born < 1500) curP = target; else { curP += Math.max(-VMAX, Math.min(VMAX, d * .12)); if (Math.abs(target - curP) < .0004) curP = target; }
+      if (!touched && performance.now() - born < 1500) curP = target; else { curP += Math.max(-VMAX, Math.min(VMAX, d * .22)); if (Math.abs(target - curP) < .0004) curP = target; }
       if (Math.abs(d) > .02) step = -1; }
     if (curP !== last) { paint(curP); last = curP; } }
   // out of view the tour keeps up with the page, so coming back to it does not replay steps
@@ -1082,7 +1069,9 @@ const loop = () => { if (live || auto || tw) {
   requestAnimationFrame(loop); };
 new IntersectionObserver(es => live = es[0].isIntersecting).observe(story);
 layout(); measure(); curP = target; paint(curP); requestAnimationFrame(loop);
-addEventListener('resize', () => { layout(); paint(curP); });
+addEventListener('resize', () => { pinT = null; layout(); paint(curP); });
+// the hero hand-off on wide screens (window.__hf): the tour measures again as the laptop grows
+addEventListener('arise:handoff', () => { pinT = null; layout(); paint(curP); });
 // shown somewhere that cannot scroll: play the whole tour by itself
 setTimeout(() => { if (document.documentElement.scrollHeight <= innerHeight + 40) { auto = true; story.classList.add('auto'); layout(); const t0 = performance.now(); const run = t => { curP = ((t - t0) / 42000) % 1; requestAnimationFrame(run); }; requestAnimationFrame(run); } }, 1200);
 }
@@ -1136,7 +1125,7 @@ function target(){return R.classList.contains('combo')?Math.min(1,Math.max(0,scr
 function frame(){raf=0;var t=target(),d=t-f;f=Math.abs(d)<.002?t:f+d*.11;window.__hf=f;
  var c=R.classList.contains('combo')&&document.querySelector('.stick>.copy');
  if(c){var e=f*f*(3-2*f);c.style.opacity=(1-e).toFixed(3);c.style.transform=e?'translateX('+(-90*e).toFixed(1)+'px) scale('+(1-.05*e).toFixed(4)+')':'';c.style.pointerEvents=e>.6?'none':'';}
- dispatchEvent(new Event('resize'));if(f!==t)raf=requestAnimationFrame(frame);}
+ dispatchEvent(new Event('arise:handoff'));if(f!==t)raf=requestAnimationFrame(frame);}
 function kick(){if(!raf)raf=requestAnimationFrame(frame);}
 addEventListener('scroll',kick,{passive:true});addEventListener('load',kick);kick();
 })();

@@ -64,6 +64,7 @@ import {
 import { builtInName, hubHash, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf } from "@shared/hubSpaces";
 import { CLOSE_STORE_EVENT } from "@/components/family-hub/PhoneTabBar";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 /** In the iPhone app, a description never talks about the app "coming soon": that's this app. */
 const nativeBlurb = (text: string) => text.replace(/\s*The full browser, with every site, comes with the Todo Super App iPhone app, coming soon to the App Store\./, "");
@@ -367,15 +368,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       goBackRef.current();
     };
     window.addEventListener("keydown", key, true);
-    const body = document.body.style, y = window.scrollY;
-    const was = { overflow: body.overflow, position: body.position, top: body.top, width: body.width };
-    body.overflow = "hidden"; body.position = "fixed"; body.top = `-${y}px`; body.width = "100%";
+    // The shared lock pins the page where it is and puts it back, scroll position too, whatever closes first.
+    const release = lockPageScroll({ fixed: true });
     // Focus goes to the store itself (not its close button), so no focus ring shows on opening.
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("keydown", key, true);
-      body.overflow = was.overflow; body.position = was.position; body.top = was.top; body.width = was.width;
-      window.scrollTo(0, y);
+      release();
     };
   }, []);
 

@@ -647,6 +647,11 @@ export function installClockStrip(): void {
   if (CHECK) (window as unknown as { __clockStrip?: unknown }).__clockStrip = { measure: () => measureStrip(), error: () => lastError };
   const html = document.documentElement;
   let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0, burstStart = 0, lastChange = 0;
+  // While the page scrolls the strip does only its quick look, at most every quarter second, and never the full look
+  // (which restyles the whole page twice): that work on the scroll's own time made scrolling freeze for a moment on
+  // iPhone (the owner, Dec 28, 2026). It catches up as soon as the scrolling stops.
+  let lastScroll = 0, settle = 0;
+  const scrolling = () => Date.now() - lastScroll < 160;
   // While measuring, decorations that ignore taps (pointer-events: none) still count as what's drawn there, in the
   // page and in the frames on it (a game's own page).
   const probes = new WeakMap<Document, HTMLStyleElement>();
@@ -678,7 +683,7 @@ export function installClockStrip(): void {
       let m: ReturnType<typeof measureStrip>;
       // Quickly in the first moments of a change (a plugin opening), then every so often while it keeps changing (a game).
       const wait = changed && last - burstStart < 1500 ? 250 : 900;
-      if ((seeThrough || changed) && last - lastFull > wait) {
+      if ((seeThrough || changed) && last - lastFull > wait && !scrolling()) {
         // Marked first, so a screen that can't be read is tried again after a while, not over and over.
         lastFull = last;
         changed = false;
@@ -720,7 +725,13 @@ export function installClockStrip(): void {
   // At most every 90ms while things change or scroll, and once more after they stop.
   const schedule = () => {
     if (timer) return;
-    timer = window.setTimeout(() => requestAnimationFrame(run), Math.max(16, last + 90 - Date.now()));
+    timer = window.setTimeout(() => requestAnimationFrame(run), Math.max(16, last + (scrolling() ? 250 : 90) - Date.now()));
+  };
+  const onScroll = () => {
+    lastScroll = Date.now();
+    schedule();
+    window.clearTimeout(settle);
+    settle = window.setTimeout(schedule, 180); // once more after it stops, with the full look if the screen needs it
   };
   const change = () => {
     const now = Date.now();
@@ -729,12 +740,12 @@ export function installClockStrip(): void {
     changed = true;
     // Right away, before the page's next work: a plugin that opens and then gets busy starting up (Haven City) keeps
     // the main thread for a moment, and the strip kept the screen before's color until it was done.
-    if (now - last > 90 && !busy) run();
+    if (now - last > 90 && !busy && !scrolling()) run();
     else schedule();
   };
   new MutationObserver(change).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "src", "data-phone-look", "data-spot-top", "data-quiet-look", "data-screen"] });
   new MutationObserver(change).observe(html, { attributes: true, attributeFilter: ["class"] });
-  window.addEventListener("scroll", schedule, { capture: true, passive: true });
+  window.addEventListener("scroll", onScroll, { capture: true, passive: true });
   for (const ev of ["transitionend", "animationend", "resize", "load"]) window.addEventListener(ev, change, { capture: true, passive: true });
   for (const ev of ["hashchange", "popstate", "orientationchange"]) window.addEventListener(ev, change);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { shown = ""; style = ""; change(); } });

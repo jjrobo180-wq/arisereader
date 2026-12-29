@@ -14,6 +14,7 @@ import { useSavedChoice } from "@/lib/useSavedChoice";
 import { Floating, MenuList, downloadBlob, pickFile, safeName, type MenuItem } from "./officeUi";
 import DesignHome from "./DesignHome";
 import { OfficeGreeting } from "./OfficeGreeting";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 export type OfficeTemplate = { id: string; name: string; blurb: string; emoji: string; color: string; make: () => unknown; /** A picture of it (Design) instead of the emoji tile. */ preview?: () => ReactNode };
 export type OfficeKind = {
@@ -65,8 +66,7 @@ export default function OfficeApp({ config, legacy, say }: { config: OfficeKind;
  *  Arise Notes and Arise WorkHub Essentials alike, inside the iPhone's safe areas. The page behind stops scrolling. */
 function FullScreen({ children }: { children: ReactNode }) {
   useEffect(() => {
-    const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden";
-    return () => { b.style.overflow = prev; };
+    return lockPageScroll({ fixed: true }); // the shared lock: Notes or Ink open inside never leave the page locked
   }, []);
   return createPortal(<div className="fixed inset-0 z-[700] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[var(--sat,env(safe-area-inset-top))]" data-testid="office-fullscreen">
     <div className="min-h-0 flex-1">{children}</div>
