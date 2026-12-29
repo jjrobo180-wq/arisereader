@@ -318,6 +318,14 @@ section,header.hero,footer{overflow-x:clip}
 /* the words beside the laptop slide away as the tour starts */
 .combo .stick>.copy{will-change:opacity,transform}
 </style>
+<style id="nav-one-line">
+/* Every header item on one line (the owner, Dec 29, 2026: "words should be on 1 line not two"). Laptop widths make
+   room by tightening the spacing, then by showing the gift button as its icon (its name stays as the title). */
+.nav-links>a,.nav-auth>*,.nav-auth .gift span,.nav-auth small{white-space:nowrap}
+@media (min-width:901px) and (max-width:1500px){.nav-links{gap:2px}.nav-links>a{padding-inline:9px}.nav-auth{gap:10px}.nav-auth small{font-size:11.5px}}
+@media (min-width:901px) and (max-width:1240px){.nav-auth .gift span{display:none}.nav-auth .gift{padding-inline:11px}}
+@media (min-width:901px) and (max-width:1180px){.nav-auth small{display:none}}
+</style>
 </head>
 <body>
 
