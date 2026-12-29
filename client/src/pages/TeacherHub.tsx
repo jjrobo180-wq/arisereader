@@ -313,6 +313,8 @@ import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
+import LauncherHome from "@/components/launcher/LauncherHome";
+import { launcherNext } from "@shared/launcher";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -2541,6 +2543,18 @@ function TeacherHubPage() {
                   meetings: { faces: nextM ? [{ big: new Date(`${nextM.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), text: `${nextM.type} · ${nextM.student}` }] : [{ text: "No meetings coming up" }] },
                 };
                 if (spotHome) for (const k of ["day", "stat-tasks", "stat-events", "stat-people", "stat-goals", "agenda"]) part[k] = null;
+                // Launcher (Dec 29, 2026): on a phone, Home is a Home Screen of the plugins, as in LifeHub.
+                if (phoneLook === "launcher" && noAppOverW) {
+                  const today = TODAY();
+                  const now = new Date();
+                  const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+                  const left = tasksLeft(workspace.tasks as SpotTaskLike[], today);
+                  return <LauncherHome apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
+                    onLibrary={() => { setAddMenu(false); setYouOpen(false); setLookMenu(true); }}
+                    next={launcherNext(workspace.events.map((e) => ({ title: e.title, date: e.date, time: e.start })), today, nowHm)}
+                    tasks={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })) }))}
+                    left={left.length} onTasks={() => goTab("tasks")} below={<HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                }
                 const spotTop = spotHome ? (() => {
                   const today = TODAY();
                   const now = new Date();
@@ -2726,6 +2740,7 @@ function TeacherHubPage() {
         calendar={tab === "calendar"} notes={tab === "notes"}
         onCalendar={visible.calendar !== false ? () => { setAddMenu(false); goTab("calendar"); } : undefined}
         onNotes={visible.notes !== false ? () => { setAddMenu(false); goTab("notes"); } : undefined}
+        onSearch={() => setSearching(true)}
         youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
         you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
         look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}

@@ -18,7 +18,7 @@ const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -40,6 +40,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** White's tab bar (look "simple") has Calendar and Notes tabs: whether each is the page on screen, and opening it.
    *  A hub without one leaves it out, and that tab isn't shown. */
   calendar?: boolean; notes?: boolean; onCalendar?: () => void; onNotes?: () => void;
+  /** Launcher's dock has Search. */ onSearch?: () => void;
 }) {
   const aiOff = useAiOff(); // AI off (lib/aiOff.ts): no AI tab
   const work = hub === "work";
@@ -100,8 +101,20 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     ...(ai && !aiOff ? [{ id: "ai", label: "Ask AI", detail: "Arise Intelligence", icon: sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />), onClick: () => openAi() }] : []),
   ] }] : [];
   const sheetGroups = simple ? [...moreFirst, ...(groups ?? [{ title: "Settings", items: you }])] : groups;
+  // Launcher (look "launcher", Dec 29, 2026): a dock like a phone's, five squares on frosted glass: Home, Search, a
+  // purple + to add, Ask AI and the App Library. You and the settings are in the App Library's top corner.
+  const launcher = look === "launcher";
+  const launcherDock = <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome="" data-phone-bar="launcher"
+    className={`launch-dock ${pluginsOpen || youOpen ? "z-[61]" : "z-[45]"} ${phoneOnly}`}>
+    <button type="button" onClick={() => { shutAll(); onHome(); }} aria-label="Home" aria-current={home && !pluginsOpen ? "page" : undefined} data-testid={id("tab-home")}>{sIcon(<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />)}</button>
+    {onSearch && <button type="button" onClick={() => { shutAll(); onSearch(); }} aria-label="Search" data-testid={id("tab-search")}>{sIcon(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>)}</button>}
+    <button type="button" onClick={onAdd} aria-label="Quick add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")} className="launch-dock-add">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg></button>
+    {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" data-testid={id("tab-ai")}>{sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}</button>}
+    <button type="button" onClick={() => (onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-label="App Library" aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>)}</button>
+  </nav>;
   return <>
-    {simple ? simpleBar : spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
+    {launcher ? launcherDock : simple ? simpleBar : spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
