@@ -2723,6 +2723,9 @@ function TeacherHubPage() {
         home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
+        calendar={tab === "calendar"} notes={tab === "notes"}
+        onCalendar={visible.calendar !== false ? () => { setAddMenu(false); goTab("calendar"); } : undefined}
+        onNotes={visible.notes !== false ? () => { setAddMenu(false); goTab("notes"); } : undefined}
         youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
         you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
         look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}

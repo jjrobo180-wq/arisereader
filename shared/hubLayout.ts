@@ -211,7 +211,7 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
-export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "spotlight" | "classic";
+export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "spotlight" | "simple" | "classic";
 // The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
 // Mac Finder, iPad and Menu on the right are gone, and a layout still on one goes back to Quiet. Side hubs came back
 // the same day (the owner asked where it went). Simple list went on Dec 8, 2026 (the owner: it was the same as Quiet);
@@ -225,6 +225,11 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   // looking" with a menu that opens like Lilac's): a dark band with a big hello on top of Home, soft white cards on a
   // light gray page, and a dark menu the page slides aside to show (canvas "Spotlight theme").
   { id: "spotlight", label: "Spotlight", detail: "A dark band with a big hello on Home, soft white cards, and a dark menu the page slides aside to show." },
+  // White (the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors", for people who aren't
+  // tech savvy; canvas "Minimal themes for Arise To Do", White with menu 2): a plain white page, black buttons, thin
+  // gray lines, and on a phone a tab bar that is always there with words under every button (Home, To-dos, Calendar,
+  // Notes, More).
+  { id: "simple", label: "White", detail: "Plain white with black buttons, and the menu always at the bottom with a word under every button." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
@@ -360,7 +365,7 @@ export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook):
 // floating bottom bar kept. What differs is how the menus open: Quiet slides its menu up as a sheet, Mac Finder slides
 // a sidebar in from the left, iPad opens a half sheet that pulls up to full, Lilac slides the page aside to show the
 // menu behind it, Spaces rail opens a drawer with the hubs strip, and Night (night mode on) fills the screen.
-export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "spotlight" | "night";
+export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "spotlight" | "simple" | "night";
 /** The phone look for a menu style and night mode: Classic and the older themes keep the phone as it was (null). */
 export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
   if (menuLook === "classic") return null;
@@ -369,11 +374,11 @@ export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): Pho
   // the Night menu instead). The other styles open the Night menu at night.
   // Spotlight keeps its own menu at night too, in its night colors.
   if (night) return menuLook === "lilac" || menuLook === "spotlight" ? menuLook : "night";
-  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight") return menuLook;
+  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight" || menuLook === "simple") return menuLook;
   return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }
 /** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
-export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", night: "#7968e5" };
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", simple: "#111111", night: "#7968e5" };
 /** The swatches in Night's You sheet and what picking each one sets. */
 export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "spotlight" | "night"; label: string }[] = [
   { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "spotlight", label: "Spotlight" }, { id: "night", label: "Night" },
@@ -394,6 +399,7 @@ const SETUP_TAGLINES: Record<string, string> = {
   quiet: "Soft gray, with everything in one menu.", lilac: "Your page floats on soft lilac.",
   rail: "Your spaces in a strip beside the menu.", side: "Your hubs down the side, one tap away.",
   spotlight: "A big hello up top, soft cards below.",
+  simple: "Plain white, with the menu always at the bottom.",
   classic: "The hub as it first looked.", desktop: "Windows and a dock, like a computer.", tile: "Bold, flat blocks of color.",
 };
 const THEME_LABELS: Record<string, string> = { classic: "Original", desktop: "Desktop", tile: "Tile" };

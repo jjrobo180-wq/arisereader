@@ -1,0 +1,53 @@
+/* White (MenuLook "simple", the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors"; canvas
+   "Minimal themes for Arise To Do", White with menu 2). A plain white page, black for what you tap, thin gray lines,
+   no shadows or colours of its own. On a phone the tab bar is always there with a word under every button
+   (components/family-hub/PhoneTabBar.tsx), and a round black + above it adds something. */
+
+/* ─── A phone ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+[data-phone-look="simple"] { background: #ffffff; }
+.simple-bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
+  box-sizing: border-box; min-height: 64px; padding: 6px 8px max(10px, env(safe-area-inset-bottom, 0px)); background: #ffffff;
+  border-top: 1px solid #e6e6e6; font-family: Inter, -apple-system, system-ui, sans-serif; }
+.simple-bar > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; border: 0; background: none;
+  padding: 0; color: #6b6b6b; font-size: 12px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+.simple-bar > button svg { width: 24px; height: 24px; }
+.simple-bar > button[aria-current="page"] { color: #111111; font-weight: 700; }
+.simple-bar > button[aria-current="page"] svg { stroke-width: 2.2; }
+.simple-bar > button:active { opacity: .55; }
+.simple-add { position: fixed; right: 18px; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 72px); width: 58px; height: 58px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: #111111; color: #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); -webkit-tap-highlight-color: transparent; }
+.simple-add svg { transition: transform .2s; }
+.simple-add:active { transform: scale(.94); }
+.simple-bar > button:focus-visible, .simple-add:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
+/* The More sheet: plain rows, black icons. */
+[data-simple-more] { font-family: Inter, -apple-system, system-ui, sans-serif; }
+[data-simple-more] button span[class*="text-slate-500"] { color: #111111 !important; }
+
+/* Its plugins menu (from More › All my plugins) opens the Quiet way, white with black. */
+.plm-simple .plm-panel { background: #ffffff !important; }
+.plm-simple .plm-panel .plm-more { background: #111111 !important; box-shadow: none; }
+.plm-simple .plm-panel .plm-more:active { background: #333333 !important; }
+.plm-simple .plm-panel .plm-more-icon { background: rgba(255, 255, 255, .16); }
+
+/* Home's "Add plugins" card: black instead of purple. */
+[data-phone-look="simple"] .apc .apc-open, [data-quiet-look="simple"] .apc .apc-open { background: #111111 !important; }
+[data-phone-look="simple"] .apc-mark, [data-quiet-look="simple"] .apc-mark { background: #f2f2f2; }
+[data-phone-look="simple"] .apc-mark svg, [data-quiet-look="simple"] .apc-mark svg { stroke: #111111; }
+[data-phone-look="simple"] .apc, [data-quiet-look="simple"] .apc { border-color: #e6e6e6; box-shadow: none; }
+
+/* ─── A computer: the Quiet menu, in white with a thin line beside it ─────────────────────────────────────────── */
+[data-quiet-look="simple"] aside[data-quiet-menu], [data-quiet-look="simple"] aside[data-quiet-menu="work"] > div { background: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] { border-right: 1px solid #ececec !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: #111111 !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #f4f4f4 !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: #111111 !important; color: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row)[aria-current="page"] svg,
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav button[aria-current="page"] > svg:first-child { color: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] .plm-more, [data-quiet-look="simple"] .plm-more { background: #111111 !important; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .simple-add:active { transform: none; } .simple-add svg { transition: none; } }
+/* The Plugin Store and Add buttons at the top and corner of the page: black, like every button in White. */
+[data-quiet-look="simple"] :is(.hub-store-btn, [data-testid$="-add-button"]) { background: #111111 !important; color: #ffffff !important; }
+[data-quiet-look="simple"] :is(.hub-store-btn, [data-testid$="-add-button"]):hover { background: #333333 !important; }

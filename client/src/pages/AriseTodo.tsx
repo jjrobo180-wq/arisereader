@@ -2355,6 +2355,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}
       onTasks={() => { closeApps(); setStore(false); setAddMenu(false); goSection("tasks"); }}
+      calendar={shown === "calendar" && !notesAppOpen && !store} notes={shown === "notes" && !notesAppOpen && !store}
+      onCalendar={() => { closeApps(); setStore(false); setAddMenu(false); goSection("calendar"); }}
+      onNotes={() => { closeApps(); setStore(false); setAddMenu(false); goSection("notes"); }}
       youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
       you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
       look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}

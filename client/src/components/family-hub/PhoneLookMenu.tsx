@@ -27,6 +27,7 @@ import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 import "@/spotlight.css"; // Spotlight, on a phone and a computer
+import "@/simple.css"; // White, on a phone and a computer
 
 const REOPEN = "arise-phone-menu-reopen";
 
@@ -370,7 +371,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {icon && <Lightbulb className="h-4 w-4 shrink-0" aria-hidden />}{tipsItem.label}</button> : null;
   const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}</>;
 
-  if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
+  // White (look "simple") opens its plugins the Quiet way, in plain white with black (simple.css).
+  if (look === "quiet" || look === "simple") return <div className={`plm plm-quiet${look === "simple" ? " plm-simple" : ""}${closing ? " plm-closing" : ""}`} data-quiet-look={look} data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
