@@ -12,7 +12,7 @@ on:
       - 'client/src/**'
 env:
   # The App Store version of this build (see "Prepare beta icon and build number").
-  APP_VERSION: "1.2"
+  APP_VERSION: "1.2.1" # 1.2 went to App Review on Dec 28, 2026 and Apple closed it for new builds
 jobs:
   signed-archive:
     # GitHub's Xcode 27 image (Apple Silicon): builds with the iOS 27.1 SDK, for iPhone Duo.
