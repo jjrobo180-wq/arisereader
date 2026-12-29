@@ -35,6 +35,10 @@ on:
         description: A new App Store name (blank = keep it)
         required: false
         default: ""
+      age_answers:
+        description: Answers to age rating questions not answered yet, as question=value (datingAndRelationships=false,sharedLocation=false)
+        required: false
+        default: ""
   push:
     branches: [master]
     paths: ['.github/workflows/app-store-submit.yml', '.github/scripts/app_store_submit.py']
@@ -54,6 +58,7 @@ jobs:
           MODE: ${{ github.event.inputs.mode || 'check' }}
           PLATFORM: ${{ github.event.inputs.platform || 'IOS' }}
           APP_NAME: ${{ github.event.inputs.app_name || '' }}
+          AGE_ANSWERS: ${{ github.event.inputs.age_answers || '' }}
           BUILD: ${{ github.event.inputs.build || '' }}
           VERSION: ${{ github.event.inputs.version || '' }}
           WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}

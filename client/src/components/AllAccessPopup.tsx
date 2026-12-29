@@ -13,9 +13,20 @@ import { tapFeel } from "@/lib/haptics";
 import UnlimitedScreen from "@/components/UnlimitedScreen";
 
 const SEEN = (id: unknown) => `arise-all-access-intro-v1:${id}`;
+/** The phone's date this account first opened the app here (for `later`). */
+const FIRST = (id: unknown) => `arise-first-open:${id}`;
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** True from the second day this account has opened the app on this phone. */
+export function pastFirstDay(id: unknown): boolean {
+  try {
+    const first = localStorage.getItem(FIRST(id));
+    if (!first) { localStorage.setItem(FIRST(id), todayStr()); return false; }
+    return first !== todayStr();
+  } catch { return true; }
+}
 const seen = (id: unknown) => { try { return localStorage.getItem(SEEN(id)) === "1"; } catch { return false; } };
 
-export default function AllAccessPopup({ userId, token, ready, doneKey, dark = false, apiBase = API_BASE, intro, app = "todo", handoff, isMember }: {
+export default function AllAccessPopup({ userId, token, ready, doneKey, dark = false, apiBase = API_BASE, intro, app = "todo", handoff, isMember, later = false }: {
   userId: unknown; token: string | null | undefined;
   /** The app's tutorial is finished (or pass doneKey: the localStorage key its tutorial sets when done). */
   ready?: boolean; doneKey?: string;
@@ -27,6 +38,9 @@ export default function AllAccessPopup({ userId, token, ready, doneKey, dark = f
   /** Podster: its own sign-in code maker, and its own "already a member?" check (its accounts are separate). */
   handoff?: () => Promise<string | null>;
   isMember?: () => Promise<boolean>;
+  /** Not on the first day (Dec 28, 2026): the person uses the app first, and it shows on a later day's visit. Reaching a
+   *  free limit still offers Unlimited at once (components/hub-pieces/TodoPlan.tsx). */
+  later?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [tutorialDone, setTutorialDone] = useState(false);
@@ -40,6 +54,7 @@ export default function AllAccessPopup({ userId, token, ready, doneKey, dark = f
   const go = (ready ?? false) || tutorialDone;
   useEffect(() => {
     if (!go || !token || !userId || !isNativeApp() || seen(userId)) return;
+    if (later && !pastFirstDay(userId)) return;
     let alive = true;
     const t = window.setTimeout(() => {
       (isMember ? isMember().then((m) => ({ live: m })) : fetch(`${apiBase}/api/all-access`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)))
@@ -47,7 +62,7 @@ export default function AllAccessPopup({ userId, token, ready, doneKey, dark = f
         .catch(() => { /* try next time */ });
     }, 1200);
     return () => { alive = false; window.clearTimeout(t); };
-  }, [go, token, userId, apiBase]);
+  }, [go, token, userId, apiBase, later]);
   if (!open) return null;
   const close = () => { try { localStorage.setItem(SEEN(userId), "1"); } catch { /* shows once this visit */ } setOpen(false); };
   // Todo Super App: the full-screen Unlimited screen (prototype 2, Dec 24, 2026). The other apps keep the card.

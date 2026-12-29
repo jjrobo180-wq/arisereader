@@ -1,0 +1,7 @@
+New:
+• Eye gaze mode: Arise Reader with its own screens built for eye gaze, and covers that load fast.
+• Competitions: schools can set reading goals, with a leaderboard, an end date and banners.
+• Arise Arcade: new action games.
+
+Improved:
+• Signing in on arisereader.com opens Arise Reader right away.

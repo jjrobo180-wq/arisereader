@@ -71,10 +71,10 @@ export default function ReadHub() {
       <Link key={a.slug} href={`/news/${a.slug}`} className="nw-card" style={sectionStyle(a)}>
         <NewsArt article={a} />
         <div className="nw-card-text">
-          <span className="nw-kicker"><span className="nw-section">{quickCategoryOf(a).emoji} {quickCategoryOf(a).label}</span></span>
+          <span className="nw-kicker"><span className="nw-section">{quickCategoryOf(a).label}</span></span>
           <h3>{a.title}</h3>
-          <div className="nw-meta"><span>⏱ {newsReadMinutes(a)} min read</span><span className="nw-pts">{NEWS_POINTS} pts</span></div>
-          {takers && newsIds[a.slug] ? <div className="nw-meta"><span><span aria-hidden="true">👥 </span>{quizTakersText(takers[newsIds[a.slug]] || 0, !!result(newsIds[a.slug]))}</span></div> : null}
+          <div className="nw-meta"><span>{newsReadMinutes(a)} min read</span><span className="nw-pts">{NEWS_POINTS} pts</span></div>
+          {takers && newsIds[a.slug] ? <div className="nw-meta"><span>{quizTakersText(takers[newsIds[a.slug]] || 0, !!result(newsIds[a.slug]))}</span></div> : null}
         </div>
       </Link>
     );
@@ -96,33 +96,34 @@ export default function ReadHub() {
   }
 
   return (
-    <main className="nw">
-      <header className="nw-mast rd-mast">
+    <main className="nw rd-hub">
+      {/* A plain page title, like an iPhone app's (the owner, Dec 28, 2026: the old masthead "looks too ai and is ugly"). */}
+      <header className="rd-hub-head">
         <div className="nw-wrap">
-          <div className="nw-topline"><Link href="/library" className="nw-back"><Back /><span>Library</span></Link></div>
-          <h1 className="nw-wordmark">Read <span>on Arise</span></h1>
-          <p className="nw-tagline">Start with a 5-minute read: {NEWS_ARTICLES.length} short stories about sports, stars, history, science, space, animals, inventions and wild facts. Plus {available.length} books and {POEMS.length} poems. Finish one, pass the quiz, earn points.</p>
-          <nav className="rd-jump" aria-label="Jump to">
-            <button type="button" onClick={jumpTo("quick")}>⚡ 5-Minute Reads</button>
-            {reading.length > 0 && <button type="button" onClick={jumpTo("continue")}>Continue reading</button>}
-            <button type="button" onClick={jumpTo("poetry")}>Poetry</button>
+          <Link href="/library" className="rd-hub-back" aria-label="Back to Library"><Back /><span>Library</span></Link>
+          <h1 className="rd-hub-title">Read</h1>
+          <p className="rd-hub-sub">{NEWS_ARTICLES.length} short reads, {available.length} books and {POEMS.length} poems. Finish one, pass the quiz, earn points.</p>
+          <nav className="rd-hub-jump" aria-label="Jump to">
+            <button type="button" onClick={jumpTo("quick")}>5-Minute Reads</button>
+            {reading.length > 0 && <button type="button" onClick={jumpTo("continue")}>Continue</button>}
             <button type="button" onClick={jumpTo("books")}>Books</button>
+            <button type="button" onClick={jumpTo("poetry")}>Poetry</button>
           </nav>
         </div>
       </header>
 
       <div className="nw-wrap">
         <section className="nw-block" id="quick" aria-labelledby="quick-h">
-          <div className="nw-block-head"><h2 id="quick-h">⚡ 5-Minute Reads</h2><p>Every one is short enough to finish in 5 minutes or less. Read it, take the 5-question quiz, earn {NEWS_POINTS} points.</p></div>
+          <div className="nw-block-head"><h2 id="quick-h">5-Minute Reads</h2><p>Read one in 5 minutes, take the 5-question quiz, earn {NEWS_POINTS} points.</p></div>
           <nav className="nw-filter" aria-label="Kinds of quick reads">
             <button type="button" className="nw-chip" aria-pressed={cat === "All"} onClick={() => setCat("All")}>All {quick.length}</button>
-            {quickCats.map((c) => <button key={c.label} type="button" className="nw-chip" aria-pressed={cat === c.label} onClick={() => setCat(c.label)}><span aria-hidden="true">{c.emoji} </span>{c.label}</button>)}
+            {quickCats.map((c) => <button key={c.label} type="button" className="nw-chip" aria-pressed={cat === c.label} onClick={() => setCat(c.label)}>{c.label}</button>)}
           </nav>
           {cat === "All"
             ? quickSections.map(({ c, list }) => (
                 <section key={c.label} className="nw-quick-cat" id={`quick-${quickCategoryId(c.label)}`} aria-labelledby={`quick-${quickCategoryId(c.label)}-h`} data-testid="quick-category">
                   <div className="nw-quick-cat-head">
-                    <h3 id={`quick-${quickCategoryId(c.label)}-h`}><span aria-hidden="true">{c.emoji} </span>{c.label} <span className="nw-quick-count">{list.length}</span></h3>
+                    <h3 id={`quick-${quickCategoryId(c.label)}-h`}>{c.label} <span className="nw-quick-count">{list.length}</span></h3>
                     {list.length > QUICK_PREVIEW && <button type="button" className="nw-quick-all" onClick={() => pickCat(c.label)}>See all {list.length}</button>}
                   </div>
                   <div className="nw-grid">{list.slice(0, QUICK_PREVIEW).map(quickCard)}</div>

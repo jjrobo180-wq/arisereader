@@ -12,6 +12,7 @@ import {
   type Overview, type Person, type PersonSort, type PlanFilter, type RoleFilter, type ProgramId, type ProgramMembership, type ProgramRow, type ProgramStats,
 } from "@shared/todoAdmin";
 import { MEMBER_EVENT_LABEL, MEMBER_EVENT_TONE, type MemberEvent } from "@shared/memberActivity";
+import type { FunnelRow, UserStep } from "@shared/userSteps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { TipsEditor } from "@/components/admin/TipsEditor";
 
@@ -211,6 +212,58 @@ function ActivityPanel({ api, onOpen }: { api: ReturnType<typeof useApi>; onOpen
         )}
       </div>
       {rows.length > count && <button type="button" className={btnLine} onClick={() => setCount((c) => c + 30)}>Show more</button>}
+    </Section>
+  );
+}
+
+// ─── Where new users stop (shared/userSteps.ts) ───────────────────────────
+
+type StepsReport = { days: number; tracked: number; untracked: number; funnel: FunnelRow[]; people: { id: number; name: string; email: string; createdAt: string; furthest: UserStep; furthestLabel: string }[] };
+
+function StepsPanel({ api, onOpen }: { api: ReturnType<typeof useApi>; onOpen: (id: number) => void }) {
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState<StepsReport | null>(null);
+  const [error, setError] = useState("");
+  const [count, setCount] = useState(15);
+  useEffect(() => {
+    let alive = true;
+    setData(null);
+    api<StepsReport>(`/api/todo-admin/steps?days=${days}`).then((d) => { if (alive) { setData(d); setError(""); } }).catch((e: any) => { if (alive) setError(e.message); });
+    return () => { alive = false; };
+  }, [api, days]);
+  // The biggest drop between two steps: where most people stop.
+  const worst = data?.funnel.slice(1).reduce<FunnelRow | null>((w, r) => (!w || r.lost > w.lost ? r : w), null);
+  return (
+    <Section title="Where new users stop" hint="Every account made in this time, step by step. Each bar is how many reached that step; the red number is how many stopped just before it.">
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Accounts made in">
+        {[7, 14, 30, 90].map((d) => <button key={d} type="button" role="tab" aria-selected={days === d} onClick={() => setDays(d)}
+          className={`min-h-11 rounded-full border-2 px-4 text-sm font-bold ${days === d ? "border-violet-600 bg-violet-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}>Last {d} days</button>)}
+      </div>
+      {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
+      {!data && !error && <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>}
+      {data && data.tracked === 0 && <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" data-testid="steps-empty">No new accounts tracked yet. Every account made from now on shows here, step by step.</div>}
+      {data && data.tracked > 0 && <>
+        {worst && worst.lost > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="steps-worst">Most people stop before <b>{worst.label.toLowerCase()}</b>: {n(worst.lost)} of {n(data.tracked)}.</p>}
+        <ol className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" data-testid="steps-funnel">
+          {data.funnel.map((r) => <li key={r.step} className="grid grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-3 text-sm">
+            <span className="truncate font-semibold text-slate-800">{r.label}</span>
+            <span className="h-6 overflow-hidden rounded-md bg-slate-100" aria-hidden><span className="block h-full rounded-md bg-violet-600" style={{ width: `${Math.max(r.count ? 2 : 0, Math.round(r.share * 100))}%` }} /></span>
+            <span className="w-28 text-right tabular-nums"><b className="text-slate-900">{n(r.count)}</b> <span className="text-slate-500">{Math.round(r.share * 100)}%</span>{r.lost > 0 && r.step !== "account" && <span className="ml-1.5 text-rose-600">−{n(r.lost)}</span>}</span>
+          </li>)}
+        </ol>
+        {data.untracked > 0 && <p className="text-xs text-slate-500">{n(data.untracked)} older account{data.untracked === 1 ? " was" : "s were"} made before steps were kept, so {data.untracked === 1 ? "it isn't" : "they aren't"} counted.</p>}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-100" data-testid="steps-people">
+            {data.people.slice(0, count).map((p) => <li key={p.id}>
+              <button type="button" onClick={() => onOpen(p.id)} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-slate-50">
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{p.name || p.email || `Account ${p.id}`}</span><span className="block truncate text-xs text-slate-500">Joined {p.createdAt ? ago(p.createdAt) : ""}</span></span>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Got to: {p.furthestLabel}</span>
+              </button>
+            </li>)}
+          </ul>
+        </div>
+        {data.people.length > count && <button type="button" className={btnLine} onClick={() => setCount((c) => c + 30)}>Show more</button>}
+      </>}
     </Section>
   );
 }
@@ -533,6 +586,8 @@ export default function TodoAdmin() {
 
       <div className="mx-auto max-w-6xl space-y-8 px-3 py-5 sm:px-5 sm:py-8">
         <ActivityPanel api={api} onOpen={setOpen} />
+
+        <StepsPanel api={api} onOpen={setOpen} />
 
         <Section title="Programs" hint="Each program's numbers. Tap one to list only its members below.">
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="program-cards">

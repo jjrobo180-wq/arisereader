@@ -4,10 +4,12 @@ New:
 • Arise Arcade action games: Aurora Racers, Prism Paintball, Skybound Sprint, Twinlight Run and more.
 • Offline AI reads photos, receipts, scanned PDFs and files, writes for you, and answers follow-up questions, all with no internet.
 • A new welcome and setup, with a quick tour.
+• A new opening screen that opens straight into your hubs.
 
 Improved:
 • Every pop-up is a proper iPhone sheet that stays put when the keyboard opens.
 • Remove a plugin right in the menu: swipe it left, or tap Edit.
-• Smart notifications in a Days of the week look.
+• Smart notifications in a Days of the week look: turn any reminder off for a day.
+• Money: paid early for a holiday? Count that paycheck, or your bank balance, in next month.
 • Road trip maps show every road and follow your drive; Back in a game returns to its settings.
 • Arise CRM: Start Fresh clears the sample deals.

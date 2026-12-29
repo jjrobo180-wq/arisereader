@@ -1,4 +1,6 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { trackStep } from "@/lib/userSteps";
+import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
 import { refreshLaunchWidget } from "@/lib/duoLaunch";
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
@@ -307,6 +309,7 @@ import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
+import AddPluginsCard from "@/components/AddPluginsCard";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -315,6 +318,7 @@ import { HubEndedNote, HubTrialNote, useHubTrial } from "@/components/HubTrialNo
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { isNativeApp } from "@/lib/nativeApp";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
+import { installDrakeTaps } from "@/lib/drakeTaps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
 import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
@@ -734,11 +738,20 @@ function TeacherHubPage() {
     const t = window.setTimeout(() => { void scheduleNativeReminders("work", workspace).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [workspace, loaded]);
+  // Where new users stop (shared/userSteps.ts): "open" once a day, the welcome mornings kept up to date
+  // (lib/welcomeNudges.ts), and a first task, however it was added.
+  useEffect(() => {
+    if (!user) return;
+    const seen = () => { if (document.visibilityState === "visible") { trackStep(user.id, "open"); void keepWelcomeNudges(user.id); } };
+    seen(); document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [user?.id]);
+  useEffect(() => { if (user && loaded && (workspace.tasks?.length ?? 0) > 0) trackStep(user.id, "first_task"); }, [user?.id, loaded, workspace.tasks?.length]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
     if (!user || !isNativeApp() || space) return;
-    installReminderTaps();
+    installReminderTaps(); installDrakeTaps();
     const again = () => { void scheduleNativeReminders("work", remindWorkspace.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
     window.addEventListener(REMINDERS_CHANGED, again); document.addEventListener("visibilitychange", front);
@@ -1683,7 +1696,7 @@ function TeacherHubPage() {
           return events.length;
         }} />}
       {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup later userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
@@ -2376,11 +2389,13 @@ function TeacherHubPage() {
                     const hour = new Date().getHours();
                     const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
                     const first = (user.displayName || "").split(" ")[0];
-                    return <header className="flex flex-wrap items-start justify-between gap-4" data-testid="home-greeting">
+                    const hello_ = <header className="flex flex-wrap items-start justify-between gap-4" data-testid="home-greeting">
                       <div><p className="mb-1.5 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7] sm:mb-2">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
                         <h1 className="text-2xl font-black tracking-tight text-[#232139] sm:text-4xl">{hello}{first ? `, ${first}` : ""}<span className="text-[#7866e1]">.</span></h1>
                         <p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">Here's what's happening in your workspace today.</p></div>
                     </header>;
+                    // "Add plugins" under the hello for a new person's first 3 days, as in LifeHub (the owner, Dec 28, 2026).
+                    return <div className="space-y-4">{hello_}<AddPluginsCard userId={user.id} hub="work" onStore={(pid) => { setStoreOpenApp(pid ?? null); setStore(true); }} /></div>;
                   })(),
                   // LifeHub's quick counts, with WorkHub's numbers, each its own card to move (Dec 13, 2026). Each one opens its screen.
                   ...(() => {

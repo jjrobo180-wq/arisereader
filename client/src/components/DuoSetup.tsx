@@ -13,6 +13,9 @@
 //  7. Connect your iPhone (iPhone only): Apple Health, Calendar and Reminders, each switch asks iPhone itself.
 // It always draws in day mode, on the page body outside the hub (the hub's night mode and theme never restyle it),
 // and every tap is felt (lib/haptics.ts tapFeel; Continue "medium", picks "selection", the routine "success").
+import { trackStep } from "@/lib/userSteps";
+import { planWelcome } from "@/lib/welcomeNudges";
+import { startAddPlugins } from "@/lib/addPlugins";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { SETUP_LOOKS, onSetupLook, setMenuLook, setTheme, type AnyLayout, type MenuLook } from "@shared/hubLayout";
@@ -110,9 +113,9 @@ export function typicalDay(plan: LifePlan | null): { shown: PlanReminder[]; more
   return { shown: [...new Set(pick)].map((k) => all[k]), more: all.length - 6 };
 }
 
-type Page = "look" | "goals" | "schedule" | "routine" | "apps" | "notify" | "connect";
+type Page = "look" | "goals" | "schedule" | "routine" | "apps" | "notify" | "connect" | "first";
 
-export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily, unlimited, room, onConnectCalendar, onClose }: {
+export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily, unlimited, room, onConnectCalendar, onFirstTask, onClose }: {
   userId: number | string;
   layout: AnyLayout; setLayout: (l: any) => void;
   /** Every plugin LifeHub can add (pluginsFor("life", …)). */
@@ -122,6 +125,8 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   /** AI Reminders is already on. (Kept for callers.) */ lifeplanOn?: boolean;
   /** Reads the iPhone's calendars into the hub (the same as You › iPhone Connections). Resolves with how many events. */
   onConnectCalendar?: () => Promise<number>;
+  /** The last page's answer, "one thing you need to do today": the hub puts it on Home as today's task. */
+  onFirstTask?: (title: string) => void;
   onClose: () => void;
 }) {
   const [history, setHistory] = useState<Page[]>(["look"]);
@@ -161,11 +166,17 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   const askNotify = native && nativeRemindersAvailable() && !nativeRemindersOn("life");
   const connectRows = useConnectRows(onConnectCalendar);
   const askConnect = native && connectRows.some((r) => r.show);
-  const order: Page[] = ["look", "goals", "schedule", "routine", "apps", ...(askNotify ? ["notify" as const] : []), ...(askConnect ? ["connect" as const] : [])];
+  // Setup ends with their first real task (Dec 28, 2026: most new people left after three minutes without one).
+  const order: Page[] = ["look", "goals", "schedule", "routine", "apps", ...(askNotify ? ["notify" as const] : []), ...(askConnect ? ["connect" as const] : []), ...(onFirstTask ? ["first" as const] : [])];
 
-  const finish = () => {
+  const finish = (first?: string) => {
     if (leaving) return;
     setLeaving(true);
+    trackStep(userId, "setup");
+    // The two welcome mornings (shared/welcomeNudges.ts), worded from what setup made.
+    planWelcome(userId, { wake, ...(first ? { first } : {}), routine: !!plan });
+    // "Add plugins" on Home for the next 3 days (components/AddPluginsCard.tsx).
+    startAddPlugins(userId);
     window.setTimeout(() => {
       try { localStorage.setItem(DONE_KEY(userId), "1"); sessionStorage.setItem(SETUP_HANDOFF, String(history.length)); } catch { /* shown again next time */ }
       markSeen("setup"); onClose();
@@ -177,6 +188,11 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   const onward = (from: Page) => {
     const rest = order.slice(order.indexOf(from) + 1).filter((p) => p !== "routine" || from === "schedule");
     if (rest[0]) go(rest[0]); else finish();
+  };
+  const addFirst = (title: string) => {
+    const t = title.trim();
+    if (t) { onFirstTask?.(t); trackStep(userId, "first_task"); haptic("success"); }
+    finish(t || undefined);
   };
   const addPicked = () => {
     const chosen = picked.map((id) => byId.get(id)).filter((p): p is Plugin => !!p);
@@ -202,7 +218,8 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     : page === "apps" ? <AppsPage onBack={back} starters={starters} picked={picked} setPicked={setPicked} uses={uses} roomLeft={roomLeft} unlimited={unlimited} room={room}
         onNext={() => { addPicked(); onward("apps"); }} last={order[order.length - 1] === "apps"} />
     : page === "notify" ? <NotifyPage onNext={() => onward("notify")} last={order[order.length - 1] === "notify"} />
-    : <ConnectPage rows={connectRows} onBack={back} onNext={finish} />;
+    : page === "connect" ? <ConnectPage rows={connectRows} onBack={back} onNext={() => onward("connect")} />
+    : <FirstTaskPage focuses={focuses} onAdd={addFirst} onSkip={() => finish()} />;
 
   const screen = <div onClickCapture={(e) => tapFeel(e.target)} data-backdrop-hold data-light-island role="dialog" aria-modal="true" aria-label="Set up Todo Super App" data-testid="duo-setup" data-page={page}
     className={`${leaving ? "duo-leaving " : ""}fixed inset-0 z-[9000] overflow-hidden [overflow:clip] [color-scheme:light]`} style={{ ...IOS_PAGE, background: grouped ? IOS.grouped : "#ffffff", transition: "background-color .35s ease" }}>
@@ -416,6 +433,45 @@ function AppsPage({ onBack, starters, picked, setPicked, uses, roomLeft, unlimit
 }
 
 /** 6. Never miss a thing (iPhone): one button, straight to iPhone's own question, then on (whatever the answer). */
+/** What they might type first, by what matters to them (the goals page), then for everyone. */
+const FIRST_IDEAS: Record<string, string[]> = {
+  move: ["Go for a walk"], weight: ["Work out for 20 minutes"], eat: ["Plan dinner"], water: ["Drink 8 glasses of water"], sleep: ["Be in bed by 10:30"],
+  calm: ["Take 5 quiet minutes"], family: ["Call Mom"], organized: ["Clean the kitchen"], money: ["Pay a bill"], read: ["Read for 15 minutes"],
+  career: ["Reply to emails"], mornings: ["Make my bed"], faith: ["Morning prayer"], screens: ["No phone after 9 PM"],
+};
+const EVERYONE_IDEAS = ["Buy groceries", "Call the dentist", "Pay a bill", "Go for a walk"];
+
+/** The last page: one real thing to do today, on Home before they've even left setup (Dec 28, 2026). */
+function FirstTaskPage({ focuses, onAdd, onSkip }: { focuses: string[]; onAdd: (title: string) => void; onSkip: () => void }) {
+  const [text, setText] = useState("");
+  const box = useRef<HTMLInputElement>(null);
+  // After the page has risen in, so the keyboard doesn't make it jump.
+  useEffect(() => { const t = window.setTimeout(() => box.current?.focus({ preventScroll: true }), 480); return () => window.clearTimeout(t); }, []);
+  const ideas = useMemo(() => [...new Set([...focuses.flatMap((f) => FIRST_IDEAS[f] ?? []), ...EVERYONE_IDEAS])].slice(0, 5), [focuses]);
+  const ok = text.trim().length > 0;
+  return <div className={`flex h-full flex-col ${TOP}`} data-testid="setup-first">
+    <IosNav />
+    <div className="duo-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-2">
+      <div className="flex flex-col items-center text-center">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke={IOS.accent} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12.2 2.6 2.6L16.2 9" /></svg>
+        <IosTitle className="mt-3.5" title="What's one thing you need to do today?" sub="It goes on your Home screen, and Ari will remind you." />
+      </div>
+      <form className="mt-7" onSubmit={(e) => { e.preventDefault(); if (ok) onAdd(text); }}>
+        <input ref={box} value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done" maxLength={140} aria-label="One thing to do today" placeholder="e.g. Call the dentist"
+          className="block h-[52px] w-full rounded-[12px] border border-solid px-4 text-[17px] text-black outline-none placeholder:text-[#a1a1a6]" style={{ borderWidth: 1, WebkitAppearance: "none" }} data-testid="setup-first-input" />
+      </form>
+      <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Ideas">
+        {ideas.map((i) => <button key={i} type="button" onClick={() => { setText(i); haptic("selection"); box.current?.focus({ preventScroll: true }); }} data-haptic="none"
+          className="ios-press min-h-9 rounded-full border-0 px-3.5 text-[15px]" style={{ background: "#f2f0fe", color: IOS.accent }} data-testid="setup-first-idea">{i}</button>)}
+      </div>
+    </div>
+    <div className="flex shrink-0 flex-col gap-1 px-6 pt-3 pb-[max(20px,var(--sab-live,env(safe-area-inset-bottom,0px)))] kb-pad-anim">
+      <IosButton onClick={() => onAdd(text)} off={!ok} haptic="none" testId="setup-first-add">{ok ? "Add to Today" : "Type One Thing"}</IosButton>
+      <IosTextButton onClick={onSkip} testId="setup-first-skip">Not Now</IosTextButton>
+    </div>
+  </div>;
+}
+
 function NotifyPage({ onNext, last }: { onNext: () => void; last: boolean }) {
   const [busy, setBusy] = useState(false);
   const ask = async () => {

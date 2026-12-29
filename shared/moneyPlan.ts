@@ -198,6 +198,32 @@ export function editMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: Budg
   return { money: { ...f.money, setUp, months: Object.fromEntries(keep.map((k) => [k, months[k]])) } };
 }
 
+/** Edits the recurring bills (the ones the setup made) without redoing the setup (the owner, Dec 27, 2026: "allow
+ *  me to edit the recurring bills set up without resetting the whole thing"). Income, spending, goals and every past
+ *  month stay as they are. A month from `fromMonth` on that has its own copy gets each change too, unless it had
+ *  already changed that bill for itself: a bill edited in the list is changed, a new one added, one taken out removed. */
+export function editRecurringBills(f: { money: MoneyPlan; bills: PlanBill[] }, next: PlanBill[], fromMonth: string): { money: MoneyPlan; bills: PlanBill[] } {
+  const old = new Map(f.bills.map((b) => [b.id, b]));
+  const now = new Map(next.map((b) => [b.id, b]));
+  const same = (a: PlanBill, b: PlanBill) => JSON.stringify({ ...a, paid: [] }) === JSON.stringify({ ...b, paid: [] });
+  // A bill keeps what the Bills screen doesn't show (its link, notes and so on); a bill no longer split loses its parts.
+  const bills = next.map((b) => { const was = old.get(b.id); const m: PlanBill = { ...(was ?? {}), ...b, paid: was?.paid ?? b.paid ?? [] }; if (!b.parts) delete m.parts; return m; });
+  const months = f.money.months && Object.fromEntries(Object.entries(f.money.months).map(([m, layer]) => {
+    if (m < fromMonth) return [m, layer];
+    const had = new Set(layer.bills.map((b) => b.id));
+    const kept = layer.bills.flatMap((b) => {
+      const was = old.get(b.id);
+      if (!was || !same(b, was)) return [b]; // this month's own bill, or one it changed for itself
+      const to = now.get(b.id);
+      const full = to && bills.find((x) => x.id === to.id);
+      return full ? [{ ...full, paid: b.paid }] : [];
+    });
+    const added = bills.filter((b) => !old.has(b.id) && !had.has(b.id));
+    return [m, { ...layer, bills: [...kept, ...added] }];
+  }));
+  return { money: { ...f.money, ...(months ? { months } : {}) }, bills };
+}
+
 /** What can be copied from one month to another (the Money app's Copy months): bills, income sources, money
  *  logged as received (a bonus, tips), and spending limits. */
 export type MonthCopyPick = { bills: string[]; sources: string[]; logged: string[]; limits: boolean; held?: string[] };

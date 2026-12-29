@@ -1,4 +1,6 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { trackStep } from "@/lib/userSteps";
+import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
 import { openMailLater } from "@/lib/mailOpen";
 import { openMakerLater } from "@/lib/makerOpen";
@@ -215,6 +217,7 @@ import WikiFeed from "@/components/family-hub/WikiFeed";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import GetTodoApp from "@/components/GetTodoApp";
+import AddPluginsCard from "@/components/AddPluginsCard";
 import { forgetDuoPodPush } from "@/components/super-apps/podsterLink";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
@@ -295,6 +298,7 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { closeNativeTasks, nativeTasksAvailable, nativeTasksPluginThere, openNativeTasks, takeNativeTaskActions, tasksPayload, updateNativeTasks } from "@/lib/nativeTasks";
 import { isSampleMode } from "@/lib/sampleMode";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
+import { installDrakeTaps } from "@/lib/drakeTaps";
 import AutomationsHost, { announceFired } from "@/components/AutomationsHost";
 import FeedbackHost from "@/components/FeedbackHost";
 import { runOnChange } from "@shared/automations";
@@ -490,11 +494,20 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     const t = window.setTimeout(() => { void scheduleNativeReminders(familySpace ? "family" : "life", data).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [data, user, familySpace]);
+  // Where new users stop (shared/userSteps.ts): "open" once a day, and the welcome mornings kept up to date
+  // (lib/welcomeNudges.ts); and a first task, however it was added.
+  useEffect(() => {
+    if (!user) return;
+    const seen = () => { if (document.visibilityState === "visible") { trackStep(user.id, "open"); void keepWelcomeNudges(user.id); } };
+    seen(); document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [user?.id]);
+  useEffect(() => { if (user && data.tasks.length > 0) trackStep(user.id, "first_task"); }, [user?.id, data.tasks.length]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindData = useRef(data); remindData.current = data;
   useEffect(() => {
     if (!user || !isNativeApp() || custom) return;
-    installReminderTaps();
+    installReminderTaps(); installDrakeTaps();
     // FamilyHub schedules its own shared check-ins and chores (kind "family"); LifeHub keeps its own.
     const again = () => { void scheduleNativeReminders(familySpace ? "family" : "life", remindData.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
@@ -1730,7 +1743,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onOpenTask: (id) => { const task = data.tasks.find((t) => t.id === id); if (task) setEditing({ ...task }); },
     below: () => <>{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>,
   } : null;
-  const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  // "Add plugins" on Home for a new person's first 3 days (the owner, Dec 28, 2026); a pick opens the Store at it.
+  const addPlugins = <AddPluginsCard userId={user?.id} hub="life" onStore={(id) => { dismissOverlays(); setStoreSharedBy(""); setStoreOpenApp(id ?? null); setStore(true); }} />;
+  const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
@@ -2105,13 +2120,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) togglePlugin(p, true); } }} />
     <FeedbackHost hub={customSpace?.name ?? (familySpace ? "FamilyHub" : "LifeHub")} />
     <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
-    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
+    {setupOpen && <DuoSetup onFirstTask={(title) => setData((d) => ({ ...d, tasks: [...d.tasks, { ...emptyTask(d.lists[0]?.id ?? "personal"), title, due: currentDay }] }))} userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}
       onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} />}
     {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). */}
-    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
+    <AllAccessPopup later userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
     {removing && <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="life-remove-title" data-testid="life-remove-confirm" onClick={() => setRemoving(null)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 id="life-remove-title" className="text-base font-bold text-slate-900">Remove {removing.label} from your menu?</h2>
@@ -2300,7 +2315,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </button>
     </div>
     {osCore && hubLook.look && <LookOS bell={lifeBell} hubName={hubTitle} hubSwitch={(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) ? <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} night={night} /> : null} look={hubLook.look} name={osFirst} dateLabel={new Date(`${currentDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-      addTask={() => setEditing(emptyTask(data.lists[0].id))} banner={<>{moveButton && <div className="flex justify-end">{moveButton}</div>}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{family.widgets.stickies && <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{null}</StickyBoard>}</>} screen={shown as OsScreen} go={osGo} openApps={osApps} add={osAdd} tasks={osTasks} days={osDays} off={osOff} onYou={() => setYouOpen(true)}
+      addTask={() => setEditing(emptyTask(data.lists[0].id))} banner={<>{moveButton && <div className="flex justify-end">{moveButton}</div>}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <div className="mb-4">{addPlugins}</div>}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{family.widgets.stickies && <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{null}</StickyBoard>}</>} screen={shown as OsScreen} go={osGo} openApps={osApps} add={osAdd} tasks={osTasks} days={osDays} off={osOff} onYou={() => setYouOpen(true)}
       toggle={(id) => { const task = data.tasks.find((t) => t.id === id); if (task) toggleDone(task); }} openTask={(id) => { const task = data.tasks.find((t) => t.id === id); if (task) setEditing({ ...task }); }}
       notes={[...family.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt))} lockedApps={family.lock?.apps}
       shortcuts={phoneItems.filter((i) => !["home", "tasks", "calendar", "notes", "notifications", "linked", "family"].includes(i.id)).slice(0, 4).map((i) => ({ id: i.id, label: i.label, onClick: i.onClick }))}

@@ -34,13 +34,14 @@ html.reader-app [role="button"] {
 html.reader-app img { -webkit-touch-callout: none; }
 
 /* Book cards: every one the same, like the Quick Reads cards: cover, title, author, points and one
-   button ("Read & Quiz" or "Take Quiz", Library.tsx). Two across on a phone, and the cards in the
-   rows that scroll sideways are exactly as wide as the ones in the grids. */
-html.reader-app { --card-gap: 1rem; --card-w: calc((100vw - 1.5rem - var(--card-gap)) / 2); }
+   button ("Read & Quiz" or "Take Quiz", Library.tsx). Three across on a phone (two were too big: the
+   owner, Dec 28, 2026, "needs to be zoomed out"), and the cards in the rows that scroll sideways are
+   exactly as wide as the ones in the grids. */
+html.reader-app { --card-gap: 0.625rem; --card-w: calc((100vw - 1.5rem - 2 * var(--card-gap)) / 3); }
 html.reader-app .book-access,
 html.reader-app .card-read { display: none !important; }
 @media (max-width: 599px) {
-  html.reader-app .book-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: var(--card-gap) !important; }
+  html.reader-app .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: var(--card-gap) !important; }
   html.reader-app .book-row { gap: var(--card-gap) !important; }
   html.reader-app .book-row > * { width: var(--card-w) !important; }
 }
@@ -50,3 +51,13 @@ html.reader-app .book-grid > * > .p-3, html.reader-app .book-row > * > .p-3 { fl
 html.reader-app .book-grid > * > .p-3 > div:has(> button):not(.book-access), html.reader-app .book-row > * > .p-3 > div:has(> button):not(.book-access) { margin-top: auto; padding-top: 0.5rem; }
 /* Hover lifts mean nothing on a touch screen. */
 html.reader-app .book-grid > *:hover, html.reader-app .book-row > *:hover { transform: none; }
+/* Smaller cards, smaller words: the card's text, points and button fit a third of the screen. */
+@media (max-width: 599px) {
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 { padding: 0.5rem; }
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 h3 { font-size: 0.8rem; line-height: 1.2; }
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 p { font-size: 0.68rem; }
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 .rounded-full { font-size: 0.68rem; padding: 0.05rem 0.4rem; }
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 button { height: 1.75rem; font-size: 0.7rem; padding: 0 0.25rem; }
+  html.reader-app :is(.book-grid, .book-row) > * > .p-3 button svg { width: 0.75rem; height: 0.75rem; margin-right: 0.2rem; }
+  html.reader-app [data-testid="quiz-takers-tag"] { font-size: 9px; padding: 1rem 0.4rem 0.3rem; }
+}

@@ -148,6 +148,14 @@ if info:
         age = q(f"appInfos/{info['id']}/ageRatingDeclaration")["data"]
         optional = ("kidsAgeBand", "gracRatingClassificationNumber", "developerAgeRatingInfoUrl", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride")
         unanswered = [k for k, v in age["attributes"].items() if v is None and k not in optional]
+        # AGE_ANSWERS answers questions Apple added, as the owner gave them: "datingAndRelationships=false,sharedLocation=false"
+        # (Dec 27, 2026: two new questions held up Arise Reader). Only questions not answered yet are sent.
+        given = dict(x.split("=", 1) for x in (os.environ.get("AGE_ANSWERS") or "").replace(" ", "").split(",") if "=" in x)
+        fill = {k: (given[k] == "true" if given[k] in ("true", "false") else given[k]) for k in unanswered if k in given}
+        if fill and MODE in ("submit", "replace"):
+            api(f"ageRatingDeclarations/{age['id']}", {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": fill}}, method="PATCH")
+            print("  age rating answered: " + ", ".join(f"{k}={v}" for k, v in fill.items()))
+            unanswered = [k for k in unanswered if k not in fill]
         if unanswered:
             problems.append(f"Age rating questions not answered: {', '.join(unanswered[:8])}{'...' if len(unanswered) > 8 else ''}")
     except RuntimeError as e:

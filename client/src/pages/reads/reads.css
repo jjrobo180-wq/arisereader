@@ -118,3 +118,63 @@
 .nw .pm-chip { display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 980px) { .pm .nw-rail { order: 1; } } /* on small screens, read the poem first */
 @media (max-width: 600px) { .pm-poem { padding-left: 1.8em; } .pm-line i { left: -2.6em; } }
+
+/* The Read page (ReadHub.tsx): plain and calm like an iPhone app. A large title on the page's own colour, short
+   sans-serif words, small chips that never wrap, no emoji and no heavy rules (the owner, Dec 28, 2026: the old
+   masthead "looks too ai and is ugly and formatted horrible"). */
+.rd-hub { --head: -apple-system, "SF Pro Display", "Inter", system-ui, sans-serif; --body: -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; --page: #f6f5fa; --ink: #16142e; --muted: #6b6884; --rule: #e7e5ef; font-family: var(--head); }
+.rd-hub .nw-wrap { width: min(1180px, 100% - 32px); }
+.rd-hub-head { background: var(--page); padding: 10px 0 4px; }
+.rd-hub-back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -8px; padding: 0 8px; border-radius: 10px; color: #5b45d6 !important; font-size: 17px; font-weight: 500; text-decoration: none; }
+.rd-hub-back svg { width: 22px; height: 22px; }
+.rd-hub-back:active { opacity: .5; }
+.rd-hub-title { margin: 6px 0 4px; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+.rd-hub-sub { margin: 0 0 14px; max-width: 640px; font-size: 15px; line-height: 1.4; color: var(--muted); }
+.rd-hub-jump { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+.rd-hub-jump::-webkit-scrollbar { display: none; }
+.rd-hub-jump button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: #ffffff; box-shadow: 0 0 0 1px var(--rule) inset; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+.rd-hub-jump button:first-child { background: #5b45d6; box-shadow: none; color: #ffffff; }
+.rd-hub-jump button:active { opacity: .7; }
+.rd-hub .nw-block { padding: 22px 0 6px; }
+.rd-hub .nw-block-head { display: block; padding: 0; border: 0; margin-bottom: 12px; }
+.rd-hub .nw-block-head h2 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+.rd-hub .nw-block-head p { margin-top: 4px; font-family: var(--body); font-size: 15px; line-height: 1.4; color: var(--muted); }
+.rd-hub .nw-filter { gap: 6px; padding-bottom: 4px; }
+.rd-hub .nw-chip { min-height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: #ffffff; box-shadow: 0 0 0 1px var(--rule) inset; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.rd-hub .nw-chip[aria-pressed="true"] { background: var(--ink); box-shadow: none; color: #ffffff; }
+.rd-hub .nw-quick-cat { padding-top: 18px; margin-top: 4px; border-top: 0; }
+.rd-hub .nw-quick-cat-head { align-items: center; }
+.rd-hub .nw-quick-cat-head h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.rd-hub .nw-quick-count { margin-left: 4px; padding: 0; background: none; font-size: 15px; font-weight: 500; color: var(--muted); vertical-align: baseline; }
+.rd-hub .nw-quick-all { min-height: 36px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: #5b45d6; font-size: 15px; font-weight: 600; }
+.rd-hub .nw-grid { gap: 20px 16px; padding: 12px 0 28px; }
+.rd-hub .nw-quick-cat .nw-grid { padding-bottom: 12px; }
+.rd-hub .nw-card { gap: 8px; }
+.rd-hub .nw-card .nw-art { border-radius: 12px; }
+.rd-hub .nw-card-text { gap: 5px; }
+.rd-hub .nw-card h3 { font-size: 17px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.rd-hub .nw-card:hover h3 { text-decoration: none; }
+.rd-hub .nw-kicker { font-size: 12px; }
+.rd-hub .nw-section { padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.rd-hub .nw-section::before { width: 6px; height: 6px; }
+.rd-hub .nw-meta { gap: 4px 10px; font-size: 13px; font-weight: 500; }
+.rd-hub .nw-pts { padding: 1px 8px; font-weight: 700; }
+.rd-hub .rd-books { gap: 20px 14px; padding: 12px 0 24px; }
+.rd-hub .rd-book h3 { font-size: 15px; font-weight: 600; }
+.rd-hub .rd-book p { font-size: 13px; }
+.rd-hub .rd-poem h3 { font-weight: 700; }
+.rd-hub .nw-foot { font-family: var(--body); }
+/* Two across on a phone, so a screen shows several reads, not one big picture. */
+@media (max-width: 600px) {
+  .rd-hub .nw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  .rd-hub .nw-card .nw-art { aspect-ratio: 4 / 3; border-radius: 10px; }
+  .rd-hub .nw-card h3 { font-size: 15px; }
+  .rd-hub .nw-meta { font-size: 12px; }
+  .rd-hub .rd-books { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  .rd-hub .rd-book h3 { font-size: 13px; }
+  .rd-hub .rd-book p { font-size: 12px; }
+  .rd-hub .nw-back span { display: inline; }
+}
+/* In the iPhone app the page's colour runs up behind the clock. */
+html.reader-app:has(.rd-hub), html.reader-app:has(.rd-hub) body { background: #f6f5fa; }
+.rd-hub .rd-poem { padding-left: 18px; } .rd-hub .rd-poem::before { display: none; }

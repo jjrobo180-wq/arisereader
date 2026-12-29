@@ -5,6 +5,7 @@
 //     Plugins, ⋯) with a short card at the thumb. Swipe or tap to move on. ⋯ → "How to use Todo Super App" starts it again.
 //  2. Tips as you go (GuideTips, shared/guideTips.ts): the first time someone opens WorkHub or FamilyHub, the Plugin
 //     Gallery, or any plugin, a small card says what it is and what to try first. "Turn off tips" stops them.
+import { trackStep } from "@/lib/userSteps";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import { Bell, CalendarDays, Check, Columns2, HeartPulse, LayoutGrid, ListChecks, MoreHorizontal, Plus, Search, Sparkles, Users, X } from "lucide-react";
@@ -88,7 +89,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
     window.addEventListener(IPHONE_SETUP_EVENT, setup);
     return () => { window.removeEventListener(WALKTHROUGH_EVENT, show); window.removeEventListener(IPHONE_SETUP_EVENT, setup); };
   }, [userId]);
-  const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); localStorage.setItem(START_KEY(userId), here); } catch { /* shown again next time */ } markSeen("walkthrough"); };
+  const close = () => { setOpen(false); setSetupOnly(false); try { localStorage.setItem(DONE_KEY(userId), "1"); localStorage.setItem(START_KEY(userId), here); } catch { /* shown again next time */ } markSeen("walkthrough"); trackStep(userId, "tour"); };
   if (!open) return <GuideTips userId={userId} space={here} place={place} />;
 
   // One short line each: the real thing is lit up on screen. Phones and

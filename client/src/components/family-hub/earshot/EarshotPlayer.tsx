@@ -2011,7 +2011,10 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
   // other tabs (pad), the notices and the sheets.
   // Room for the iPhone's notch and home bar. With the mini player showing, the mini player takes the
   // home bar's room itself (counting it twice left a gap between the page's bottom bar and it).
-  const pad = (n: ReactNode) => standalone ? <div className={`box-border h-full pt-[var(--sat,env(safe-area-inset-top,0px))] ${mini || tab === "social" ? "" : "pb-[env(safe-area-inset-bottom,0px)]"}`} style={{ ["--ps-safe-b" as string]: mini ? "0px" : "env(safe-area-inset-bottom, 0px)" }}>{n}</div> : n;
+  // Full screen covers the whole phone, the strip behind the clock too, so it keeps clear of the clock and battery
+  // like the home-screen app does (the owner, Dec 27, 2026: the top buttons sat under the clock).
+  const edge = !!standalone || full;
+  const pad = (n: ReactNode) => edge ? <div className={`box-border h-full pt-[var(--sat,env(safe-area-inset-top,0px))] ${mini || tab === "social" ? "" : "pb-[env(safe-area-inset-bottom,0px)]"}`} style={{ ["--ps-safe-b" as string]: mini ? "0px" : "env(safe-area-inset-bottom, 0px)" }}>{n}</div> : n;
   // Social, Explore and Library are white pages; the player and its sheets stay dark.
   const page = tab === "openmic" || tab === "social" || tab === "explore" || tab === "library";
   const light = page && day;
@@ -2036,8 +2039,8 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
     ? <div className={`ps-light h-full ${miniPad}`} style={siteFont}><style>{LIGHT_CSS}</style>{pad(n)}</div>
     : <div className={`h-full ${site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} ${miniPad}`} style={siteFont}>{pad(n)}</div>;
   const chip = light ? "bg-black/[.05] text-[#0f1419]" : "bg-black/45";
-  const below = standalone ? "top-[calc(4rem+var(--sat,env(safe-area-inset-top,0px)))]" : "top-16";
-  return <div ref={shellRef} style={!standalone && !full && fitH ? { height: fitH } : undefined} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white shadow-2xl`}>
+  const below = edge ? "top-[calc(4rem+var(--sat,env(safe-area-inset-top,0px)))]" : "top-16";
+  return <div ref={shellRef} style={!standalone && !full && fitH ? { height: fitH } : undefined} className={`${shell} flex flex-col overflow-hidden ${light ? "bg-white" : standalone && !page ? "bg-transparent" : site ? "bg-[#0f0f0f]" : "bg-[#120e14]"} text-white ${edge ? "shadow-2xl" : "shadow-md"}`}>
     {site
       ? <header className={`absolute inset-x-0 top-0 z-20 flex items-center gap-2 px-3 ${standalone ? "pt-[var(--sat,env(safe-area-inset-top,0px))]" : ""} ${light ? "bg-white text-[#0f0f0f]" : "bg-[#0f0f0f] text-[#f1f1f1]"}`} style={siteFont}>
         <div className="flex h-14 w-full items-center gap-2">
@@ -2049,23 +2052,23 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
           </>}
         </div>
       </header>
-      : <header className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 ${standalone ? "pt-[calc(var(--sat,env(safe-area-inset-top,0px))+0.75rem)]" : "pt-3"}`}>
+      : <header className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 ${edge ? "pt-[calc(var(--sat,env(safe-area-inset-top,0px))+0.5rem)]" : "pt-3"}`}>
       <div className="flex min-w-0 items-center gap-2">
-      {onHome && <button type="button" aria-label="Back to home" onClick={onHome} className={`grid h-9 w-9 flex-none place-items-center rounded-full ${chip} backdrop-blur ${light ? "" : "text-white"}`}><ChevronLeft size={20} /></button>}
+      {onHome && <button type="button" aria-label="Back to home" onClick={onHome} className={`grid h-8 w-8 flex-none place-items-center rounded-full ${chip} backdrop-blur ${light ? "" : "text-white"}`}><ChevronLeft size={18} /></button>}
       {genreMode && tab === "foryou"
         ? <span className="flex items-center gap-2 rounded-full bg-black/55 py-1.5 pl-3 pr-1.5 text-sm font-bold backdrop-blur">{GENRE[genreMode]?.name}<button type="button" aria-label="Back to For You" onClick={() => setGenreMode(null)} className="grid h-7 w-7 place-items-center rounded-full bg-white/15"><X size={14} /></button></span>
         : <nav className={`flex min-w-0 gap-1 overflow-x-auto rounded-full ${chip} p-1 backdrop-blur [scrollbar-width:none]`} aria-label="Sections">
-          {tabs.map(([t, label]) => <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-none rounded-full px-3 py-1.5 text-xs font-semibold sm:text-sm ${tab === t ? (light ? "bg-[#0f1419] text-white" : "bg-white text-[#120e14]") : light ? "text-[#536471]" : "text-white/75"}`}>{label}</button>)}
+          {tabs.map(([t, label]) => <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t} className={`flex-none rounded-full px-3 py-1 text-[13px] font-semibold ${tab === t ? (light ? "bg-[#0f1419] text-white" : "bg-white text-[#120e14]") : light ? "text-[#536471]" : "text-white/75"}`}>{label}</button>)}
         </nav>}
       </div>
       <div className="flex flex-none gap-1.5">
         {!student && <LiveChip live={live} light={light} onClick={() => setTab("openmic")} />}
         {sleepAt !== null && <span className={`flex items-center gap-1 rounded-full ${chip} px-2.5 text-xs font-bold backdrop-blur`}><Moon size={14} />{sleepAt === "end" ? "End" : `${Math.max(1, Math.ceil(((sleepAt as number) - Date.now()) / 60000))}m`}</span>}
         {tab !== "social" && <>
-          <button type="button" aria-label="Fit my drive" title="Fit my drive" onClick={() => setSheet({ kind: "drive" })} className={`grid h-9 w-9 place-items-center rounded-full ${chip} backdrop-blur`}><Car size={18} /></button>
-          <button type="button" aria-label="Settings" onClick={() => setSheet({ kind: "settings" })} className={`grid h-9 w-9 place-items-center rounded-full ${chip} backdrop-blur`}><Settings2 size={18} /></button>
+          <button type="button" aria-label="Fit my drive" title="Fit my drive" onClick={() => setSheet({ kind: "drive" })} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}><Car size={16} /></button>
+          <button type="button" aria-label="Settings" onClick={() => setSheet({ kind: "settings" })} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}><Settings2 size={16} /></button>
         </>}
-        {!standalone && <button type="button" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => setFull((f) => !f)} className={`grid h-9 w-9 place-items-center rounded-full ${chip} backdrop-blur`}>{full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}
+        {!standalone && <button type="button" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => setFull((f) => !f)} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
       </div>
     </header>}
 
@@ -2073,7 +2076,7 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
       onKeyDown={(e) => { if (onAir) { if (e.key === " ") { e.preventDefault(); toggle(); } return; } if (e.key === "ArrowDown") { e.preventDefault(); goTo(active + 1); } else if (e.key === "ArrowUp") { e.preventDefault(); goTo(active - 1); } else if (e.key === " ") { e.preventDefault(); toggle(); } }}
       className={`h-full snap-y snap-mandatory overscroll-contain [scrollbar-width:none] focus:outline-none ${onAir ? "touch-none overflow-hidden" : "overflow-y-scroll"}`}>
       {!items.length && <FeedEmpty tab={tab} error={loadError} state={loadState} hasFollows={es.follows.length > 0} onExplore={() => (onHome ? onHome() : setTab("explore"))} onRetry={() => { episodesCache.current.clear(); setRetry((r) => r + 1); }} />}
-      {items.map((it, i) => <Card key={it.key} i={i} item={it} active={i === active} playing={playing && i === active} time={i === active ? time : 0} dur={i === active ? dur : it.ep?.secs ?? 0}
+      {items.map((it, i) => <Card key={it.key} slim={!edge} i={i} item={it} active={i === active} playing={playing && i === active} time={i === active ? time : 0} dur={i === active ? dur : it.ep?.secs ?? 0}
         counts={it.ep ? counts[it.ep.id] : undefined} commentsOn={commentsOn} following={it.mic ? it.mic.followed : isFollowing(it.show.id)} saved={!!it.ep && (es.saved.some((x) => x.id === it.ep!.id) || es.modes.some((m) => m.episodes.some((x) => x.id === it.ep!.id)))} notes={es.settings.notes} full={es.settings.fullCover} unlocked={unlocked}
         apple={!!standalone} chapters={(i === active && txFor(it.ep)?.chapters) || NONE_CHAPTERS} lines={(i === active && txFor(it.ep)?.segments) || NONE_LINES} speed={es.settings.speed} onSpeed={cycleSpeed} sleepOn={sleepAt !== null} onSleep={() => setSheet({ kind: "sleep" })}
         ad={i === active ? adOffer : null} onSkipAd={takeOffer} onNotAd={refuseOffer} onTapStart={unlock}
@@ -2195,6 +2198,8 @@ const Centered = ({ children }: { children: ReactNode }) => <div className="flex
 type CardProps = {
   /** The avatar: tapping it opens the show (or, for an Open Mic episode, its creator's profile). */
   onProfile: () => void;
+  /** In a hub, not full screen: a slimmer card (the owner, Dec 27, 2026: "ugly and fat"). */
+  slim?: boolean;
   i: number; item: Item; active: boolean; playing: boolean; time: number; dur: number; counts?: Counts; commentsOn: boolean; following: boolean; saved: boolean; notes: boolean; full: boolean; unlocked: boolean;
   ad: PlayAd | null; onSkipAd: () => void; onNotAd: () => void; onTapStart: () => void; onRead: () => void;
   /** Ask the episode, and (when worth it) Catch me up. */
@@ -2353,7 +2358,7 @@ function Card(p: CardProps) {
     <button type="button" onClick={onTap} aria-label={p.playing ? "Pause. Double tap to like." : "Play. Double tap to like."} className="absolute inset-0 z-[1] cursor-pointer" />
     {hearts.map((h) => <Heart key={h.id} className="pointer-events-none absolute z-[5] -ml-12 -mt-12 h-24 w-24 animate-ping fill-rose-500 text-rose-500" style={{ left: h.x, top: h.y, animationIterationCount: 1 }} />)}
 
-    <div className="pointer-events-none relative z-[2] flex h-full flex-col pt-16">
+    <div className={`pointer-events-none relative z-[2] flex h-full flex-col ${p.slim ? "pt-14" : "pt-16"}`}>
       <div className="flex flex-none justify-center px-3">
         {p.full ? <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px)]">
           {!p.playing && ep && (p.unlocked && p.active
@@ -2370,28 +2375,28 @@ function Card(p: CardProps) {
         </Cover>}
       </div>
 
-      <div className="min-h-0 w-full flex-1 overflow-hidden pl-6 pr-[4.75rem] pt-4 [mask-image:linear-gradient(180deg,#000_60%,transparent)]">
+      <div className={`min-h-0 w-full flex-1 overflow-hidden pt-4 [mask-image:linear-gradient(180deg,#000_60%,transparent)] ${p.slim ? "pl-5 pr-14" : "pl-6 pr-[4.75rem]"}`}>
         {p.notes && ep?.about && <p className="line-clamp-3 text-[13px] leading-relaxed text-white/40">{ep.about}</p>}
       </div>
 
-      <div className="flex w-full flex-none flex-col pb-6 pl-6 pr-[4.75rem]">
+      <div className={`flex w-full flex-none flex-col ${p.slim ? "pb-4 pl-5 pr-14" : "pb-6 pl-6 pr-[4.75rem]"}`}>
         {item.mic && <MicTag newVoice={item.mic.newVoice} />}
         <button type="button" onClick={p.onShow} className="pointer-events-auto w-fit max-w-full truncate text-left text-[13px] text-white/50 hover:text-white/80">{item.show.name}</button>
-        <h2 className="mt-1 line-clamp-2 text-[19px] font-semibold leading-snug tracking-tight">{ep?.title ?? "Loading the newest episode…"}</h2>
+        <h2 className={`mt-1 line-clamp-2 font-semibold leading-snug tracking-tight ${p.slim ? "text-[16px]" : "text-[19px]"}`}>{ep?.title ?? "Loading the newest episode…"}</h2>
         {ep && p.active && p.ad && <div className="pointer-events-auto mt-2.5 flex">
           <span className="flex items-center overflow-hidden rounded-full bg-white/15 text-xs font-semibold text-white ring-1 ring-white/15 backdrop-blur-md">
             <button type="button" onClick={p.onSkipAd} className="flex items-center gap-1.5 py-1.5 pl-3 pr-2"><SkipForward size={13} />{p.ad.kind === "intro" ? "Skip intro" : p.ad.kind === "crowd" ? "Listeners skip this · Skip" : p.ad.sure ? `Skip ad${p.ad.label && !/^(ad break|pre-roll)$/i.test(p.ad.label) ? ` · ${p.ad.label}` : ""}` : "Possible ad · Skip"}</button>
             <button type="button" onClick={p.onNotAd} aria-label="Not an ad" title="Not an ad" className="border-l border-white/15 px-2 py-1.5 text-white/70 hover:text-white"><ThumbsDown size={12} /></button>
           </span>
         </div>}
-        {ep && <div className="pointer-events-auto mt-4 flex flex-col">
+        {ep && <div className={`pointer-events-auto flex flex-col ${p.slim ? "mt-3" : "mt-4"}`}>
           <Scrubber time={p.time} dur={p.dur} active={p.active} ads={p.adMarks} chapters={p.chapters} lines={p.lines} onSeek={p.onSeek} onScrubbing={setScrubbing} middle={null} />
           <div className="mt-2 flex items-center justify-between">
             {p.unlocked && p.active && !p.marking ? <button type="button" onClick={p.onMark} aria-label="That's an ad: skip it" title="That's an ad: skip it" data-testid="thats-an-ad" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#ffd23f] px-3 text-xs font-bold text-[#120e14] shadow active:scale-95"><Megaphone size={15} strokeWidth={2} />Ad? Skip</button> : <span className="w-10" />}
-            <div className="flex items-center gap-6">
-              <button type="button" onClick={p.onBack} aria-label="Back 15 seconds" className="grid h-11 w-11 place-items-center rounded-full text-white/85"><RotateCcw size={24} strokeWidth={1.6} /></button>
-              <button type="button" onClick={(e) => { e.stopPropagation(); p.onTapStart(); p.onToggle(); }} aria-label={p.playing ? "Pause" : "Play"} className="grid h-16 w-16 place-items-center rounded-full bg-white text-[#0e0d10] transition active:scale-95">{p.playing ? <Pause size={26} fill="currentColor" strokeWidth={0} /> : <Play size={26} fill="currentColor" strokeWidth={0} className="ml-1" />}</button>
-              <button type="button" onClick={p.onFwd} aria-label="Forward 30 seconds" className="grid h-11 w-11 place-items-center rounded-full text-white/85"><RotateCw size={24} strokeWidth={1.6} /></button>
+            <div className={`flex items-center ${p.slim ? "gap-4" : "gap-6"}`}>
+              <button type="button" onClick={p.onBack} aria-label="Back 15 seconds" className={`grid place-items-center rounded-full text-white/85 ${p.slim ? "h-10 w-10" : "h-11 w-11"}`}><RotateCcw size={p.slim ? 21 : 24} strokeWidth={1.6} /></button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); p.onTapStart(); p.onToggle(); }} aria-label={p.playing ? "Pause" : "Play"} className={`grid place-items-center rounded-full bg-white text-[#0e0d10] transition active:scale-95 ${p.slim ? "h-12 w-12" : "h-16 w-16"}`}>{p.playing ? <Pause size={p.slim ? 21 : 26} fill="currentColor" strokeWidth={0} /> : <Play size={26} fill="currentColor" strokeWidth={0} className="ml-1" />}</button>
+              <button type="button" onClick={p.onFwd} aria-label="Forward 30 seconds" className={`grid place-items-center rounded-full text-white/85 ${p.slim ? "h-10 w-10" : "h-11 w-11"}`}><RotateCw size={p.slim ? 21 : 24} strokeWidth={1.6} /></button>
             </div>
             <button type="button" onClick={p.onRead} disabled={!p.active} aria-label="Read along" title="Read along" className="grid h-10 w-10 place-items-center rounded-full text-white/70 hover:text-white disabled:opacity-30"><ReadIcon size={20} /></button>
           </div>
@@ -2399,7 +2404,8 @@ function Card(p: CardProps) {
       </div>
     </div>
 
-    <div className="absolute bottom-6 right-1.5 z-[3] flex w-16 flex-col items-center gap-3.5">
+    {/* In a hub the side buttons are icons only (their names stay for VoiceOver), closer together. */}
+    <div className={`absolute z-[3] flex flex-col items-center ${p.slim ? "bottom-4 right-1 w-12 gap-1.5 [&_.act-name]:hidden" : "bottom-6 right-1.5 w-16 gap-3.5"}`}>
       <Avatar item={item} following={p.following} onProfile={p.onProfile} onFollow={p.onFollow} className="mb-1.5" />
       <Act label="Like" n={c?.likes} on={!!c?.liked} onClick={p.onLike} disabled={!ep}><Heart size={26} strokeWidth={1.5} className={c?.liked ? "fill-rose-500 text-rose-500" : ""} /></Act>
       {p.commentsOn && <Act label="Comments" n={c?.comments} onClick={p.onComments} disabled={!ep}><MessageCircle size={25} strokeWidth={1.5} /></Act>}
@@ -2590,7 +2596,7 @@ function Act({ children, label, n, on, onClick, disabled }: { children: ReactNod
   const shown = typeof n === "number" && n > 0 ? compact(n) : ["Like", "Comments", "Share"].includes(label) ? "" : label;
   return <button type="button" onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={on} className="flex min-h-11 w-14 flex-col items-center justify-center gap-1 text-white/85 transition hover:text-white active:scale-95 disabled:opacity-30">
     <span className="drop-shadow-[0_1px_6px_rgba(0,0,0,.45)]">{children}</span>
-    {shown && <span className="text-[10px] font-medium tabular-nums text-white/55">{shown}</span>}
+    {shown && <span className={`text-[10px] font-medium tabular-nums text-white/55 ${typeof n === "number" && n > 0 ? "" : "act-name"}`}>{shown}</span>}
   </button>;
 }
 

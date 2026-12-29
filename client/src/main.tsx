@@ -186,6 +186,8 @@ if (window.location.protocol === "capacitor:") {
   void import("@/lib/duoFocus").then((m) => m.listenForWidgetGo()).catch(() => {});
   // A tap on the Link widget opens that site in Safari, whichever hub or screen is open (lib/duoLinks.ts).
   void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForAiLinks(); } }).catch(() => {});
+  // Links to arisetodo.com/mini-apps/<id> open that mini app in the Plugin Store (client/src/lib/miniApps.ts).
+  void import("@/lib/miniApps").then((m) => m.listenForMiniAppLinks()).catch(() => {});
 }
 // When the app is put away at night and first opened in the morning, for the sleep check-in (lib/phoneUse.ts).
 void import("@/lib/phoneUse").then((m) => m.installPhoneUse()).catch(() => {});

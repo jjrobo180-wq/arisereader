@@ -20,9 +20,14 @@
 
 ## App Store rules this repository follows
 
-- **No live updates.** No iPhone app downloads new web code after App Review (guidelines 2.5.2 and 2.5.19), so web
-  changes reach the iPhone apps only in a new build, like native ones. Never add an updater, remote code or
+- **No live updates.** No iPhone app downloads new web code for the app itself after App Review (guidelines 2.5.2 and
+  2.5.19), so changes to the app reach the iPhone apps only in a new build, like native ones. Never add an updater or
   feature switches back. `server/ota.ts` answers older builds' updater with "nothing new".
+- **Mini apps are the one exception, by guideline 4.7** (the owner, Dec 28, 2026: "make any plugin without an update,
+  find a way"). HTML5 plug-ins by Arise live in `server/miniApps/` and reach phones with no build. They must keep
+  4.7's rules (`shared/webPlugins.ts`): a sealed frame with no app bridge or native features, no internet (the page's
+  CSP), only their own saved data, rated 4+, "Report a problem", and listed on arisetodo.com/mini-apps with universal
+  links. Never give a mini app anything more without asking the owner and Apple first.
 - **To Do alone in the To Do app.** Its build is `vite.todo.config.ts`. Pages of other products are left out by
   `script/todoBundle.mjs`, and `.github/scripts/prune_todo_bundle.sh` fails the build if anything hidden is left.
 - **Nothing disguised, nothing for review only.** Every feature works the same for App Review as for everyone else.
