@@ -10,6 +10,7 @@ import InkToolbar from "@/components/arise-notes/pages/InkToolbar";
 import { pageImage, strokesPng } from "@/components/arise-notes/pages/inkDraw";
 import { INK_PAPERS, blankInkPage, cleanInkPage, type InkPage, type InkPaper } from "@shared/arisePages";
 import { pickFile } from "./officeUi";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 /** Arise Notes' violet, for the ink tools (they use Notes' colour names). */
 const NOTES_VARS = { "--an-violet": "#6a55dc", "--an-violet-soft": "#efeafd", "--an-violet-ink": "#4c3bb3", "--an-bg": "#eef1f5", "--an-ink": "#1b1a26", "--an-line": "#e2e8f0" } as React.CSSProperties;
@@ -48,7 +49,7 @@ export function InkEditor({ start, onCancel, onDone }: { start: InkPage; onCance
   const undo = useRef<InkPage[]>([]), redo = useRef<InkPage[]>([]);
   const [, tick] = useState(0);
   const change = (p: InkPage) => { undo.current.push(page); if (undo.current.length > 80) undo.current.shift(); redo.current = []; setPage(p); tick((n) => n + 1); };
-  useEffect(() => { const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden"; return () => { b.style.overflow = prev; }; }, []);
+  useEffect(() => lockPageScroll(), []); // the shared lock (lib/scrollLock.ts)
   const addPhoto = async () => { try { const bg = await photoForInk(); if (bg) change({ ...page, bg }); } catch { /* nothing picked */ } };
   return createPortal(<div className="fixed inset-0 z-[800] flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[var(--sat,env(safe-area-inset-top))]" style={NOTES_VARS} role="dialog" aria-modal="true" aria-label="Handwriting" data-testid="docs-ink-editor">
     <div className="flex items-center gap-2 border-b border-slate-200 px-2 py-1.5">

@@ -196,12 +196,14 @@ void import("@/lib/phoneUse").then((m) => m.installPhoneUse()).catch(() => {});
 // stops iPhone zooming in when a text box is tapped. The iPhone apps also hold the web view at 1
 // natively (AriseZoomLock / NotesZoomLock). The meta is never changed at run time (except Fit's fixed
 // compact scale, set once at start), and fields stay at 16px+ on phones as a third guard.
-// A gesture zoom is also cancelled for good measure in browsers that still allow it.
+// A gesture zoom is also cancelled for good measure in browsers that still allow it (Safari's gesture events, which
+// only two-finger pinches send). There is no touchmove listener here on purpose: one that can cancel (passive: false)
+// on the whole page makes the iPhone wait for the app's JavaScript before every scroll moves, so whenever the app was
+// busy for a moment the page froze under the finger (the owner, Dec 28, 2026: "random freeze scrolling").
 {
   const stop = (e: Event) => e.preventDefault();
   document.addEventListener("gesturestart", stop, { passive: false });
   document.addEventListener("gesturechange", stop, { passive: false });
-  document.addEventListener("touchmove", (e) => { if ((e as TouchEvent).touches.length > 1) e.preventDefault(); }, { passive: false });
 }
 if (!window.location.hash) {
   window.location.hash = "#/";

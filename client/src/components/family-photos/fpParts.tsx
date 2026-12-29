@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Download, Loader2, Play, X } from "lucide-react";
 import { FP_PHOTO_TYPES, FP_VIDEO_TYPES, lengthText, type FpKind, type FpMedia, type NewMedia } from "@shared/familyPhotos";
 import "./fp.css";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 /** A file picked to post, ready to send: what it is, its small copy and its shape. */
 export type Picked = { key: string; file: File; kind: FpKind; type: string; preview: string; thumb: Blob | null; w?: number; h?: number; seconds?: number };
@@ -172,8 +173,8 @@ export function FpViewer({ media, start, urls, want, close, onDownload, caption 
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") setI((x) => Math.min(media.length - 1, x + 1)); if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1)); };
     window.addEventListener("keydown", k);
-    const html = document.documentElement, before = html.style.overflow; html.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", k); html.style.overflow = before; };
+    const release = lockPageScroll({ fixed: true }); // the shared lock (lib/scrollLock.ts)
+    return () => { window.removeEventListener("keydown", k); release(); };
   }, [close, media.length]);
   if (!m) return null;
   const full = urls[m.path], small = m.thumbPath ? urls[m.thumbPath] : "";

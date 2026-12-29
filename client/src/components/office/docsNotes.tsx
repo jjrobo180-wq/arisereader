@@ -20,6 +20,7 @@ import { answerLines, askAi, askPrefs } from "@/lib/askAi";
 import { noteHtml } from "@shared/ariseNotes";
 import { Dialog, btnGhost, btnPrimary, field } from "./officeUi";
 import "@/components/super-apps/notes-duo.css";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 const NotesApp = lazy(() => import("@/components/arise-notes/NotesApp"));
 
@@ -97,7 +98,7 @@ export const MicIcon = Mic;
 /** Arise Notes' own screens over the document: a recording (its transcript and AI tools), Upload, Voice memo or Ask. */
 export type NotesScreen = { page: "upload" | "memo" | "ask" } | { note: string };
 export function NotesOverlay({ screen, onClose }: { screen: NotesScreen; onClose: () => void }) {
-  useEffect(() => { const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden"; return () => { b.style.overflow = prev; }; }, []);
+  useEffect(() => lockPageScroll(), []); // the shared lock (lib/scrollLock.ts)
   const start = "note" in screen ? `note:${screen.note}` : screen.page;
   const label = "note" in screen ? "Recording" : screen.page === "upload" ? "Upload a recording" : screen.page === "memo" ? "Voice memo" : "Ask your recordings";
   const duo = useMemo<NotesDuo>(() => ({ night: false, start, top: () => null }), [start]);

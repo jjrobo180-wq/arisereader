@@ -24,7 +24,18 @@ export type MiniApp = {
   hubs: ("life" | "work" | "family")[];
   /** When it was added (YYYY-MM-DD), for "new". */
   added: string;
+  /** Which part of the Plugin Store it sits in (Dec 29, 2026, the owner: on the Premium shelf like the others): a
+   *  Premium plugin (a full app) or a Mini plugin (one small job). Every plugin is free; like every other plugin, adding
+   *  one uses one of the free plan's 3, and Unlimited has room for all. */
+  tier: "premium" | "mini";
+  /** The shelf within that part, one of the store's own (shared/pluginStore.ts PREMIUM_SHELVES and MINI_SHELVES). */
+  shelf: string;
+  /** Three or four short points for its page in the store. */
+  features: string[];
 };
+/** The store's own shelves, the same names as shared/pluginStore.ts (a test keeps them the same). */
+export const WEB_PREMIUM_SHELVES = ["Super apps", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"] as const;
+export const WEB_MINI_SHELVES = ["Everyday tools", "Work & planning", "Health & wellness", "Family", "Kitchen", "Money & home", "School & study", "Checklists", "Fun & inspiration"] as const;
 export const MINI_LIMITS = { html: 400_000, data: 500_000, apps: 500 };
 export const MINI_CATEGORIES = ["Productivity", "Health", "Money", "Learning", "Games", "Family", "Tools", "Fun"] as const;
 
@@ -41,7 +52,11 @@ export function cleanMiniApp(raw: unknown): MiniApp | null {
   const color = /^#[0-9a-f]{6}$/i.test(String(r.color)) ? String(r.color) : "#4f46e5";
   const category = (MINI_CATEGORIES as readonly string[]).includes(String(r.category)) ? String(r.category) : "Tools";
   const added = /^\d{4}-\d{2}-\d{2}$/.test(String(r.added)) ? String(r.added) : "2026-12-28";
-  return { id, name, tagline, description: str(r.description, 600) || tagline, category, icon: str(r.icon, 32) || "Sparkles", color, version: Math.max(1, Math.floor(Number(r.version) || 1)), age: "4+", hubs: hubs.length ? [...new Set(hubs)] : ["life", "work", "family"], added };
+  const tier = r.tier === "premium" ? "premium" : "mini";
+  const shelves: readonly string[] = tier === "premium" ? WEB_PREMIUM_SHELVES : WEB_MINI_SHELVES;
+  const shelf = shelves.includes(String(r.shelf)) ? String(r.shelf) : shelves[0];
+  const features = (Array.isArray(r.features) ? r.features : []).map((f) => str(f, 120)).filter(Boolean).slice(0, 5);
+  return { tier, shelf, features, id, name, tagline, description: str(r.description, 600) || tagline, category, icon: str(r.icon, 32) || "Sparkles", color, version: Math.max(1, Math.floor(Number(r.version) || 1)), age: "4+", hubs: hubs.length ? [...new Set(hubs)] : ["life", "work", "family"], added };
 }
 
 /** What a mini app may ask the app, and nothing else. */

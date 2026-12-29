@@ -68,6 +68,7 @@ import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LIFE_VIEWS } from "@/components/family-hub/lifeApps";
 import { useSharedApp } from "@/components/family-hub/SharedApp";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
+import { useMiniApps } from "@/lib/miniApps";
 import { KIT_DEFS, isKitLifeId, kitDef, type KitLifeId } from "@shared/pluginKit";
 import Allowance from "@/components/family-hub/Allowance";
 import GiftCards from "@/components/family-hub/GiftCards";
@@ -224,6 +225,8 @@ import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
 // Today's check-ins keep their done list current for reminders (components/daily/useDailyCheckins.ts).
 const DailyDoneSync = lazy(() => import("@/components/daily/WithDaily").then((m) => ({ default: m.SafeDailyDoneSync })));
 // Cooked, Cooked PT, Arise Notes and Podster as plugins inside To Do (each loaded when it's first opened).
+// A plugin by Arise from the server (shared/webPlugins.ts), in its sealed window.
+const MiniAppHost = lazy(() => import("@/components/mini-apps/MiniAppHost"));
 const FitTrackerInDuo = lazy(() => import("@/components/super-apps/CookedInDuo").then((m) => ({ default: m.FitTrackerInDuo })));
 const CookedPtInDuo = lazy(() => import("@/components/super-apps/CookedPtInDuo"));
 const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
@@ -1179,6 +1182,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // A new hub (the + in the hub switch) made from this one starts with its setup (shared/hubSpaces.ts).
   const setupFrom = useRef(data); setupFrom.current = data;
   useHubSetupSource(sync.loaded ? { hub: custom ? customSpace!.id : familySpace ? "family" : "life", base: "life", name: hubTitle, setup: () => lifeSetup(setupFrom.current as unknown as Record<string, any>, emptyFamily() as unknown as Record<string, unknown>) } : null);
+  // Plugins by Arise from the server that this hub has added (Dec 29, 2026): each its own app in the menu.
+  const webApps = useMiniApps();
+  const myWebs = (family.webInstalled ?? []).map((id) => webApps.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => !!a);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
   /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
    *  icon and color, like the other plugins (Dec 1, 2026). */
@@ -1191,7 +1197,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.
   const lifeMovable = collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => (TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader") as string[];
   const lifeNatural = [...lifeMovable, ...pinnableNotes.map((p) => `x:notes:${p.id}`), ...installedOffice.map((p) => `x:office:${p.id}`), ...(installedGames.length ? ["x:games"] : []), ...pinnableSheets.map((p) => `x:sheets:${p.id}`),
-    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`), ...myTables.map((t) => `x:table:${t.id}`)];
+    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myWebs.map((a) => `x:web:${a.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`), ...myTables.map((t) => `x:table:${t.id}`)];
   const lifeOrder = orderMenu(lifeNatural, family.menuOrder);
   // Home and Tasks first, then the list you arrange, then Notifications and Family & settings.
   const lifeFixed = collapseGroups(builtInSections, sections).filter((id) => !(TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader");
@@ -1441,6 +1447,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** A Kit plugin added from WorkHub's shelf (App Store), open full-page. LifeHub's own kit plugins
    *  are menu sections; these crossed-over ones work like a Notes-app install. */
   const [kitOpen, setKitOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-kit" : "life-kit", null);
+  const webOpen = kitOpen?.startsWith("web:") ? webApps.find((a) => `web:${a.id}` === kitOpen) ?? null : null;
   /** A game (or the Games page) is open: its Games group in the menu stays open. */
   const gamesOpen = kitOpen === `pro:${GAMES_PAGE_APP}` || installedGames.some(gameOpen);
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
@@ -1532,6 +1539,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),
+    ...myWebs.map((a) => ({ id: `kit-web:${a.id}`, label: a.name, icon: (() => { const KI = kitIcon(a.icon); return <KI />; })(), active: kitOpen === `web:${a.id}`, color: a.color, onClick: () => { closeApps(); setKitOpen(`web:${a.id}`); } })),
     ...myTrackers.map((t) => ({ id: `kit-fit:${t.id}`, label: t.name, icon: <OfficeAppIcon icon={t.icon} />, active: kitOpen === `fit:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`fit:${t.id}`); } })),
     ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, active: kitOpen === `tables:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
@@ -1557,6 +1565,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     if (id.startsWith("game-app-")) { const p = installedGames.find((x) => `game-app-${x.id}` === id); return plugin(p, () => { if (p && gameOpen(p)) setKitOpen(null); }); }
     if (id === "drive-app") return plugin(drivePlugin, () => setDriveOpen(false));
     if (id === "drop-app") return plugin(dropPlugin, () => setDropOpen(false));
+    if (id.startsWith("kit-web:")) {
+      const a = myWebs.find((x) => `kit-web:${x.id}` === id); if (!a) return null;
+      return { run: () => { setFamily((f) => ({ ...f, webInstalled: (f.webInstalled ?? []).filter((k) => k !== a.id) })); if (kitOpen === `web:${a.id}`) setKitOpen(null); gone(a.name); } };
+    }
     if (id.startsWith("kit-fit:")) {
       const t = myTrackers.find((x) => `kit-fit:${x.id}` === id); if (!t) return null;
       return { run: () => { setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, t.id, false) })); if (kitOpen === `fit:${t.id}`) setKitOpen(null); gone(t.name); } };
@@ -1834,6 +1846,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         }
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
         if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps", p); return; }
+        // A plugin by Arise from the server: its own app in the menu, counted like the rest (Dec 29, 2026).
+        if (p.target.kind === "webPlugin") {
+          const webId = p.target.id;
+          setFamily((f) => ({ ...f, webInstalled: on ? [...new Set([...(f.webInstalled ?? []), webId])] : (f.webInstalled ?? []).filter((k) => k !== webId) }));
+          if (on) sayAdded(`${p.name} added. Find it in your menu.`);
+          else if (kitOpen === `web:${webId}`) setKitOpen(null);
+          return;
+        }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
         // setLifePlugin below, the same as before.
         if (p.target.kind === "kit") {
@@ -1939,6 +1959,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === d.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
                 <MenuTile id={d.id} color={d.color}>{(() => { const KI = kitIcon(d.icon); return <KI className="h-4 w-4" />; })()}</MenuTile><span className="whitespace-nowrap">{d.name}</span>
               </button>{removeX(d.name, () => setRemoving({ label: d.name, run: () => { setFamily((f) => ({ ...f, kitInstalled: (f.kitInstalled ?? []).filter((k) => k !== d.id) })); if (kitOpen === d.id) setKitOpen(null); } }), `lifehub-remove-kit-${d.id}`)}
+            </> }));
+  myWebs.forEach((a) => lifeExtras.set(`x:web:${a.id}`, { label: a.name, body: <>
+              <button type="button" onClick={() => { closeApps(); setKitOpen(`web:${a.id}`); }} aria-current={kitOpen === `web:${a.id}` ? "page" : undefined} data-testid={`lifehub-web-${a.id}`}
+                className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `web:${a.id}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
+                <MenuTile id={`web-${a.id}`} color={a.color}>{(() => { const KI = kitIcon(a.icon); return <KI className="h-4 w-4" />; })()}</MenuTile><span className="whitespace-nowrap">{a.name}</span>
+              </button>{removeX(a.name, () => setRemoving({ label: a.name, run: () => { setFamily((f) => ({ ...f, webInstalled: (f.webInstalled ?? []).filter((k) => k !== a.id) })); if (kitOpen === `web:${a.id}`) setKitOpen(null); } }), `lifehub-remove-web-${a.id}`)}
             </> }));
   myTrackers.forEach((t) => lifeExtras.set(`x:fit:${t.id}`, { label: t.name, body: <>
               <button type="button" onClick={() => { closeApps(); setKitOpen(`fit:${t.id}`); }} aria-current={kitOpen === `fit:${t.id}` ? "page" : undefined} data-testid={`lifehub-fit-${t.id}`}
@@ -2160,6 +2186,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (p.target.kind === "driveApp") { setDriveOpen(true); setStore(false); return; }
         if (p.target.kind === "dropApp") { setDropOpen(true); setStore(false); return; }
         if (p.target.kind === "kit") { closeApps(); setKitOpen(p.target.id); setStore(false); return; }
+        if (p.target.kind === "webPlugin") { closeApps(); setKitOpen(`web:${p.target.id}`); setStore(false); return; }
         if (p.target.kind === "assistantPro") { setStore(false); navigate("/billing"); return; }
         // A widget's "section" is really Home, so land on its own part there once it has rendered,
         // instead of just the top of a Home that might be long.
@@ -2483,6 +2510,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
             <DropApp say={setMessage} token={token} />
           </div>}
+          {webOpen && <SuperBoundary key={kitOpen} name={webOpen.name}><Suspense fallback={null}><MiniAppHost app={webOpen} token={token} onClose={() => setKitOpen(null)} /></Suspense></SuperBoundary>}
           {kitOpen?.startsWith("fit:") && FIT_PLUGIN_BY_ID.get(kitOpen.slice(4)) && <div className="mt-2" data-testid="lifehub-fit-app">
             <SuperBoundary key={kitOpen} name={FIT_PLUGIN_BY_ID.get(kitOpen.slice(4))!.name}><Suspense fallback={superWaiting}><FitTrackerInDuo id={kitOpen.slice(4)} say={setMessage} night={night} /></Suspense></SuperBoundary>
           </div>}

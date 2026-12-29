@@ -22,9 +22,8 @@ import { discoverCollections, findInStore } from "@shared/storeDiscover";
 import { layoutCollections } from "@shared/storeLayout";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
-import MiniAppHost from "@/components/mini-apps/MiniAppHost";
 import { MINI_OPEN_EVENT, takePendingMini, useMiniApps } from "@/lib/miniApps";
-import { kitIcon } from "@/components/plugin-kit/kitIcons";
+import { webPluginAsPlugin, webPluginId } from "@shared/pluginStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft, Gamepad2 as Gamepad2Tile } from "lucide-react";
@@ -64,6 +63,7 @@ import {
 import { builtInName, hubHash, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf } from "@shared/hubSpaces";
 import { CLOSE_STORE_EVENT } from "@/components/family-hub/PhoneTabBar";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 /** In the iPhone app, a description never talks about the app "coming soon": that's this app. */
 const nativeBlurb = (text: string) => text.replace(/\s*The full browser, with every site, comes with the Todo Super App iPhone app, coming soon to the App Store\./, "");
@@ -284,7 +284,18 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   // Everything, retired plugins included (they show only under Added, so they can still be removed).
   // FamilyHub shows only what makes sense to share (familyShareable), plus anything already added there, so it can be removed.
-  const all = useMemo(() => pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }).filter((p) => !familySpace || familyShareable(p) || isInstalled(p)), [hub, teacher, teacherApps, arise, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Plugins by Arise from the server (shared/webPlugins.ts) sit on their own shelves with the rest (Dec 29, 2026).
+  const webApps = useMiniApps();
+  const all = useMemo(() => [...pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }).filter((p) => !familySpace || familyShareable(p) || isInstalled(p)),
+    ...webApps.filter((a) => a.hubs.includes(familySpace ? "family" : hub)).map((a) => webPluginAsPlugin(a, hub))], [hub, teacher, teacherApps, arise, familySpace, webApps]);
+  // A link to one (arisetodo.com/mini-apps/<id>, a universal link) opens its page in the store.
+  useEffect(() => {
+    const show = (id: string | null) => { if (id && all.some((p) => p.id === webPluginId(hub, id))) { setOpenId(webPluginId(hub, id)); return true; } return false; };
+    let pending: string | null = null; try { pending = sessionStorage.getItem("arise-mini-pending"); } catch { /* private mode */ }
+    if (show(pending)) takePendingMini();
+    const on = (e: Event) => { if (show(String((e as CustomEvent).detail))) takePendingMini(); };
+    window.addEventListener(MINI_OPEN_EVENT, on); return () => window.removeEventListener(MINI_OPEN_EVENT, on);
+  }, [all, hub]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What's on offer: everything but the retired plugins. */
   const live = useMemo(() => all.filter((p) => !p.retired && !isConnection(p)), [all]);
   /** Arise Arcade's games, each its own plugin (Dec 16, 2026): the store's Arcade section. */
@@ -367,15 +378,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       goBackRef.current();
     };
     window.addEventListener("keydown", key, true);
-    const body = document.body.style, y = window.scrollY;
-    const was = { overflow: body.overflow, position: body.position, top: body.top, width: body.width };
-    body.overflow = "hidden"; body.position = "fixed"; body.top = `-${y}px`; body.width = "100%";
+    // The shared lock pins the page where it is and puts it back, scroll position too, whatever closes first.
+    const release = lockPageScroll({ fixed: true });
     // Focus goes to the store itself (not its close button), so no focus ring shows on opening.
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("keydown", key, true);
-      body.overflow = was.overflow; body.position = was.position; body.top = was.top; body.width = was.width;
-      window.scrollTo(0, y);
+      release();
     };
   }, []);
 
@@ -975,23 +984,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setArcOn(!!to.arcade); setQuery(""); setMarketOpen(undefined);
   };
   /** "Made with Plugin Maker": approved plugins people built, right in the store (MadeByPeople.tsx). */
-  // Mini apps by Arise (shared/webPlugins.ts): HTML5 plug-ins from arisetodo.com, new ones with no app update.
-  const minis = useMiniApps().filter((a) => a.hubs.includes(familySpace ? "family" : hub));
-  const [miniOpen, setMiniOpen] = useState<string | null>(() => takePendingMini());
-  useEffect(() => { const on = (e: Event) => { takePendingMini(); setMiniOpen(String((e as CustomEvent).detail)); }; window.addEventListener(MINI_OPEN_EVENT, on); return () => window.removeEventListener(MINI_OPEN_EVENT, on); }, []);
-  const miniApp = useMiniApps().find((a) => a.id === miniOpen) ?? null;
-  const miniRow = () => minis.length ? <section aria-labelledby="ps-mini" data-testid="store-mini-apps">
-    <div className="mb-3"><h2 id="ps-mini" className="text-[19px] font-bold tracking-[-.01em] text-[var(--s-text)]">Plugins by Arise</h2>
-      <p className="mt-0.5 text-[13px] text-[var(--s-sub)]">New plugins from Arise. They open right here and keep working offline.</p></div>
-    <ul className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">{minis.map((a) => { const I = kitIcon(a.icon); return <li key={a.id} className="w-[15rem] shrink-0 snap-start">
-      <button type="button" onClick={() => setMiniOpen(a.id)} className={`flex w-full items-center gap-3 rounded-2xl border border-[var(--s-line)] bg-[var(--s-surface)] p-3 text-left ${ring}`} data-testid="mini-app-card">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.9rem] text-white" style={{ background: a.color }}><I className="h-6 w-6" aria-hidden /></span>
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold text-[var(--s-text)]">{a.name}</span>
-          <span className="block truncate text-[12.5px] text-[var(--s-sub)]">{a.tagline}</span>
-          <span className="text-[12.5px] font-bold text-[var(--s-accent-text)]">Open</span></span>
-      </button></li>; })}</ul>
-  </section> : null;
-  const madeRow = () => <>{miniRow()}{creators ? <MadeByPeople token={token} ring={ring} pinned={shop.pinned} onOpen={(id) => { goSide({ view: "creators" }); setMarketOpen(id); }} /> : null}</>;
+  const madeRow = () => <>{creators ? <MadeByPeople token={token} ring={ring} pinned={shop.pinned} onOpen={(id) => { goSide({ view: "creators" }); setMarketOpen(id); }} /> : null}</>;
   const sideSel = arcOn ? "arcade" : connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
   /** Marketplace (CreatorShelf): what people make and sell, and selling your own. In every layout of the store: the
    *  chips above, the side list and the quiet store's chips and Today (the owner, Dec 10, 2026: it wasn't in the
@@ -1412,7 +1405,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {user?.isAdmin && token && browsing && tier === "all" && view === "discover" && <div className="flex justify-end">
             <button type="button" onClick={() => setEditLayout(true)} className={`inline-flex h-9 items-center rounded-full bg-[var(--s-raised)] px-4 text-[13.5px] font-semibold text-[var(--s-text)] ${ring}`} data-testid="store-edit-layout">Edit the store</button>
           </div>}
-          {miniApp && <MiniAppHost app={miniApp} token={token} onClose={() => setMiniOpen(null)} />}
           {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
           {browsing && tier === "all" && view === "discover" && spotlight && <div className="hidden lg:block">{todaySection(spotlight)}</div>}
           {browsing && tier === "all" && view === "discover" && <div className="lg:hidden">{discoverPhone(spotlight)}</div>}

@@ -28,17 +28,21 @@ test("the tour starts at the laptop's week with one caption that sums up the fir
   assert.match(html, /\.story\{position:relative;height:680vh;/);
 });
 
-test("each scroll plays one whole step of the tour, however fast, and a reload does not race through it", () => {
-  assert.match(html, /const STEPS = \[\.26, \.31, \.37, \.52, \.585, \.65, \.725, \.795, \.865, 1\]/);
-  assert.match(html, /addEventListener\('wheel', [\s\S]*?\{ passive: false \}\)/);
-  assert.match(html, /if \(!fresh \|\| \(tw && \(performance\.now\(\) - tw\.t0\) \/ tw\.d < \.45\)\) \{ e\.preventDefault\(\); return; \}/, "the glide of a swipe waits; a new swipe late in a step goes on");
-  assert.match(html, /if \(nx < 0 \|\| nx >= STEPS\.length\) \{ step = -1; return; \}/, "past the last step the page scrolls on");
-  assert.match(html, /const VMAX = \.006;/);
-  assert.match(html, /if \(!touched && performance\.now\(\) - born < 1500\) curP = target;/);
+// The owner (Dec 28, 2026): "random freeze scrolling". The tour used to play one whole step per scroll on wide screens
+// and swallow the wheel for 2 to 3.6 seconds; on phones it trailed the page. Now the page always scrolls by itself.
+test("the tour never stops the page from scrolling: it follows the wheel, keys, trackpad and finger", () => {
+  assert.doesNotMatch(html, /addEventListener\('wheel', [^\n]*\{ passive: false \}\)/);
+  assert.doesNotMatch(html, /const STEPS = /);
+  assert.doesNotMatch(html, /stepBy|e\.preventDefault\(\); go\(/);
+  assert.match(html, /\['touchstart', 'pointerdown', 'wheel', 'keydown'\]\.forEach\(t => addEventListener\(t, \(\) => touched = true, \{ passive: true \}\)\);/);
+  assert.match(html, /const VMAX = \.04;/, "it keeps up instead of trailing");
+  assert.match(html, /curP \+= Math\.max\(-VMAX, Math\.min\(VMAX, d \* \.22\)\);/);
+  assert.match(html, /if \(!touched && performance\.now\(\) - born < 1500\) curP = target;/, "a reload does not race through the steps");
+  assert.match(html, /dispatchEvent\(new Event\('arise:handoff'\)\)/, "the hero hand-off asks only the tour to measure again");
+  assert.doesNotMatch(html, /dispatchEvent\(new Event\('resize'\)\);if\(f!==t\)/);
 });
 
-test("tour steps play slowly, and the first step's laptop flips its screens by itself", () => {
-  assert.match(html, /d: 2100 \+ Math\.min\(1, Math\.abs\(to - curP\) \* 3\) \* 1500 \}/);
+test("the first step's laptop flips its screens by itself", () => {
   assert.match(html, /macT = setInterval\(\(\) => macShow\(\(macI \+ 1\) % 3\), 2200\)/);
 });
 
@@ -68,8 +72,8 @@ test("each tour step names a feature and the device shows that plugin", () => {
 // The owner (Dec 23, 2026): "you don't zoom in on the iPhone or laptop- zoom in and make sure you have them show two
 // other premium plugins".
 test("the tour zooms in on the laptop, then the iPhone, each flipping between two premium plugins", () => {
-  assert.match(html, /\[\.31,'mac',\.92\],\[\.37,'phA',\.84\]/, "wide screens: a step on each");
-  assert.match(html, /\[\.3,'mac',\.92\],\[\.32,'mac',\.92\],\[\.36,'phA',\.84\],\[\.38,'phA',\.84\]/, "phones and narrow screens too");
+  assert.match(html, /\[\.3,'mac',\.92\],\[\.32,'mac',\.92\],\[\.36,'phA',\.84\],\[\.38,'phA',\.84\]/, "a pause on each, on every screen");
+  assert.match(html, /const sh = SHOTS;/);
   for (const f of ["mac2-money", "mac2-lifescore", "a-ph-sleep-l", "a-ph-water-l"]) {
     assert.match(html, new RegExp(`src="/home-v2/r/${f}\\.webp"`), f);
     assert.ok(existsSync(new URL(`../client/public/home-v2/r/${f}.webp`, import.meta.url)), f);

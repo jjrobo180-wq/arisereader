@@ -1,7 +1,7 @@
 // Mini app: Focus Timer (Dec 28, 2026). A focus and break timer with today's count and a week of history, kept with
 // window.arise (its own saved data only). A single HTML page, as shared/webPlugins.ts describes.
 export const FOCUS_TIMER = {
-  app: { id: "focus-timer", name: "Focus Timer", tagline: "Work in focused blocks, rest, repeat.", description: "A focus timer with breaks: pick 15, 25 or 50 minutes, take a short break after each block, and see how many you've done today and this week. Works offline.", category: "Productivity", icon: "Timer", color: "#e2553b", version: 1, age: "4+", hubs: ["life", "work", "family"], added: "2026-12-28" },
+  app: { id: "focus-timer", name: "Focus Timer", tagline: "Work in focused blocks, rest, repeat.", description: "A focus timer with breaks: pick 15, 25 or 50 minutes, take a short break after each block, and see how many you've done today and this week. Works offline.", category: "Productivity", tier: "mini", shelf: "Work & planning", features: ["15, 25 or 50 minute focus blocks", "A short break after each one", "Today's count and a week of history", "Works offline"], icon: "Timer", color: "#e2553b", version: 1, age: "4+", hubs: ["life", "work", "family"], added: "2026-12-28" },
   html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Focus Timer</title>
 <style>
 :root{color-scheme:light dark;--bg:#fbf7f4;--card:#fff;--ink:#1d1b1a;--sub:#6e6763;--line:#ece5df;--acc:#e2553b;--rest:#2f9e75}

@@ -10,6 +10,7 @@ import { useAppData } from "@/lib/cloudDocs";
 import { haptic } from "@/lib/haptics";
 import { Sheet, newId, useToast } from "@/components/premium-kit/kit";
 import { allowDrakeNotify, drakeNotifyAvailable, scheduleDrake } from "@/lib/drakeNotify";
+import { lockPageScroll } from "@/lib/scrollLock";
 import {
   DRAKE_STORY, DRAKE_TOPICS, NOTIFY_HOURS, addOwn, allQuotes, cleanDrake, fromLabel, hourLabel, hourShort, quoteOfDay, quotesIn, removeOwn, searchDrake, toggleSaved,
   type DrakeData, type DrakeQuote, type DrakeTopic,
@@ -24,9 +25,7 @@ export default function DrakeQuotesApp({ onClose, inline }: { onClose?: () => vo
   const body = <DrakeScreen onClose={onClose} />;
   useEffect(() => {
     if (inline) return;
-    const html = document.documentElement, was = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => { html.style.overflow = was; };
+    return lockPageScroll({ fixed: true }); // the shared lock: closing in any order never leaves the page locked
   }, [inline]);
   if (inline || typeof document === "undefined") return body;
   return createPortal(body, document.body);

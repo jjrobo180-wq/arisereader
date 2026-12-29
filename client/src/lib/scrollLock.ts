@@ -56,6 +56,12 @@ export function lockPageScroll(opts: { fixed?: boolean } = {}): () => void {
 export function overlayShown(): boolean {
   if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") return true;
   const w = window.innerWidth, h = window.innerHeight;
+  // Quick first: a pop-up says what it is, so most checks end here without reading every element's style (reading them
+  // all every few seconds, on a big page, stalled the iPhone's scrolling).
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"],[aria-modal="true"],dialog[open]'))) {
+    const r = el.getBoundingClientRect();
+    if (r.width >= w * 0.5 && r.height >= h * 0.5 && getComputedStyle(el).visibility !== "hidden") return true;
+  }
   for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
     const cs = getComputedStyle(el);
     if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none" || Number(cs.opacity) === 0) continue;
@@ -74,14 +80,37 @@ function sweep() {
   holds.clear();
   apply();
 }
+/** In the phone's idle time, so a check never lands in the middle of a scroll. */
+const idle = (f: () => void) => { const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback; if (ric) ric(f, { timeout: 2000 }); else window.setTimeout(f, 0); };
+
+/** The page looks locked (overflow hidden or pinned) though nothing holds the lock: something set it by hand and went
+ *  away. If no pop-up, sheet or full-screen view is showing, it is put back so the page scrolls again, where it was. */
+export function unstick(): boolean {
+  if (typeof document === "undefined" || holds.size) return false;
+  const html = document.documentElement, body = document.body;
+  if (!body) return false;
+  const locked = html.style.overflow === "hidden" || body.style.overflow === "hidden" || body.style.position === "fixed";
+  if (!locked || overlayShown()) return false;
+  const pinnedAt = body.style.position === "fixed" ? -parseFloat(body.style.top || "0") || 0 : null;
+  html.style.overflow = ""; html.style.overscrollBehavior = "";
+  body.style.overflow = ""; body.style.overscrollBehavior = ""; body.style.paddingRight = "";
+  if (pinnedAt !== null) { body.style.position = ""; body.style.top = ""; body.style.width = ""; window.scrollTo(0, pinnedAt); }
+  return true;
+}
+// Checked when someone tries to scroll (a touch, the wheel) or comes back to the app, at most every couple of seconds.
+let lastTry = 0;
+const tryUnstick = () => { const now = Date.now(); if (now - lastTry < 2000) return; lastTry = now; idle(() => { unstick(); }); };
 let sweeper = 0;
 function watchHolds() {
   if (typeof window === "undefined" || typeof window.setInterval !== "function") return;
   window.clearInterval(sweeper);
   if (!holds.size) return;
-  sweeper = window.setInterval(() => { if (!holds.size) window.clearInterval(sweeper); else sweep(); }, 3000);
+  sweeper = window.setInterval(() => { if (!holds.size) window.clearInterval(sweeper); else idle(sweep); }, 3000);
 }
-if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.setTimeout(sweep, 600); });
+if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") window.setTimeout(() => { sweep(); unstick(); }, 600); });
+  for (const ev of ["touchend", "wheel"]) document.addEventListener(ev, tryUnstick, { passive: true });
+}
 
 /** How many holders there are now (for tests). */
 export const pageScrollHolds = () => holds.size;

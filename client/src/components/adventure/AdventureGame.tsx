@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ADVENTURE_INFO, STANDALONE_FILE, adventureKind } from "@shared/arcade/adventure";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 const AuroraRally = lazy(() => import("@/pages/AuroraRally"));
 const PaintballArena = lazy(() => import("@/pages/PaintballArena"));
@@ -14,9 +15,7 @@ export default function AdventureGame({ gameId, onExit }: { gameId: string; onEx
   const g = ADVENTURE_INFO[gameId];
   const exit = () => onExit?.();
   useEffect(() => {
-    const html = document.documentElement, was = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => { html.style.overflow = was; };
+    return lockPageScroll({ fixed: true }); // the shared lock: closing in any order never leaves the page locked
   }, []);
   const file = kind ? STANDALONE_FILE[kind] : undefined;
   const game = kind === "racing" ? <AuroraRally hub onExit={exit} />

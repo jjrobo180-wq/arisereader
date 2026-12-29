@@ -381,6 +381,8 @@ export type Family = {
   tables?: TableDoc[];
   /** Health & Fitness trackers added as their own apps (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS). */
   fitInstalled?: string[];
+  /** Plugins by Arise from the server (shared/webPlugins.ts), by id: each one added counts like any plugin. */
+  webInstalled?: string[];
   /** The old all-in-one Health & Fitness app was split into its trackers for this account (shared/fitGroups.ts
    *  splitCombinedFit): the combined app is out of the menu and each tracker is its own app. */
   fitSplit?: boolean;
@@ -851,6 +853,7 @@ export function cleanFamily(input: unknown): Family {
     }),
     kit: cleanKit(raw.kit),
     kitInstalled: Array.isArray(raw.kitInstalled) ? raw.kitInstalled.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) : [],
+    ...(Array.isArray(raw.webInstalled) ? { webInstalled: [...new Set(raw.webInstalled.filter((x: unknown): x is string => typeof x === "string" && /^[a-z0-9][a-z0-9-]{1,47}$/.test(x)))].slice(0, 200) as string[] } : {}),
     // Only once there have been some (an empty list stays, so deleting the last one is saved too).
     ...(Array.isArray(raw.tables) ? { tables: cleanTables(raw.tables) } : {}),
     fitInstalled: Array.isArray(raw.fitInstalled) ? [...new Set(raw.fitInstalled.filter((x: unknown): x is string => typeof x === "string" && /^life-fit-[a-z-]{2,20}$/.test(x)))].slice(0, 40) as string[] : [],
