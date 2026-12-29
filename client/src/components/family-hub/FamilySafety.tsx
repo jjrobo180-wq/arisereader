@@ -18,7 +18,7 @@ import {
 import "./familySafety.css";
 
 type Member = { id: number; name: string; me: boolean; sharing: boolean; fix: SafetyFix | null; inside: string[]; driving: boolean; sos: SafetySos | null; drives: SafetyDrive[]; shareDrives: boolean };
-type Settings = { sharing: boolean; shareDrives: boolean; alerts: boolean };
+type Settings = { sharing: boolean; shareDrives: boolean; alerts: boolean; linkVisible?: boolean };
 type Guest = { id: string; name: string; by: number; mine: boolean; sharing: boolean; fix: SafetyFix | null; created: number };
 type View = { family: { name: string }; solo?: boolean; me: number; members: Member[]; guests: Guest[]; places: SafetyPlace[]; events: SafetyEvent[]; settings: Settings; now: number };
 /** One row of people: someone in the family, or someone added by link. */
@@ -71,6 +71,14 @@ function whereWords(m: Member, places: SafetyPlace[], from: SafetyFix | null): s
 
 type Pin = { id: string; name: string; color: string; lat: number; lng: number; me?: boolean };
 
+/** It opens at once with what it showed last time, then updates (the owner, Dec 29, 2026: "it takes a while to load"). */
+const viewCacheKey = (id: unknown) => `arise-safety-view-v1-${String(id ?? "")}`;
+const MAP_CACHE = "arise-safety-map-v1";
+function readCachedView(id: unknown): View | null {
+  try { const v = JSON.parse(localStorage.getItem(viewCacheKey(id)) || "null"); return v && Array.isArray(v.members) && v.settings ? { ...v, guests: Array.isArray(v.guests) ? v.guests : [] } : null; } catch { return null; }
+}
+const keep = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private */ } };
+
 /** Web map tiles' math (Web Mercator, 256-pixel tiles). */
 const TILE = 256;
 function project(lat: number, lng: number, z: number) {
@@ -84,7 +92,7 @@ function SafetyMap({ pins, places }: { pins: Pin[]; places: SafetyPlace[] }) {
   const box = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(0);
   const [zoom, setZoom] = useState(0);
-  const [apple, setApple] = useState<{ image: string; points: { x: number; y: number }[]; key: string } | null>(null);
+  const [apple, setApple] = useState<{ image: string; points: { x: number; y: number }[]; key: string } | null>(() => { try { const m = JSON.parse(localStorage.getItem(MAP_CACHE) || "null"); return m && typeof m.image === "string" && Array.isArray(m.points) ? m : null; } catch { return null; } });
   const [appleFailed, setAppleFailed] = useState(false);
   const H = 300;
   useEffect(() => {
@@ -99,7 +107,8 @@ function SafetyMap({ pins, places }: { pins: Pin[]; places: SafetyPlace[] }) {
     if (!w || !all.length || !hasBackgroundLocation() || appleFailed) return;
     let live = true;
     const dark = !!box.current?.closest(".todo-night, .hub-night") || document.body.classList.contains("todo-night") || document.body.classList.contains("hub-night");
-    void appleMapPicture(w, H, all, dark).then((r) => { if (!live) return; if (r) setApple({ ...r, key }); else setAppleFailed(true); });
+    if (apple?.key === key) return;
+    void appleMapPicture(w, H, all, dark).then((r) => { if (!live) return; if (r) { setApple({ ...r, key }); keep(MAP_CACHE, { ...r, key }); } else setAppleFailed(true); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, appleFailed]);
@@ -110,7 +119,8 @@ function SafetyMap({ pins, places }: { pins: Pin[]; places: SafetyPlace[] }) {
   const placeDot = (p: SafetyPlace, x: number, y: number) => <span key={`pl-${p.id}`} className="fs-map-place" style={{ left: x, top: y }} title={p.name}><Home size={11} /></span>;
 
   let body: ReactNode = null;
-  if (w && apple && apple.key === key) {
+  // The last picture shows until the new one is ready (same people and places, so every dot has its spot).
+  if (w && apple && apple.points.length === all.length && hasBackgroundLocation() && !appleFailed) {
     body = <>
       <img src={apple.image} alt="Map" className="absolute inset-0 h-full w-full select-none object-cover" draggable={false} />
       {places.map((p, i) => placeDot(p, apple.points[pins.length + i].x, apple.points[pins.length + i].y))}
@@ -152,8 +162,8 @@ function SafetyMap({ pins, places }: { pins: Pin[]; places: SafetyPlace[] }) {
 /** `inHub`: WorkHub already shows the plugin's name over its tab, so only the family's name is shown here. */
 export default function FamilySafety({ say, inHub = false }: { say: (message: string) => void; inHub?: boolean }) {
   const { call, token } = useSafetyApi();
-  const { user } = useAuth() as { user?: { name?: string; username?: string; email?: string } | null };
-  const [view, setView] = useState<View | null>(null);
+  const { user } = useAuth() as { user?: { id?: number; name?: string; username?: string; email?: string } | null };
+  const [view, setView] = useState<View | null>(() => readCachedView(user?.id));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [native, setNative] = useState<NativeLocationStatus | null>(null);
@@ -164,9 +174,9 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
   const [guestMenu, setGuestMenu] = useState<Guest | null>(null);
 
   const load = useCallback(async () => {
-    try { const v = await call<View>(""); if (!v || !Array.isArray(v.members) || !v.settings) throw new Error("Family Safety can't be reached right now."); setView({ ...v, guests: Array.isArray(v.guests) ? v.guests : [] }); setError(null); }
+    try { const v = await call<View>(""); if (!v || !Array.isArray(v.members) || !v.settings) throw new Error("Family Safety can't be reached right now."); const next = { ...v, guests: Array.isArray(v.guests) ? v.guests : [] }; setView(next); keep(viewCacheKey(user?.id), next); setError(null); }
     catch (e: any) { setError(e.message); }
-  }, [call]);
+  }, [call, user?.id]);
   useEffect(() => { void load(); const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000); return () => window.clearInterval(t); }, [load]);
   useEffect(() => { if (hasBackgroundLocation()) void nativeLocationStatus().then(setNative); }, []);
 
@@ -268,6 +278,7 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
         <button type="button" className="min-w-0 flex-1 text-left" disabled={!p.guest} onClick={() => p.guest && setGuestMenu(p.guest)}>
           <p className="truncate font-extrabold">{p.me ? `${p.name === "You" ? myName : p.name} (you)` : p.name}</p>
           <p className="text-sm fs-muted">{where(p)}{p.sharing && p.fix ? ` · ${sayAgo(p.fix.at, view.now)}` : ""}</p>
+          {p.guest && p.guest.sharing && p.guest.fix?.battery != null && <div className="mt-1 flex flex-wrap gap-1.5"><span className={`fs-pill ${p.guest.fix.battery <= 0.15 ? "fs-pill-warn" : ""}`}><BatteryMedium size={12} />{Math.round(p.guest.fix.battery * 100)}%</span></div>}
           {p.member && <div className="mt-1 flex flex-wrap gap-1.5">
             {p.member.sos && <span className="fs-pill fs-pill-danger">SOS</span>}
             {p.member.driving && <span className="fs-pill fs-pill-accent"><Car size={12} />Driving</span>}
@@ -315,9 +326,11 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
           <Switch on={!!settings?.alerts} disabled={busy} label="Arrival and departure alerts" onChange={(v) => void save({ alerts: v })} /></label>
         <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Show my drives</span><span className="block text-sm fs-muted">Your driving reports, for your family to see</span></span>
           <Switch on={!!settings?.shareDrives} disabled={busy} label="Show my drives to my family" onChange={(v) => void save({ shareDrives: v })} /></label>
+        {!view.solo && <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Show me on my family's links</span><span className="block text-sm fs-muted">People your family adds by link see where you are and your battery. Your own links always show you.</span></span>
+          <Switch on={!!settings?.linkVisible} disabled={busy} label="Show me to people my family added by link" onChange={(v) => void save({ linkVisible: v })} /></label>}
         <button type="button" className="fs-btn fs-danger-soft w-full" onClick={async () => {
           if (!window.confirm("Delete everything Family Safety kept about you? Sharing turns off, and your location, drives and alerts are deleted.")) return;
-          try { await call("/me", { method: "DELETE" }); await stopNativeSharing(); say("Your Family Safety data is deleted."); setSheet(null); void load(); } catch (e: any) { say(e.message); }
+          try { await call("/me", { method: "DELETE" }); await stopNativeSharing(); try { localStorage.removeItem(viewCacheKey(user?.id)); localStorage.removeItem(MAP_CACHE); } catch { /* ok */ } say("Your Family Safety data is deleted."); setSheet(null); void load(); } catch (e: any) { say(e.message); }
         }}><Trash2 size={16} />Delete my Family Safety data</button>
       </div>
     </Sheet>}

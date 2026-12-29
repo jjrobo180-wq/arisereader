@@ -318,3 +318,32 @@ test("the plugin is one screen with a real map, Add someone, and Places, Drives 
   const swift = readFileSync(new URL("../native/arise-location/ios/Sources/AriseLocationPlugin/AriseLocationPlugin.swift", import.meta.url), "utf8");
   assert.match(swift, /CAPPluginMethod\(name: "snapshot"/); assert.match(swift, /MKMapSnapshotter\(options: options\)/); assert.match(swift, /import MapKit/);
 });
+
+// The owner (Dec 29, 2026): "i cant see the phone battery and other features of my family with the link".
+test("server: the link shows the sender's battery, place and driving, and family members only if they chose to be seen", async () => {
+  const { deps, tick } = setup();
+  await safetyPlaces(deps, 1, { place: { name: "Home", lat: HOME.lat, lng: HOME.lng, radius: 150 } });
+  const r = await safetyInvite(deps, 1, { name: "Grandma Jo" });
+  for (const id of [1, 2]) { await safetySettings(deps, id, { sharing: true }); await safetyLocation(deps, id, { lat: HOME.lat, lng: HOME.lng, at: tick(1000), battery: 0.42 }); }
+  let v = await linkView(deps, r.body.token);
+  assert.equal(v.body.people.length, 1, "Mia didn't choose to be seen on links");
+  assert.equal(v.body.people[0].name, "Dana"); assert.equal(v.body.people[0].battery, 0.42); assert.equal(v.body.people[0].place, "Home"); assert.equal(v.body.people[0].driving, false);
+  const s = await safetySettings(deps, 2, { linkVisible: true });
+  assert.equal(s.body.settings.linkVisible, true);
+  v = await linkView(deps, r.body.token);
+  assert.deepEqual(v.body.people.map((p: any) => p.name), ["Dana", "Mia"]);
+  await safetySettings(deps, 2, { sharing: false });
+  v = await linkView(deps, r.body.token);
+  assert.deepEqual(v.body.people.map((p: any) => p.name), ["Dana"], "nobody shows who isn't sharing");
+  // The person with the link sends their battery too, where their browser can tell.
+  await linkLocation(deps, r.body.token, { lat: 40.1, lng: -75.2, battery: 0.8 });
+  assert.equal((await safetyView(deps, 1)).body.guests[0].fix.battery, 0.8);
+});
+
+test("the plugin opens from what it showed last time, and keeps the last map picture", () => {
+  const src = readFileSync(new URL("../client/src/components/family-hub/FamilySafety.tsx", import.meta.url), "utf8");
+  assert.match(src, /useState<View \| null>\(\(\) => readCachedView\(user\?\.id\)\)/);
+  assert.match(src, /keep\(MAP_CACHE, /); assert.match(src, /localStorage\.removeItem\(viewCacheKey\(user\?\.id\)\)/, "deleting my data clears it");
+  const page = linkPage("x");
+  assert.match(page, /p\.battery\*100/); assert.match(page, /"At "\+p\.place/); assert.match(page, /"Driving"/);
+});

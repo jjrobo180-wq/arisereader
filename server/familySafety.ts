@@ -77,7 +77,7 @@ export async function safetyView(deps: SafetyDeps, me: number): Promise<Reply> {
   const events = people.flatMap(({ s }) => s.events).filter((e) => now - e.at < 7 * 24 * 3600_000).sort((a, b) => b.at - a.at).slice(0, 40);
   // People added by link: everyone in the circle sees where they are while they share.
   const guests = family.guests.map((g) => ({ id: g.id, name: g.name, by: g.by, mine: g.by === me, sharing: g.sharing, fix: g.sharing ? g.fix : null, created: g.created }));
-  return { status: 200, body: { family: { name: fam.name }, solo: fam.solo, me, members, guests, places: family.places, events, settings: { sharing: mine.sharing, shareDrives: mine.shareDrives, alerts: mine.alerts }, now } };
+  return { status: 200, body: { family: { name: fam.name }, solo: fam.solo, me, members, guests, places: family.places, events, settings: { sharing: mine.sharing, shareDrives: mine.shareDrives, alerts: mine.alerts, linkVisible: mine.linkVisible }, now } };
 }
 
 export async function safetySettings(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
@@ -85,9 +85,10 @@ export async function safetySettings(deps: SafetyDeps, me: number, body: any): P
   let m = await readMember(deps, me);
   if (typeof body?.sharing === "boolean") m = setSharing(m, body.sharing);
   if (typeof body?.shareDrives === "boolean") m = { ...m, shareDrives: body.shareDrives };
+  if (typeof body?.linkVisible === "boolean") m = { ...m, linkVisible: body.linkVisible };
   if (typeof body?.alerts === "boolean") m = { ...m, alerts: body.alerts };
   await deps.kv.set(memberKey(me), m);
-  return { status: 200, body: { settings: { sharing: m.sharing, shareDrives: m.shareDrives, alerts: m.alerts } } };
+  return { status: 200, body: { settings: { sharing: m.sharing, shareDrives: m.shareDrives, alerts: m.alerts, linkVisible: m.linkVisible } } };
 }
 
 /** A location reading (or several queued while offline, oldest first) from my phone or browser. */
@@ -201,8 +202,23 @@ const GONE: Reply = { status: 404, body: { message: "This link isn't working any
 export async function linkView(deps: SafetyDeps, token: string): Promise<Reply> {
   const r = await byLink(deps, token);
   if (!r) return GONE;
-  const them = await readMember(deps, r.g.by);
-  return { status: 200, body: { from: r.g.fromName, name: r.g.name, them: them.sharing && them.fix ? { lat: them.fix.lat, lng: them.fix.lng, acc: them.fix.acc, at: them.fix.at } : null, sharing: r.g.sharing, now: (deps.now ?? Date.now)() } };
+  // The one who sent it, and anyone in their family who chose to be seen by people added by link (the owner, Dec 29,
+  // 2026: "i cant see the phone battery and other features of my family with the link"): where they are, at which
+  // saved place, driving or not, battery, and when their phone last checked in.
+  const fam = await circleOf(deps, r.g.by);
+  const shown = await Promise.all(fam.members.map(async (p) => ({ p, s: await readMember(deps, p.id) })));
+  const card = (name: string, s: MemberSafety, sender: boolean) => ({
+    name, sender, sharing: s.sharing && !!s.fix,
+    ...(s.sharing && s.fix ? { lat: s.fix.lat, lng: s.fix.lng, acc: s.fix.acc, at: s.fix.at, battery: s.fix.battery, driving: !!s.drive, place: r.f.places.find((pl) => s.inside.includes(pl.id))?.name ?? null } : {}),
+    sos: s.sos ? { at: s.sos.at } : null,
+  });
+  const sender = shown.find((x) => x.p.id === r.g.by);
+  const people = [
+    card(r.g.fromName, sender?.s ?? await readMember(deps, r.g.by), true),
+    ...shown.filter((x) => x.p.id !== r.g.by && x.s.linkVisible && x.s.sharing && x.s.fix).map((x) => card(x.p.name, x.s, false)),
+  ];
+  const them = people[0];
+  return { status: 200, body: { from: r.g.fromName, name: r.g.name, people, them: them.sharing ? { lat: them.lat, lng: them.lng, acc: them.acc, at: them.at } : null, sharing: r.g.sharing, now: (deps.now ?? Date.now)() } };
 }
 
 /** Where the person with the link is, from their browser; the one who sent it is told the first time. */
@@ -210,7 +226,7 @@ export async function linkLocation(deps: SafetyDeps, token: string, body: any): 
   const r = await byLink(deps, token);
   if (!r) return GONE;
   const now = (deps.now ?? Date.now)();
-  const fix = cleanFix({ ...body, at: now }, now);
+  const fix = cleanFix({ lat: body?.lat, lng: body?.lng, acc: body?.acc, speed: body?.speed, battery: body?.battery, at: now }, now);
   if (!fix) return { status: 400, body: { message: "That isn't a location." } };
   if (r.g.sharing && r.g.fix && now - r.g.fix.at < 8000) return { status: 200, body: { ok: true } };
   const started = !r.g.sharing;

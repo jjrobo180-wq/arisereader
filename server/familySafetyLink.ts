@@ -25,12 +25,17 @@ main{max-width:560px;margin:0 auto}h1{font-size:26px;line-height:1.2;margin:4px 
 .primary{background:var(--accent);color:#fff}.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.row{display:flex;gap:10px;margin-top:12px}.row>*{flex:1}
 .status{display:flex;gap:10px;align-items:center;font-weight:700}.dot{width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 25%,transparent);flex:none}
 .err{color:var(--danger);font-weight:700;margin-top:10px}
+.person{display:flex;gap:12px;align-items:center}.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;flex:none}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
+.pill.low{background:color-mix(in srgb,#f59e0b 25%,transparent)}.pill.sos{background:var(--danger);color:#fff}
+.dir{margin-left:auto;flex:none;padding:10px 14px;border-radius:14px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:800;font-size:14px}
 </style></head><body><main>
 <p class="muted" id="eyebrow">Family Safety</p>
 <h1 id="title">Loading…</h1>
 <p class="muted" id="sub"></p>
+<div id="people"></div>
 <div class="card" id="mapCard" hidden><div class="map" id="map"><div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">−</button></div><span class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></span></div>
-<div class="row"><a class="btn ghost" id="apple" target="_blank" rel="noreferrer">Directions</a></div></div>
+</div>
 <div class="card" id="shareCard" hidden>
 <p id="shareText" style="font-weight:700"></p>
 <div class="row"><button type="button" class="btn primary" id="share">Share where I am</button></div>
@@ -39,14 +44,17 @@ main{max-width:560px;margin:0 auto}h1{font-size:26px;line-height:1.2;margin:4px 
 </main><script>
 (function(){
 var token=location.pathname.split("/").pop()||"", api="/api/safety-link/"+encodeURIComponent(token), $=function(i){return document.getElementById(i)};
-var data=null, zoomAdj=0, watch=null, sending=false, lastSent=0, mine=null;
+var data=null, zoomAdj=0, watch=null, sending=false, lastSent=0, mine=null, battery=null, COLORS=["#0f766e","#7c3aed","#e11d48","#ea580c","#2563eb","#ca8a04"];
+try{if(navigator.getBattery)navigator.getBattery().then(function(b){battery=b})}catch(e){}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function people(){return data&&Array.isArray(data.people)?data.people:(data&&data.them?[{name:data.from,sender:true,sharing:true,lat:data.them.lat,lng:data.them.lng,at:data.them.at}]:[])}
 function ago(t,now){var s=Math.max(0,Math.round((now-t)/1000));if(s<60)return"just now";if(s<3600)return Math.round(s/60)+" min ago";if(s<86400)return Math.round(s/3600)+" h ago";return Math.round(s/86400)+" days ago"}
 function proj(lat,lng,z){var n=256*Math.pow(2,z),sin=Math.sin(lat*Math.PI/180);return{x:(lng+180)/360*n,y:(0.5-Math.log((1+sin)/(1-sin))/(4*Math.PI))*n}}
 function draw(){
-  var pins=[];if(data&&data.them)pins.push({lat:data.them.lat,lng:data.them.lng,name:data.from,c:"#0f766e"});if(mine)pins.push({lat:mine.lat,lng:mine.lng,name:"You",c:"#7c3aed"});
+  var pins=[];people().forEach(function(p,i){if(p.sharing)pins.push({lat:p.lat,lng:p.lng,name:p.name.split(" ")[0],c:COLORS[i%COLORS.length]})});if(mine)pins.push({lat:mine.lat,lng:mine.lng,name:"You",c:"#14171f"});
   $("mapCard").hidden=!pins.length;if(!pins.length)return;
   var el=$("map"),W=el.clientWidth,H=el.clientHeight,z=16;
-  if(pins.length>1){for(z=17;z>2;z--){var a=proj(pins[0].lat,pins[0].lng,z),b=proj(pins[1].lat,pins[1].lng,z);if(Math.abs(a.x-b.x)<W*0.7&&Math.abs(a.y-b.y)<H*0.7)break}}
+  if(pins.length>1){for(z=17;z>2;z--){var q=pins.map(function(p){return proj(p.lat,p.lng,z)}),xs=q.map(function(p){return p.x}),ys=q.map(function(p){return p.y});if(Math.max.apply(0,xs)-Math.min.apply(0,xs)<W*0.75&&Math.max.apply(0,ys)-Math.min.apply(0,ys)<H*0.7)break}}
   z=Math.max(2,Math.min(18,z+zoomAdj));
   var ps=pins.map(function(p){return proj(p.lat,p.lng,z)}),cx=ps.reduce(function(s,p){return s+p.x},0)/ps.length,cy=ps.reduce(function(s,p){return s+p.y},0)/ps.length;
   var left=cx-W/2,top=cy-H/2,n=Math.pow(2,z);
@@ -55,11 +63,21 @@ function draw(){
     var img=document.createElement("img");img.className="t";img.alt="";img.referrerPolicy="no-referrer";img.src="https://tile.openstreetmap.org/"+z+"/"+(((tx%n)+n)%n)+"/"+ty+".png";img.style.left=(tx*256-left)+"px";img.style.top=(ty*256-top)+"px";el.insertBefore(img,el.firstChild)}
   pins.forEach(function(p,i){var q=ps[i],d=document.createElement("div");d.className="pin";d.style.background=p.c;d.style.left=(q.x-left)+"px";d.style.top=(q.y-top)+"px";d.textContent=(p.name||"?").charAt(0).toUpperCase();el.appendChild(d);
     var t=document.createElement("div");t.className="tag";t.style.left=(q.x-left)+"px";t.style.top=(q.y-top)+"px";t.textContent=p.name;el.appendChild(t)});
-  if(data&&data.them)$("apple").href="https://maps.apple.com/?daddr="+data.them.lat+","+data.them.lng;$("apple").hidden=!(data&&data.them);
 }
 function show(){
-  $("title").textContent=data.them?"Here's where "+data.from+" is":data.from+" isn't sharing right now";
-  $("sub").textContent=data.them?"Updated "+ago(data.them.at,data.now)+".":"When "+data.from+" turns on location sharing, they'll show here.";
+  var ps=people(),list=$("people");
+  $("title").textContent=data.them?(ps.filter(function(p){return p.sharing}).length>1?"Here's where everyone is":"Here's where "+data.from+" is"):data.from+" isn't sharing right now";
+  $("sub").textContent=data.them?"":"When "+data.from+" turns on location sharing, they'll show here.";
+  list.innerHTML="";
+  ps.forEach(function(p,i){if(!p.sharing&&!p.sender)return;var c=el("div","card person"),av=el("div","av",(p.name||"?").charAt(0).toUpperCase());av.style.background=COLORS[i%COLORS.length];c.appendChild(av);
+    var t=el("div");t.style.minWidth="0";t.appendChild(el("p",null,p.name)).style.fontWeight="800";
+    t.appendChild(el("p","muted",!p.sharing?"Not sharing right now":p.driving?"Driving":p.place?"At "+p.place:"Updated "+ago(p.at,data.now)));
+    var pills=el("div","pills");if(p.sos)pills.appendChild(el("span","pill sos","SOS"));
+    if(p.sharing&&typeof p.battery==="number")pills.appendChild(el("span","pill"+(p.battery<=0.15?" low":""),"🔋 "+Math.round(p.battery*100)+"%"));
+    if(p.sharing&&(p.driving||p.place))pills.appendChild(el("span","pill",ago(p.at,data.now)));
+    if(pills.childNodes.length)t.appendChild(pills);c.appendChild(t);
+    if(p.sharing){var a=el("a","dir","Directions");a.href="https://maps.apple.com/?daddr="+p.lat+","+p.lng;a.target="_blank";a.rel="noreferrer";c.appendChild(a)}
+    list.appendChild(c)});
   $("shareCard").hidden=false;
   $("shareText").textContent=watch!==null?"You're sharing where you are with "+data.from+". Keep this page open.":"Want "+data.from+" to see where you are too?";
   $("share").textContent=watch!==null?"Stop sharing":"Share where I am";$("share").className="btn "+(watch!==null?"ghost":"primary");
@@ -67,7 +85,7 @@ function show(){
 }
 function load(){fetch(api,{cache:"no-store"}).then(function(r){return r.json().then(function(b){if(!r.ok)throw new Error(b&&b.message||"This link isn't working.");data=b;show()})}).catch(function(e){$("title").textContent="This link isn't working";$("sub").textContent=e.message;$("shareCard").hidden=true;$("mapCard").hidden=true})}
 function post(p){var now=Date.now();if(sending||now-lastSent<15000)return;sending=true;lastSent=now;
-  fetch(api+"/location",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed})}).catch(function(){}).then(function(){sending=false})}
+  fetch(api+"/location",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,speed:p.coords.speed,battery:battery?battery.level:null})}).catch(function(){}).then(function(){sending=false})}
 $("share").onclick=function(){
   $("err").hidden=true;lastSent=0;
   if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null;mine=null;fetch(api+"/stop",{method:"POST"}).catch(function(){});show();return}

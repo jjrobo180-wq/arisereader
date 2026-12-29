@@ -31,6 +31,9 @@ export type MemberSafety = {
   sharing: boolean;
   /** Show my driving reports to my family. */
   shareDrives: boolean;
+  /** Show me to people my family added by link, too (each person's own choice; off until they turn it on). The one
+   *  who sent a link is always shown on it. */
+  linkVisible: boolean;
   /** Send me arrival and departure alerts about my family. */
   alerts: boolean;
   fix: SafetyFix | null;
@@ -65,7 +68,7 @@ export const HARD_MS2 = 3.5;
 /** Above this many km/h counts toward "fast" distance (about 80 mph). */
 export const FAST_KPH = 129;
 
-export const emptyMember = (): MemberSafety => ({ sharing: false, shareDrives: false, alerts: true, fix: null, inside: [], drive: null, drives: [], events: [], sos: null });
+export const emptyMember = (): MemberSafety => ({ sharing: false, shareDrives: false, linkVisible: false, alerts: true, fix: null, inside: [], drive: null, drives: [], events: [], sos: null });
 export const emptyFamily = (): FamilySafety => ({ places: [], guests: [] });
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -138,6 +141,7 @@ export function cleanMember(raw: any): MemberSafety {
   if (!raw || typeof raw !== "object") return m;
   m.sharing = raw.sharing === true;
   m.shareDrives = raw.shareDrives === true;
+  m.linkVisible = raw.linkVisible === true;
   m.alerts = raw.alerts !== false;
   m.fix = m.sharing && raw.fix ? cleanFix(raw.fix, Number.isFinite(raw.fix?.at) ? raw.fix.at : 0) : null;
   m.inside = m.sharing && Array.isArray(raw.inside) ? raw.inside.filter(idOk).slice(0, MAX_PLACES) : [];
