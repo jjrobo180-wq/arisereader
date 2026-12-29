@@ -157,7 +157,7 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
       assert.ok(shelves.includes(p.shelf!), `${hub}: ${p.name} is on "${p.shelf}", which isn't a ${p.tier} shelf`);
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
-    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Photo & File Storage", "Send Files to Your Devices", "Arise Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
+    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Photo & File Storage", "Send Files to Your Devices", "Night Clock & Sleep Sounds"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
     if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
@@ -189,9 +189,9 @@ test("TTS Buddy is a Premium plugin in both hubs' galleries, and opens inside th
   for (const hub of ["life", "work"] as const) {
     const b = pluginsFor(hub, { teacher: true }).find((p) => p.id === `${hub}-buddy`);
     assert.ok(b, hub);
-    assert.equal(b!.name, "TTS Buddy"); assert.equal(b!.tier, "premium"); assert.equal(b!.shelf, "Learning apps");
+    assert.equal(b!.name, "Read-Aloud Worksheets"); assert.equal(b!.tier, "premium"); assert.equal(b!.shelf, "Learning apps");
     assert.deepEqual(b!.target, { kind: "officeApp", id: `${hub}-buddy`, href: "#/pro?app=buddy" });
-    assert.equal(searchPlugins(pluginsFor(hub, { teacher: true }), "buddy")[0]?.name, "TTS Buddy");
+    assert.equal(searchPlugins(pluginsFor(hub, { teacher: true }), "read-aloud")[0]?.name, "Read-Aloud Worksheets");
   }
 });
 

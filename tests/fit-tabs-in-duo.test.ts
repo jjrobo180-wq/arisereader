@@ -36,7 +36,7 @@ test("renamed in To Do: Arise Health & Fitness, Arise Podcasts, TTS Buddy (insid
   assert.equal(superAppOf("cooked")!.name, "Arise Health & Fitness");
   assert.equal(superAppOf("podster")!.name, "Arise Podcasts");
   const buddy = pluginsFor("life", { teacher: true }).find((p) => p.id === "life-buddy")!;
-  assert.equal(buddy.name, "TTS Buddy");
+  assert.equal(buddy.name, "Read-Aloud Worksheets");
   assert.deepEqual(buddy.target, { kind: "officeApp", id: "life-buddy", href: "#/pro?app=buddy" });
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "buddy"\) return/);
 });

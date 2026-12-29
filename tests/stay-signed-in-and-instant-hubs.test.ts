@@ -40,7 +40,7 @@ test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Movies, Fidget Spinn
   const { pluginsFor, pluginTier } = await import("../shared/pluginStore");
   for (const hub of ["life", "work"] as const) {
     const list = pluginsFor(hub, { teacher: true });
-    for (const name of ["Arise Intelligence", "Arise Movies", "Fidget Spinners", "Wartime"]) {
+    for (const name of ["AI Assistant (Ari)", "Movie & Show Trailers", "Fidget Spinners", "World War II, Day by Day"]) {
       const p = list.find((x) => x.name === name);
       assert.ok(p, `${hub}: ${name}`);
       assert.equal(pluginTier(p!), "premium", `${hub}: ${name}`);
@@ -48,7 +48,7 @@ test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Movies, Fidget Spinn
   }
   const life = pluginsFor("life", { teacher: true });
   for (const id of ["life-wiki", "life-moneyhub"]) assert.equal(pluginTier(life.find((x) => x.id === id)!), "premium", id);
-  assert.equal(life.filter((p) => /sheets/i.test(p.name) && p.target.kind !== "kit").length, 1, "one Sheets in the gallery");
+  assert.equal(life.filter((p) => /\bsheets\b/i.test(p.name) && p.target.kind !== "kit").length, 1, "one Sheets in the gallery");
   assert.ok(!life.some((p) => p.id === "life-sheets"));
   assert.ok(pluginsFor("life", { teacher: true, includeRetired: true }).some((p) => p.id === "life-sheets"), "still removable by anyone who has it");
 });
@@ -65,7 +65,7 @@ test("the A.R.I.S.E. plugins are named Arise now, and a saved shortcut picks up 
   for (const hub of ["life", "work"] as const) {
     const list = pluginsFor(hub, { teacher: true, includeRetired: true });
     assert.ok(!list.some((p) => /A\.R\.I\.S\.E\./.test(`${p.name} ${p.tagline} ${p.description}`)), hub);
-    for (const n of ["Arise Sheets", "Arise Docs", "Arise Slides", "Arise Standby"]) assert.ok(list.some((p) => p.name === n), `${hub}: ${n}`);
+    for (const n of ["Arise Sheets", "Arise Docs", "Arise Slides", "Night Clock & Sleep Sounds"]) assert.ok(list.some((p) => p.name === n), `${hub}: ${n}`);
   }
   const { cleanShortcut } = await import("../shared/hubShortcut");
   assert.deepEqual(cleanShortcut({ kind: "open", id: "office-app-work-office-sheet", label: "A.R.I.S.E. Sheets" }), { kind: "open", id: "office-app-work-office-sheet", label: "Arise Sheets" });

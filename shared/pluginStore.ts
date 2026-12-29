@@ -942,6 +942,14 @@ const RENAMED = new Map<string, { name?: string; tagline?: string }>(GALLERY_MER
 // Names that say what each plugin is (the owner, Dec 29, 2026: the names "may be difficult for people to know what it
 // is"). Code-named games are called by the game they are; vague one-word names say what they do.
 const CLEAR_NAMES: Record<string, { name: string; tagline?: string }> = {
+  // The owner (Dec 29, 2026): "Yes Rename them all", the names he had kept too.
+  "Arise Standby": { name: "Night Clock & Sleep Sounds" },
+  "Arise Intelligence": { name: "AI Assistant (Ari)" },
+  "TTS Buddy": { name: "Read-Aloud Worksheets" },
+  "Money": { name: "Budget & Money" },
+  "Arise Wiki": { name: "Wikipedia Feed" },
+  "Arise Movies": { name: "Movie & Show Trailers" },
+  "Wartime": { name: "World War II, Day by Day" },
   "Family Safety": { name: "Family Location Sharing" },
   "Drive": { name: "Photo & File Storage" },
   "Drop": { name: "Send Files to Your Devices" },

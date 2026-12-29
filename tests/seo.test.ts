@@ -16,7 +16,7 @@ test("the Plugin Store page has every plugin in it before any script runs, with 
   assert.match(out, new RegExp(`<meta name="description" content="Browse all ${n} Todo Super App plugins`));
   assert.ok(!out.includes("Opening the Plugin Store…"));
   for (const p of items.slice(0, 40)) assert.ok(out.includes(`id="p-${p.id}"`), p.id);
-  assert.ok(out.includes("<b>Money <span class=\"badge\">PREMIUM</span></b>"));
+  assert.ok(out.includes("<b>Budget &amp; Money <span class=\"badge\">PREMIUM</span></b>"));
   const ld = JSON.parse(out.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)![1]);
   const list = ld["@graph"].find((g: any) => g["@type"] === "ItemList");
   assert.equal(list.numberOfItems, n);
