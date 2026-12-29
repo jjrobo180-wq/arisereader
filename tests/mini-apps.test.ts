@@ -65,7 +65,7 @@ test("the app runs them sealed off, lists them in the store, opens their links, 
   assert.match(host, /if \(!frame\.current \|\| e\.source !== frame\.current\.contentWindow\) return;/);
   assert.match(host, /data-testid="mini-app-report"/);
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /Mini apps by Arise/); assert.match(store, /\{miniApp && <MiniAppHost app=\{miniApp\}/);
+  assert.match(store, /Plugins by Arise/); assert.match(store, /\{miniApp && <MiniAppHost app=\{miniApp\}/);
   assert.match(read("client/src/main.tsx"), /m\.listenForMiniAppLinks\(\)/);
   const wf = read(".github/workflows/arisetodo-signed-release.yml");
   assert.match(wf, /APP_GROUPS ASSOCIATED_DOMAINS\n/); assert.match(wf, /string applinks:arisetodo\.com/);

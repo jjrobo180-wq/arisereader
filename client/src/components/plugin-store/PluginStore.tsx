@@ -981,8 +981,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   useEffect(() => { const on = (e: Event) => { takePendingMini(); setMiniOpen(String((e as CustomEvent).detail)); }; window.addEventListener(MINI_OPEN_EVENT, on); return () => window.removeEventListener(MINI_OPEN_EVENT, on); }, []);
   const miniApp = useMiniApps().find((a) => a.id === miniOpen) ?? null;
   const miniRow = () => minis.length ? <section aria-labelledby="ps-mini" data-testid="store-mini-apps">
-    <div className="mb-3"><h2 id="ps-mini" className="text-[19px] font-bold tracking-[-.01em] text-[var(--s-text)]">Mini apps by Arise</h2>
-      <p className="mt-0.5 text-[13px] text-[var(--s-sub)]">Quick tools and games that open right here, and keep working offline.</p></div>
+    <div className="mb-3"><h2 id="ps-mini" className="text-[19px] font-bold tracking-[-.01em] text-[var(--s-text)]">Plugins by Arise</h2>
+      <p className="mt-0.5 text-[13px] text-[var(--s-sub)]">New plugins from Arise. They open right here and keep working offline.</p></div>
     <ul className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">{minis.map((a) => { const I = kitIcon(a.icon); return <li key={a.id} className="w-[15rem] shrink-0 snap-start">
       <button type="button" onClick={() => setMiniOpen(a.id)} className={`flex w-full items-center gap-3 rounded-2xl border border-[var(--s-line)] bg-[var(--s-surface)] p-3 text-left ${ring}`} data-testid="mini-app-card">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.9rem] text-white" style={{ background: a.color }}><I className="h-6 w-6" aria-hidden /></span>
