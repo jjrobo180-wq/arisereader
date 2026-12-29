@@ -3,24 +3,26 @@
 // FamilyHub family, kept on the server (server/familySafety.ts); each person turns sharing on for themselves.
 // Colors come from familySafety.css, so it looks right in light, night and a hub's own look.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, BatteryMedium, Car, ChevronRight, Home, Loader2, MapPin, Navigation, Phone, Plus, RefreshCw, Settings2, ShieldCheck, Trash2, Users, X } from "lucide-react";
+import { AlertTriangle, BatteryMedium, Car, ChevronRight, Copy, Home, Loader2, MapPin, Minus, MoreHorizontal, Navigation, Phone, Plus, RefreshCw, Send, Settings2, ShieldCheck, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
-import { isNativeApp } from "@/lib/nativeApp";
+import { isNativeApp, webOrigin } from "@/lib/nativeApp";
 import {
-  currentFix, hasBackgroundLocation, nativeLocationStatus, openLocationSettings, startNativeSharing, stopNativeSharing, updateNativePlaces, watchWebLocation,
+  appleMapPicture, currentFix, hasBackgroundLocation, nativeLocationStatus, openLocationSettings, startNativeSharing, stopNativeSharing, updateNativePlaces, watchWebLocation,
   type NativeLocationStatus,
 } from "@/lib/familySafetyLocation";
 import {
-  distanceM, mapsLink, miles, mph, sayAgo, sayDistance,
+  distanceM, inviteMessage, mapsLink, miles, mph, sayAgo, sayDistance,
   type SafetyDrive, type SafetyEvent, type SafetyFix, type SafetyPlace, type SafetySos,
 } from "@shared/familySafety";
 import "./familySafety.css";
 
 type Member = { id: number; name: string; me: boolean; sharing: boolean; fix: SafetyFix | null; inside: string[]; driving: boolean; sos: SafetySos | null; drives: SafetyDrive[]; shareDrives: boolean };
 type Settings = { sharing: boolean; shareDrives: boolean; alerts: boolean };
-type View = { family: { name: string }; me: number; members: Member[]; places: SafetyPlace[]; events: SafetyEvent[]; settings: Settings; now: number };
-type Tab = "people" | "places" | "drives" | "sos";
+type Guest = { id: string; name: string; by: number; mine: boolean; sharing: boolean; fix: SafetyFix | null; created: number };
+type View = { family: { name: string }; solo?: boolean; me: number; members: Member[]; guests: Guest[]; places: SafetyPlace[]; events: SafetyEvent[]; settings: Settings; now: number };
+/** One row of people: someone in the family, or someone added by link. */
+type Person = { key: string; name: string; me: boolean; color: string; sharing: boolean; fix: SafetyFix | null; member?: Member; guest?: Guest };
 
 const COLORS = ["#0f766e", "#7c3aed", "#e11d48", "#ea580c", "#2563eb", "#ca8a04", "#16a34a", "#db2777"];
 const colorOf = (members: Member[], id: number) => COLORS[Math.max(0, members.findIndex((m) => m.id === id)) % COLORS.length];
@@ -67,51 +69,103 @@ function whereWords(m: Member, places: SafetyPlace[], from: SafetyFix | null): s
   return "Location shared";
 }
 
-/** A family radar: you (or the family's middle) in the center, everyone else by direction and distance, on rings
- *  that grow by distance so near and far both fit. It's a sketch of where people are, not a street map; each person's
- *  card opens their spot in Maps. */
-function Radar({ members, places, center }: { members: Member[]; places: SafetyPlace[]; center: { lat: number; lng: number } }) {
-  const W = 300, C = W / 2, R = 128;
-  const spots = members.filter((m) => m.sharing && m.fix);
-  const far = Math.max(500, ...spots.map((m) => distanceM(center, m.fix!)), ...places.map((p) => distanceM(center, p)));
-  const scale = (d: number) => (Math.log10(1 + d) / Math.log10(1 + far)) * R;
-  const pos = (p: { lat: number; lng: number }) => {
-    const d = distanceM(center, p);
-    if (d < 1) return { x: C, y: C };
-    const dy = (p.lat - center.lat) * 111_320, dx = (p.lng - center.lng) * 111_320 * Math.cos((center.lat * Math.PI) / 180);
-    const len = Math.hypot(dx, dy) || 1, r = scale(d);
-    return { x: C + (dx / len) * r, y: C - (dy / len) * r };
-  };
-  const rings = [0.25, 0.5, 0.75, 1].map((f) => ({ r: R * f, d: Math.pow(10, f * Math.log10(1 + far)) - 1 }));
-  // A place where someone is now is named on their card, so its name here would sit under their dot.
-  const taken = new Set(spots.flatMap((m) => m.inside));
-  return <svg viewBox={`0 0 ${W} ${W}`} className="fs-radar mx-auto block w-full max-w-[340px] rounded-[1.4rem]" role="img" aria-label="Family radar: where everyone sharing is, around you">
-    {rings.map((g, i) => <g key={i}><circle cx={C} cy={C} r={g.r} className="fs-radar-ring" /><text x={C + g.r * 0.707 + 3} y={C + g.r * 0.707 + 11} className="fs-radar-label">{sayDistance(g.d)}</text></g>)}
-    <text x={C} y={14} textAnchor="middle" className="fs-radar-label">N</text>
-    {places.map((p) => { const q = pos(p); return <g key={p.id}><circle cx={q.x} cy={q.y} r={6} className="fs-radar-place" />{!taken.has(p.id) && <text x={q.x} y={q.y + 18} textAnchor="middle" className="fs-radar-label">{p.name}</text>}</g>; })}
-    {spots.map((m) => { const q = pos(m.fix!); const col = colorOf(members, m.id); return <g key={m.id}>
-      <circle cx={q.x} cy={q.y} r={13} fill={col} stroke="var(--fs-card)" strokeWidth={2.5} />
-      <text x={q.x} y={q.y + 4.5} textAnchor="middle" fill="#ffffff" fontSize={12} fontWeight={900}>{m.name.trim().charAt(0).toUpperCase()}</text>
-      <text x={q.x} y={q.y - 18} textAnchor="middle" className="fs-radar-name">{m.me ? "You" : m.name.split(" ")[0]}</text>
-    </g>; })}
-  </svg>;
+type Pin = { id: string; name: string; color: string; lat: number; lng: number; me?: boolean };
+
+/** Web map tiles' math (Web Mercator, 256-pixel tiles). */
+const TILE = 256;
+function project(lat: number, lng: number, z: number) {
+  const n = TILE * 2 ** z, sin = Math.sin((lat * Math.PI) / 180);
+  return { x: ((lng + 180) / 360) * n, y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * n };
+}
+
+/** A real map with everyone sharing on it (the owner, Dec 29, 2026: "the map isn't real"). In the iPhone app it's
+ *  Apple Maps (native/arise-location snapshot); on the website, OpenStreetMap's map. Tap a person to get directions. */
+function SafetyMap({ pins, places }: { pins: Pin[]; places: SafetyPlace[] }) {
+  const box = useRef<HTMLDivElement | null>(null);
+  const [w, setW] = useState(0);
+  const [zoom, setZoom] = useState(0);
+  const [apple, setApple] = useState<{ image: string; points: { x: number; y: number }[]; key: string } | null>(null);
+  const [appleFailed, setAppleFailed] = useState(false);
+  const H = 300;
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.round(el.clientWidth)));
+    ro.observe(el); setW(Math.round(el.clientWidth));
+    return () => ro.disconnect();
+  }, []);
+  const all = useMemo(() => [...pins.map((p) => ({ lat: p.lat, lng: p.lng })), ...places.map((p) => ({ lat: p.lat, lng: p.lng }))], [pins, places]);
+  const key = `${w}|${all.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(";")}`;
+  useEffect(() => {
+    if (!w || !all.length || !hasBackgroundLocation() || appleFailed) return;
+    let live = true;
+    const dark = !!box.current?.closest(".todo-night, .hub-night") || document.body.classList.contains("todo-night") || document.body.classList.contains("hub-night");
+    void appleMapPicture(w, H, all, dark).then((r) => { if (!live) return; if (r) setApple({ ...r, key }); else setAppleFailed(true); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, appleFailed]);
+
+  const dot = (p: Pin, x: number, y: number) => <a key={p.id} href={mapsLink(p.lat, p.lng, p.me ? "You" : p.name)} target="_blank" rel="noreferrer" className="fs-map-pin" style={{ left: x, top: y }} aria-label={`Directions to ${p.name}`}>
+    <span className="fs-map-dot" style={{ background: p.color }}>{p.name.trim().charAt(0).toUpperCase()}</span><span className="fs-map-tag">{p.me ? "You" : p.name.split(" ")[0]}</span>
+  </a>;
+  const placeDot = (p: SafetyPlace, x: number, y: number) => <span key={`pl-${p.id}`} className="fs-map-place" style={{ left: x, top: y }} title={p.name}><Home size={11} /></span>;
+
+  let body: ReactNode = null;
+  if (w && apple && apple.key === key) {
+    body = <>
+      <img src={apple.image} alt="Map" className="absolute inset-0 h-full w-full select-none object-cover" draggable={false} />
+      {places.map((p, i) => placeDot(p, apple.points[pins.length + i].x, apple.points[pins.length + i].y))}
+      {pins.map((p, i) => dot(p, apple.points[i].x, apple.points[i].y))}
+    </>;
+  } else if (w && (!hasBackgroundLocation() || appleFailed)) {
+    // Fit everyone: the closest zoom where all of them fit with room around the edges.
+    let z = 15;
+    if (all.length > 1) for (z = 17; z > 2; z--) {
+      const ps = all.map((p) => project(p.lat, p.lng, z));
+      const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+      if (Math.max(...xs) - Math.min(...xs) < w * 0.75 && Math.max(...ys) - Math.min(...ys) < H * 0.7) break;
+    }
+    z = Math.max(2, Math.min(18, z + zoom));
+    const ps = all.map((p) => project(p.lat, p.lng, z));
+    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const left = cx - w / 2, top = cy - H / 2, n = 2 ** z;
+    const tiles: ReactNode[] = [];
+    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + w) / TILE); tx++) for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + H) / TILE); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      tiles.push(<img key={`${z}-${tx}-${ty}`} alt="" draggable={false} referrerPolicy="no-referrer" className="absolute max-w-none select-none" style={{ left: tx * TILE - left, top: ty * TILE - top, width: TILE, height: TILE }}
+        src={`https://tile.openstreetmap.org/${z}/${((tx % n) + n) % n}/${ty}.png`} />);
+    }
+    body = <>
+      {tiles}
+      {places.map((p, i) => placeDot(p, ps[pins.length + i].x - left, ps[pins.length + i].y - top))}
+      {pins.map((p, i) => dot(p, ps[i].x - left, ps[i].y - top))}
+      <div className="absolute right-2 top-2 flex flex-col gap-1.5">
+        <button type="button" className="fs-map-zoom" aria-label="Zoom in" onClick={() => setZoom((v) => Math.min(6, v + 1))}><Plus size={18} /></button>
+        <button type="button" className="fs-map-zoom" aria-label="Zoom out" onClick={() => setZoom((v) => Math.max(-8, v - 1))}><Minus size={18} /></button>
+      </div>
+      <a className="fs-map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+    </>;
+  } else body = <div className="grid h-full place-items-center"><Loader2 className="animate-spin fs-muted" /></div>;
+  return <div ref={box} className="fs-map relative w-full overflow-hidden rounded-[1.1rem]" style={{ height: H }} data-testid="safety-map">{body}</div>;
 }
 
 /** `inHub`: WorkHub already shows the plugin's name over its tab, so only the family's name is shown here. */
 export default function FamilySafety({ say, inHub = false }: { say: (message: string) => void; inHub?: boolean }) {
   const { call, token } = useSafetyApi();
+  const { user } = useAuth() as { user?: { name?: string; username?: string; email?: string } | null };
   const [view, setView] = useState<View | null>(null);
-  const [error, setError] = useState<{ message: string; noFamily?: boolean } | null>(null);
-  const [tab, setTab] = useState<Tab>(() => { try { return (new URLSearchParams(window.location.hash.split("?")[1] || "").get("tab") as Tab) || "people"; } catch { return "people"; } });
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [native, setNative] = useState<NativeLocationStatus | null>(null);
   const [explain, setExplain] = useState(false);
+  const [sheet, setSheet] = useState<null | "add" | "places" | "drives" | "sos" | "settings">(() => { try { const t = new URLSearchParams(window.location.hash.split("?")[1] || "").get("tab"); return t === "places" || t === "drives" || t === "sos" ? t : null; } catch { return null; } });
   const [addPlace, setAddPlace] = useState<null | { name: string; lat?: number; lng?: number; radius: number; from?: string }>(null);
   const [webError, setWebError] = useState("");
+  const [guestMenu, setGuestMenu] = useState<Guest | null>(null);
 
   const load = useCallback(async () => {
-    try { const v = await call<View>(""); if (!v || !Array.isArray(v.members) || !v.settings) throw new Error("Family Safety can't be reached right now."); setView(v); setError(null); }
-    catch (e: any) { setError({ message: e.message, noFamily: e.code === "NO_FAMILY" }); }
+    try { const v = await call<View>(""); if (!v || !Array.isArray(v.members) || !v.settings) throw new Error("Family Safety can't be reached right now."); setView({ ...v, guests: Array.isArray(v.guests) ? v.guests : [] }); setError(null); }
+    catch (e: any) { setError(e.message); }
   }, [call]);
   useEffect(() => { void load(); const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000); return () => window.clearInterval(t); }, [load]);
   useEffect(() => { if (hasBackgroundLocation()) void nativeLocationStatus().then(setNative); }, []);
@@ -141,135 +195,139 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
     try {
       const r = await call<{ settings: Settings }>("/settings", { method: "POST", body: patch });
       setView((v) => (v ? { ...v, settings: r.settings } : v));
-      if (patch.sharing === false) { await stopNativeSharing(); say("Location sharing is off. Your family no longer sees where you are."); }
-      if (patch.sharing === true) say("Location sharing is on. Your family can see where you are.");
+      if (patch.sharing === false) { await stopNativeSharing(); say("Location sharing is off. Nobody sees where you are now."); }
+      if (patch.sharing === true) say("Location sharing is on. Your people can see where you are.");
       void load();
     } catch (e: any) { say(e.message); }
     finally { setBusy(false); }
   };
 
-  if (error) return <div className="fsafe mx-auto w-full max-w-[760px] pb-8 pt-2" data-testid="family-safety">
+  if (error && !view) return <div className="fsafe mx-auto w-full max-w-[760px] pb-8 pt-2" data-testid="family-safety">
     <div className="fs-card p-6 text-center">
       <ShieldCheck className="mx-auto fs-accent-text" size={36} />
       <h2 className="mt-3 text-xl font-black">Family Safety</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm fs-muted">{error.noFamily ? "Family Safety works inside your FamilyHub family. Start a family or join one with its code in FamilyHub, then everyone in it can choose to share their location here." : error.message}</p>
-      {!error.noFamily && <button type="button" className="fs-btn fs-ghost mt-4" onClick={() => void load()}><RefreshCw size={16} />Try again</button>}
+      <p className="mx-auto mt-2 max-w-md text-sm fs-muted">{error}</p>
+      <button type="button" className="fs-btn fs-ghost mt-4" onClick={() => void load()}><RefreshCw size={16} />Try again</button>
     </div>
   </div>;
   if (!view) return <div className="fsafe grid min-h-[40vh] place-items-center" data-testid="family-safety"><Loader2 className="animate-spin fs-muted" /></div>;
 
   const meMember = view.members.find((m) => m.me);
   const myFix = meMember?.fix ?? null;
-  const sharing = view.members.filter((m) => m.sharing && m.fix);
-  const center = myFix ?? (sharing.length ? { lat: sharing.reduce((a, m) => a + m.fix!.lat, 0) / sharing.length, lng: sharing.reduce((a, m) => a + m.fix!.lng, 0) / sharing.length } : places[0] ?? null);
   const sosNow = view.members.filter((m) => m.sos && !m.me);
-  const nameOf = (id: number) => view.members.find((m) => m.id === id)?.name ?? "Someone";
+  const people: Person[] = [
+    ...view.members.map((m, i): Person => ({ key: `m${m.id}`, name: m.name, me: m.me, color: COLORS[i % COLORS.length], sharing: m.sharing, fix: m.fix, member: m })),
+    ...view.guests.map((g, i): Person => ({ key: `g${g.id}`, name: g.name, me: false, color: COLORS[(view.members.length + i) % COLORS.length], sharing: g.sharing, fix: g.fix, guest: g })),
+  ];
+  const pins: Pin[] = people.filter((p) => p.sharing && p.fix).map((p) => ({ id: p.key, name: p.me ? "You" : p.name, color: p.color, lat: p.fix!.lat, lng: p.fix!.lng, me: p.me }));
+  const where = (p: Person) => {
+    if (p.guest && !p.guest.sharing) return "Hasn't shared yet · got your link";
+    if (p.member) return whereWords(p.member, places, myFix);
+    if (!p.fix) return "Waiting for their phone";
+    const at = places.find((pl) => distanceM(pl, p.fix!) <= pl.radius);
+    return at ? `At ${at.name}` : myFix ? `${sayDistance(distanceM(myFix, p.fix))} away` : "Sharing where they are";
+  };
+  const myName = (user?.name || user?.username || "").trim() || "Me";
 
-  return <div className="fsafe mx-auto w-full max-w-[760px] space-y-4 pb-8 pt-2" data-testid="family-safety">
+  return <div className="fsafe mx-auto w-full max-w-[760px] space-y-3 pb-8 pt-2" data-testid="family-safety">
     {sosNow.map((m) => <div key={m.id} className="fs-sos-alert flex flex-wrap items-center gap-3 p-4" role="alert">
       <AlertTriangle size={26} />
       <div className="min-w-0 flex-1"><p className="text-lg font-black">SOS from {m.name}</p><p className="text-sm opacity-90">{sayAgo(m.sos!.at, view.now)}{m.sos!.note ? ` · "${m.sos!.note}"` : ""}</p></div>
       {m.sos!.lat !== undefined && <a className="fs-btn !bg-white/20" href={mapsLink(m.sos!.lat!, m.sos!.lng!, m.name)} target="_blank" rel="noreferrer"><Navigation size={16} />Where they are</a>}
     </div>)}
 
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0"><p className="fs-eyebrow">{view.family.name}</p>{!inHub && <h1 className="text-[28px] font-black leading-tight">Family Safety</h1>}</div>
-      <button type="button" onClick={() => void load()} className="fs-btn fs-ghost !min-h-10" aria-label="Refresh"><RefreshCw size={16} /></button>
+    <header className="flex items-center justify-between gap-3">
+      <div className="min-w-0">{!inHub && <h1 className="text-[28px] font-black leading-tight">Family Safety</h1>}{!view.solo && <p className="fs-eyebrow">{view.family.name}</p>}</div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => void load()} className="fs-btn fs-ghost !min-h-10 !w-10 !p-0" aria-label="Refresh"><RefreshCw size={16} /></button>
+        <button type="button" onClick={() => setSheet("settings")} className="fs-btn fs-ghost !min-h-10 !w-10 !p-0" aria-label="Settings" data-testid="safety-settings"><Settings2 size={16} /></button>
+      </div>
     </header>
 
-    <section className="fs-card flex items-center gap-4 p-4" data-testid="safety-sharing">
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${settings?.sharing ? "fs-pill-accent" : "fs-soft"}`}><MapPin size={20} /></span>
+    <div className="fs-card p-2">
+      {pins.length ? <SafetyMap pins={pins} places={places} /> : <div className="fs-soft grid h-[220px] place-items-center p-6 text-center text-sm fs-muted">
+        <span><MapPin className="mx-auto mb-2 fs-accent-text" size={28} />Turn on sharing, or add someone, and you'll see everyone here on the map.</span></div>}
+    </div>
+
+    <section className="fs-card flex items-center gap-3 p-4" data-testid="safety-sharing">
       <div className="min-w-0 flex-1">
-        <p className="font-extrabold">{settings?.sharing ? "You're sharing your location" : "Your location isn't shared"}</p>
-        <p className="text-sm fs-muted">{settings?.sharing ? (hasBackgroundLocation() ? (native?.permission === "always" ? "Your family sees where you are, also while the app is closed." : "Your family sees where you are while Todo Super App is open.") : "Your family sees where you are while this page is open.") : "Only you can turn it on, and you can turn it off any time."}</p>
+        <p className="font-extrabold">{settings?.sharing ? "You're sharing where you are" : "Share where you are"}</p>
+        <p className="text-sm fs-muted">{settings?.sharing ? (hasBackgroundLocation() ? (native?.permission === "always" ? "Your people see you, also while the app is closed." : "Your people see you while the app is open.") : "Your people see you while this page is open.") : "Off. Only you can turn it on."}</p>
       </div>
-      <Switch on={!!settings?.sharing} disabled={busy} label="Share my location with my family" onChange={(v) => (v ? setExplain(true) : void save({ sharing: false }))} />
+      <Switch on={!!settings?.sharing} disabled={busy} label="Share my location" onChange={(v) => (v ? setExplain(true) : void save({ sharing: false }))} />
     </section>
     {settings?.sharing && hasBackgroundLocation() && native && native.permission !== "always" && <div className="fs-note flex flex-wrap items-center gap-3 p-4 text-sm font-semibold">
-      <span className="min-w-0 flex-1">{native.permission === "denied" ? "Location is turned off for Todo Super App, so nothing is shared. Turn it on in Settings to share." : "To keep sharing while the app is closed, set Location for Todo Super App to Always in Settings."}</span>
+      <span className="min-w-0 flex-1">{native.permission === "denied" ? "Location is off for Todo Super App, so nothing is shared. Turn it on in Settings." : "To keep sharing while the app is closed, set Location to Always in Settings."}</span>
       <button type="button" className="fs-btn fs-ghost !min-h-10" onClick={() => void openLocationSettings()}><Settings2 size={16} />Open Settings</button>
     </div>}
     {settings?.sharing && !hasBackgroundLocation() && webError && <div className="fs-note p-4 text-sm font-semibold">{webError}</div>}
-    {settings?.sharing && !hasBackgroundLocation() && !webError && isNativeApp() && <div className="fs-note p-4 text-sm font-semibold">Update Todo Super App to keep sharing while the app is closed. Until then it shares while Family Safety is open.</div>}
 
-    <div className="fs-tabs" role="tablist" aria-label="Family Safety">
-      {([["people", "People"], ["places", "Places"], ["drives", "Drives"], ["sos", "SOS"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className="fs-tab" onClick={() => setTab(id)} data-testid={`safety-tab-${id}`}>{label}</button>)}
+    <div className="fs-card divide-y" style={{ borderColor: "var(--fs-line)" }} data-testid="safety-people">
+      {people.map((p) => <div key={p.key} className="flex items-center gap-3 p-4" style={{ borderColor: "var(--fs-line)" }}>
+        <Avatar name={p.name} color={p.color} />
+        <button type="button" className="min-w-0 flex-1 text-left" disabled={!p.guest} onClick={() => p.guest && setGuestMenu(p.guest)}>
+          <p className="truncate font-extrabold">{p.me ? `${p.name === "You" ? myName : p.name} (you)` : p.name}</p>
+          <p className="text-sm fs-muted">{where(p)}{p.sharing && p.fix ? ` · ${sayAgo(p.fix.at, view.now)}` : ""}</p>
+          {p.member && <div className="mt-1 flex flex-wrap gap-1.5">
+            {p.member.sos && <span className="fs-pill fs-pill-danger">SOS</span>}
+            {p.member.driving && <span className="fs-pill fs-pill-accent"><Car size={12} />Driving</span>}
+            {p.member.sharing && p.member.fix?.battery != null && <span className={`fs-pill ${p.member.fix.battery <= 0.15 ? "fs-pill-warn" : ""}`}><BatteryMedium size={12} />{Math.round(p.member.fix.battery * 100)}%</span>}
+          </div>}
+        </button>
+        {p.sharing && p.fix && !p.me && <a href={`https://maps.apple.com/?daddr=${p.fix.lat},${p.fix.lng}`} target="_blank" rel="noreferrer" className="fs-btn fs-ghost !min-h-10 shrink-0" aria-label={`Directions to ${p.name}`}><Navigation size={16} /><span className="hidden sm:inline">Directions</span></a>}
+        {p.guest && <button type="button" className="fs-btn fs-ghost !min-h-10 !w-10 shrink-0 !p-0" aria-label={`Options for ${p.name}`} onClick={() => setGuestMenu(p.guest!)}><MoreHorizontal size={18} /></button>}
+      </div>)}
+      <div className="p-3"><button type="button" className="fs-btn fs-primary w-full !min-h-12 !text-base" onClick={() => setSheet("add")} data-testid="safety-add-person"><UserPlus size={18} />Add someone</button></div>
     </div>
 
-    {tab === "people" && <div className="space-y-4">
-      {center && sharing.length > 0 && <div className="fs-card p-3"><Radar members={view.members} places={places} center={center} /></div>}
-      <div className="fs-card divide-y" style={{ borderColor: "var(--fs-line)" }}>
-        {view.members.map((m) => <div key={m.id} className="flex items-center gap-3 p-4" style={{ borderColor: "var(--fs-line)" }}>
-          <Avatar name={m.name} color={colorOf(view.members, m.id)} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-extrabold">{m.name}{m.me ? " (you)" : ""}</p>
-            <p className="text-sm fs-muted">{whereWords(m, places, myFix)}{m.sharing && m.fix ? ` · ${sayAgo(m.fix.at, view.now)}` : ""}</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {m.sos && <span className="fs-pill fs-pill-danger">SOS</span>}
-              {m.driving && <span className="fs-pill fs-pill-accent"><Car size={12} />Driving</span>}
-              {m.sharing && m.fix?.battery != null && <span className={`fs-pill ${m.fix.battery <= 0.15 ? "fs-pill-warn" : ""}`}><BatteryMedium size={12} />{Math.round(m.fix.battery * 100)}%</span>}
-            </div>
-          </div>
-          {m.sharing && m.fix && <a href={mapsLink(m.fix.lat, m.fix.lng, m.me ? "You" : m.name)} target="_blank" rel="noreferrer" className="fs-btn fs-ghost !min-h-10 shrink-0" aria-label={`Open where ${m.name} is in Maps`}><Navigation size={16} /><span className="hidden sm:inline">Maps</span></a>}
-        </div>)}
+    <div className="grid grid-cols-3 gap-2">
+      <button type="button" className="fs-card fs-tile" onClick={() => setSheet("places")} data-testid="safety-open-places"><Home size={20} className="fs-accent-text" /><span>Places</span></button>
+      <button type="button" className="fs-card fs-tile" onClick={() => setSheet("drives")} data-testid="safety-open-drives"><Car size={20} className="fs-accent-text" /><span>Drives</span></button>
+      <button type="button" className="fs-card fs-tile" onClick={() => setSheet("sos")} data-testid="safety-open-sos"><AlertTriangle size={20} className="fs-danger-text" /><span>SOS</span></button>
+    </div>
+
+    {sheet === "add" && <AddPerson call={call} say={say} myName={myName} onClose={() => setSheet(null)} onAdded={() => void load()} />}
+    {guestMenu && <GuestSheet guest={guestMenu} call={call} say={say} myName={myName} onClose={() => setGuestMenu(null)} onChanged={() => { setGuestMenu(null); void load(); }} />}
+
+    {sheet === "places" && <Sheet title="Places" onClose={() => setSheet(null)}>
+      <div className="space-y-3">
+        <p className="text-sm fs-muted">Get a notification when someone arrives at or leaves one of these.</p>
+        <button type="button" className="fs-btn fs-primary w-full" onClick={() => { setSheet(null); setAddPlace({ name: "", radius: 150 }); }} data-testid="safety-add-place"><Plus size={16} />Add a place</button>
+        {places.length === 0 ? <p className="fs-soft p-4 text-center text-sm fs-muted">No places yet. Add Home first, then school or work.</p>
+          : <div className="divide-y" style={{ borderColor: "var(--fs-line)" }}>{places.map((p) => {
+            const here = view.members.filter((m) => m.inside.includes(p.id));
+            return <div key={p.id} className="flex items-center gap-3 py-3" style={{ borderColor: "var(--fs-line)" }}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl fs-pill-accent">{/^home$/i.test(p.name) ? <Home size={18} /> : <MapPin size={18} />}</span>
+              <div className="min-w-0 flex-1"><p className="truncate font-extrabold">{p.name}</p><p className="text-sm fs-muted">{here.length ? `Here now: ${here.map((m) => (m.me ? "you" : m.name.split(" ")[0])).join(", ")}` : `${sayDistance(p.radius)} around it`}</p></div>
+              <button type="button" className="fs-btn fs-ghost !min-h-10" aria-label={`Remove ${p.name}`} onClick={async () => {
+                if (!window.confirm(`Remove ${p.name}? Nobody gets alerts for it after that.`)) return;
+                try { const r = await call<{ places: SafetyPlace[] }>("/places", { method: "POST", body: { remove: p.id } }); setView((v) => (v ? { ...v, places: r.places } : v)); } catch (e: any) { say(e.message); }
+              }}><Trash2 size={16} /></button>
+            </div>;
+          })}</div>}
       </div>
-      {view.events.length > 0 && <div className="fs-card p-4">
-        <p className="fs-eyebrow mb-2">Latest</p>
-        <ul className="space-y-2">
-          {view.events.filter((e) => e.kind !== "drive").slice(0, 12).map((e) => <li key={e.id} className="flex items-center gap-2 text-sm">
-            <span className={`fs-pill ${e.kind === "sos" ? "fs-pill-danger" : e.kind === "arrive" ? "fs-pill-accent" : ""}`}>{e.kind === "arrive" ? "Arrived" : e.kind === "leave" ? "Left" : e.kind === "sos" ? "SOS" : "Safe"}</span>
-            <span className="min-w-0 flex-1 truncate">{nameOf(e.userId)}{e.placeName ? ` · ${e.placeName}` : ""}</span>
-            <span className="shrink-0 fs-muted">{sayAgo(e.at, view.now)}</span>
-          </li>)}
-        </ul>
-      </div>}
-      <div className="fs-card space-y-3 p-4">
-        <p className="fs-eyebrow">Your settings</p>
-        <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Arrival and departure alerts</span><span className="block text-sm fs-muted">A notification when someone arrives at or leaves a saved place</span></span>
+    </Sheet>}
+    {sheet === "drives" && <Sheet title="Drives" onClose={() => setSheet(null)}><Drives view={view} /></Sheet>}
+    {sheet === "sos" && <Sheet title="SOS" onClose={() => setSheet(null)}><Sos view={view} call={call} say={say} reload={load} /></Sheet>}
+    {sheet === "settings" && <Sheet title="Settings" onClose={() => setSheet(null)}>
+      <div className="space-y-4">
+        <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Arrival and departure alerts</span><span className="block text-sm fs-muted">When someone gets to or leaves a saved place</span></span>
           <Switch on={!!settings?.alerts} disabled={busy} label="Arrival and departure alerts" onChange={(v) => void save({ alerts: v })} /></label>
-        <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Show my drives to my family</span><span className="block text-sm fs-muted">Your driving reports, kept only while you share your location</span></span>
+        <label className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block font-bold">Show my drives</span><span className="block text-sm fs-muted">Your driving reports, for your family to see</span></span>
           <Switch on={!!settings?.shareDrives} disabled={busy} label="Show my drives to my family" onChange={(v) => void save({ shareDrives: v })} /></label>
         <button type="button" className="fs-btn fs-danger-soft w-full" onClick={async () => {
           if (!window.confirm("Delete everything Family Safety kept about you? Sharing turns off, and your location, drives and alerts are deleted.")) return;
-          try { await call("/me", { method: "DELETE" }); await stopNativeSharing(); say("Your Family Safety data is deleted."); void load(); } catch (e: any) { say(e.message); }
+          try { await call("/me", { method: "DELETE" }); await stopNativeSharing(); say("Your Family Safety data is deleted."); setSheet(null); void load(); } catch (e: any) { say(e.message); }
         }}><Trash2 size={16} />Delete my Family Safety data</button>
       </div>
-    </div>}
+    </Sheet>}
 
-    {tab === "places" && <div className="space-y-4">
-      <div className="fs-card p-4">
-        <p className="text-sm fs-muted">Everyone in your family who turned on alerts gets a notification when someone sharing their location arrives at or leaves one of these places.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="fs-btn fs-primary" onClick={() => setAddPlace({ name: "", radius: 150 })} data-testid="safety-add-place"><Plus size={16} />Add a place</button>
-        </div>
-      </div>
-      {places.length === 0 ? <div className="fs-card p-6 text-center text-sm fs-muted">No places yet. Add Home first, then school, work or practice.</div>
-        : <div className="fs-card divide-y" style={{ borderColor: "var(--fs-line)" }}>{places.map((p) => {
-          const here = view.members.filter((m) => m.inside.includes(p.id));
-          return <div key={p.id} className="flex items-center gap-3 p-4" style={{ borderColor: "var(--fs-line)" }}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl fs-pill-accent">{/^home$/i.test(p.name) ? <Home size={18} /> : <MapPin size={18} />}</span>
-            <div className="min-w-0 flex-1"><p className="truncate font-extrabold">{p.name}</p><p className="text-sm fs-muted">{here.length ? `Here now: ${here.map((m) => (m.me ? "you" : m.name.split(" ")[0])).join(", ")}` : `${sayDistance(p.radius)} around it`}</p></div>
-            <a href={mapsLink(p.lat, p.lng, p.name)} target="_blank" rel="noreferrer" className="fs-btn fs-ghost !min-h-10" aria-label={`Open ${p.name} in Maps`}><Navigation size={16} /></a>
-            <button type="button" className="fs-btn fs-ghost !min-h-10" aria-label={`Remove ${p.name}`} onClick={async () => {
-              if (!window.confirm(`Remove ${p.name}? Nobody gets alerts for it after that.`)) return;
-              try { const r = await call<{ places: SafetyPlace[] }>("/places", { method: "POST", body: { remove: p.id } }); setView((v) => (v ? { ...v, places: r.places } : v)); } catch (e: any) { say(e.message); }
-            }}><Trash2 size={16} /></button>
-          </div>;
-        })}</div>}
-    </div>}
-
-    {tab === "drives" && <Drives view={view} />}
-
-    {tab === "sos" && <Sos view={view} call={call} say={say} reload={load} />}
-
-    {explain && <Sheet title="Share your location?" onClose={() => setExplain(false)}>
+    {explain && <Sheet title="Share where you are?" onClose={() => setExplain(false)}>
       <div className="space-y-3 text-sm">
-        <p>Everyone in <b>{view.family.name}</b> will see where you are, when your phone last checked in and its battery.</p>
-        <p>They'll get an alert when you arrive at or leave a place your family saved, if they turned alerts on.</p>
-        <p>Your drives are kept for your own driving reports. Your family sees them only if you choose to show them.</p>
+        <p>{view.solo ? "The people you add" : <>Everyone in <b>{view.family.name}</b> and the people you add</>} will see where you are and when your phone last checked in.</p>
         {hasBackgroundLocation() ? <p className="fs-soft p-3">Your iPhone will ask to use your location. To keep sharing while the app is closed, choose <b>Allow While Using App</b>, then <b>Change to Always Allow</b> when it asks again.</p>
           : <p className="fs-soft p-3">{isNativeApp() ? "This version of the app shares while Family Safety is open." : "On the website, your location is shared only while this page is open. Your browser will ask first."}</p>}
-        <p className="fs-muted">You can turn sharing off at any time, here.</p>
+        <p className="fs-muted">You can turn it off any time, here.</p>
       </div>
       <div className="mt-5 flex gap-2">
         <button type="button" className="fs-btn fs-ghost flex-1" onClick={() => setExplain(false)}>Not now</button>
@@ -279,6 +337,59 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
 
     {addPlace && <PlaceSheet draft={addPlace} setDraft={setAddPlace} members={view.members} call={call} say={say} onSaved={(p) => setView((v) => (v ? { ...v, places: p } : v))} />}
   </div>;
+}
+
+/** The link for someone added by link, and the words to text them (the owner: "send a message with link"). */
+const linkFor = (token: string) => `${webOrigin()}/where/${token}`;
+async function sendLink(name: string, myName: string, token: string, say: (m: string) => void): Promise<void> {
+  const url = linkFor(token), text = inviteMessage(name, myName, url);
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); say("The message and link are copied. Paste them into a text."); } catch { window.location.href = `sms:&body=${encodeURIComponent(text)}`; }
+}
+
+function AddPerson({ call, say, myName, onClose, onAdded }: { call: ReturnType<typeof useSafetyApi>["call"]; say: (m: string) => void; myName: string; onClose: () => void; onAdded: () => void }) {
+  const [name, setName] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState<{ name: string; token: string } | null>(null);
+  const go = async () => {
+    const n = name.trim(); if (!n) return;
+    setSending(true);
+    try {
+      const r = await call<{ token: string }>("/invite", { method: "POST", body: { name: n, fromName: myName } });
+      setSent({ name: n, token: r.token }); onAdded();
+      await sendLink(n, myName, r.token, say);
+    } catch (e: any) { say(e.message); }
+    finally { setSending(false); }
+  };
+  return <Sheet title={sent ? `${sent.name} is added` : "Add someone"} onClose={onClose}>
+    {!sent ? <div className="space-y-4">
+      <p className="text-sm fs-muted">Text them a link. They tap it to see where you are on a map, and can share where they are back. No app or sign-in needed.</p>
+      <label className="block"><span className="mb-1 block text-sm font-bold">Their name</span>
+        <input className="fs-input" value={name} autoFocus maxLength={40} placeholder="Mom, Jayden, Grandpa…" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} data-testid="safety-add-name" /></label>
+      <button type="button" className="fs-btn fs-primary w-full !min-h-12 !text-base" disabled={sending || !name.trim()} onClick={() => void go()} data-testid="safety-send-link">{sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}Send them a link</button>
+    </div> : <div className="space-y-3">
+      <p className="text-sm">When {sent.name} taps the link, they'll see where you are. If they share back, they show up on your map.</p>
+      <button type="button" className="fs-btn fs-primary w-full" onClick={() => void sendLink(sent.name, myName, sent.token, say)}><Send size={16} />Send the link again</button>
+      <button type="button" className="fs-btn fs-ghost w-full" onClick={async () => { try { await navigator.clipboard.writeText(linkFor(sent.token)); say("Link copied."); } catch { say(linkFor(sent.token)); } }}><Copy size={16} />Copy the link</button>
+      <button type="button" className="fs-btn fs-ghost w-full" onClick={onClose}>Done</button>
+    </div>}
+  </Sheet>;
+}
+
+function GuestSheet({ guest, call, say, myName, onClose, onChanged }: { guest: Guest; call: ReturnType<typeof useSafetyApi>["call"]; say: (m: string) => void; myName: string; onClose: () => void; onChanged: () => void }) {
+  return <Sheet title={guest.name} onClose={onClose}>
+    <div className="space-y-3">
+      <p className="text-sm fs-muted">Added by link. {guest.sharing ? "They're sharing where they are." : "They haven't shared where they are yet."}</p>
+      <button type="button" className="fs-btn fs-primary w-full" onClick={async () => {
+        try { const r = await call<{ token: string }>("/guests", { method: "POST", body: { renew: guest.id } }); await sendLink(guest.name, myName, r.token, say); onChanged(); } catch (e: any) { say(e.message); }
+      }}><Send size={16} />Send a new link</button>
+      <p className="text-xs fs-muted">A new link stops the old one from working.</p>
+      <button type="button" className="fs-btn fs-danger-soft w-full" onClick={async () => {
+        if (!window.confirm(`Remove ${guest.name}? Their link stops working and they won't see where you are.`)) return;
+        try { await call("/guests", { method: "POST", body: { remove: guest.id } }); say(`${guest.name} is removed.`); onChanged(); } catch (e: any) { say(e.message); }
+      }}><Trash2 size={16} />Remove {guest.name}</button>
+    </div>
+  </Sheet>;
 }
 
 function PlaceSheet({ draft, setDraft, members, call, say, onSaved }: {

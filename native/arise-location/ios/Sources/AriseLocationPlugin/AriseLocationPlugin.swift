@@ -7,6 +7,10 @@
 //   status()                       -> { permission: "always" | "whenInUse" | "denied" | "notAsked", running }
 //   setPlaces({ places })          the family's places to watch for arrivals and departures
 //   openSettings()                 this app's page in the Settings app
+//   snapshot({ width, height, points, dark })
+//                                  -> { image, points: [{ x, y }] }: a real Apple Maps picture that fits every point,
+//                                  and where each one is on it, for Family Safety's map (Dec 29, 2026). It needs no
+//                                  location permission and sends nothing anywhere but Apple's map service.
 //
 // How it works while the app is closed: iOS wakes the app for significant moves (about 500 m) and when the phone
 // crosses one of the family's places, and the app sends that reading. The app has no "location" background mode
@@ -18,6 +22,7 @@
 import Foundation
 import Capacitor
 import CoreLocation
+import MapKit
 import Security
 import UIKit
 
@@ -30,7 +35,8 @@ public class AriseLocationPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPlaces", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "snapshot", returnType: CAPPluginReturnPromise)
     ]
 
     override public func load() {
@@ -60,6 +66,54 @@ public class AriseLocationPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func setPlaces(_ call: CAPPluginCall) {
         let places = call.getArray("places") as? [[String: Any]] ?? []
         DispatchQueue.main.async { FamilyLocationSender.shared.watch(places: places); call.resolve() }
+    }
+
+    private func number(_ v: Any?) -> Double? {
+        if let d = v as? Double { return d }
+        if let n = v as? NSNumber { return n.doubleValue }
+        return nil
+    }
+
+    @objc func snapshot(_ call: CAPPluginCall) {
+        let width = min(1200, max(80, call.getDouble("width") ?? 360))
+        let height = min(1200, max(80, call.getDouble("height") ?? 260))
+        let dark = call.getBool("dark") ?? false
+        let raw = call.getArray("points") as? [[String: Any]] ?? []
+        var coords: [CLLocationCoordinate2D] = []
+        for p in raw.prefix(60) {
+            if let lat = number(p["lat"]), let lng = number(p["lng"]), abs(lat) <= 90, abs(lng) <= 180 {
+                coords.append(CLLocationCoordinate2D(latitude: lat, longitude: lng))
+            }
+        }
+        guard let first = coords.first else { call.reject("Nothing to show on the map."); return }
+        var rect = MKMapRect.null
+        for c in coords {
+            let p = MKMapPoint(c)
+            rect = rect.union(MKMapRect(x: p.x, y: p.y, width: 0, height: 0))
+        }
+        // At least about a kilometer across, and room around the edges so nobody sits on the border.
+        let least = MKMapPointsPerMeterAtLatitude(first.latitude) * 1000
+        if rect.size.width < least { rect = rect.insetBy(dx: -(least - rect.size.width) / 2, dy: 0) }
+        if rect.size.height < least { rect = rect.insetBy(dx: 0, dy: -(least - rect.size.height) / 2) }
+        rect = rect.insetBy(dx: -rect.size.width * 0.2, dy: -rect.size.height * 0.2)
+        DispatchQueue.main.async {
+            let options = MKMapSnapshotter.Options()
+            options.mapRect = rect
+            options.size = CGSize(width: width, height: height)
+            options.traitCollection = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
+            let shooter = MKMapSnapshotter(options: options)
+            shooter.start(with: DispatchQueue.global(qos: .userInitiated)) { shot, error in
+                guard let shot = shot, let data = shot.image.jpegData(compressionQuality: 0.85) else {
+                    call.reject(error?.localizedDescription ?? "The map couldn't be drawn."); return
+                }
+                var points: [[String: Double]] = []
+                for c in coords {
+                    let at = shot.point(for: c)
+                    points.append(["x": Double(at.x), "y": Double(at.y)])
+                }
+                call.resolve(["image": "data:image/jpeg;base64," + data.base64EncodedString(), "points": points, "width": width, "height": height])
+            }
+        }
     }
 
     @objc func openSettings(_ call: CAPPluginCall) {

@@ -40,8 +40,13 @@ export type MemberSafety = {
   events: SafetyEvent[];
   sos: SafetySos | null;
 };
-/** What the family shares: the places that send alerts. */
-export type FamilySafety = { places: SafetyPlace[] };
+/** Someone added with a link (Dec 29, 2026, the owner: "send a message with link & the person receiving shouldn't
+ *  have to log in"). They open the link in any browser: they see where the person who sent it is, and can share where
+ *  they are back, while the page is open. Only a hash of the link's secret is kept (`key`). */
+export type SafetyGuest = { id: string; name: string; key: string; by: number; fromName: string; created: number; sharing: boolean; fix: SafetyFix | null };
+/** What the family shares: the places that send alerts, and the people added by link. */
+export type FamilySafety = { places: SafetyPlace[]; guests: SafetyGuest[] };
+export const MAX_GUESTS = 30;
 
 export const MAX_PLACES = 20;
 export const MAX_DRIVES = 30;
@@ -61,7 +66,7 @@ export const HARD_MS2 = 3.5;
 export const FAST_KPH = 129;
 
 export const emptyMember = (): MemberSafety => ({ sharing: false, shareDrives: false, alerts: true, fix: null, inside: [], drive: null, drives: [], events: [], sos: null });
-export const emptyFamily = (): FamilySafety => ({ places: [] });
+export const emptyFamily = (): FamilySafety => ({ places: [], guests: [] });
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -105,7 +110,26 @@ export function cleanFamily(raw: any): FamilySafety {
     const c = cleanPlace(p);
     if (c && !seen.has(c.id) && places.length < MAX_PLACES) { seen.add(c.id); places.push(c); }
   }
-  return { places };
+  const guests: SafetyGuest[] = [];
+  for (const g of Array.isArray(raw?.guests) ? raw.guests : []) {
+    const c = cleanGuest(g);
+    if (c && !seen.has(c.id) && guests.length < MAX_GUESTS) { seen.add(c.id); guests.push(c); }
+  }
+  return { places, guests };
+}
+
+export function cleanGuest(raw: any): SafetyGuest | null {
+  if (!raw || typeof raw !== "object" || !idOk(raw.id) || typeof raw.key !== "string" || !/^[a-f0-9]{64}$/.test(raw.key)) return null;
+  const name = text(raw.name, 40), by = num(raw.by), created = num(raw.created) ?? 0;
+  if (!name || by === null || !Number.isSafeInteger(by)) return null;
+  const sharing = raw.sharing === true;
+  return { id: raw.id, name, key: raw.key, by, fromName: text(raw.fromName, 40) || "Someone", created, sharing, fix: sharing && raw.fix ? cleanFix(raw.fix, num(raw.fix?.at) ?? 0) : null };
+}
+
+/** The words that go with a link, ready for a text message. */
+export function inviteMessage(guestName: string, fromName: string, url: string): string {
+  const first = guestName.trim().split(/\s+/)[0] || "Hi";
+  return `${first}, here's where I am, live: ${url}\nTap it to see me on a map. You can share where you are back if you want. No app or sign-in needed. – ${fromName}`;
 }
 
 /** A stored record read back (anything missing or broken falls back to the defaults). */
@@ -238,4 +262,4 @@ export function alertFor(e: SafetyEvent, who: string): { title: string; body: st
 export const mapsLink = (lat: number, lng: number, label?: string) => `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent(label || "Location")}`;
 
 /** The words the iPhone asks with (arisetodo/ios-app/configure-ios.py reads the same sentences from here in tests). */
-export const LOCATION_ALWAYS_REASON = "If you turn on location sharing in Family Safety, Todo Super App shares your location with the family members in your FamilyHub, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety.";
+export const LOCATION_ALWAYS_REASON = "If you turn on location sharing in Family Safety, Todo Super App shares your location with your FamilyHub family and the people you add in Family Safety, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety.";

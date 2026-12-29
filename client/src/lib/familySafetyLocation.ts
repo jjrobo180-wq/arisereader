@@ -68,3 +68,13 @@ export function watchWebLocation(token: string, onError: (message: string) => vo
   const id = navigator.geolocation.watchPosition((p) => send(fixFrom(p)), (e) => onError(e.code === 1 ? "Location is turned off for this site. Allow it in your browser's settings to share it." : "Your location couldn't be found just now."), { enableHighAccuracy: true, maximumAge: 30_000, timeout: 30_000 });
   return () => navigator.geolocation.clearWatch(id);
 }
+
+/** A real Apple Maps picture that fits every point, and where each point is on it (native/arise-location snapshot).
+ *  Null where the app can't draw one (the website, or an app from before it could): the map then uses map tiles. */
+export async function appleMapPicture(width: number, height: number, points: { lat: number; lng: number }[], dark: boolean): Promise<{ image: string; points: { x: number; y: number }[] } | null> {
+  if (!hasBackgroundLocation() || !points.length) return null;
+  try {
+    const r = await nativeCall(PLUGIN, "AriseLocation", "snapshot", { width: Math.round(width), height: Math.round(height), points, dark });
+    return typeof r?.image === "string" && r.image.startsWith("data:image/") && Array.isArray(r.points) && r.points.length === points.length ? { image: r.image, points: r.points } : null;
+  } catch { return null; }
+}
