@@ -226,7 +226,7 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   // light gray page, and a dark menu the page slides aside to show (canvas "Spotlight theme").
   { id: "spotlight", label: "Spotlight", detail: "A dark band with a big hello on Home, soft white cards, and a dark menu the page slides aside to show." },
   // White (the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors", for people who aren't
-  // tech savvy; canvas "Minimal themes for Arise To Do", White with menu 2): a plain white page, black buttons, thin
+  // tech savvy; canvas "Minimal themes" (for the To Do app), White with menu 2): a plain white page, black buttons, thin
   // gray lines, and on a phone a tab bar that is always there with words under every button (Home, To-dos, Calendar,
   // Notes, More).
   { id: "simple", label: "White", detail: "Plain white with black buttons, and the menu always at the bottom with a word under every button." },

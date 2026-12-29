@@ -74,7 +74,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <span className="spot-bar-me" aria-hidden>{initials}</span>You
     </button>
   </nav>;
-  // White (look "simple", the owner, Dec 29, 2026, canvas "Minimal themes for Arise To Do", menu 2): a plain white
+  // White (look "simple", the owner, Dec 29, 2026, canvas "Minimal themes" (for the To Do app), menu 2): a plain white
   // bar that is always there, with a word under every button: Home, To-dos, Calendar, Notes and More. More opens one
   // white sheet with the plugins, AI and every setting; a round black + above the bar adds something.
   const simple = look === "simple";

@@ -1,5 +1,5 @@
 /* White (MenuLook "simple", the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors"; canvas
-   "Minimal themes for Arise To Do", White with menu 2). A plain white page, black for what you tap, thin gray lines,
+   "Minimal themes" (for the To Do app), White with menu 2). A plain white page, black for what you tap, thin gray lines,
    no shadows or colours of its own. On a phone the tab bar is always there with a word under every button
    (components/family-hub/PhoneTabBar.tsx), and a round black + above it adds something. */
 
@@ -53,7 +53,7 @@
 [data-quiet-look="simple"] :is(.hub-store-btn, [data-testid$="-add-button"]):hover { background: #333333 !important; }
 
 /* Its plugins menu: an app grid, every plugin a big square button with its name under it (the owner, Dec 29, 2026:
-   "change plugin menu to 1", canvas "Minimal themes for Arise To Do", menu 1). The tab bar stays in view below it. */
+   "change plugin menu to 1", canvas "Minimal themes" (for the To Do app), menu 1). The tab bar stays in view below it. */
 .plm-simple-grid .plm-sg-panel { left: 0; right: 0; bottom: 0; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px); box-sizing: border-box;
   padding: 14px 18px calc(96px + env(safe-area-inset-bottom, 0px)); border-radius: 22px 22px 0 0; background: #ffffff; color: #111111;
   font-family: Inter, -apple-system, system-ui, sans-serif; animation: plm-up .28s cubic-bezier(.2,.8,.2,1); }
