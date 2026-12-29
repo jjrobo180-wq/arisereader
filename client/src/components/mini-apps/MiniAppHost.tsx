@@ -49,7 +49,7 @@ export default function MiniAppHost({ app, token, onClose }: { app: MiniApp; tok
       <button type="button" onClick={onClose} aria-label="Back" className="grid h-10 w-10 place-items-center rounded-full text-[var(--s-text,#1d1b1a)]"><ChevronLeft className="h-5 w-5" /></button>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[16px] font-bold text-[var(--s-text,#1d1b1a)]">{title}</p>
-        <p className="truncate text-[11.5px] text-[var(--s-sub,#6e6763)]">Mini app by Arise · Rated {app.age}</p>
+        <p className="truncate text-[11.5px] text-[var(--s-sub,#6e6763)]">Plugin by Arise · Rated {app.age}</p>
       </div>
       <button type="button" onClick={() => setReport("open")} aria-label="Report a problem" className="grid h-10 w-10 place-items-center rounded-full text-[var(--s-sub,#6e6763)]" data-testid="mini-app-report"><Flag className="h-4 w-4" /></button>
     </div>

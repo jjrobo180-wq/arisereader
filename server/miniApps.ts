@@ -39,30 +39,30 @@ export function registerMiniAppRoutes(app: Express, auth: RequestHandler, deps: 
   });
   app.get("/api/mini-apps/:id/page", (req, res) => {
     const e = miniCatalog().find((x) => x.app.id === String(req.params.id));
-    if (!e) return res.status(404).json({ message: "That mini app isn't here." });
+    if (!e) return res.status(404).json({ message: "That plugin isn't here." });
     res.set("Cache-Control", "no-cache");
     res.json({ id: e.app.id, version: e.app.version, html: withSdk(e.html) });
   });
   app.get("/mini-apps/:id/run", (req, res) => {
     const e = miniCatalog().find((x) => x.app.id === String(req.params.id));
-    if (!e) return res.status(404).type("text/plain").send("That mini app isn't here.");
+    if (!e) return res.status(404).type("text/plain").send("That plugin isn't here.");
     res.set({ "Content-Security-Policy": MINI_CSP, "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
     res.type("html").send(withSdk(e.html));
   });
   app.get("/mini-apps", (_req, res) => {
     const list = miniCatalog().map((e) => e.app);
-    res.type("html").send(page("Arise mini apps", `<h1>Arise mini apps</h1><p>Mini apps made by Arise for the Todo Super App (HTML5 plug-ins). Each runs sealed off: no internet, no access to your other data, and every one is rated 4+. Open one on an iPhone with Todo Super App to use it in the app.</p>
+    res.type("html").send(page("Plugins by Arise", `<h1>Plugins by Arise</h1><p>Plugins made by Arise for the Todo Super App (HTML5 plug-ins, App Store guideline 4.7). Each runs sealed off: no internet, no access to your other data, and every one is rated 4+. Open one on an iPhone with Todo Super App to use it in the app.</p>
 <ul>${list.map((a) => `<li><a href="/mini-apps/${a.id}"><b>${esc(a.name)}</b></a><br>${esc(a.tagline)}<br><span class="tag">${esc(a.category)} · Rated ${a.age} · Version ${a.version}</span></li>`).join("")}</ul>`));
   });
   app.get("/mini-apps/:id", (req, res) => {
     const a = miniCatalog().find((x) => x.app.id === String(req.params.id))?.app;
-    if (!a) return res.status(404).type("html").send(page("Not found", `<h1>That mini app isn't here.</h1><p><a href="/mini-apps">See every mini app</a></p>`));
-    res.type("html").send(page(a.name, `<p><a href="/mini-apps">All mini apps</a></p><h1>${esc(a.name)}</h1><p>${esc(a.description)}</p><p class="tag">${esc(a.category)} · Rated ${a.age} · Made by Arise</p>
+    if (!a) return res.status(404).type("html").send(page("Not found", `<h1>That plugin isn't here.</h1><p><a href="/mini-apps">See every plugin</a></p>`));
+    res.type("html").send(page(a.name, `<p><a href="/mini-apps">All plugins</a></p><h1>${esc(a.name)}</h1><p>${esc(a.description)}</p><p class="tag">${esc(a.category)} · Rated ${a.age} · Made by Arise</p>
 <iframe class="run" title="${esc(a.name)}" src="/mini-apps/${a.id}/run" sandbox="allow-scripts allow-forms"></iframe>`));
   });
   app.post("/api/mini-apps/:id/report", auth, async (req: any, res) => {
     const id = String(req.params.id);
-    if (!miniCatalog().some((x) => x.app.id === id)) return res.status(404).json({ message: "That mini app isn't here." });
+    if (!miniCatalog().some((x) => x.app.id === id)) return res.status(404).json({ message: "That plugin isn't here." });
     const why = String(req.body?.why ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
     let list: unknown[] = [];
     try { list = JSON.parse((await deps.getSetting(MINI_REPORTS_KEY)) || "[]"); } catch { list = []; }
