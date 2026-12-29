@@ -29,8 +29,8 @@ test("every look's plugin rows can be removed, with Edit at the plugins' heading
   assert.match(menu, /data-testid="phone-look-remove-yes">Remove Plugin</);
   assert.match(menu, /window\.addEventListener\("keydown", esc, true\)/, "Escape closes the question, not the menu");
   assert.match(menu, /if \(!item\.onRemove\) return editing/, "rows that can't go get no minus");
-  // Quiet, Finder, iPad, Lilac, Spotlight, Rail and Night each draw the question.
-  assert.equal((menu.match(/\{ask\}/g) || []).length, 7);
+  // Quiet, Finder, iPad, Lilac, Spotlight, Rail, Night and White's app grid (Dec 29, 2026) each draw the question.
+  assert.equal((menu.match(/\{ask\}/g) || []).length, 8);
   for (const heading of [`pluginsLabel("Plugins")`, `pluginsLabel("ALL PLUGINS", "plm-ilabel")`, `pluginsLabel("Your plugins", "plm-spot-label")`, `pluginsLabel("Plugins", "plm-nlabel")`]) assert.ok(menu.includes(heading), heading);
   assert.doesNotMatch(menu, /\{label\("Plugins"\)\}/);
   const css = read("client/src/quiet-menu.css");

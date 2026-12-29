@@ -44,3 +44,12 @@ test("its styles: white, black and thin gray lines, on a phone and a computer", 
   assert.match(read("client/src/components/family-hub/PhoneLookMenu.tsx"), /import "@\/simple\.css";/);
   assert.doesNotMatch(css, /gradient/);
 });
+
+test("White's plugins menu is an app grid: big square buttons with names, Edit to remove, Add more for the Store", () => {
+  const menu = read("client/src/components/family-hub/PhoneLookMenu.tsx");
+  assert.match(menu, /if \(look === "simple"\) \{/);
+  assert.match(menu, /className="plm-sg-grid">\{tiles\.map\(tile\)\}/);
+  assert.match(menu, /className="plm-sg-minus" aria-label=\{`Remove \$\{item\.label\}`\}/);
+  assert.match(menu, />Add more plugins<\/button>/);
+  assert.match(read("client/src/simple.css"), /\.plm-sg-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+});

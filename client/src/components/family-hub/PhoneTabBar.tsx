@@ -88,10 +88,11 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       {onNotes && <button type="button" onClick={() => { shutAll(); onNotes(); }} aria-current={notes && !pluginsOpen && !youOpen ? "page" : undefined} data-testid={id("tab-notes")}>{sIcon(<><path d="M6 3h9l3 3v15H6z" /><path d="M9 11h6M9 15h6" /></>)}Notes</button>}
       <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen || pluginsOpen ? "page" : undefined} data-testid={id("tab-more")}>{sIcon(<><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>)}More</button>
     </nav>
-    <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
-      className={`simple-add ${pluginsOpen || youOpen ? "z-[61]" : "z-[45]"} ${phoneOnly}`}>
+    {/* Hidden while the plugins or More are open, so it never sits on top of them. */}
+    {!pluginsOpen && !youOpen && <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
+      className={`simple-add z-[45] ${phoneOnly}`}>
       <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg>
-    </button>
+    </button>}
   </>;
   // White's More sheet: the plugins and AI first, then the same settings the You sheet has.
   const moreFirst: { title: string; items: TabSheetItem[] }[] = simple ? [{ title: "", items: [

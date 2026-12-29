@@ -371,8 +371,42 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {icon && <Lightbulb className="h-4 w-4 shrink-0" aria-hidden />}{tipsItem.label}</button> : null;
   const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}</>;
 
-  // White (look "simple") opens its plugins the Quiet way, in plain white with black (simple.css).
-  if (look === "quiet" || look === "simple") return <div className={`plm plm-quiet${look === "simple" ? " plm-simple" : ""}${closing ? " plm-closing" : ""}`} data-quiet-look={look} data-testid={testId}>
+  // White (look "simple"): every plugin as a big square button with its name under it, like an iPhone's Home Screen
+  // (the owner, Dec 29, 2026: "change plugin menu to 1", the app grid on the canvas "Minimal themes for Arise To Do").
+  // Search and Notifications on top, Edit for the red minuses that remove a plugin, Add more for the Plugin Store.
+  if (look === "simple") {
+    const { essentials, rest } = splitMenuEssentials(plugins, (x) => x.id);
+    const tiles = [...(home ? [home] : []), ...essentials, ...rest, ...(tipsItem ? [tipsItem] : [])];
+    const tile = (item: PhoneMenuItem) => <div key={item.id} className="plm-sg-cell">
+      <button type="button" className="plm-sg-tile" aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+        <span className="plm-sg-icon" aria-hidden>{item.id === "home" ? <HomeIcon /> : item.icon}</span>
+        <span className="plm-sg-name">{item.label}</span>
+        {!!item.badge && <span className="plm-sg-badge">{item.badge}</span>}
+      </button>
+      {editing && item.onRemove && <button type="button" className="plm-sg-minus" aria-label={`Remove ${item.label}`} onClick={() => { haptic("selection"); setAsking(item); }} data-testid={`phone-look-remove-${item.id}`}><span aria-hidden /></button>}
+    </div>;
+    return <div className={`plm plm-simple-grid${closing ? " plm-closing" : ""}`} data-quiet-look="simple" data-testid={testId}>
+      <div className="plm-dim" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="Plugins" className="plm-panel plm-sg-panel">
+        <div className="plm-sg-head">
+          <h2 className="plm-sg-title">Plugins</h2>
+          {canEdit && <button type="button" className="plm-sg-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
+          <button type="button" className="plm-sg-close" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        {hubTitle("plm-sg-hub", ws)}
+        <div className="plm-sg-top">
+          <button type="button" onClick={search} className="plm-sg-search" data-testid="phone-look-search"><Search aria-hidden />Search</button>
+          {inbox("plm-sg-inbox")}
+        </div>
+        <p className="plm-sg-hint">{editing ? "Tap the red minus to remove a plugin." : "Tap one to open it."}</p>
+        <div className="plm-sg-grid">{tiles.map(tile)}</div>
+        {openStore && <button type="button" className="plm-sg-add" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><Plus aria-hidden />Add more plugins</button>}
+      </div>
+      {ask}
+    </div>;
+  }
+
+  if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look={look} data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
