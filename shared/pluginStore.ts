@@ -14,6 +14,7 @@
 // devices like any other change. The store page is client/src/components/plugin-store/PluginStore.tsx.
 
 import { isTabOn, type HubTab } from "./teacherHub";
+import type { MiniApp } from "./webPlugins";
 import { BUNDLES, BUNDLE_PARENT, BUNDLE_BY_SECTION, bundleMembers } from "./appBundles";
 import { isOn, type Family, type FamilySection } from "./familyHub";
 import { KIT_DEFS, type KitDef } from "./pluginKit";
@@ -66,7 +67,10 @@ export type PluginTarget =
   /** Arise AI Pro: the premium, metered assistant ($10/mo, see shared/plans.ts's "ai_pro" kind and
    *  shared/aiProApp.ts's usage cap). A paid add-on like the Arise apps below, not a toggle. */
   | { kind: "assistantPro" }
-  | { kind: "app"; app: "history" | "math" | "social"; href: string };
+  | { kind: "app"; app: "history" | "math" | "social"; href: string }
+  /** A plugin by Arise made on the server (shared/webPlugins.ts, App Store guideline 4.7): added to family.webInstalled
+   *  or workspace.webInstalled, counted like any plugin, and opened in its sealed window. New ones need no app update. */
+  | { kind: "webPlugin"; id: string };
 
 export type Plugin = {
   id: string;
@@ -1099,6 +1103,16 @@ for (const p of allPlugins()) {
   if (RETIRED_IDS.has(p.id)) { m.retired = true; m.featured = false; }
 }
 
+/** A plugin by Arise from the server (shared/webPlugins.ts) as a store plugin: on its own tier and shelf like the rest,
+ *  so it's found, added, counted and removed the same way (the owner, Dec 29, 2026). */
+export const webPluginId = (hub: PluginHub, id: string) => `${hub}-web-${id}`;
+export function webPluginAsPlugin(a: MiniApp, hub: PluginHub): Plugin {
+  const premium = a.tier === "premium" && PREMIUM_SHELVES.includes(a.shelf);
+  const shelf = premium ? a.shelf : MINI_SHELVES[hub].includes(a.shelf) ? a.shelf : "Everyday tools";
+  return { id: webPluginId(hub, a.id), hub, name: a.name, tagline: a.tagline, description: a.description, features: a.features.length ? a.features : [a.tagline],
+    category: premium ? "Premium" : a.category, icon: a.icon, color: a.color, target: { kind: "webPlugin", id: a.id }, tier: premium ? "premium" : "mini", shelf };
+}
+
 /** Looks a plugin up by id across both the built-for-this-hub list and the crossed-over ones. */
 export function pluginById(hub: PluginHub, id: string): Plugin | undefined {
   return allPlugins().find((p) => p.hub === hub && p.id === id);
@@ -1229,6 +1243,7 @@ export function lifeInstalled(p: Plugin, family: Pick<Family, "sections" | "laye
   if (t.kind === "assistant") return !!(family.widgets as { chat?: boolean } | undefined)?.chat;
   // A Kit plugin from WorkHub's shelf, added here. LifeHub's own kits are sections instead.
   if (t.kind === "kit") return !!family.kitInstalled?.includes(t.id);
+  if (t.kind === "webPlugin") return !!(family as { webInstalled?: string[] }).webInstalled?.includes(t.id);
   if (t.kind === "fitPart") return !!(family as { fitInstalled?: string[] }).fitInstalled?.includes(p.id);
   if (t.kind === "notesApp") return !!notesInstalled?.includes(t.id);
   if (t.kind === "sheetsApp" || t.kind === "officeApp") return !!sheetsInstalled?.includes(t.id);
