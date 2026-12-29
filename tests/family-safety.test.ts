@@ -12,7 +12,9 @@ import {
   applyFix, cleanFix, distanceM, emptyMember, placesAt, setSharing, stepDrive, alertFor, sayDistance, miles,
   LOCATION_ALWAYS_REASON, SAFETY_URL, type SafetyFix, type SafetyPlace,
 } from "../shared/familySafety";
-import { safetyView, safetySettings, safetyLocation, safetyPlaces, safetySos, safetyForget, type SafetyDeps } from "../server/familySafety";
+import { safetyView, safetySettings, safetyLocation, safetyPlaces, safetySos, safetyForget, safetyInvite, safetyGuests, linkView, linkLocation, linkStop, type SafetyDeps } from "../server/familySafety";
+import { linkPage } from "../server/familySafetyLink";
+import { inviteMessage } from "../shared/familySafety";
 import { createMemoryKv } from "../server/fitKv";
 import { PLUGINS, pluginTier } from "../shared/pluginStore";
 import { FAMILY_SECTIONS, TOGGLEABLE } from "../shared/familyHub";
@@ -132,8 +134,10 @@ test("server: nobody's location is kept or shown until they turn sharing on", as
   await safetySettings(deps, 2, { sharing: false });
   v = await safetyView(deps, 1);
   assert.equal(v.body.members.find((m: any) => m.id === 2).fix, null);
-  // Someone outside the family gets nothing.
-  assert.equal((await safetyView(deps, 99)).status, 404);
+  // Someone outside the family sees nothing of it: just their own circle, with only them in it.
+  const out = await safetyView(deps, 99);
+  assert.equal(out.status, 200); assert.equal(out.body.solo, true);
+  assert.deepEqual(out.body.members.map((m: any) => m.id), [99]); assert.deepEqual(out.body.guests, []);
 });
 
 test("server: arrival alerts go to the others who left alerts on", async () => {
@@ -244,4 +248,73 @@ test("configure-ios.py takes out the location background mode and keeps the othe
   const out = JSON.parse(execFileSync("python3", ["-c", "import plistlib,json,sys; d=plistlib.load(open(sys.argv[1],'rb')); print(json.dumps({'modes': d['UIBackgroundModes'], 'always': d['NSLocationAlwaysAndWhenInUseUsageDescription']}))", plist]).toString());
   assert.deepEqual(out.modes, ["remote-notification"]);
   assert.equal(out.always, LOCATION_ALWAYS_REASON);
+});
+
+// The owner (Dec 29, 2026): "u can't add people. i want to be able to send a message with link & the person receiving
+// shouldn't have to log in, the map isn't real, the entire plugin is complicated".
+test("server: someone added by link sees where the sender is, with no sign-in, and can share back", async () => {
+  const { deps, sent, tick } = setup();
+  const r = await safetyInvite(deps, 1, { name: "Grandma Jo" });
+  assert.equal(r.status, 200); const token: string = r.body.token;
+  assert.match(token, /^[A-Za-z0-9_-]{20,64}$/);
+  // Only a hash of the secret is kept.
+  const fam: any = await deps.kv.get("family_safety_family_1");
+  assert.equal(fam.guests[0].name, "Grandma Jo"); assert.notEqual(fam.guests[0].key, token); assert.ok(!JSON.stringify(fam).includes(token));
+  // The sender isn't sharing yet: the link says so, and shows no spot.
+  let v = await linkView(deps, token);
+  assert.equal(v.status, 200); assert.equal(v.body.from, "Dana"); assert.equal(v.body.them, null);
+  await safetySettings(deps, 1, { sharing: true });
+  await safetyLocation(deps, 1, { lat: HOME.lat, lng: HOME.lng, at: tick(1000) });
+  v = await linkView(deps, token);
+  assert.equal(v.body.them.lat, HOME.lat);
+  // Grandma shares back: everyone in the family sees her, and Dana is told once.
+  assert.equal((await linkLocation(deps, token, { lat: 40.1, lng: -75.2, acc: 20 })).status, 200);
+  const seen = await safetyView(deps, 2);
+  assert.equal(seen.body.guests[0].sharing, true); assert.equal(seen.body.guests[0].fix.lat, 40.1);
+  assert.equal(sent.filter((m) => m.to === 1 && /Grandma Jo is sharing/.test(m.title)).length, 1);
+  tick(20_000); await linkLocation(deps, token, { lat: 40.2, lng: -75.2 });
+  assert.equal(sent.filter((m) => /Grandma Jo is sharing/.test(m.title)).length, 1, "told only the first time");
+  // She stops: her spot is gone.
+  await linkStop(deps, token);
+  assert.equal((await safetyView(deps, 1)).body.guests[0].fix, null);
+  // A wrong or old link shows nothing.
+  assert.equal((await linkView(deps, "x".repeat(24))).status, 404);
+  assert.equal((await linkView(deps, "bad token!")).status, 404);
+  const renewed = await safetyGuests(deps, 1, { renew: fam.guests[0].id });
+  assert.equal((await linkView(deps, token)).status, 404, "a new link stops the old one");
+  assert.equal((await linkView(deps, renewed.body.token)).status, 200);
+  await safetyGuests(deps, 1, { remove: fam.guests[0].id });
+  assert.equal((await linkView(deps, renewed.body.token)).status, 404);
+  assert.deepEqual((await safetyView(deps, 1)).body.guests, []);
+});
+
+test("server: it works without a FamilyHub family, and links name who sent them", async () => {
+  const { deps } = setup();
+  const r = await safetyInvite(deps, 50, { name: "Sam", fromName: "Jermaine" });
+  const v = await linkView(deps, r.body.token);
+  assert.equal(v.body.from, "Jermaine");
+  const mine = await safetyView(deps, 50);
+  assert.equal(mine.body.solo, true); assert.equal(mine.body.guests[0].name, "Sam");
+  assert.equal((await safetyInvite(deps, 50, { name: "  " })).status, 400);
+});
+
+test("the link page needs no sign-in, keeps the secret out of its text and asks before sharing", () => {
+  const html = linkPage("SECRETSECRETSECRETSECRET");
+  assert.ok(!html.includes("SECRETSECRET"));
+  assert.match(html, /location\.pathname\.split\("\/"\)\.pop\(\)/);
+  assert.match(html, /\/api\/safety-link\//); assert.match(html, /tile\.openstreetmap\.org/); assert.match(html, /© <a href="https:\/\/www\.openstreetmap\.org\/copyright"/);
+  assert.match(html, /\$\("share"\)\.onclick=function\(\)\{/, "location only after a tap");
+  assert.doesNotMatch(html, /Authorization|localStorage|cookie/i);
+  const msg = inviteMessage("Grandma Jo", "Dana", "https://arisetodo.com/where/abc");
+  assert.match(msg, /^Grandma, /); assert.match(msg, /https:\/\/arisetodo\.com\/where\/abc/); assert.match(msg, /No app or sign-in needed/);
+});
+
+test("the plugin is one screen with a real map, Add someone, and Places, Drives and SOS as buttons", () => {
+  const src = readFileSync(new URL("../client/src/components/family-hub/FamilySafety.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /role="tablist"/); assert.doesNotMatch(src, /function Radar/);
+  assert.match(src, /data-testid="safety-add-person"/); assert.match(src, /data-testid="safety-map"/);
+  assert.match(src, /appleMapPicture\(/); assert.match(src, /tile\.openstreetmap\.org/);
+  for (const id of ["places", "drives", "sos"]) assert.match(src, new RegExp(`data-testid="safety-open-${id}"`));
+  const swift = readFileSync(new URL("../native/arise-location/ios/Sources/AriseLocationPlugin/AriseLocationPlugin.swift", import.meta.url), "utf8");
+  assert.match(swift, /CAPPluginMethod\(name: "snapshot"/); assert.match(swift, /MKMapSnapshotter\(options: options\)/); assert.match(swift, /import MapKit/);
 });

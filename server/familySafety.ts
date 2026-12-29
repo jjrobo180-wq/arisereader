@@ -9,9 +9,10 @@ import type { Express, RequestHandler } from "express";
 import crypto from "node:crypto";
 import type { FitKv } from "./fitKv";
 import {
-  MAX_PLACES, SAFETY_URL, alertFor, applyFix, cleanFamily, cleanFix, cleanMember, cleanPlace, emptyFamily, setSharing,
-  type FamilySafety, type MemberSafety, type SafetyEvent,
+  MAX_GUESTS, MAX_PLACES, SAFETY_URL, alertFor, applyFix, cleanFamily, cleanFix, cleanMember, cleanPlace, emptyFamily, setSharing,
+  type FamilySafety, type MemberSafety, type SafetyEvent, type SafetyGuest,
 } from "../shared/familySafety";
+import { linkPage } from "./familySafetyLink";
 
 export type SafetyFamily = { ownerId: number; name: string; members: { id: number; name: string }[] };
 export type SafetyDeps = {
@@ -27,7 +28,16 @@ type Reply = { status: number; body: any };
 const memberKey = (userId: number) => `family_safety_member_${userId}`;
 const familyKey = (ownerId: number) => `family_safety_family_${ownerId}`;
 const newId = () => crypto.randomBytes(9).toString("base64url");
-const NO_FAMILY: Reply = { status: 404, body: { code: "NO_FAMILY", message: "Family Safety works inside a FamilyHub family. Start or join one in FamilyHub first." } };
+const linkKey = (key: string) => `family_safety_link_${key}`;
+const hashOf = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+const TOKEN_OK = /^[A-Za-z0-9_-]{20,64}$/;
+
+/** My circle: my FamilyHub family, or, with none, just me (Dec 29, 2026: it works without a FamilyHub family, and
+ *  people are added by link). */
+async function circleOf(deps: SafetyDeps, me: number): Promise<SafetyFamily & { solo: boolean }> {
+  const fam = await deps.family(me);
+  return fam ? { ...fam, solo: false } : { ownerId: me, name: "Your people", members: [{ id: me, name: "You" }], solo: true };
+}
 
 async function readMember(deps: SafetyDeps, userId: number): Promise<MemberSafety> { return cleanMember(await deps.kv.get(memberKey(userId))); }
 async function readFamily(deps: SafetyDeps, ownerId: number): Promise<FamilySafety> { return cleanFamily(await deps.kv.get(familyKey(ownerId)) ?? emptyFamily()); }
@@ -50,8 +60,7 @@ async function tell(deps: SafetyDeps, fam: SafetyFamily, from: number, events: S
 /** What one person sees: everyone in the family, where those sharing are, the places, the latest alerts, their own
  *  drives, and the drives others chose to show. */
 export async function safetyView(deps: SafetyDeps, me: number): Promise<Reply> {
-  const fam = await deps.family(me);
-  if (!fam) return NO_FAMILY;
+  const fam = await circleOf(deps, me);
   const now = (deps.now ?? Date.now)();
   const family = await readFamily(deps, fam.ownerId);
   const people = await Promise.all(fam.members.map(async (p) => ({ p, s: await readMember(deps, p.id) })));
@@ -66,12 +75,13 @@ export async function safetyView(deps: SafetyDeps, me: number): Promise<Reply> {
     shareDrives: s.shareDrives,
   }));
   const events = people.flatMap(({ s }) => s.events).filter((e) => now - e.at < 7 * 24 * 3600_000).sort((a, b) => b.at - a.at).slice(0, 40);
-  return { status: 200, body: { family: { name: fam.name }, me, members, places: family.places, events, settings: { sharing: mine.sharing, shareDrives: mine.shareDrives, alerts: mine.alerts }, now } };
+  // People added by link: everyone in the circle sees where they are while they share.
+  const guests = family.guests.map((g) => ({ id: g.id, name: g.name, by: g.by, mine: g.by === me, sharing: g.sharing, fix: g.sharing ? g.fix : null, created: g.created }));
+  return { status: 200, body: { family: { name: fam.name }, solo: fam.solo, me, members, guests, places: family.places, events, settings: { sharing: mine.sharing, shareDrives: mine.shareDrives, alerts: mine.alerts }, now } };
 }
 
 export async function safetySettings(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
-  const fam = await deps.family(me);
-  if (!fam) return NO_FAMILY;
+  const fam = await circleOf(deps, me);
   let m = await readMember(deps, me);
   if (typeof body?.sharing === "boolean") m = setSharing(m, body.sharing);
   if (typeof body?.shareDrives === "boolean") m = { ...m, shareDrives: body.shareDrives };
@@ -86,8 +96,7 @@ export async function safetyLocation(deps: SafetyDeps, me: number, body: any): P
   const raw = Array.isArray(body?.fixes) ? body.fixes.slice(-50) : [body];
   const fixes = raw.map((r: any) => cleanFix(r, now)).filter(Boolean).sort((a: any, b: any) => a.at - b.at);
   if (!fixes.length) return { status: 400, body: { message: "That isn't a location." } };
-  const fam = await deps.family(me);
-  if (!fam) return NO_FAMILY;
+  const fam = await circleOf(deps, me);
   let m = await readMember(deps, me);
   // Sharing is off: nothing is kept, and the phone is told to stop sending.
   if (!m.sharing) return { status: 200, body: { sharing: false } };
@@ -101,8 +110,7 @@ export async function safetyLocation(deps: SafetyDeps, me: number, body: any): P
 
 /** Adds or changes a place (anyone in the family), or removes one (`remove: id`). */
 export async function safetyPlaces(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
-  const fam = await deps.family(me);
-  if (!fam) return NO_FAMILY;
+  const fam = await circleOf(deps, me);
   const f = await readFamily(deps, fam.ownerId);
   if (typeof body?.remove === "string") {
     f.places = f.places.filter((p) => p.id !== body.remove);
@@ -120,8 +128,7 @@ export async function safetyPlaces(deps: SafetyDeps, me: number, body: any): Pro
 /** SOS: tells everyone in my family, with where I am if my phone could tell. It does not contact emergency
  *  services. `safe: true` clears it and tells them I'm safe. */
 export async function safetySos(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
-  const fam = await deps.family(me);
-  if (!fam) return NO_FAMILY;
+  const fam = await circleOf(deps, me);
   const now = (deps.now ?? Date.now)();
   let m = await readMember(deps, me);
   if (body?.safe === true) {
@@ -140,6 +147,88 @@ export async function safetySos(deps: SafetyDeps, me: number, body: any): Promis
   await deps.kv.set(memberKey(me), m);
   await tell(deps, fam, me, [e]);
   return { status: 200, body: { sos, told: fam.members.filter((x) => x.id !== me).length } };
+}
+
+/** Adds someone by link: a new secret for them, kept only as a hash. The answer has the secret once, for the link. */
+export async function safetyInvite(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
+  const fam = await circleOf(deps, me);
+  const name = typeof body?.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+  if (!name) return { status: 400, body: { message: "Type their name first." } };
+  const f = await readFamily(deps, fam.ownerId);
+  if (f.guests.length >= MAX_GUESTS) return { status: 409, body: { message: `You can add up to ${MAX_GUESTS} people by link. Remove someone first.` } };
+  const fromName = (fam.solo ? "" : fam.members.find((m) => m.id === me)?.name) || (typeof body?.fromName === "string" ? body.fromName.replace(/\s+/g, " ").trim().slice(0, 40) : "") || "Someone";
+  const token = crypto.randomBytes(18).toString("base64url");
+  const guest: SafetyGuest = { id: newId(), name, key: hashOf(token), by: me, fromName, created: (deps.now ?? Date.now)(), sharing: false, fix: null };
+  f.guests = [...f.guests, guest];
+  await deps.kv.set(familyKey(fam.ownerId), f);
+  await deps.kv.set(linkKey(guest.key), { ownerId: fam.ownerId, guestId: guest.id });
+  return { status: 200, body: { token, guest: { id: guest.id, name, by: me, mine: true, sharing: false, fix: null, created: guest.created } } };
+}
+
+/** Removes someone added by link (their link stops working), or gives them a new link (`renew`). */
+export async function safetyGuests(deps: SafetyDeps, me: number, body: any): Promise<Reply> {
+  const fam = await circleOf(deps, me);
+  const f = await readFamily(deps, fam.ownerId);
+  const id = typeof body?.remove === "string" ? body.remove : typeof body?.renew === "string" ? body.renew : "";
+  const g = f.guests.find((x) => x.id === id);
+  if (!g) return { status: 404, body: { message: "That person isn't here anymore." } };
+  await deps.kv.set(linkKey(g.key), null);
+  if (body?.remove) {
+    f.guests = f.guests.filter((x) => x.id !== id);
+    await deps.kv.set(familyKey(fam.ownerId), f);
+    return { status: 200, body: { ok: true } };
+  }
+  const token = crypto.randomBytes(18).toString("base64url");
+  const key = hashOf(token);
+  f.guests = f.guests.map((x) => (x.id === id ? { ...x, key, by: me, fromName: x.by === me ? x.fromName : (fam.members.find((m) => m.id === me)?.name || x.fromName) } : x));
+  await deps.kv.set(familyKey(fam.ownerId), f);
+  await deps.kv.set(linkKey(key), { ownerId: fam.ownerId, guestId: id });
+  return { status: 200, body: { token } };
+}
+
+/** The link's own side, with no sign-in: who sent it and where they are (only while they share). */
+async function byLink(deps: SafetyDeps, token: string): Promise<{ ownerId: number; f: FamilySafety; g: SafetyGuest } | null> {
+  if (!TOKEN_OK.test(token)) return null;
+  const key = hashOf(token);
+  const rec: any = await deps.kv.get(linkKey(key));
+  if (!rec || !Number.isSafeInteger(rec.ownerId)) return null;
+  const f = await readFamily(deps, rec.ownerId);
+  const g = f.guests.find((x) => x.id === rec.guestId && x.key === key);
+  return g ? { ownerId: rec.ownerId, f, g } : null;
+}
+const GONE: Reply = { status: 404, body: { message: "This link isn't working anymore. Ask for a new one." } };
+
+export async function linkView(deps: SafetyDeps, token: string): Promise<Reply> {
+  const r = await byLink(deps, token);
+  if (!r) return GONE;
+  const them = await readMember(deps, r.g.by);
+  return { status: 200, body: { from: r.g.fromName, name: r.g.name, them: them.sharing && them.fix ? { lat: them.fix.lat, lng: them.fix.lng, acc: them.fix.acc, at: them.fix.at } : null, sharing: r.g.sharing, now: (deps.now ?? Date.now)() } };
+}
+
+/** Where the person with the link is, from their browser; the one who sent it is told the first time. */
+export async function linkLocation(deps: SafetyDeps, token: string, body: any): Promise<Reply> {
+  const r = await byLink(deps, token);
+  if (!r) return GONE;
+  const now = (deps.now ?? Date.now)();
+  const fix = cleanFix({ ...body, at: now }, now);
+  if (!fix) return { status: 400, body: { message: "That isn't a location." } };
+  if (r.g.sharing && r.g.fix && now - r.g.fix.at < 8000) return { status: 200, body: { ok: true } };
+  const started = !r.g.sharing;
+  r.f.guests = r.f.guests.map((x) => (x.id === r.g.id ? { ...x, sharing: true, fix } : x));
+  await deps.kv.set(familyKey(r.ownerId), r.f);
+  if (started) {
+    try { await deps.notify(r.g.by, { title: `${r.g.name} is sharing where they are`, body: `Open Family Safety to see ${r.g.name} on the map.`, url: SAFETY_URL, tag: `safety-guest-${r.g.id}` }); }
+    catch (err: any) { console.error("[family-safety] notify failed", err?.message); }
+  }
+  return { status: 200, body: { ok: true } };
+}
+
+export async function linkStop(deps: SafetyDeps, token: string): Promise<Reply> {
+  const r = await byLink(deps, token);
+  if (!r) return GONE;
+  r.f.guests = r.f.guests.map((x) => (x.id === r.g.id ? { ...x, sharing: false, fix: null } : x));
+  await deps.kv.set(familyKey(r.ownerId), r.f);
+  return { status: 200, body: { ok: true } };
 }
 
 /** Forgets everything Family Safety kept about me (sharing off, location, drives, alerts). */
@@ -162,4 +251,29 @@ export function registerFamilySafetyRoutes(app: Express, authMiddleware: Request
   app.post("/api/family-safety/places", authMiddleware, run((me, req) => safetyPlaces(deps, me, req.body)));
   app.post("/api/family-safety/sos", authMiddleware, run((me, req) => safetySos(deps, me, req.body)));
   app.delete("/api/family-safety/me", authMiddleware, run((me) => safetyForget(deps, me)));
+  app.post("/api/family-safety/invite", authMiddleware, run((me, req) => safetyInvite(deps, me, req.body)));
+  app.post("/api/family-safety/guests", authMiddleware, run((me, req) => safetyGuests(deps, me, req.body)));
+
+  // The link (no sign-in): a page anyone can open, and its two calls. A few calls a minute from one address at most.
+  const hits = new Map<string, { n: number; at: number }>();
+  const slow = (req: any) => {
+    const ip = String(req.ip || req.headers?.["x-forwarded-for"] || "?"), now = Date.now();
+    const h = hits.get(ip);
+    if (!h || now - h.at > 60_000) { hits.set(ip, { n: 1, at: now }); if (hits.size > 5000) hits.clear(); return false; }
+    return ++h.n > 40;
+  };
+  const open = (fn: (token: string, req: any) => Promise<Reply>) => async (req: any, res: any) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" });
+    if (slow(req)) return res.status(429).json({ message: "Too many tries. Wait a minute." });
+    try { const r = await fn(String(req.params.token || ""), req); return res.status(r.status).json(r.body); }
+    catch (e: any) { console.error("[family-safety link]", e?.message); return res.status(503).json({ message: "This can't be reached right now. Please try again." }); }
+  };
+  app.get("/api/safety-link/:token", open((t) => linkView(deps, t)));
+  app.post("/api/safety-link/:token/location", open((t, req) => linkLocation(deps, t, req.body)));
+  app.post("/api/safety-link/:token/stop", open((t) => linkStop(deps, t)));
+  app.get("/where/:token", (req: any, res: any) => {
+    res.set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex",
+      "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://tile.openstreetmap.org data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+    res.send(linkPage(String(req.params.token || "")));
+  });
 }
