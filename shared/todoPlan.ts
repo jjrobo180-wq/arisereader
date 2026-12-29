@@ -51,6 +51,8 @@ export const AI_LIMIT = "todo_ai_limit";
  *  Arise Reader (life-reader, work-reader) comes with a teacher or parent account and is added for them when they sign in
  *  on arisereader.com (shared/readerHandoff.ts), so it isn't one of Free's 3 either (Dec 22, 2026). */
 const OFFICE_HOME = /^(life|work)-(office-home|reader)$/;
+/** A plugin by Arise from the server, by its id (shared/webPlugins.ts cleanMiniApp). */
+const WEB_PLUGIN_ID = /^[a-z0-9][a-z0-9-]{1,47}$/;
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
 /** The App Store apps a LifeHub workspace has added. */
@@ -72,6 +74,8 @@ export function lifeApps(workspace: unknown): string[] {
     ...(family.driveInstalled ? ["drive"] : []),
     ...(family.dropInstalled ? ["drop"] : []),
     ...uniq(family.kitInstalled).filter((id) => !!kitHub(id)).map((id) => `kit:${id}`),
+    // Plugins by Arise from the server (shared/webPlugins.ts) are plugins like the rest (the owner, Dec 29, 2026).
+    ...uniq(family.webInstalled).filter((id) => WEB_PLUGIN_ID.test(id)).map((id) => `web:${id}`),
     // Each Health & Fitness tracker (Food Diary, Workouts, Sleep Score…) is a plugin like any other (the owner, Nov 30,
     // 2026: only Calendar and Tasks come with the app). Someone who had the old all-in-one Health & Fitness app was given
     // its trackers when it was split up (fitSplit); those were free then, and nothing is taken away, so they don't count.
@@ -93,6 +97,7 @@ export function workApps(workspace: unknown): string[] {
     ...(w.driveInstalled ? ["drive"] : []),
     ...(w.dropInstalled ? ["drop"] : []),
     ...uniq(w.kitInstalled).filter((id) => kitHub(id) === "work").map((id) => `kit:${id}`),
+    ...uniq(w.webInstalled).filter((id) => WEB_PLUGIN_ID.test(id)).map((id) => `web:${id}`),
   ];
 }
 
@@ -101,6 +106,7 @@ export function workApps(workspace: unknown): string[] {
 export function countsAsApp(hub: "work" | "life", p: Plugin, _family?: Pick<Family, "sections">): boolean {
   const t = p.target;
   if (t.kind === "officeApp" && OFFICE_HOME.test(p.id)) return false;
+  if (t.kind === "webPlugin") return true;
   if (t.kind === "notesApp" || t.kind === "sheetsApp" || t.kind === "officeApp" || t.kind === "driveApp" || t.kind === "dropApp" || t.kind === "kit") return true;
   // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
   if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;
