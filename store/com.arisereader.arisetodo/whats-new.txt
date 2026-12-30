@@ -1,15 +1,12 @@
 New:
-• Spotlight, a new look for every hub, with its own menu, notifications panel and band behind the clock.
-• Arise CRM, plus Arise Forms, PDF, Scan, Read Later, Bookings and Quit Coach: over 650 plugins in the Plugin Store.
-• Arise Arcade action games: Aurora Racers, Prism Paintball, Skybound Sprint, Twinlight Run and more.
-• Offline AI reads photos, receipts, scanned PDFs and files, writes for you, and answers follow-up questions, all with no internet.
-• A new welcome and setup, with a quick tour.
-• A new opening screen that opens straight into your hubs.
+• Marquee, a new look for every hub: bold poster type and every plugin as a color poster. Black at night, white by day.
+• In Marquee, Tasks, the Calendar's Day view, the plugin menu, notifications, You and Quick add all take the new look.
+• The plugin menu shows your plugins as Shelves or as a Grid; switch any time, and add plugins right from the top.
+• Smart notifications in a Days of the week look: turn any reminder off for a day.
 
 Improved:
-• Every pop-up is a proper iPhone sheet that stays put when the keyboard opens.
-• Remove a plugin right in the menu: swipe it left, or tap Edit.
-• Smart notifications in a Days of the week look: turn any reminder off for a day.
+• Money: edit your recurring bills without starting setup over.
 • Money: paid early for a holiday? Count that paycheck, or your bank balance, in next month.
-• Road trip maps show every road and follow your drive; Back in a game returns to its settings.
-• Arise CRM: Start Fresh clears the sample deals.
+• Podcasts: a cleaner player, in full screen and in your hub.
+• Plugin Store: no more white gap under the tabs.
+• A new opening screen that opens straight into your hubs.
