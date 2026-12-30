@@ -86,6 +86,8 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
       await shot("0-opening");
     }
     const store = page.getByTestId("plugin-store");
+    // The first-time tip covers the posters until it's closed.
+    await page.getByRole("button", { name: /^got it$/i }).first().click({ timeout: 3000 }).catch(() => {});
     const tab = async (id: string) => { await page.getByTestId(`store-tab-${id}`).click(); await page.waitForTimeout(600); };
     const posters = async (n = 4) => (await page.getByTestId("store-grid").locator("li .store-poster-type").allTextContents()).slice(0, n).join(" | ");
     note(`${label}: gallery open: ${await store.isVisible().catch(() => false)}; menu: ${(await page.getByTestId("store-tabs").locator("button").allTextContents()).join(" / ")}`);
