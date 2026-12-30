@@ -2,7 +2,7 @@
 // shape as the one in Podster. Apps opens the full app drawer (PhoneMenu); You opens a sheet with the
 // account and every setting. On a computer (lg and up) the sidebar is used instead, so this hides.
 import { WALLPAPERS, wallpaperOf } from "@shared/launcher";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
@@ -20,7 +20,7 @@ const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch, wallpaper, onWallpaper }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch, wallpaper, onWallpaper, onSwitcher }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -36,6 +36,8 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): Plugins opens that look's menu (PhoneLookMenu)
    *  instead of the app drawer, the + takes the look's color, and Mac Finder and Night have their own You menus. */
   look?: PhoneLook | null; pluginsOpen?: boolean; onPlugins?: () => void;
+  /** Opens the plugin switcher (hub-pieces/PluginSwitcher.tsx): swipe up on the bar, or hold Plugins. */
+  onSwitcher?: () => void;
   /** Night mode: Lilac keeps its own menu at night (Dec 8, 2026) and takes Night's dark You sheet. */ night?: boolean;
   /** Night's You sheet picks the look: which one is on, and picking another. */
   lookNow?: "quiet" | "finder" | "lilac" | "night" | "other"; onPickLook?: (id: "quiet" | "finder" | "lilac" | "night") => void;
@@ -61,6 +63,27 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   const darkYou = look === "night" || (night && look === "lilac") || (night && look === "spotlight");
   const liftBar = darkYou || (night && look === "marquee");
   // Home and Tasks close the Plugins menu and the You sheet if one is open (the owner, Dec 6, 2026).
+  // The plugin switcher, like the iPhone's (Dec 30, 2026): swipe up on the bar, or hold the Plugins tab, to open it.
+  // The tap a swipe or a hold ends with does nothing else.
+  const gest = useRef<{ x: number; y: number; id: number; hold: ReturnType<typeof setTimeout> | null; done: boolean } | null>(null);
+  const swallow = useRef(false);
+  const fire = () => { const g = gest.current; if (!g || g.done || !onSwitcher) return; g.done = true; swallow.current = true; if (g.hold) clearTimeout(g.hold); haptic("medium"); onSwitcher(); };
+  const switchGesture = onSwitcher ? {
+    onPointerDown: (e: RPointerEvent) => {
+      const onApps = !!(e.target as Element).closest?.('[data-testid$="tab-apps"]');
+      gest.current = { x: e.clientX, y: e.clientY, id: e.pointerId, done: false, hold: onApps ? setTimeout(fire, 480) : null };
+    },
+    onPointerMove: (e: RPointerEvent) => {
+      const g = gest.current; if (!g || g.id !== e.pointerId || g.done) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (g.hold && Math.hypot(dx, dy) > 10) { clearTimeout(g.hold); g.hold = null; }
+      if (dy < -42 && Math.abs(dy) > Math.abs(dx) * 1.3) fire();
+    },
+    onPointerUp: () => { const g = gest.current; if (g?.hold) clearTimeout(g.hold); gest.current = null; },
+    onPointerCancel: () => { const g = gest.current; if (g?.hold) clearTimeout(g.hold); gest.current = null; },
+    onClickCapture: (e: RMouseEvent) => { if (swallow.current) { swallow.current = false; e.preventDefault(); e.stopPropagation(); } },
+    onContextMenu: (e: RMouseEvent) => { if ((e.target as Element).closest?.('[data-testid$="tab-apps"]')) e.preventDefault(); },
+  } : {};
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   // Spotlight (the canvas "Spotlight theme", Dec 25, 2026): a flat bar across the bottom, white by day and near-black
@@ -125,6 +148,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-label="Settings" aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-settings")}>{sIcon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>)}</button>
   </nav>;
   return <>
+    <div style={{ display: "contents" }} {...switchGesture} data-testid={id("tab-gesture")}>
     {launcher ? launcherDock : simple ? simpleBar : spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${liftBar ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
@@ -146,6 +170,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
       </button>
     </nav>}
+    </div>
     {youOpen && look === "finder" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0" onClick={() => setYouOpen(false)} aria-hidden />
       <div role="menu" aria-label="You" className="plm-you-finder" data-testid="phone-you-finder">

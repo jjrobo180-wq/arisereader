@@ -247,7 +247,8 @@ test("configure-ios.py takes out the location background mode and keeps the othe
   writeFileSync(plist, `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>UIBackgroundModes</key><array><string>remote-notification</string><string>location</string></array></dict></plist>`);
   execFileSync("python3", ["arisetodo/ios-app/configure-ios.py", plist], { stdio: "pipe" });
   const out = JSON.parse(execFileSync("python3", ["-c", "import plistlib,json,sys; d=plistlib.load(open(sys.argv[1],'rb')); print(json.dumps({'modes': d['UIBackgroundModes'], 'always': d['NSLocationAlwaysAndWhenInUseUsageDescription']}))", plist]).toString());
-  assert.deepEqual(out.modes, ["remote-notification"]);
+  // Background audio joins it (Dec 30, 2026: Now Playing keeps podcasts and music going with the phone locked).
+  assert.deepEqual(out.modes, ["remote-notification", "audio"]);
   assert.equal(out.always, LOCATION_ALWAYS_REASON);
 });
 

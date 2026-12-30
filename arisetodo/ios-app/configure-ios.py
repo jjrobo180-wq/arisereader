@@ -55,6 +55,11 @@ plist.update(KEYS)
 # is closed uses only the significant-change service and the family's places (region monitoring), which iOS wakes the
 # app for without it (native/arise-location). Other background modes the app already has stay.
 modes = [m for m in plist.get("UIBackgroundModes", []) if m != "location"]
+# Background audio (Dec 30, 2026, Now Playing): podcasts, audiobooks, music and radio in Podcasts and its plugins, and
+# Meditate, Sleep and Bible audio, keep playing with the phone locked or in another app, as in the Podster app
+# (podscroll/ios-app/configure-ios.py). Without it iOS pauses the sound when the phone locks.
+if "audio" not in modes:
+    modes.append("audio")
 if modes:
     plist["UIBackgroundModes"] = modes
 else:

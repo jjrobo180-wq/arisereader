@@ -28,6 +28,7 @@ import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
 import { SunMoon, Trophy as SportsTrophy, BookCopy as StudyIcon, BookMarked as BibleIcon, CloudSun as WeatherIcon } from "lucide-react";
 import WeatherPlan, { workWeatherProps } from "@/components/family-hub/weather/WeatherPlan";
+import { PluginSwitcherHost } from "@/components/hub-pieces/PluginSwitcher";
 import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
@@ -1299,6 +1300,8 @@ function TeacherHubPage() {
   /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store.
    *  Made here, above the early returns: made after them, WorkHub broke on every open with React error 310 (Dec 20, 2026). */
   const guideOpenNow = useRef<(t: string) => void>(() => {});
+  // The plugin switcher (hub-pieces/PluginSwitcher.tsx, Dec 30, 2026), open or not; above the early returns too.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   if (!user) return <Redirect to="/signin" replace />;
 
   if (!canUseHub) {
@@ -2750,7 +2753,8 @@ function TeacherHubPage() {
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
-      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" name={user.displayName || user.username || ""}
+      {canUseHub && loaded && !loadError && !needsPlan && <PluginSwitcherHost hub="work" storeKey={space ? `work:${space.id}` : "work"} items={phoneLookItems} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />}
+      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
         home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}

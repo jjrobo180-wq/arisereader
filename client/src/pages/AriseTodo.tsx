@@ -238,6 +238,10 @@ const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
 const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 import { BookOpen as BookOpenNav5, GraduationCap as GraduationCapNav5, MessageCircle as MessageCircleNav5, Music as MusicNav5, Radio as RadioNav5 } from "lucide-react";
 import { MEDIA_PLUGIN_BY_ID, type MediaPluginId } from "@shared/mediaPlugins";
+import { playsAudio } from "@shared/hubMultitask";
+import { closeNowPlaying, installNowPlaying, setNowPlayingPlace, useNowPlaying } from "@/lib/nowPlaying";
+import { NowPlayingBar } from "@/components/hub-pieces/NowPlayingBar";
+import { PluginSwitcherHost } from "@/components/hub-pieces/PluginSwitcher";
 // Premium plugins (Potty Training, Water, Sleep…) open inside LifeHub, with the menu beside them, not on a page of their own.
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
@@ -1791,9 +1795,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
     : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Cooked PT"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "arisenotes" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="arisenotes" name="Arise Notes"><Suspense fallback={superWaiting}><NotesInDuo key={startFor("arisenotes")?.at ?? 0} family={family} setFamily={setFamily} night={night} start={startFor("arisenotes")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
-    : shown === "podster" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="podster" name="Arise Podcasts"><Suspense fallback={superWaiting}><PodsterInDuo family={family} setFamily={setFamily} say={setMessage} night={night} start={startFor("podster")} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    // Podcasts and its parts are drawn in the audio plugins' own spot (audioPage, Now Playing, Dec 30, 2026).
+    : shown === "podster" ? null
     // Audiobooks, Music, Radio, Study Podster and Arise Social: parts of Podcasts that are their own plugins (Dec 12, 2026).
-    : MEDIA_PLUGIN_BY_ID.has(shown) ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key={shown} name={MEDIA_PLUGIN_BY_ID.get(shown)!.name}><Suspense fallback={superWaiting}><PodsterInDuo key={shown} only={shown as MediaPluginId} family={family} setFamily={setFamily} say={setMessage} night={night} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    : MEDIA_PLUGIN_BY_ID.has(shown) ? null
     // Life Score reads everything: every hub's to-dos (with when they were made and done), WorkHub and the Health & Fitness diary.
     : shown === "lifescore" ? <LifeScoreApp {...appProps} token={token} lifeTasks={data.tasks} lists={data.lists} familySpace={familySpace} />
     // Arise Feed: the week as a swipe feed; its cards check off to-dos and move them, and open the part they came from.
@@ -1817,6 +1822,22 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : null;
 
   // Signed-out visitors always use the unified sign-in and account creation page.
+  // Now Playing (shared/hubMultitask.ts, the owner, Dec 30, 2026): a plugin that plays audio (Podcasts and its parts,
+  // Meditate, Sleep, Bible, Focus) is drawn in its own spot below, so when the person opens another plugin while it
+  // plays, it stays open, hidden, and the sound goes on; the Now Playing bar shows it on every page until it's closed.
+  const npName = shown === "podster" ? "Podcasts" : MEDIA_PLUGIN_BY_ID.get(shown)?.name ?? SECTION_INFO[shown]?.label ?? "";
+  useEffect(() => { installNowPlaying(); return () => closeNowPlaying(); }, []);
+  useEffect(() => { setNowPlayingPlace(shown, npName); }, [shown, npName]);
+  const nowPlayingState = useNowPlaying();
+  const audioSection: FamilySection | null = playsAudio(shown) ? shown : nowPlayingState && playsAudio(nowPlayingState.section) ? nowPlayingState.section as FamilySection : null;
+  const audioPage = (s: FamilySection): ReactNode => s === "podster"
+    ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="podster" name="Arise Podcasts"><Suspense fallback={superWaiting}><PodsterInDuo family={family} setFamily={setFamily} say={setMessage} night={night} start={startFor("podster")} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    : MEDIA_PLUGIN_BY_ID.has(s) ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key={s} name={MEDIA_PLUGIN_BY_ID.get(s)!.name}><Suspense fallback={superWaiting}><PodsterInDuo key={s} only={s as MediaPluginId} family={family} setFamily={setFamily} say={setMessage} night={night} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    : LIFE_VIEWS[s] ? <BankBridgeContext.Provider value={bankBridge}>{LIFE_VIEWS[s]!(appProps)}</BankBridgeContext.Provider> : null;
+  // The page container below leaves an audio plugin to that spot (so it's never drawn twice).
+  const pageContent: ReactNode = audioSection && audioSection === shown ? null : familyContent;
+  // The plugin switcher (hub-pieces/PluginSwitcher.tsx): the plugins opened lately on this device, in this hub.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   if (!user) return <Redirect to="/signin" replace />;
   if (!sync.loaded && !sync.error) return <HubWaiting label="Opening your tasks…" />;
   if (!sync.loaded) return <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#f6f7fc] px-4 text-center text-slate-800">
@@ -2377,7 +2398,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {osOn && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
     {osOn && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
       items={[{ id: "search", label: "Search", detail: `Everything in ${hubTitle}`, onClick: () => setSearching(true) }, { id: "duo", label: "Split screen", onClick: () => { setCustomizeTab("duo"); setCustomizing(true); } }, ...moreGroups.flatMap((g) => g.items)]} />}
-    {tabBar && !osOn && <PhoneTabBar name={user.displayName || user.username || ""}
+    {/* Now Playing and the plugin switcher (shared/hubMultitask.ts), in LifeHub and FamilyHub. */}
+    <NowPlayingBar shown={audioSection === shown && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store ? shown : ""} tabs={!!tabBar}
+      onOpen={(s) => { closeApps(); setStore(false); setAddMenu(false); goSection(s as FamilySection); }} />
+    <PluginSwitcherHost hub="life" storeKey={familySpace ? "family" : space === "life" ? "life" : `life:${space}`} items={withRemove(phoneItems)} openId={shown !== "home" ? shown : null} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />
+    {tabBar && !osOn && <PhoneTabBar onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
       home={shown === "home" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store} tasks={shown === "tasks" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store}
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}
@@ -2560,7 +2585,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
-          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className={spotHome ? "" : "mt-2"}>{!spotHome && <>{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
+          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className={spotHome ? "" : "mt-2"}>{!spotHome && <>{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{pageContent}</StickyBoard> : pageContent}</div>}
+          {/* The audio plugin's own spot: on screen when it's the one open, kept open and hidden while it plays behind another (Now Playing). */}
+          {audioSection && (() => { const on = audioSection === shown && !osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen;
+            return <div className={on ? "mt-2" : ""} hidden={!on} aria-hidden={!on || undefined} data-testid="audio-plugin-spot" data-section={audioSection}>{audioPage(audioSection)}</div>; })()}
           {/* A new bank purchase to confirm or deny (Dec 11, 2026): a notice anywhere in the hub but Money, where the list is. */}
           {user && isOn("money", family) && shown !== "money" && <BankReviewBanner hidden={bankReview} open={() => setBankReview(true)} />}
           {user && bankReview && <BankReviewSheet family={family} setFamily={setFamily} say={setMessage} onClose={() => setBankReview(false)} />}

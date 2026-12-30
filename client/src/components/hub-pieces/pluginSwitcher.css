@@ -1,0 +1,36 @@
+/* The plugin switcher (PluginSwitcher.tsx): blurred, dimmed page behind, the cards in a row that snaps, like the
+   iPhone's app switcher. */
+.psw { position: fixed; inset: 0; z-index: 480; display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px) 0 calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: #0b0b0dcc; -webkit-backdrop-filter: blur(22px) saturate(1.2); backdrop-filter: blur(22px) saturate(1.2);
+  color: #ffffff; font-family: 'Barlow', 'Inter', Arial, sans-serif; animation: psw-in .2s ease-out; }
+.psw.is-closing { animation: psw-out .16s ease-in forwards; }
+@keyframes psw-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes psw-out { to { opacity: 0; } }
+.psw-top { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.psw-title { margin: 0; font-size: 15px; font-weight: 700; color: #d1d1d6; }
+.psw-done { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffffff26; color: #ffffff; font: 700 14px 'Barlow', 'Inter', Arial, sans-serif; }
+.psw-row { display: flex; gap: 16px; overflow-x: auto; padding: 8px 15vw 18px; scroll-snap-type: x mandatory; scrollbar-width: none; animation: psw-row .24s cubic-bezier(.2,.8,.2,1); }
+.psw-row::-webkit-scrollbar { display: none; }
+@keyframes psw-row { from { transform: scale(1.06); opacity: .4; } to { transform: none; opacity: 1; } }
+.psw-card { flex: none; width: min(70vw, 300px); scroll-snap-align: center; transition: transform .18s ease, opacity .18s ease; }
+.psw-card.is-gone { transform: translateY(-120%) !important; opacity: 0 !important; }
+.psw-card-head { display: flex; align-items: center; gap: 8px; height: 34px; margin-bottom: 8px; }
+.psw-card-icon { width: 30px; height: 30px; flex: none; border-radius: 8px; display: grid; place-items: center; color: #ffffff; }
+.psw-card-icon svg { width: 17px; height: 17px; }
+.psw-card-name { min-width: 0; flex: 1; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psw-card-playing { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 3px 8px; border-radius: 999px; background: #30d158; color: #062b12; font-size: 11px; font-weight: 800; }
+.psw-card-playing svg { width: 12px; height: 12px; }
+.psw-card-x { width: 30px; height: 30px; flex: none; border: 0; border-radius: 999px; background: #ffffff26; color: #ffffff; display: grid; place-items: center; }
+.psw-card-x svg { width: 15px; height: 15px; }
+.psw-card-body { display: block; width: 100%; aspect-ratio: 9 / 17; max-height: 62vh; padding: 0; border: 0; overflow: hidden; border-radius: 26px; background: #1c1c1e; box-shadow: 0 20px 50px #00000080; touch-action: pan-x; }
+.psw-card-body img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; pointer-events: none; -webkit-user-drag: none; }
+.psw-card-poster { position: relative; display: flex; width: 100%; height: 100%; align-items: flex-end; padding: 20px; box-sizing: border-box; overflow: hidden; }
+.psw-card-poster-icon { position: absolute; right: -30px; top: 10%; color: #ffffff55; }
+.psw-card-poster-icon svg { width: 210px; height: 210px; stroke-width: 1.6; }
+.psw-card-poster-name { position: relative; font: 400 46px/.94 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; text-transform: uppercase; text-align: left; color: #ffffff; }
+.psw-empty { margin: 0 auto; max-width: 280px; text-align: center; color: #d1d1d6; font-size: 15px; line-height: 1.45; }
+.psw-empty-big { margin: 0 0 6px; font-size: 22px; font-weight: 800; color: #ffffff; }
+.psw-tip { margin: 0; min-height: 18px; text-align: center; font-size: 13px; color: #aeaeb2; }
+@media (min-width: 1024px) { .psw-card { width: 280px; } .psw-row { padding: 8px 40px 18px; justify-content: safe center; } }
+@media (prefers-reduced-motion: reduce) { .psw, .psw-row, .psw.is-closing { animation: none; } .psw-card { transition: none; } }
