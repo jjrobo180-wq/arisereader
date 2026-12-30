@@ -13,7 +13,7 @@ type Data = { campaigns: Campaign[]; settings: { address: string; replyTo: strin
 type Idea = { title: string; why: string };
 
 const card = "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5";
-const field = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 sm:text-[15px]";
+const field = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-200 sm:text-[15px]";
 const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50";
 const main = `${btn} bg-violet-600 text-white hover:bg-violet-700`, plain = `${btn} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
 const label = "block text-sm font-semibold text-slate-700";

@@ -707,8 +707,9 @@ export default function TodoAdmin() {
           <TipsEditor api={api} />
         </Section>}
 
-        {tab === "plugins" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-200/60" />}><AdminPluginBuilder token={token || cookieToken() || ""} /></Suspense>}
-        {tab === "releases" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-slate-200/60" />}><AdminReleases token={token || cookieToken() || ""} /></Suspense>}
+        {/* These two are drawn in the app's dark colors (they began on the Reader admin). */}
+        {tab === "plugins" && <div className="dark rounded-3xl bg-background p-4 text-foreground sm:p-6"><Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-card" />}><AdminPluginBuilder token={token || cookieToken() || ""} /></Suspense></div>}
+        {tab === "releases" && <div className="dark rounded-3xl bg-background p-4 text-foreground sm:p-6"><Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-card" />}><AdminReleases token={token || cookieToken() || ""} /></Suspense></div>}
 
         <p className="flex items-center gap-2 text-xs text-slate-500"><Users className="h-3.5 w-3.5" /> Only you can see this page.</p>
         </div>
