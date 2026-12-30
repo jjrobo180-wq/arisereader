@@ -229,6 +229,8 @@ import { ALERT_EVENTS } from "../shared/adminAlerts";
 import { donateInfoFrom } from "../shared/donate";
 import { createPresenceTracker, registerAdminStatsRoutes } from "./adminStats";
 import { registerTodoAdminRoutes } from "./todoAdmin";
+import { registerEmailCampaignRoutes } from "./emailCampaigns";
+import { fetchAll as fetchAllRows } from "./adminStats";
 import { shuffleChoices, storedLetter } from "./quizShuffle";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { registerStudentRecoveryRoutes, type StudentRow } from "./studentRecovery";
@@ -986,7 +988,7 @@ function emailConfigured(): boolean {
 // Sends through Resend. A request that times out, is rate limited or hits a Resend outage is tried
 // again (up to three tries); the idempotency key keeps a retry from sending the same email twice.
 // Every email goes out as a complete page with the site's footer (server/emailFormat.ts).
-async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string } = {}): Promise<{ sent: boolean; error?: string }> {
+async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string; /** Many-people emails (server/emailCampaigns.ts): their plain-text copy, unsubscribe headers and own key. */ text?: string; headers?: Record<string, string>; key?: string } = {}): Promise<{ sent: boolean; error?: string }> {
   const hasProxy = PROXY_URL && PROXY_TOKEN;
   if (!emailConfigured()) {
     return { sent: false, error: "No email API key configured" };
@@ -994,7 +996,7 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   const recipients = (Array.isArray(to) ? to : [to]).map((value) => String(value || "").trim()).filter(Boolean);
   if (!recipients.length) return { sent: false, error: "No email address to send to" };
   const apiUrl = hasProxy ? PROXY_URL + "/emails" : "https://api.resend.com/emails";
-  const headers: Record<string, string> = { "Content-Type": "application/json", "Idempotency-Key": randomUUID() };
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Idempotency-Key": options.key || randomUUID() };
   if (hasProxy) {
     headers["x-api-key"] = PROXY_TOKEN;
   } else {
@@ -1006,7 +1008,7 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   // `brand`: the app the email is about (Todo Super App's own emails come from "Todo Super App", not "Arise Reader").
   const brand = String(options.brand || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 40);
   const from = fromName ? `"${fromName} via ${brand || "Arise Reader"}" <${fromAddress}>` : brand ? `"${brand}" <${fromAddress}>` : EMAIL_FROM;
-  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
+  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}), ...(options.text ? { text: options.text } : {}), ...(options.headers && Object.keys(options.headers).length ? { headers: options.headers } : {}) });
   let lastError = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -5762,7 +5764,7 @@ export async function registerRoutes(
   registerStudentActivityRoutes(app, authMiddleware, adminMiddleware);
   registerAdminStatsRoutes(app, authMiddleware, adminMiddleware, { db: () => getAdminSupabase(), presence });
   // The separate To-Do admin: people, plans, payments, trials and cancelling (client/src/pages/TodoAdmin.tsx).
-  registerTodoAdminRoutes(app, authMiddleware, adminMiddleware, {
+  const todoAdmin = registerTodoAdminRoutes(app, authMiddleware, adminMiddleware, {
     db: () => getAdminSupabase(), plans, presence,
     setArchived: async (userId, archive, byUserId) => {
       const r = await archiveProfile(userId, archive, byUserId);
@@ -5775,6 +5777,17 @@ export async function registerRoutes(
       return deleteUserAccount(userId);
     },
   });
+  // Emails to everyone, written with Ari (Arise Admin › Emails). Their unsubscribe links are signed with the server's key.
+  registerEmailCampaignRoutes(app, authMiddleware, adminMiddleware, {
+    // Straight from the database, and a failed read is an error, never "nothing there": who has had an email depends on it.
+    getSetting: async (key) => { const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle(); if (error) throw new Error(error.message); return String(data?.value ?? ""); },
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
+    deleteSetting: async (key) => { const { error } = await supabase.from("settings").delete().eq("key", key); if (error) throw new Error(error.message); },
+    listSettings: (prefix) => fetchAllRows<{ key: string; value: string }>((a, b) => supabase.from("settings").select("key, value").like("key", `${prefix.replace(/_/g, "\\_")}%`).order("key").range(a, b)),
+    people: todoAdmin.readers, emailConfigured,
+    sendEmail: (to, subject, html, o) => sendEmail(to, subject, html, { ...o, brand: "Todo Super App" }),
+    signKey: (() => { const source = process.env.MAILBOX_ENCRYPTION_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ""; return source ? Buffer.from(hkdfSync("sha256", source, "arise-email-campaigns", "email-stop-v1", 32)) : randomBytes(32); })(),
+  }).start();
   app.post("/api/admin/students/:id/manual-points", authMiddleware, adminMiddleware, async (req: any, res) => {
     const studentId = Number(req.params.id);
     const points = req.body?.points;

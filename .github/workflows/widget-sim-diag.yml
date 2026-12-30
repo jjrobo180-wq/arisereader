@@ -34,6 +34,9 @@ jobs:
           X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1 || true)
           if [[ -z "$X" ]]; then X=$(xcode-select -p | sed 's#/Contents/Developer$##'); fi
           echo "DEVELOPER_DIR=$X/Contents/Developer" >> "$GITHUB_ENV"
+          # Older than iOS 27: leave out what only the iOS 27 SDK has, as the TestFlight build does.
+          SDK=$(DEVELOPER_DIR=$X/Contents/Developer xcrun --sdk iphoneos --show-sdk-version)
+          if [[ "$(printf '%s\n' 27.0 "$SDK" | sort -V | head -1)" != "27.0" ]]; then echo "SWIFT_OLD_SDK=OTHER_SWIFT_FLAGS=\$(inherited) -DARISE_PRE_IOS27_SDK" >> "$GITHUB_ENV"; echo "OLD_SDK_FLAG=-DARISE_PRE_IOS27_SDK" >> "$GITHUB_ENV"; fi
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -61,14 +64,14 @@ jobs:
         working-directory: ${{ matrix.dir }}/ios-app
         run: |
           set -o pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ./derived CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build 2>&1 | grep -E 'error:|BUILD (SUCCEEDED|FAILED)' | head -40
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ./derived CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= ${SWIFT_OLD_SDK:+"$SWIFT_OLD_SDK"} build 2>&1 | grep -E 'error:|BUILD (SUCCEEDED|FAILED)' | head -40
       - name: Render the widget designs (picture in the log)
         working-directory: ${{ matrix.dir }}/ios-app
         continue-on-error: true
         run: |
           set -x
           sed 's/^@main$//' ios/App/AriseWidgets/AriseWidgets.swift > "$RUNNER_TEMP/W.swift"
-          xcrun --sdk iphonesimulator swiftc -parse-as-library -target arm64-apple-ios17.0-simulator -O "$RUNNER_TEMP/W.swift" ../../native/widget-extension/preview/RenderPreviews.swift -o "$RUNNER_TEMP/render"
+          xcrun --sdk iphonesimulator swiftc -parse-as-library ${OLD_SDK_FLAG:-} -target arm64-apple-ios17.0-simulator -O "$RUNNER_TEMP/W.swift" ../../native/widget-extension/preview/RenderPreviews.swift -o "$RUNNER_TEMP/render"
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone' in x['name']][-1])")
           xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" ${{ matrix.flavor }} > "$RUNNER_TEMP/out.txt" 2>&1 || true
