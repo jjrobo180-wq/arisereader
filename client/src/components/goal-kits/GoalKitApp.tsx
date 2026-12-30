@@ -182,7 +182,7 @@ function GoalKit({ kind, onClose }: { kind: GoalKind; onClose?: () => void }) {
     const active = scoped.filter((g) => g.status !== "done");
     const done = scoped.filter((g) => g.status === "done");
     const avg = active.length ? active.reduce((s, g) => s + progressOf(kind, g, today), 0) / active.length : 0;
-    const head = (sub?: string) => <>{top(false)}<p className="gk-kicker">Goals</p><h1 className="gk-h1">{info.name}</h1>{sub && <p className="gk-sub">{sub}</p>}</>;
+    const head = (sub?: string) => <>{top(false)}<p className="gk-kicker">Goals</p><h1 className="gk-h1">{info.title ?? info.name}</h1>{sub && <p className="gk-sub">{sub}</p>}</>;
     switch (kind) {
       case "yearly": {
         const start = `${year}-01-01`, end = `${year}-12-31`;

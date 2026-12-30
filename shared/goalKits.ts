@@ -10,7 +10,7 @@ export const GOAL_KINDS: readonly GoalKind[] = ["yearly", "savings", "habits", "
 export const isGoalKind = (v: unknown): v is GoalKind => typeof v === "string" && (GOAL_KINDS as readonly string[]).includes(v);
 
 export type GoalKindInfo = {
-  kind: GoalKind; name: string; tagline: string; description: string; features: string[];
+  kind: GoalKind; name: string; /** The title inside the plugin, when the store's name is longer. */ title?: string; tagline: string; description: string; features: string[];
   /** What one thing is called ("goal", "fund", "book"...). */
   noun: string; nouns: string; add: string; empty: string; areas: readonly string[]; keywords: string;
 };
@@ -66,7 +66,7 @@ export const GOAL_KIND_INFO: Record<GoalKind, GoalKindInfo> = {
     keywords: "milestone goals milestones project goals big goals break down steps timeline roadmap plan phases",
   },
   bucket: {
-    kind: "bucket", name: "Bucket List", tagline: "The things you want to do in your life",
+    kind: "bucket", name: "Bucket List Goals", title: "Bucket List", tagline: "The things you want to do in your life",
     description: "Keep the list of everything you want to do: places to go, things to learn, adventures to have. Sort them by when (this year, the next five years, someday), mark them done with the date and a memory, and let it pick one for you when you can't decide.",
     features: ["Everything you want to do, in one list", "This year, the next five years or someday", "Done with the date and a memory", "Pick one for me"],
     noun: "dream", nouns: "dreams", add: "Add to the list", empty: "Nothing on your list yet.", areas: ["Travel", "Adventure", "Learn", "Create", "Give", "Family", "Career", "Other"],
