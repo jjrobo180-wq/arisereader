@@ -46,6 +46,14 @@ test("on a computer the store is drawn smaller, so it isn't huge (Dec 20, 2026)"
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.match(s, /const DESK_ZOOM = 0\.\d+;/);
   assert.ok(Number(/const DESK_ZOOM = (0\.\d+);/.exec(s)![1]) < 0.9);
-  assert.ok(s.includes("style={wide ? { zoom: DESK_ZOOM } : undefined}"), "the page");
+  assert.ok(s.includes("style={{ zoom: wide ? DESK_ZOOM : PHONE_ZOOM }}"), "the page");
   assert.ok(s.includes('style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar"'), "the header");
+});
+
+test("on a phone the store is drawn a bit smaller too (the owner, Dec 30, 2026: \"zoom out a bit on the plugin store\")", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  const z = Number(/const PHONE_ZOOM = (0\.\d+);/.exec(s)![1]);
+  assert.ok(z >= 0.8 && z < 1);
+  assert.ok(s.includes("<div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div>"), "the phone header");
 });

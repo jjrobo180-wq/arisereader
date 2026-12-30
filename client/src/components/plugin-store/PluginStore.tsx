@@ -668,6 +668,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const backBtn = <button ref={closeRef} type="button" onClick={() => (q ? setQuery("") : goBack())} aria-label={backLabel} title={backLabel} className={`-ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-full text-white lg:w-12 ${storeRing}`} data-testid="plugin-store-close"><ChevronLeft className="h-8 w-8 lg:h-10 lg:w-10" strokeWidth={2.6} aria-hidden /></button>;
   /** How large the store is drawn on a computer, so it isn't huge and more fits (Dec 20, 2026). */
   const DESK_ZOOM = 0.78;
+  /** A bit smaller on a phone too, so more fits on each screen (the owner, Dec 30, 2026: "zoom out a bit on the plugin store"). */
+  const PHONE_ZOOM = 0.88;
   const header = wide
     ? <div className="mx-auto flex max-w-[1700px] items-center gap-x-8 px-12 pb-3 pt-4" style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar">
         <div className="flex items-center gap-2">{backBtn}<p className="store-poster-type whitespace-nowrap text-[44px] text-white">{STORE_NAME}</p></div>
@@ -687,8 +689,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // Rendered on the page itself, outside the hub, so the hub's theme can't repaint it.
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[#0b0b0d] text-white outline-none" data-phone-store={phoneStore ? "" : undefined}
     style={{ colorScheme: "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
-    <header className="relative z-10 shrink-0 bg-[#0b0b0d] pt-[var(--sat,env(safe-area-inset-top,0px))]">{header}</header>
-    <main ref={listRef} className="min-h-0 flex-1 bg-[#0b0b0d] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined}>
+    <header className="relative z-10 shrink-0 bg-[#0b0b0d] pt-[var(--sat,env(safe-area-inset-top,0px))]"><div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div></header>
+    <main ref={listRef} className="min-h-0 flex-1 bg-[#0b0b0d] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={{ zoom: wide ? DESK_ZOOM : PHONE_ZOOM }}>
       <div className={wide ? "mx-auto max-w-[1700px] px-12 pb-20 pt-4" : "px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-5"}>{body()}</div>
     </main>
 
