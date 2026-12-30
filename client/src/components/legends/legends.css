@@ -80,3 +80,9 @@
 .dq-field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--d-faint, #8a8a92); }
 .dq-field :is(input, textarea) { border: 0; border-radius: 12px; background: var(--d-chip, #f2f2f5); padding: 12px 14px; font: inherit; font-size: 16px; font-weight: 400; color: var(--d-ink, #111113); outline: none; resize: none; }
 @media (prefers-reduced-motion: reduce) { .dq-root * { transition: none !important; animation: none !important; } }
+/* Famous Quotes & Life Lessons (Dec 29, 2026): people rows have a second line, and each quote says who said it. */
+.dq-root .dq-rows button.dq-row-two { height: auto; min-height: 64px; padding: 10px 0; text-align: left; }
+.dq-row-words { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dq-row-who { font-size: 14px; color: var(--d-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dq-said { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--d-ink, #111113); margin-bottom: 6px !important; }
+.dq-root .dq-said-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
