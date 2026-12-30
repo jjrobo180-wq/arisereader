@@ -1,0 +1,51 @@
+/* The Calendar in the Marquee look (FamilyCalendar.tsx, MarqueeCalendarDay.tsx). The colors are Marquee's own, set on
+   the hub (marquee.css: --mq-bg, --mq-ink …), so it's black at night and white by day. */
+@font-face { font-family: 'Marquee Poster'; src: url('../../assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-display: swap; }
+[data-mq-cal] { color: var(--mq-ink, #0b0b0d); font-family: 'Barlow', Arial, Helvetica, sans-serif; }
+[data-mq-cal] [data-testid="calendar-head"] h1, .mqc-big, .mqc-count, .mqc-wd-num, .mqc-event-time, .mqc-event-title, .mqc-empty-big {
+  font-family: 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .94; }
+[data-mq-cal] [data-testid="calendar-head"] h1 { font-size: 56px; color: var(--mq-ink) !important; }
+[data-mq-cal] [data-testid="calendar-views"] { gap: 3px; padding: 4px; border-radius: 999px; background: var(--mq-pill) !important; }
+[data-mq-cal] [data-testid="calendar-views"] button { border-radius: 999px; background: transparent !important; color: var(--mq-ink) !important; font: 700 14px 'Barlow', Arial, sans-serif; box-shadow: none !important; }
+[data-mq-cal] [data-testid="calendar-views"] button[aria-selected="true"] { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+/* The head's own New event button: Marquee's black (white at night) pill. */
+[data-mq-cal] [data-testid="calendar-head"] > div > button:last-child { border-radius: 999px; background: var(--mq-on) !important; color: var(--mq-on-ink) !important; box-shadow: none !important; }
+/* Week and Month keep their layout in Marquee's colors: the cards gray, the violet marks Marquee's ink. */
+[data-mq-cal] .bg-white { background-color: var(--mq-bg) !important; }
+[data-mq-cal] .bg-slate-50, [data-mq-cal] .bg-slate-100, [data-mq-cal] [class*="bg-slate-50/"], [data-mq-cal] .bg-violet-50 { background-color: var(--mq-card) !important; }
+[data-mq-cal] .border-slate-100, [data-mq-cal] .border-slate-200 { border-color: var(--mq-line) !important; }
+[data-mq-cal] .text-slate-900 { color: var(--mq-ink) !important; }
+[data-mq-cal] .text-slate-500, [data-mq-cal] .text-slate-400 { color: var(--mq-sub) !important; }
+[data-mq-cal] .text-violet-600, [data-mq-cal] .text-violet-700 { color: var(--mq-ink) !important; }
+[data-mq-cal] .bg-violet-600 { background-color: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+[data-mq-cal] .ring-violet-500 { --tw-ring-color: var(--mq-ink) !important; }
+
+.mqc-month { margin: 4px 0 0; font-size: 15px; font-weight: 700; color: var(--mq-sub); }
+.mqc-big { margin: 2px 0 0; font-size: 84px; color: var(--mq-ink); }
+.mqc-week { margin-top: 16px; display: grid; grid-template-columns: 20px repeat(7, minmax(0, 1fr)) 20px; gap: 4px; align-items: stretch; }
+.mqc-step { border: 0; padding: 0; background: transparent; color: var(--mq-sub); font: 700 22px 'Barlow', Arial, sans-serif; }
+.mqc-wd { height: 74px; border: 0; padding: 0; background: var(--mq-card); color: var(--mq-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.mqc-wd[aria-pressed="true"] { background: var(--mq-on); color: var(--mq-on-ink); }
+.mqc-wd-name { font: 700 12px 'Barlow', Arial, sans-serif; opacity: .75; }
+.mqc-wd-num { font-size: 32px; }
+.mqc-wd[aria-current="date"]:not([aria-pressed="true"]) .mqc-wd-num { text-decoration: underline; text-underline-offset: 4px; }
+.mqc-wd-dot { width: 6px; height: 6px; border-radius: 999px; background: transparent; }
+.mqc-wd-dot[data-on] { background: #4caf50; }
+.mqc-wd[aria-pressed="true"] .mqc-wd-dot[data-on] { background: currentColor; }
+.mqc-countrow { margin-top: 22px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.mqc-count { margin: 0; font-size: 34px; color: var(--mq-ink); }
+.mqc-add { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--mq-on); color: var(--mq-on-ink); font: 700 15px 'Barlow', Arial, sans-serif; }
+.mqc-add svg { width: 16px; height: 16px; stroke-width: 2.8; }
+.mqc-events { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.mqc-event { position: relative; overflow: hidden; display: flex; gap: 14px; width: 100%; min-height: 96px; padding: 14px 16px; border: 0; color: #ffffff; text-align: left; }
+.mqc-event-art { position: absolute; right: -18px; top: -16px; width: 120px; height: 120px; stroke-width: 2.2; }
+.mqc-event-when { position: relative; width: 64px; flex: none; }
+.mqc-event-time { display: block; font-size: 28px; }
+.mqc-event-end { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .8; }
+.mqc-event-what { position: relative; min-width: 0; padding-right: 70px; }
+.mqc-event-title { display: block; font-size: 30px; overflow-wrap: anywhere; }
+.mqc-event-where { display: block; margin-top: 3px; font-size: 14px; font-weight: 500; opacity: .85; }
+.mqc-empty { margin-top: 12px; padding: 26px 18px; background: var(--mq-card); }
+.mqc-empty-big { margin: 0; font-size: 40px; }
+.mqc-empty-line { margin: 6px 0 0; font-size: 15px; color: var(--mq-sub); }
+@media (min-width: 1024px) { .mqc-big { font-size: 110px; } .mqc-week { max-width: 720px; } }

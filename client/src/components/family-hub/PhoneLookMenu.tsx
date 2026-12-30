@@ -29,10 +29,21 @@ import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 import "@/spotlight.css"; // Spotlight, on a phone and a computer
 import "@/simple.css"; // White, on a phone and a computer
 import "@/launcher.css"; // Launcher, on a phone
+import "@/marquee-drawer.css"; // Marquee's drawer, on a phone
+import { marqueeTileFor } from "@shared/marquee";
+import { MARQUEE_DRAWER_VIEWS, readMarqueeView, type MarqueeView } from "@shared/marqueeDrawer";
 import { folderPreview, launcherColor, launcherFolders, wallpaperVars } from "@shared/launcher";
 import { inOrder, useHoldToMove } from "@/lib/holdToMove";
 
 const REOPEN = "arise-phone-menu-reopen";
+const MQ_VIEW_KEY = "arise-marquee-drawer";
+
+/** Marquee's drawer: Shelves or Grid, the person's pick, kept on this device (the owner, Dec 30, 2026: "3 & 4 that the
+ *  user can easily switch"). */
+function useMarqueeView(): [MarqueeView, (v: MarqueeView) => void] {
+  const [view, setView] = useState<MarqueeView>(() => { try { return readMarqueeView(localStorage.getItem(MQ_VIEW_KEY)); } catch { return "shelves"; } });
+  return [view, (v) => { setView(v); try { localStorage.setItem(MQ_VIEW_KEY, v); } catch { /* not kept */ } }];
+}
 
 /** Whether the look's menu is open. Opening another hub from the rail's strip opens that hub with its menu open. */
 export function usePhoneLookMenu() {
@@ -295,7 +306,9 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [asking, setAsking] = useState<PhoneMenuItem | null>(null);
   const [openFolder, setOpenFolder] = useState<string | null>(null); // Launcher's App Library: the folder that's open
-  useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); setOpenFolder(null); } }, [open]);
+  const [mqView, setMqView] = useMarqueeView(); // Marquee: Shelves or Grid
+  const [mqTab, setMqTab] = useState("all"); // Marquee's Grid: the chip picked
+  useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); setOpenFolder(null); setMqTab("all"); } }, [open]);
   // Simple's grid: hold a plugin to move it (lib/holdToMove.ts). Holding also shows the red minuses, like an iPhone.
   const gridAll = look === "simple" ? (() => {
     const top = items.find((i) => i.id === "home"); const tips = items.find((i) => i.id === "arise-tips");
@@ -436,6 +449,73 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
             <div className="plm-lb-grid">{inFolder.items.map((it) => app(it, plugins.indexOf(it)))}</div>
           </div>
         </div>}
+      </div>
+      {ask}
+    </div>;
+  }
+
+  // Marquee (the owner, Dec 30, 2026: "3 & 4 that the user can easily switch", canvas "Arise To Do poster theme", drawers
+  // 3 and 4): every plugin as a color poster with its big icon. Shelves puts each group in a row of posters that swipes
+  // sideways; Grid puts them in squares four across, with chips to show one group. The switch on top flips between them.
+  if (look === "marquee") {
+    const { essentials, rest } = splitMenuEssentials(plugins, (x) => x.id);
+    const pinned = pins.map((id) => plugins.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
+    const groups = groupMenu(rest, (x) => x.id, (x) => x.label);
+    const first = [...(home ? [home] : []), ...essentials, ...(tipsItem ? [tipsItem] : [])];
+    const minus = (item: PhoneMenuItem) => editing && item.onRemove ? <button type="button" className="plm-sg-minus" aria-label={`Remove ${item.label}`} onClick={() => { haptic("selection"); setAsking(item); }} data-testid={`phone-look-remove-${item.id}`}><span aria-hidden /></button> : null;
+    const art = (item: PhoneMenuItem) => item.id === "home" ? <HomeIcon /> : item.icon;
+    const poster = (item: PhoneMenuItem) => { const t = marqueeTileFor(item.id);
+      return <div key={item.id} className="mqd-cell">
+        <button type="button" className="mqd-poster" style={{ background: t.bg }} aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+          <span className="mqd-poster-art" style={{ color: t.ink }} aria-hidden>{art(item)}</span>
+          {!!item.badge && <span className="mqd-poster-badge">{item.badge}</span>}
+          <span className="mqd-poster-name">{item.label}</span>
+        </button>{minus(item)}</div>; };
+    const square = (item: PhoneMenuItem) => { const t = marqueeTileFor(item.id);
+      return <div key={item.id} className="mqd-cell">
+        <button type="button" className="mqd-app" aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+          <span className="mqd-app-icon" style={{ background: t.bg, color: t.ink }} aria-hidden>{art(item)}{!!item.badge && <span className="mqd-app-badge">{item.badge}</span>}</span>
+          <span className="mqd-app-name">{item.label}</span>
+        </button>{minus(item)}</div>; };
+    const storeBtn = openStore && <button type="button" className="mqd-store" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">Get more plugins</button>;
+    const shelves = [
+      ...(pinned.length ? [{ name: "Pinned", items: pinned, note: "" }] : []),
+      { name: "Essentials", items: first, note: "" },
+      ...groups.map((g) => ({ name: g.group, items: g.items, note: `${g.items.length} ${g.items.length === 1 ? "plugin" : "plugins"}` })),
+    ];
+    const chips = [{ id: "all", label: "All", items: [...pinned, ...first, ...rest.filter((x) => !pinned.includes(x))] }, ...(pinned.length ? [{ id: "pinned", label: "Pinned", items: pinned }] : []),
+      { id: "ess", label: "Essentials", items: first }, ...groups.map((g) => ({ id: `g:${g.group}`, label: `${g.group} · ${g.items.length}`, items: g.items }))];
+    const chip = chips.find((c) => c.id === mqTab) ?? chips[0];
+    const gridItems = chip.id === "all" ? chip.items.filter((x, i, l) => l.indexOf(x) === i) : chip.items;
+    return <div className={`plm plm-mq${closing ? " plm-closing" : ""}`} data-mq-night={dark ? "" : undefined} data-testid={testId}>
+      <div role="dialog" aria-modal="true" aria-label="Plugins" className="plm-panel mqd-panel" data-cg-skip="">
+        <div className="mqd-head">
+          {hubTitle("mqd-hub", ws)}
+          <button type="button" className="mqd-round" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        <div className="mqd-titlerow">
+          <h2 className="mqd-title">Plugins</h2>
+          <div className="mqd-switch" role="group" aria-label="Show plugins as" data-testid="marquee-drawer-switch">
+            {MARQUEE_DRAWER_VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={mqView === v.id} onClick={() => { haptic("selection"); setMqView(v.id); }} data-testid={`marquee-drawer-${v.id}`}>{v.label}</button>)}
+          </div>
+        </div>
+        <button type="button" onClick={search} className="mqd-search" data-testid="phone-look-search"><Search aria-hidden />Search plugins</button>
+        <div className="mqd-quick">
+          <button type="button" className="mqd-quick-btn" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai"><Sparkles aria-hidden />Ask AI</button>
+          {inbox("mqd-quick-btn")}
+        </div>
+        {canEdit && <div className="mqd-editrow"><button type="button" className="mqd-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button></div>}
+        {mqView === "shelves"
+          ? <div data-testid="marquee-drawer-shelves">{shelves.map((sh) => <section key={sh.name} className="mqd-shelf" data-testid={`phone-look-group-${sh.name}`}>
+              <div className="mqd-shelf-head"><h3 className="mqd-h">{sh.name}</h3>{sh.note && <span className="mqd-note">{sh.note}</span>}</div>
+              <div className="mqd-row">{sh.items.map(poster)}</div>
+            </section>)}</div>
+          : <div data-testid="marquee-drawer-grid">
+              <div className="mqd-chips">{chips.map((c) => <button key={c.id} type="button" aria-pressed={chip.id === c.id} onClick={() => { haptic("selection"); setMqTab(c.id); }} data-testid={`marquee-chip-${c.id}`}>{c.label}</button>)}</div>
+              <h3 className="mqd-h mqd-grid-h">{chip.id === "all" ? "Everything" : chip.label.replace(/ · \d+$/, "")}</h3>
+              <div className="mqd-grid">{gridItems.map(square)}</div>
+            </div>}
+        {storeBtn}
       </div>
       {ask}
     </div>;

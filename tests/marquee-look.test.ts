@@ -46,10 +46,12 @@ test("every hub draws Marquee's Home and opens its menu Quiet's way by day and N
     const s = read(f);
     assert.match(s, /const mqHome = \(phoneLook === "marquee" \|\| \(quiet && layout\.menuLook === "marquee"\)\)/, f);
     assert.match(s, /<MarqueeHome hubLabel=/, f);
-    assert.match(s, /phoneLook === "side" \|\| phoneLook === "marquee" \? \(night \? "night" : "quiet"\)/, f);
+    // Marquee has its own drawer now (Shelves and Grid, Dec 30, 2026), so it's passed through as itself.
+    assert.match(s, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, f);
   }
   const bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
-  assert.match(bar, /const spot = look === "spotlight" \|\| look === "marquee";/);
+  // The floating black bar, like the other looks (the owner, Dec 30, 2026: "I want this as the bar at the bottom").
+  assert.match(bar, /const spot = look === "spotlight";/);
   assert.match(bar, /\(night && look === "marquee"\)/);
 });
 
@@ -59,7 +61,7 @@ test("its night is the prototype and its day the light twin, in the Plugin Store
   assert.match(css, /\[data-phone-look="marquee"\]\[data-phone-night\], \[data-quiet-look="marquee"\]\[data-quiet-night\] \{\n  --mq-bg: #0b0b0d;/);
   assert.match(css, /--mq-bg: #ffffff; --mq-ink: #0b0b0d;/); // pure white by day, not off-white (Dec 29, 2026)
   assert.match(css, /\.mq-banner \{[^}]*background: #1c3a20;/);
-  assert.match(css, /\.spot-bar\[data-phone-bar="marquee"\]/);
+  assert.doesNotMatch(css, /\.spot-bar\[data-phone-bar="marquee"\]/);
   const home = read("client/src/components/marquee/MarqueeHome.tsx");
   for (const id of ["marquee-home", "marquee-banner", "marquee-next", "marquee-tiles"]) assert.match(home, new RegExp(`data-testid="${id}"`));
 });

@@ -64,11 +64,6 @@
 @media (min-width: 768px) { .mq-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .mq-hello { font-size: 76px; } .mq-banner { max-width: 640px; } }
 
 /* ─── A phone's bar: Spotlight's flat bar, in Marquee's colors and poster type ───────────────────────────────── */
-.spot-bar[data-phone-bar="marquee"] { background: var(--mq-bar); border-top: 1px solid var(--mq-line); }
-.spot-bar[data-phone-bar="marquee"] > button { color: var(--mq-bar-ink); font-family: var(--mq-type); font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
-.spot-bar[data-phone-bar="marquee"] > button[aria-current="page"] { color: var(--mq-ink); }
-.spot-bar[data-phone-bar="marquee"] > .spot-bar-add { background: var(--mq-on); color: var(--mq-on-ink); }
-.spot-bar[data-phone-bar="marquee"] .spot-bar-me { background: var(--mq-on); color: var(--mq-on-ink); font-family: var(--mq-body); }
 
 /* ─── A computer: the Quiet menu in Marquee's colors, the page you're on in a white (or black) pill ─────────── */
 [data-quiet-look="marquee"] aside[data-quiet-menu], [data-quiet-look="marquee"] aside[data-quiet-menu="work"] > div { background: var(--mq-bg) !important; border-right: 1px solid var(--mq-line) !important; }
@@ -82,3 +77,11 @@
 [data-quiet-look="marquee"] :is(.hub-store-btn, [data-testid$="-add-button"]) { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
 
 @media (prefers-reduced-motion: reduce) { .mq-tile:active { transform: none; } }
+
+/* The bell (the owner, Dec 30, 2026: "fix the notification badge, the button is ugly"): it fills its round button, and
+   the count is a small red pill on the button's corner, ringed in the page's color so it sits cleanly on top. */
+.mq-bell { position: relative; overflow: visible; }
+.mq-bell [data-testid="notification-bell"] { width: 100%; height: 100%; border-radius: 999px; display: grid; place-items: center; }
+[data-phone-look="marquee"] [data-testid="notification-bell"] > span.absolute, [data-quiet-look="marquee"] [data-testid="notification-bell"] > span.absolute {
+  top: -5px; right: -5px; height: 20px; min-width: 20px; padding: 0 5px; border-radius: 999px; background: #e5484d !important;
+  color: #ffffff; font: 700 11px/1 'Barlow', Arial, sans-serif; box-shadow: 0 0 0 2.5px var(--mq-bg); --tw-ring-shadow: 0 0 #0000; }

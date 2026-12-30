@@ -104,7 +104,7 @@ test("every phone menu animates closing, however it was closed", () => {
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   assert.match(menu, /if \(!shown\) return null;/);
   assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : look === "spotlight" \? 400 : 260\);/);
-  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 9, "all nine looks (Spotlight came Dec 25, 2026, White's app grid and Launcher Dec 29, 2026)");
+  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 10, "all ten looks (Spotlight came Dec 25, 2026, White's app grid and Launcher Dec 29, 2026, Marquee's drawer Dec 30, 2026)");
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
 });

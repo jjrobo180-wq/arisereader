@@ -2,12 +2,15 @@
 // and switchable layers for tasks, bills and trips. Teachers can also switch on their
 // Arise WorkHub calendar: its events are read live from the Hub and shown here, read-only.
 import SharedSection from "@/components/collab/SharedSection";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, useRef } from "react";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, GraduationCap, Link2, MapPin, Plane, Plus, Receipt, RefreshCw, Repeat, Repeat2, StickyNote, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { LookAgenda, useActiveLook } from "@/components/HubLook";
+import { MarqueeCalendarDay } from "./MarqueeCalendarDay";
+import { useMarqueeHere } from "@/lib/useMarqueeHere";
+import "./marqueeCalendar.css";
 import { EVENT_REPEAT_LABEL, EVENT_REPEAT_VALUES, MEMBER_COLORS, addDays, billDue, eventsOn, fromDay, toDay, type FamilyEvent, type EventRepeat } from "@shared/familyHub";
 import { Avatar, FormGroup, FormRow, Label, MemberPicker, Modal, Panel, PickField, Toggle, clock12, rowInput, rowSelect, confirmed, danger, inputClass, memberOf, plain, primary, shortDate, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
@@ -302,6 +305,12 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
   /** Opens what was tapped: an event to edit, a task in Tasks, a Hub event in the Hub. */
   const openItem = (it: Item) => { if (it.event) setEditing({ ...it.event }); else if (it.kind === "task") onOpenTasks(); else if (it.kind === "hub") window.location.assign("/#/workhub"); };
   const pick = (d: string) => { setPicked(d); setMonth(d.slice(0, 7)); };
+  // Marquee (the owner, Dec 30, 2026): the Agenda view becomes Marquee's Day view, and the rest takes its type and colors.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const marquee = useMarqueeHere(rootRef);
+  const marqueeItems = (d: string) => itemsOn(d).map((it) => ({ key: it.key, kind: it.kind, title: it.title, time: it.time, color: it.color,
+    end: it.event?.endTime || it.hub?.end || undefined, where: it.event?.location || it.hub?.location || undefined }));
+  const openKey = (date: string) => (key: string) => { const it = itemsOn(date).find((x) => x.key === key); if (it) openItem(it); };
   const calendarsPanel = <>
         <Panel eyebrow="Show" title="Calendars">
           <ul className="space-y-1">{family.calendars.map((c) => <li key={c.id} className="flex min-h-10 items-center gap-3">
@@ -383,7 +392,7 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
     <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-slate-900">{it.title}</span>
     {it.time && <span className="shrink-0 text-[12.5px] text-slate-500">{clock12(it.time)}</span>}
   </button>;
-  return <div className="space-y-5">
+  return <div className="space-y-5" ref={rootRef} data-mq-cal={marquee ? "" : undefined}>
     {look && <LookAgenda look={look} days={agenda} onPick={setPicked} />}
     {/* One row (the owner, Dec 7, 2026): the title, then the view, Fill with AI, Copy link and New event. */}
     <div className="flex flex-wrap items-center justify-between gap-3" data-testid="calendar-head">
@@ -391,7 +400,7 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
       <div className="flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Calendar view" className="flex rounded-lg bg-slate-100 p-[3px]" data-testid="calendar-views">{CAL_VIEWS.map(([k, label]) =>
           <button key={k} type="button" role="tab" aria-selected={calView === k} onClick={() => setCalView(k)} data-testid={`calendar-view-${k}`}
-            className={`min-h-9 rounded-md px-3 text-[13px] ${calView === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-500"}`}>{label}</button>)}</div>
+            className={`min-h-9 rounded-md px-3 text-[13px] ${calView === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-500"}`}>{marquee && k === "agenda" ? "Day" : label}</button>)}</div>
         {onFill && <FillWithAiButton onClick={onFill} label="Calendar" />}
         <ShareButton target="calendar" title={title} say={say} label="Copy link" />
         <button onClick={() => add()} className={primary + " min-h-11 px-5"}><Plus size={18} /> New event</button>
@@ -443,7 +452,11 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
 
     {/* On a phone the days you have come straight after the little month, and the list of calendars after them
         (it used to push the agenda a whole screen down; the owner's audit, Dec 13, 2026). Side by side on a big screen. */}
-    {calView === "agenda" && <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]" data-testid="calendar-agenda">
+    {calView === "agenda" && marquee && <div className="space-y-6">
+      <MarqueeCalendarDay today={today} picked={picked} onPick={pick} itemsOn={marqueeItems} onAdd={(d) => add(d)} onOpen={(key) => openKey(picked)(key)} />
+      {calendarsPanel}
+    </div>}
+    {calView === "agenda" && !marquee && <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]" data-testid="calendar-agenda">
       <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
         <section aria-label="Pick a day">
           <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-slate-900">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>

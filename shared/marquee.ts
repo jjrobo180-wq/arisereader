@@ -50,3 +50,24 @@ export function marqueeToday(tasks: SpotTaskLike[], today: string): { left: Spot
 /** When a to-do on Home is due, in a few words: "Overdue", "6:30 PM" or "Today". */
 export const marqueeWhen = (t: Pick<SpotTaskLike, "dueDate" | "dueTime">, today: string) =>
   t.dueDate && t.dueDate < today ? "Overdue" : clock(t.dueTime) || "Today";
+
+/** Marquee's colors for the screens it draws itself (Tasks, the Calendar), night and day: the same as marquee.css. */
+export const MARQUEE_TASK_TOKENS = {
+  night: { bg: "#0b0b0d", ink: "#ffffff", sub: "#a9a9b2", card: "#16161a", pill: "#232328", on: "#ffffff", onInk: "#0b0b0d", line: "#232328", check: "#5b5b66", late: "#f2788a", go: "#4caf50", field: "#1b1b20" },
+  day: { bg: "#ffffff", ink: "#0b0b0d", sub: "#55555e", card: "#f2f2f4", pill: "#ededf0", on: "#0b0b0d", onInk: "#ffffff", line: "#e6e6ea", check: "#8a8a94", late: "#c2283f", go: "#1f7a2c", field: "#f2f2f4" },
+} as const;
+
+// The Calendar's Day view in Marquee (client/src/components/family-hub/MarqueeCalendarDay.tsx).
+const mqFromIso = (d: string) => new Date(`${d}T12:00:00`);
+const mqPlusDays = (d: string, n: number) => { const x = mqFromIso(d); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+
+/** The big word for the day: Today, Tomorrow, Yesterday or the weekday. */
+export function marqueeDayName(date: string, today: string) {
+  if (date === today) return "Today";
+  if (date === mqPlusDays(today, 1)) return "Tomorrow";
+  if (date === mqPlusDays(today, -1)) return "Yesterday";
+  return mqFromIso(date).toLocaleDateString("en-US", { weekday: "long" });
+}
+/** The seven days, Sunday first, of the week the day is in. */
+export const marqueeWeek = (date: string) => { const start = mqPlusDays(date, -mqFromIso(date).getDay()); return Array.from({ length: 7 }, (_, i) => mqPlusDays(start, i)); };
+

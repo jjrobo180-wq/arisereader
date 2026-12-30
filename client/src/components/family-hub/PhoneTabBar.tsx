@@ -63,10 +63,11 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   // Spotlight (the canvas "Spotlight theme", Dec 25, 2026): a flat bar across the bottom, white by day and near-black
   // at night, six even spots with a round black + in the middle and no word under it, and you as initials.
   // Marquee (Dec 29, 2026) has the same flat bar, in its own colors and poster type (marquee.css).
-  const spot = look === "spotlight" || look === "marquee";
+  // Marquee uses the floating black bar (the owner, Dec 30, 2026: "I want this as the bar at the bottom").
+  const spot = look === "spotlight";
   const initials = initialsOf(name);
   const sIcon = (d: ReactNode) => <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
-  const spotBar = <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome="" data-phone-bar={look === "marquee" ? "marquee" : "spotlight"} data-spot-night={night && look === "spotlight" ? "" : undefined}
+  const spotBar = <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome="" data-phone-bar="spotlight" data-spot-night={night ? "" : undefined}
     className={`spot-bar ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} ${phoneOnly}`}>
     <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} data-testid={id("tab-home")}>{sIcon(<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />)}Home</button>
     <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} data-testid={id("tab-tasks")}>{sIcon(<><rect x="4" y="4" width="16" height="16" rx="1.5" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>)}Tasks</button>

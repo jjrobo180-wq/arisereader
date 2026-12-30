@@ -3,6 +3,10 @@ name: Setup look screenshots
 # setup-look-shots branch; copy them into client/public/setup-looks/ after checking them. Run from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: "Which script: setupLookShots (setup's pictures) or marqueeAudit (Marquee, screen by screen)"
+        default: setupLookShots
 permissions:
   contents: write
 jobs:
@@ -23,7 +27,7 @@ jobs:
           npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
       - name: Take the screenshots
         timeout-minutes: 10
-        run: timeout 500 node script/setupLookShots.mjs || true
+        run: timeout 540 node script/${{ inputs.script || 'setupLookShots' }}.mjs || true
       - name: Save to the setup-look-shots branch
         if: always()
         working-directory: setup-looks

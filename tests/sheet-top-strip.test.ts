@@ -14,7 +14,7 @@ test("a full-screen sheet written inside a divided list takes none of its border
 
 test("the Family calendar's pop-ups sit in a spaced list, the case this guards", () => {
   const cal = readFileSync("client/src/components/family-hub/FamilyCalendar.tsx", "utf8");
-  assert.match(cal, /return <div className="space-y-5">/);
+  assert.match(cal, /return <div className="space-y-5"( ref=\{rootRef\} data-mq-cal=\{marquee \? "" : undefined\})?>/);
   const ui = readFileSync("client/src/components/family-hub/ui.tsx", "utf8");
   // Its Modal is the native sheet now (Dec 25, 2026), which is a kb-sheet.
   assert.match(ui, /<NativeSheet /);

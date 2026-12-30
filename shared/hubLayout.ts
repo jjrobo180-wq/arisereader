@@ -391,7 +391,7 @@ export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): Pho
   return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }
 /** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
-export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", simple: "#111111", launcher: "#7c4dff", marquee: "#0b0b0d", night: "#7968e5" };
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", simple: "#111111", launcher: "#7c4dff", marquee: "#7968e5", night: "#7968e5" };
 /** The swatches in Night's You sheet and what picking each one sets. */
 export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "spotlight" | "night"; label: string }[] = [
   { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "spotlight", label: "Spotlight" }, { id: "night", label: "Night" },
