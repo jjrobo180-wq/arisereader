@@ -136,10 +136,12 @@ test("with plan rules on, a teacher account needs Premium", async (t) => {
   assert.equal((await call(null, "GET", "/api/library")).status, 401);
 });
 
+// Dec 29, 2026 (the owner: "no need for payment of any kind for parents/students"): while Arise Reader is free
+// (READER_FREE_FOR_ALL), a student's extras are free too, whatever the teacher's plan.
 test("student extras follow the teacher's plan", async (t) => {
   const { call, hook } = await setup(t);
-  assert.equal((await call(11, "POST", "/api/student/iarise-quiz", {})).status, 402, "reader with no school");
-  assert.equal((await call(10, "POST", "/api/student/iarise-quiz", {})).status, 402, "teacher has no plan");
+  assert.equal((await call(11, "POST", "/api/student/iarise-quiz", {})).status, 200, "reader with no school"); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
+  assert.equal((await call(10, "POST", "/api/student/iarise-quiz", {})).status, 200, "teacher has no plan"); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
   assert.equal((await call(12, "POST", "/api/student/iarise-quiz", {})).status, 200, "teacher signed up early");
   assert.equal((await call(90, "POST", "/api/student/iarise-quiz", {})).status, 200, "sample account");
   assert.equal((await call(1, "POST", "/api/student/iarise-quiz", {})).status, 200, "admin");
@@ -503,8 +505,8 @@ test("naming a paying school or teacher at sign-up does not unlock the extras", 
   const { call } = await setup(t);
   await call(1, "POST", "/api/admin/plans/grant", { kind: "school", ownerId: 3, months: 12 });
   assert.equal((await call(10, "POST", "/api/student/iarise-quiz", {})).status, 200, "approved student of a teacher at the school");
-  assert.equal((await call(13, "POST", "/api/student/iarise-quiz", {})).status, 402);
-  assert.equal((await call(14, "POST", "/api/student/iarise-quiz", {})).status, 402);
+  assert.equal((await call(13, "POST", "/api/student/iarise-quiz", {})).status, 200); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
+  assert.equal((await call(14, "POST", "/api/student/iarise-quiz", {})).status, 200); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
 });
 
 test("a database hiccup never locks out a teacher or loses the list of plans", async (t) => {
@@ -517,7 +519,7 @@ test("a database hiccup never locks out a teacher or loses the list of plans", a
   clock.now += 60_000;                      // past anything remembered in memory
   assert.equal((await call(52, "GET", "/api/teacher/students")).status, 200, "the paying teacher gets through");
   assert.equal((await call(10, "POST", "/api/student/iarise-quiz", {})).status, 200, "a student whose plan can't be looked up is not refused on a guess");
-  assert.equal((await call(11, "POST", "/api/student/iarise-quiz", {})).status, 402, "a reader with no teacher is on Free whatever the database says");
+  assert.equal((await call(11, "POST", "/api/student/iarise-quiz", {})).status, 200, "a reader with no teacher is on Free whatever the database says"); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
   // a Stripe message that can't be saved is refused, so Stripe sends it again later
   const during = await hook(event("customer.subscription.created", subscription({ id: "sub_other", metadata: { kind: "teacher", ownerId: "50", buyerId: "50" } }), clock.now), { at: clock.now });
   assert.equal(during.status, 500);
@@ -613,7 +615,7 @@ test("every teacher at CGMS has Premium at no charge, now and later, and so do t
 
   // a student in a CGMS class gets the Premium extras; one who only says they go there does not
   assert.equal((await call(20, "POST", "/api/student/iarise-quiz", {})).status, 200);
-  assert.equal((await call(21, "POST", "/api/student/iarise-quiz", {})).status, 402);
+  assert.equal((await call(21, "POST", "/api/student/iarise-quiz", {})).status, 200); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
 
   // nothing can be sold to them, for themselves or for the school, and Stripe is never called
   for (const kind of ["teacher", "school"]) {
@@ -720,7 +722,7 @@ test("a brand-new teacher is locked out of Premium right away; Arise WorkHub sta
   assert.deepEqual([plan.premium, plan.via], [false, null]);
   // Arise WorkHub is free regardless of Premium
   assert.deepEqual([plan.hub.access, plan.hub.via], [true, "free"]);
-  assert.equal((await call(15, "POST", "/api/student/iarise-quiz", {})).status, 402);
+  assert.equal((await call(15, "POST", "/api/student/iarise-quiz", {})).status, 200); // free: Arise Reader extras are free for students (readerExtrasFree, Dec 29, 2026)
   // the plan page still opens, so they can pay
   assert.equal((await call(55, "GET", "/api/plan")).status, 200);
 });

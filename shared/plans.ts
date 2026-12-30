@@ -17,6 +17,7 @@
 // server's plan checks and billing all read them from here.
 
 import { TEAM, clampPeople } from "./teams";
+import { PARENT_MAX_CHILDREN, READER_FREE_FOR_ALL } from "./readerFree";
 import { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS } from "./todoPrices";
 import { productPrice, type NotesProduct } from "./ariseNotes";
 
@@ -125,7 +126,7 @@ export const PLANS = {
     ],
   },
   /** One parent profile can follow this many children on the Free plan. */
-  parentMaxChildren: 3,
+  parentMaxChildren: PARENT_MAX_CHILDREN,
   /**
    * Teachers and school students who signed up before this moment keep
    * everything free until `grandfatherUntil`. Midnight on October 1, 2026,
@@ -438,7 +439,7 @@ export type ReaderFacts = {
 /** Arise Reader is free for every student and parent. (Teachers: a school or district license, or an account
  *  made before TEACHER_LICENSE_FROM.)
  *  Set this back to false to turn the paid plans (below) on again; nothing else needs to change. */
-export const READER_FREE_FOR_ALL = true;
+export { READER_FREE_FOR_ALL };
 /** While Reader is free, a student's or parent's Reader extras (AI study sets, lessons from their own topics) are free
  *  too: nothing in Arise Reader asks a student or parent to pay (the owner, Dec 29, 2026). */
 export const readerExtrasFree = (role: unknown): boolean => READER_FREE_FOR_ALL && (role === "student" || role === "parent");
