@@ -63,7 +63,7 @@ async function scrollTo(text) {
 async function chip(label) {
   // A topic in the Library's row of topics, scrolled into view first (the row scrolls sideways). Animals: the store
   // screens carry no photos of real people, and no other company's logos on their shirts.
-  const c = page.getByRole("button", { name: label, exact: true }).first();
+  const c = page.getByRole("button", { name: label }).first();
   if (!(await c.count().catch(() => 0))) return console.log(`no ${label} topic on ${page.url()}`);
   await c.scrollIntoViewIfNeeded().catch(() => {});
   await c.click().catch(() => {});
@@ -80,10 +80,10 @@ await wait(6000);
 await closeExtras();
 
 const steps = [
-  ["library", async () => { await go("/#/library"); await chip("Animals"); await page.evaluate(() => window.scrollTo(0, 0)); await shot("library"); }],
-  ["library-reads", async () => { await go("/#/library"); await chip("Animals"); if (await scrollTo("5-Minute Reads")) await shot("library-reads"); }],
+  ["library", async () => { await go("/#/library"); await chip(/Animals & Nature/); await page.evaluate(() => window.scrollTo(0, 0)); await shot("library"); }],
+  ["library-reads", async () => { await go("/#/library"); await chip(/Animals & Nature/); if (await scrollTo("5-Minute Reads")) await shot("library-reads"); }],
   ["book", async () => {
-    await go("/#/library"); await chip("Animals");
+    await go("/#/library"); await chip(/Animals & Nature/);
     const read = page.getByRole("button", { name: /Read & Quiz/i }).first();
     await read.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
     if (!(await read.isVisible().catch(() => false))) return console.log("skip book: no Read & Quiz");
