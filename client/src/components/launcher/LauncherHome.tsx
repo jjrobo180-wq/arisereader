@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { splitMenuEssentials } from "@shared/menuGroups";
 import { launcherColor } from "@shared/launcher";
+import { plainName } from "@shared/plainNames";
 import "@/launcher.css";
 
 export type LauncherTask = { id: string; title: string; onToggle: () => void };
@@ -19,7 +20,9 @@ export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, lef
   /** Under the icons (the trial note, the "Add plugins" card). */ below?: ReactNode;
 }) {
   const now = new Date();
-  const list = apps.filter((a) => a.id !== "home" && a.id !== "app-store" && a.id !== "store");
+  const list = apps.filter((a) => a.id !== "home" && a.id !== "app-store" && a.id !== "store").map((a) => ({ ...a, label: plainName(a.label) }));
+  // The Plugin Store, big and plain under the icons (the owner, Dec 29, 2026: "Plugin store needs to be more obvious").
+  const store = apps.find((a) => a.id === "app-store" || a.id === "store");
   const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
   const shown = [...essentials, ...rest].slice(0, 15);
   return <div className="launch-home" data-testid="launcher-home" data-cg-skip="">
@@ -47,6 +50,11 @@ export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, lef
           <span className="launch-name">All plugins</span>
         </button>
       </div>
+      {store && <button type="button" className="launch-store" onClick={() => onOpen(store)} data-testid="launcher-plugin-store">
+        <span className="launch-store-icon" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5 5.6 4.8A1.2 1.2 0 0 1 6.7 4h10.6a1.2 1.2 0 0 1 1.1.8L20 9.5" /><path d="M4 9.5h16v1a2.7 2.7 0 0 1-5.3 0 2.7 2.7 0 0 1-5.4 0 2.7 2.7 0 0 1-5.3 0z" /><path d="M5.5 12.6V20h13v-7.4" /><path d="M10 20v-4h4v4" /></svg></span>
+        <span className="launch-store-text"><b>Plugin Store</b><span>Add new plugins to your hub. All free.</span></span>
+        <span className="launch-store-go" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>
+      </button>}
       <p className="launch-hint">Your whole life is in here. Tap All plugins for the rest.</p>
       {below && <div className="launch-below">{below}</div>}
     </div>

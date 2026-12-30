@@ -31,6 +31,8 @@ export const feedUrls = {
   team: (league: string, team: string) => { const p = pathOf(league); return p && okId(team) ? `${SITE}/${p}/teams/${team}` : null; },
   roster: (league: string, team: string) => { const p = pathOf(league); return p && okId(team) ? `${SITE}/${p}/teams/${team}/roster` : null; },
   schedule: (league: string, team: string) => { const p = pathOf(league); return p && okId(team) ? `${SITE}/${p}/teams/${team}/schedule` : null; },
+  /** One video clip by its id, for news videos that only link to ESPN's own page. */
+  clip: (clipId: string) => (okId(clipId) ? `https://content.core.api.espn.com/v1/video/clips/${clipId}` : null),
   player: (league: string, athlete: string) => { const p = pathOf(league); return p && okId(athlete) ? `${WEB}/${p}/athletes/${athlete}` : null; },
   playerOverview: (league: string, athlete: string) => { const p = pathOf(league); return p && okId(athlete) ? `${WEB}/${p}/athletes/${athlete}/overview` : null; },
 };
@@ -124,6 +126,20 @@ export function videoOf(v: unknown): Video | null {
     id: id(x.id) || s(x.headline, 30), title: s(x.headline, 160) || s(x.title, 160), thumb: media(x.thumbnail), mp4, hls,
     web: media(o(l.web).href), seconds: n(x.duration) || 0,
   };
+}
+
+/** The first playable clip anywhere near the top of a clip reply (its shape differs between ESPN's feeds). */
+export function parseClip(raw: unknown): Video | null {
+  const seen: unknown[] = [raw];
+  for (let i = 0; i < seen.length && i < 60; i++) {
+    const x = seen[i];
+    if (Array.isArray(x)) { seen.push(...x.slice(0, 5)); continue; }
+    const v = videoOf(x);
+    if (v) return v;
+    const r = o(x);
+    for (const k of ["videos", "video", "clips", "items", "content", "header"]) if (r[k]) seen.push(r[k]);
+  }
+  return null;
 }
 
 /** Thins a list to at most `max` points, keeping the first and the last. */

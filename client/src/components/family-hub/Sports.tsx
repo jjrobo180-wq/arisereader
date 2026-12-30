@@ -5,14 +5,14 @@
 // and notifications for the teams followed. Drawn flat and dense like a sports desk, on the Quiet look's colors, so
 // night mode follows the hub. The pages for one game, team or player are in SportsPages.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Bell, ChevronLeft, ChevronRight, Plus, Search, Star, X } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Play as PlayIcon, Plus, Search, Star, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import {
   ALERT_KINDS, SPORTS_LEAGUES, STARTER_TODOS, addDays, cleanSports, defaultAlerts, isFollowed, leagueOf, leaguesFor, localDay,
   nextGameLabel, statusWords, toggleTeam, ymd, type Game, type SportsAlerts, type SportsData, type SportsTeam,
 } from "@shared/todoSports";
-import type { InjuryRow, Move, StandingGroup, Story } from "@shared/sportsFeed";
+import type { InjuryRow, Move, StandingGroup, Story, Video } from "@shared/sportsFeed";
 import { QpButton, QpChips, QpHead, QpPage, QpSheet, QpSwitch, QpTabs } from "../quiet-plugin/QuietKit";
 import type { SectionProps } from "./ui";
 import { GamePage, PlayerPage, TeamPage, Logo, openLink, type Open } from "./SportsPages";
@@ -333,6 +333,7 @@ function News({ leagues }: { leagues: string[] }) {
 }
 
 export function StoryRow({ n, lead, league }: { n: Story; lead?: boolean; league?: string }) {
+  if (n.video) return <VideoStory n={n} lead={lead} league={league} />;
   const ago = timeAgo(n.published);
   const body = <>
     {n.image && <span className="sp-story-img" style={{ backgroundImage: `url("${n.image}")` }}>{n.video && <span className="sp-play-tag">Video</span>}</span>}
@@ -344,6 +345,25 @@ export function StoryRow({ n, lead, league }: { n: Story; lead?: boolean; league
   </>;
   return n.url ? <a className={`sp-story ${lead ? "is-lead" : ""}`} href={n.url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); openLink(n.url); }}>{body}</a>
     : <div className={`sp-story ${lead ? "is-lead" : ""}`}>{body}</div>;
+}
+
+/** A news video plays right here, never in ESPN's app or site. */
+function VideoStory({ n, lead, league }: { n: Story; lead?: boolean; league?: string }) {
+  const [on, setOn] = useState(false);
+  const clip = useFeed<{ video: Video | null }>(on && /^\d+$/.test(n.id) ? `/clip?id=${n.id}` : null);
+  const v = clip.data?.video;
+  return <div className={`sp-story is-vid ${lead ? "is-lead" : ""}`} data-testid="sports-video-story">
+    {on && v ? <video className="sp-story-video" src={v.mp4 || undefined} poster={v.thumb || n.image || undefined} controls autoPlay playsInline preload="metadata">
+      {v.hls && <source src={v.hls} type="application/x-mpegURL" />}
+    </video> : <button type="button" className="sp-story-img" style={n.image ? { backgroundImage: `url("${n.image}")` } : undefined} onClick={() => setOn(true)} aria-label={`Play ${n.headline}`}>
+      <span className="sp-video-play"><PlayIcon size={16} fill="currentColor" /></span>
+    </button>}
+    <button type="button" className="sp-story-txt" onClick={() => setOn(true)}>
+      <small>{[league && leagueOf(league)?.name, timeAgo(n.published)].filter(Boolean).join(" · ")}</small>
+      <b>{n.headline}</b>
+      {on && clip.loading ? <span>Loading the video…</span> : on && !v ? <span>This video can't be played here.</span> : n.description && n.description !== n.headline && <span>{n.description}</span>}
+    </button>
+  </div>;
 }
 
 export function timeAgo(iso: string) {

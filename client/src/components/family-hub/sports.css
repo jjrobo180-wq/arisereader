@@ -129,6 +129,12 @@
 .sp-story.is-lead { flex-direction: column; }
 .sp-story.is-lead .sp-story-img { width: 100%; max-height: 320px; }
 .sp-story.is-lead b { font-size: 19px; }
+.sp-story.is-vid .sp-story-txt { text-align: left; color: inherit; }
+.sp-story.is-vid .sp-story-img { position: relative; }
+.sp-story.is-vid .sp-video-play { left: 8px; bottom: 8px; width: 30px; height: 30px; }
+.sp-story-video { flex: none; width: 260px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; background: #000; }
+.sp-story.is-lead .sp-story-video { width: 100%; }
+@media (max-width: 520px) { .sp-story.is-vid:has(video) { flex-direction: column; } .sp-story-video { width: 100%; } }
 .sp-play-tag { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 10px; font-weight: 650; text-transform: uppercase; }
 @media (max-width: 520px) { .sp-story-img { width: 96px; } }
 

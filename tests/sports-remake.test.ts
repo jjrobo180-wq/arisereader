@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 process.env.SUPABASE_URL ??= "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= "test";
-import { feedUrls, parseGame, parseInjuries, parseNews, parsePlayer, parseStandings, parseTeam, parseTransactions, thin, videoOf } from "../shared/sportsFeed";
+import { feedUrls, parseClip, parseGame, parseInjuries, parseNews, parsePlayer, parseStandings, parseTeam, parseTransactions, thin, videoOf } from "../shared/sportsFeed";
 import { gameAlerts, injuryAlerts, isCloseFinish, moveAlerts, recipients, teamKey } from "../shared/sportsAlerts";
 import { cleanAlerts, cleanSports, defaultAlerts, type Game } from "../shared/todoSports";
 
@@ -185,4 +185,16 @@ test("the plugin: scores by day, a game page with chances, box score, plays and 
 test("the same Sports in every hub (LifeHub, FamilyHub and WorkHub)", () => {
   assert.match(read("client/src/components/family-hub/lifeApps.tsx"), /sports: \(p\) => <Sports \{\.\.\.lifeSportsProps\(p\)\} \/>/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /tab === "sports" && <Sports /);
+});
+
+test("news videos play inside the plugin and never open ESPN's app or site", () => {
+  const v = parseClip({ videos: [{ id: 50640211, headline: "Game Highlights", duration: 90, links: { source: { HD: { href: "https://espnmedia-cdn.akamaized.net/espn/media/hd.mp4" } }, sportscenter: { href: "sportscenter://x" } } }] });
+  assert.equal(v?.mp4, "https://espnmedia-cdn.akamaized.net/espn/media/hd.mp4");
+  assert.equal(parseClip({ links: { web: { href: "https://www.espn.com/video/clip/_/id/1" } } }), null);
+  assert.equal(feedUrls.clip("50640211"), "https://content.core.api.espn.com/v1/video/clips/50640211");
+  assert.match(read("server/todoSports.ts"), /"\/api\/arise-todo\/sports\/clip", authMiddleware/);
+  const ui = read("client/src/components/family-hub/Sports.tsx");
+  assert.match(ui, /if \(n\.video\) return <VideoStory/);
+  const vs = ui.slice(ui.indexOf("function VideoStory"), ui.indexOf("export function timeAgo"));
+  assert.ok(!/openLink|href=|espn\.com/.test(vs), "a video story has no way out to ESPN");
 });

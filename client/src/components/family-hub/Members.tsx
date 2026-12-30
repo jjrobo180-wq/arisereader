@@ -1,4 +1,5 @@
 // Family & settings: who's in the family, and which parts of the hub are switched on.
+import { plainName } from "@shared/plainNames";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { BookCopy as StudyCopy } from "lucide-react";
 import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
@@ -13,7 +14,7 @@ import { Coins as CoinsIcon2, CreditCard as CreditCardIcon2, Dumbbell as Dumbbel
 import { ArrowLeftRight as ArrowLeftRightIcon, BookOpen as BookOpenIcon, Cake as CakeIcon, Calculator as CalculatorIcon, Car as CarIcon, ChefHat as ChefHatIcon, CloudSun as CloudSunIcon, CreditCard as CreditCardIcon, Flower2 as Flower2Icon, Gift as GiftIcon, Heart as HeartIcon, Mountain as MountainIcon, PawPrint as PawPrintIcon, Phone as PhoneIcon, PiggyBank as PiggyBankIcon, Repeat as RepeatIcon, Timer as TimerIcon, Tv as TvIcon, UtensilsCrossed as UtensilsCrossedIcon, Wrench as WrenchIcon } from "lucide-react";
 
 const EMOJI = ["🙂", "😎", "🦄", "🦖", "🐱", "🐶", "🌟", "⚽", "🎨", "🎮", "🌸", "🚀", "👑", "🐻", "🦊", "🐢"];
-export const SECTION_INFO: Record<FamilySection, { label: string; detail: string; icon: ReactNode }> = {
+export const SECTION_INFO: Record<FamilySection, { label: string; detail: string; icon: ReactNode }> = plainLabels({
   home: { label: "Home", detail: "Today at a glance", icon: null },
   lifescore: { label: "Life Score", detail: "Every part of your life scored, with the science and how to raise it", icon: <GaugeIcon2 size={17} /> },
   wiki: { label: "Arise Wiki", detail: "Every Wikipedia article as an endless swipe feed that learns what you like", icon: <WikiGlobe size={17} /> },
@@ -125,7 +126,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   arisesocial: { label: "Arise Social", detail: "Posts, photos and stories with your people", icon: <SocialIcon5 size={17} /> },
   // The Plugin Kit's LifeHub plugins (shared/pluginKit.ts).
   ...(Object.fromEntries(KIT_DEFS.filter((d) => d.hub === "life").map((d) => { const Icon = kitIcon(d.icon); return [d.id, { label: d.name, detail: d.tagline, icon: <Icon size={17} /> }]; })) as Record<KitLifeId, { label: string; detail: string; icon: ReactNode }>),
-};
+});
 const blank = (id: string, n: number): Member => ({ id, name: "", emoji: EMOJI[n % EMOJI.length], color: MEMBER_COLORS[n % MEMBER_COLORS.length], kind: "kid" });
 
 /** `personal` is LifeHub, which is yours alone: it is titled for you, not "your family". */
@@ -196,4 +197,10 @@ export default function Members({ family, setFamily, makeId, say, personal }: Se
       </form>
     </Modal>}
   </div>;
+}
+
+/** Every hub shows a plugin by the same plain name as the Plugin Store (shared/plainNames.ts). */
+function plainLabels<T extends Record<string, { label: string }>>(info: T): T {
+  for (const v of Object.values(info)) v.label = plainName(v.label);
+  return info;
 }

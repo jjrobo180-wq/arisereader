@@ -2,6 +2,7 @@
 // WorkHub: a strip down the left or right side (scrolls up and down), a bar across the top or bottom, or an
 // app drawer (a round button that opens every section as app icons, with search). It can close with a Hide
 // button, by itself once a section is picked, or never. On a computer (lg and up) the sidebar is used instead.
+import { plainName } from "@shared/plainNames";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Folder, LayoutGrid, Pencil, Plus, Search, X } from "lucide-react";
 import { arrangeDrawer, foldMenu, type MenuClose, type MenuFolder, type MenuSide } from "@shared/hubLayout";
@@ -36,7 +37,7 @@ export function usePhoneMenu(side: MenuSide, close: MenuClose) {
 }
 
 /** The phone menu itself. `top` is how far below the top of the screen it starts (under the header). */
-export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 65, folders = [], deskDrawer = false, hideLauncher = false, hideTab = false, onFolders, drawerOrder, drawerHidden, onArrange }: {
+export function PhoneMenu({ items: rawItems, side, close, open, setRail, afterPick, top = 65, folders = [], deskDrawer = false, hideLauncher = false, hideTab = false, onFolders, drawerOrder, drawerHidden, onArrange }: {
   /** Saves folders made right in the drawer (press and hold an app, then tap another to group them). */ onFolders?: (next: MenuFolder[]) => void;
   /** The drawer's order and removed apps (hold an app until they jiggle, then drag, or tap ✕), and saving them. */
   drawerOrder?: string[]; drawerHidden?: string[]; onArrange?: (order: string[], hidden: string[]) => void;
@@ -46,6 +47,8 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
   /** Leaves out the round button that opens the drawer (Home's start screen already shows every app). */ hideLauncher?: boolean;
   /** Leaves out the little "show menu" tab on the screen's edge (a look's own dock already has every button; the tab covered the page). */ hideTab?: boolean;
 }) {
+  // The same plain names as the Plugin Store (shared/plainNames.ts).
+  const items = rawItems.map((it) => (plainName(it.label) === it.label ? it : { ...it, label: plainName(it.label) }));
   const [openFolders, setOpenFolders] = useState<string[]>([]);
   const toggleFolder = (id: string) => setOpenFolders((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const [apps, setApps] = useState(false);

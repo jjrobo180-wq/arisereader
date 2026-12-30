@@ -13,6 +13,7 @@
 // it back brings everything back. What is added is saved with the hub itself, so it syncs between
 // devices like any other change. The store page is client/src/components/plugin-store/PluginStore.tsx.
 
+import { CLEAR_NAMES } from "./plainNames";
 import { isTabOn, type HubTab } from "./teacherHub";
 import type { MiniApp } from "./webPlugins";
 import { BUNDLES, BUNDLE_PARENT, BUNDLE_BY_SECTION, bundleMembers } from "./appBundles";
@@ -941,39 +942,9 @@ const DROPPED = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
 const RENAMED = new Map<string, { name?: string; tagline?: string }>(GALLERY_MERGES.filter((m) => m.keep && (m.name || m.tagline)).map((m) => [m.keep, m]));
 // Names that say what each plugin is (the owner, Dec 29, 2026: the names "may be difficult for people to know what it
 // is"). Code-named games are called by the game they are; vague one-word names say what they do.
-const CLEAR_NAMES: Record<string, { name: string; tagline?: string }> = {
-  // The owner (Dec 29, 2026): "Yes Rename them all", the names he had kept too.
-  "Arise Standby": { name: "Night Clock & Sleep Sounds" },
-  "Arise Intelligence": { name: "AI Assistant (Ari)" },
-  "TTS Buddy": { name: "Read-Aloud Worksheets" },
-  "Money": { name: "Budget & Money" },
-  "Arise Wiki": { name: "Wikipedia Feed" },
-  "Arise Movies": { name: "Movie & Show Trailers" },
-  "Wartime": { name: "World War II, Day by Day" },
-  "Family Safety": { name: "Family Location Sharing" },
-  "Drive": { name: "Photo & File Storage" },
-  "Drop": { name: "Send Files to Your Devices" },
-  "Mindset": { name: "Daily Mindset Cards" },
-  "Prep": { name: "Repeating Prep Checklist" },
-  "Coach": { name: "Teaching Coach" },
-  "Focus": { name: "Focus Timer" },
-  "Polls": { name: "Family Polls" },
-  "Kitchen": { name: "Meal Planner & Groceries" },
-  "Para Team": { name: "Paraprofessional Team" },
-  "Arise Local": { name: "Local Places & Reviews" },
-  "Recovery": { name: "Workout Recovery" },
-  "Steps": { name: "Step Counter" },
-  "Water": { name: "Water Tracker" },
-  "Medicine": { name: "Medicine Tracker" },
-  "Fasting": { name: "Fasting Timer" },
-  "Trips": { name: "Trip Planner" },
-  "Relationships": { name: "Relationship Tips" },
-  "Arise Classroom": { name: "Homeschool Classroom" },
-  "Book Store": { name: "Free Classic Books" },
-  "Minutes": { name: "Service Minutes Log" },
-  "Lists": { name: "Lists: Reading, Watch & Bucket" },
-};
-for (const [old, v] of Object.entries(CLEAR_NAMES)) if (!RENAMED.has(old)) RENAMED.set(old, v);
+// The plain names (shared/plainNames.ts), used by the Plugin Store and by every hub's own menus.
+
+for (const [old, v] of Object.entries(CLEAR_NAMES) as [string, { name: string; tagline?: string }][]) if (!RENAMED.has(old)) RENAMED.set(old, v);
 // In the gallery, Health & Fitness is the bundle of its tracker plugins (Water, Sleep, Food Diary, Workouts…) (Nov 29, 2026); in the menu it keeps its name.
 RENAMED.set("Arise Health & Fitness", { name: "Arise Health and Fitness plugin bundle" });
 /** The gallery's name for an app (after the merges above). */

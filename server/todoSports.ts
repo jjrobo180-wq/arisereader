@@ -3,7 +3,7 @@
 // for 10 minutes, and team lists for a day.
 import type { Express, RequestHandler } from "express";
 import { parseScoreboard, parseTeams, scoreboardUrl, teamsUrl, leagueOf, type Game, type SportsTeam } from "../shared/todoSports";
-import { feedUrls, parseGame, parseInjuries, parseNews, parsePlayer, parseStandings, parseTeam, parseTransactions } from "../shared/sportsFeed";
+import { feedUrls, parseClip, parseGame, parseInjuries, parseNews, parsePlayer, parseStandings, parseTeam, parseTransactions } from "../shared/sportsFeed";
 import { cleanAlerts } from "../shared/todoSports";
 
 const games = new Map<string, { at: number; items: Game[] }>();
@@ -110,6 +110,7 @@ export const sportsFeeds = {
     if (!page) throw new Error("no team");
     return page;
   }),
+  clip: (clipId: string) => cachedFeed(`clip:${clipId}`, 6 * 3600_000, async () => parseClip(await getJson(need(feedUrls.clip(clipId))))),
   player: (league: string, athlete: string) => cachedFeed(`player:${league}:${athlete}`, 30 * 60_000, async () => {
     const [b, ov] = await Promise.all([getJson(need(feedUrls.player(league, athlete))), optional(need(feedUrls.playerOverview(league, athlete)))]);
     const page = parsePlayer(b, ov, league);
@@ -160,6 +161,12 @@ export function registerTodoSportsRoutes(app: Express, authMiddleware: RequestHa
     const league = lg(req), team = String(req.query?.id || "");
     if (!league || !ID.test(team)) return res.status(400).json({ message: "Pick a team." });
     return feedRoute(res, 300, async () => ({ team: await sportsFeeds.team(league, team) }));
+  });
+  // A news video, played in the plugin (Dec 29, 2026, the owner: videos must not open the ESPN app).
+  app.get("/api/arise-todo/sports/clip", authMiddleware, (req: any, res) => {
+    const clipId = String(req.query?.id || "");
+    if (!ID.test(clipId)) return res.status(400).json({ message: "Pick a video." });
+    return feedRoute(res, 3600, async () => ({ video: await sportsFeeds.clip(clipId) }));
   });
   app.get("/api/arise-todo/sports/player", authMiddleware, (req: any, res) => {
     const league = lg(req), athlete = String(req.query?.id || "");

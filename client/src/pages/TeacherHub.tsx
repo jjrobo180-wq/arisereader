@@ -1,3 +1,4 @@
+import { plainName } from "@shared/plainNames";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { trackStep } from "@/lib/userSteps";
 import { keepWelcomeNudges } from "@/lib/welcomeNudges";
@@ -401,6 +402,8 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "coach", label: "Coach", icon: <Lightbulb className="h-4 w-4" /> },
   { id: "email", label: "Email", icon: <Mail className="h-4 w-4" /> },
 ];
+// The same plain plugin names as the Plugin Store and the other hubs (shared/plainNames.ts).
+for (const t of TAB_META) t.label = plainName(t.label);
 
 /** The icon for each place in the menu (see shared/hubTabGroups.ts for which tabs share a place). */
 const GROUP_ICON: Record<HubGroupId, ReactNode> = {
