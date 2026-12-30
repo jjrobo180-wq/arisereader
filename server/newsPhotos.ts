@@ -3,7 +3,7 @@
  * Never redirect to an unknown artist image or an unlicensed non-free thumbnail.
  */
 import type { Express } from "express";
-import { NEWS_ARTICLES, newsPhotoUrl } from "../shared/ariseNews";
+import { NEWS_ARTICLES, NEWS_COVER_VERSION, newsPhotoUrl } from "../shared/ariseNews";
 import { coverKey, sharedCovers } from "./coverCache";
 import { newsCoverSvg } from "../shared/newsArt";
 
@@ -104,6 +104,11 @@ export async function resolveLicensedPhoto(article: (typeof NEWS_ARTICLES)[numbe
   } finally { inflight.delete(cacheKey); }
 }
 
+/** Where a story's picture is kept under a name that doesn't need its address. Before (Dec 29, 2026: "pics are taking
+ *  forever to load or aren't loading at all"), the saved picture's name came from its Wikimedia address, so after every
+ *  server restart each picture first waited on two or three Wikipedia lookups before the saved copy could be found. */
+export const newsCoverKey = (slug: string, w: number) => `news-ready/${slug.replace(/[^a-z0-9_-]/gi, "")}-${w}-v${NEWS_COVER_VERSION}`;
+
 export function registerNewsPhotoRoutes(app: Express) {
   // Each story's photo, fetched once and kept (server/coverCache.ts): the shelf asks for 500 px, a story's top
   // picture for 960 px. Every cover is fetched and saved in the background after a start.
@@ -117,23 +122,33 @@ export function registerNewsPhotoRoutes(app: Express) {
   };
   if (process.env.NODE_ENV !== "test") setTimeout(async () => {
     const covers = await sharedCovers();
-    for (const a of NEWS_ARTICLES) {
-      const url = await photoAddress(a, 500).catch(() => null);
-      if (!url) continue;
-      const key = coverKey("news", `${a.slug}-500`, url);
-      if (!(await covers.has(key))) await covers.get(key, url).catch(() => null);
-    }
+    // Current events first (the top of the page), a few at a time.
+    const order = [...NEWS_ARTICLES].sort((a, b) => Number(b.kind === "news") - Number(a.kind === "news"));
+    const warm = async (a: (typeof NEWS_ARTICLES)[number], w: number) => {
+      const ready = newsCoverKey(a.slug, w);
+      if (await covers.has(ready)) return;
+      const url = await photoAddress(a, w).catch(() => null);
+      if (!url) return;
+      const cover = await covers.get(coverKey("news", `${a.slug}-${w}`, url), url).catch(() => null);
+      if (cover) await covers.keep(ready, cover);
+    };
+    for (let i = 0; i < order.length; i += 4) await Promise.all(order.slice(i, i + 4).map((a) => warm(a, 500)));
+    for (let i = 0; i < order.length; i += 4) await Promise.all(order.slice(i, i + 4).map((a) => warm(a, 960)));
   }, 30_000).unref?.();
   app.get("/api/news/cover/:slug", async (req, res) => {
     const article = NEWS_ARTICLES.find(a => a.slug === req.params.slug);
     if (!article) { res.status(404).end(); return; }
     const w = widths.includes(Number(req.query.w)) ? Number(req.query.w) : 500;
+    const covers = await sharedCovers();
+    const ready = newsCoverKey(article.slug, w);
+    // Already saved: sent at once, with no lookups.
+    const kept = await covers.saved(ready);
+    if (kept) { covers.send(req, res, kept, ready); return; }
     const url = await photoAddress(article, w).catch(() => null);
     if (url) {
-      const covers = await sharedCovers();
       const key = coverKey("news", `${article.slug}-${w}`, url);
       const cover = await covers.get(key, url);
-      if (cover) { covers.send(req, res, cover, key); return; }
+      if (cover) { void covers.keep(ready, cover); covers.send(req, res, cover, key); return; }
     }
     // No silently invented photos: an unmistakable original SVG fallback if a real,
     // reusable image could not be found (tried again in an hour).

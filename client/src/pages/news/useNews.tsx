@@ -51,16 +51,21 @@ export const sectionStyle = (a: NewsArticle) => {
   return { "--sec": c.ink, "--tint": c.tint, "--deep": c.deep } as CSSProperties;
 };
 
-export function NewsArt({ article, className = "nw-art", children, wide = false }: { article: NewsArticle; className?: string; children?: ReactNode; wide?: boolean }) {
-  // a real photo when the story has one (biographies); the drawn picture if it can't load
+export function NewsArt({ article, className = "nw-art", children, wide = false, eager = false }: { article: NewsArticle; className?: string; children?: ReactNode; wide?: boolean; eager?: boolean }) {
+  // A real photo when the story has one, laid over its drawn picture: the drawing shows at once, and the photo fades in
+  // over it when it has loaded. Before (Dec 29, 2026: "pics are taking forever to load or aren't loading at all") a
+  // story with a photo showed an empty grey box until the photo came, or for good if it never did.
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const photo = !photoFailed && article.photo ? readCover(article, wide ? 960 : 500) : null;
-  const svg = useMemo(() => (photo ? "" : newsHeroSvg(article)), [article, photo]);
+  const svg = useMemo(() => newsHeroSvg(article), [article]);
   return (
     <div className={className} style={sectionStyle(article)}>
-      {photo
-        ? <img className="nw-photo" src={photo} alt={article.photo!.alt} loading="lazy" style={{ objectPosition: article.photo!.focus ?? "50% 30%" }} onError={() => setPhotoFailed(true)} />
-        : <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: svg }} />}
+      {!loaded && <div className="nw-drawn" style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: svg }} />}
+      {photo && <img className={`nw-photo${loaded ? " is-loaded" : ""}`} src={photo} alt={article.photo!.alt} loading={eager ? "eager" : "lazy"} decoding="async"
+        {...(eager ? { fetchpriority: "high" } : {})} style={{ objectPosition: article.photo!.focus ?? "50% 30%" }}
+        ref={(img) => { if (img?.complete && img.naturalWidth > 0 && !loaded) setLoaded(true); }}
+        onLoad={() => setLoaded(true)} onError={() => { setPhotoFailed(true); setLoaded(false); }} />}
       {children}
     </div>
   );

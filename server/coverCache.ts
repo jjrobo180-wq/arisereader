@@ -64,6 +64,24 @@ export function createCoverCache(deps: { store: CoverStore | null; fetcher?: typ
     try { return await work; } finally { inflight.delete(key); }
   }
 
+  /** The cover saved under `key` (memory, then storage), without fetching anything; null if none is saved. */
+  async function saved(key: string): Promise<Cover | null> {
+    const hot = touch(key);
+    if (hot) return hot;
+    const s = await deps.store?.getFile(key).catch(() => null);
+    if (!s?.data?.length) return null;
+    const c = { data: s.data, type: s.type || "image/jpeg" };
+    remember(key, c);
+    return c;
+  }
+
+  /** Saves a cover under `key` too (memory and storage). */
+  async function keep(key: string, c: Cover): Promise<void> {
+    if (mem.has(key)) return;
+    remember(key, c);
+    await deps.store?.putFile(key, c.data, c.type).catch((e: any) => console.error("[covers] save:", e?.message));
+  }
+
   /** Is this cover already saved (in memory or storage)? */
   async function has(key: string): Promise<boolean> {
     if (mem.has(key)) return true;
@@ -82,7 +100,7 @@ export function createCoverCache(deps: { store: CoverStore | null; fetcher?: typ
     return res.send(c.data);
   }
 
-  return { get, has, send, memorySize: () => memBytes };
+  return { get, has, saved, keep, send, memorySize: () => memBytes };
 }
 export type CoverCache = ReturnType<typeof createCoverCache>;
 

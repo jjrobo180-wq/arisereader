@@ -89,7 +89,7 @@ export default function NewsArticle() {
       </header>
 
       <article className="nw-wrap">
-        <div className="nw-hero"><NewsArt article={article} wide /><PhotoCredit article={article} /></div>
+        <div className="nw-hero"><NewsArt article={article} wide eager /><PhotoCredit article={article} /></div>
         <div className="nw-head">
           <span className="nw-kicker">{article.kind === "news" && <span className="nw-section">World News</span>}<span className="nw-section">{article.section}</span></span>
           <h1>{article.title}</h1>

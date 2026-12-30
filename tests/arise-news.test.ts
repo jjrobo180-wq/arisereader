@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { NEWS_ARTICLES, NEWS_POINTS, SECTION_COLORS, newsBySlug, newsByTitle, newsReadMinutes, newsWordCount, newsCoverSrc } from "../shared/ariseNews";
 
 test("every story has a unique slug and title", () => {
@@ -233,4 +234,15 @@ test("the browser finds real photos for the Originals and swaps any drawn cover 
   const { newsCoverSrc, NEWS_ARTICLES } = await import("../shared/ariseNews");
   // Every story loads its own exact photo straight from Wikimedia Commons, like the biographies.
   for (const a of NEWS_ARTICLES) assert.match(newsCoverSrc(a), /^https:\/\/commons\.wikimedia\.org\/wiki\/Special:FilePath\/.+\.(jpe?g|png)\?width=\d+$/i, a.slug);
+});
+
+test("Arise Reader app: one Back on the news pages, and pictures show at once", () => {
+  const css = readFileSync("client/src/reader-app.css", "utf8");
+  assert.match(css, /html\.reader-app \.nw-back \{ display: none !important; \}/);
+  const art = readFileSync("client/src/pages/news/useNews.tsx", "utf8");
+  assert.match(art, /\{!loaded && <div className="nw-drawn"/, "the drawn picture shows until the photo has loaded");
+  assert.match(art, /onLoad=\{\(\) => setLoaded\(true\)\}/);
+  assert.match(readFileSync("client/src/pages/news/news.css", "utf8"), /\.nw-art \.nw-photo\.is-loaded \{ opacity: 1; \}/);
+  const server = readFileSync("server/newsPhotos.ts", "utf8");
+  assert.match(server, /const kept = await covers\.saved\(ready\);\s*if \(kept\)/, "a saved picture is sent before any lookup");
 });

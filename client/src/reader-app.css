@@ -61,3 +61,7 @@ html.reader-app .book-grid > *:hover, html.reader-app .book-row > *:hover { tran
   html.reader-app :is(.book-grid, .book-row) > * > .p-3 button svg { width: 0.75rem; height: 0.75rem; margin-right: 0.2rem; }
   html.reader-app [data-testid="quiz-takers-tag"] { font-size: 9px; padding: 1rem 0.4rem 0.3rem; }
 }
+
+/* The news and Read on Arise pages have their own small back link at the top, made for the website. In the app the
+   app's own Back (components/NativeBack.tsx) is already there, so it showed two Backs (the owner, Dec 29, 2026). */
+html.reader-app .nw-back { display: none !important; }
