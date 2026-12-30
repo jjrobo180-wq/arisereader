@@ -1,9 +1,11 @@
 // The search box for a whole hub: opens from the header's search button, Ctrl/⌘ K, or "/". Type to find any
 // section, plugin or saved thing, use the arrow keys, and press Enter (or tap) to go straight to it.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as KeyEvent, type ReactNode } from "react";
 import { CornerDownLeft, Search, X } from "lucide-react";
 import { APP_KINDS, STORE_KIND, groupResults, searchHub, searchTileId, type SearchEntry } from "@shared/hubSearch";
+import { createPortal } from "react-dom";
 import { lockPageScroll } from "@/lib/scrollLock";
+import { wallpaperVars } from "@shared/launcher";
 import { MenuTile } from "./MenuTile";
 import "@/launcher.css";
 
@@ -28,14 +30,18 @@ export function HubSearchButton({ onOpen, className = "" }: { onOpen: () => void
   </button>;
 }
 
-/** `os`: the Arise OS look. Search then opens like a phone's search: frosted glass over the Home Screen, and no
- *  second grid of apps before typing (the owner, Dec 29, 2026: "it opens up a different app tray"). */
-export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", os = false }: { entries: HubSearchEntry[]; onClose: () => void; hubName: string; accent?: string; os?: boolean }) {
+/** `os`: the Arise OS look. Search then opens like a phone's search: over the person's own wallpaper, softly blurred,
+ *  and no second grid of apps before typing (the owner, Dec 29, 2026: "it opens up a different app tray"). It is drawn
+ *  on its own over the whole page (nothing of the Home Screen shows through at the top), the page is pinned, and it
+ *  follows the part of the screen the keyboard leaves, so the search bar and keyboard don't jump ("the search bar
+ *  shows this weird thing on the top and the keyboard and search bar jumps"). */
+export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", os = false, wallpaper }: { entries: HubSearchEntry[]; onClose: () => void; hubName: string; accent?: string; os?: boolean; wallpaper?: string }) {
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState<string[]>([]);
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const typed = q.trim();
   const found = useMemo(() => (typed ? searchHub(entries, typed, 80) : []), [entries, typed]);
   // Like iPhone: the best match on top, then Apps, then each kind of saved thing, App Store last.
@@ -47,9 +53,18 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", 
   const apps = useMemo(() => entries.filter((e) => (APP_KINDS as readonly string[]).includes(e.kind)), [entries]);
   useEffect(() => { setAt(0); setOpened([]); }, [typed]);
   useEffect(() => {
-    box.current?.focus();
-    return lockPageScroll();
-  }, []);
+    const unlock = lockPageScroll({ fixed: os });
+    box.current?.focus({ preventScroll: true });
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const el = shell.current;
+    if (!os || !vv || !el) return unlock;
+    // Stay over exactly the part of the screen that shows, however the phone moves it while the keyboard comes up.
+    const pin = () => { el.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`; el.style.bottom = "auto"; el.style.height = `${Math.round(vv.height)}px`; };
+    pin();
+    vv.addEventListener("resize", pin);
+    vv.addEventListener("scroll", pin);
+    return () => { vv.removeEventListener("resize", pin); vv.removeEventListener("scroll", pin); unlock(); };
+  }, [os]);
   useEffect(() => { list.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);
   const go = (e?: HubSearchEntry) => { if (!e) return; onClose(); e.open(); };
   const key = (e: KeyEvent) => {
@@ -74,8 +89,10 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", 
       </button>
     </li>; };
   if (os) accent = "bg-white/25";
-  return <div className={`fixed inset-0 z-[690] flex items-start justify-center bg-slate-950/40 p-0 sm:p-4 sm:pt-[10vh]${os ? " hub-search-os" : ""}`} {...(os ? { "data-cg-skip": "" } : {})} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div role="dialog" aria-modal="true" aria-label={`Search ${hubName}`} data-testid="hub-search" className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl">
+  const node = <div ref={shell} className={`fixed inset-0 flex items-start justify-center p-0 sm:p-4 sm:pt-[10vh]${os ? " hub-search-os z-[9600]" : " z-[690] bg-slate-950/40"}`}
+    {...(os ? { "data-cg-skip": "", style: wallpaperVars(wallpaper) as CSSProperties } : {})} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    {os && <div className="launch-wall hub-search-os-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /><span className="hub-search-os-dim" /></div>}
+    <div role="dialog" aria-modal="true" aria-label={`Search ${hubName}`} data-testid="hub-search" className={`${os ? "relative h-full" : "h-[100dvh]"} flex w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl`}>
       <div className="hub-search-head flex items-center gap-2 border-b border-slate-100 px-3 pb-2 pt-[max(0.5rem,var(--sat,env(safe-area-inset-top,0px)))] sm:p-3">
         <Search className="ml-1 h-5 w-5 shrink-0 text-slate-400" />
         <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={key} placeholder={os ? "Search" : `Search apps, notes, to-dos and more`} aria-label={`Search all of ${hubName}`} role="combobox" aria-expanded aria-controls="hub-search-list"
@@ -110,4 +127,5 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", 
       <p className="hidden border-t border-slate-100 px-4 py-2 text-xs text-slate-400 sm:block">↑ ↓ to move · Enter to open · Esc to close</p>
     </div>
   </div>;
+  return os && typeof document !== "undefined" ? createPortal(node, document.body) : node;
 }

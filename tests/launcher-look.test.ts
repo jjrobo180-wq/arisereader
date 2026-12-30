@@ -74,7 +74,21 @@ test("Arise OS search opens as frosted glass over the Home Screen, with no secon
   assert.match(src, /os = false/);
   assert.match(src, /!typed && !os && <section>/, "the before-typing app grid is not shown in Arise OS");
   assert.match(src, /hub-search-os/);
-  assert.match(readFileSync("client/src/launcher.css", "utf8"), /\.hub-search-os \{[^}]*backdrop-filter/);
+  assert.match(readFileSync("client/src/launcher.css", "utf8"), /\.hub-search-os \{ background: var\(--wall-base/, "drawn on the wallpaper, not see-through");
+  assert.match(src, /createPortal\(node, document\.body\)/, "drawn over the whole page");
+  assert.match(src, /lockPageScroll\(\{ fixed: os \}\)/, "the page is pinned while searching");
+  assert.match(src, /focus\(\{ preventScroll: true \}\)/);
+  assert.match(src, /vv\.addEventListener\("scroll", pin\)/, "follows the part of the screen the keyboard leaves");
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"])
     assert.match(readFileSync(page, "utf8"), /<HubSearch [^\n]*os=\{phoneLook === "launcher"\}/, page);
+});
+
+test("Arise OS: the Plugin Store is at the top, and a jiggling plugin has an x to remove it (asking first)", () => {
+  const home = readFileSync("client/src/components/launcher/LauncherHome.tsx", "utf8");
+  assert.ok(home.indexOf('data-testid="launcher-plugin-store"') < home.indexOf('data-testid="home-greeting"'), "store above the date card");
+  assert.match(home, /hold\.moving && a\.onRemove && hold\.dragKey !== a\.id && <button type="button" className="launch-x" aria-label=\{`Remove \$\{a\.label\}`\}/);
+  assert.match(home, /<RemoveAsk item=\{asking\}/);
+  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /export function RemoveAsk/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<LauncherHome [^\n]*apps=\{withRemove\(/, "LifeHub's plugins can be removed");
+  assert.match(readFileSync("client/src/launcher.css", "utf8"), /\.launch-x \{ position: absolute;/);
 });

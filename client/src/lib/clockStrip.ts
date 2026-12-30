@@ -638,6 +638,19 @@ function stripHeight(doc: Document): number {
 /** The iPhone screen check's build (iphone-screens.yml), never the App Store's: it can ask the strip what it sees. */
 const CHECK = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_IPHONE_CHECK === "1";
 
+/** While Spotlight's or Lilac's menu is behind the page (the page shrinking or sliding aside and back), the strip is the
+ *  menu's own color the whole time, instead of whatever a moving, half-faded frame showed: the clock's strip flashed
+ *  white and black while the menu opened and closed (the owner, Dec 29, 2026: "See the flashing white and black?"). */
+export function heldMenu(doc: Document = document): ReturnType<typeof measureStrip> {
+  const html = doc.documentElement;
+  if (!html.classList.contains("plm-spot-lift") && !html.classList.contains("plm-lilac-lift")) return null;
+  const menu = doc.querySelector(".plm-spot, .plm-lilac");
+  if (!menu) return null;
+  const c = parseColor(getComputedStyle(menu).backgroundColor);
+  if (!c || c[3] < 0.99) return null;
+  return { background: toHex(c), clock: c, top: c };
+}
+
 let installed = false;
 /** Starts painting the strip (main.tsx, Todo Super App only). Safe to call twice. */
 export function installClockStrip(): void {
@@ -681,9 +694,12 @@ export function installClockStrip(): void {
       // The quick look sees only what takes taps. Soon after a change (a plugin opening, a sheet), and every so often,
       // the full look sees the decorations too; a screen where they make a difference gets it while it scrolls as well.
       let m: ReturnType<typeof measureStrip>;
+      const held = heldMenu();
       // Quickly in the first moments of a change (a plugin opening), then every so often while it keeps changing (a game).
       const wait = changed && last - burstStart < 1500 ? 250 : 900;
-      if ((seeThrough || changed) && last - lastFull > wait && !scrolling()) {
+      if (held) {
+        m = held;
+      } else if ((seeThrough || changed) && last - lastFull > wait && !scrolling()) {
         // Marked first, so a screen that can't be read is tried again after a while, not over and over.
         lastFull = last;
         changed = false;

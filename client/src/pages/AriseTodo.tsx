@@ -1764,7 +1764,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const launcherOn = phoneLook === "launcher" && shown === "home" && noAppOver && layout.theme !== "feed";
   const launcherLeft = launcherOn ? tasksLeft(spotTasksData, currentDay) : [];
   const nowHmL = `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
-  const launcherHome = launcherOn ? <LauncherHome order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} apps={sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)}
+  const launcherHome = launcherOn ? <LauncherHome order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} apps={withRemove(sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort))}
     onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }} onLibrary={() => { setAddMenu(false); setYouOpen(false); setLookMenu(true); }}
     next={launcherNext(family.events.map((e) => ({ title: e.title, date: e.date, time: e.time })), currentDay, nowHmL)}
     tasks={launcherLeft.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => { const task = data.tasks.find((row) => row.id === t.id); if (task) toggleDone(task); } }))}
@@ -2316,7 +2316,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />}
     {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
     {family.widgets.chat && !aiOff && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
-    {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" os={phoneLook === "launcher"} onClose={() => setSearching(false)} />}
+    {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" os={phoneLook === "launcher"} wallpaper={layout.wallpaper} onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {linksOpen && <HubModal title="Connected accounts" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="life-google-apple-settings">
       <AppleRemindersCard token={token} check={async () => { await pullReminders(true); return 0; }} />

@@ -2687,7 +2687,7 @@ function TeacherHubPage() {
             return { label: d.label, undo: () => setWorkspace((p) => d.undo(p)) };
           },
         }} />}
-      {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" os={phoneLook === "launcher"} onClose={() => setSearching(false)} />}
+      {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" os={phoneLook === "launcher"} wallpaper={layout.wallpaper} onClose={() => setSearching(false)} />}
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}
       {classesOpen && <HubModal title="Classes, subjects & teachers" size="lg" closeOnBackdrop onClose={() => setClassesOpen(false)}><HubClassesCard workspace={workspace} setWorkspace={setWorkspace} makeId={id} /></HubModal>}

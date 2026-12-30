@@ -35,7 +35,7 @@
 .launch-badge, .plm-lb-badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: #ff3b30; color: #ffffff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .plm-lb-badge { top: -6px; right: calc(50% - 40px); }
 .launch-app:active .launch-icon, .plm-lb-app:active .plm-lb-icon { transform: scale(.92); filter: brightness(.9); }
-.launch-store { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 26px; padding: 14px 16px; border: 0; border-radius: 18px; background: #ffffff; color: #1b1d3a; text-align: left; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); -webkit-tap-highlight-color: transparent; }
+.launch-store { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 14px; padding: 14px 16px; border: 0; border-radius: 18px; background: #ffffff; color: #1b1d3a; text-align: left; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); -webkit-tap-highlight-color: transparent; }
 .launch-store:active { transform: scale(.98); }
 .launch-store:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
 .launch-store-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; background: #6c4cf5; color: #ffffff; }
@@ -114,13 +114,21 @@
 .plm-launcher .plm-lb-inbox * { color: #ffffff !important; }
 /* Hold a plugin to move it (lib/holdToMove.ts): the icons jiggle, the one you drag lifts, and Done stops it. */
 /* Over the date card, so the plugins don't jump under the finger when moving starts; the card fades behind it. */
-.launch-home:has(.launch-moving) .launch-today { opacity: 0.25; transition: opacity 0.2s; }
+.launch-home:has(.launch-moving) .launch-today, .launch-home:has(.launch-moving) .launch-store { opacity: 0.25; transition: opacity 0.2s; pointer-events: none; }
 .launch-moving { position: absolute; z-index: 6; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 14px); left: 16px; right: 16px; display: flex; align-items: center; gap: 10px; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); padding: 8px 8px 8px 14px; border-radius: 18px; background: rgba(24, 20, 48, .72); font-size: 14px; color: #ffffff; }
 .launch-moving span { flex: 1; }
 .launch-moving button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: #ffffff; color: #1b1f3b; font-size: 14px; font-weight: 700; }
 .launch-grid-moving .launch-app { touch-action: none; -webkit-user-select: none; user-select: none; }
 .launch-app { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .launch-app-drag { transform: scale(1.12); opacity: .85; z-index: 2; }
+/* Each plugin's place on the Home Screen, and the x to remove it while the plugins jiggle (Dec 29, 2026). */
+.launch-cell { position: relative; min-width: 0; display: flex; justify-content: center; }
+.launch-cell > .launch-app { width: 100%; }
+.launch-x { position: absolute; z-index: 3; top: -9px; left: calc(50% - 31px - 9px); width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: rgba(60, 60, 67, .92); color: #ffffff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); -webkit-tap-highlight-color: transparent; }
+.launch-x::before { content: ""; position: absolute; inset: -9px; }
+.launch-x svg { width: 12px; height: 12px; }
+.launch-x:active { transform: scale(.9); }
 @media (prefers-reduced-motion: reduce) { .launch-app-drag { transform: none; } }
 /* The background picker, at the top of the settings sheet (PhoneTabBar.tsx). */
 .launch-walls { padding: 8px 16px 14px; }
@@ -135,8 +143,12 @@
 .launch-wall-pick:focus-visible { outline: 2px solid #7c4dff; outline-offset: 2px; }
 
 /* Arise OS search: frosted glass over the Home Screen, like a phone's search (Dec 29, 2026). */
-.hub-search-os { background: rgba(12, 10, 28, 0.45) !important; -webkit-backdrop-filter: blur(30px) saturate(1.4); backdrop-filter: blur(30px) saturate(1.4); }
-.hub-search-os [data-testid="hub-search"] { background: transparent !important; box-shadow: none !important; color: #fff; }
+/* Drawn on the person's own wallpaper (not see-through), so nothing of the page shows at the top while the keyboard comes up. */
+.hub-search-os { background: var(--wall-base, #1b1f3b) !important; }
+.hub-search-os-wall { z-index: 0; }
+.hub-search-os-wall .launch-glow { filter: blur(60px); }
+.hub-search-os-dim { position: absolute; inset: 0; background: rgba(8, 6, 22, 0.35); }
+.hub-search-os [data-testid="hub-search"] { z-index: 1; background: transparent !important; box-shadow: none !important; color: #fff; }
 .hub-search-os .hub-search-head { border: 0 !important; padding-left: 14px; padding-right: 10px; }
 .hub-search-os .hub-search-head > svg { position: absolute; margin-left: 12px; color: rgba(255, 255, 255, 0.7) !important; pointer-events: none; }
 .hub-search-os .hub-search-head input { min-height: 40px; border-radius: 12px; background: rgba(255, 255, 255, 0.16); padding: 0 12px 0 38px; color: #fff !important; -webkit-text-fill-color: #fff !important; caret-color: #fff; }

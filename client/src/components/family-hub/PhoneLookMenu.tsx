@@ -200,7 +200,7 @@ function SwipeRow({ rowKey, open, onOpen, onAsk, editing, label, children }: {
 }
 
 /** "Remove “Chores”?", the iPhone's own way: a sheet from the bottom with the red choice and Cancel under it. */
-function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; dark: boolean; onCancel: () => void; onRemove: () => void }) {
+export function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; dark: boolean; onCancel: () => void; onRemove: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     cancel.current?.focus({ preventScroll: true });
