@@ -37,7 +37,7 @@ test("the colour is saved with the hub, shared between the hubs, and picked in C
   const l = setLilacBg({} as any, "#DBE9FB");
   assert.equal(l.lilacBg, "#dbe9fb");
   assert.match(read("shared/hubLayout.ts"), /\.\.\.\(typeof r\.lilacBg === "string" && \/\^#\[0-9a-f\]\{6\}\$\/i\.test\(r\.lilacBg\) \? \{ lilacBg: r\.lilacBg\.toLowerCase\(\) \} : \{\}\)/);
-  assert.match(read("client/src/lib/sharedLook.ts"), /"sideMark", "lilacBg"\] as const/);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"sideMark", "lilacBg", "wallpaper"\] as const/);
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
   assert.match(extras, /\{o\.id === "lilac" && on && <LilacBgPicker value=\{layout\.lilacBg \?\? LILAC_DEFAULT\}/);
   assert.match(extras, /<input type="color"/);
