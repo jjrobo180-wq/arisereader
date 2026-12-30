@@ -65,3 +65,8 @@ test("its night is the prototype and its day the light twin, in the Plugin Store
   const home = read("client/src/components/marquee/MarqueeHome.tsx");
   for (const id of ["marquee-home", "marquee-banner", "marquee-next", "marquee-tiles"]) assert.match(home, new RegExp(`data-testid="${id}"`));
 });
+
+test("Marquee has no plugin drawer: its bar has no Plugins tab, since Home lists every plugin (Dec 30, 2026)", () => {
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.match(bar, /\{look !== "marquee" && <button type="button" onClick=\{\(\) => \(look && onPlugins \? onPlugins\(\) : window\.dispatchEvent\(new Event\(OPEN_APPS_EVENT\)\)\)\}/);
+});

@@ -163,8 +163,10 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         </button>
         <span className="text-[10px] font-semibold leading-none text-white/80" aria-hidden data-testid={id("tab-add-label")}>Quick add</span>
       </div>
-      <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
-        className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
+      {/* Marquee has no plugin drawer: its Home already lists every plugin (the owner, Dec 30, 2026: "take away the
+          app drawer since the Home Screen for this theme already lists the plugins"). */}
+      {look !== "marquee" && <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
+        className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>}
       {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(look ? !youOpen : true); /* the Plugin Store closes first: You opened under it (Dec 20, 2026) */ }} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
