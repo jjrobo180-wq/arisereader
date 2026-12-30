@@ -61,15 +61,13 @@ test("adding a pack is the same as adding each of its plugins one at a time, in 
   assert.deepEqual(viaPack.sections, oneByOne.sections, "a pack is just its plugins, added together");
 });
 
-test("the gallery shows Packs first, adds a pack one plugin at a time, and stops when the plan is full", () => {
+test("the store has Packs, adds a pack one plugin at a time, and stops when the plan is full", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /data-testid="plugin-store-templates">Packs</, "a Packs chip");
-  assert.ok(store.indexOf('data-testid="plugin-store-templates"') < store.indexOf('data-testid="plugin-store-added"'), "Packs comes before Added");
-  assert.match(store, /data-testid="plugin-packs-row"/, "a row of packs at the top of Browse");
+  assert.match(store, /\{ page: "packs", name: "Packs"/);
   assert.match(store, /const packOf = \(t: HubTemplate\) => templatePlugins\(t, live\);/, "a pack only lists what this person is offered");
   assert.match(store, /onToggle\(todo\[i\], true\);[\s\S]*?if \(installedNow\.current\(todo\[i\]\)\) step\(i \+ 1\);[\s\S]*?else finish\(\);/, "each add waits for the last to land, and a refused add stops the rest");
   assert.match(store, /data-testid=\{`template-\$\{t\.id\}`\}/, "each pack is its own card");
-  assert.match(store, /data-testid="template-detail"/, "each pack has a page listing its plugins");
+  assert.match(store, /testId="template-detail"/, "each pack has a page listing its plugins");
 });
 
 test("bundles by job: one tap for each line of work, everyone sees them", () => {

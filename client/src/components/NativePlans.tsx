@@ -2,7 +2,7 @@
 // in the app (App Review Guideline 3.1.1), so this says what's on the account and nothing more. The Arise Reader
 // app gets its own page: Reader is free for students and parents.
 import { ALL_ACCESS } from "@shared/allAccess";
-import { PLANS } from "@shared/plans";
+import { PARENT_MAX_CHILDREN } from "@shared/readerFree";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { NATIVE_NO_PURCHASE, isReaderApp } from "@/lib/nativeApp";
@@ -25,7 +25,7 @@ function ReaderPlans() {
           <Yes>Points, badges, streaks and rewards</Yes>
           <Yes>Games, avatar worlds and Study Squad</Yes>
           <Yes>Eye gaze mode and read-aloud</Yes>
-          <Yes>A parent account that follows up to {PLANS.parentMaxChildren} children</Yes>
+          <Yes>A parent account that follows up to {PARENT_MAX_CHILDREN} children</Yes>
         </ul>
         <p className="mt-4 text-[13px] leading-5 text-slate-500">Teachers: your school sets up teacher accounts and classes.</p>
       </section>

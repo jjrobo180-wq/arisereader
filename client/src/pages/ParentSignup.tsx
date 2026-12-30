@@ -5,7 +5,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import { SignupShell, lightStyles } from "@/components/SignupShell";
 import { isReaderHost } from "@/lib/hubs";
-import { READER_FREE_FOR_ALL } from "@shared/plans";
+import { READER_FREE_FOR_ALL } from "@shared/readerFree";
 
 export default function ParentSignup() {
   const [, navigate] = useLocation();

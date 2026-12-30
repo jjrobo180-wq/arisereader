@@ -1,10 +1,12 @@
 // "Tables" in LifeHub, FamilyHub and WorkHub: the tables you made from Templates (shared/hubTemplates.ts), and
 // the templates to start a new one. The hub keeps the list (family.tables or workspace.tables) and saves it.
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { BadgeCheck, ChevronRight, Plus, Search, X } from "lucide-react";
 import { blankTable, cleanTables, computeTable, showCell, showValue, tableFromTemplate, type HubTemplateDef, type TableDoc } from "@shared/hubTemplates";
 import TableView from "./TableView";
-import { TemplateIcon, forHub, useTemplateCatalog } from "./templateCatalog";
+import { Empty, Lines, Part, Poster, PosterGrid, PosterPage, whiteBtn } from "@/components/plugin-store/StorePosters";
+import { TemplateIcon, forHub, templateIcon, useTemplateCatalog } from "./templateCatalog";
 
 export type TablesHub = "life" | "family" | "work";
 
@@ -15,9 +17,18 @@ export function TemplateCards({ hub, onUse, query = "", tone = "hub", limit }: {
   const q = query.trim().toLowerCase();
   const shown = (q ? list.filter((t) => `${t.name} ${t.tagline} ${t.category} ${t.columns.map((c) => c.name).join(" ")}`.toLowerCase().includes(q)) : list).slice(0, limit ?? 999);
   const cats = limit ? [""] : [...new Set(shown.map((t) => t.category))].sort((a, b) => shelfRank(hub, a) - shelfRank(hub, b));
-  const store = tone === "store";
-  const text = store ? "text-[var(--s-text)]" : "text-slate-900", sub = store ? "text-[var(--s-sub)]" : "text-slate-500";
-  const cardCls = store ? "bg-[var(--s-surface)] ring-1 ring-[var(--s-line)]" : "bg-white ring-1 ring-slate-200";
+  // In the Plugin Store they're posters, like everything else there (components/plugin-store/StorePosters.tsx).
+  if (tone === "store") return <div className="space-y-8 lg:space-y-12" data-testid="template-cards">
+    {!shown.length && <Empty title="No match" line="No templates match that." />}
+    {cats.map((c) => <section key={c || "all"}>
+      {c && <h2 className="store-poster-type mb-3 text-[32px] text-white lg:mb-5 lg:text-[44px]">{c}</h2>}
+      <PosterGrid>{shown.filter((t) => !c || t.category === c).map((t) => <li key={t.id} className="min-w-0">
+        <Poster name={t.name} color={t.color} icon={templateIcon(t.icon)} onOpen={() => setOpen(t)} max={38} className="aspect-[2/3]" testId="template-card" />
+        <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[#c4c4cd] lg:text-[17px]">{t.tagline}</p>{t.by && <p className="mt-1 text-[14px] text-[#a9a9b2] lg:text-[16px]" data-testid="template-card-made-by">Made by {t.by}</p>}</li>)}</PosterGrid>
+    </section>)}
+    {open && <TemplatePoster t={open} onClose={() => setOpen(null)} onUse={() => { onUse(open); setOpen(null); }} />}
+  </div>;
+  const text = "text-slate-900", sub = "text-slate-500", cardCls = "bg-white ring-1 ring-slate-200";
   return <div className="space-y-7" data-testid="template-cards">
     {!shown.length && <p className={`rounded-2xl p-8 text-center ${cardCls} ${sub}`}>No templates match that.</p>}
     {cats.map((c) => <section key={c || "all"}>
@@ -26,7 +37,7 @@ export function TemplateCards({ hub, onUse, query = "", tone = "hub", limit }: {
         <button type="button" onClick={() => setOpen(t)} className={`flex h-full w-full items-start gap-3 rounded-2xl p-3.5 text-left transition hover:shadow-md ${cardCls}`} data-testid="template-card">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[0.9rem] text-white" style={{ background: t.color }}><TemplateIcon name={t.icon} className="h-6 w-6" /></span>
           <span className="min-w-0 flex-1"><span className={`block truncate text-[16px] font-bold ${text}`}>{t.name}</span><span className={`block text-[13.5px] leading-snug ${sub}`}>{t.tagline}</span>
-            <span className="mt-1.5 flex flex-wrap items-center gap-1">{t.by && <MadeBy by={t.by} store={store} />}{t.views.map((v) => <span key={v.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${store ? "bg-[var(--s-raised)] text-[var(--s-sub)]" : "bg-slate-100 text-slate-600"}`}>{v.name}</span>)}</span></span>
+            <span className="mt-1.5 flex flex-wrap items-center gap-1">{t.by && <MadeBy by={t.by} />}{t.views.map((v) => <span key={v.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600`}>{v.name}</span>)}</span></span>
         </button>
       </li>)}</ul>
     </section>)}
@@ -43,10 +54,29 @@ const SHELF_ORDER: Record<TablesHub, string[]> = {
 const shelfRank = (hub: TablesHub, c: string) => { const i = SHELF_ORDER[hub].indexOf(c); return i < 0 ? 99 : i; };
 
 /** "Made by Arise" (or by whoever made it): a small badge on a template's card. */
-function MadeBy({ by, store }: { by: string; store: boolean }) {
-  return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold ${store ? "bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]" : "bg-violet-50 text-violet-700"}`} data-testid="template-card-made-by">
+function MadeBy({ by }: { by: string }) {
+  return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold bg-violet-50 text-violet-700`} data-testid="template-card-made-by">
     <BadgeCheck className="h-3 w-3" aria-hidden />Made by {by}
   </span>;
+}
+
+/** A template's own page in the Plugin Store: its poster, a few of its rows, and "Use this template". Drawn on the store
+ *  itself, not inside its scrolling list, so it covers the store's menu too. */
+function TemplatePoster({ t, onClose, onUse }: { t: HubTemplateDef; onClose: () => void; onUse: () => void }) {
+  const k = useMemo(() => computeTable(t), [t]);
+  const cols = t.columns.slice(0, 5);
+  const wide = window.matchMedia?.("(min-width: 1024px)").matches ?? false;
+  const line = "text-[17px] leading-relaxed text-[#dcdce2] lg:text-[22px]";
+  return createPortal(<PosterPage name={t.name} color={t.color} icon={templateIcon(t.icon)} wide={wide} line={t.tagline} kicker={<span data-testid="template-made-by">Template, in {t.category}{t.by ? `. Made by ${t.by}` : ""}</span>} onClose={onClose} testId="template-preview"
+    actions={<button type="button" onClick={onUse} className={whiteBtn} data-testid="template-use"><Plus className="h-5 w-5" aria-hidden />Use this template</button>}>
+    {t.description && t.description !== t.tagline && <p className={line}>{t.description}</p>}
+    <Part title="Look inside"><div className="overflow-x-auto bg-[#1b1b20]"><table className="w-full text-left text-[15px] lg:text-[19px]"><thead><tr>{cols.map((c) => <th key={c.id} className="whitespace-nowrap px-4 py-3 font-semibold text-[#c4c4cd]">{c.type === "formula" ? "ƒ " : ""}{c.name}</th>)}</tr></thead>
+      <tbody>{t.rows.slice(0, 5).map((r, i) => <tr key={r.id} className="border-t border-[#34343a]">{cols.map((c) => <td key={c.id} className="whitespace-nowrap px-4 py-3 text-white">
+        {c.type === "formula" ? showValue(k.cell(i, c.id), c.format === "bar" ? "percent" : c.format, c.decimals) : c.type === "checkbox" ? (r.cells[c.id] ? "✓" : "") : showCell(c, r.cells[c.id] ?? null)}</td>)}</tr>)}</tbody></table></div></Part>
+    {t.summaries.length > 0 && <Part title="Adds up for you"><Lines items={t.summaries.map((x) => x.label)} /></Part>}
+    <Part title="Ways to see it"><Lines items={t.views.map((v) => v.name)} /></Part>
+    <p className="text-[15px] text-[#c4c4cd] lg:text-[19px]">You get your own copy to change any way you like.</p>
+  </PosterPage>, document.querySelector("[data-plugin-store]") ?? document.body);
 }
 
 /** A template before you use it: what it's for, its columns and totals, and a few of its rows. */

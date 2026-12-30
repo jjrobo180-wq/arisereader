@@ -154,7 +154,7 @@ test("the hubs: tables are saved with LifeHub and FamilyHub, open inside every h
   }
   assert.match(read("client/src/pages/AriseTodo.tsx"), /hub=\{familySpace \? "family" : "life"\}/);
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /data-testid="plugin-tier-btn-templates"/);
+  assert.match(store, /\{ page: "templates", name: "Templates"/);
   assert.match(store, /<TemplateCards hub=\{tplHub\}/);
   assert.match(read("server/routes.ts"), /registerHubTemplateRoutes\(app, authMiddleware/);
 });

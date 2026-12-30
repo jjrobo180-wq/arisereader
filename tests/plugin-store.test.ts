@@ -105,7 +105,7 @@ test("every connection explains its setup steps before sending you anywhere", ()
     assert.ok(p.needsNote, `${p.id}: needs a note`);
   }
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /setOpenId\(p\.id\); \}\} data-testid=\{`plugin-setup-/, "Set up opens the popup");
+  assert.match(store, /open\.target\.kind === "connection" && open\.steps && <Part title="How to set it up"/, "its page has the steps");
 });
 
 test("Start setup goes to the exact setup box of every connection", () => {
@@ -165,7 +165,8 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
     // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15, and Sports, Weather,
     // Study, Bible and Arise Video Editor on Dec 16, and Forms, PDF, Scan, Read Later, Bookings and Quit Coach on Dec 20 (the owner asked for them).
-    assert.ok(premium.size < 64 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // The ten goal plugins (Yearly, Savings, Habit, Reading, Fitness, OKRs, Milestones, Bucket List, Deadlines, Life Wheel) on Dec 29.
+    assert.ok(premium.size < 80 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 
@@ -209,17 +210,6 @@ test("search finds things by what people call them, best match first", () => {
   // A plural finds the plain word, and "notes" isn't cut to "not".
   assert.ok(searchPlugins(life, "notes").every((p) => !/\bnot\b|nothing/i.test(p.name)));
   assert.ok(searchPlugins(life, "birthdays").some((p) => p.name === "Gifts & Dates"));
-});
-
-test("the gallery screen: Premium and Mini switch, shelves, grouped results, and a clear button", () => {
-  const s = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(s, /data-testid="plugin-tiers"/);
-  assert.match(s, /\(\["all", "premium", "mini"\] as const\)/);
-  assert.match(s, /data-testid="plugin-search-clear"/);
-  assert.match(s, /data-testid=\{`plugin-results-\$\{t\}`\}/);
-  assert.match(s, /includeRetired: true/);
-  assert.match(s, /if \(category\) list = list\.filter\(\(p\) => p\.shelf === category\);/);
-  assert.ok(!s.includes("PLUGIN_CATEGORIES"), "shelves, not the old category list, drive the chips");
 });
 
 test("FamilyHub's gallery offers only what makes sense to share", async () => {
@@ -284,83 +274,6 @@ test("each Health & Fitness tracker is its own app: added, opened and removed on
   assert.match(todo, /if \(p\.target\.kind === "fitPart"\) \{ closeApps\(\); setKitOpen\(`fit:\$\{p\.id\}`\)/);
 });
 
-test("the gallery's look (Dec 2, 2026): a tile for each group, shelves that page sideways, and tabs that are never cut off", () => {
-  const s = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(s, /data-testid="plugin-categories"/, "Browse by category");
-  assert.match(s, /\{shelvesOf\("mini"\)\.map\(categoryTile\)\}/, "one tile per group");
-  assert.match(s, /data-testid="plugin-shelf-pages"/, "columns of three rows that scroll sideways");
-  assert.match(s, /\{t === "all" \? "Discover" : t === "premium" \? "Premium" : "Mini"\}/, "short tab names: nothing truncated");
-});
-
-test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones open on Discover", () => {
-  const s = read("client/src/components/plugin-store/PluginStore.tsx");
-  // Title, tabs and search share one row on a computer; on a phone they stack as before.
-  assert.match(s, /data-testid="plugin-store-toprow"/);
-  // One compact bar (the owner, Dec 3: "the top banner part is thicker" than the prototype): back, title, tabs and
-  // search on one line, then a thin line with Home / Packs / Added, the hub switch and sub-hubs. No separate rows.
-  assert.match(s, /lg:flex lg:max-w-\[1280px\] lg:flex-wrap lg:items-center/);
-  assert.match(s, /<div className="flex h-14 items-center gap-2 lg:contents">/);
-  assert.match(s, /<div className="lg:contents" data-testid="plugin-store-toprow">/);
-  assert.match(s, /lg:order-4 lg:ml-auto lg:min-w-\[170px\] lg:max-w-\[320px\] lg:flex-1/, "search on the right of the first line");
-  assert.match(s, /Plugins you add go into[^]*?lg:hidden|lg:hidden">Plugins you add go into/, "the sub-hub note hides on a computer");
-  // Smaller on a computer: plugin icons 44px, headings scaled down.
-  assert.match(s, /h-14 w-14 rounded-\[0\.95rem\] lg:h-11 lg:w-11/);
-  // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
-  assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
-  // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
-  assert.match(s, /lg:hidden">\{frontSwitch\(\)\}\{frontPage\(\) \?\? discoverPhone\(spotlight\)\}<\/div>/);
-  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-collections", "discover-browse-all"]) assert.ok(s.includes(`data-testid="${id}"`), id);
-  // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
-  assert.match(s, /data-testid="phone-store-home">[^]*?: discoverPhone\(spotlight\)\}/);
-  assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
-  // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
-  // day, and the Super app card is not shown a second time lower down.
-  assert.match(s, /const topPick = useMemo\(\(\) => \(shop\.top \? findInStore\(live, shop\.top\) : undefined\) \?\? live\.find\(\(p\) => p\.id === DISCOVER_TOP\) \?\? live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
-  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("const discoverDesktop = "));
-  // "Picked collections" (design 15 of 20, Dec 29, 2026): the collections, then every section, then selling.
-  assert.ok(phone.indexOf("{pickedCollections()}") > 0 && phone.indexOf("{pickedCollections()}") < phone.indexOf("{browseAll()}") && phone.indexOf("{browseAll()}") < phone.indexOf('data-testid="discover-sell"'));
-  assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
-  assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
-  assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
-  // Selling on Arise is one thin row, design 8 "Icon row" (Dec 19, 2026): a dark tag tile, two short lines, an arrow,
-  // the whole row a button to the seller page.
-  const sell = s.slice(s.indexOf('data-testid="discover-sell"') - 400, s.indexOf('data-testid="discover-sell"') + 900);
-  assert.ok(sell.includes('<button type="button" onClick={() => goSide({ view: "creators" })}') && sell.includes("<TagStrip") && sell.includes("<ChevronRightStrip"));
-  assert.ok(sell.includes("Founders special: no Arise fee, limited time"));
-  assert.doesNotMatch(s, /Made a great template\? Sell it here\./, "the big cream card is gone");
-  for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
-  // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
-  assert.doesNotMatch(s, /Top this week|New this week/);
-  // One-tap adds use the same add as every other button (the hub can refuse it on the free plan).
-  assert.match(s, /on \? setOpenId\(q\.id\) : toggle\(q, true\)/);
-});
-
-test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switched from the header and remembered (Dec 3, 2026)", () => {
-  const s = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(s, /export type StoreLayout = "today" \| "sidebar";/);
-  assert.match(s, /data-testid="store-layout-switch"/);
-  assert.match(s, /data-testid=\{`store-layout-\$\{l\}`\}/);
-  // Kept on this device, read safely (a private window throws).
-  assert.match(s, /try \{ return localStorage\.getItem\(LAYOUT_KEY\) === "sidebar" \? "sidebar" : "today"; \} catch \{ return "today"; \}/);
-  assert.match(s, /try \{ localStorage\.setItem\(LAYOUT_KEY, l\); \} catch/);
-  // Only on a computer: phones always get the phone layout.
-  assert.match(s, /const sidebarOn = wide && layout === "sidebar";/);
-  assert.match(s, /matchMedia\?\.\("\(min-width: 1024px\)"\)/);
-  // The sidebar replaces the tabs and chips; the content area is the sidebar view.
-  assert.match(s, /: quietStore \? quietBody\(\) : sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
-  assert.match(s, /lg:p-0\.5 \$\{phoneStore \? "hidden" : sidebarOn \|\| quietStore \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/); // a phone store has chips instead
-  for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
-  assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
-  // Cards use the same Add / Added button as everywhere else.
-  assert.match(s, /<Tile p=\{p\} \/><span className="shrink-0" onClick=\{\(e\) => e\.stopPropagation\(\)\}>\{action\(p\)\}<\/span>/);
-});
-
-test("on a phone the store's grid is two across, so no card is cut off at the right (Dec 12, 2026)", () => {
-  const src = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
-  assert.match(src, /className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid"/);
-  assert.doesNotMatch(src, /"grid grid-cols-3 gap-4 xl:grid-cols-4"/);
-});
-
 test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible and Arise Video Editor (the owner, Dec 16, 2026)", () => {
   for (const hub of ["life", "work"] as const) {
     const shown = pluginsFor(hub, { teacher: true, arise: true });
@@ -372,3 +285,25 @@ test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible
   }
 });
 
+test("the store is Movie posters everywhere (design 22, the owner's pick, Dec 29, 2026): one look, one menu, no old layouts", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx"), kit = read("client/src/components/plugin-store/StorePosters.tsx");
+  // The menu: five places, on phone and computer.
+  for (const t of ['["home", "Home"]', '["games", "Games"]', '["premium", "Premium"]', '["categories", "Categories"]', '["added", "Added"]']) assert.ok(s.includes(t), t);
+  // Every page draws posters: See all, search, packs, connections and what's added.
+  assert.match(s, /const listing = [\s\S]*?<PageBanner [\s\S]*?<FilterRow [\s\S]*?g\.items\.map\(gridPoster\)/);
+  assert.match(s, /const results = [\s\S]*?found\.map\(gridPoster\)/);
+  assert.match(s, /return listing\(s, \[\{ items: onShelf\("mini", page\.slice\(6\)\) \}\]\);/, "a category's See all");
+  assert.match(kit, /grid grid-cols-2 [^"]*lg:grid-cols-\[repeat\(auto-fill/, "two across on a phone, as many as fit on a computer");
+  // The looks he tried and the older layouts are gone.
+  for (const gone of ["frontSwitch", "quietHome", "phoneHome", "sidebarView", "discoverPhone", "arise-store-front", "store-layout-switch", "PLUGIN_CATEGORIES"]) assert.ok(!s.includes(gone), gone);
+  assert.match(s, /includeRetired: true/);
+  assert.match(s, /data-testid="plugin-search-clear"/);
+  // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
+  assert.doesNotMatch(s + kit, /Top this week|New this week/);
+});
+
+test("white words read on every plugin's poster", async () => {
+  const { posterColors } = await import("../client/src/components/plugin-store/StorePosters");
+  const lum = (hex: string) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
+  for (const c of new Set([...PLUGINS.map((p) => p.color), "#ffffff"])) assert.ok(1.05 / (lum(posterColors(c).ground) + 0.05) >= 4.5, c);
+});

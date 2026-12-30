@@ -13,6 +13,7 @@
 // it back brings everything back. What is added is saved with the hub itself, so it syncs between
 // devices like any other change. The store page is client/src/components/plugin-store/PluginStore.tsx.
 
+import { GOAL_KINDS, GOAL_KIND_INFO, type GoalKind } from "./goalKits";
 import { CLEAR_NAMES } from "./plainNames";
 import { isTabOn, type HubTab } from "./teacherHub";
 import type { MiniApp } from "./webPlugins";
@@ -183,8 +184,21 @@ const WIDGETS_PLUGIN = (hub: PluginHub): Plugin => ({
 });
 
 
+/** The ten goal plugins (the owner, Dec 29, 2026; shared/goalKits.ts): black and white, premium, in every hub. Each
+ *  opens full screen over the hub (#/pro?app=goals-<kind>, components/goal-kits/GoalKitApp.tsx). */
+const GOAL_PLUGINS = (hub: PluginHub): Plugin[] => GOAL_KINDS.map((k): Plugin => {
+  const g = GOAL_KIND_INFO[k];
+  return {
+    id: `${hub}-goals-${k}`, hub, name: g.name, tagline: g.tagline, description: `${g.description} Black and white, no clutter, saved to your account on every device.`,
+    features: g.features, category: hub === "work" ? "Planning" : "Everyday", icon: GOAL_ICONS[k], color: "#111113",
+    target: { kind: "officeApp", id: `${hub}-goals-${k}`, href: `#/pro?app=goals-${k}` },
+  };
+});
+const GOAL_ICONS: Record<GoalKind, string> = { yearly: "CalendarRange", savings: "PiggyBank", habits: "Repeat", reading: "BookOpen", fitness: "Dumbbell", okrs: "Target", milestones: "Route", bucket: "Mountain", deadlines: "Hourglass", wheel: "Gauge" };
+
 /** Office editors and AI utilities appear as individual installable App Store apps in BOTH hubs. */
 const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
+  ...GOAL_PLUGINS(hub),
   // TTS Buddy (shared/ttsBuddy.ts): snap a worksheet and a student hears it read aloud on a laptop. Opens inside the
   // hub like the other plugins (components/super-apps/BuddyInDuo.tsx); students use arisetodo.com/buddy.
   { id: `${hub}-google`, hub, name: "Account sync", tagline: "Bring in your docs and calendar", description: "Connect your Google account. Make a Google Doc from a to-do and attach it, and put to-dos with a time on Google Calendar." + (hub === "work" ? " Teachers can bring in Google Classroom assignments too." : "") + " Connect only the parts you want; Google asks you to allow each one.", features: ["Make a new Doc from a to-do", "Your Docs from To Do on Home", "Put to-dos on Google Calendar", ...(hub === "work" ? ["Google Classroom assignments as to-dos"] : [])], icon: "FileText", color: "#1a73e8", category: "Connections", target: { kind: "officeApp", id: `${hub}-google`, href: "#/pro?app=google" } },
@@ -972,7 +986,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini" | "game";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages|goals-(?:yearly|savings|habits|reading|fitness|okrs|milestones|bucket|deadlines|wheel))$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -994,7 +1008,7 @@ export function pluginTier(p: Plugin): PluginTier {
   return "mini";
 }
 
-export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"];
+export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "Goals", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"];
 export const MINI_SHELVES: Record<PluginHub, readonly string[]> = {
   work: ["Teaching", "School & study", "Work & planning", "Everyday tools", "Checklists", "Health & wellness", "Family", "Kitchen", "Money & home", "Fun & inspiration", "Connections", "For teachers"],
   life: ["Family", "Everyday tools", "Connections", "Health & wellness", "Kitchen", "Money & home", "School & study", "Work & planning", "Checklists", "Fun & inspiration", "Teaching"],
@@ -1027,6 +1041,7 @@ export function pluginShelf(p: Plugin): string {
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
     if (PREMIUM_READS.test(p.id)) return "Daily reads";
+    if (/-goals-[a-z]+$/.test(p.id)) return "Goals";
     if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
@@ -1344,6 +1359,7 @@ const SEARCH_ALIASES: Readonly<Record<string, string>> = {
   scan: "scan scanner scanning camscanner adobe scan genius scan document camera receipt receipts ocr text recognition paper photo to pdf",
   readlater: "read later pocket instapaper readwise articles bookmark bookmarks save for later reader reading list highlights highlight",
   bookings: "booking bookings calendly appointment appointments schedule scheduling book a time office hours conferences parent teacher conference meeting link availability",
+  ...Object.fromEntries(GOAL_KINDS.map((k) => [`goals-${k}`, `goals goal ${GOAL_KIND_INFO[k].keywords}`])),
   drake: "drake drizzy quotes quote rapper rap hip hop music motivation motivational lessons interview interviews toronto ovo kendrick iceman degrassi daily quote",
   crm: "crm sales pipeline deals deal leads lead customers clients contacts pipedrive hubspot salesforce monday zoho close forecast win rate revenue prospects follow up follow-ups",
   quit: "quit smoking stop smoking vaping vape quit vaping nicotine cigarettes cigarette pouches zyn dip chew tobacco smoke free craving cravings",

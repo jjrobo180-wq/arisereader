@@ -11,15 +11,10 @@ test("every hub's Plugin Store has Marketplace, except for students", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const creators = !!token && !!user && user\.role !== "student";/);
   // In its own error boundary (Nov 29, 2026): if it ever breaks, only Marketplace says so, not the whole hub.
-  assert.match(store, /view === "creators" && creators && \(CREATOR_STORE_OPEN \|\| creatorPreview\) && marketBody\(\)/);
   assert.match(store, /: <SuperBoundary name="Marketplace"><CreatorShelf /);
-  // Dec 10, 2026 (the owner's screenshot: no Marketplace in the store's side list): in every layout of the store.
-  assert.match(store, /\{creators && sideItem\("creators", "Marketplace", null, \(\) => goSide\(\{ view: "creators" \}\)\)\}/);
-  assert.match(store, /: sideSel === "creators" && creators \? marketBody\(\)/);
-  assert.match(store, /\{creators && c\("creators", "Marketplace", \(\) => goSide\(\{ view: "creators" \}\)\)\}/);
-  assert.match(store, /data-testid="quiet-store-market"/);
-  assert.match(store, /data-testid="plugin-store-creators">Marketplace[{<]/);
-  assert.match(store, /data-testid="plugin-creators-row"/);
+  // In the store's categories, on its Home and on the Categories page.
+  assert.match(store, /\.\.\.\(creators \? \[\{ page: "market", name: "Marketplace"/);
+  assert.match(store, /if \(page === "market"\) return marketPage\(s\);/);
   for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /<PluginStore/, hub);
 });
 
@@ -58,8 +53,7 @@ test("selling is open (Dec 10, 2026); Coming soon is still there if it's switche
   const { CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.equal(CREATOR_STORE_OPEN, true);
-  assert.match(store, /!CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin=\{!!user\?\.isAdmin\}/);
-  assert.match(store, /data-testid="plugin-creators-soon">Coming soon</);
+  assert.match(store, /!CREATOR_STORE_OPEN && !creatorPreview\s+\? <CreatorComingSoon isAdmin=\{!!user\?\.isAdmin\}/);
   assert.match(readFileSync("client/src/components/plugin-store/CreatorShelf.tsx", "utf8"), /export function CreatorComingSoon[\s\S]*Coming soon[\s\S]*\{isAdmin && /);
 });
 
@@ -75,15 +69,6 @@ test("templates in the maker and the shelf: upload files, a Google link, downloa
   assert.match(shelf, /<FilesView id=\{p\.id\} api=\{api\} say=\{say\} pending \/>/);
   assert.match(shelf, /if \(isNativeApp\(\)\) openOutside\(url\)/);
   assert.match(shelf, /"It isn't theirs to sell"/);
-});
-
-test("the quiet Today page opens with a Marketplace slideshow that opens the Marketplace", () => {
-  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  const promo = readFileSync("client/src/components/plugin-store/MarketPromo.tsx", "utf8");
-  assert.match(store, /<MarketPromo onOpen=\{\(\) => goSide\(\{ view: "creators" \}\)\}/);
-  assert.match(promo, /setInterval\(/);
-  assert.match(promo, /prefers-reduced-motion/);
-  assert.match(promo, /data-testid="market-promo-open"/);
 });
 
 test("the maker can upload their own icon, set an exact price, sell a custom GPT and edit a public page", () => {

@@ -33,10 +33,9 @@ test("a mini cover is the game alone, and the words read on every color", () => 
   assert.ok(titleLines("Times Table Turbo").lines.length <= 3);
 });
 
-test("the store, the Arcade and the game pages draw the poster", () => {
+test("the Arcade and the game pages draw the poster", () => {
   const cover = readFileSync(new URL("../client/src/components/arcade-hub/HubCover.tsx", import.meta.url), "utf8");
   assert.match(cover, /posterSvg\(gameId/);
   assert.match(cover, /xMinYMin meet/, "the whole poster shows, whatever the space");
   assert.match(readFileSync(new URL("../client/src/components/arcade-hub/ArcadeApp.tsx", import.meta.url), "utf8"), /<HubCover gameId=\{g\.id\} mini \/>/);
-  assert.match(readFileSync(new URL("../client/src/components/arcade-hub/ArcadeShelf.tsx", import.meta.url), "utf8"), /<HubCover gameId=\{g\.id\} \/>/);
 });

@@ -161,24 +161,6 @@ aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
 [data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row.quiet-sub { width: 40px !important; min-height: 28px !important; padding: 0 !important; justify-content: center !important; }
 [data-quiet-look="rail"] .quiet-sub-dot { display: block !important; width: 10px; height: 10px; }
 
-/* ── The Plugin Store with a quiet style on (components/plugin-store/PluginStore.tsx, data-quiet-store; the owner,
-   Dec 3, 2026): white, ink #37352f, thin gray lines, Inter; Mac Finder and iPad use the Apple font and blue. ── */
-[data-quiet-store] {
-  --s-bg: #ffffff !important; --s-surface: #ffffff !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important;
-  --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-faint: #76756f !important;
-  --s-chip-on: #37352f !important; --s-chip-on-text: #ffffff !important; --s-accent: #37352f !important; --s-on-accent: #ffffff !important;
-  --s-accent-soft: #f1f1ef !important; --s-accent-text: #37352f !important;
-  font-family: "Inter", system-ui, sans-serif; color-scheme: light;
-}
-[data-quiet-store] :is(.font-extrabold, .font-black) { font-weight: 700 !important; }
-[data-quiet-store] [class*="rounded-[1.1rem]"], [data-quiet-store] [class*="rounded-[1.4rem]"] { border-radius: 10px !important; }
-[data-quiet-store] [class*="shadow-[0_10px_24px"]:hover { box-shadow: none !important; background: #f7f7f5; }
-[data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:hover { background: var(--s-raised); }
-/* On that lighter card, its Add button and Premium tag go one step lighter again, so they do not vanish into it (Dec 13, 2026). */
-[data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:is(:hover,:active) * { --s-raised: #3a3a3a; --s-accent-soft: #3a3a3a; }
-[data-quiet-store="finder"], [data-quiet-store="ipad"] { font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --s-accent: #0a84ff !important; --s-accent-text: #0a84ff !important; --s-accent-soft: #eef4ff !important; }
-[data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important; --s-accent: #37352f !important; --s-accent-text: #37352f !important; --s-accent-soft: #f1f1ef !important; --s-chip-on: #37352f !important; }
-
 /* Each sub-hub's ⋯ menu (edit, share, move, archive, delete) and dragging them into order (the owner, Dec 3, 2026). */
 .quiet-sub-item { position: relative; display: flex; align-items: center; border-radius: 6px; }
 .quiet-sub-item > a { flex: 1; min-width: 0; }
@@ -249,20 +231,6 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(h1, h2, h3, h4, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#232139]"], [class*="text-[#1"], [class*="text-[#2"], [class*="text-[#3"]):not([data-light-island] *) { color: var(--qn-text) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-4"], p.uppercase, span.uppercase):not([data-light-island] *) { color: var(--qn-muted) !important; }
 
-/* The Plugin Store at night. */
-[data-quiet-store][data-quiet-night] {
-  --s-bg: #191919 !important; --s-surface: #202020 !important; --s-raised: #2c2c2c !important; --s-line: #2f2f2f !important;
-  --s-text: #e3e3e1 !important; --s-sub: #9b9a97 !important; --s-faint: #8a8984 !important;
-  --s-chip-on: #e3e3e1 !important; --s-chip-on-text: #191919 !important; --s-accent: #e3e3e1 !important; --s-on-accent: #191919 !important;
-  --s-accent-soft: #2c2c2c !important; --s-accent-text: #e3e3e1 !important; color-scheme: dark;
-}
-[data-quiet-store="finder"][data-quiet-night] { --s-bg: #1e1e1e !important; --s-surface: #262628 !important; --s-raised: #323235 !important; --s-line: #3a3a3c !important; --s-text: #f5f5f7 !important; --s-sub: #a1a1a6 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
-[data-quiet-store="ipad"][data-quiet-night] { --s-bg: #000000 !important; --s-surface: #1c1c1e !important; --s-raised: #2c2c2e !important; --s-line: #38383a !important; --s-text: #ffffff !important; --s-sub: #8e8e93 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
-/* Only the chips: on a phone the sections are plain words (no box, the open one in the text color) by day and night alike
-   (they had become cramped gray boxes at night, Dec 20, 2026). */
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button.rounded-full { background: var(--s-raised); color: var(--s-text); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button.rounded-full[aria-pressed="true"] { background: var(--s-chip-on); color: var(--s-chip-on-text); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-hero"] { background: #2c2c2c; box-shadow: inset 0 0 0 1px #3a3a3a; }
 /* The App Store card at night: a dark card in the style's colors (it's a light island in the classic night look). */
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] { background: var(--qn-card) !important; border-color: var(--qn-line) !important; box-shadow: none !important; }
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
@@ -387,7 +355,7 @@ html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] 
 [data-phone-look="lilac"][data-phone-night] main[data-tour] [class*="ring-1"] { --tw-ring-color: #2f2f2f !important; }
 /* Text boxes stand out from the card they sit on (white on white by day, with a gray line; at night they had melted into
    the card: the Add forms of the kits, Links, Contacts). */
-:is([data-phone-look="lilac"][data-phone-night] main[data-tour], [data-quiet-store][data-quiet-night]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #2f2f2f !important; }
 
 /* 5 · Spaces rail: a drawer with the hubs strip on the left (the computer's rail) beside the hub's menu. */
@@ -673,7 +641,6 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 [data-quiet-look="side"] aside[data-quiet-menu] nav[aria-label="Switch app"],
 [data-quiet-look="side"] aside[data-quiet-menu] .quiet-spaces-label { display: none !important; }
 /* The Marketplace banner at night (Dec 11, 2026): its button is the style's accent, not a bright white pill. */
-[data-quiet-store][data-quiet-night] [data-testid="market-promo-slide"] .rounded-full.bg-white { background: var(--s-chip-on) !important; color: var(--s-chip-on-text) !important; box-shadow: none !important; }
 
 /* LifeHub's and FamilyHub's accent colour (Customize → Look, Dec 11, 2026, like WorkHub's): set only when someone
    picks one, so the usual purple stays as it was. It tints the parts that carry the hub's colour. */

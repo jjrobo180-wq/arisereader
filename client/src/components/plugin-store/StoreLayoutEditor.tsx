@@ -1,9 +1,9 @@
-// "Edit the store" (the admin only, Dec 28, 2026): the Plugin Store's top card, its Discover rows and the pinned
+// "Edit the store" (the admin only, Dec 28, 2026): the Plugin Store's top card, its Rows on Home and the pinned
 // Plugin Maker plugins, saved on the server for everyone (shared/storeLayout.ts, client/src/lib/storeLayout.ts).
 // Phones show the new layout the next time the store opens; no app update.
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pin, Plus, Search, Trash2, X } from "lucide-react";
-import { discoverRows, findInStore, type DiscoverCollection } from "@shared/storeDiscover";
+import { findInStore, type DiscoverCollection } from "@shared/storeDiscover";
 import { layoutCollections, type StoreLayout } from "@shared/storeLayout";
 import { saveStoreLayout } from "@/lib/storeLayout";
 import { useMadeByPeople } from "./MadeByPeople";
@@ -35,7 +35,7 @@ function PluginFinder({ all, onPick, placeholder }: { all: Item[]; onPick: (p: I
 export default function StoreLayoutEditor({ token, all, layout, onClose, say }: { token: string; all: Item[]; layout: StoreLayout; onClose: () => void; say: (s: string) => void }) {
   const made = useMadeByPeople(token);
   const [top, setTop] = useState(layout.top ?? "");
-  const [rows, setRows] = useState(layout.rows ?? Math.min(6, discoverRows(new Date().getMonth())));
+  const [rows, setRows] = useState(layout.rows ?? 6);
   const [cols, setCols] = useState<DiscoverCollection[]>(() => layoutCollections(layout).map((c) => ({ ...c, ids: [...c.ids] })));
   const [pinned, setPinned] = useState<string[]>(layout.pinned ?? []);
   const [busy, setBusy] = useState(false);
@@ -59,17 +59,17 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
 
       <div className="space-y-6 overflow-y-auto px-5 py-4">
         <section aria-labelledby="sle-top">
-          <h3 id="sle-top" className="mb-1 text-[15px] font-bold text-[var(--s-text)]">Top card</h3>
-          <p className="mb-2 text-[13px] text-[var(--s-sub)]">The big card at the top of Discover. {top ? <>Now: <b>{nameOf(top) ?? top}</b>.</> : "Now: none on a phone, where the collections come first. A computer shows the built-in pick."}</p>
+          <h3 id="sle-top" className="mb-1 text-[15px] font-bold text-[var(--s-text)]">Top poster</h3>
+          <p className="mb-2 text-[13px] text-[var(--s-sub)]">The big poster at the top of the store. {top ? <>Now: <b>{nameOf(top) ?? top}</b>.</> : "Now: Sports, the built-in pick."}</p>
           <div className="flex gap-2">
-            <div className="min-w-0 flex-1"><PluginFinder all={all} onPick={(p) => setTop(p.id)} placeholder="Find a plugin for the top card" /></div>
+            <div className="min-w-0 flex-1"><PluginFinder all={all} onPick={(p) => setTop(p.id)} placeholder="Find a plugin for the top poster" /></div>
             {top && <button type="button" onClick={() => setTop("")} className={`${small} bg-[var(--s-raised)] text-[var(--s-text)]`}>Built-in</button>}
           </div>
         </section>
 
         <section aria-labelledby="sle-rows">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <h3 id="sle-rows" className="text-[15px] font-bold text-[var(--s-text)]">Discover rows</h3>
+            <h3 id="sle-rows" className="text-[15px] font-bold text-[var(--s-text)]">Rows on Home</h3>
             <label className="flex items-center gap-2 text-[13px] text-[var(--s-sub)]">Show
               <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="rounded-lg border border-[var(--s-line)] bg-[var(--s-surface)] px-2 py-1 text-[var(--s-text)]" aria-label="How many rows Discover shows">
                 {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -78,10 +78,8 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
           <p className="mb-3 text-[13px] text-[var(--s-sub)]">In order. A row shows when at least two of its plugins are in that hub, and in the months you pick (none: all year).</p>
           <ol className="space-y-3">{cols.map((c, i) => <li key={`${c.id}-${i}`} className="space-y-2 rounded-2xl border border-[var(--s-line)] p-3" data-testid="sle-row">
             <div className="flex items-center gap-2">
-              <input value={c.eyebrow} onChange={(e) => setCol(i, { eyebrow: e.target.value })} placeholder="Label" aria-label="Row label" className={`${field} w-32 shrink-0`} />
               <input value={c.title} onChange={(e) => setCol(i, { title: e.target.value })} placeholder="Title" aria-label="Row title" className={field} />
             </div>
-            <input value={c.blurb} onChange={(e) => setCol(i, { blurb: e.target.value })} placeholder="One line under the title" aria-label="Row description" className={field} />
             <div className="flex flex-wrap gap-1">{MONTHS.map((m, k) => { const on = c.months?.includes(k); return <button key={m} type="button" aria-pressed={!!on} onClick={() => setCol(i, { months: on ? (c.months ?? []).filter((x) => x !== k) : [...(c.months ?? []), k].sort((a, b) => a - b) })}
               className={`${small} h-7 px-2.5 text-[12px] ${on ? "bg-[var(--s-accent)] text-[var(--s-on-accent)]" : "bg-[var(--s-raised)] text-[var(--s-sub)]"}`}>{m}</button>; })}</div>
             <ul className="flex flex-wrap gap-1.5">{c.ids.map((id, k) => <li key={id} className="flex items-center gap-0.5 rounded-full bg-[var(--s-raised)] py-1 pl-3 pr-1 text-[13px] text-[var(--s-text)]">

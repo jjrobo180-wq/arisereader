@@ -1,5 +1,6 @@
 // The Goals board in WorkHub: LifeHub's goal cards (steps or a number, a progress bar, a due date),
-// with students attached, a filter by student and kind, and notes on every goal.
+// with students attached, a filter by student and kind, and notes on every goal. Black and white with no emoji, like
+// LifeHub's Goals and the ten goal plugins (the owner, Dec 29, 2026).
 import { useMemo, useState, type FormEvent } from "react";
 import { Check, CheckCircle2, MessageSquarePlus, Minus, Pencil, Plus, Target, Trash2, Trophy, X } from "lucide-react";
 import type { Workspace } from "@shared/teacherHub";
@@ -9,7 +10,7 @@ import { HubModal } from "./HubModal";
 
 const fmtNum = (n: number, unit: string) => (unit === "$" ? `$${Math.round(n).toLocaleString()}` : `${Math.round(n * 10) / 10}${unit ? ` ${unit}` : ""}`);
 const daysLeft = (today: string, due: string) => Math.round((Date.parse(`${due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
-const chip = (on: boolean) => `min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-600 ring-slate-200"}`;
+const chip = (on: boolean) => `min-h-9 rounded-full px-3.5 text-xs font-semibold ${on ? "bg-[#111113] text-white" : "border border-slate-200 bg-white text-slate-600 hover:border-[#111113]"}`;
 
 export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }: { workspace: Workspace; setWorkspace: React.Dispatch<React.SetStateAction<Workspace>>; makeId: () => string; today: string }) {
   const goals = boardGoals(workspace);
@@ -34,9 +35,8 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
     return (
       <section key={g.id} className="flex flex-col rounded-[1.5rem] border border-[#e7e8f0] bg-white p-5 text-slate-900 shadow-[0_8px_28px_#17152b08]" data-testid="board-goal">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl" style={{ background: info.color + "22" }} aria-hidden>{info.emoji}</span>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-black uppercase tracking-wider" style={{ color: info.color }}>{info.label}{left !== null && !g.done ? ` · ${left < 0 ? `${-left} days past due` : left === 0 ? "due today" : `${left} days left`}` : ""}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{info.label}{left !== null && !g.done ? ` · ${left < 0 ? `${-left} days past due` : left === 0 ? "due today" : `${left} days left`}` : ""}</p>
             <h3 className={`mt-0.5 text-base font-black leading-snug ${g.done ? "text-slate-400 line-through" : "text-slate-900"}`}>{g.title}</h3>
             {g.why && <p className="mt-1 text-xs text-slate-500">{g.why}</p>}
             <div className="mt-1.5 flex flex-wrap gap-1">
@@ -44,11 +44,11 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
                 : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{g.kind === "teacher" ? "My goal" : "Whole class"}</span>}
             </div>
           </div>
-          <button type="button" onClick={() => setEditing({ ...g, steps: g.steps.map((m) => ({ ...m })) })} className="rounded-lg p-1.5 text-slate-400 hover:text-violet-600" aria-label={`Edit ${g.title}`}><Pencil className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setEditing({ ...g, steps: g.steps.map((m) => ({ ...m })) })} className="rounded-lg p-1.5 text-slate-400 hover:text-[#111113]" aria-label={`Edit ${g.title}`}><Pencil className="h-4 w-4" /></button>
         </div>
         <div className="mt-4">
-          <div className="mb-1.5 flex justify-between text-xs font-bold"><span className="text-slate-600">{g.track === "number" ? `${fmtNum(g.current, g.unit)} of ${fmtNum(g.target, g.unit)}` : `${g.steps.filter((m) => m.done).length} of ${g.steps.length} steps`}</span><span style={{ color: info.color }}>{Math.round(p * 100)}%</span></div>
-          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${p * 100}%`, background: info.color }} /></div>
+          <div className="mb-1.5 flex justify-between text-xs font-bold"><span className="text-slate-600">{g.track === "number" ? `${fmtNum(g.current, g.unit)} of ${fmtNum(g.target, g.unit)}` : `${g.steps.filter((m) => m.done).length} of ${g.steps.length} steps`}</span><span className="text-[#111113]">{Math.round(p * 100)}%</span></div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${p * 100}%`, background: "#111113" }} /></div>
         </div>
         {!g.done && g.track === "number" && (
           <form onSubmit={(e) => { e.preventDefault(); const el = e.currentTarget.elements.namedItem("add") as HTMLInputElement; const v = Number(el.value); if (!Number.isFinite(v) || !v) return; update(g.id, (x) => ({ ...x, current: Math.round((x.current + v) * 100) / 100 })); el.value = ""; }} className="mt-3 flex gap-2">
@@ -61,7 +61,7 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
         {g.track === "steps" && g.steps.length > 0 && (
           <ul className="mt-3 space-y-1">{g.steps.map((m) => (
             <li key={m.id}><button type="button" disabled={g.done} onClick={() => update(g.id, (x) => ({ ...x, steps: x.steps.map((y) => (y.id === m.id ? { ...y, done: !y.done } : y)) }))} aria-pressed={m.done} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-left text-sm hover:bg-slate-50">
-              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${m.done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 text-transparent"}`}><Check className="h-3 w-3" /></span>
+              <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${m.done ? "border-[#111113] bg-[#111113] text-white" : "border-slate-300 text-transparent"}`}><Check className="h-3 w-3" /></span>
               <span className={m.done ? "text-slate-400 line-through" : "font-medium text-slate-800"}>{m.title}</span>
             </button></li>
           ))}</ul>
@@ -96,9 +96,9 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
           ) : <button type="button" onClick={() => setNoteFor(g.id)} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900"><MessageSquarePlus className="h-3.5 w-3.5" /> Add a note</button>}
         </div>
         <div className="mt-auto pt-3">
-          {g.done ? <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-600"><CheckCircle2 className="h-4 w-4" /> Reached {g.doneAt ? new Date(g.doneAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</p>
-            : p >= 1 ? <button type="button" onClick={() => update(g.id, (x) => ({ ...x, done: true, doneAt: new Date().toISOString() }))} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#6e5ae0] text-sm font-bold text-white"><Trophy className="h-4 w-4" /> Mark goal reached</button>
-            : <button type="button" onClick={() => update(g.id, (x) => ({ ...x, done: true, doneAt: new Date().toISOString() }))} className="text-xs font-bold text-slate-400 hover:text-emerald-600">Mark reached</button>}
+          {g.done ? <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><CheckCircle2 className="h-4 w-4" /> Reached {g.doneAt ? new Date(g.doneAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</p>
+            : p >= 1 ? <button type="button" onClick={() => update(g.id, (x) => ({ ...x, done: true, doneAt: new Date().toISOString() }))} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#111113] text-sm font-bold text-white"><Trophy className="h-4 w-4" /> Mark goal reached</button>
+            : <button type="button" onClick={() => update(g.id, (x) => ({ ...x, done: true, doneAt: new Date().toISOString() }))} className="text-xs font-semibold text-slate-400 hover:text-[#111113]">Mark reached</button>}
         </div>
       </section>
     );
@@ -120,20 +120,20 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
           <h2 className="text-lg font-black text-slate-900">Goals board</h2>
           <p className="text-sm text-slate-500">Goals for a student, a group or the whole class. Break them into steps or track a number, and keep notes as you go.</p>
         </div>
-        <button type="button" onClick={() => setEditing(blank())} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#6e5ae0] px-5 text-sm font-bold text-white hover:bg-[#5948c8]"><Plus className="h-4 w-4" /> New goal</button>
+        <button type="button" onClick={() => setEditing(blank())} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#111113] px-5 text-sm font-bold text-white hover:bg-black"><Plus className="h-4 w-4" /> New goal</button>
       </div>
       {goals.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           {students.length > 0 && <select value={student} onChange={(e) => setWho(e.target.value)} aria-label="Goals for" className="min-h-9 rounded-xl border border-slate-200 bg-white px-2 text-xs font-bold text-slate-700" data-testid="goal-student-filter"><option value="">Every student</option>{students.map((n) => <option key={n} value={n}>{n}</option>)}</select>}
           <button type="button" onClick={() => setKind("")} aria-pressed={!kind} className={chip(!kind)}>All</button>
-          {GOAL_KINDS.filter((k) => goals.some((g) => g.kind === k)).map((k) => <button key={k} type="button" onClick={() => setKind(kind === k ? "" : k)} aria-pressed={kind === k} className={chip(kind === k)}>{GOAL_KIND_INFO[k].emoji} {GOAL_KIND_INFO[k].label}</button>)}
+          {GOAL_KINDS.filter((k) => goals.some((g) => g.kind === k)).map((k) => <button key={k} type="button" onClick={() => setKind(kind === k ? "" : k)} aria-pressed={kind === k} className={chip(kind === k)}>{GOAL_KIND_INFO[k].label}</button>)}
         </div>
       )}
       {open.length ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">{open.map(card)}</div> : (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 px-4 py-10 text-center">
-          <span className="rounded-2xl bg-violet-50 p-4 text-violet-600"><Target className="h-6 w-6" /></span>
+          <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#111113] text-[#111113]"><Target className="h-5 w-5" /></span>
           <p className="mt-3 text-base font-extrabold text-slate-900">{goals.length ? (student ? `No open goals for ${student}` : "No open goals here") : "Set your first goal"}</p>
-          <div className="mt-3 flex flex-wrap justify-center gap-2">{GOAL_IDEAS.map((i) => <button key={i.title} type="button" onClick={() => setEditing(blank(i))} className="min-h-9 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-200">{GOAL_KIND_INFO[i.kind as GoalKind].emoji} {i.title}</button>)}</div>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">{GOAL_IDEAS.map((i) => <button key={i.title} type="button" onClick={() => setEditing(blank(i))} className="min-h-9 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#111113] hover:border-[#111113]">{i.title}</button>)}</div>
         </div>
       )}
       {reached.length > 0 && <div><button type="button" onClick={() => setShowDone(!showDone)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><Trophy className="h-4 w-4" /> {showDone ? "Hide" : "Show"} reached goals ({reached.length})</button>
@@ -142,7 +142,7 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
       {editing && (
         <HubModal title={goals.some((g) => g.id === editing.id) ? "Edit goal" : "New goal"} onClose={() => setEditing(null)} size="lg" footer={
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={(e) => save(e as any)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#6e5ae0] px-5 text-sm font-bold text-white"><Check className="h-4 w-4" /> Save goal</button>
+            <button type="button" onClick={(e) => save(e as any)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#111113] px-5 text-sm font-bold text-white"><Check className="h-4 w-4" /> Save goal</button>
             <button type="button" onClick={() => setEditing(null)} className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600">Cancel</button>
             {goals.some((g) => g.id === editing.id) && <button type="button" onClick={() => { if (confirm(`Delete the goal "${editing.title}"?`)) { set((all) => all.filter((g) => g.id !== editing.id)); setEditing(null); } }} className="inline-flex min-h-11 items-center rounded-xl border border-rose-100 bg-rose-50 px-3 text-rose-600" aria-label="Delete goal"><Trash2 className="h-4 w-4" /></button>}
           </div>
@@ -150,7 +150,7 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
           <form onSubmit={save} className="space-y-4 text-slate-900">
             <label className="block text-xs font-bold text-slate-600">Goal<input autoFocus required maxLength={160} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className={input + " mt-1.5"} placeholder="Read 20 minutes every night" /></label>
             <label className="block text-xs font-bold text-slate-600">Why it matters (optional)<input maxLength={600} value={editing.why} onChange={(e) => setEditing({ ...editing, why: e.target.value })} className={input + " mt-1.5"} placeholder="Builds fluency for the spring reading test" /></label>
-            <div><p className="mb-1.5 text-xs font-bold text-slate-600">Kind</p><div className="flex flex-wrap gap-1.5">{GOAL_KINDS.map((k) => <button type="button" key={k} onClick={() => setEditing({ ...editing, kind: k })} aria-pressed={editing.kind === k} className={`min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${editing.kind === k ? "bg-violet-600 text-white ring-violet-600" : "bg-white text-slate-600 ring-slate-200"}`}>{GOAL_KIND_INFO[k].emoji} {GOAL_KIND_INFO[k].label}</button>)}</div></div>
+            <div><p className="mb-1.5 text-xs font-bold text-slate-600">Kind</p><div className="flex flex-wrap gap-1.5">{GOAL_KINDS.map((k) => <button type="button" key={k} onClick={() => setEditing({ ...editing, kind: k })} aria-pressed={editing.kind === k} className={chip(editing.kind === k)}>{GOAL_KIND_INFO[k].label}</button>)}</div></div>
             <div>
               <p className="mb-1.5 text-xs font-bold text-slate-600">Students on this goal <span className="font-normal text-slate-400">(none = whole class or your own goal)</span></p>
               <div className="flex flex-wrap gap-1.5">
@@ -160,7 +160,7 @@ export default function HubGoalBoard({ workspace, setWorkspace, makeId, today }:
             </div>
             <label className="block text-xs font-bold text-slate-600 sm:w-1/2">Finish by (optional)<input type="date" value={editing.due} onChange={(e) => setEditing({ ...editing, due: e.target.value })} className={input + " mt-1.5"} /></label>
             <div><p className="mb-1.5 text-xs font-bold text-slate-600">Track it by</p>
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">{([["steps", "Steps to check off"], ["number", "A number"]] as const).map(([k, l]) => <button type="button" key={k} onClick={() => setEditing({ ...editing, track: k })} aria-pressed={editing.track === k} className={`min-h-9 rounded-lg px-3 ${editing.track === k ? "bg-white text-violet-700 shadow-sm" : "text-slate-500"}`}>{l}</button>)}</div></div>
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">{([["steps", "Steps to check off"], ["number", "A number"]] as const).map(([k, l]) => <button type="button" key={k} onClick={() => setEditing({ ...editing, track: k })} aria-pressed={editing.track === k} className={`min-h-9 rounded-lg px-3 ${editing.track === k ? "bg-white text-[#111113] shadow-sm" : "text-slate-500"}`}>{l}</button>)}</div></div>
             {editing.track === "number" ? (
               <div className="grid grid-cols-3 gap-3">
                 <label className="text-xs font-bold text-slate-600">Now<input type="number" step="any" value={editing.current || ""} onChange={(e) => setEditing({ ...editing, current: Number(e.target.value) || 0 })} className={input + " mt-1.5"} placeholder="0" /></label>

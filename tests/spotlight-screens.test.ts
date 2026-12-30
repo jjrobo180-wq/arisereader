@@ -108,12 +108,11 @@ test("WorkHub's four cards", () => {
   assert.equal(workCards({ meetingsThisWeek: 0, nextMeeting: "", eventsToday: 0, students: null, notes: 3, unread: 2 }, [], TODAY)[3].note, "2 unread emails");
 });
 
-test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHub, and the shared Tasks and Store", () => {
+test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHub, and the shared Tasks", () => {
   const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
   const home = readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
   const tasks = readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
-  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   assert.match(life, /spot=\{familySpot\}/);
@@ -121,7 +120,6 @@ test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHu
   assert.match(work, /<SpotlightHome /);
   for (const src of [life, work]) assert.match(src, /data-spot-top=/, "the clock strip follows the dark band");
   assert.match(tasks, /<SpotlightTasks /);
-  assert.match(store, /spotStore \? spotHeader\(\)/);
   assert.match(bar, /data-phone-bar="spotlight"/);
   assert.match(menu, /plm-spot-seg/);
   const css = readFileSync("client/src/spotlight.css", "utf8");

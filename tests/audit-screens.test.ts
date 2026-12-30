@@ -6,13 +6,10 @@ import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("no Plugin Store card is a button with its Add button inside it", () => {
-  const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  // Every card that shows action(...) is a plain clickable box whose name is the real button.
-  const cards = store.split(/\n(?=  const |\s{8}\{!\(creators)/).filter((chunk) => /action\((p|spotlight)/.test(chunk) && /onClick=\{\(\) => setOpenId\((p|spotlight)\.id\)\}/.test(chunk));
-  assert.ok(cards.length >= 5, "found the cards");
-  for (const c of cards) assert.doesNotMatch(c, /<div[^>]*role="button"[^>]*onClick=\{\(\) => setOpenId\((p|spotlight)\.id\)\}/, c.slice(0, 120));
-  assert.match(store, /const openName = \(id: string, name: string, className: string\) =>\s*<button type="button"/);
+test("no Plugin Store poster is a button with its Add button inside it", () => {
+  const kit = read("client/src/components/plugin-store/StorePosters.tsx");
+  const poster = kit.slice(kit.indexOf("export function Poster("), kit.indexOf("export function CornerButton"));
+  assert.ok(poster.indexOf("</button>") > 0 && poster.indexOf("</button>") < poster.indexOf("{corner && "), "the Add button sits beside the poster's own button");
 });
 
 test("a dark hub gives the page dark scrollbars, and puts them back after", () => {

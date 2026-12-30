@@ -34,6 +34,6 @@ test("no Shortcut in the iPhone app", () => {
   assert.match(read("client/src/pages/AriseTodo.tsx"), /\{!isNativeApp\(\) && <HeaderShortcut/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!isNativeApp\(\) && <HeaderShortcut/);
   assert.match(read("client/src/components/teacher-hub/HubApple.tsx"), /if \(appleRemindersAvailable\(\)\) return <NativeRemindersCard \/>;/);
-  assert.match(read("client/src/components/plugin-store/PluginStore.tsx"), /\(\(isNativeApp\(\) && open\.appSteps\) \|\| open\.steps\)/);
+  assert.match(read("client/src/components/plugin-store/PluginStore.tsx"), /\(isNativeApp\(\) && open\.appSteps\) \|\| open\.steps/);
   assert.doesNotMatch(read("shared/pluginStore.ts").match(/appSteps: \[[^\]]*\]/g)!.join(" "), /Shortcut/);
 });

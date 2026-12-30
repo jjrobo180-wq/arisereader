@@ -75,7 +75,7 @@ test("LifeHub, FamilyHub and WorkHub open every new place", () => {
   assert.ok(life.includes('go === "teamchat"') && work.includes('} else if (go === "teamchat") {'));
   for (const hub of [life, work]) assert.ok(hub.includes('storeOpenApp === "@templates" ? "templates" : storeOpenApp === "@market" ? "market"'));
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.ok(store.includes('useState(initialSection === "templates")') && store.includes('(initialSection === "market" ? "creators" : "discover")'));
+  assert.ok(store.includes('initialSection === "market" ? ["market"] : initialSection === "templates" ? ["templates"]'));
 });
 
 test("Mail and Messenger's part: unread email, the newest five, unread chats (muted ones left out)", () => {
