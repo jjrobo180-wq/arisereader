@@ -5,6 +5,7 @@
 // JSON object per teacher (server/teacherHub.ts).
 
 import { cleanDaily } from "./dailySettings";
+import { cleanWeatherPrefs } from "./weatherPrefs";
 import { cleanSports } from "./todoSports";
 import { cleanIepDrafts } from "./iepWriter";
 import { cleanLock } from "./privacyLock";
@@ -347,7 +348,7 @@ export type Workspace = {
   /** Sports: teams followed and the next game's to-dos (shared/todoSports.ts). Not set until used. */
   sports?: import("./todoSports").SportsData;
   /** Weather: the town and °F/°C, as in LifeHub (shared/familyHub.ts WeatherPrefs). Not set until used. */
-  weather?: { place: string; unit: "F" | "C" };
+  weather?: import("./weatherPrefs").WeatherPrefs;
 };
 export type TaskList = { id: string; name: string; color: string };
 
@@ -400,7 +401,7 @@ export function normalizeWorkspace(raw: any): Workspace {
     lock: cleanLock(raw.lock),
     daily: cleanDaily(raw.daily),
     sports: raw.sports ? cleanSports(raw.sports) : undefined,
-    weather: raw.weather && typeof raw.weather === "object" && typeof raw.weather.place === "string" ? { place: String(raw.weather.place).slice(0, 80), unit: raw.weather.unit === "C" ? "C" : "F" } : undefined,
+    weather: raw.weather && typeof raw.weather === "object" && typeof raw.weather.place === "string" ? cleanWeatherPrefs(raw.weather) : undefined,
     profile: { ...base.profile, ...(raw.profile || {}), ...(raw.profile?.banner ? { banner: cleanBanner(raw.profile.banner) } : {}), accent: cleanAccent(raw.profile?.accent) || undefined },
     // Workspaces saved before the App Store had WorkHub screens had every tab written as `true`
     // by the old default, which would read as "already added" and leave nothing to add. Those are

@@ -272,8 +272,12 @@ const RECORDS = {
 
 // ── Weather, news, quizzes, forms, Accountability, Family Safety, Chat, class goals ──
 const LIFE = {
-  "GET /api/lifehub/weather": { place: "Boulder, CO", unit: "F", current: { temp: 41, feels: 36, code: 2, wind: 8, humidity: 46 },
-    days: [[0, 2, 47, 28, 5], [1, 0, 52, 30, 0], [2, 3, 44, 27, 20], [3, 71, 35, 22, 70], [4, 1, 40, 24, 10], [5, 0, 49, 29, 0], [6, 2, 51, 31, 5]].map(([o, code, high, low, rain]) => ({ date: day(o), code, high, low, rain })) },
+  // Weather (Dec 30, 2026): snow from 5 PM, so Poster shows its heads-up, with hours, sunrise and sunset, UV and wind.
+  "GET /api/lifehub/weather": { place: "Boulder, CO", unit: "F", current: { temp: 41, feels: 36, code: 2, wind: 8, humidity: 46, windDir: 315, isDay: true, time: `${day(0)}T13:00` },
+    days: [[0, 71, 47, 28, 70, 1.2, 2], [1, 0, 52, 30, 0, 0, 0], [2, 3, 44, 27, 20, 0, 0], [3, 71, 35, 22, 70, 0.4, 3], [4, 1, 40, 24, 10, 0, 0], [5, 0, 49, 29, 0, 0, 0], [6, 2, 51, 31, 5, 0, 0]]
+      .map(([o, code, high, low, rain, amount, snow]) => ({ date: day(o), code, high, low, rain, sunrise: "07:21", sunset: "16:46", uv: 2, windMax: 16, amount, snow })),
+    hours: [[13, 2, 41, 5], [14, 2, 43, 5], [15, 3, 44, 10], [16, 3, 42, 30], [17, 71, 38, 60], [18, 73, 35, 80], [19, 73, 33, 80], [20, 71, 32, 70], [21, 71, 31, 50], [22, 3, 30, 30], [23, 3, 29, 20], [0, 3, 29, 10]]
+      .map(([h, code, temp, rain]) => ({ time: `${day(h < 13 ? 1 : 0)}T${String(h).padStart(2, "0")}:00`, code, temp, rain })) },
   // News, Today in history and What's trending (Dec 15, 2026): taken with --date 2026-12-15 (capture.mjs), so the
   // history below is that day's. Headlines and outlets are made up; the history is real (Wikipedia, "On this day").
   "GET /api/arise-todo/news": { updatedAt: "2026-12-15T16:20:00.000Z", items: [

@@ -230,7 +230,7 @@ f.collections = [
   col("projects", "Paint the guest room", "Sage green", "In progress"), col("projects", "Build garden beds", "Spring", "Planned"), col("projects", "Organize the garage", "", "Done"),
   col("loans", "Camping tent", "Lent to Sarah", "Out", { doneOn: "" }), col("loans", "Circular saw", "Borrowed from Mike", "Borrowed"),
 ];
-f.weather = { place: "Boulder, CO", unit: "F" };
+f.weather = { place: "Boulder, CO", unit: "F", style: "poster", places: ["Denver, CO", "Austin, TX"] }; // Poster in the store pictures (Dec 30, 2026)
 f.sleep = [0, -1, -2, -3, -4, -5, -6].map((o, i) => ({ id: id("sl"), date: day(o), bed: ["22:40", "23:10", "22:30", "23:45", "22:50", "22:20", "23:00"][i], wake: ["06:30", "06:45", "06:20", "07:10", "06:30", "07:30", "08:00"][i], quality: [4, 3, 5, 2, 4, 5, 4][i] }));
 f.workouts = [["Squat", 3, 8, 135], ["Bench press", 3, 8, 115], ["Deadlift", 3, 5, 185], ["Overhead press", 3, 10, 65]].map(([e, s, r, w], i) => ({ id: id("wo"), date: day(-i), exercise: e as string, sets: s as number, reps: r as number, weight: w as number, unit: "lb" as const }));
 f.routines = [

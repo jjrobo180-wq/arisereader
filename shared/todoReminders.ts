@@ -130,6 +130,11 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
 
   const morningFrom = clockMinutes(prefs.morning.time);
   const morningUntil = Math.max(MORNING_UNTIL_HOUR * 60, morningFrom + SEND_WINDOW_MINUTES);
+  // Weather's morning heads-up (shared/weatherPlan.ts morningHeadsUp): rain, snow, real cold or heat today, at the
+  // morning time, when the Weather plugin is added. The page writes it the day before, when it reads the forecast.
+  const wx = family.weather?.alert;
+  if (isOn("weather", family) && wx && wx.date === date && minutes >= morningFrom && minutes < morningUntil && !sent[`todo:weather:${date}`])
+    out.push({ key: `todo:weather:${date}`, title: wx.title, body: wx.body, url: goUrl("weather") });
   if (minutes >= morningFrom && minutes < morningUntil) {
     const key = `todo:morning:${date}`;
     if (prefs.morning.on && !sent[key]) {
