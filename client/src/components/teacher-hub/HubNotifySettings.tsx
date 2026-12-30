@@ -1,5 +1,6 @@
 // Arise WorkHub: turn phone notifications on for this device, then choose which reminders arrive and when.
 // The choices are saved with the workspace (workspace.notify), so they apply on every device.
+import RemindersCard from "@/components/RemindersCard";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { CalendarDays, CheckSquare, Palmtree, Sun, Timer, Users } from "lucide-react";
 import { HUB_HEADS_UP_CHOICES, cleanHubNotify, type HubNotify } from "@shared/hubNotify";
@@ -53,6 +54,7 @@ export default function HubNotifySettings({ token, workspace, setWorkspace, devi
     {/* Smart notifications (Dec 13, 2026): WorkHub's check-ins on today's timeline, to change (family-hub/SmartNotifications.tsx). */}
     <WorkSmartNotifications workspace={workspace} setWorkspace={(fn) => setWorkspace((w) => fn(w))} today={localToday()} Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     <PluginNotificationsCard Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
+    <RemindersCard Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     {/* News alerts (Dec 16, 2026): once News is added to WorkHub, the same choices as LifeHub's. */}
     {newsOn && <Card title="News" collapseKey={inModal ? undefined : "hub-news-alerts"}>
       <NewsAlertsEditor alerts={prefs.news} setAlerts={(fn) => set((p) => ({ ...p, news: fn(p.news) }))} follows={reads.news.follows ?? []} hasTown={!!reads.news.place}

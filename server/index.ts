@@ -7,6 +7,7 @@ import type { Request } from 'express';
 import { authMiddleware, registerRoutes } from "./routes";
 import { registerAppMessageRoutes } from "./appMessages";
 import { startSportsAlerts } from "./sportsAlerts";
+import { registerAutoNotifyRoutes, startAutoNotify } from "./autoNotify";
 import { loggablePath } from "./logPath";
 import { registerHomeWorldRoutes } from "./homeWorld";
 import { serveStatic } from "./static";
@@ -409,6 +410,8 @@ app.use((req, res, next) => {
   registerHomeWorldRoutes(app);
   registerAppMessageRoutes(app, authMiddleware); // the admin's update pop-up and notifications
   if (process.env.NODE_ENV !== "test") startSportsAlerts(); // notifications for the teams people follow in Sports
+  registerAutoNotifyRoutes(app, authMiddleware); // automatic reminders, like Duolingo's, and their admin page
+  if (process.env.NODE_ENV !== "test") startAutoNotify();
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
