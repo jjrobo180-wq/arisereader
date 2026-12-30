@@ -57,7 +57,7 @@ test("its night is the prototype and its day the light twin, in the Plugin Store
   const css = read("client/src/marquee.css");
   assert.match(css, /bebas-neue-latin\.woff2/);
   assert.match(css, /\[data-phone-look="marquee"\]\[data-phone-night\], \[data-quiet-look="marquee"\]\[data-quiet-night\] \{\n  --mq-bg: #0b0b0d;/);
-  assert.match(css, /--mq-bg: #f3f2ee; --mq-ink: #0b0b0d;/);
+  assert.match(css, /--mq-bg: #ffffff; --mq-ink: #0b0b0d;/); // pure white by day, not off-white (Dec 29, 2026)
   assert.match(css, /\.mq-banner \{[^}]*background: #1c3a20;/);
   assert.match(css, /\.spot-bar\[data-phone-bar="marquee"\]/);
   const home = read("client/src/components/marquee/MarqueeHome.tsx");
