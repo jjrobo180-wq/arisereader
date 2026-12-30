@@ -7,6 +7,22 @@
 import { NOTES_THEMES, type NotesTheme, type NotesThemeId } from "./notesThemes";
 import { mix } from "./protoLooks";
 
+/** The shapes Home can take (client/src/components/teacher-hub/HubHomeEdit.tsx draws each). Any theme, built in or
+ *  made on the server, can use any of them. Six were added Dec 29, 2026 so server themes have more to pick from. */
+export const HOME_LAYOUTS = [
+  { id: "cards", label: "Cards", detail: "Soft cards in a wide grid." },
+  { id: "tiles", label: "Tiles", detail: "Flat color squares, like a start screen." },
+  { id: "terminal", label: "Stacked panels", detail: "One column of boxy panels." },
+  { id: "list", label: "List", detail: "Rows with an icon and an arrow, like Settings." },
+  { id: "bento", label: "Bento", detail: "Rounded tiles of mixed sizes." },
+  { id: "columns", label: "Two columns", detail: "A tight two-column dashboard." },
+  { id: "magazine", label: "Magazine", detail: "Big headline cards." },
+  { id: "icons", label: "App icons", detail: "Rounded icons with names, like a phone's home screen." },
+  { id: "pills", label: "Pills", detail: "Round chips you tap." },
+] as const;
+export type HomeLayoutId = (typeof HOME_LAYOUTS)[number]["id"];
+export const isHomeLayout = (v: unknown): v is HomeLayoutId => HOME_LAYOUTS.some((l) => l.id === v);
+
 export const SERVER_THEME_ID = /^s-[a-z0-9][a-z0-9-]{0,38}$/;
 export const MAX_SERVER_THEMES = 60;
 export const THEME_FONTS = {
@@ -31,7 +47,7 @@ export type ServerTheme = {
   hardShadow: boolean;
   /** Borrow the designs (Home, lists, headings) of one of the built-in looks, in these colors. */
   base?: NotesThemeId;
-  homeLayout: "cards" | "tiles" | "terminal";
+  homeLayout: HomeLayoutId;
   /** Hidden themes stay for whoever picked them, but aren't offered. */
   hidden: boolean;
   updated: number;
@@ -67,7 +83,7 @@ export function cleanServerTheme(raw: any): ServerTheme | null {
     ...(!dark && raw.night && typeof raw.night === "object" ? { night: cleanColors(raw.night, DARK) } : {}),
     font, heading, radius: Number.isFinite(r) ? Math.max(0, Math.min(28, Math.round(r))) : 14, hardShadow: raw.hardShadow === true,
     ...(base ? { base } : {}),
-    homeLayout: raw.homeLayout === "tiles" || raw.homeLayout === "terminal" ? raw.homeLayout : "cards",
+    homeLayout: isHomeLayout(raw.homeLayout) ? raw.homeLayout : "cards",
     hidden: raw.hidden === true, updated: Number.isFinite(raw.updated) ? raw.updated : 0,
   };
 }

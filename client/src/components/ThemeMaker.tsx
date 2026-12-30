@@ -7,7 +7,7 @@ import { ArrowLeft, Eye, EyeOff, Plus, Trash2, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { setThemeList, useServerThemes } from "@/lib/serverThemes";
 import { NOTES_THEMES } from "@shared/notesThemes";
-import { COLOR_KEYS, DARK, LIGHT, THEME_FONTS, blankTheme, cleanServerTheme, lookOf, type ServerTheme, type ThemeColors, type ThemeFont } from "@shared/serverThemes";
+import { COLOR_KEYS, DARK, HOME_LAYOUTS, LIGHT, THEME_FONTS, blankTheme, cleanServerTheme, lookOf, type ServerTheme, type ThemeColors, type ThemeFont } from "@shared/serverThemes";
 
 const COLOR_LABEL: Record<keyof ThemeColors, string> = { bg: "Background", card: "Cards and menu", line: "Lines", ink: "Text", muted: "Soft text", accent: "Accent", onAccent: "Text on accent" };
 const FONT_LABEL: Record<ThemeFont, string> = { system: "Standard", rounded: "Rounded", serif: "Serif", mono: "Typewriter" };
@@ -96,7 +96,7 @@ function Editor({ draft, setDraft, busy, onSave }: { draft: ServerTheme; setDraf
       <label className="block text-sm font-bold">Corners: {draft.radius === 0 ? "square" : `${draft.radius}px`}<input type="range" min={0} max={28} value={draft.radius} onChange={(e) => set({ radius: Number(e.target.value) })} className="mt-2 w-full" /></label>
       <label className="flex items-center gap-2 pt-6 text-sm font-bold"><input type="checkbox" checked={draft.hardShadow} onChange={(e) => set({ hardShadow: e.target.checked })} className="h-5 w-5" />Bold block shadows</label>
       <label className="block text-sm font-bold">Home layout<select className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-2 font-normal" value={draft.homeLayout} onChange={(e) => set({ homeLayout: e.target.value as ServerTheme["homeLayout"] })}>
-        <option value="cards">Cards</option><option value="tiles">Tiles</option><option value="terminal">Stacked panels</option></select></label>
+        {HOME_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
       <label className="block text-sm font-bold">Designs from<select className="mt-1 h-11 w-full rounded-xl border border-slate-300 px-2 font-normal" value={draft.base ?? ""} onChange={(e) => set({ base: (e.target.value || undefined) as ServerTheme["base"] })}>
         <option value="">None (just these colors)</option>{NOTES_THEMES.filter((t) => t.id !== "classic").map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
     </div>

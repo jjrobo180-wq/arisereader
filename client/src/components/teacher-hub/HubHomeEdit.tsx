@@ -6,10 +6,11 @@
 // - add parts and plugins back from the tray. Done (or Escape) finishes.
 // The gliding is framer-motion's layout animation. The order, sizes and what is hidden are kept in the workspace
 // layout (shared/hubLayout.ts), the same one Customize sets.
+import type { HomeLayoutId } from "@shared/serverThemes";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { AlarmClock, Bell, CalendarDays, Check, CheckSquare, Image as ImageIcon, LayoutGrid, ListChecks, Pencil, Plus, Puzzle, School, Sun, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, CalendarDays, Check, CheckSquare, ChevronRight, Image as ImageIcon, LayoutGrid, ListChecks, Pencil, Plus, Puzzle, School, Sun, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { HubModal } from "./HubModal";
 import { HOME_SECTIONS, HOME_SIZES, homeShown, isWidgetHomeId, resizeSection, sizeOf, widgetHomeId, widgetIdOf, type AnyLayout, type HomeSection, type HomeSize } from "@shared/hubLayout";
 import type { WidgetItem, WidgetSize } from "@shared/widgets";
@@ -61,12 +62,19 @@ const GLIDE = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 } as cons
  *    cards    - today's layout: a wide responsive grid, soft rounded cards. Classic's.
  *    tiles    - Windows-Phone-style: uniform flat-color square tiles, name bottom-left. Tile's.
  *    terminal - CRT-style: a single column of bracketed "[ LABEL ]" text rows. Old Computer's. */
-export type HubHomeLayout = "cards" | "tiles" | "terminal";
+export type HubHomeLayout = HomeLayoutId;
 
 const LAYOUT_GRID: Record<HubHomeLayout, string> = {
   cards: GRID,
   tiles: "hub-start-grid",
   terminal: "grid grid-cols-1 gap-3",
+  // Six more (Dec 29, 2026), for any theme, built in or made on the server (shared/serverThemes.ts HOME_LAYOUTS).
+  list: "grid grid-cols-1 gap-2",
+  bento: "grid grid-cols-4 auto-rows-[6.5rem] gap-3 sm:grid-cols-6",
+  columns: "grid grid-cols-2 gap-3",
+  magazine: "grid grid-cols-6 gap-4",
+  icons: "grid grid-cols-4 gap-x-3 gap-y-5 sm:grid-cols-6 md:grid-cols-8",
+  pills: "grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4",
 };
 /** "tiles" is the Windows Phone start screen: four columns of square cells; small is 1×1, medium
  *  2×2, large the full-width 4×2 "wide" tile (see shared/startScreen.ts). "terminal" is always one column, full width, regardless of size — it reads
@@ -75,15 +83,22 @@ const LAYOUT_SPAN: Record<HubHomeLayout, Record<HomeSize, string>> = {
   cards: SPAN,
   tiles: { small: "col-span-1 row-span-1", medium: "col-span-2 row-span-2", large: "col-span-4 row-span-2" },
   terminal: { small: "col-span-1", medium: "col-span-1", large: "col-span-1" },
+  list: { small: "col-span-1", medium: "col-span-1", large: "col-span-1" },
+  bento: { small: "col-span-2 row-span-1", medium: "col-span-2 row-span-2", large: "col-span-4 row-span-2 sm:col-span-6" },
+  columns: { small: "col-span-1", medium: "col-span-2 md:col-span-1", large: "col-span-2" },
+  magazine: { small: "col-span-3 sm:col-span-2", medium: "col-span-6", large: "col-span-6" },
+  icons: { small: "col-span-1", medium: "col-span-full", large: "col-span-full" },
+  pills: { small: "col-span-1", medium: "col-span-full", large: "col-span-full" },
 };
 const LAYOUT_CAP: Record<HubHomeLayout, Record<HomeSize, string>> = {
   cards: CAP,
   tiles: { small: "max-h-[26rem] overflow-y-auto overscroll-contain", medium: "max-h-[22rem] overflow-y-auto overscroll-contain", large: "max-h-[26rem] overflow-y-auto overscroll-contain" },
   terminal: { small: "max-h-[20rem] overflow-y-auto overscroll-contain", medium: "max-h-[20rem] overflow-y-auto overscroll-contain", large: "" },
+  list: CAP, bento: CAP, columns: CAP, magazine: CAP, icons: CAP, pills: CAP,
 };
 /** Layouts where every part renders as a tap-to-open tile, not just "small"-sized parts (see
  *  alwaysTile below) — the dense, uniform-grid layouts. */
-const TILE_LAYOUTS: readonly HubHomeLayout[] = ["tiles"];
+const TILE_LAYOUTS: readonly HubHomeLayout[] = ["tiles", "bento"];
 
 /** The start screen: a square-celled grid whose row height comes from the width of its own box
  *  (container units), so a small tile is always square, a medium is exactly two by two cells and a
@@ -240,7 +255,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   let shownCache: string[] | null = null;
   const shownIds = () => (shownCache ??= expand(homeShown(layout) as string[]).filter((id) => contentOf(id) != null));
   const frame = (n: ReactNode) => (isTiles ? <div className="hub-start"><style>{START_CSS}</style>{n}</div> : n);
-  const fill = isTiles ? " h-full" : "";
+  const fill = isTiles || homeLayout === "bento" ? " h-full" : "";
   const tileProps = (t: StartTile, size: HomeSize) => ({ label: t.label, icon: t.icon, color: t.color ?? tileColorOf(t.id), size, sub: t.sub, badge: t.badge, faces: t.faces, photos: t.photos, body: t.body });
   const tileBtn = (t: StartTile, size: HomeSize) => <div key={`t-${t.id}`} {...holdProps} className={`${spanOf[size]} h-full min-w-0`}>
     <button type="button" onClick={t.onClick} aria-label={t.label} className="block h-full w-full transition active:scale-95" data-testid={`home-tile-${t.id}`}><TileFace {...tileProps(t, size)} /></button></div>;
@@ -506,6 +521,25 @@ function PartTile({ part, accent, layout = "cards", size = "small", live }: { pa
       </span>
     );
   }
+  // The six added Dec 29, 2026. They use the same light classes as Cards, so every theme colors them its own way.
+  if (layout === "list") return <span className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3 text-left shadow-sm" data-home-look="list">
+    <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white ${accent}`}><Icon className="h-5 w-5" /></span>
+    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-800">{part.label}</span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></span>;
+  if (layout === "bento") return <span className="flex h-full w-full flex-col justify-between rounded-[1.4rem] border border-slate-200 bg-white p-3 text-left shadow-sm sm:p-4" data-home-look="bento">
+    <span className={`inline-flex shrink-0 items-center justify-center rounded-2xl text-white ${accent} ${size === "small" ? "h-9 w-9" : "h-12 w-12"}`}><Icon className={size === "small" ? "h-5 w-5" : "h-6 w-6"} /></span>
+    <span className={`font-bold leading-tight text-slate-800 ${size === "small" ? "truncate text-sm" : "line-clamp-2 text-lg"}`}>{part.label}</span></span>;
+  if (layout === "columns") return <span className="flex w-full items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-2.5 text-left shadow-sm" data-home-look="columns">
+    <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${accent}`}><Icon className="h-5 w-5" /></span>
+    <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{part.label}</span></span>;
+  if (layout === "magazine") return <span className="flex aspect-[4/3] w-full flex-col justify-between border-t-4 border-slate-900 bg-white p-3 text-left shadow-sm" data-home-look="magazine">
+    <Icon className="h-5 w-5 text-slate-500" />
+    <span className="line-clamp-2 font-serif text-xl font-black leading-[1.1] text-slate-900">{part.label}</span></span>;
+  if (layout === "icons") return <span className="flex w-full flex-col items-center gap-1.5" data-home-look="icons">
+    <span className={`grid aspect-square w-full max-w-[4.25rem] place-items-center rounded-[1.25rem] text-white shadow-md ${accent}`}><Icon className="h-7 w-7" /></span>
+    <span className="line-clamp-1 max-w-full text-center text-[11px] font-semibold text-slate-800 sm:text-xs">{part.label}</span></span>;
+  if (layout === "pills") return <span className="flex min-h-12 w-full items-center gap-2 rounded-full border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-left shadow-sm" data-home-look="pills">
+    <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${accent}`}><Icon className="h-4 w-4" /></span>
+    <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{part.label}</span></span>;
   if (layout === "tiles") return <TileFace label={part.label} icon={<Icon strokeWidth={1.75} />} color={tileColorOf(part.id)} size={size} faces={live?.faces} photos={live?.photos} />;
   return (
     <span className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[1.6rem] border border-slate-200 bg-white p-2 text-center shadow-sm">

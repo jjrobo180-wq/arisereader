@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cleanServerTheme, cleanServerThemes, lookOf } from "../shared/serverThemes";
+import { HOME_LAYOUTS, cleanServerTheme, cleanServerThemes, lookOf } from "../shared/serverThemes";
 import { hubThemeOf, isHubThemeId, serverThemes, setServerThemes } from "../shared/appThemes";
 import { cleanLayout, setTheme } from "../shared/hubLayout";
 import { registerHubTemplateRoutes } from "../server/hubTemplates";
@@ -68,4 +68,18 @@ test("every hub draws server themes, Customize offers them, and the admin has th
   const lib = read("client/src/lib/serverThemes.ts");
   assert.match(lib, /localStorage\.getItem\(KEY\)/, "kept on the device for offline"); assert.match(lib, /\/api\/themes/);
   assert.match(read("CLAUDE.md"), /Themes are data too/);
+});
+
+// The owner (Dec 29, 2026): "okay do it then" - more Home layouts, for any theme, so server themes have more to pick from.
+test("nine Home layouts, every one drawn on Home and offered in the theme maker", () => {
+  assert.equal(HOME_LAYOUTS.length, 9);
+  const home = read("client/src/components/teacher-hub/HubHomeEdit.tsx");
+  for (const { id } of HOME_LAYOUTS) {
+    assert.match(home, new RegExp(`\\n  ${id}: `), `${id} has its grid`);
+    if (!["cards", "tiles", "terminal"].includes(id)) assert.match(home, new RegExp(`data-home-look="${id}"`), `${id} has its own tile`);
+  }
+  assert.equal(cleanServerTheme({ name: "Box", homeLayout: "bento" })!.homeLayout, "bento");
+  assert.equal(cleanServerTheme({ name: "Box", homeLayout: "spiral" })!.homeLayout, "cards");
+  assert.match(read("client/src/components/ThemeMaker.tsx"), /HOME_LAYOUTS\.map\(\(l\) => <option/);
+  for (const l of ["magazine", "bento", "list"]) assert.ok(THEMES_BY_ARISE.some((t) => t.homeLayout === l), `a ready theme uses ${l}`);
 });
