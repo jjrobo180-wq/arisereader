@@ -1,7 +1,9 @@
 New:
-• Eye gaze mode: Arise Reader with its own screens built for eye gaze, and covers that load fast.
-• Competitions: schools can set reading goals, with a leaderboard, an end date and banners.
-• Arise Arcade: new action games.
+• Arise Reader is free for students and parents.
+• A cleaner Read page that looks and feels like the rest of your iPhone.
 
 Improved:
-• Signing in on arisereader.com opens Arise Reader right away.
+• Three book cards across on a phone, so you see more books at a glance.
+• Story pictures show right away.
+• One Back button on the news pages.
+• No grey band behind the clock.
