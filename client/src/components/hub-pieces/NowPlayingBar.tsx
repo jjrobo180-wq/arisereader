@@ -18,11 +18,11 @@ export function NowPlayingBar({ shown, onOpen, raised = false, tabs = true, hub 
   if (!np || np.section === shown) return null;
   const pct = np.duration > 0 ? Math.min(100, (np.position / np.duration) * 100) : 0;
   return <section className={`npb ${!tabs ? "no-tabs" : raised ? "is-raised" : ""} ${hub === "work" ? "is-work" : ""}`} aria-label="Now playing" data-testid="now-playing-bar">
-    <button type="button" className="npb-main" onClick={() => { haptic("selection"); onOpen(np.section); }} aria-label={`Open ${np.name}: ${np.title}`} data-testid="now-playing-open">
+    <button type="button" className="npb-main" onClick={() => { haptic("selection"); onOpen(np.section); }} aria-label={`Open ${np.name}: ${np.title}${np.duration ? `, ${playClock(np.position)} of ${playClock(np.duration)}` : ""}`} data-testid="now-playing-open">
       {np.art ? <img className="npb-art" src={np.art} alt="" /> : <span className="npb-art npb-art-blank" aria-hidden>♪</span>}
       <span className="npb-words">
         <span className="npb-title">{np.title}</span>
-        <span className="npb-sub">{np.live ? <><span className="npb-live">LIVE</span>{np.sub || np.name}</> : [np.sub || np.name, np.duration ? `${playClock(np.position)} / ${playClock(np.duration)}` : ""].filter(Boolean).join(" · ")}</span>
+        <span className="npb-sub">{np.live ? <><span className="npb-live">LIVE</span>{np.sub || np.name}</> : np.sub || np.name}</span>
       </span>
     </button>
     {!np.live && <button type="button" className="npb-btn" aria-label="Back 15 seconds" onClick={() => nowPlayingSkip(-15)} data-testid="now-playing-back"><RotateCcw aria-hidden /><span className="npb-n">15</span></button>}
