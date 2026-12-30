@@ -133,8 +133,8 @@ export function registerLifehubPluginRoutes(app: Express, authMiddleware: Reques
       });
       if (!where.value) return res.status(404).json({ message: `We couldn't find “${place}”. Try adding the state, like Denver, CO.` });
       const { lat, lon, name } = where.value;
-      const got = await cached(`weather:${lat.toFixed(2)},${lon.toFixed(2)}:${unit}`, 15 * 60_000, async () => {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : ""}`;
+      const got = await cached(`weather2:${lat.toFixed(2)},${lon.toFixed(2)}:${unit}`, 15 * 60_000, async () => {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,wind_direction_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max,precipitation_sum,snowfall_sum&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""}`;
         const forecast = parseForecast(await (await get(url)).json(), name, unit);
         if (!forecast) throw new Error("weather answer was not readable");
         return forecast;

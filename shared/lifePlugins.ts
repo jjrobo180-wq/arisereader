@@ -536,8 +536,12 @@ export function weatherCode(code: number): { text: string; icon: string } {
 export type Forecast = {
   place: string;
   unit: "F" | "C";
-  current: { temp: number; feels: number; code: number; wind: number; humidity: number };
-  days: { date: string; code: number; high: number; low: number; rain: number }[];
+  /** time: the place's own clock, "2026-12-30T14:00"; windDir in degrees; isDay false at night. */
+  current: { temp: number; feels: number; code: number; wind: number; humidity: number; windDir?: number; isDay?: boolean; time?: string };
+  /** sunrise/sunset "07:18"; uv the day's top UV index; windMax mph or km/h; amount: rain (in or mm) and snow (in or cm). */
+  days: { date: string; code: number; high: number; low: number; rain: number; sunrise?: string; sunset?: string; uv?: number; windMax?: number; amount?: number; snow?: number }[];
+  /** The next 24 hours from now, on the place's own clock. Missing in answers saved before Dec 30, 2026. */
+  hours?: { time: string; temp: number; code: number; rain: number }[];
 };
 
 /** Reads Open-Meteo's forecast answer. */
@@ -545,10 +549,23 @@ export function parseForecast(json: any, place: string, unit: "F" | "C"): Foreca
   const c = json?.current, d = json?.daily;
   if (!c || !d || !Array.isArray(d.time)) return null;
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0);
+  // The next 24 hours, starting with the hour it is now on the place's own clock.
+  const h = json?.hourly, hours: NonNullable<Forecast["hours"]> = [];
+  if (h && Array.isArray(h.time)) {
+    const nowHour = typeof c.time === "string" ? c.time.slice(0, 13) : "";
+    const start = Math.max(0, nowHour ? h.time.findIndex((t: unknown) => typeof t === "string" && t.slice(0, 13) >= nowHour) : 0);
+    for (let i = start; i < h.time.length && hours.length < 24; i++) hours.push({ time: String(h.time[i]).slice(0, 16), temp: n(h.temperature_2m?.[i]), code: n(h.weather_code?.[i]), rain: n(h.precipitation_probability?.[i]) });
+  }
   return {
     place: place.slice(0, 120), unit,
-    current: { temp: n(c.temperature_2m), feels: n(c.apparent_temperature), code: n(c.weather_code), wind: n(c.wind_speed_10m), humidity: n(c.relative_humidity_2m) },
-    days: d.time.slice(0, 7).map((date: string, i: number) => ({ date: String(date).slice(0, 10), code: n(d.weather_code?.[i]), high: n(d.temperature_2m_max?.[i]), low: n(d.temperature_2m_min?.[i]), rain: n(d.precipitation_probability_max?.[i]) })),
+    current: { temp: n(c.temperature_2m), feels: n(c.apparent_temperature), code: n(c.weather_code), wind: n(c.wind_speed_10m), humidity: n(c.relative_humidity_2m),
+      ...(typeof c.wind_direction_10m === "number" ? { windDir: n(c.wind_direction_10m) } : {}), ...(typeof c.is_day === "number" ? { isDay: c.is_day === 1 } : {}),
+      ...(typeof c.time === "string" ? { time: c.time.slice(0, 16) } : {}) },
+    days: d.time.slice(0, 7).map((date: string, i: number) => ({ date: String(date).slice(0, 10), code: n(d.weather_code?.[i]), high: n(d.temperature_2m_max?.[i]), low: n(d.temperature_2m_min?.[i]), rain: n(d.precipitation_probability_max?.[i]),
+      ...(typeof d.sunrise?.[i] === "string" ? { sunrise: String(d.sunrise[i]).slice(11, 16) } : {}), ...(typeof d.sunset?.[i] === "string" ? { sunset: String(d.sunset[i]).slice(11, 16) } : {}),
+      ...(typeof d.uv_index_max?.[i] === "number" ? { uv: n(d.uv_index_max[i]) } : {}), ...(typeof d.wind_speed_10m_max?.[i] === "number" ? { windMax: n(d.wind_speed_10m_max[i]) } : {}),
+      ...(typeof d.precipitation_sum?.[i] === "number" ? { amount: Math.round(d.precipitation_sum[i] * 10) / 10 } : {}), ...(typeof d.snowfall_sum?.[i] === "number" ? { snow: Math.round(d.snowfall_sum[i] * 10) / 10 } : {}) })),
+    ...(hours.length ? { hours } : {}),
   };
 }
 
