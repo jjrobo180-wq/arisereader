@@ -46,7 +46,7 @@ const lbl = "mb-1 block text-[11px] font-extrabold uppercase tracking-[.12em] te
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 export const Tile = ({ icon, color, size = 44 }: { icon: string; color: string; size?: number }) => { const I = kitIcon(icon); return <span className="flex shrink-0 items-center justify-center text-white" style={{ width: size, height: size, borderRadius: size * 0.3, background: color }}><I style={{ width: size * 0.5, height: size * 0.5 }} aria-hidden /></span>; };
 
-type Screen = { k: "home" } | { k: "studio"; id: string } | { k: "use"; id: string } | { k: "got"; id: string } | { k: "check" };
+export type Screen = { k: "home" } | { k: "studio"; id: string } | { k: "use"; id: string } | { k: "got"; id: string } | { k: "check" };
 export type Listed = { id: string; status: string; note?: string; price: number; pending?: unknown };
 
 export default function MakerApp() {
@@ -120,17 +120,18 @@ export default function MakerApp() {
 }
 
 /* ——— Start: templates or blank, and yours ——— */
-function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove, copy }: {
+/** The start screen. `pagesOnly`: Arise Pages (its own app, Dec 22, 2026), with page and table templates only. */
+export function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove, copy, pagesOnly }: {
   data: MakerStore; loaded: boolean; listed: Record<string, Listed>; got: Array<{ id: string; handle: string; def: any }>; isAdmin: boolean;
-  start: (tid: string | null) => void; startSpec: (s: MakerSpec) => void; go: (s: Screen) => void; remove: (id: string) => void; copy: (id: string) => void;
+  start: (tid: string | null) => void; startSpec: (s: MakerSpec) => void; go: (s: Screen) => void; remove: (id: string) => void; copy: (id: string) => void; pagesOnly?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("All");
   const words = q.trim().toLowerCase();
   // The Templates (Notion-style tables) are here too, and open as a page with their database (merged Dec 22, 2026).
   const tables = forHub(useTemplateCatalog(), "life");
-  const cats = ["All", "Pages", "Tables", ...TEMPLATE_CATEGORIES.slice(1)];
-  const shown = MAKER_TEMPLATES.filter((t) => (cat === "All" || t.category === cat || (cat === "Pages" && t.layout === "page")) && cat !== "Tables" && (!words || `${t.name} ${t.tagline} ${t.line} ${t.category}`.toLowerCase().includes(words)));
+  const cats = pagesOnly ? ["All", "Pages", "Tables"] : ["All", "Pages", "Tables", ...TEMPLATE_CATEGORIES.slice(1)];
+  const shown = MAKER_TEMPLATES.filter((t) => (!pagesOnly || t.layout === "page") && (cat === "All" || t.category === cat || (cat === "Pages" && t.layout === "page")) && cat !== "Tables" && (!words || `${t.name} ${t.tagline} ${t.line} ${t.category}`.toLowerCase().includes(words)));
   const shownTables: HubTemplateDef[] = cat === "All" || cat === "Tables" || cat === "Pages" ? tables.filter((t) => !words || `${t.name} ${t.tagline} ${t.category} ${t.columns.map((c) => c.name).join(" ")}`.toLowerCase().includes(words)) : [];
   const status = (id: string) => { const cid = data.listed[id]; const p = cid ? listed[cid] : undefined;
     if (!p) return null;
@@ -138,10 +139,10 @@ function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove
     return p.status === "live" ? { label: `In the store · ${priceLabel(p.price)}`, tone: "bg-emerald-50 text-emerald-700" } : p.status === "review" ? { label: "Being checked", tone: "bg-amber-50 text-amber-800" } : p.status === "rejected" ? { label: "Sent back", tone: "bg-rose-50 text-rose-700" } : p.status === "removed" ? { label: "Taken down", tone: "bg-slate-100 text-slate-600" } : { label: "Draft for the store", tone: "bg-slate-100 text-slate-600" }; };
   return <>
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]">Plugin Maker</p>
+      <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]">{pagesOnly ? "Arise Pages" : "Plugin Maker"}</p>
         <h1 className={`text-3xl font-black tracking-tight sm:text-4xl ${ink}`}>What do you want to make<span className="text-[#7866e1]">?</span></h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A page, a table, or a plugin: start from a template or from nothing, then use it, share it, or sell it in the Plugin Store.</p></div>
-      {isAdmin && <button type="button" className={soft} onClick={() => go({ k: "check" })} data-testid="maker-check-open"><ShieldCheck className="h-4 w-4" />Plugins to check</button>}
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{pagesOnly ? "Plans, notes, lists and tables on one page: start from a template or a blank page. Type / for any block, and drag blocks to move them or put them side by side." : "A page, a table, or a plugin: start from a template or from nothing, then use it, share it, or sell it in the Plugin Store."}</p></div>
+      {isAdmin && !pagesOnly && <button type="button" className={soft} onClick={() => go({ k: "check" })} data-testid="maker-check-open"><ShieldCheck className="h-4 w-4" />Plugins to check</button>}
     </header>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <label className="relative sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${field} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${MAKER_TEMPLATES.length + tables.length} templates`} aria-label="Search templates" /></label>
@@ -152,7 +153,7 @@ function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove
       <div className="flex min-h-[11rem] flex-col gap-2">
         <button type="button" onClick={() => startSpec(blankPage())} className="flex flex-1 flex-col items-center justify-center gap-1 rounded-[1.25rem] border-2 border-dashed border-violet-200 bg-violet-50/40 p-4 text-center text-violet-700" data-testid="maker-start-page">
           <Plus className="h-7 w-7" /><b className="text-sm font-extrabold">Blank page</b><span className="text-xs text-slate-500">Type, or / for any block</span></button>
-        <button type="button" onClick={() => start(null)} className="min-h-10 rounded-xl border border-violet-100 bg-white px-3 text-xs font-bold text-violet-700" data-testid="maker-start-blank">Blank plugin</button>
+        {!pagesOnly && <button type="button" onClick={() => start(null)} className="min-h-10 rounded-xl border border-violet-100 bg-white px-3 text-xs font-bold text-violet-700" data-testid="maker-start-blank">Blank plugin</button>}
       </div>
       {shown.map((t) => { const a = THEMES.find((x) => x.id === t.theme.id)!; return <article key={t.tid} className={`${card} flex flex-col overflow-hidden`}>
         <div className="flex h-20 flex-col gap-1.5 p-3" style={{ background: `color-mix(in srgb, ${t.theme.accent} 14%, white)` }}>
@@ -232,8 +233,8 @@ function Check_({ api, today, say, back }: { api: Api; today: string; say: (m: s
 
 /* ——— The Studio ——— */
 type Tab = "add" | "block" | "look" | "layout" | "details" | "sell";
-function Studio({ spec, save, records, setRecords, today, say, back, api, me, setMe, listedId, listed, onListed, native, student }: {
-  spec: MakerSpec; save: (s: MakerSpec) => void; records: MakerRecord[]; setRecords: SetRecords; today: string; say: (m: string) => void; back: () => void;
+export function Studio({ spec, save, records, setRecords, today, say, back, api, me, setMe, listedId, listed, onListed, native, student, backLabel = "Plugin Maker" }: {
+  spec: MakerSpec; save: (s: MakerSpec) => void; records: MakerRecord[]; setRecords: SetRecords; today: string; say: (m: string) => void; back: () => void; backLabel?: string;
   api: Api; me: { handle: string } | null | undefined; setMe: (m: { handle: string } | null) => void; listedId?: string; listed?: Listed; onListed: (id: string) => void; native: boolean; student: boolean;
 }) {
   const [sel, setSel] = useState<string | null>(spec.blocks[0]?.id ?? null);
@@ -303,7 +304,7 @@ function Studio({ spec, save, records, setRecords, today, say, back, api, me, se
 
   return <div className="space-y-3" data-testid="maker-studio">
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={`${plain} px-2.5`} onClick={back} aria-label="Back to Plugin Maker"><ArrowLeft className="h-4 w-4" /></button>
+      <button type="button" className={`${plain} px-2.5`} onClick={back} aria-label={`Back to ${backLabel}`}><ArrowLeft className="h-4 w-4" /></button>
       <Tile icon={spec.icon} color={spec.theme.accent} size={34} />
       <span className="min-w-0 flex-1"><span className="block text-[11px] font-extrabold uppercase tracking-[.16em] text-[#7869d7]">{page ? `Page${okPath.length ? ` · ${pathTitles(spec.blocks, okPath).join(" / ")}` : ""}` : "Plugin Maker · Studio"}</span><b className={`block truncate text-base font-extrabold ${ink}`}>{spec.name}</b></span>
       <button type="button" className={`${plain} px-2.5`} onClick={undo} disabled={!history.current.length} aria-label="Undo"><Undo2 className="h-4 w-4" /><span className="hidden sm:inline">Undo</span></button>
