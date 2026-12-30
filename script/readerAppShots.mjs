@@ -39,6 +39,8 @@ async function shot(name) {
   await page.evaluate(() => {
     // The sample account's own notice comes off: it isn't part of the app people get.
     for (const p of document.querySelectorAll("p, div")) if (/^\s*Sample Account Mode/.test(p.textContent || "") && (p.textContent || "").length < 200) p.remove();
+    // The website's "Get the app" card, which the app itself never shows (GetReaderApp.tsx).
+    for (const n of document.querySelectorAll('[data-testid="get-reader-app"]')) n.remove();
   }).catch(() => {});
   await wait(600);
   await page.screenshot({ path: `${OUT}/${name}.png` });
@@ -59,8 +61,13 @@ async function scrollTo(text) {
   return true;
 }
 async function chip(label) {
+  // A topic in the Library's row of topics, scrolled into view first (the row scrolls sideways). Animals: the store
+  // screens carry no photos of real people, and no other company's logos on their shirts.
   const c = page.getByRole("button", { name: label, exact: true }).first();
-  if (await c.isVisible().catch(() => false)) { await c.click().catch(() => {}); await wait(2500); }
+  if (!(await c.count().catch(() => 0))) return console.log(`no ${label} topic on ${page.url()}`);
+  await c.scrollIntoViewIfNeeded().catch(() => {});
+  await c.click().catch(() => {});
+  await wait(2500);
 }
 
 // Signed in.
