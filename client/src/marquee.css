@@ -1,6 +1,6 @@
 /* Marquee (MenuLook "marquee", the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", the Plugin
-   Store's Added page, then "this would be a dark mode so … ship a day mode as well"; canvas "Arise To Do poster
-   theme"). Bold poster type (Bebas Neue, the store's own) over Barlow, deep color tiles with big line icons, white pills
+   Store's Added page, then "this would be a dark mode so … ship a day mode as well"; the poster theme
+   canvas). Bold poster type (Bebas Neue, the store's own) over Barlow, deep color tiles with big line icons, white pills
    on near-black at night, black pills on pure white by day (the owner, Dec 29, 2026: "needs to be white"). Home: components/marquee/MarqueeHome.tsx. */
 @font-face { font-family: 'Marquee Poster'; src: url('./assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 

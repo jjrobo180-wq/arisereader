@@ -1,5 +1,5 @@
 // Marquee's Home (the owner, Dec 29, 2026: "add this as a theme looking exactly like what the prototype is"; canvas
-// "Arise To Do poster theme", screen 1). A hub pill with search and the bell, the date and a big poster hello, a green
+// the poster theme canvas, screen 1). A hub pill with search and the bell, the date and a big poster hello, a green
 // banner with what's left today, the next three to-dos to tick off, and every plugin as a poster tile with its big
 // icon, like the Plugin Store's posters. The same in LifeHub, FamilyHub and WorkHub, on a phone and a computer; night
 // is the prototype, day is the same in black on paper white (marquee.css). Worked out in shared/marquee.ts.

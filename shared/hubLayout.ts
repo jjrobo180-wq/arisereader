@@ -237,7 +237,7 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   // menu is an App Library of folders. On a computer it keeps the Quiet menu.
   { id: "launcher", label: "Arise OS", detail: "Your plugins as apps on a phone's Home Screen, with a dock, an App Library of folders and wallpapers to pick from." },
   // Marquee (the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", the Plugin Store's Added page,
-  // then "this would be a dark mode so … ship a day mode as well"; canvas "Arise To Do poster theme"): bold poster
+  // then "this would be a dark mode so … ship a day mode as well"; the poster theme canvas): bold poster
   // type, a big hello, and every plugin as a deep color poster with a big icon. Near-black at night, paper white by day.
   { id: "marquee", label: "Marquee", detail: "Bold poster type and every plugin as a color poster with a big icon, like the Plugin Store. Black at night, white by day." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },

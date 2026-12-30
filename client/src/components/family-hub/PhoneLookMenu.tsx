@@ -454,7 +454,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </div>;
   }
 
-  // Marquee (the owner, Dec 30, 2026: "3 & 4 that the user can easily switch", canvas "Arise To Do poster theme", drawers
+  // Marquee (the owner, Dec 30, 2026: "3 & 4 that the user can easily switch", the poster theme canvas, drawers
   // 3 and 4): every plugin as a color poster with its big icon. Shelves puts each group in a row of posters that swipes
   // sideways; Grid puts them in squares four across, with chips to show one group. The switch on top flips between them.
   if (look === "marquee") {

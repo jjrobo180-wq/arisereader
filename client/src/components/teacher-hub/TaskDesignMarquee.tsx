@@ -1,5 +1,5 @@
 // Tasks in the Marquee look (the owner, Dec 30, 2026: "the theme needs to actually change the todo / calendar"; canvas
-// "Arise To Do poster theme", boards "Tasks · night" and "Tasks · day"). The same to-dos, views, add row, Arise and
+// the poster theme canvas, boards "Tasks · night" and "Tasks · day"). The same to-dos, views, add row, Arise and
 // detail sheet as Simple list (TaskDesignsA.tsx), drawn the Marquee way: a huge poster-type title with the count left
 // today, pill tabs, a round add field, poster-type headings, gray rows with a round check and the time big on the right.
 // Black at night, white by day. Every hub draws it, through HubTasks.

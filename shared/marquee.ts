@@ -1,6 +1,6 @@
 // Marquee (the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", a screenshot of the Plugin
 // Store's Added page, then "add this as a theme looking exactly like what the prototype is … this would be a dark mode
-// so … ship a day mode as well"; canvas "Arise To Do poster theme"). Bold poster type (Bebas Neue) over Barlow, deep
+// so … ship a day mode as well"; the poster theme canvas). Bold poster type (Bebas Neue) over Barlow, deep
 // color tiles with big line icons, white pills on near-black at night and black pills on paper white by day.
 // What Home shows is worked out here, so it's tested (components/marquee/MarqueeHome.tsx draws it; marquee.css).
 import { tasksLeft, type SpotTaskLike } from "./spotlight";

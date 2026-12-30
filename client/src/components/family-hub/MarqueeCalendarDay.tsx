@@ -1,5 +1,5 @@
 // The Calendar's Day view in the Marquee look (the owner, Dec 30, 2026: "the theme needs to actually change the todo /
-// calendar"; canvas "Arise To Do poster theme", boards "Calendar · night" and "Calendar · day"): the month small, the
+// calendar"; the poster theme canvas, boards "Calendar · night" and "Calendar · day"): the month small, the
 // day huge in poster type, a strip of the week's seven days to pick from (a dot where something's on), how many
 // events with "Add an event", then each event as a color poster block: its time big, its end, its name in poster type
 // and a big icon. Each calendar keeps one poster color, so events stay easy to tell apart. It takes the place of the

@@ -1,6 +1,6 @@
 // Marquee's plugin drawer (client/src/components/family-hub/PhoneLookMenu.tsx): two ways to show the plugins, which the
 // person flips between with the switch at the top of the drawer (the owner, Dec 30, 2026: "3 & 4 that the user can
-// easily switch", drawers 3 and 4 of the canvas "Arise To Do poster theme").
+// easily switch", drawers 3 and 4 of the the poster theme canvas).
 //   Shelves  each group is a row of color posters that swipes sideways, like the Plugin Store
 //   Grid     square icons four across, with chips to show one group
 export type MarqueeView = "shelves" | "grid";

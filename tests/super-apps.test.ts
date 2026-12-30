@@ -173,7 +173,8 @@ test("each app runs inside To Do's frame: To Do's heading and row of pages, its 
   // The old all-in-one Health & Fitness app is gone (Nov 30, 2026); its trackers open through FitTrackerInDuo.
   for (const [section, comp] of [["cookedpt", "CookedPtInDuo"], ["arisenotes", "NotesInDuo"], ["podster", "PodsterInDuo"]]) {
     assert.match(todo, new RegExp(`const ${comp} = lazy\\(\\(\\) => import\\("@/components/super-apps/${comp}"\\)\\);`), `${comp} loads when opened`);
-    assert.match(todo, new RegExp(`shown === "${section}" \\? <SuperHeadExtra\\.Provider value=\\{moveButton\\}><SuperBoundary key="${section}" name="[^"]+"><Suspense fallback=\\{superWaiting\\}><${comp} `), `${section} renders in To Do, and a crash in it stays in it`);
+    // Now Playing (Dec 30, 2026) draws the audio plugins through audioPage(s), so the plugin can be any name there.
+    assert.match(todo, new RegExp(`(?:shown|s) === "${section}"\\s*\\? <SuperHeadExtra\\.Provider value=\\{moveButton\\}><SuperBoundary key="${section}" name="[^"]+"><Suspense fallback=\\{superWaiting\\}><${comp} `), `${section} renders in To Do, and a crash in it stays in it`);
   }
   assert.match(todo, /cooked: DumbbellNav2, cookedpt: HeartHandshake, arisenotes: NotebookPen, podster: PodcastNav3,/);
   assert.doesNotMatch(todo, /arise-fam-|arise-from-duo/, "no shortcuts that leave To Do");

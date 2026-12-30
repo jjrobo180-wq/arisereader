@@ -1,4 +1,4 @@
-// Weather's Poster style (the owner, Dec 30, 2026: "1 push", the canvas "Arise To Do poster theme", board "Weather 1 ·
+// Weather's Poster style (the owner, Dec 30, 2026: "1 push", the the poster theme canvas, board "Weather 1 ·
 // Big number"): the date small, the temperature huge in poster type with the sky's icon, the headline ("Snow tonight"),
 // high, low and feels like, a color poster when something's coming (rain or snow, real cold, heat, wind, strong sun),
 // hour by hour, the week as rows with each day's range on a bar, and today's details as tiles. It takes the page's
