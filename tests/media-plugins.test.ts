@@ -31,7 +31,8 @@ test("Arise Podcasts no longer has those pages", () => {
 
 test("each opens on its own screen in the hub, and Arise Social is a social network, not podcast talk", () => {
   const duo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
-  assert.match(duo, /MEDIA_PLUGIN_BY_ID\.has\(shown\) \? [^\n]*<PodsterInDuo key=\{shown\} only=\{shown as MediaPluginId\}/);
+  // Now Playing (Dec 30, 2026) keeps one playing while another shows, so the check is on any name for the plugin shown.
+  assert.match(duo, /MEDIA_PLUGIN_BY_ID\.has\((\w+)\) \? [^\n]*<PodsterInDuo key=\{\1\} only=\{\1 as MediaPluginId\}/);
   const pod = readFileSync("client/src/components/super-apps/PodsterInDuo.tsx", "utf8");
   assert.match(pod, /<SocialApp brand="arise"/);
   assert.match(pod, /isn't available on student accounts/);
