@@ -223,7 +223,7 @@ function Editor({ api, data, start, onBack, onSettings }: { api: Api; data: Data
       </section>
     </div>
 
-    {asking && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Send this email" onClick={(e) => { if (e.target === e.currentTarget && !busy) setAsking(false); }}>
+    {asking && <div className="fixed inset-0 kb-sheet z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Send this email" onClick={(e) => { if (e.target === e.currentTarget && !busy) setAsking(false); }}>
       <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl" data-testid="email-confirm">
         <h3 className="text-lg font-bold text-slate-900">{later ? `Schedule for ${when(new Date(at).toISOString())}?` : `Send to ${people(count ?? 0)}?`}</h3>
         <p className="text-[15px] text-slate-700"><b>{c.subject}</b><br />{audienceWords(a)}</p>
