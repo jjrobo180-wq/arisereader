@@ -2,6 +2,7 @@ New:
 • Marquee, a new look for every hub: bold poster type and every plugin as a color poster. Black at night, white by day.
 • In Marquee, Tasks, the Calendar's Day view, the plugin menu, notifications, You and Quick add all take the new look.
 • The plugin menu shows your plugins as Shelves or as a Grid; switch any time, and add plugins right from the top.
+• Weather two ways, Simple or Poster: hour by hour, feels like, wind, UV and sunset, your other places, and a morning heads-up when rain or snow is coming.
 • Smart notifications in a Days of the week look: turn any reminder off for a day.
 
 Improved:
