@@ -99,24 +99,13 @@ test("games count toward the plugin total, and each one is one of Free's apps (D
   for (const g of GAMES) assert.ok(names.has(g.name.toLowerCase()), `${g.name} is counted`);
   assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-game-four", "life-game-checkers", "life-office-doc"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:life-game-four", "sheets:life-game-checkers", "sheets:life-office-doc"]);
   assert.deepEqual(workApps({ sheetsInstalled: ["work-game-four", "work-game-word-tiles"] }), ["sheets:work-game-four", "sheets:work-game-word-tiles"]);
-  const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /\{premiumCount\} premium · \{miniCount\.toLocaleString\(\)\} mini<span className="block">\{gameCount\} games<\/span>/);
-  assert.match(store, /const miniCount = live\.filter\(\(p\) => p\.tier === "mini"\)\.length;/);
-  assert.match(store, /\(\["premium", "mini", "game"\] as const\)\.map/, "search and Added list games too");
 });
 
-test("the Plugin Store has an Arise Arcade section in every layout, with Add on each game", () => {
+test("the Plugin Store has a Games page with every game by kind, each with its own Add", () => {
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(s, /data-testid="plugin-tier-btn-arcade"/, "the tabs");
-  assert.match(s, /sideItem\("arcade", ARCADE_NAME, gameCount/, "the sidebar");
-  assert.match(s, /c\("arcade", ARCADE_NAME/, "the quiet store's chips");
-  assert.match(s, /sideSel === "arcade" \? arcadeSection\(\)/);
-  assert.match(s, /\{arcOn \? <section aria-label=\{ARCADE_NAME\} data-testid="plugin-arcade">/);
-  assert.match(s, /const ArcadeShelf = lazy\(/, "the cover art loads only when the section opens");
-  assert.match(s, /<ArcadeShelf plugins=\{gamePlugins\} query=\{query\} ring=\{ring\} action=\{\(p\) => action\(p\)\} onOpen=\{\(p\) => setOpenId\(p\.id\)\} \/>/);
-  assert.match(s, /const \[arcOn, setArcOn\] = useState\(initialSection === "arcade"\);/, "Get more games opens the store here");
-  const shelf = read("client/src/components/arcade-hub/ArcadeShelf.tsx");
-  assert.match(shelf, /\{action\(p\)\}/, "every game card has its own Add button");
+  assert.match(s, /\["games", "Games"\]/, "in the store's menu");
+  assert.match(s, /if \(page === "games"\) return listing\(s, shelvesOf\("game"\)/);
+  assert.match(s, /initialSection === "arcade" \? \["games"\]/, "Get more games opens the store here");
 });
 
 test("added games sit under Games in every hub's menu", () => {

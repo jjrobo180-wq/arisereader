@@ -1,6 +1,6 @@
 // The Plugin Store in a real browser (iPhone Safari's engine and Chrome on a computer): the built app
-// (dist/public) signed in to Todo Super App with the server mocked. It opens the gallery, checks the Premium
-// and Mini switch, a shelf, searches ("final grade", "gift dates", "docs", "health lite"), clears the
+// (dist/public) signed in to Todo Super App with the server mocked. It opens the gallery, checks its menu,
+// Premium, Games, a category, searches ("final grade", "gift dates", "docs", "health lite"), clears the
 // search, and opens a plugin's page. Run by plugin-store-check.yml; results go to the plugin-store-check branch.
 import { readFile, stat, mkdir, writeFile, appendFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -52,8 +52,6 @@ const closePopups = async (page: Page) => {
     if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await page.waitForTimeout(400); } else break;
   }
 };
-const names = async (page: Page, testid: string, n = 5) => (await page.getByTestId(testid).locator('[data-testid^="plugin-"] .truncate.text-\\[16px\\]').allTextContents().catch(() => [] as string[])).slice(0, n).join(" | ");
-
 for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], ["desktop", chromium, { viewport: { width: 1366, height: 900 } }]] as const) {
   const browser = await engine.launch();
   const { defaultBrowserType: _e, ...size } = opts as any;
@@ -88,35 +86,29 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
       await shot("0-opening");
     }
     const store = page.getByTestId("plugin-store");
-    note(`${label}: gallery open: ${await store.isVisible().catch(() => false)}; count "${(await page.getByTestId("store-app-count").textContent().catch(() => ""))?.trim()}"`);
-    note(`${label}: tier buttons: ${(await page.getByTestId("plugin-tiers").locator("button").allTextContents()).join(" / ")}`);
-    note(`${label}: premium heading: ${await page.getByTestId("plugin-tier-premium").isVisible()}, mini heading: ${await page.getByTestId("plugin-tier-mini").count() > 0}`);
-    note(`${label}: premium rail: ${(await page.locator('[data-testid^="plugin-rail-"] .truncate').allTextContents()).join(" | ")}`);
-    note(`${label}: mini shelves: ${(await page.locator('[data-testid="plugin-shelf"][data-tier="mini"] h2').allTextContents()).join(" | ")}`);
-    await shot("1-browse");
-    await page.getByTestId("plugin-tier-btn-premium").click(); await page.waitForTimeout(600);
-    note(`${label}: Premium shelves: ${(await page.locator('[data-testid="plugin-shelf"] h2').allTextContents()).join(" | ")}; chips: ${(await page.getByTestId("plugin-shelf-chip").allTextContents()).join(", ")}`);
-    await shot("2-premium");
-    await page.getByTestId("plugin-tier-btn-mini").click(); await page.waitForTimeout(600);
-    note(`${label}: Mini chips: ${(await page.getByTestId("plugin-shelf-chip").allTextContents()).join(", ")}`);
-    await shot("3-mini");
-    await page.getByTestId("plugin-shelf-chip").filter({ hasText: "School & study" }).click(); await page.waitForTimeout(600);
-    note(`${label}: School & study: ${(await page.getByTestId("plugin-results-title").textContent())?.trim()}`);
+    const tab = async (id: string) => { await page.getByTestId(`store-tab-${id}`).click(); await page.waitForTimeout(600); };
+    const posters = async (n = 4) => (await page.getByTestId("store-grid").locator("li .store-poster-type").allTextContents()).slice(0, n).join(" | ");
+    note(`${label}: gallery open: ${await store.isVisible().catch(() => false)}; menu: ${(await page.getByTestId("store-tabs").locator("button").allTextContents()).join(" / ")}`);
+    note(`${label}: rows: ${(await page.locator('[data-testid^="poster-row-"] h2').allTextContents()).join(" | ")}`);
+    await shot("1-home");
+    await tab("premium"); note(`${label}: Premium shelves: ${(await page.getByTestId("store-group").allTextContents()).join(" | ")}`); await shot("2-premium");
+    await tab("games"); note(`${label}: Game shelves: ${(await page.getByTestId("store-group").allTextContents()).join(" | ")}`); await shot("3-games");
+    await tab("categories"); note(`${label}: categories: ${(await page.getByTestId("store-category").locator(".store-poster-type").allTextContents()).join(", ")}`);
+    await page.getByTestId("store-category").getByRole("button", { name: "School & study" }).click(); await page.waitForTimeout(600);
+    note(`${label}: ${(await page.getByTestId("store-page-title").textContent())?.trim()}: ${await posters()}`);
     await shot("4-shelf");
-    await page.getByTestId("plugin-tier-btn-all").click(); await page.waitForTimeout(300);
+    if (label === "iphone") await page.getByTestId("store-search-btn").click();
     const search = page.getByTestId("plugin-search");
     for (const q of ["final grade", "gift dates", "docs", "podcast", "health lite", "period"]) {
       await search.fill(q); await page.waitForTimeout(500);
-      const title = (await page.getByTestId("plugin-results-title").textContent().catch(() => ""))?.trim();
-      const prem = await names(page, "plugin-results-premium", 3), mini = await names(page, "plugin-results-mini", 3);
-      note(`${label}: search "${q}": ${title} · premium [${prem}] · mini [${mini}]`);
+      note(`${label}: search "${q}": ${(await page.getByTestId("plugin-results-title").textContent().catch(() => ""))?.trim()} [${await posters(3)}]`);
       if (q === "final grade") await shot("5-search");
     }
     await page.getByTestId("plugin-search-clear").click(); await page.waitForTimeout(400);
-    note(`${label}: cleared: search empty ${await search.inputValue() === ""}, back to browsing ${await page.getByTestId("plugin-tier-premium").isVisible()}`);
+    note(`${label}: cleared: search empty ${await search.inputValue() === ""}, back to the page ${await page.getByTestId("store-listing").isVisible()}`);
     await search.fill("final grade"); await page.waitForTimeout(400);
-    await page.getByTestId("plugin-results-mini").locator('li button').first().click(); await page.waitForTimeout(800);
-    note(`${label}: detail: ${(await page.getByTestId("plugin-detail").locator("h3").textContent().catch(() => ""))} · ${(await page.getByTestId("plugin-detail-kind").textContent().catch(() => ""))}`);
+    await page.getByTestId("store-grid").locator("li button").first().click(); await page.waitForTimeout(800);
+    note(`${label}: detail: ${(await page.getByTestId("plugin-detail").locator("h2").first().textContent().catch(() => ""))} · ${(await page.getByTestId("plugin-detail-kind").textContent().catch(() => ""))}`);
     await shot("6-detail");
     // Escape closes the page, then clears the search.
     await page.keyboard.press("Escape"); await page.waitForTimeout(300);

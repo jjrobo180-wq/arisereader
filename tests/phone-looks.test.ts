@@ -81,14 +81,10 @@ test("a phone look never recolors a page's own headers (the Tasks page's purple 
   assert.doesNotMatch(css, /\[data-phone-look[^\]]*\]\s+header\b/);
 });
 
-test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with no hubs strip (Dec 12, 2026)", () => {
+test("the Plugin Store on a phone: the bar kept on top, with no hubs strip (Dec 12, 2026)", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.match(store, /const phoneStore = !wide && !!phoneLook;/);
-  assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/);
   assert.doesNotMatch(store, /quiet-store-strip|quietStrip/);
-  assert.match(store, /if \(phoneStore\) return <div className="[^"]*" data-testid="phone-store-body">\{body\}<\/div>;/);
-  assert.match(store, /\{\(teacher \|\| familySpace \|\| hub === "life"\) && <nav aria-label="Which hub"/);
-  assert.match(store, /data-testid="phone-store-where">Adding to/);
   assert.match(store, /window\.addEventListener\(CLOSE_STORE_EVENT, f\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /body:has\(\[data-phone-store\]\) \[data-phone-bar\] \{ z-index: 83 !important; \}/);
@@ -116,7 +112,7 @@ test("every phone menu animates closing, however it was closed", () => {
 test("in the store, Back is the way home and the hub switch picks where plugins go (Dec 12, 2026: no hubs strip)", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.doesNotMatch(store, /const quietStrip = \(\) =>/);
-  assert.match(store, /onClick=\{h === here \? undefined : \(\) => switchHub\(h\)\}/);
+  assert.match(store, /onClick=\{h === here \? \(\) => setHubsOn\(false\) : \(\) => switchHub\(h\)\}/);
 });
 
 // Lilac's page jumped at the end of closing (the owner, Dec 5, 2026): a drawing of the page slid, then the real page
@@ -159,12 +155,6 @@ test("split-screen sides use the phone look picked, with the shared button above
 });
 
 // "< WorkHub" and "Adding to WorkHub" said the hub twice on a phone (the owner, Dec 5, 2026): the back button is Back.
-test("the phone store names the hub once", () => {
-  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  assert.match(store, /<span className="truncate">\{phoneStore \? "Back" : familySpace \? "FamilyHub" : HUB_NAME\[hub\]\}<\/span>/);
-  assert.match(store, /data-testid="phone-store-where">Adding to <b className="[^"]*">\{whereName\}<\/b>/);
-});
-
 // Arise Email in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
 // The owner (Dec 6, 2026): the button that hides the hub's menu lives on the menu itself, and Mail then fills the space,
 // flush against the menu (or the window edge), with no card edges.
@@ -223,8 +213,7 @@ test("Google and Apple Reminders live in Settings, not on Tasks or Home", () => 
 test("night mode: no Look row in You, a plain night search, the store keeps its own colors, tips go dark", () => {
   assert.ok(!/PHONE_LOOK_SWATCHES\.map/.test(readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8")), "the looks are in Customize only");
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-nsearch input \{[^}]*background: transparent !important;/);
-  assert.match(readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8"), /html\[data-td-page\] \.min-h-screen:not\(\[data-phone-store\] \*\):not\(\[data-quiet-store\] \*\),/);
-  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /text-\[var\(--s-sub\)\]" data-testid="phone-store-where">Adding to <b className="font-semibold text-\[var\(--s-text\)\]">/);
+  assert.match(readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8"), /html\[data-td-page\] \.min-h-screen:not\(\[data-plugin-store\] \*\),/);
   assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-hub-night="1"\] body \[data-light-island\] :is\(\[data-testid="guide-tip"\]/);
   assert.match(readFileSync("native/arise-widgets/ios/Sources/AriseWidgetsPlugin/AriseWidgetsPlugin.swift", "utf8"), /AriseEdgeEffects\.hide\(webView\.scrollView\)/);
 });
@@ -309,22 +298,3 @@ test("Lilac on a phone has no lilac or violet left, day or night (the owner, Dec
 });
 
 // The owner picked "B · Big title" for the phone store (Dec 17, 2026): white and thin, plugins on the first screen.
-test("the phone store is B · Big title: one thin row, the big title, sections as words, plugins first", () => {
-  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  assert.match(store, /\{spotStore \? spotHeader\(\) : phoneStore \? phoneHeader\(\) : wide \? deskHeader\(\) : <div className="mx-auto max-w-\[1100px\]/);
-  // Back, then a search button and the hub button with Work, Life, Family and the sub-hubs in its menu.
-  assert.match(store, /data-testid="phone-store-search-btn"/);
-  assert.match(store, /aria-haspopup="menu" aria-expanded=\{phoneHubs\}/);
-  assert.match(store, /data-testid="phone-store-hubs"[\s\S]*hubChoices\.map[\s\S]*data-testid="plugin-store-subhubs"/);
-  // The sections are plain words in the header, not grey pills in the page.
-  assert.match(store, /if \(phoneStore\) return <button key=\{key\}[^>]*text-\[16px\]/);
-  assert.match(store, /<div className="pt-1\.5">\{quietChips\(\)\}<\/div>/);
-  // Today on a phone: no date heading, no dark card; plugins in rows first, Marketplace as one white row, every shelf.
-  assert.match(store, /if \(phoneStore\) return phoneHome\(getting\);/);
-  const home = store.slice(store.indexOf("const phoneHome = "), store.indexOf("const quietHome = "));
-  assert.ok(home.indexOf('head("Picked by Arise")') < home.indexOf('data-testid="phone-store-market"'));
-  assert.ok(!home.includes("MarketPromo") && !home.includes("todayLabel") && !home.includes("#37352f"));
-  // The picked collections and every section, in Spotlight too (design 15 of 20, Dec 29, 2026).
-  assert.match(home, /\{pickedCollections\(\)\}\{browseAll\(\)\}/);
-  assert.match(store, /shelvesOf\("mini"\)\.map\(\(sh\): \[string, string, \(\) => void\]/, "Browse all has every shelf");
-});

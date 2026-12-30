@@ -23,11 +23,8 @@ test("the Plugin Store's top row clears the clock in the iPhone app", () => {
 
 test("the Plugin Store has a Back to the hub at the top left", () => {
   const s = store();
-  assert.match(s, /aria-label=\{`Back to \$\{familySpace \? "FamilyHub" : HUB_NAME\[hub\]\}`\}/);
-  assert.match(s, /data-testid="plugin-store-close">\s*<ChevronLeft/);
-  // The hub switch (teachers) sits on the right now, so Back is always the first thing in the row.
-  assert.ok(s.indexOf('data-testid="plugin-store-close"') < s.indexOf('aria-label="Which hub"'));
-  assert.match(s, /onClick=\{close\} aria-label=\{`Back to/);
+  assert.match(s, /const backLabel = pages\.length > 1 \? "Back" : `Back to \$\{hubLong\(here\)\}`;/);
+  assert.match(s, /data-testid="plugin-store-close"><ChevronLeft/);
 });
 
 test("Back, Escape and the iPhone edge swipe close the gallery's top layer, then the gallery", () => {
@@ -37,8 +34,8 @@ test("Back, Escape and the iPhone edge swipe close the gallery's top layer, then
   assert.match(s, /window\.addEventListener\("popstate", onPop\)/);
   // Closing with the button takes that step back off, so Back afterwards doesn't land on a dead step.
   assert.match(s, /const close = \(\) => \{ if \(ownStepOnTop\(\)\) inAppBack\(\); else onCloseRef\.current\(\); \};/);
-  // A running app, then a detail, then a template, then the gallery itself.
-  assert.match(s, /const goBack = \(\) => \{ if \(runningRef\.current\) setRunning\(null\); else if \(openIdRef\.current\) setOpenId\(null\); else if \(openTemplateIdRef\.current\) setOpenTemplateId\(null\); else close\(\); \};/);
+  // A running app, then a detail, then a pack, then the page before, then the gallery itself.
+  assert.match(s, /const goBack = \(\) => \{ if \(runningRef\.current\) setRunning\(null\); else if \(openIdRef\.current\) setOpenId\(null\); else if \(openTemplateIdRef\.current\) setOpenTemplateId\(null\); else if \(pagesRef\.current\.length > 1\) popPage\(\); else close\(\); \};/);
   // Escape clears a search first, then goes back.
   assert.match(s, /if \(e\.key !== "Escape"\) return; e\.stopPropagation\(\);\s*if \(queryRef\.current && !runningRef\.current && !openIdRef\.current\) \{ setQuery\(""\); return; \}\s*goBackRef\.current\(\);/);
   // The iPhone app has no Back button: a swipe in from the left edge goes back.

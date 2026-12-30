@@ -45,10 +45,10 @@ html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-loo
 /* The page keeps 18px at each side on these screens (above), so the band reaches past it to the edges. */
 .spot-bleed { margin-left: -18px; margin-right: -18px; margin-top: 0 !important; }
 /* A touch smaller than the canvas (the owner, Dec 25, 2026: "zoom out on the theme, it's so big"). */
-[data-phone-look] .spot-band, [data-phone-look] .spot-over, [data-phone-look] .spot-tasks-body, .spot-store-head .spot-band, .spot-store-chips, [data-quiet-store="spotlight"] .spot-pick, [data-quiet-store="spotlight"] .spot-store-list, .spot-bar > *, .plm-spot .plm-panel > * { zoom: .87; }
-.spot-home, .spot-tasks, .spot-store-head { font-family: Inter, var(--quiet-apple); color: var(--sp-ink); -webkit-font-smoothing: antialiased; }
-.spot-home button, .spot-tasks button, .spot-store-head button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.spot-home :is(h1, h2, p), .spot-tasks :is(h1, h2, p), .spot-store-head :is(h1, h2, p) { margin: 0; }
+[data-phone-look] .spot-band, [data-phone-look] .spot-over, [data-phone-look] .spot-tasks-body, .spot-bar > *, .plm-spot .plm-panel > * { zoom: .87; }
+.spot-home, .spot-tasks{ font-family: Inter, var(--quiet-apple); color: var(--sp-ink); -webkit-font-smoothing: antialiased; }
+.spot-home button, .spot-tasks button{ font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.spot-home :is(h1, h2, p), .spot-tasks :is(h1, h2, p), h2, p) { margin: 0; }
 
 /* The band. */
 .spot-band { background: var(--spot-dark); color: #ffffff; padding: 18px 22px 30px; }
@@ -56,7 +56,7 @@ html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-loo
 .spot-appicon { width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0; }
 .spot-appname { flex: 1 1 auto; min-width: 0; font-size: 19px; font-weight: 600; color: #ffffff; }
 .spot-home .spot-pill, .spot-tasks .spot-pill { height: 38px; padding: 0 14px 0 16px; border-radius: 19px; background: #2c2c30; color: #e4e4e7; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.spot-home .spot-round, .spot-tasks .spot-round, .spot-store-head .spot-round { width: 40px; height: 40px; border-radius: 20px; background: #2c2c30; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.spot-home .spot-round, .spot-tasks .spot-round{ width: 40px; height: 40px; border-radius: 20px; background: #2c2c30; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .spot-date { margin-top: 30px !important; font-size: 16px; color: #a1a1aa; }
 .spot-hello { margin-top: 6px !important; font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
 .spot-summary { margin-top: 14px !important; font-size: 17px; line-height: 1.45; color: #a1a1aa; }
@@ -146,36 +146,6 @@ html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-loo
 .spot-tag-high { padding: 4px 10px; border-radius: 8px; background: var(--sp-bad-bg); color: var(--sp-bad); font-size: 12px; font-weight: 600; flex-shrink: 0; }
 /* What HubTasks keeps under the cards (Shared, the check-ins) sits in the same column. */
 .spot-tasks-body > :not(.spot-card):not(.spot-add) { margin: 0; }
-
-/* The Plugin Store's header (PluginStore.tsx, storeLook "spotlight"). */
-.spot-store-head { margin: 0; }
-.spot-store-head .spot-band { padding-bottom: 24px; }
-.spot-store-title { margin-top: 24px !important; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: #ffffff; }
-.spot-store-search { margin-top: 20px; height: 48px; border-radius: 12px; background: #2c2c30; display: flex; align-items: center; gap: 10px; padding: 0 18px; color: #a1a1aa; }
-.spot-store-search input { flex: 1 1 auto; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; font: 400 16px Inter, var(--quiet-apple); color: #ffffff; outline: none; }
-.spot-store-search input::placeholder { color: #a1a1aa; }
-
-/* The rest of Spotlight's Plugin Store on a phone. */
-[data-quiet-store="spotlight"][data-phone-store] { --s-bg: #f2f2f5 !important; --s-surface: #ffffff !important; --s-raised: #ffffff !important; --s-text: #111113 !important; --s-sub: #6e6e76 !important; --s-faint: #8a8a92 !important; --s-line: #e3e3e8 !important; font-family: Inter, var(--quiet-apple); }
-[data-quiet-store="spotlight"][data-phone-store][data-quiet-night] { --s-bg: #0b0b0c !important; --s-surface: #1c1c1f !important; --s-raised: #1c1c1f !important; --s-text: #f4f4f5 !important; --s-sub: #a1a1aa !important; --s-faint: #8a8a92 !important; --s-line: #2e2e33 !important; }
-.spot-store-head .spot-pill-store { height: 38px; padding: 0 14px 0 16px; border-radius: 19px; background: #2c2c30; color: #e4e4e7; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
-.spot-store-chips { background: var(--s-bg); padding: 18px 18px 18px; margin-bottom: -1px; }
-.spot-store-chips nav { margin: 0 !important; padding: 0 !important; gap: 8px !important; }
-.spot-store-chips nav button { height: 34px !important; padding: 0 14px !important; border-radius: 17px !important; background: var(--s-surface) !important; color: var(--s-text) !important; font-size: 14px !important; font-weight: 500 !important; }
-.spot-store-chips nav button[aria-pressed="true"] { background: #111113 !important; color: #ffffff !important; font-weight: 600 !important; }
-[data-quiet-night] .spot-store-chips nav button[aria-pressed="true"] { background: #ffffff !important; color: #111113 !important; }
-[data-quiet-store="spotlight"] .spot-pick { cursor: pointer; background: #111113; border-radius: 14px; padding: 20px; color: #ffffff; }
-[data-quiet-store="spotlight"][data-quiet-night] .spot-pick { background: #1c1c1f; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,.08); }
-.spot-pick-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a1a1aa; }
-.spot-pick-name { margin: 8px 0 0; font-size: 20px; font-weight: 600; color: #ffffff; }
-.spot-pick-line { margin: 6px 0 0; font-size: 15px; line-height: 1.4; color: #d4d4d8; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.spot-pick-act { display: inline-block; margin-top: 16px; }
-[data-quiet-store="spotlight"][data-phone-store] .spot-pick-act :is(a, button) { min-height: 42px !important; height: 42px; padding: 0 22px !important; border-radius: 12px !important; background: #ffffff !important; color: #111113 !important; font-size: 15px !important; font-weight: 600 !important; box-shadow: none !important; }
-[data-quiet-store="spotlight"] .spot-store-list { background: var(--s-surface); border-radius: 14px; padding: 4px 18px; }
-[data-quiet-store="spotlight"] .spot-store-list ul { display: block !important; }
-[data-quiet-store="spotlight"][data-phone-store] :is([data-testid^="plugin-add-"], [data-testid^="plugin-added-"]) { height: 34px; padding: 0 16px !important; width: auto !important; border-radius: 17px !important; font-size: 14px !important; font-weight: 600 !important; }
-[data-quiet-store="spotlight"][data-phone-store] [data-testid^="plugin-add-"] { background: #111113 !important; color: #ffffff !important; }
-[data-quiet-store="spotlight"][data-phone-store][data-quiet-night] [data-testid^="plugin-add-"] { background: #ffffff !important; color: #111113 !important; }
 
 /* The tab bar (PhoneTabBar.tsx): flat, edge to edge, six even spots. */
 .spot-bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; box-sizing: border-box; min-height: 62px; padding: 6px 6px max(10px, env(safe-area-inset-bottom, 0px)); background: rgba(255,255,255,.94); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid rgba(0,0,0,.12); font-family: Inter, var(--quiet-apple); }

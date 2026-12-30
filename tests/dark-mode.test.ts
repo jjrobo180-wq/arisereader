@@ -34,8 +34,6 @@ test("Lilac at night: white panels are one step above the page, not a lighter sl
   assert.doesNotMatch(css, /bg-white"\][^{]*\{ background-color: #2c2c2c !important; \}/);
   // Only a background class itself: "hover:bg-slate-100" made every calendar day a filled gray circle at night.
   assert.doesNotMatch(css, /\[class\*="bg-(white|slate-50|slate-100|\[#f|\[#e)/);
-  // The store's phone sections are plain words at night too; only the chip style gets boxes.
-  assert.match(css, /quiet-store-chips"\] button\.rounded-full \{/);
 });
 
 test("WorkHub's page makes every hook before its early returns (React error 310 broke every open)", () => {
@@ -49,7 +47,7 @@ test("WorkHub's page makes every hook before its early returns (React error 310 
 
 test("night: text boxes stand out from their card, Pro charts and recipe tiles go dark", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /\[data-quiet-store\]\[data-quiet-night\]\) :is\(input:not\(/);
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(input:not\(/);
   const kit = readFileSync("client/src/components/pro/kit.tsx", "utf8");
   assert.ok(kit.includes('<ChartSvg dark={night} bg={night ? "#202020" : undefined}'));
   assert.ok(kit.includes('data-card-tint={tint ? "" : undefined}'));

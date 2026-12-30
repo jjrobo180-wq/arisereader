@@ -99,7 +99,7 @@ test("two welcome mornings, after the wake-up time, skipping a morning they alre
   assert.equal(welcomeOver(plan, new Date(2026, 11, 31, 12)), true);
 });
 
-test("setup ends with a first task; Unlimited waits for a later day; the steps are sent; Workouts leads Discover", () => {
+test("setup ends with a first task; Unlimited waits for a later day; the steps are sent; Workouts is on the Premium page", () => {
   const setup = read("client/src/components/DuoSetup.tsx");
   assert.match(setup, /\.\.\.\(onFirstTask \? \["first" as const\] : \[\]\)\];/, "the last page");
   assert.match(setup, /title="What's one thing you need to do today\?"/);
@@ -118,8 +118,6 @@ test("setup ends with a first task; Unlimited waits for a later day; the steps a
   assert.match(read("client/src/components/AppWalkthrough.tsx"), /trackStep\(userId, "tour"\)/);
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /trackStep\(user\?\.id, "store"\)/);
-  assert.match(store, /const DISCOVER_TOP = "life-fit-workouts";/);
-  assert.match(store, /live\.find\(\(p\) => p\.id === DISCOVER_TOP\) \?\? live\.find\(\(p\) => p\.name === "Arise Email"\)/);
   assert.match(store, /\[\.\.\.live\.filter\(\(p\) => ON_PREMIUM_SHELF\.includes\(p\.id\)\), \.\.\.paid\]/);
   assert.match(read("server/todoAdmin.ts"), /if \(!c\.test && \(c\.kind === "trial" \|\| c\.kind === "paid"\)\) void steps\.record\(c\.userId, "trial"\);/);
   assert.match(read("client/src/pages/TodoAdmin.tsx"), /<StepsPanel api=\{api\} onOpen=\{setOpen\} \/>/);

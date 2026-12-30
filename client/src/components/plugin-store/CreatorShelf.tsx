@@ -20,6 +20,7 @@ import CreatorStudio from "./CreatorStudio";
 import MakerRun from "@/components/plugin-maker/MakerRun";
 import { BLOCK_INFO, cleanRecords, cleanSpec, type MakerRecord, type MakerSpec } from "@shared/pluginMaker";
 import PluginShots from "./PluginShots";
+import { PageBanner, Poster, PosterGrid } from "./StorePosters";
 import type { Plugin } from "@shared/pluginStore";
 
 export type CView = {
@@ -149,17 +150,11 @@ type Common = { api: Api; token: string | null; say: (m: string) => void; go: (s
 /** What's shown where buying isn't offered (the iPhone app outside the US): free ones, and ones you have. */
 const shown = (list: CView[], canBuy: boolean) => (canBuy ? list : list.filter((p) => p.price === 0 || p.owned || p.mine));
 
-function PluginRow({ p, onOpen, action }: { p: CView; onOpen: () => void; action?: ReactNode }) {
-  return <div className={`flex items-center gap-3 p-3 ${card}`}>
-    <button type="button" onClick={onOpen} className={`flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left ${ring}`} data-testid="creator-plugin">
-      <CTile def={p.def} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-bold text-[var(--s-text)]">{p.def.name}</span>
-        <span className="block truncate text-[13px] text-[var(--s-sub)]">{p.def.tagline}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-[var(--s-faint)]">@{p.handle}<Stars n={p.rating} count={p.ratings} /></span>
-      </span>
-    </button>
-    {action ?? <button type="button" onClick={onOpen} className={`${softBtn} min-h-9 shrink-0 px-4 text-[13px]`}>{p.owned ? "Open" : p.price ? priceLabel(p.price) : "Get"}</button>}
+/** One of them as a poster, like every plugin in the store: who made it and its price under it. */
+function PluginRow({ p, onOpen }: { p: CView; onOpen: () => void }) {
+  return <div className="min-w-0"><Poster name={p.def.name} color={p.def.color} icon={kitIcon(p.def.icon)} onOpen={onOpen} max={40} className="aspect-[2/3]" testId="creator-plugin" />
+    <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[var(--s-sub)] lg:text-[17px]">{p.def.tagline}</p>
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[14px] text-[var(--s-sub)]"><b className="text-white">{p.owned ? "Yours" : p.price ? priceLabel(p.price) : "Free"}</b><span className="min-w-0 truncate">@{p.handle}</span><Stars n={p.rating} count={p.ratings} /></p>
   </div>;
 }
 
@@ -171,20 +166,18 @@ function Home({ api, say, go, canBuy, isAdmin }: Common & { isAdmin: boolean }) 
   const [mine, setMine] = useState<CView[]>([]);
   useEffect(() => {
     let gone = false; setList(null);
-    const t = setTimeout(() => api<{ plugins: CView[] }>(`/api/creator/gallery?shelf=${which}&q=${encodeURIComponent(q.trim())}`).then((d) => { if (!gone) setList(d.plugins); }).catch((e) => { if (!gone) { setList([]); say(e.message); } }), q ? 250 : 0);
+    const t = setTimeout(() => api<{ plugins: CView[] }>(`/api/creator/gallery?shelf=${which}&q=${encodeURIComponent(q.trim())}`).then((d) => { if (!gone) setList(d.plugins ?? []); }).catch((e) => { if (!gone) { setList([]); say(e.message); } }), q ? 250 : 0);
     return () => { gone = true; clearTimeout(t); };
   }, [api, which, q, say]);
   useEffect(() => {
     api<{ owned: string[] }>("/api/creator/me").then(async (d) => {
-      const got = await Promise.all(d.owned.slice(0, 30).map((id) => api<{ plugin: CView }>(`/api/creator/plugins/${id}`).then((x) => x.plugin).catch(() => null)));
+      const got = await Promise.all((d.owned ?? []).slice(0, 30).map((id) => api<{ plugin: CView }>(`/api/creator/plugins/${id}`).then((x) => x.plugin).catch(() => null)));
       setMine(got.filter((x): x is CView => !!x));
     }).catch(() => {});
   }, [api]);
   return <div className="space-y-7">
-    <section className={`overflow-hidden p-5 sm:p-6 ${card}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
-      <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Marketplace</p>
-      <h2 className="mt-1 text-[26px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">Plugins and templates from people like you</h2>
-      <p className="mt-1.5 max-w-lg text-[15px] text-[var(--s-sub)]">Templates (Google Sheets, Excel, docs, slides, pictures and more), checklists, trackers and card decks other people made. Every one is checked by Arise before it's listed. Sell your own: you keep 70%.</p>
+    <section>
+      <p className="max-w-2xl text-[16px] leading-snug text-[var(--s-sub)] lg:text-[20px]">Templates (Google Sheets, Excel, docs, slides, pictures and more), checklists, trackers and card decks other people made. Every one is checked by Arise before it's listed. Sell your own: you keep 70%.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => go({ k: "studio" })} className={solid} data-testid="creator-make"><Upload className="h-4 w-4" />Sell a template or plugin</button>
         {isAdmin && <button type="button" onClick={() => go({ k: "queue" })} className={softBtn} data-testid="creator-queue-open"><ShieldCheck className="h-4 w-4" />Review queue</button>}
@@ -193,7 +186,7 @@ function Home({ api, say, go, canBuy, isAdmin }: Common & { isAdmin: boolean }) 
 
     {mine.length > 0 && <section aria-labelledby="cs-yours">
       <h2 id="cs-yours" className={`mb-3 ${h2}`}>Yours</h2>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{mine.map((p) => <li key={p.id}><PluginRow p={{ ...p, owned: true }} onOpen={() => go({ k: "use", id: p.id })} /></li>)}</ul>
+      <PosterGrid>{mine.map((p) => <li key={p.id}><PluginRow p={{ ...p, owned: true }} onOpen={() => go({ k: "use", id: p.id })} /></li>)}</PosterGrid>
     </section>}
 
     <section aria-labelledby="cs-browse" className="space-y-3">
@@ -208,7 +201,7 @@ function Home({ api, say, go, canBuy, isAdmin }: Common & { isAdmin: boolean }) 
           className={`inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[13.5px] font-semibold ${ring} ${which === id ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`}>{label}</button>)}
       </div>
       {list === null ? <Spin /> : list.length
-        ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{shown(list, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
+        ? <PosterGrid>{shown(list, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</PosterGrid>
         : <div className={`p-8 text-center ${card}`}>
             <Store className="mx-auto h-8 w-8 text-[var(--s-faint)]" />
             <p className="mt-2 font-bold text-[var(--s-text)]">{q ? "Nothing matches that yet." : "Nothing here yet."}</p>
@@ -252,13 +245,12 @@ function PluginPage({ id, api, say, go, back, canBuy, native, checkout }: Common
   };
   const d = p.def;
   return <div className="space-y-6" data-testid="creator-plugin-page">
+    <PageBanner name={d.name} color={d.color} icon={kitIcon(d.icon)} line={d.tagline} wide={window.matchMedia?.("(min-width: 1024px)").matches ?? false} />
     <Back onClick={back} />
-    <header className="flex items-start gap-4">
-      <CTile def={d} size="xl" />
+    <header className="flex items-center gap-4">
+      {d.iconImg && <CTile def={d} size="xl" />}
       <div className="min-w-0 flex-1">
-        <h1 className="text-[26px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">{d.name}</h1>
-        <p className="text-[15px] text-[var(--s-sub)]">{d.tagline}</p>
-        <button type="button" onClick={() => go({ k: "creator", handle: p.handle })} className={`mt-1 rounded text-[14px] font-semibold text-[var(--s-accent-text)] ${ring}`} data-testid="creator-link">@{p.handle}</button>
+        <button type="button" onClick={() => go({ k: "creator", handle: p.handle })} className={`rounded text-[16px] font-semibold text-[var(--s-accent-text)] ${ring}`} data-testid="creator-link">Made by @{p.handle}</button>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {p.owned
             ? <button type="button" onClick={() => go({ k: "use", id })} className={solid} data-testid="creator-open">Open</button>
@@ -353,7 +345,7 @@ function CreatorPage({ handle, api, say, go, back, canBuy, native, checkout }: C
 
     <section aria-labelledby="cs-their" className="space-y-3">
       <h2 id="cs-their" className={h2}>Plugins</h2>
-      {shown(c.plugins, canBuy).length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{shown(c.plugins, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
+      {shown(c.plugins, canBuy).length ? <PosterGrid>{shown(c.plugins, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</PosterGrid>
         : <p className="text-[14px] text-[var(--s-faint)]">Nothing listed yet.</p>}
     </section>
   </div>;

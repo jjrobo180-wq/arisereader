@@ -88,7 +88,8 @@ test("calendars and cards are labelled by the right column (the first text colum
 
 test("the gallery shows Made by Arise on every card and in the preview, and money as money", () => {
   const s = readFileSync(new URL("../client/src/components/templates/HubTables.tsx", import.meta.url), "utf8");
-  assert.match(s, /\{t\.by && <MadeBy by=\{t\.by\} store=\{store\} \/>\}/);
+  assert.match(s, /\{t\.by && <MadeBy by=\{t\.by\} \/>\}/);
+  assert.match(s, /data-testid="template-card-made-by">Made by \{t\.by\}/, "in the store too");
   assert.match(s, /data-testid="template-made-by"/);
   assert.match(s, /showCell\(c, r\.cells\[c\.id\] \?\? null\)/);
   assert.match(s, /\.sort\(\(a, b\) => shelfRank\(hub, a\) - shelfRank\(hub, b\)\)/);

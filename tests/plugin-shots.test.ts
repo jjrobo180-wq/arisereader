@@ -77,8 +77,8 @@ test("The screenshots keep their full size and the whole picture, and the tab ba
   const ui = readFileSync(new URL("../client/src/components/plugin-store/PluginShots.tsx", import.meta.url), "utf8");
   assert.equal((ui.match(/<li key=\{[^}]+\} className="shrink-0 snap-start">/g) ?? []).length, 2, "neither kind of card can shrink");
   assert.ok(ui.includes("object-contain") && !ui.includes("object-cover"), "no screenshot is cropped");
+  const kit = readFileSync(new URL("../client/src/components/plugin-store/StorePosters.tsx", import.meta.url), "utf8");
+  assert.match(kit, /<div className="flex shrink-0 [^"]*" data-testid=\{actionsTestId\}>/, "Add stays in view at the bottom of a plugin's page");
   const css = readFileSync(new URL("../client/src/quiet-menu.css", import.meta.url), "utf8");
   assert.ok(css.includes('body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"], [data-testid="plugin-detail"]) [data-phone-bar] { display: none !important; }'));
-  const store = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
-  assert.match(store, /className="sticky bottom-0 [^"]*" data-testid="plugin-detail-actions"/, "Add stays in view at the bottom of a plugin's page");
 });

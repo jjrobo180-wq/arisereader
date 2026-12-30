@@ -14,6 +14,7 @@ export const TEMPLATE_ICONS: Record<string, LucideIcon> = {
   BookOpen, CalendarDays, CheckCircle2, ClipboardList, Coffee, Dumbbell, GraduationCap, Heart, Home, Columns3, LayoutGrid, ListChecks, Map: MapIcon, Music, Package,
   PiggyBank, Plane, Receipt, ShoppingCart, Sparkles, Star, Table, Target, Trophy, Users, UtensilsCrossed, Wallet, Briefcase, Car, Gift, Baby, Leaf, Lightbulb, TrendingUp, TrendingDown,
 };
+export const templateIcon = (name: string): LucideIcon => TEMPLATE_ICONS[name] ?? Table;
 export const TemplateIcon = ({ name, className = "h-5 w-5" }: { name: string; className?: string }) => { const I = TEMPLATE_ICONS[name] ?? Table; return <I className={className} aria-hidden />; };
 
 const CACHE = "arise-templates-catalog";
