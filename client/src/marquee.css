@@ -114,3 +114,11 @@
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 { font: 400 30px/.94 var(--mq-type) !important; text-transform: uppercase; letter-spacing: .01em; color: var(--mq-ink) !important; }
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 svg { display: none; }
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] :is(.text-slate-500, .text-slate-600) { color: var(--mq-sub) !important; }
+/* Quick add at night: its own night colors, since what it sits in can carry the day ones. */
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"], [data-quiet-look="marquee"][data-quiet-night] [role="menu"][data-testid$="add-menu"] { background: #16161a !important; border-color: #232328 !important; color-scheme: dark; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is(button, p, span) { color: #ffffff !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is(.text-slate-500, .text-xs) { color: #a9a9b2 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is([role="menuitem"]:hover, [role="menuitem"]:focus-visible) { background: #232328 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] .border-t { border-color: #232328 !important; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #f2f2f4 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #232328 !important; }
