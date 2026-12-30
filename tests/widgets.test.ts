@@ -9,12 +9,12 @@ import {
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 9, 11, h, m, s);
 
-test("the catalog: 34 widgets in five groups, all with real themes", () => {
-  // 38, and the ten full-screen quick launch widgets (Dec 20, 2026).
-  assert.equal(WIDGET_DEFS.length, 48);
-  assert.equal(new Set(WIDGET_DEFS.map((d) => d.id)).size, 48);
+test("the catalog: 41 widgets, and one for each premium plugin, all with real themes", () => {
+  // Seven repeats went Dec 30, 2026 (WIDGET_REPLACED); the premium ones are in tests/premium-widgets.test.ts.
+  assert.equal(WIDGET_DEFS.length, 41);
+  assert.equal(new Set(WIDGET_DEFS.map((d) => d.id)).size, 41);
   assert.equal(WIDGET_THEMES.length, 11);
-  for (const g of WIDGET_GROUPS) assert.ok(WIDGET_DEFS.some((d) => d.group === g), g);
+  for (const g of WIDGET_GROUPS.filter((x) => x !== "Premium")) assert.ok(WIDGET_DEFS.some((d) => d.group === g), g);
   for (const d of WIDGET_DEFS) assert.ok(WIDGET_THEMES.some((t) => t.id === d.theme), d.id);
   assert.ok(WIDGET_DEFS.some((d) => d.mood === "fun") && WIDGET_DEFS.some((d) => d.mood === "serious"));
 });

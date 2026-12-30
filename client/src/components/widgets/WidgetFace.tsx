@@ -10,6 +10,8 @@ import {
 } from "@shared/widgets";
 
 import { LinksFace } from "./linkWidgets";
+import { PremiumFace } from "./PremiumFace";
+import { isPremiumWidget } from "@shared/widgets";
 
 export type FaceProps = { item: WidgetItem; theme: WidgetTheme; now: Date; size: WidgetSize; onChange?: (patch: Partial<WidgetItem>) => void };
 
@@ -272,24 +274,6 @@ function Ring({ frac, t, label, children, stroke = 8 }: { frac: number; t: Widge
 
 /** How much of today has gone by (Dec 3, 2026 redo): a slimmer ring in the widget's own colours. Square: the
  *  percent in the ring and the time left under it, each on its own line. Wide and large: the ring beside the words. */
-function DayRingFace({ t, now, size }: { t: WidgetTheme; now: Date; size: WidgetSize }) {
-  const p = progressOf(now).day, pct = Math.round(p * 100);
-  const left = 24 * 60 - (now.getHours() * 60 + now.getMinutes());
-  const leftText = `${Math.floor(left / 60)}h ${left % 60}m`;
-  const label = `${pct}% of today has gone by, ${leftText} left`;
-  if (size === "small") return <div className="flex h-full flex-col items-center justify-center gap-1.5">
-    <div className="min-h-0 w-full flex-1"><Ring frac={p} t={t} label={label}><p className="font-black tabular-nums leading-none tracking-tight" style={{ color: t.fg, fontSize: "1.55rem" }}>{pct}<span className="text-[.6em]">%</span></p></Ring></div>
-    <p className="text-[11px] font-bold tabular-nums leading-none" style={{ color: t.sub }}>{leftText} left</p>
-  </div>;
-  return <div className="flex h-full items-center gap-4">
-    <div className="h-full min-h-0 shrink-0" style={{ width: "42%" }}><Ring frac={p} t={t} label={label} stroke={10} /></div>
-    <div className="min-w-0">
-      <p className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: t.sub }}>Today</p>
-      <p className="font-black tabular-nums leading-none tracking-tight" style={{ color: t.fg, fontSize: big(size, "2rem", "2.6rem", "3.2rem") }}>{pct}<span className="text-[.55em]">%</span></p>
-      <p className="mt-1.5 text-sm font-bold tabular-nums" style={{ color: t.fg }}>{leftText} <span style={{ color: t.sub, fontWeight: 600 }}>left</span></p>
-    </div>
-  </div>;
-}
 
 function Bar({ t, frac, thin }: { t: WidgetTheme; frac: number; thin?: boolean }) {
   return <div className={`${thin ? "h-1.5" : "h-2.5"} w-full overflow-hidden rounded-full`} style={{ background: t.soft }}><div className="h-full rounded-full" style={{ width: `${Math.max(2, frac * 100)}%`, background: t.accent, boxShadow: t.glow ? `0 0 8px ${t.accent}` : "none" }} /></div>;
@@ -550,12 +534,11 @@ function OneThingFace({ t, item, now, size, onChange }: FaceProps & { t: WidgetT
 export function WidgetFace(props: FaceProps) {
   const { item, theme: t, now, size } = props;
   if (isLaunchType(item.type)) return <LaunchWidget type={item.type} theme={t} />;
+  if (isPremiumWidget(item.type)) return <PremiumFace type={item.type} t={t} size={size} />;
   switch (item.type) {
     case "analog": return <AnalogFace t={t} now={now} />;
-    case "analog-minimal": return <AnalogFace t={t} now={now} minimal />;
     case "flip": return <FlipFace t={t} now={now} size={size} />;
     case "digital": return <DigitalFace t={t} now={now} size={size} />;
-    case "neon": return <DigitalFace t={t} now={now} size={size} neon />;
     case "word": return <WordFace t={t} now={now} size={size} />;
     case "binary": return <BinaryFace t={t} now={now} />;
     case "world": return <WorldFace t={t} item={item} now={now} size={size} />;
@@ -568,7 +551,6 @@ export function WidgetFace(props: FaceProps) {
     case "date-facts": return <DateFactsFace t={t} now={now} />;
     case "countdown": return <CountdownFace t={t} item={item} now={now} size={size} />;
     case "since": return <CountdownFace t={t} item={item} now={now} size={size} since />;
-    case "day-ring": return <DayRingFace t={t} now={now} size={size} />;
     case "progress": return <ProgressFace t={t} now={now} />;
     case "workday": return <WorkdayFace t={t} item={item} now={now} size={size} />;
     case "bells": return <BellsFace t={t} item={item} now={now} size={size} />;
@@ -585,7 +567,7 @@ export function WidgetFace(props: FaceProps) {
     case "timer": return <TimerFace t={t} item={item} size={size} />;
     case "note": return <NoteFace t={t} item={item} size={size} />;
     case "one-thing": return <OneThingFace {...props} t={t} />;
-    case "links-page": case "links-list": case "links-tiles": case "links-icons": return <LinksFace type={item.type} t={t} size={size} />;
+    case "links-page": case "links-tiles": return <LinksFace type={item.type} t={t} size={size} />;
     default: return null;
   }
 }

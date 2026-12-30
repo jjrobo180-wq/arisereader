@@ -175,12 +175,12 @@ const BRIEF_PLUGIN = (hub: PluginHub): Plugin => ({
 });
 
 const WIDGETS_PLUGIN = (hub: PluginHub): Plugin => ({
-  id: `${hub}-widgets`, hub, name: "Widgets", tagline: "Clocks, calendars, countdowns and fun widgets for Home", category: hub === "work" ? "Teaching tools" : "Tools",
+  id: `${hub}-widgets`, hub, name: "Widgets", tagline: "A widget for every premium plugin, plus clocks, calendars and more", category: hub === "work" ? "Teaching tools" : "Tools",
   icon: "AlarmClock", color: "#6d28d9", featured: true, target: { kind: "widget", widget: "board", opens: "home" },
   description: hub === "work"
-    ? "Put live widgets on your WorkHub Home: a flip clock, a next-bell countdown, the school day's progress, a month calendar, a timer, world clocks and more. Pick from 34 widgets in 11 themes, from serious to silly, in three sizes."
-    : "Put live widgets on your LifeHub Home: clocks of every kind, calendars, countdowns to trips and birthdays, the moon tonight, dice, a coin flip and more. Pick from 34 widgets in 11 themes, from serious to silly, in three sizes.",
-  features: ["34 widgets: clocks, calendars, countdowns, fun and focus", "11 themes, from Classic and Paper to Neon and Terminal", "Small, wide or large", "Saved to your account on every device"],
+    ? "Put live widgets on your WorkHub Home: a flip clock, a next-bell countdown, the school day's progress, a month calendar, a timer, world clocks and more. There is one for every premium plugin too. Pick your widget, one of 11 themes and one of three sizes."
+    : "Put live widgets on your LifeHub Home: clocks of every kind, calendars, countdowns to trips and birthdays, the moon tonight, dice, a coin flip and more. There is one for every premium plugin too. Pick your widget, one of 11 themes and one of three sizes.",
+  features: ["More than 100 widgets: one for every premium plugin, plus clocks, calendars, countdowns, fun and focus", "11 themes, from Classic and Paper to Neon and Terminal", "Small, wide or large", "Saved to your account on every device"],
 });
 
 
@@ -1072,7 +1072,7 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
-export const RETIRED_IDS = new Set<string>(["life-office-home", "work-office-home", "life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding",
+export const RETIRED_IDS = new Set<string>(["life-lifescore", "work-sheets", "life-office-home", "work-office-home", "life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding",
   // Arise Arcade as one plugin (Dec 15, 2026), now each game is its own (Dec 16): shown only under Added, to remove.
   "life-arcade", "work-arcade"]);
 // The old Email plugin and the forwarding that fed it went once Arise Mail took their place (the owner, Dec 5, 2026).

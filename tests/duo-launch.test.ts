@@ -117,14 +117,14 @@ test("the preview picture draws all ten, so they can be checked against the prot
   assert.ok(read(".github/workflows/widget-sim-diag.yml").includes('"$RUNNER_TEMP/render" duolaunch'));
 });
 
-// The same ten on the app's own Home (the owner, Dec 20, 2026: "make the new widgets available for a widget option on
+// The same eight (two repeats went Dec 30, 2026) on the app's own Home (the owner, Dec 20, 2026: "make the new widgets available for a widget option on
 // the app"): the Widgets board in LifeHub, FamilyHub and WorkHub offers them under Quick launch.
-test("the ten are on the app's Widgets board too, made for the app: any theme, Wide, Large or Tall", async () => {
+test("the eight are on the app's Widgets board too, made for the app: any theme, Wide, Large or Tall", async () => {
   // The owner, Dec 20, 2026: "it needs to fit in with the theme and layout, not a carbon copy".
   const { WIDGET_DEFS, WIDGET_GROUPS, cleanWidgets, isLaunchWidget, sizesFor } = await import("../shared/widgets");
   const launch = WIDGET_DEFS.filter((d) => d.group === "Quick launch");
-  assert.deepEqual(launch.map((d) => d.id), ["launch-grid", "launch-today", "launch-command", "launch-lilac", "launch-bento", "launch-agenda", "launch-greeting", "launch-type", "launch-hubs", "launch-focus"]);
-  assert.equal(WIDGET_GROUPS[0], "Quick launch");
+  assert.deepEqual(launch.map((d) => d.id), ["launch-grid", "launch-today", "launch-command", "launch-bento", "launch-agenda", "launch-greeting", "launch-hubs", "launch-focus"]);
+  assert.equal(WIDGET_GROUPS[1], "Quick launch", "after Premium");
   assert.ok(launch.every((d) => d.size === "large" && isLaunchWidget(d.id)));
   assert.deepEqual(sizesFor("launch-bento"), ["wide", "large", "full"]);
   assert.deepEqual(sizesFor("analog"), ["small", "wide", "large"]);
@@ -134,7 +134,7 @@ test("the ten are on the app's Widgets board too, made for the app: any theme, W
     { id: "c", type: "analog", theme: "classic", size: "full" },
   ]).map((w) => [w.size, w.theme]), [["large", "midnight"], ["full", "paper"], ["small", "classic"]]);
   const faces = read("client/src/components/widgets/LaunchFaces.tsx");
-  for (const k of ["launch-grid", "launch-today", "launch-command", "launch-lilac", "launch-bento", "launch-agenda", "launch-greeting", "launch-type", "launch-hubs", "launch-focus"]) assert.ok(faces.includes(`"${k}": `), k);
+  for (const k of ["launch-grid", "launch-today", "launch-command", "launch-bento", "launch-agenda", "launch-greeting", "launch-hubs", "launch-focus"]) assert.ok(faces.includes(`"${k}": `), k);
   // The theme's colours, never the iPhone design's fixed ones, and laid out for the room it has (no scaling).
   assert.ok(faces.includes("const palette = (t: WidgetTheme): Pal =>") && faces.includes("<Face c={c} p={palette(theme)} w={box.w} h={box.h} />"));
   assert.ok(!/transform: `scale\(/.test(faces) && !faces.includes("#6D5DF6"));

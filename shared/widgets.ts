@@ -44,8 +44,8 @@ export const widgetThemeOf = (id: string | undefined, night: boolean): WidgetThe
 
 // ── Catalog ──────────────────────────────────────────────────────────────────
 
-export type WidgetGroup = "Quick launch" | "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
-export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Quick launch", "Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
+export type WidgetGroup = "Premium" | "Quick launch" | "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
+export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Premium", "Quick launch", "Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
 /** "full" (Tall): two columns, four rows, like the iPhone's full-screen widget; only the quick launch widgets come in it. */
 export type WidgetSize = "small" | "wide" | "large" | "full";
 export const WIDGET_SIZES: { id: WidgetSize; label: string }[] = [{ id: "small", label: "Small" }, { id: "wide", label: "Wide" }, { id: "large", label: "Large" }, { id: "full", label: "Tall" }];
@@ -71,19 +71,15 @@ export const WIDGET_DEFS: readonly WidgetDef[] = [
   { id: "launch-grid", name: "Launcher grid", group: "Quick launch", blurb: "Sixteen apps, Add a task and what's next.", size: "large", theme: "classic", options: [], mood: "both" },
   { id: "launch-today", name: "Today + shortcuts", group: "Quick launch", blurb: "Today's tasks to tick off, with Task, Mail, Messages and Ask AI.", size: "large", theme: "classic", options: [], mood: "serious" },
   { id: "launch-command", name: "Command center", group: "Quick launch", blurb: "Ask Arise anything, and eight places with their counts.", size: "large", theme: "classic", options: [], mood: "serious" },
-  { id: "launch-lilac", name: "Lilac list", group: "Quick launch", blurb: "Inbox, tasks, messages and more as a tidy list.", size: "large", theme: "classic", options: [], mood: "both" },
   { id: "launch-bento", name: "Bento", group: "Quick launch", blurb: "Big tiles: tasks due, mail, chat, what's next and Record.", size: "large", theme: "classic", options: [], mood: "both" },
   { id: "launch-agenda", name: "Agenda + launcher", group: "Quick launch", blurb: "Today's events with eight apps underneath.", size: "large", theme: "classic", options: [], mood: "serious" },
   { id: "launch-greeting", name: "Greeting + dock", group: "Quick launch", blurb: "A hello, your counts, the latest mail and a dock.", size: "large", theme: "classic", options: [], mood: "fun" },
-  { id: "launch-type", name: "Minimal type", group: "Quick launch", blurb: "Big words, nothing else. Tap one to open it.", size: "large", theme: "classic", options: [], mood: "serious" },
   { id: "launch-hubs", name: "Hub switcher", group: "Quick launch", blurb: "Life, Family and Work, and every app in this hub.", size: "large", theme: "classic", options: [], mood: "both" },
   { id: "launch-focus", name: "Focus", group: "Quick launch", blurb: "Your progress, the next task with Done, and the rest.", size: "large", theme: "classic", options: [], mood: "serious" },
   // Clocks
   { id: "analog", name: "Classic clock", group: "Clocks", blurb: "A clock face with numbers and a sweeping second hand.", size: "small", theme: "classic", options: [], mood: "both" },
-  { id: "analog-minimal", name: "Minimal clock", group: "Clocks", blurb: "Clean tick marks, thin hands, no numbers.", size: "small", theme: "midnight", options: [], mood: "serious" },
   { id: "flip", name: "Flip clock", group: "Clocks", blurb: "Big split-flap digits, like an old train station.", size: "wide", theme: "midnight", options: [], mood: "both" },
   { id: "digital", name: "Digital clock", group: "Clocks", blurb: "Hours, minutes and seconds with the date.", size: "wide", theme: "classic", options: [], mood: "serious" },
-  { id: "neon", name: "Neon clock", group: "Clocks", blurb: "A glowing sign that tells the time.", size: "wide", theme: "neon", options: [], mood: "fun" },
   { id: "word", name: "Word clock", group: "Clocks", blurb: "The time in words: “It's quarter past four.”", size: "wide", theme: "paper", options: [], mood: "fun" },
   { id: "binary", name: "Binary clock", group: "Clocks", blurb: "The time in lights. Can you read it?", size: "small", theme: "terminal", options: [], mood: "fun" },
   { id: "world", name: "World clock", group: "Clocks", blurb: "The time in another city.", size: "small", theme: "ocean", options: ["tz"], mood: "serious" },
@@ -98,7 +94,6 @@ export const WIDGET_DEFS: readonly WidgetDef[] = [
   // Countdowns & progress
   { id: "countdown", name: "Countdown", group: "Countdowns", blurb: "Days until something you're waiting for.", size: "small", theme: "arise", options: ["label", "date"], mood: "both" },
   { id: "since", name: "Days since", group: "Countdowns", blurb: "Days since something happened.", size: "small", theme: "forest", options: ["label", "date"], mood: "both" },
-  { id: "day-ring", name: "Day ring", group: "Countdowns", blurb: "How much of today has gone by, in a ring.", size: "small", theme: "sunset", options: [], mood: "both" },
   { id: "progress", name: "Progress bars", group: "Countdowns", blurb: "Today, this week, this month and this year so far.", size: "wide", theme: "classic", options: [], mood: "serious" },
   { id: "workday", name: "Work or school day", group: "Countdowns", blurb: "How far through the day you are, and time left.", size: "wide", theme: "midnight", options: ["label", "workday"], mood: "serious" },
   { id: "bells", name: "Next bell", group: "Countdowns", blurb: "Minutes until the next bell, class or break.", size: "small", theme: "bold", options: ["bells"], mood: "serious" },
@@ -119,11 +114,18 @@ export const WIDGET_DEFS: readonly WidgetDef[] = [
   { id: "one-thing", name: "Today's one thing", group: "Focus", blurb: "The one thing that matters most today. Tick it off.", size: "wide", theme: "bold", options: ["text"], mood: "serious" },
   // Links: they show this hub's own Link page. Work and Life each keep their own links.
   { id: "links-page", name: "Link page", group: "Links", blurb: "Your link page as you styled it: its theme, and a list or a grid.", size: "wide", theme: "classic", options: [], mood: "both" },
-  { id: "links-list", name: "Link list", group: "Links", blurb: "Your links as a clean list. Tap one to open it.", size: "wide", theme: "classic", options: [], mood: "both" },
   { id: "links-tiles", name: "Link tiles", group: "Links", blurb: "Your links as big tiles, two across.", size: "large", theme: "pastel", options: [], mood: "both" },
-  { id: "links-icons", name: "Link icons", group: "Links", blurb: "A row of round icons, one for each of your links.", size: "wide", theme: "midnight", options: [], mood: "both" },
 ];
-export const widgetDef = (id: string) => WIDGET_DEFS.find((d) => d.id === id);
+/** Widgets that said the same thing as another (the owner, Dec 30, 2026: "remove some of the repetitive ones"), and the
+ *  one that takes each one's place: anyone who had it on Home keeps a widget there, in the look they picked. */
+export const WIDGET_REPLACED: Readonly<Record<string, string>> = { "launch-lilac": "launch-grid", "launch-type": "launch-command", "analog-minimal": "analog", neon: "digital", "day-ring": "progress", "links-list": "links-page", "links-icons": "links-tiles" };
+/** A premium plugin's widget ("premium-crm"): every premium plugin has one (shared/premiumWidgets.ts, which also has
+ *  their names; it's loaded only when a widget needs it, so any well-formed id is kept here). */
+export const isPremiumWidget = (id: string) => /^premium-[a-z0-9][a-z0-9-]{1,39}$/.test(id);
+export const widgetDef = (raw: string): WidgetDef | undefined => {
+  const id = Object.prototype.hasOwnProperty.call(WIDGET_REPLACED, raw) ? WIDGET_REPLACED[raw] : raw;
+  return isPremiumWidget(id) ? { id, name: "Premium widget", group: "Premium", blurb: "", size: "wide", theme: "classic", options: [], mood: "both" } : WIDGET_DEFS.find((d) => d.id === id);
+};
 
 /** Cities for the world clocks: a name and its time zone. */
 export const WIDGET_CITIES: readonly { tz: string; city: string }[] = [

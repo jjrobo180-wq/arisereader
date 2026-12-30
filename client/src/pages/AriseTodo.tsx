@@ -122,7 +122,7 @@ import Quotes from "@/components/family-hub/Quotes";
 import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import PluginStore, { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
-import { OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, essentialsIds, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
+import { RETIRED_IDS, OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, essentialsIds, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
 import OfficeApp from "@/components/office/OfficeApp";
 import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
@@ -169,13 +169,13 @@ import { attachDoc } from "@shared/googleConnect";
 import { useEmailInbox } from "@/components/family-hub/EmailForward";
 import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import type { Forecast } from "@shared/lifePlugins";
-import { publishWidgets } from "@/lib/widgets";
+import { setAppBadge, publishWidgets } from "@/lib/widgets";
 import { refreshLaunchWidget } from "@/lib/duoLaunch";
-import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeScores, publishLifeWidgets, watchHubWidgetTaps } from "@/lib/duoBoard";
+import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeWidgets, watchHubWidgetTaps } from "@/lib/duoBoard";
 import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { scrollToFocus, setIntent } from "@/lib/deepLink";
-import { lifeInputFrom, lifeScore } from "@shared/lifeScore";
-import { lifeInsights, lifeWidgetData } from "@shared/lifeInsights";
+import { rememberPlayed, usePremiumWidgets } from "@/lib/premiumWidgets";
+import { isPremiumWidget } from "@shared/widgets";
 import { publishWatchPart, watchActions } from "@/lib/watch";
 import { TASK_EDITS, applyLifeWatch, lifeWatchPart } from "@shared/watchDuo";
 import { applyWatchToLife } from "@shared/watchEdits";
@@ -212,7 +212,6 @@ import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { LayoutGrid as LayoutGridIcon, PanelLeft, Palette } from "lucide-react";
 import { isPluginApp, isSuperApp, type SuperAppId } from "@shared/superApps";
-import LifeScoreApp from "@/components/family-hub/LifeScoreApp";
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import WikiFeed from "@/components/family-hub/WikiFeed";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
@@ -475,6 +474,10 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
 
 /** LifeHub is the person's own; FamilyHub ("family") is the same hub, shared by everyone in their family
  *  (server/familySpace.ts). `onFamilyPeople` opens the family's people and code (pages/FamilyHub.tsx). */
+/** The premium plugins and their widgets' keys (premiumKey in shared/premiumWidgets.ts, which loads later). */
+const PREMIUM_LIFE = PLUGINS.filter((p) => p.hub === "life" && p.tier === "premium" && !RETIRED_IDS.has(p.id));
+const premiumKeyOf = (id: string) => id.replace(/^(life|work)-/, "");
+
 export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family" | `custom:${string}`; onFamilyPeople?: () => void } = {}) {
   const familySpace = space === "family";
   /** Which hub's plugins this is, for Free's 3 (shared/todoPlan.ts): FamilyHub's count too since Dec 22, 2026. */
@@ -637,6 +640,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const [bankReview, setBankReview] = useState(false);
   /** The sections that are on (read by the "?go=" handler below, which is set up once). */
   const sectionsNow = useRef<readonly string[]>([]);
+  const openPluginNow = useRef<((key: string) => void) | null>(null);
   // A tapped reminder opens "#/lifehub?go=<section>[&view=today]" (shared/todoReminders.ts goUrl):
   // straight to the screen it's about, then the address is tidied so a refresh doesn't do it again.
   useEffect(() => {
@@ -709,6 +713,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         setStoreSharedBy((params.get("by") || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60));
         setStoreOpenApp(plugin || null);
         setStore(true);
+      }
+      // A premium plugin's widget (lib/premiumWidgets.ts): that plugin, or its Plugin Store page if it isn't added. The
+      // hub may still be opening (the tap started the app), so it waits for the first full drawing.
+      if (go === "plugin") {
+        const key = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80);
+        const tryOpen = (left: number) => { const f = openPluginNow.current; if (f) { dismissOverlays(); f(key); } else if (left > 0) window.setTimeout(() => tryOpen(left - 1), 200); };
+        if (key) tryOpen(75);
       }
       // An "@arise" ask is ready (a notification from server/todoAsks.ts): Tasks, on the Arise tab, opened on it.
       if (go === "asks") {
@@ -1119,14 +1130,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   };
   // Red dots (shared/pluginDots.ts): a plugin with something still to track today.
   const pluginDots = usePluginDots();
-  // Life Score (shared/lifeScore.ts) and what's left to track today (shared/lifeInsights.ts): its red count on the
-  // menu, the app icon and the Life Score widgets until everything's tracked.
-  const lifeTodos = useMemo(() => data.tasks.filter(t => !t.archived).map(t => ({ due: t.due, done: t.done })), [data.tasks]);
-  const lifeIn = useMemo(() => lifeInputFrom(family, lifeTodos), [family, lifeTodos]);
-  const lifeNow = useMemo(() => lifeScore(lifeIn, currentDay), [lifeIn, currentDay]);
-  const lifeLeft = useMemo(() => lifeInsights(lifeIn, lifeNow, currentDay), [lifeIn, lifeNow, currentDay]);
-  // Life Score shows what's left to track today as a red count until it's all done (and on the app icon).
-  const badge = (id: FamilySection) => id === "lifescore" ? lifeLeft.leftCount : id === "tasks" ? dueToday.length : id === "pills" ? pillsDue || (pluginDots.pills ?? 0) : id === "linked" ? linkInvites.length : (pluginDots[id] ?? 0);
+  // Life Score put a number on the app's icon; it's hidden now (Dec 30, 2026), so the number goes too, once.
+  useEffect(() => { try { if (!isNativeApp() || localStorage.getItem("arise-badge-cleared") === "1") return; localStorage.setItem("arise-badge-cleared", "1"); } catch { return; } void setAppBadge(0); }, []);
+  const badge = (id: FamilySection) => id === "tasks" ? dueToday.length : id === "pills" ? pillsDue || (pluginDots.pills ?? 0) : id === "linked" ? linkInvites.length : (pluginDots[id] ?? 0);
   const dotted = (id: FamilySection) => id !== "tasks" && id !== "linked" && (pluginDots[id] ?? 0) > 0;
   // How the family arranged the hub (Customize): the phone menu and Home, the same choices as WorkHub.
   // Installed Notes apps may be pinned to Home (see FamilyHome), so Customize keeps and names their tiles too.
@@ -1621,12 +1627,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         data.lists.map(l => ({ name: l.name, color: l.color, count: live.filter(t => !t.done && t.listId === l.id).length })), currentDay));
       // The Links widget: your Link page's links, each opening in Safari.
       publishDuoLinks("life", family.linkPage?.links || []);
-      // The Life Score widgets: today, the week, this year by month (worked out here, after the quiet second).
-      const dayOfYear = Math.round((Date.parse(`${currentDay}T12:00:00`) - Date.parse(`${currentDay.slice(0, 4)}-01-01T12:00:00`)) / 86_400_000) + 1;
-      publishLifeScores(lifeWidgetData(lifeNow, lifeScore(lifeIn, currentDay, dayOfYear), lifeLeft, currentDay));
     }, 1500);
     return () => window.clearTimeout(t);
-  }, [family, data.tasks, data.lists, currentDay, weatherFeed.data, lifeNow, lifeIn, lifeLeft]);
+  }, [family, data.tasks, data.lists, currentDay, weatherFeed.data]);
   // The full-screen quick launch widgets (lib/duoLaunch.ts): unread mail, the latest emails and unread chats, when
   // the app opens or comes back, and every five minutes while it's open.
   useEffect(() => {
@@ -1799,8 +1802,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "podster" ? null
     // Audiobooks, Music, Radio, Study Podster and Arise Social: parts of Podcasts that are their own plugins (Dec 12, 2026).
     : MEDIA_PLUGIN_BY_ID.has(shown) ? null
-    // Life Score reads everything: every hub's to-dos (with when they were made and done), WorkHub and the Health & Fitness diary.
-    : shown === "lifescore" ? <LifeScoreApp {...appProps} token={token} lifeTasks={data.tasks} lists={data.lists} familySpace={familySpace} />
     // Arise Feed: the week as a swipe feed; its cards check off to-dos and move them, and open the part they came from.
     : shown === "wiki" ? <WikiFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
     : shown === "screen" ? <ScreenFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
@@ -1829,6 +1830,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   useEffect(() => { installNowPlaying(); return () => closeNowPlaying(); }, []);
   useEffect(() => { setNowPlayingPlace(shown, npName); }, [shown, npName]);
   const nowPlayingState = useNowPlaying();
+  useEffect(() => { if (nowPlayingState) rememberPlayed(nowPlayingState.section, nowPlayingState.title, nowPlayingState.sub); }, [nowPlayingState?.section, nowPlayingState?.title, nowPlayingState?.sub]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
+  usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family, forecast: weatherFeed.data ?? null,
+    keys: PREMIUM_LIFE.filter((p) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)).map((p) => premiumKeyOf(p.id)),
+    board: (family.widgetBoard ?? []).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
   const audioSection: FamilySection | null = playsAudio(shown) ? shown : nowPlayingState && playsAudio(nowPlayingState.section) ? nowPlayingState.section as FamilySection : null;
   const audioPage = (s: FamilySection): ReactNode => s === "podster"
     ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="podster" name="Arise Podcasts"><Suspense fallback={superWaiting}><PodsterInDuo family={family} setFamily={setFamily} say={setMessage} night={night} start={startFor("podster")} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
@@ -1870,6 +1876,28 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
   const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
+  /** Opens an added plugin: from the Plugin Store, and from its widget (the "?go=plugin" links). */
+  const openPlugin = (p: Plugin) => {
+    const at = pluginOpens(p);
+    // A Health & Fitness tracker is its own app.
+    if (p.target.kind === "fitPart") { closeApps(); setKitOpen(`fit:${p.id}`); setStore(false); return; }
+    if (at && "section" in at) setSection(at.section);
+    if (p.target.kind === "brief") { setBriefOpen(true); setStore(false); return; }
+    if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; }
+    if (p.target.kind === "sheetsApp") { setSheetsAppOpen(p.target.id); setStore(false); return; }
+    if (p.target.kind === "officeApp") { setStore(false); const pro = proAppOf(p.target.href); if (pro) { closeApps(); setKitOpen(`pro:${pro}`); } else window.location.hash = p.target.href; return; }
+    if (p.target.kind === "driveApp") { setDriveOpen(true); setStore(false); return; }
+    if (p.target.kind === "dropApp") { setDropOpen(true); setStore(false); return; }
+    if (p.target.kind === "kit") { closeApps(); setKitOpen(p.target.id); setStore(false); return; }
+    if (p.target.kind === "webPlugin") { closeApps(); setKitOpen(`web:${p.target.id}`); setStore(false); return; }
+    if (p.target.kind === "assistantPro") { setStore(false); navigate("/billing"); return; }
+    // A widget's "section" is really Home, so land on its own part there once it has rendered,
+    // instead of just the top of a Home that might be long.
+    if (p.target.kind === "widget" && p.target.widget === "board") goToHomePart("widgets");
+    setStore(false);
+    if (p.target.kind === "assistant") setMessage("Tap the ✦ button at the bottom right to chat.");
+  };
+  openPluginNow.current = (key) => { const p = PREMIUM_LIFE.find((x) => premiumKeyOf(x.id) === key); if (p && isInstalledHere(p)) openPlugin(p); else { setStoreSharedBy(""); setStoreOpenApp(`life-${key}`); setStore(true); } };
   // One "added" message (Dec 23, 2026: the owner saw two): in the Plugin Store, the store says it (and only once the
   // plugin really is in); from anywhere else (Ari, a pack, a link), the hub does.
   const sayAdded = (msg: string) => { if (!store) setMessage(msg); };
@@ -2090,9 +2118,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                   className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:gap-3 sm:px-4 sm:text-sm ${dsk === "top" ? "" : "lg:w-full"} ${dsk === "compact" ? "lg:justify-center lg:px-0" : ""} ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${!kitOpen && !notesAppOpen && !sheetsAppOpen && shown === id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}
                 >
                   <MenuTile id={id}><Icon className="h-4 w-4" /></MenuTile><span className={`whitespace-nowrap ${dsk === "compact" ? "lg:sr-only" : ""}`}>{groupLabel(id, sections, SECTION_INFO[id].label)}</span>{dotted(id) ? <span className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff3b30] ring-2 ring-white/70" aria-label={`${badge(id)} to track`} data-testid={`life-dot-${id}`} />
-                    : badge(id) > 0 && (id === "lifescore"
-                      ? <span className="ml-auto rounded-full bg-rose-600 px-1.5 text-xs font-bold text-white" aria-label={`${badge(id)} left to track today`}>{badge(id)}</span>
-                      : <span className={`ml-auto rounded-lg px-1.5 text-xs font-semibold ${shown === id ? "text-white/70" : "opacity-65"}`}>{badge(id)}</span>)}
+                    : badge(id) > 0 && (<span className={`ml-auto rounded-lg px-1.5 text-xs font-semibold ${shown === id ? "text-white/70" : "opacity-65"}`}>{badge(id)}</span>)}
                 </button>
                 {dsk !== "compact" && dsk !== "top" && id !== "home" && <AppItemMenu name={SECTION_INFO[id].label} open={itemMenu === `s:${id}`} setOpen={(o) => setItemMenu(o ? `s:${id}` : null)} className="max-lg:hidden"
                   actions={[{ label: "Open", onPick: () => { closeApps(); goSection(id); } },
@@ -2222,26 +2248,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       isInstalled={isInstalledHere}
       kit={{ records: family.kit, setRecords: (update) => setFamily((f) => ({ ...f, kit: update(f.kit) })), today: currentDay, makeId }}
       onToggle={togglePlugin}
-      onOpen={(p: Plugin) => {
-        const at = pluginOpens(p);
-        // A Health & Fitness tracker is its own app.
-        if (p.target.kind === "fitPart") { closeApps(); setKitOpen(`fit:${p.id}`); setStore(false); return; }
-        if (at && "section" in at) setSection(at.section);
-        if (p.target.kind === "brief") { setBriefOpen(true); setStore(false); return; }
-        if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; }
-        if (p.target.kind === "sheetsApp") { setSheetsAppOpen(p.target.id); setStore(false); return; }
-        if (p.target.kind === "officeApp") { setStore(false); const pro = proAppOf(p.target.href); if (pro) { closeApps(); setKitOpen(`pro:${pro}`); } else window.location.hash = p.target.href; return; }
-        if (p.target.kind === "driveApp") { setDriveOpen(true); setStore(false); return; }
-        if (p.target.kind === "dropApp") { setDropOpen(true); setStore(false); return; }
-        if (p.target.kind === "kit") { closeApps(); setKitOpen(p.target.id); setStore(false); return; }
-        if (p.target.kind === "webPlugin") { closeApps(); setKitOpen(`web:${p.target.id}`); setStore(false); return; }
-        if (p.target.kind === "assistantPro") { setStore(false); navigate("/billing"); return; }
-        // A widget's "section" is really Home, so land on its own part there once it has rendered,
-        // instead of just the top of a Home that might be long.
-        if (p.target.kind === "widget" && p.target.widget === "board") goToHomePart("widgets");
-        setStore(false);
-        if (p.target.kind === "assistant") setMessage("Tap the ✦ button at the bottom right to chat.");
-      }}
+      onOpen={openPlugin}
       onClose={() => { setStore(false); setStoreOpenApp(null); setStoreSharedBy(""); }}
       onUseTemplate={(t) => { const copy = tableFromTemplate(t); setFamily((f) => ({ ...f, tables: [copy, ...cleanTables(f.tables)] })); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); setMessage(`${t.name} added. It's yours to change.`); }}
       notesApp={{

@@ -34,7 +34,7 @@ type Logged = { name: string; kcal: number; p: number; c: number; f: number; ser
 const FILTERS: { id: FeedCat | "all"; label: string }[] = [
   { id: "all", label: "For you" }, { id: "todo", label: "To-dos" }, { id: "week", label: "This week" }, { id: "food", label: "Food" }, { id: "fit", label: "Fitness" },
   { id: "health", label: "Health" }, { id: "faith", label: "Faith" }, { id: "pods", label: "Podcasts" }, { id: "money", label: "Money" }, { id: "home", label: "Home" },
-  { id: "ideas", label: "Ideas" }, { id: "learn", label: "Learn" }, { id: "score", label: "Life Score" }, { id: "mind", label: "Mind" },
+  { id: "ideas", label: "Ideas" }, { id: "learn", label: "Learn" }, { id: "score", label: "Your numbers" }, { id: "mind", label: "Mind" },
 ];
 const SNOOZE = "arise-feed-snoozed";
 const readSnoozed = (today: string): Set<string> => { try { const v = JSON.parse(localStorage.getItem(SNOOZE) || "{}"); return new Set(Object.keys(v).filter((k) => v[k] >= today)); } catch { return new Set(); } };
@@ -292,7 +292,7 @@ export function FeedPage({ c, pos, handled, live, act, active }: { c: FeedCard; 
         <p className="max-w-sm text-[17px] leading-7 text-white/70">{c.body}</p>
         <div className="mt-2 flex items-center gap-4">
           {c.big && <Ring pct={c.pct ?? 0} color={c.accent} size={92}><span className={`${H} text-[26px]`}>{c.big}</span></Ring>}
-          <div><p className="text-[15px] font-bold">{c.big ? "Life Score" : "This week"}</p><p className="text-sm text-white/65">{c.sub}</p></div>
+          <div><p className="text-[15px] font-bold">This week</p><p className="text-sm text-white/65">{c.sub}</p></div>
         </div>
         <p className="mt-6 text-sm font-semibold text-white/50">Swipe up ↑</p>
       </>}
@@ -420,7 +420,7 @@ export function FeedPage({ c, pos, handled, live, act, active }: { c: FeedCard; 
         <h2 className={`${H} text-[34px]`}>{c.title}</h2>
         <div className="grid grid-cols-6 gap-2">{Array.from({ length: 11 }, (_, v) => <button key={v} type="button" onClick={() => act.checkIn(c, v)} aria-pressed={handled === String(v)} className="h-12 rounded-2xl text-base font-bold" style={{ background: handled === String(v) ? c.accent : "rgba(255,255,255,0.12)", color: handled === String(v) ? "#082f49" : "#fff" }}>{v}</button>)}</div>
         <div className="flex justify-between text-xs text-white/55"><span>0 · {c.low}</span><span>10 · {c.high}</span></div>
-        <p className="text-[15px] text-white/70">{handled ? "Saved to your Life Score." : "One tap. It feeds your Life Score and Patterns."}</p>
+        <p className="text-[15px] text-white/70">{handled ? "Saved." : "One tap."}</p>
       </>}
 
       {(c.kind === "gratitude" || c.kind === "journal") && <Writer c={c} done={isDone} onWrite={(t) => act.write(c, t)} />}
@@ -598,7 +598,7 @@ function WorkoutRun({ c, w, active, done, onLog }: { c: FeedCard; w: FeedWorkout
 const ACTS = [{ name: "Walk", met: 4.3 }, { name: "Run", met: 9.8 }, { name: "Strength training", met: 3.5 }, { name: "Cycling", met: 8 }, { name: "Yoga", met: 2.5 }, { name: "HIIT", met: 8 }, { name: "Sports", met: 6.5 }, { name: "Yard work", met: 4 }];
 function Activity({ c, done, onLog }: { c: FeedCard; done: boolean; onLog: (name: string, met: number, mins: number) => void }) {
   const [a, setA] = useState(ACTS.find((x) => x.name === c.sub) ?? ACTS[0]);
-  if (done) return <><h2 className={`${H} text-[34px]`}>Logged.</h2><p className="text-[17px] font-semibold" style={{ color: c.accent }}>It counts toward your exercise in Life Score.</p></>;
+  if (done) return <><h2 className={`${H} text-[34px]`}>Logged.</h2><p className="text-[17px] font-semibold" style={{ color: c.accent }}>It's in your diary.</p></>;
   return <>
     <h2 className={`${H} text-[34px]`}>{c.title}</h2>
     <div className="flex flex-wrap gap-2">{ACTS.map((x) => <button key={x.name} type="button" onClick={() => setA(x)} aria-pressed={a.name === x.name} className="min-h-10 rounded-full px-3.5 text-sm font-bold" style={{ background: a.name === x.name ? c.accent : "rgba(255,255,255,0.12)", color: a.name === x.name ? "#2d0f0f" : "#fff" }}>{x.name}</button>)}</div>

@@ -3,7 +3,7 @@
 // tasks that matter now, this week and this month. Sent as a slot named "duo.board" next to the other slots.
 // Pure (apart from publishDuoBoard), so it's tested.
 import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
-import { setAppBadge, watchWidgetActions, type WidgetTap } from "@/lib/widgets";
+import { watchWidgetActions, type WidgetTap } from "@/lib/widgets";
 import { cleanLifeWidgets } from "@shared/lifeWidgets";
 
 export type BoardTask = { id: string; title: string; due: string; time: string; done: boolean; listName?: string; completedAt?: string };
@@ -121,8 +121,6 @@ export function publishDuoLinks(hub: "life" | "work", links: { id: string; title
   publishRaw({ id: hub === "work" ? "duo.links.work" : "duo.links", title: "Links", value: String(list.length), links: list });
 }
 
-/** The Life Score widgets (native/widget-extension/DuoScores.swift) read this one "duo.scores" slot (made by
- *  shared/lifeInsights.ts lifeWidgetData). */
 /** Todo Super App's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
 export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData): void {
   publishRaw({ id: "duo.fit", title: "Health & Fitness", value: `${fit.food.left}`, fit });
@@ -133,16 +131,8 @@ export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData)
 const lifeParts: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date"> = {};
 export function publishLifeWidgets(part: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date">): void {
   Object.assign(lifeParts, part);
+  if (part.acct) void import("@/lib/premiumWidgets").then((m) => m.rememberAcct(part.acct!)).catch(() => {});
   const d = new Date();
   const life = cleanLifeWidgets({ date: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), ...lifeParts });
   publishRaw({ id: "duo.life", title: "Life", value: life.acct ? `${life.acct.done}/${life.acct.due}` : "", life });
-}
-
-export function publishLifeScores(scores: ReturnType<typeof import("@shared/lifeInsights").lifeWidgetData>): void {
-  publishRaw({ id: "duo.scores", title: "Life Score", value: `${scores.today}`, scores: {
-    ...scores, next: cut(scores.next, 70), tip: cut(scores.tip, 80),
-    left: scores.left.map((l) => ({ ...l, what: cut(l.what, 70) })),
-  } });
-  // And on the app icon, the way Messages shows unread ones (native/arise-widgets: setBadge).
-  void setAppBadge(scores.leftCount);
 }

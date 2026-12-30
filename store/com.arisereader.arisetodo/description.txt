@@ -19,7 +19,7 @@ BUILT-IN APPS
 - Arise Podcasts: podcasts and public-domain audiobooks.
 
 LIFEHUB
-Bills, budget, calendar, meals, habits, health, notes, journal and Life Score.
+Bills, budget, calendar, meals, habits, health, notes and journal.
 
 FAMILYHUB
 One shared space for the household: chores, routines, shared lists, potty training and accountability check-ins.

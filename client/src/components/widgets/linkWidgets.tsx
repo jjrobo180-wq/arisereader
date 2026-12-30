@@ -70,16 +70,7 @@ function Tiles({ links, look, extra, onOpen, cols = 2 }: { links: PageLink[]; lo
   </div>;
 }
 
-function Icons({ links, look, extra, onOpen }: { links: PageLink[]; look: Look; extra: number; onOpen?: () => void }) {
-  return <div className="flex h-full min-h-0 flex-col justify-center gap-2" data-testid="links-widget-icons">
-    <div className="flex flex-wrap gap-2.5">
-      {links.map((l) => <a key={l.id} {...open(l.url)} title={l.title} aria-label={l.title} className="grid h-11 w-11 place-items-center rounded-2xl" style={{ background: look.row, color: look.text }}><LinkIcon l={l} look={look} size={30} /></a>)}
-    </div>
-    <More extra={extra} color={look.sub} onOpen={onOpen} />
-  </div>;
-}
-
-/** The face of a Links widget (`links-page`, `links-list`, `links-tiles` or `links-icons`). */
+/** The face of a Links widget (`links-page` or `links-tiles`). */
 export function LinksFace({ type, t, size }: { type: string; t: WidgetTheme; size: WidgetSize }) {
   const ctx = useContext(Ctx);
   const real = ctx?.page.links ?? [];
@@ -113,8 +104,7 @@ export function LinksFace({ type, t, size }: { type: string; t: WidgetTheme; siz
     </div>;
   }
   const look = lookOf(t);
-  if (sample) return <div className="flex h-full flex-col gap-2"><div className="min-h-0 flex-1 overflow-hidden opacity-70">{type === "links-tiles" ? <Tiles links={shown.slice(0, 2)} look={look} extra={0} /> : type === "links-icons" ? <Icons links={shown} look={look} extra={0} /> : <Rows links={shown.slice(0, 2)} look={look} compact extra={0} />}</div><Empty t={t} onOpen={onOpen} /></div>;
+  if (sample) return <div className="flex h-full flex-col gap-2"><div className="min-h-0 flex-1 overflow-hidden opacity-70">{type === "links-tiles" ? <Tiles links={shown.slice(0, 2)} look={look} extra={0} /> : <Rows links={shown.slice(0, 2)} look={look} compact extra={0} />}</div><Empty t={t} onOpen={onOpen} /></div>;
   if (type === "links-tiles") return <Tiles links={shown} look={look} extra={extra} onOpen={onOpen} cols={size === "wide" ? 4 : 2} />;
-  if (type === "links-icons") return <Icons links={shown} look={look} extra={extra} onOpen={onOpen} />;
   return <Rows links={shown} look={look} extra={extra} onOpen={onOpen} compact={size === "small"} />;
 }

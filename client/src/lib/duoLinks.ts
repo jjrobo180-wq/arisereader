@@ -48,6 +48,25 @@ export function listenForDuoLinks(open: (section: string) => void): void {
   void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));
 }
 
+/** A premium plugin's widget ("open?s=p-crm", native/widget-extension/DuoPremium.swift): that plugin, in the hub on
+ *  screen (LifeHub otherwise). Set once at start-up (main.tsx). */
+export function premiumLinkHash(url: string, hash: string): string | null {
+  const link = readDuoLink(url);
+  if (link?.kind !== "section" || !/^p-[a-z0-9]/.test(link.section)) return null;
+  const hub = /^#\/(lifehub|familyhub|workhub)/i.exec(hash)?.[1].toLowerCase() ?? "lifehub";
+  return `#/${hub}?go=plugin&plugin=${encodeURIComponent(link.section.slice(2))}`;
+}
+export function listenForPremiumLinks(): void {
+  const run = (url?: string, launch = false) => {
+    const to = url ? premiumLinkHash(url, window.location.hash) : null;
+    if (!to) return;
+    if (launch) { try { if (sessionStorage.getItem("duo-premium-launch") === url) return; sessionStorage.setItem("duo-premium-launch", url!); } catch { /* open it */ } }
+    window.location.hash = to.slice(1);
+  };
+  nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url, true)).catch(() => {});
+  void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));
+}
+
 /** Link widget taps open Safari from anywhere in the app (WorkHub, LifeHub, any screen): set once at start-up (main.tsx). */
 export function listenForWidgetWebLinks(): void {
   let last = "";

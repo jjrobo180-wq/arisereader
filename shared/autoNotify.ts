@@ -1,7 +1,7 @@
 // Automatic notifications, like Duolingo's (the owner, Dec 29, 2026: "create automated notifications for users like
 // duolingo ... i also want to see the automated notifications you'll send day by day in the admin area").
 //
-// Five kinds, each with its own words the admin can change (Arise Admin › Automatic notifications):
+// Six kinds, each with its own words the admin can change (Arise Admin › Automatic notifications):
 //   daily     A daily reminder near the hour the person usually opens the app, on a day they haven't yet,
 //             if they used it yesterday or the day before.
 //   streak    "Your 6-day streak ends tonight" at 8:30 PM, when they have a streak of 2 days or more and haven't
@@ -9,11 +9,14 @@
 //   comeback  After 3, 7, 14 and 30 days away, one each, at 6 PM; then nothing more.
 //   welcome   Tips on the first three days after signing up, at 11 AM, on a day they haven't opened the app yet.
 //   weekly    Sunday at 5 PM: how many days of the week they showed up.
+//   widgets   Once ever, at noon: the Home Screen widgets (the owner, Dec 30, 2026). Only to iPhone app users who have
+//             settled in: four days or more since signing up (the welcome tips are over), opened on three days or
+//             more, and still coming back.
 // Never more than two a day for one person, never in quiet hours (9:30 PM to 8 AM, their own time), never to anyone
 // who turned them off (Notifications › Reminders and streaks), and only to devices that have notifications on.
 // Pure rules here (tests/auto-notify.test.ts); server/autoNotify.ts reads the people and sends.
 
-export type CampaignId = "daily" | "streak" | "comeback" | "welcome" | "weekly";
+export type CampaignId = "daily" | "streak" | "comeback" | "welcome" | "weekly" | "widgets";
 export type AutoMsg = { title: string; body: string };
 export type AutoConfig = { on: boolean; campaigns: Record<CampaignId, { on: boolean; messages: AutoMsg[] }> };
 
@@ -23,6 +26,7 @@ export const CAMPAIGNS: { id: CampaignId; label: string; who: string; when: stri
   { id: "comeback", label: "Come back", who: "Away 3, 7, 14 or 30 days (one message for each)", when: "6 PM their time", steps: [3, 7, 14, 30], stepLabel: (n) => `${n} days away` },
   { id: "welcome", label: "New here: tips", who: "The first three days after signing up, not opened that day", when: "11 AM their time", steps: [1, 2, 3], stepLabel: (n) => `Day ${n} after signing up` },
   { id: "weekly", label: "Weekly recap", who: "Opened the app at least once that week", when: "Sundays, 5 PM their time" },
+  { id: "widgets", label: "Try the widgets", who: "iPhone app users, once ever: 4 days or more after signing up, opened on 3 days or more, here in the last 2 days", when: "12 PM their time" },
 ];
 export const CAMPAIGN_IDS = CAMPAIGNS.map((c) => c.id);
 /** The words that fill in: {name} first name, {streak} days in a row, {next} one more, {days} days away or this week. */
@@ -59,6 +63,9 @@ export const DEFAULT_AUTO: AutoConfig = {
     weekly: { on: true, messages: [
       { title: "Your week: {days} of 7 days", body: "You showed up {days} days this week. Here's to the next one." },
       { title: "Week done, {name}", body: "{days} days in your hub this week. Plan next week in two minutes." },
+    ] },
+    widgets: { on: true, messages: [
+      { title: "Put your day on your Home Screen", body: "There's a big collection of widgets for tasks, calendar, fitness and more. Touch and hold your Home Screen, tap Edit, then Add Widget." },
     ] },
   },
 };
@@ -116,6 +123,10 @@ export type Person = {
   firstDay: string;
   /** The hour they usually first open the app, 0-23, if known. */
   usualHour: number | null;
+  /** They use the iPhone app (it has a Home Screen to put widgets on). */
+  iphone?: boolean;
+  /** They've had the widgets message: it's sent once ever. */
+  toldWidgets?: boolean;
 };
 export type State = { activeToday: boolean; lastDay: string | null; daysAway: number; streak: number; weekDays: number };
 
@@ -137,6 +148,7 @@ export function sendMinute(id: CampaignId, usualHour: number | null): number {
   if (id === "streak") return 20 * 60 + 30;
   if (id === "comeback") return 18 * 60;
   if (id === "welcome") return 11 * 60;
+  if (id === "widgets") return 12 * 60;
   return 17 * 60;
 }
 
@@ -159,6 +171,8 @@ export function fill(m: AutoMsg, v: { name?: string; streak?: number; days?: num
 
 /** Would this kind go to this person on `day`, given where they stand? (Not the time of day: see dueNow.) */
 export function wants(id: CampaignId, p: Person, s: State, day: string): { step?: number } | null {
+  // About the app, not a nudge to open it: fine on a day they've been here.
+  if (id === "widgets") return p.iphone && !p.toldWidgets && between(p.firstDay, day) >= 4 && p.days.size >= 3 && !!s.lastDay && s.daysAway <= 2 ? {} : null;
   if (s.activeToday && id !== "weekly") return null;
   if (id === "daily") return s.lastDay && (s.daysAway === 1 || s.daysAway === 2) ? {} : null;
   if (id === "streak") return s.streak >= 2 && s.daysAway === 1 ? {} : null;
@@ -167,7 +181,7 @@ export function wants(id: CampaignId, p: Person, s: State, day: string): { step?
   return weekday(day) === 0 && s.weekDays >= 1 ? {} : null;
 }
 
-const ORDER: CampaignId[] = ["comeback", "welcome", "weekly", "daily", "streak"];
+const ORDER: CampaignId[] = ["comeback", "welcome", "widgets", "weekly", "daily", "streak"];
 export const MAX_PER_DAY = 2;
 
 /** What to send this person now: kinds whose time has come today (within two hours, outside quiet hours), not sent
@@ -178,7 +192,7 @@ export function dueNow(config: AutoConfig, p: Person, now: { day: string; minute
   for (const id of ORDER) {
     if (!config.campaigns[id].on || sentToday.includes(id)) continue;
     // The daily reminder and the welcome tip are one each a day between them; so are the comeback and the daily one.
-    if ((id === "daily" && (sentToday.includes("welcome") || sentToday.includes("comeback"))) || (id === "welcome" && sentToday.includes("daily"))) continue;
+    if ((id === "daily" && (sentToday.includes("welcome") || sentToday.includes("comeback") || sentToday.includes("widgets"))) || (id === "welcome" && sentToday.includes("daily"))) continue;
     const at = sendMinute(id, p.usualHour);
     if (now.minutes < at || now.minutes >= at + 120) continue;
     const w = wants(id, p, s, now.day);
@@ -196,6 +210,8 @@ export type PlanDay = { day: string; items: PlanItem[] };
  *  if nobody opens the app again, which is exact for "Come back" and "New here", and an upper bound for the others. */
 export function planDays(config: AutoConfig, people: Person[], today: string, n = 14): PlanDay[] {
   const out: PlanDay[] = [];
+  // The widgets message goes to each person once, on the first day it can.
+  const told = new Set<number>();
   for (let i = 0; i < n; i++) {
     const day = plusDays(today, i);
     const items: PlanItem[] = [];
@@ -205,7 +221,9 @@ export function planDays(config: AutoConfig, people: Person[], today: string, n 
       let count = 0;
       for (const p of people) {
         const s = stateOf(p, day);
-        if (wants(c.id, p, s, day)) count++;
+        if (!wants(c.id, p, s, day)) continue;
+        if (c.id === "widgets") { if (told.has(p.userId)) continue; told.add(p.userId); }
+        count++;
       }
       const messages = c.steps
         ? c.steps.map((st) => ({ step: c.stepLabel!(st), ...pick(config, c.id, day, st) }))

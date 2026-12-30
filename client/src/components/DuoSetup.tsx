@@ -113,7 +113,7 @@ export function typicalDay(plan: LifePlan | null): { shown: PlanReminder[]; more
   return { shown: [...new Set(pick)].map((k) => all[k]), more: all.length - 6 };
 }
 
-type Page = "look" | "goals" | "schedule" | "routine" | "apps" | "notify" | "connect" | "first";
+type Page = "look" | "goals" | "schedule" | "routine" | "apps" | "widgets" | "notify" | "connect" | "first";
 
 export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily, unlimited, room, onConnectCalendar, onFirstTask, onClose }: {
   userId: number | string;
@@ -167,7 +167,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   const connectRows = useConnectRows(onConnectCalendar);
   const askConnect = native && connectRows.some((r) => r.show);
   // Setup ends with their first real task (Dec 28, 2026: most new people left after three minutes without one).
-  const order: Page[] = ["look", "goals", "schedule", "routine", "apps", ...(askNotify ? ["notify" as const] : []), ...(askConnect ? ["connect" as const] : []), ...(onFirstTask ? ["first" as const] : [])];
+  const order: Page[] = ["look", "goals", "schedule", "routine", "apps", "widgets", ...(askNotify ? ["notify" as const] : []), ...(askConnect ? ["connect" as const] : []), ...(onFirstTask ? ["first" as const] : [])];
 
   const finish = (first?: string) => {
     if (leaving) return;
@@ -217,6 +217,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     : page === "routine" ? <RoutinePage plan={plan} onEdit={back} onNext={() => onward("routine")} />
     : page === "apps" ? <AppsPage onBack={back} starters={starters} picked={picked} setPicked={setPicked} uses={uses} roomLeft={roomLeft} unlimited={unlimited} room={room}
         onNext={() => { addPicked(); onward("apps"); }} last={order[order.length - 1] === "apps"} />
+    : page === "widgets" ? <WidgetsPage native={native} onBack={back} onNext={() => onward("widgets")} last={order[order.length - 1] === "widgets"} />
     : page === "notify" ? <NotifyPage onNext={() => onward("notify")} last={order[order.length - 1] === "notify"} />
     : page === "connect" ? <ConnectPage rows={connectRows} onBack={back} onNext={() => onward("connect")} />
     : <FirstTaskPage focuses={focuses} onAdd={addFirst} onSkip={() => finish()} />;
@@ -429,6 +430,29 @@ function AppsPage({ onBack, starters, picked, setPicked, uses, roomLeft, unlimit
       <p className="mb-2.5 text-center text-[13px]" style={{ color: IOS.soft }} aria-live="polite" data-testid="setup-free-note">{count}</p>
       <IosButton onClick={onNext} haptic={last ? "success" : "medium"} testId="duo-setup-next">Continue</IosButton>
     </div>
+  </div>;
+}
+
+/** The widgets (the owner, Dec 30, 2026: "during new user setup mention the huge collection of widgets"): four of them
+ *  drawn the way they look (native/widget-extension/DuoPremium.swift), and how to add one. The numbers in them are examples. */
+function WidgetsPage({ native, onBack, onNext, last }: { native: boolean; onBack: () => void; onNext: () => void; last: boolean }) {
+  const card = "ios-drop rounded-[22px] bg-white p-3.5 text-left";
+  const shadow = { boxShadow: "0 1px 1px rgba(0,0,0,.03), 0 8px 24px rgba(60,40,140,.10)" };
+  const head = (name: string, color: string, path: string) => <span className="flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: IOS.soft }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>{name}</span>;
+  const row = (t: string, d: string, done = false) => <span className="flex items-center gap-2 text-[13px] font-medium"><svg width="15" height="15" viewBox="0 0 16 16" className="shrink-0"><circle cx="8" cy="8" r="7" fill={done ? IOS.accent : "none"} stroke={done ? IOS.accent : "#b8b8bf"} strokeWidth="1.4" />{done && <path d="m5 8.2 2 2 4-4.2" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}</svg><span className="min-w-0 flex-1 truncate">{t}</span><span className="text-[12px]" style={{ color: IOS.soft }}>{d}</span></span>;
+  return <div className={`flex h-full flex-col ${BOTTOM}`} data-testid="setup-widgets">
+    <div className="flex shrink-0 flex-col justify-center rounded-b-[36px] bg-[#eeeafd] px-5 pb-6 pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)]" style={{ height: "min(470px, 56dvh)" }}>
+      <IosNav onBack={onBack} />
+      <div className="mx-auto grid w-full max-w-[340px] grid-cols-2 gap-3" aria-hidden="true">
+        <div className={`${card} flex aspect-square flex-col`} style={shadow}>{head("Budget & Money", "#059669", "M3 7h18v12H3zM3 7l3-3h12v3M16 13h2")}<span className="mt-auto text-[30px] font-bold leading-none">$482</span><span className="mt-1.5 text-[12px]" style={{ color: IOS.soft }}>left this month</span></div>
+        <div className={`${card} flex aspect-square flex-col`} style={{ ...shadow, animationDelay: ".08s" }}>{head("Sleep Score", "#6366f1", "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z")}<span className="mt-auto text-[30px] font-bold leading-none">84</span><span className="mt-2.5 flex h-9 items-end gap-1.5">{[62, 50, 78, 88, 58, 70, 80].map((h, i) => <span key={i} className="flex-1 rounded-[3px]" style={{ height: `${h}%`, background: "#6366f1", opacity: i === 6 ? 1 : 0.35 }} />)}</span></div>
+        <div className={`${card} col-span-2 flex flex-col gap-2`} style={{ ...shadow, animationDelay: ".16s" }}>{head("Habit Goals", "#111113", "M4 9V8a3 3 0 0 1 3-3h11l-3-3M20 15v1a3 3 0 0 1-3 3H6l3 3")}{row("Read 10 pages", "12 days", true)}{row("Walk after dinner", "5 days")}{row("In bed by 10:30", "3 days")}</div>
+      </div>
+    </div>
+    <div className="px-8 pt-7"><IosTitle title="A widget for everything" sub={native ? "More than 100 for your Home Screen and Lock Screen. Every premium plugin comes with its own." : "More than 100 for your Home page, and for your iPhone. Every premium plugin comes with its own."} /></div>
+    <p className="mx-8 mt-3 text-center text-[13px] leading-[1.45]" style={{ color: IOS.soft }}>{native ? "To add one, touch and hold your Home Screen, tap Edit, then Add Widget." : "To add one, open the Plugin Store, add Widgets, then pick from the gallery on Home."}</p>
+    <div className="flex-1" />
+    <div className="px-6"><IosButton onClick={onNext} haptic={last ? "success" : "medium"} testId="duo-setup-next">Continue</IosButton></div>
   </div>;
 }
 

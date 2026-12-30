@@ -51,6 +51,26 @@ test("sending: at their time, never at night, at most two a day, one kind once a
   assert.notEqual(dueNow(off, p, { day: TODAY, minutes: 9 * 60 + 5 }, [])?.id, "daily", "one kind off");
 });
 
+test("the widgets message: once ever, to settled iPhone users, at noon", () => {
+  const p = person([back(1), back(3), back(5)], { firstDay: back(5), iphone: true });
+  assert.ok(wants("widgets", p, stateOf(p, TODAY), TODAY));
+  const noon = { day: TODAY, minutes: 12 * 60 + 5 };
+  const d = dueNow(DEFAULT_AUTO, p, noon, []);
+  assert.equal(d?.id, "widgets"); assert.match(d!.msg.body, /Add Widget/);
+  const no = (x: Partial<Person>, days = [back(1), back(3), back(5)]) => { const q = person(days, { firstDay: back(5), iphone: true, ...x }); return wants("widgets", q, stateOf(q, TODAY), TODAY); };
+  assert.equal(no({ iphone: false }), null, "not on the website");
+  assert.equal(no({ toldWidgets: true }), null, "never twice");
+  assert.equal(no({ firstDay: back(3) }), null, "not while the welcome tips are still going");
+  assert.equal(no({}, [back(1), back(5)]), null, "not before they've used it a few days");
+  assert.equal(no({}, [back(8), back(9), back(10)]), null, "not to someone who's gone");
+  assert.ok(no({}, [TODAY, back(1), back(2)]), "fine on a day they've been here");
+  // The admin's plan counts each person once, and the server remembers who's had it.
+  const plan = planDays(DEFAULT_AUTO, [p], TODAY, 5).map((x) => x.items.find((i) => i.id === "widgets")!.people);
+  assert.deepEqual(plan, [1, 0, 0, 0, 0]);
+  const srv = read("server/autoNotify.ts");
+  assert.match(srv, /auto_notify_widgets_/); assert.match(srv, /go=store&plugin=/);
+});
+
 test("words: the same message for everyone each day, names and numbers filled in, no name left dangling", () => {
   assert.deepEqual(pick(DEFAULT_AUTO, "daily", TODAY), pick(DEFAULT_AUTO, "daily", TODAY));
   assert.notDeepEqual(pick(DEFAULT_AUTO, "daily", TODAY), pick(DEFAULT_AUTO, "daily", plusDays(TODAY, 1)), "a different one each day");

@@ -25,7 +25,7 @@ export default function FeedThemePreview({ small = false }: { small?: boolean })
         {!small && <p className="mt-[3%] leading-snug text-white/60" style={{ fontSize: 9 }}>Your whole life, one card at a time. Swipe up.</p>}
         <div className={`flex items-center gap-[5%] ${small ? "mt-[3%]" : "mt-[6%]"}`}>
           <span className={`grid aspect-square place-items-center ${small ? "w-[18%]" : "w-[24%]"} rounded-full font-bold text-white`} style={{ background: "conic-gradient(#c6f432 0 54%, rgba(255,255,255,.12) 54% 100%)", fontSize: small ? 7 : 11 }}><span className="grid h-[78%] w-[78%] place-items-center rounded-full bg-[#0e0e12]">54</span></span>
-          <span className="font-bold text-white" style={{ fontSize: small ? 6 : 9.5 }}>Life Score</span>
+          <span className="font-bold text-white" style={{ fontSize: small ? 6 : 9.5 }}>Done today</span>
         </div>
       </div>
       {/* The next card peeking up, the way the feed scrolls */}

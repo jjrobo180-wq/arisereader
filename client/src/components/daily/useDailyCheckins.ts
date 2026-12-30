@@ -5,6 +5,7 @@
 // (each tick says who). Every action writes to the plugin itself.
 import { fitWidgetData } from "@/lib/fitWidgets";
 import { publishFitWidgets } from "@/lib/duoBoard";
+import { setPremiumFit } from "@/lib/premiumWidgets";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setPluginDots } from "@/lib/pluginDots";
 import { pendingDots } from "@shared/pluginDots";
@@ -199,6 +200,7 @@ export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFa
   useEffect(() => {
     if (!on.cooked) return;
     // Food, Workouts, Food Stats, Fitness Stats and the Lock Screen ones (Dec 13, 2026; native/widget-extension/DuoFit.swift).
+    setPremiumFit(fit);
     const t = window.setTimeout(() => publishFitWidgets(fitWidgetData(fit, fit.weights.length ? fit.weights[fit.weights.length - 1].kg : undefined)), 1500);
     return () => window.clearTimeout(t);
   }, [fit, on.cooked]);

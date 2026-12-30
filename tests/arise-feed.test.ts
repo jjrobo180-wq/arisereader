@@ -32,7 +32,7 @@ test("the real things come first, most urgent first, with the right actions", ()
   assert.equal(c[0].doneable, false, "WorkHub to-dos open in WorkHub");
   assert.equal(c[1].title, "Print Emmett Till test");
   assert.equal(c[1].doneable, true);
-  for (const k of ["pill", "event", "chore", "water", "rings", "sleep", "habit", "bill", "checkin", "birthday", "goal", "jar", "podcast"]) assert.ok(kinds.includes(k as any), k);
+  for (const k of ["pill", "event", "chore", "water", "rings", "sleep", "habit", "bill", "birthday", "goal", "jar", "podcast"]) assert.ok(kinds.includes(k as any), k);
   assert.ok(kinds.indexOf("pill") < kinds.indexOf("water"), "medicines before water");
   const ev = c.filter((x) => x.kind === "event").map((x) => x.title);
   assert.deepEqual(ev, ["Staff lunch", "IEP meeting"], "today's events, then the week's");
@@ -48,7 +48,7 @@ test("it never runs out: every page has fresh cards, ids never collide", () => {
   }
   const all = Array.from({ length: 10 }, (_, i) => discoverCards(ctx, i + 1)).flat();
   const kinds = new Set(all.map((c) => c.kind));
-  for (const k of ["mind", "tip", "gratitude", "journal", "checkin", "memory"]) assert.ok(kinds.has(k as any), k);
+  for (const k of ["mind", "tip", "gratitude", "journal", "memory"]) assert.ok(kinds.has(k as any), k);
   assert.deepEqual(discoverCards(ctx, 3).map((c) => c.id), discoverCards(ctx, 3).map((c) => c.id), "the same page twice is the same");
 });
 

@@ -85,7 +85,8 @@ export const HEALTH_SECTIONS: readonly FamilySection[] = ["health", "cycle", "pi
 // each their own app (shared/fitGroups.ts). The Health & Fitness data stays; only the app is gone.
 // "dailyhub": Daily Reads is News, Today in history, What's trending and Dictionary again, each its own plugin (the
 // owner, Dec 15, 2026). The pages someone picked inside it stay on, now each in the menu.
-export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", ...HEALTH_SECTIONS];
+// "lifescore": hidden, with its widgets and badge (the owner, Dec 30, 2026); what it reads stays where it was.
+export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", "lifescore", ...HEALTH_SECTIONS];
 export const orderedToggleable = (f: Pick<Family, "sectionOrder">): FamilySection[] => cleanSectionOrder(f.sectionOrder).filter((s) => !RETIRED_SECTIONS.includes(s));
 
 export type Member = { id: string; name: string; emoji: string; color: string; kind: "adult" | "kid" };

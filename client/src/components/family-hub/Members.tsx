@@ -26,7 +26,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   stepquizzes: { label: "Step-by-step quizzes", detail: "A reading part, then its question; right or wrong straight away", icon: <ClipboardCheck size={17} /> },
   teamchat: { label: "Arise Messenger", detail: "Chat with teams, channels, group chats, files and meetings", icon: <MessagesSquare size={17} /> },
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
-  feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
+  feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health and money", icon: <SmartphoneFeed size={17} /> },
   safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
   sports: { label: "Sports", detail: "Your teams, live scores and game-day to-dos", icon: <SportsTrophy size={17} /> },
   study: { label: "Study", detail: "Flashcards, Learn and Match for any set, with what to study today", icon: <StudyCopy size={17} /> },

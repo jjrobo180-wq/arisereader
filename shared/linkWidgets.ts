@@ -15,7 +15,7 @@ export const SAMPLE_LINKS: PageLink[] = [
   { id: "s8", title: "Maps", url: "https://example.com/maps", emoji: "🗺️" },
 ];
 // Dec 3, 2026: rows are a fixed height and only as many as fit are drawn, so none is cut in half.
-const SHOWN: Record<WidgetSize, { list: number; tiles: number; icons: number }> = { small: { list: 2, tiles: 4, icons: 4 }, wide: { list: 2, tiles: 4, icons: 6 }, large: { list: 5, tiles: 8, icons: 8 } };
+const SHOWN: Record<WidgetSize, { list: number; tiles: number }> = { small: { list: 2, tiles: 4 }, wide: { list: 2, tiles: 4 }, large: { list: 5, tiles: 8 } };
 /** How many of a hub's links a widget of this kind and size draws (the rest are on the Link page). */
-export const linksShown = (type: string, size: WidgetSize): number => (type === "links-tiles" ? SHOWN[size].tiles : type === "links-icons" ? SHOWN[size].icons : SHOWN[size].list);
+export const linksShown = (type: string, size: WidgetSize): number => (type === "links-tiles" ? SHOWN[size].tiles : SHOWN[size].list);
 

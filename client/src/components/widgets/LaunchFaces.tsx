@@ -249,35 +249,6 @@ function Command({ c, p, h }: F) {
   );
 }
 
-function List({ c, p, h }: F) {
-  const li: [LaunchButton, string, string, string][] = [
-    ["mail", "mail", "Inbox", c.launch.mailUnread ? String(c.launch.mailUnread) : ""], ["tasks", "tasks", "Today's tasks", c.left ? String(c.left) : ""],
-    ["messages", "chat", "Messages", c.launch.chatUnread ? String(c.launch.chatUnread) : ""], ["calendar", "cal", "Calendar", c.next?.time ?? ""],
-    ["notes", "notes", "Notes", ""], ["notetaker", "mic", "Notetaker", ""], ["classroom", "cap", "Classroom", ""], ["boards", "kanban", "Boards", ""], ["plugins", "plug", "All plugins", ""],
-  ];
-  const btn = (id: LaunchButton, n: string, l: string, strong: boolean) => (
-    <B key={id} onClick={() => c.go(id)} style={{ height: 38, borderRadius: 11, background: strong ? p.acc : p.soft, color: strong ? p.onAcc : p.fg, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 13, fontWeight: 700 }}><Ic n={n} s={16} c={strong ? p.onAcc : p.acc} w={2.4} />{l}</B>
-  );
-  return (
-    <div style={col(8)}>
-      <Head p={p} title={c.hubName} right="Search" onRight={() => c.go("search")} />
-      <Fill>{(_w, fh) => (
-        <div>
-          {li.slice(0, Math.max(1, Math.floor(fh / 38))).map(([id, n, l, k]) => (
-            <B key={id} onClick={() => c.go(id)} style={{ display: "flex", alignItems: "center", gap: 11, height: 38, width: "100%", borderBottom: `1px solid ${p.line}` }}>
-              <span style={{ width: 26, height: 26, flex: "none", borderRadius: 8, background: p.soft, color: p.acc, display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n={n} s={15} /></span>
-              <span style={{ ...one, flex: 1, fontSize: 14, fontWeight: 600, color: p.fg }}>{l}</span>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: p.sub }}>{k}</span>
-              <span style={{ color: p.sub, display: "flex", opacity: 0.6 }}><Ic n="chev" s={15} /></span>
-            </B>
-          ))}
-        </div>
-      )}</Fill>
-      {h >= 200 && <div style={{ flex: "none", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>{btn("add", "plus", "Task", true)}{btn("ai", "ai", "AI", false)}{btn("notetaker", "mic", "Record", false)}</div>}
-    </div>
-  );
-}
-
 /** Places tiles left to right, top to bottom, each where it first fits whole; a tile with no room is left out. */
 export function packTiles(items: { key: string; cs: number; rs: number }[], cols: number, rows: number): Map<string, { col: number; row: number }> {
   const used = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
@@ -412,33 +383,6 @@ function Greeting({ c, p, h, w }: F) {
   );
 }
 
-function Words({ c, p, h }: F) {
-  const ty: [LaunchButton, string, string][] = [
-    ["tasks", "Tasks", c.left ? String(c.left) : ""], ["mail", "Mail", c.launch.mailUnread ? String(c.launch.mailUnread) : ""], ["messages", "Messages", c.launch.chatUnread ? String(c.launch.chatUnread) : ""],
-    ["calendar", "Calendar", c.next ? c.next.time.split(" ")[0] : ""], ["notes", "Notes", ""], ["notetaker", "Notetaker", ""], ["classroom", "Classroom", ""], ["boards", "Boards", ""], ["templates", "Templates", ""], ["plugins", "Plugins", ""],
-  ];
-  return (
-    <div style={col(8)}>
-      <span style={{ flex: "none", fontSize: 11, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: p.sub }}>{c.hubName} · {c.weekday}</span>
-      <Fill>{(fw, fh) => {
-        const twoCols = fw >= 440;
-        const rowH = Math.max(32, Math.min(44, Math.floor(fh / (twoCols ? 5 : 8))));
-        const per = Math.max(1, Math.floor(fh / rowH));
-        return (
-          <div style={{ display: "grid", gridTemplateColumns: twoCols ? "1fr 1fr" : "1fr", columnGap: 24, gridAutoFlow: "column", gridTemplateRows: `repeat(${per}, ${rowH}px)` }}>
-            {ty.slice(0, per * (twoCols ? 2 : 1)).map(([id, l, k]) => (
-              <B key={id} onClick={() => c.go(id)} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, borderBottom: `1px solid ${p.line}`, paddingTop: 4 }}>
-                <span style={{ ...one, fontSize: Math.round(rowH * 0.58), fontWeight: 700, letterSpacing: "-.02em", color: p.fg }}>{l}</span><span style={{ fontSize: 13.5, fontWeight: 600, color: p.sub }}>{k}</span>
-              </B>
-            ))}
-          </div>
-        );
-      }}</Fill>
-      {h >= 260 && <B onClick={() => c.go("add")} style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", height: 42, padding: "0 14px", borderRadius: 12, background: p.fg, color: p.bg, fontSize: 14, fontWeight: 700 }}>New task<Ic n="plus" s={18} w={2.4} /></B>}
-    </div>
-  );
-}
-
 function Hubs({ c, p, h }: F) {
   const hubs: [LaunchHub, string][] = [["life", "Life"], ["family", "Family"], ["work", "Work"]];
   const order: [LaunchButton, string, string][] = [...APPS.slice(0, 12), APPS[13], APPS[12], APPS[14], APPS[15]];
@@ -491,10 +435,10 @@ function Focus({ c, p, h, w }: F) {
   );
 }
 
-/** The ten, by widget type (shared/widgets.ts). */
+/** The eight, by widget type (shared/widgets.ts). */
 const FACES: Record<string, (p: F) => ReactNode> = {
-  "launch-grid": Launcher, "launch-today": Today, "launch-command": Command, "launch-lilac": List, "launch-bento": Bento,
-  "launch-agenda": Agenda, "launch-greeting": Greeting, "launch-type": Words, "launch-hubs": Hubs, "launch-focus": Focus,
+  "launch-grid": Launcher, "launch-today": Today, "launch-command": Command, "launch-bento": Bento,
+  "launch-agenda": Agenda, "launch-greeting": Greeting, "launch-hubs": Hubs, "launch-focus": Focus,
 };
 export const LAUNCH_TYPES = Object.keys(FACES);
 export const isLaunchType = (type: string) => type in FACES;

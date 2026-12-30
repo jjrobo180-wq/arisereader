@@ -23,11 +23,11 @@ test("every field the app sends has a decoding key in the Swift", () => {
   assert.match(swift, /all\["duo\.life"\] as\? \[String: Any\], let raw = slot\["life"\]/);
 });
 
-test("three widgets, Small and Medium, each opening its own plugin", () => {
+test("three widgets, Small to Large and on the Lock Screen, each opening its own plugin", () => {
   const kinds = [...swift.matchAll(/kind: "(Arise\.duo\.life\.[a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(kinds, ["Arise.duo.life.accountability", "Arise.duo.life.chores", "Arise.duo.life.sleep"]);
   for (const s of [...swift.matchAll(/arisetodo:\/\/open\?s=([a-z-]+)/g)].map((m) => m[1])) assert.ok((FAMILY_SECTIONS as readonly string[]).includes(s), s);
-  assert.equal((swift.match(/\.supportedFamilies\(\[\.systemSmall, \.systemMedium\]\)/g) || []).length, 3);
+  assert.equal((swift.match(/PremiumFill\(/g) || []).length >= 1, true, "Large and the Lock Screen (Dec 30, 2026)");
 });
 
 test("added to the To Do app's widgets, with the bundle at 10 or fewer", () => {

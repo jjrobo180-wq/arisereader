@@ -27,6 +27,8 @@ import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
 import { SunMoon, Trophy as SportsTrophy, BookCopy as StudyIcon, BookMarked as BibleIcon, CloudSun as WeatherIcon } from "lucide-react";
+import { usePremiumWidgets } from "@/lib/premiumWidgets";
+import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import WeatherPlan, { workWeatherProps } from "@/components/family-hub/weather/WeatherPlan";
 import { PluginSwitcherHost } from "@/components/hub-pieces/PluginSwitcher";
 import { Gamepad2 as GamesIcon } from "lucide-react";
@@ -116,13 +118,14 @@ import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
 import { FillWithAiButton } from "@/components/FillWithAi";
 import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
-import { OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
+import { RETIRED_IDS, OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LinkPageEditor } from "@/components/family-hub/LinkPage";
 import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
-import { cleanLinkPage } from "@shared/familyHub";
+import { cleanLinkPage, type Family } from "@shared/familyHub";
+import type { Forecast } from "@shared/lifePlugins";
 import { workLinkPage } from "@shared/workLinks";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
 import { LifeAssistant } from "@/components/LifeAssistant";
@@ -130,7 +133,7 @@ import { applyWorkData, lifeToWork, workPicture, workToLife } from "@shared/work
 import { HUB_THEMES as WORK_THEMES_ALL, type HubThemeId } from "@shared/appThemes";
 import { setTheme as setHubTheme } from "@shared/hubLayout";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
-import { cleanWidgets } from "@shared/widgets";
+import { cleanWidgets, isPremiumWidget } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { useMiniApps } from "@/lib/miniApps";
 import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
@@ -345,6 +348,10 @@ const inHubOf = (href: string) => /^#\/arise-notes(?:[?/]|$)/.test(href) ? "in:n
 
 // Today where the teacher is (not in London: an evening in Denver is already tomorrow there).
 const TODAY = () => localDay();
+/** The premium plugins and their widgets' keys (premiumKey in shared/premiumWidgets.ts, which loads later). */
+const PREMIUM_WORK = PLUGINS.filter((p) => p.hub === "work" && p.tier === "premium" && !RETIRED_IDS.has(p.id));
+const WORK_WEATHER = PLUGINS.find((p) => p.id === "work-weather")!;
+const premiumKeyOf = (id: string) => id.replace(/^(life|work)-/, "");
 const id = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -869,6 +876,7 @@ function TeacherHubPage() {
   const [homeTask, setHomeTask] = useStayOnRefresh<string | null>("work-home-task", null);
   const [homeQuick, setHomeQuick] = useState("");
   // "@arise" asks (lib/ariseAsks.ts), the same as in To Do: typing "@arise ..." in a to-do sends it to Arise's AI.
+  const openPluginNow = useRef<((key: string) => void) | null>(null);
   /** The tabs that are off (read by the "?go=" handler below, which is set up once). */
   const workOffNow = useRef<readonly string[]>([]);
   /** Whether Chat is added (for a chat notification's link). */
@@ -936,6 +944,11 @@ function TeacherHubPage() {
         const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
         if (app) { closeApps(); setKitOpen(`in:pro:${app}`); }
         params.delete("app");
+      } else if (go === "plugin") {
+        // A premium plugin's widget (lib/premiumWidgets.ts): that plugin, or its Plugin Store page if it isn't added.
+        const key = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80);
+        const tryOpen = (left: number) => { const f = openPluginNow.current; if (f) f(key); else if (left > 0) window.setTimeout(() => tryOpen(left - 1), 200); };
+        if (key) tryOpen(75);
       } else return;
       params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m"); params.delete("plugin");
       const rest = params.toString();
@@ -1302,6 +1315,16 @@ function TeacherHubPage() {
   const guideOpenNow = useRef<(t: string) => void>(() => {});
   // The plugin switcher (hub-pieces/PluginSwitcher.tsx, Dec 30, 2026), open or not; above the early returns too.
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  /** Opens an added plugin: from the Plugin Store, and from its widget (the "?go=plugin" links). */
+  const openPlugin = (p: Plugin) => { if (p.target.kind === "webPlugin") { closeApps(); openKit(`web:${p.target.id}`); setStore(false); return; } const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; };
+  const isInstalledHere = (p: Plugin) => p.target.kind === "webPlugin" ? webIds.includes(p.target.id) : workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff);
+  openPluginNow.current = !loaded ? null : (key) => { const p = PREMIUM_WORK.find((x) => premiumKeyOf(x.id) === key); if (p && isInstalledHere(p)) openPlugin(p); else { setStoreOpenApp(`work-${key}`); setStore(true); } };
+  // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
+  const workPlace = workspace.weather?.place ?? "";
+  const workForecast = useLifeFeed<Forecast>(workPlace && isInstalledHere(WORK_WEATHER) ? `/api/lifehub/weather?place=${encodeURIComponent(workPlace)}&unit=${workspace.weather?.unit ?? "F"}` : null, 0);
+  usePremiumWidgets({ on: !!user && loaded && canUseHub && !space, hub: "work", token, role: user?.role, today: TODAY(), family: workspace as unknown as Family, forecast: workForecast.data ?? null,
+    keys: PREMIUM_WORK.filter(isInstalledHere).map((p) => premiumKeyOf(p.id)),
+    board: cleanWidgets((workspace as any).widgetItems).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
   if (!user) return <Redirect to="/signin" replace />;
 
   if (!canUseHub) {
@@ -1741,7 +1764,7 @@ function TeacherHubPage() {
         teacher
         teacherApps={user.role === "teacher" || !!user.isAdmin}
         arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
-        isInstalled={(p: Plugin) => p.target.kind === "webPlugin" ? webIds.includes(p.target.id) : workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)}
+        isInstalled={isInstalledHere}
         onToggle={toggleWorkPlugin}
         kit={{
           records: kitRecords,
@@ -1754,7 +1777,7 @@ function TeacherHubPage() {
           setNotes: setNotesAppRecords,
           makeId: id,
         }}
-        onOpen={(p: Plugin) => { if (p.target.kind === "webPlugin") { closeApps(); openKit(`web:${p.target.id}`); setStore(false); return; } const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
+        onOpen={openPlugin}
         onClose={() => { setStore(false); setStoreOpenApp(null); }}
         onUseTemplate={(t) => { const copy = tableFromTemplate(t); setWorkspace((p) => ({ ...p, tables: [copy, ...cleanTables((p as any).tables)] } as Workspace)); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); toasts.show(`${t.name} added. It's yours to change.`, []); }}
       />}

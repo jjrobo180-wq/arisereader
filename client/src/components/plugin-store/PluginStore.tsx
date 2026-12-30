@@ -573,6 +573,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const mine = page === "added";
     return <div className="space-y-6 lg:space-y-9" data-testid="store-listing">
       <PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line={`${all.length} ${page === "games" ? "games" : page === "connections" ? "to connect" : all.length === 1 ? "plugin" : "plugins"}${mine ? ` in your ${HUB_NAME[hub]}` : ""}`} />
+      {page === "premium" && <p className="max-w-3xl text-[17px] leading-snug text-[#dcdce2] lg:text-[22px]" data-testid="premium-widgets-line"><b className="text-white">Every premium plugin comes with premium widgets</b>, for your iPhone's Home Screen and for Home in your {HUB_NAME[hub]}.</p>}
       {page !== "connections" && all.length > 1 && <FilterRow items={[...(mine ? [{ label: "My order", on: !az, go: () => setAz(false) }] : [
         { label: "All", on: show === "all", go: () => setShow("all") }, { label: "Not added", on: show === "new", go: () => setShow("new") }, { label: "Added", on: show === "added", go: () => setShow("added") }]), { label: "A to Z", on: az, go: () => setAz(mine ? true : !az) }]} />}
       {groupsNow.length ? groupsNow.map((g, i) => <section key={g.title ?? i}>{g.title && <h2 className="store-poster-type mb-3 text-[32px] text-white lg:mb-5 lg:text-[44px]" data-testid="store-group">{g.title}</h2>}<PosterGrid testId="store-grid">{g.items.map(gridPoster)}</PosterGrid></section>)
@@ -714,6 +715,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           : <>You don't have it yet, so we brought you here to add it. Add {open.name} to your {HUB_NAME[hub]}, then open Linked profiles to see their data.</>}</p>}
       <p className="text-[17px] leading-relaxed text-[#dcdce2] lg:text-[22px]">{isNativeApp() ? nativeBlurb(open.description) : open.description}</p>
       {open.features.length > 0 && <Part title="What you get"><Lines items={open.features} /></Part>}
+      {open.tier === "premium" && !open.retired && <Part title="Premium widgets included" testId="plugin-widget"><p className="text-[17px] leading-relaxed text-[#dcdce2] lg:text-[22px]">{open.name} comes with its own widget. On your iPhone, touch and hold the Home Screen, tap Edit, then Add Widget. In your {HUB_NAME[hub]}, add it from Widgets on Home.</p></Part>}
       <Part title="Look inside"><PluginShots plugin={open} icon={(() => { const I = ICONS[open.icon] ?? KIT_ICONS[open.icon] ?? Puzzle; return <I strokeWidth={2.2} />; })()} /></Part>
       {open.target.kind === "connection" && open.steps && <Part title="How to set it up" testId="plugin-setup-steps"><Lines numbered items={(isNativeApp() && open.appSteps) || open.steps} />
         {open.needsNote && <p className="mt-3 text-[15px] text-[#c4c4cd] lg:text-[19px]">{(isNativeApp() && open.appNote) || open.needsNote}</p>}
