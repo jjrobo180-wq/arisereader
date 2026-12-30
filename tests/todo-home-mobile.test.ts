@@ -23,6 +23,13 @@ test("the phone header has a menu that opens every link", () => {
   assert.match(home, /\.mtog\{display:none;width:44px;height:44px/);
   assert.match(home, /\.links\.show\{display:flex\}/);
   const nav = home.slice(home.indexOf('id="navLinks"'), home.indexOf("</nav>", home.indexOf('id="navLinks"')));
-  for (const a of ['href="/plugin-store/"', 'href="/about/"', 'href="#plugins"', 'href="#pricing"', 'href="/app#/signin"', 'href="/app#/signin?create"']) assert.ok(nav.includes(a), a);
+  for (const a of ['href="/plugin-store/"', 'href="/about/"', 'href="#pricing"', 'href="/app#/signin"', 'href="/app#/signin?create"']) assert.ok(nav.includes(a), a);
   assert.match(home, /\$\('mtog'\)\.setAttribute\('aria-expanded', o \? 'true' : 'false'\)/);
+});
+
+test("no Plugins link in the header: the Plugin Store link is the way to the plugins (Dec 29, 2026)", () => {
+  const html = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+  const nav = html.slice(html.indexOf('id="navLinks"'), html.indexOf("</nav>", html.indexOf('id="navLinks"')));
+  assert.ok(!nav.includes('href="#plugins"'));
+  assert.ok(nav.includes('href="/plugin-store/">Plugin Store'));
 });
