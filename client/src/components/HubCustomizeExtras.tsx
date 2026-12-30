@@ -4,7 +4,10 @@
 import { Fragment, useRef, useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
 import { DEFAULT_MENU_SORT, DESK_SIDES, FOLDER_LIMIT, LILAC_DEFAULT, LILAC_SWATCHES, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, SIDE_MARKS, lilacPalette, quietMenu, setLilacBg, setMenuLook, setSideMark, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
-import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
+import { HUB_THEMES, hubThemeOf, serverThemes, type HubThemeId } from "@shared/appThemes";
+import { useServerThemes } from "@/lib/serverThemes";
+import { useAuth } from "@/context/AuthContext";
+import ThemeMaker from "@/components/ThemeMaker";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
 import FeedThemePreview from "@/components/looks/FeedThemePreview";
@@ -21,7 +24,7 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
   return <section>
     <h3 className="text-sm font-black text-slate-900">Theme</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">A different look for your whole hub. Extreme customization is the whole point — try a few.</p>
-    <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {quietMenu(layout) ? MENU_LOOKS.find((m) => m.id === (layout.menuLook ?? "quiet"))?.label : (HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
+    <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {quietMenu(layout) ? MENU_LOOKS.find((m) => m.id === (layout.menuLook ?? "quiet"))?.label : hubThemeOf(layout.theme || "classic").name}</p>
     {/* One list, one pick (the owner, Dec 3, 2026): the menu styles, then the older themes, all as the same cards. */}
     <MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />
   </section>;
@@ -62,6 +65,10 @@ export function MenuSortPicker<L extends AnyLayout>({ layout, setLayout, dark = 
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
   const sidePicked = useRef(false);
+  // Themes made on the server (shared/serverThemes.ts): new ones show up here with no app update.
+  useServerThemes();
+  const { user } = useAuth() as { user?: { isAdmin?: boolean } | null };
+  const [making, setMaking] = useState(false);
   return <div data-testid="menu-look-picker">
     <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <Fragment key={o.id}><button type="button" role="radio" aria-checked={on} onClick={() => { if (o.id === "side") sidePicked.current = true; setLayout(setMenuLook(layout, o.id)); }} data-testid={`menu-look-${o.id}`} title={o.detail}
@@ -89,7 +96,16 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
         <ThemePreview colors={themeColors(t)} />
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
       </button>; })}
+      {serverThemes().map((t) => { const on = now === "classic" && layout.theme === t.id;
+        return <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, t.id))} data-testid={`hub-theme-${t.id}`} title={t.tagline}
+        className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
+        <ThemePreview colors={themeColors(t)} />
+        <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{t.name}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
+      </button>; })}
     </div>
+    {/* The admin makes and changes themes for everyone, with no app update (the owner, Dec 29, 2026). */}
+    {user?.isAdmin && <button type="button" onClick={() => setMaking(true)} className="mt-3 min-h-11 w-full rounded-xl border border-dashed border-slate-300 bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50" data-testid="theme-maker-open">Make or change themes (for everyone)</button>}
+    {making && <ThemeMaker onClose={() => setMaking(false)} onUse={(id) => setLayout(setTheme(layout, id as HubThemeId))} />}
   </div>;
 }
 

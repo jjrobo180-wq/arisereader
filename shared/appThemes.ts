@@ -7,8 +7,11 @@
 // a hub's theme never touches the Reader site's own colors or any other hub's.
 
 import { NOTES_THEMES, type NotesTheme } from "./notesThemes";
+import { SERVER_THEME_ID, lookOf, type ServerTheme } from "./serverThemes";
 
 export type HubThemeId =
+  /** A theme made on the server (shared/serverThemes.ts): "s-" and its name. */
+  | `s-${string}`
   | "classic" | "tile" | "crt" | "feed"
   | "studio" | "margin" | "bloom" | "timeline" | "console" | "swiss" | "cassette" | "frost" | "grove" | "gazette" | "punch" | "chatline" | "deck" | "tide" | "vinyl" | "hush" | "aurora" | "atelier" | "blueprint" | "arcade" | "typewriter" | "darkroom" | "zen" | "cockpit" | "pocket" | "glass" | "desktop" | "millennium" | "workstation" | "retro" | "monolith" | "ink" | "neon" | "orbit" | "spinner" | "bubbles" | "lava" | "marbles" | "synth" | "jelly" | "orrery" | "dial" | "ferro" | "slots" | `x-${string}`;
 
@@ -84,5 +87,20 @@ export const HUB_THEMES: HubTheme[] = [
 
 export const DEFAULT_HUB_THEME: HubThemeId = "classic";
 
-export const isHubThemeId = (v: unknown): v is HubThemeId => HUB_THEMES.some((t) => t.id === v);
-export const hubThemeOf = (id: unknown): HubTheme => HUB_THEMES.find((t) => t.id === id) ?? HUB_THEMES[0];
+// Themes from the server (shared/serverThemes.ts), set when the app gets them (client/src/lib/serverThemes.ts) and on
+// the server from its own setting. They're looked up with the built-in ones everywhere.
+let SERVER_THEMES: (HubTheme & { hidden?: boolean })[] = [];
+export function serverThemeAsHub(t: ServerTheme): HubTheme & { hidden?: boolean } {
+  const look = lookOf(t);
+  return { id: t.id as HubThemeId, name: t.name, tagline: t.tagline, swatch: [t.colors.bg, t.colors.card, t.colors.accent],
+    vars: { "--hub-bg": t.colors.bg, "--hub-surface": t.colors.card, "--hub-surface-2": t.colors.bg, "--hub-border": t.colors.line, "--hub-text": t.colors.ink, "--hub-text-soft": t.colors.muted, "--hub-accent": t.colors.accent, "--hub-accent-foreground": t.colors.onAccent },
+    radius: t.radius === 0 ? "sharp" : t.radius > 20 ? "round" : "normal", shadow: t.hardShadow ? "hard" : "soft", font: t.font === "mono" ? "mono" : t.font === "rounded" ? "rounded" : "system",
+    homeLayout: t.homeLayout, look, hidden: t.hidden };
+}
+export function setServerThemes(list: ServerTheme[]): void { SERVER_THEMES = list.map(serverThemeAsHub); }
+/** Server themes offered in Customize (hidden ones stay for whoever already has them). */
+export const serverThemes = (): HubTheme[] => SERVER_THEMES.filter((t) => !t.hidden);
+/** A server theme's id, known here yet or not: a hub keeps it while the list is still on its way. */
+export const isServerThemeId = (v: unknown): v is HubThemeId => typeof v === "string" && SERVER_THEME_ID.test(v);
+export const isHubThemeId = (v: unknown): v is HubThemeId => HUB_THEMES.some((t) => t.id === v) || isServerThemeId(v);
+export const hubThemeOf = (id: unknown): HubTheme => HUB_THEMES.find((t) => t.id === id) ?? SERVER_THEMES.find((t) => t.id === id) ?? HUB_THEMES[0];

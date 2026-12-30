@@ -1,7 +1,7 @@
 // Arise WorkHub: how a teacher arranges the Hub, chosen in Customize. Saved in the workspace, so it follows
 // them to every device: where the menu sits on a phone, how it closes, and what Home shows in what order
 // (including the picture box).
-import { DEFAULT_HUB_THEME, isHubThemeId, type HubThemeId } from "./appThemes";
+import { DEFAULT_HUB_THEME, isHubThemeId, isServerThemeId, type HubThemeId } from "./appThemes";
 import { cleanShortcut, type HubShortcut } from "./hubShortcut";
 
 /** Where the menu sits on a phone. On a computer it is always the sidebar on the left. */
@@ -301,7 +301,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const deskSide: DeskSide = DESK_SIDES.some((s) => s.id === r.deskSide) ? r.deskSide : "left";
   const lookPicked: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
   // A hidden theme (not in SHOWN_THEMES) goes back to the default: the Quiet menu.
-  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) ? null : lookPicked;
+  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) && !isServerThemeId(r.theme) ? null : lookPicked;
   // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
   // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
   const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;

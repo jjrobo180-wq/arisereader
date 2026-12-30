@@ -18,6 +18,12 @@ import { cleanTemplateDef, cleanTemplateDefs, TEMPLATE_LIMITS, type HubTemplateD
 import { STARTER_TEMPLATES } from "../shared/hubTemplatesStarter";
 import { cleanStoreLayout, STORE_LAYOUT_KEY } from "../shared/storeLayout";
 import { registerMiniAppRoutes } from "./miniApps";
+import { cleanServerThemes, MAX_SERVER_THEMES } from "../shared/serverThemes";
+import { setServerThemes } from "../shared/appThemes";
+import { THEMES_BY_ARISE } from "./themesByArise";
+
+/** Themes made on the server (shared/serverThemes.ts): GET /api/themes for everyone, PUT /api/themes for the admin. */
+export const THEMES_KEY = "hub_themes";
 
 export const TEMPLATES_KEY = "hub_templates";
 type Stored = { added: HubTemplateDef[]; hidden: string[] };
@@ -82,5 +88,34 @@ export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, de
     const layout = { ...cleanStoreLayout(req.body?.layout ?? req.body), at: Date.now() };
     await deps.upsertSetting(STORE_LAYOUT_KEY, JSON.stringify(layout));
     res.json({ layout });
+  });
+
+  // Themes (the owner, Dec 29, 2026): new and changed themes reach every hub and phone with no app update.
+  // The admin's list ({ themes, removed }), with the ones in server/themesByArise.ts the admin hasn't changed or removed.
+  const readThemeStore = async (): Promise<{ themes: unknown[]; removed: string[] }> => {
+    try { const v = JSON.parse((await deps.getSetting(THEMES_KEY).catch(() => "")) || "{}"); return Array.isArray(v) ? { themes: v, removed: [] } : { themes: Array.isArray(v?.themes) ? v.themes : [], removed: Array.isArray(v?.removed) ? v.removed.filter((x: unknown) => typeof x === "string") : [] }; }
+    catch { return { themes: [], removed: [] }; }
+  };
+  const readThemes = async () => {
+    const st = await readThemeStore(), mine = cleanServerThemes(st.themes);
+    return cleanServerThemes([...mine, ...THEMES_BY_ARISE.filter((t) => !mine.some((m) => m.id === t.id) && !st.removed.includes(t.id))]);
+  };
+  void readThemes().then(setServerThemes).catch(() => {});
+  app.get("/api/themes", async (_req, res) => {
+    res.set("Cache-Control", "public, max-age=120");
+    res.json({ themes: await readThemes() });
+  });
+  app.put("/api/themes", auth, async (req: any, res) => {
+    if (!deps.isAdmin(req.user)) return res.status(403).json({ message: "Only the admin can change themes." });
+    const list = req.body?.themes;
+    if (!Array.isArray(list) || list.length > MAX_SERVER_THEMES) return res.status(400).json({ message: `Send a list of up to ${MAX_SERVER_THEMES} themes.` });
+    const now = Date.now();
+    const themes = cleanServerThemes(list).map((t) => ({ ...t, updated: t.updated || now }));
+    const st = await readThemeStore();
+    const removed = [...new Set([...st.removed, ...THEMES_BY_ARISE.map((t) => t.id).filter((id) => !themes.some((x) => x.id === id))])];
+    await deps.upsertSetting(THEMES_KEY, JSON.stringify({ themes, removed }));
+    const all = await readThemes();
+    setServerThemes(all);
+    res.json({ themes: all });
   });
 }
