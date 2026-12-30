@@ -1,0 +1,84 @@
+/* Marquee (MenuLook "marquee", the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", the Plugin
+   Store's Added page, then "this would be a dark mode so … ship a day mode as well"; canvas "Arise To Do poster
+   theme"). Bold poster type (Bebas Neue, the store's own) over Barlow, deep color tiles with big line icons, white pills
+   on near-black at night, black pills on paper white by day. Home: components/marquee/MarqueeHome.tsx. */
+@font-face { font-family: 'Marquee Poster'; src: url('./assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+
+/* ─── Colors: day, then night (data-phone-night on a phone, data-quiet-night on a computer) ─────────────────────── */
+[data-phone-look="marquee"], [data-quiet-look="marquee"] {
+  --mq-bg: #f3f2ee; --mq-ink: #0b0b0d; --mq-sub: #55555e; --mq-card: #ffffff; --mq-line: #e1e0da; --mq-pill: #e6e5e0; --mq-pill-ink: #0b0b0d;
+  --mq-on: #0b0b0d; --mq-on-ink: #ffffff; --mq-bar: #ffffff; --mq-bar-ink: #6b6b74; --mq-check: #8a8a94; --mq-late: #c2283f;
+  --mq-type: 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; --mq-body: Barlow, Arial, Helvetica, sans-serif;
+}
+[data-phone-look="marquee"][data-phone-night], [data-quiet-look="marquee"][data-quiet-night] {
+  --mq-bg: #0b0b0d; --mq-ink: #ffffff; --mq-sub: #a9a9b2; --mq-card: #16161a; --mq-line: #232328; --mq-pill: #232328; --mq-pill-ink: #ffffff;
+  --mq-on: #ffffff; --mq-on-ink: #0b0b0d; --mq-bar: #111114; --mq-bar-ink: #a9a9b2; --mq-check: #5b5b66; --mq-late: #f2788a;
+}
+[data-phone-look="marquee"], [data-quiet-look="marquee"] .quiet-main { background: var(--mq-bg) !important; color: var(--mq-ink); }
+[data-phone-look="marquee"] { font-family: var(--mq-body); }
+
+/* Every page's own heading, in poster type (the prototype's TASKS, PLUGINS, MONEY). */
+[data-phone-look="marquee"] [data-testid="quiet-page-head"] h1, [data-quiet-look="marquee"] [data-testid="quiet-page-head"] h1 {
+  font-family: var(--mq-type) !important; font-weight: 400 !important; text-transform: uppercase; letter-spacing: .01em; line-height: .94; font-size: 56px !important; color: var(--mq-ink) !important; }
+
+/* ─── Home ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.mq-home { color: var(--mq-ink); font-family: var(--mq-body); padding: 4px 2px 24px; }
+.mq-type { font-family: var(--mq-type); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .94; }
+.mq-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mq-top-btns { display: flex; gap: 8px; }
+.mq-round { width: 40px; height: 40px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.mq-round svg { width: 18px; height: 18px; }
+.mq-bell > * { color: var(--mq-pill-ink) !important; }
+.mq-home .spot-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill) !important; color: var(--mq-pill-ink) !important; font: 600 15px var(--mq-body); }
+.mq-date { margin: 22px 0 0; font-size: 15px; font-weight: 600; color: var(--mq-sub); }
+.mq-hello { margin: 4px 0 0; font-size: 60px; color: var(--mq-ink); }
+.mq-banner { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 168px; margin-top: 18px;
+  padding: 20px 22px; box-sizing: border-box; border: 0; background: #1c3a20; color: #ffffff; text-align: left; cursor: pointer; }
+.mq-banner-art { position: absolute; right: -26px; top: -6px; width: 180px; height: 180px; color: #4caf50; }
+.mq-banner-big { position: relative; font-size: 72px; }
+.mq-banner-line { position: relative; margin-top: 6px; font-size: 16px; font-weight: 500; }
+.mq-bar { position: relative; display: block; width: 190px; height: 6px; margin-top: 14px; background: rgba(255,255,255,.16); }
+.mq-bar > span { display: block; height: 100%; background: #4caf50; }
+.mq-head { display: flex; align-items: center; justify-content: space-between; margin: 26px 0 12px; }
+.mq-head h2 { margin: 0; font-size: 34px; color: var(--mq-ink); }
+.mq-pill { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); font: 700 14px var(--mq-body); cursor: pointer; }
+.mq-pill-on { background: var(--mq-on); color: var(--mq-on-ink); }
+.mq-rows { display: flex; flex-direction: column; gap: 2px; }
+.mq-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 0 14px; border: 0; background: var(--mq-card); color: var(--mq-ink); text-align: left; cursor: pointer; }
+.mq-check { width: 28px; height: 28px; flex: none; border-radius: 999px; box-sizing: border-box; border: 2.5px solid var(--mq-check); }
+.mq-row:active .mq-check { background: #4caf50; border-color: #4caf50; }
+.mq-row-text { flex: 1; min-width: 0; }
+.mq-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
+.mq-row-when { display: block; font-size: 13px; font-weight: 600; color: var(--mq-sub); }
+.mq-late { color: var(--mq-late); }
+.mq-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; background: var(--mq-card); color: var(--mq-sub); font-size: 15px; font-weight: 500; }
+.mq-empty .mq-type { font-size: 36px; color: var(--mq-ink); }
+.mq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mq-tile { position: relative; overflow: hidden; height: 170px; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.mq-tile:active { transform: scale(.98); }
+.mq-tile-art { position: absolute; right: -24px; top: -14px; width: 150px; height: 150px; display: block; }
+.mq-tile-art svg { width: 150px !important; height: 150px !important; stroke-width: 2.4 !important; color: inherit !important; }
+.mq-tile-name { position: absolute; left: 14px; right: 12px; bottom: 14px; font-size: 32px; color: #ffffff; }
+.mq-tile-badge { position: absolute; left: 10px; top: 10px; min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #0b0b0d; color: #ffffff; font: 700 13px/26px var(--mq-body); text-align: center; }
+.mq-below { margin-top: 20px; }
+@media (min-width: 768px) { .mq-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .mq-hello { font-size: 76px; } .mq-banner { max-width: 640px; } }
+
+/* ─── A phone's bar: Spotlight's flat bar, in Marquee's colors and poster type ───────────────────────────────── */
+.spot-bar[data-phone-bar="marquee"] { background: var(--mq-bar); border-top: 1px solid var(--mq-line); }
+.spot-bar[data-phone-bar="marquee"] > button { color: var(--mq-bar-ink); font-family: var(--mq-type); font-size: 15px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
+.spot-bar[data-phone-bar="marquee"] > button[aria-current="page"] { color: var(--mq-ink); }
+.spot-bar[data-phone-bar="marquee"] > .spot-bar-add { background: var(--mq-on); color: var(--mq-on-ink); }
+.spot-bar[data-phone-bar="marquee"] .spot-bar-me { background: var(--mq-on); color: var(--mq-on-ink); font-family: var(--mq-body); }
+
+/* ─── A computer: the Quiet menu in Marquee's colors, the page you're on in a white (or black) pill ─────────── */
+[data-quiet-look="marquee"] aside[data-quiet-menu], [data-quiet-look="marquee"] aside[data-quiet-menu="work"] > div { background: var(--mq-bg) !important; border-right: 1px solid var(--mq-line) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: var(--mq-ink) !important; font-family: var(--mq-body); }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: var(--mq-pill) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row)[aria-current="page"] svg { color: var(--mq-on-ink) !important; }
+[data-quiet-look="marquee"] :is(.hub-store-btn, [data-testid$="-add-button"]) { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+
+@media (prefers-reduced-motion: reduce) { .mq-tile:active { transform: none; } }

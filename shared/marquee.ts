@@ -1,0 +1,52 @@
+// Marquee (the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", a screenshot of the Plugin
+// Store's Added page, then "add this as a theme looking exactly like what the prototype is … this would be a dark mode
+// so … ship a day mode as well"; canvas "Arise To Do poster theme"). Bold poster type (Bebas Neue) over Barlow, deep
+// color tiles with big line icons, white pills on near-black at night and black pills on paper white by day.
+// What Home shows is worked out here, so it's tested (components/marquee/MarqueeHome.tsx draws it; marquee.css).
+import { tasksLeft, type SpotTaskLike } from "./spotlight";
+
+/** The poster tiles' colors, as the Plugin Store's posters: a deep ground and a brighter line for the big icon. */
+export const MARQUEE_TILES: readonly { bg: string; ink: string }[] = [
+  { bg: "#0f2340", ink: "#3d6fb8" }, // blue
+  { bg: "#262158", ink: "#6a5bf0" }, // indigo
+  { bg: "#16323d", ink: "#3f8fa8" }, // teal
+  { bg: "#4a1f2a", ink: "#d4566a" }, // red
+  { bg: "#3f1447", ink: "#b030c8" }, // purple
+  { bg: "#1c3a20", ink: "#4caf50" }, // green
+  { bg: "#19344f", ink: "#46a2e0" }, // sky
+  { bg: "#3a2a12", ink: "#d99a2b" }, // amber
+];
+/** A plugin's tile color, from its id, so it keeps its color wherever it moves. */
+export const marqueeTileFor = (id: string) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0; return marqueeTile(Math.abs(h)); };
+export const marqueeTile = (i: number) => MARQUEE_TILES[((i % MARQUEE_TILES.length) + MARQUEE_TILES.length) % MARQUEE_TILES.length];
+
+/** "Good morning", "Good afternoon" or "Good evening", for the hour (0–23). */
+export const marqueeHello = (hour: number) => (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening");
+
+const clock = (t?: string) => {
+  if (!t || !/^\d{1,2}:\d{2}/.test(t)) return "";
+  const [h, m] = t.split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+const dayOf = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Today on Marquee's Home: the to-dos left (due today or late, the soonest first), how many were checked off today,
+ *  and the banner's words ("3 left", or "All done" once nothing is left). */
+export function marqueeToday(tasks: SpotTaskLike[], today: string): { left: SpotTaskLike[]; done: number; total: number; banner: string; line: string } {
+  const left = tasksLeft(tasks, today);
+  const done = tasks.filter((t) => t.done && !t.archived && dayOf(t.doneAt) === today).length;
+  const total = left.length + done;
+  return {
+    left, done, total,
+    banner: left.length ? `${left.length} left` : "All done",
+    line: total === 0 ? "Nothing due today. Add something to lock in." : left.length ? `${done} of ${total} done today. Lock in.` : `${total} of ${total} done today. Locked in.`,
+  };
+}
+
+/** When a to-do on Home is due, in a few words: "Overdue", "6:30 PM" or "Today". */
+export const marqueeWhen = (t: Pick<SpotTaskLike, "dueDate" | "dueTime">, today: string) =>
+  t.dueDate && t.dueDate < today ? "Overdue" : clock(t.dueTime) || "Today";

@@ -35,6 +35,10 @@ const LOOKS = [
   { id: "simple", layout: { menuLook: "simple", theme: "classic" } },
   // Launcher (Dec 29, 2026): its Home Screen of plugins is what sets it apart.
   { id: "launcher", layout: { menuLook: "launcher", theme: "classic" } },
+  // Marquee (Dec 29, 2026): its poster Home, at night as the prototype was; its day mode too, to check (not used by setup).
+  { id: "marquee", layout: { menuLook: "marquee", theme: "classic", night: true } },
+  { id: "marquee-day", layout: { menuLook: "marquee", theme: "classic" } },
+  { id: "marquee-menu", layout: { menuLook: "marquee", theme: "classic", night: true }, menu: true },
   { id: "classic", layout: { menuLook: "classic", theme: "classic" } },
   { id: "desktop", layout: { menuLook: "classic", theme: "desktop" } },
   { id: "tile", layout: { menuLook: "classic", theme: "tile" } },
