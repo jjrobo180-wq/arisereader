@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectionTone, DISCOVER_COLLECTIONS, discoverCollections, discoverRows, findInStore, POSTER_ROWS, posterFront } from "../shared/storeDiscover";
+import { collectionTone, DISCOVER_COLLECTIONS, discoverCollections, discoverRows, findInStore, FRONT_LEAD, FRONT_TOP, frontTop, POSTER_ROWS, posterFront } from "../shared/storeDiscover";
 import { pluginsFor } from "../shared/pluginStore";
 
 const life = pluginsFor("life", { teacher: false });
@@ -50,7 +50,23 @@ test("the store has a switch between Cards and Posters on phone and computer, ke
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.equal(s.split("{frontSwitch()}").length - 1, 4, "both phone fronts, the computer and the older layout");
   assert.match(s, /localStorage\.setItem\(FRONT_KEY, f\)/);
-  assert.match(s, /const night = hubNight \|\| front === "posters";/, "posters are dark all the way through the store");
+  assert.match(s, /const night = theme \? theme\.dark : hubNight;/, "a dark look is dark all the way through the store");
+});
+
+test("the front pages being tried (Dec 29, 2026): real plugins, readable colors, and their own drawing", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { FRONT_LOOKS, frontTheme, shades } = await import("../client/src/components/plugin-store/frontLooks");
+  for (const id of [...FRONT_TOP, ...Object.values(FRONT_LEAD)]) assert.ok(findInStore(life, id), id);
+  for (const l of FRONT_LOOKS) for (const list of [life, work]) assert.ok(frontTop(list, l.id).length >= 5, l.id);
+  assert.equal(frontTop(life, "deck")[0].id, "life-fit-sleep");
+  assert.deepEqual(FRONT_LOOKS.map((l) => l.no), [15, 22, 36, 39, 40, 41, 42, 43, 45, 51, 54]);
+  const fronts = readFileSync(new URL("../client/src/components/plugin-store/StoreFronts.tsx", import.meta.url), "utf8");
+  for (const l of FRONT_LOOKS) if (l.id !== "cards" && l.id !== "posters") assert.match(fronts, new RegExp(`\\n    ${l.id}: \\(\\) =>`), l.id);
+  const lum = (hex: string) => { const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
+  const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  for (const l of FRONT_LOOKS) for (const hubNight of [false, true]) { const t = frontTheme(l.id, hubNight); if (!t) continue; for (const ground of [t.bg, t.surface, t.raised]) { assert.ok(contrast(t.text, ground) >= 7, l.id); assert.ok(contrast(t.sub, ground) >= 4.5, `${l.id} ${ground}`); } if (hubNight) assert.ok(t.dark, `${l.id} is dark at night`); }
+  // Words on a plugin's own color: big white ones on the solid ground, its ink on the soft one, day and night.
+  for (const c of new Set(life.map((p) => p.color))) { const d = shades(c), n = shades(c, true); assert.ok(contrast("#ffffff", d.solid) >= 3, c); assert.ok(contrast(d.ink, d.tint) >= 4.5, `ink ${c}`); assert.ok(contrast(n.ink, n.tint) >= 4.5, `night ink ${c}`); }
 });
 
 test("every hub gets at least one collection, each with two or more plugins", () => {
@@ -65,7 +81,7 @@ test("on a computer the store opens on design 1 (Dec 20, 2026): Discover wide, C
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.ok(s.includes('{spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() :'), "the computer's own header");
-  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{front === "posters" ? posters() : discoverDesktop(spotlight)}</div> : sidebarView("main")}'));
+  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{frontPage() ?? discoverDesktop(spotlight)}</div> : sidebarView("main")}'));
   for (const id of ["plugin-discover-desktop", "discover-categories", "desk-store-hub-btn", "discover-sell-desk", "discover-premium-desk", "discover-arcade-desk", "plugin-spotlight-desk"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   assert.ok(s.includes('{shelvesOf("mini").map(categoryTile)}</div>\n    </section>'), "every shelf in Categories");
   assert.ok(s.includes('{hubMenu(() => setDeskHubs(false), "absolute right-0 top-12")}'), "Adding to opens the hubs");

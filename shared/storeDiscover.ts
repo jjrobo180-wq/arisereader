@@ -77,3 +77,12 @@ export function posterFront<T extends { id: string }>(list: readonly T[]): { her
   const rows = POSTER_ROWS.map((r) => ({ id: r.id, title: r.title, items: r.ids.map((id) => findInStore(list, id)).filter((p): p is T => !!p) })).filter((r) => r.items.length >= 2);
   return { hero: findInStore(list, POSTER_HERO) ?? rows[0]?.items[0], rows };
 }
+
+/** The plugins every front page leads with, most fun first. Picked by Arise, not a ranking. */
+export const FRONT_TOP: readonly string[] = ["sports", "game-haven-city", "weather", "kitchen", "game-four", "fit-workouts", "chores", "jokes", "moneyhub", "game-word-tiles"];
+/** Which plugin leads each front page, so no two open on the same picture. */
+export const FRONT_LEAD: Readonly<Record<string, string>> = { covers: "game-aurora-racers", daylight: "game-checkers", mosaic: "game-aurora-racers", deck: "fit-sleep", thumbs: "game-seabattle", blue: "weather" };
+export function frontTop<T extends { id: string }>(list: readonly T[], front: string): T[] {
+  const lead = FRONT_LEAD[front];
+  return Array.from(new Set([...(lead ? [lead] : []), ...FRONT_TOP])).map((id) => findInStore(list, id)).filter((p): p is T => !!p);
+}

@@ -18,8 +18,10 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { collectionTone, discoverCollections, discoverRows, findInStore, posterFront } from "@shared/storeDiscover";
+import { collectionTone, discoverCollections, discoverRows, findInStore, frontTop, posterFront } from "@shared/storeDiscover";
 import StorePosters from "./StorePosters";
+import StoreFronts, { type FrontSection } from "./StoreFronts";
+import { FRONT_LOOKS, frontTheme, isFront, lookOf, type StoreFront } from "./frontLooks";
 import { layoutCollections } from "@shared/storeLayout";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
@@ -94,8 +96,7 @@ export const STORE_NAME = "Plugin Store";
 /** How the store looks on a computer: "today" (prototype 1) or "sidebar" (prototype 2). Kept on the device. */
 export type StoreLayout = "today" | "sidebar";
 export const LAYOUT_KEY = "arise-store-layout";
-/** The store's front page, while the owner tries two. Kept on the device. */
-export type StoreFront = "cards" | "posters";
+/** The store's front page, while the owner tries several (frontLooks.ts). Kept on the device. */
 export const FRONT_KEY = "arise-store-front";
 
 /**
@@ -236,17 +237,20 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** A Plugin Maker plugin picked in "Made with Plugin Maker": the Marketplace opens on its page. */
   const [marketOpen, setMarketOpen] = useState<string | undefined>(undefined);
   const creators = !!token && !!user && user.role !== "student";
-  /** The store's front page: "cards" (Picked collections, design 15) or "posters" (Movie posters, design 22). The owner is
-   *  trying both before choosing (Dec 29, 2026), so a switch at the top changes it for everyone, kept on the device. */
-  const [front, setFront] = useState<StoreFront>(() => { try { return localStorage.getItem(FRONT_KEY) === "posters" ? "posters" : "cards"; } catch { return "cards"; } });
+  /** The store's front page (frontLooks.ts): the owner is trying eleven before choosing (Dec 29, 2026), so a switch at the
+   *  top changes it for everyone, kept on the device. */
+  const [front, setFront] = useState<StoreFront>(() => { try { const v = localStorage.getItem(FRONT_KEY); return isFront(v) ? v : "cards"; } catch { return "cards"; } });
   const pickFront = (f: StoreFront) => { setFront(f); try { localStorage.setItem(FRONT_KEY, f); } catch { /* not kept */ } };
-  /** Posters are always dark, so the whole store is, by day too. */
-  const night = hubNight || front === "posters";
-  const pal = useMemo(() => { const p = storePalette(hub, night, accent); return front === "posters" ? { ...p, bg: "#0b0b0d" } : p; }, [hub, night, accent, front]);
+  /** A look wears its own colors all the way through the store; a dark one is dark by day too. */
+  const theme = frontTheme(front, hubNight);
+  const night = theme ? theme.dark : hubNight;
+  const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
+  const themeVars: Record<string, string> = theme ? { "--f-bg": theme.bg, "--f-surface": theme.surface, "--f-raised": theme.raised, "--f-line": theme.line, "--f-text": theme.text, "--f-sub": theme.sub, "--f-font": `${lookOf(front).font ? `'Store ${lookOf(front).font}', ` : ""}'Barlow', Arial, sans-serif` } : {};
   const vars = {
     "--s-bg": pal.bg, "--s-surface": pal.surface, "--s-raised": pal.raised, "--s-line": pal.line, "--s-text": pal.text, "--s-sub": pal.sub, "--s-faint": pal.faint,
     "--s-chip-on": pal.chipOn, "--s-chip-on-text": pal.chipOnText, "--s-accent": pal.accent, "--s-on-accent": pal.onAccent, "--s-accent-soft": pal.accentSoft, "--s-accent-text": pal.accentText,
     colorScheme: night ? "dark" : "light",
+    ...themeVars,
   } as CSSProperties;
   const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">(initialSection === "market" ? "creators" : "discover");
   const [category, setCategory] = useState<string | null>(null);
@@ -966,12 +970,24 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </section>)}
     </div>;
   }
-  /** The switch between the two front pages, in the same place on both. */
+  /** The switch between the front pages, in the same place on each: a row to swipe, the open one kept in view. */
   function frontSwitch() {
-    return <div role="group" aria-label="Store look" className="inline-flex rounded-full bg-[var(--s-raised)] p-1" data-testid="store-front-switch">
-      {([["cards", "Cards"], ["posters", "Posters"]] as const).map(([k, label]) => <button key={k} type="button" onClick={() => pickFront(k)} aria-pressed={front === k} data-testid={`store-front-${k}`}
-        className={`inline-flex h-10 items-center rounded-full px-5 text-[15px] font-semibold ${ring} ${front === k ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "text-[var(--s-text)]"}`}>{label}</button>)}
+    return <div role="group" aria-label="Store look" className={`flex gap-1.5 overflow-x-auto [scrollbar-width:none] ${wide ? "flex-wrap" : "-mx-5 px-5"}`} data-testid="store-front-switch">
+      {FRONT_LOOKS.map((l) => <button key={l.id} type="button" onClick={() => pickFront(l.id)} aria-pressed={front === l.id} data-testid={`store-front-${l.id}`}
+        ref={(el) => { if (el && front === l.id && !wide) { const box = el.parentElement!; const x = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2; if (Math.abs(box.scrollLeft - x) > 4 && !box.dataset.at?.startsWith(front)) { box.dataset.at = front; box.scrollLeft = x; } } }}
+        className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold ${ring} ${front === l.id ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`}><span className="font-medium opacity-80">{l.no}</span>{l.label}</button>)}
     </div>;
+  }
+  /** The open look's front page, or null for Cards, which each layout draws its own way. */
+  function frontPage() {
+    if (front === "cards") return null;
+    if (front === "posters") return posters();
+    const list = live.filter((p) => isAddable(p));
+    const icons: Record<string, { icon: LucideIcon; color: string }> = { [TIER_NAME.premium]: { icon: StarTile2, color: "#a16207" }, [ARCADE_NAME]: { icon: Gamepad2Tile, color: "#5b4bd6" }, Packs: { icon: Puzzle, color: "#0e7490" }, Templates: { icon: TableTile, color: "#be185d" }, Marketplace: { icon: UsersTile, color: "#37352f" }, Connections: { icon: Link2, color: "#0369a1" }, ...SHELF_LOOK };
+    const few = (name: string) => name === TIER_NAME.premium ? list.filter((p) => p.tier === "premium").slice(0, 3) : name === ARCADE_NAME ? list.filter((p) => p.tier === "game").slice(0, 3) : list.filter((p) => p.tier === "mini" && p.shelf === name).slice(0, 3);
+    const sections: FrontSection[] = storeSections().map(([name, count, go]) => ({ name, count, go, few: few(name), ...(icons[name] ?? { icon: Puzzle, color: "#475569" }) }));
+    return <StoreFronts key={front} look={front} top={frontTop(list, front)} rows={posterFront(list).rows} sections={sections} iconOf={(p) => ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle}
+      action={(p) => action(p)} onOpen={setOpenId} wide={wide} night={night} ring={ring} />;
   }
   /** "Movie posters": the hero, the poster rows and every section (StorePosters.tsx). */
   function posters() {
@@ -1246,7 +1262,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   </>;
   /** The phone's home: the picked collections, every section, then plugins people made. */
   const phoneHome = (getting: Plugin[]) => {
-    if (front === "posters") return <div className="space-y-4" data-testid="phone-store-home">{frontSwitch()}{posters()}{madeRow()}</div>;
+    if (front !== "cards") return <div className="space-y-4" data-testid="phone-store-home">{frontSwitch()}{frontPage()}{madeRow()}</div>;
     return <div className="space-y-7" data-testid="phone-store-home">
       {frontSwitch()}
       {spotStore ? <>{spotDiscover(spotlight, (getting.length ? getting : todayPicks).slice(0, 6))}{pickedCollections()}{browseAll()}</> : discoverPhone(spotlight)}
@@ -1328,7 +1344,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
-    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
+    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-store-front={theme ? front : undefined} data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${spotStore ? "relative z-10 bg-[#18181b]" : phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
       {spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
@@ -1421,7 +1437,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         2026: "everything is HUGE on the desktop version"). */}
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined} data-desk-zoom={wide ? DESK_ZOOM : undefined}>
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5" style={wide ? { maxWidth: 1600 } : undefined}>
-        {wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{front === "posters" ? posters() : discoverDesktop(spotlight)}</div> : sidebarView("main")}</div>
+        {wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{frontPage() ?? discoverDesktop(spotlight)}</div> : sidebarView("main")}</div>
         : quietStore ? quietBody() : sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
           {arcOn ? <section aria-label={ARCADE_NAME} data-testid="plugin-arcade">{arcadeSection()}</section>
           : connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
@@ -1434,7 +1450,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </div>}
           {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
           {browsing && tier === "all" && view === "discover" && spotlight && <div className="hidden lg:block">{todaySection(spotlight)}</div>}
-          {browsing && tier === "all" && view === "discover" && <div className="space-y-4 lg:hidden">{frontSwitch()}{front === "posters" ? posters() : discoverPhone(spotlight)}</div>}
+          {browsing && tier === "all" && view === "discover" && <div className="space-y-4 lg:hidden">{frontSwitch()}{frontPage() ?? discoverPhone(spotlight)}</div>}
 
           {view === "creators" && creators && !CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />}
           {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && marketBody()}

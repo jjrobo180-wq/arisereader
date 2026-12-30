@@ -37,3 +37,19 @@
 /* "Movie posters" (StorePosters.tsx): tall condensed letters. The font is in the app, so it shows with no internet. */
 @font-face { font-family: 'Arise Poster'; src: url('../../assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 [data-plugin-store] .store-poster-type, .hub-look [data-plugin-store] h3.store-poster-type { font-family: 'Arise Poster', 'Arial Narrow', Impact, sans-serif !important; font-weight: 400; line-height: .94; letter-spacing: .01em; text-transform: uppercase; }
+
+/* The front pages the owner is trying (frontLooks.ts, StoreFronts.tsx). A look's colors win over every hub look's, and its
+   letters are in the app, so they show with no internet; a font loads only when its look is on. */
+[data-plugin-store][data-store-front][data-store-front][data-store-front][data-store-front] { --s-bg: var(--f-bg) !important; --s-surface: var(--f-surface) !important; --s-raised: var(--f-raised) !important; --s-line: var(--f-line) !important; --s-text: var(--f-text) !important; --s-sub: var(--f-sub) !important; --s-faint: var(--f-sub) !important; --s-chip-on: var(--f-text) !important; --s-chip-on-text: var(--f-bg) !important; --s-accent-text: var(--f-text) !important; font-family: var(--f-font) !important; }
+[data-plugin-store][data-store-front][data-store-front][data-store-front][data-store-front] :is(h1, h2, h3):not(.store-poster-type) { font-family: var(--f-font) !important; }
+[data-plugin-store] .sf-add.sf-add.sf-add.sf-add :is(button, a) { height: 44px !important; min-height: 44px !important; width: auto !important; min-width: 70px; padding: 0 17px !important; border-radius: var(--a-r) !important; background: var(--a-bg) !important; color: var(--a-fg) !important; font-size: 15.5px !important; font-weight: 700 !important; box-shadow: none !important; }
+[data-plugin-store] .sf-add.sf-add.sf-add.sf-add [data-testid^="plugin-added-"] { background: var(--o-bg) !important; color: var(--o-fg) !important; padding: 0 12px !important; }
+@font-face { font-family: 'Store Outfit'; src: url('../../assets/fonts/outfit-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Syne'; src: url('../../assets/fonts/syne-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Manrope'; src: url('../../assets/fonts/manrope-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Oswald'; src: url('../../assets/fonts/oswald-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Bricolage Grotesque'; src: url('../../assets/fonts/bricolage-grotesque-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store DM Sans'; src: url('../../assets/fonts/dm-sans-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Saira'; src: url('../../assets/fonts/saira-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Plus Jakarta Sans'; src: url('../../assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Store Figtree'; src: url('../../assets/fonts/figtree-latin.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
