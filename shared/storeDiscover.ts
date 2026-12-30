@@ -62,3 +62,18 @@ export function discoverCollections<T extends { id: string }>(list: readonly T[]
     .filter((x) => x.items.length >= 2);
   return [...ready.filter((x) => x.c.months), ...ready.filter((x) => !x.c.months)].slice(0, max);
 }
+
+// ── "Movie posters" (design 22 of 35, the owner, Dec 29, 2026) ──
+// The store's other front page, to try beside the collections: one big poster, then rows of posters.
+export const POSTER_HERO = "sports";
+export const POSTER_ROWS: readonly { id: string; title: string; ids: readonly string[] }[] = [
+  { id: "picks", title: "Picked by Arise", ids: ["game-haven-city", "weather", "kitchen", "fit-workouts", "chores", "jokes", "moneyhub"] },
+  { id: "games", title: "Games", ids: ["game-four", "game-aurora-racers", "game-word-tiles", "game-memory", "game-checkers", "game-gofish", "game-seabattle"] },
+  { id: "home", title: "At home", ids: ["trips", "pets", "homehub", "home-inventory", "carpool", "donate-sell", "garden"] },
+  { id: "good", title: "Feel good", ids: ["fit-sleep", "fit-water", "fit-breathe", "goals", "inspire", "pro-calm-corner", "pro-sounds"] },
+  { id: "work", title: "Get work done", ids: ["office-doc", "office-sheet", "office-slides", "office-design", "pdf", "notetaker", "scan"] },
+];
+export function posterFront<T extends { id: string }>(list: readonly T[]): { hero: T | undefined; rows: { id: string; title: string; items: T[] }[] } {
+  const rows = POSTER_ROWS.map((r) => ({ id: r.id, title: r.title, items: r.ids.map((id) => findInStore(list, id)).filter((p): p is T => !!p) })).filter((r) => r.items.length >= 2);
+  return { hero: findInStore(list, POSTER_HERO) ?? rows[0]?.items[0], rows };
+}

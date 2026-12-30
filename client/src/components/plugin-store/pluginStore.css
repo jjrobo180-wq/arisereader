@@ -33,3 +33,7 @@
 /* Looks that draw a border round every rounded box (Punch, Console) leave the gallery's boxes as they are. */
 .hub-look [data-plugin-store] .rounded-xl:not(.border), .hub-look [data-plugin-store] .rounded-2xl:not(.border), .hub-look [data-plugin-store] .rounded-3xl:not(.border) { border-width: 0 !important; }
 .hub-look [data-plugin-store] .rounded-xl.border, .hub-look [data-plugin-store] .rounded-2xl.border, .hub-look [data-plugin-store] .rounded-3xl.border { border-width: 1px !important; border-color: var(--s-line) !important; }
+
+/* "Movie posters" (StorePosters.tsx): tall condensed letters. The font is in the app, so it shows with no internet. */
+@font-face { font-family: 'Arise Poster'; src: url('../../assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+[data-plugin-store] .store-poster-type, .hub-look [data-plugin-store] h3.store-poster-type { font-family: 'Arise Poster', 'Arial Narrow', Impact, sans-serif !important; font-weight: 400; line-height: .94; letter-spacing: .01em; text-transform: uppercase; }

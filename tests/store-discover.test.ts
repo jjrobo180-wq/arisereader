@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectionTone, DISCOVER_COLLECTIONS, discoverCollections, discoverRows, findInStore } from "../shared/storeDiscover";
+import { collectionTone, DISCOVER_COLLECTIONS, discoverCollections, discoverRows, findInStore, POSTER_ROWS, posterFront } from "../shared/storeDiscover";
 import { pluginsFor } from "../shared/pluginStore";
 
 const life = pluginsFor("life", { teacher: false });
@@ -38,6 +38,21 @@ test("each picked collection has its own color, and a row the admin adds gets on
   assert.match(collectionTone("row-9", 9), /^#[0-9a-f]{6}$/);
 });
 
+test("Movie posters (design 22): every plugin is real, and every hub gets a big poster and rows", () => {
+  for (const r of POSTER_ROWS) for (const id of r.ids) assert.ok(findInStore(life, id) || findInStore(work, id), `${r.id}: ${id} is in no store`);
+  assert.equal(posterFront(life).hero?.id, "life-sports");
+  assert.deepEqual(posterFront(life).rows.map((r) => r.id), POSTER_ROWS.map((r) => r.id));
+  for (const list of [life, work]) { const f = posterFront(list); assert.ok(f.hero); assert.ok(f.rows.length >= 3); for (const r of f.rows) assert.ok(r.items.length >= 2); }
+});
+
+test("the store has a switch between Cards and Posters on phone and computer, kept on the device (Dec 29, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.equal(s.split("{frontSwitch()}").length - 1, 4, "both phone fronts, the computer and the older layout");
+  assert.match(s, /localStorage\.setItem\(FRONT_KEY, f\)/);
+  assert.match(s, /const night = hubNight \|\| front === "posters";/, "posters are dark all the way through the store");
+});
+
 test("every hub gets at least one collection, each with two or more plugins", () => {
   for (const list of [life, work]) for (let m = 0; m < 12; m++) {
     const got = discoverCollections(list, m);
@@ -50,7 +65,7 @@ test("on a computer the store opens on design 1 (Dec 20, 2026): Discover wide, C
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.ok(s.includes('{spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() :'), "the computer's own header");
-  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}'));
+  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{front === "posters" ? posters() : discoverDesktop(spotlight)}</div> : sidebarView("main")}'));
   for (const id of ["plugin-discover-desktop", "discover-categories", "desk-store-hub-btn", "discover-sell-desk", "discover-premium-desk", "discover-arcade-desk", "plugin-spotlight-desk"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   assert.ok(s.includes('{shelvesOf("mini").map(categoryTile)}</div>\n    </section>'), "every shelf in Categories");
   assert.ok(s.includes('{hubMenu(() => setDeskHubs(false), "absolute right-0 top-12")}'), "Adding to opens the hubs");
