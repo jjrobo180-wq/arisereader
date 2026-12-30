@@ -1,0 +1,38 @@
+name: The DSST article screen (for the store design)
+# The DSST blog's article about Arise Reader at the iPhone 6.9" size (script/articleShot.mjs), with the site's logo,
+# header and menus taken off, for slide 9 of the "Arise Reader App Store screenshots" design. Signs in nowhere and
+# sends nothing to App Store Connect. The pictures go to the article-shot branch.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The screen
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          free() { for i in $(seq 1 180); do pgrep -x apt-get >/dev/null || pgrep -x apt >/dev/null || pgrep -x dpkg >/dev/null || return 0; sleep 5; done; }
+          ok=0
+          for n in 1 2 3; do
+            free
+            if timeout 1200 npx playwright install --with-deps chromium; then ok=1; break; fi
+            [ "$n" = 2 ] && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+            sleep 15
+          done
+          [ "$ok" = 1 ]
+          node script/articleShot.mjs
+          ls -la article-shot
+      - name: To the article-shot branch (to look at)
+        if: always()
+        working-directory: article-shot
+        run: |
+          git init -q -b article-shot
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Article screen for ${GITHUB_SHA}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" article-shot
