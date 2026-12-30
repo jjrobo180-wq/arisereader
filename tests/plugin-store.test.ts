@@ -157,7 +157,7 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
       assert.ok(shelves.includes(p.shelf!), `${hub}: ${p.name} is on "${p.shelf}", which isn't a ${p.tier} shelf`);
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
-    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Drive", "Drop", "Arise Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
+    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Photo & File Storage", "Send Files to Your Devices", "Night Clock & Sleep Sounds"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
     if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
@@ -189,9 +189,9 @@ test("TTS Buddy is a Premium plugin in both hubs' galleries, and opens inside th
   for (const hub of ["life", "work"] as const) {
     const b = pluginsFor(hub, { teacher: true }).find((p) => p.id === `${hub}-buddy`);
     assert.ok(b, hub);
-    assert.equal(b!.name, "TTS Buddy"); assert.equal(b!.tier, "premium"); assert.equal(b!.shelf, "Learning apps");
+    assert.equal(b!.name, "Read-Aloud Worksheets"); assert.equal(b!.tier, "premium"); assert.equal(b!.shelf, "Learning apps");
     assert.deepEqual(b!.target, { kind: "officeApp", id: `${hub}-buddy`, href: "#/pro?app=buddy" });
-    assert.equal(searchPlugins(pluginsFor(hub, { teacher: true }), "buddy")[0]?.name, "TTS Buddy");
+    assert.equal(searchPlugins(pluginsFor(hub, { teacher: true }), "read-aloud")[0]?.name, "Read-Aloud Worksheets");
   }
 });
 
@@ -239,7 +239,7 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const fit = life.filter((p) => p.target.kind === "fitPart");
   assert.equal(fit.length, FIT_PLUGINS.length);
   assert.ok(fit.length >= 20);
-  for (const name of ["Water", "Sleep Score", "Medicine", "Food Diary", "Workouts", "Yoga", "Steps", "Fasting"]) assert.ok(fit.some((p) => p.name === name), name);
+  for (const name of ["Water Tracker", "Sleep Score", "Medicine Tracker", "Food Diary", "Workouts", "Yoga", "Step Counter", "Fasting Timer"]) assert.ok(fit.some((p) => p.name === name), name);
   // Every part of every tab belongs to exactly one plugin.
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
@@ -308,15 +308,17 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
   assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
   // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
-  assert.match(s, /<div className="lg:hidden">\{discoverPhone\(spotlight\)\}<\/div>/);
-  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  assert.match(s, /lg:hidden">\{frontSwitch\(\)\}\{frontPage\(\) \?\? discoverPhone\(spotlight\)\}<\/div>/);
+  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-collections", "discover-browse-all"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
-  assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
+  assert.match(s, /data-testid="phone-store-home">[^]*?: discoverPhone\(spotlight\)\}/);
   assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
   // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
   // day, and the Super app card is not shown a second time lower down.
   assert.match(s, /const topPick = useMemo\(\(\) => \(shop\.top \? findInStore\(live, shop\.top\) : undefined\) \?\? live\.find\(\(p\) => p\.id === DISCOVER_TOP\) \?\? live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
-  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections.slice(0, 1).map("));
+  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("const discoverDesktop = "));
+  // "Picked collections" (design 15 of 20, Dec 29, 2026): the collections, then every section, then selling.
+  assert.ok(phone.indexOf("{pickedCollections()}") > 0 && phone.indexOf("{pickedCollections()}") < phone.indexOf("{browseAll()}") && phone.indexOf("{browseAll()}") < phone.indexOf('data-testid="discover-sell"'));
   assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
   assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
   assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");

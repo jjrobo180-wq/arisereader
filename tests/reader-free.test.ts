@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { READER_FREE_FOR_ALL, readerAccessFor } from "../shared/plans";
+import { READER_FREE_FOR_ALL, readerAccessFor, readerExtrasFree } from "../shared/plans";
 
 const NEW = "2026-11-20T00:00:00Z"; // after the paid plans started: these accounts were locked before
 const now = Date.parse("2026-11-22T00:00:00Z");
@@ -62,4 +62,24 @@ test("the pricing page: free for students and parents, school and district licen
   const landing = readFileSync(join(new URL("..", import.meta.url).pathname, "client/public/reader-landing.html"), "utf8");
   assert.doesNotMatch(landing, /\$7 a month|\$20 a month/);
   assert.match(landing, /@media \(max-width:1340px\)\{\.lnk\{display:none\}\.lnk1\{display:inline-block!important\}\}/, "the menu fits on laptop screens: the two sign-in links become one");
+});
+
+// The owner, Dec 29, 2026: the Arise Reader app told a parent about Arise To Do's plans, and Reader must never ask a
+// student or parent to pay for anything.
+test("nothing in Arise Reader asks a student or parent to pay", () => {
+  const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.equal(readerExtrasFree("student"), true);
+  assert.equal(readerExtrasFree("parent"), true);
+  assert.equal(readerExtrasFree("teacher"), false);
+  // The Reader app's plan page is Reader's own, not Todo Super App's.
+  const plans = rd("client/src/components/NativePlans.tsx");
+  assert.match(plans, /if \(isReaderApp\(\)\) return <ReaderPlans \/>;/);
+  assert.match(plans, /Arise Reader is free/);
+  // A new parent goes straight to Reader; a student or parent never sees the plan page.
+  assert.match(rd("client/src/pages/ParentSignup.tsx"), /READER_FREE_FOR_ALL \? "\/reader" : "\/subscribe"/);
+  assert.match(rd("client/src/pages/ReaderSubscribe.tsx"), /if \(READER_FREE_FOR_ALL && user && user\.role !== "teacher"\) return <Redirect/);
+  // Their extras (AI study sets, lessons from topics) are free, and no refusal quotes a price.
+  const server = rd("server/plans.ts");
+  assert.match(server, /if \(readerExtrasFree\(req\.user\?\.role\)\) return false;/);
+  assert.doesNotMatch(server, /A family plan is \$7 a month/);
 });

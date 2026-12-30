@@ -43,10 +43,11 @@ test("the server keeps the layout: everyone reads it, only the admin saves it", 
 test("the store reads the layout, the admin edits it there, and the admin's own Plugin Maker plugins go live at once", () => {
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(s, /const shop = useStoreLayout\(\);/);
-  assert.match(s, /discoverMonth, shop\.rows \?\? 2, layoutCollections\(shop\)\)/);
+  assert.match(s, /discoverMonth, shop\.rows \?\? discoverRows\(discoverMonth\), layoutCollections\(shop\)\)/);
   assert.match(s, /\{user\?\.isAdmin && token && browsing && tier === "all" && view === "discover" && <div className="flex justify-end">/);
   assert.match(s, /pinned=\{shop\.pinned\}/);
-  assert.match(s, /collections\.slice\(1\)\.map/);
+  assert.match(s, /collections\.map\(\(x, i\) => <section key=\{x\.c\.id\}/, "every row the admin set shows");
+  assert.match(s, /\{shop\.top && topPick && <div onClick/, "the phone's top card shows when the admin picks one");
   const ed = read("client/src/components/plugin-store/StoreLayoutEditor.tsx");
   assert.match(ed, /Save for everyone/); assert.match(ed, /Use the built-in layout/);
   const cs = read("server/creatorStore.ts");

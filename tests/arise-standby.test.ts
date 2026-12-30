@@ -12,7 +12,7 @@ test("the app is named Arise Standby everywhere people can see it", () => {
   for (const hub of ["work", "life"] as const) {
     const entry = pluginsFor(hub, { teacher: hub === "work" }).find((p) => p.id === `${hub}-atmosphere`);
     assert.ok(entry, "the store entry keeps its id so installed copies keep working");
-    assert.equal(entry!.name, "Arise Standby");
+    assert.equal(entry!.name, "Night Clock & Sleep Sounds");
     assert.ok(!/atmosphere/i.test(entry!.name + entry!.tagline + entry!.description + entry!.features.join(" ")));
     assert.ok(/night/i.test(entry!.description));
   }

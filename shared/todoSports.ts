@@ -32,7 +32,7 @@ export const teamsUrl = (league: string) => {
   return l ? `https://site.api.espn.com/apis/site/v2/sports/${l.path}/teams?limit=500` : null;
 };
 
-export type GameSide = { id: string; name: string; short: string; abbr: string; score: string; winner: boolean; record: string };
+export type GameSide = { id: string; name: string; short: string; abbr: string; score: string; winner: boolean; record: string; logo?: string; color?: string };
 export type Game = {
   id: string; league: string;
   /** ISO start time. */
@@ -45,6 +45,8 @@ export type Game = {
   clock: string;
   venue: string;
   away: GameSide; home: GameSide;
+  /** The TV channel, and a note like "East Finals - Game 3", when the feed has them. */
+  tv?: string; note?: string;
 };
 export type SportsTeam = { id: string; league: string; name: string; short: string; abbr: string; color: string };
 
@@ -57,7 +59,9 @@ function side(c: any): GameSide {
   const rec = a(c.records).find((r) => o(r).type === "total" || o(r).name === "overall") ?? a(c.records)[0];
   return {
     id: s(t.id, 20), name: s(t.displayName) || s(t.name) || "TBD", short: s(t.shortDisplayName) || s(t.name) || s(t.displayName) || "TBD",
-    abbr: s(t.abbreviation, 8), score: s(c.score, 6), winner: c.winner === true, record: s(o(rec).summary, 12),
+    abbr: s(t.abbreviation, 8), score: typeof c.score === "object" ? s(o(c.score).displayValue, 6) : s(c.score, 6), winner: c.winner === true, record: s(o(rec).summary, 12),
+    logo: /^https:\/\/([a-z0-9-]+\.)*espncdn\.com\//i.test(s(t.logo, 400)) ? s(t.logo, 400) : "",
+    color: /^[0-9a-f]{6}$/i.test(s(t.color)) ? `#${s(t.color)}` : "",
   };
 }
 
@@ -74,6 +78,7 @@ export function parseScoreboard(raw: unknown, league: string): Game[] {
       status: s(st.shortDetail, 40) || s(st.description, 40), detail: s(st.detail, 80) || s(st.shortDetail, 80),
       period: Number(o(ev.status).period) || 0, clock: s(o(ev.status).displayClock, 12),
       venue: s(o(comp.venue).fullName, 80), away: side(o(away)), home: side(o(home)),
+      tv: s(o(a(comp.broadcasts)[0]).names?.[0], 30), note: s(o(a(comp.notes)[0]).headline, 80),
     });
   }
   return out;
@@ -171,7 +176,22 @@ export function todayHeading(today: string) {
 
 // ---------- saved data ----------
 export type SportsTodo = { id: string; title: string; done: boolean };
-export type SportsData = { teams: { id: string; league: string; name: string; short: string }[]; todos: SportsTodo[]; seeded: boolean };
+/** Which notifications a person gets about the teams they follow (server/sportsAlerts.ts). */
+export type SportsAlerts = { on: boolean; start: boolean; scores: boolean; close: boolean; final: boolean; moves: boolean; injuries: boolean };
+export const ALERT_KINDS: { id: Exclude<keyof SportsAlerts, "on">; label: string; sub: string }[] = [
+  { id: "start", label: "Game starts", sub: "When a game you follow begins" },
+  { id: "scores", label: "Scoring plays", sub: "Touchdowns, goals and runs (not every basket)" },
+  { id: "close", label: "Close finish", sub: "Late in a one-score game" },
+  { id: "final", label: "Final score", sub: "The result, as soon as it ends" },
+  { id: "moves", label: "Trades and signings", sub: "Every move your teams make" },
+  { id: "injuries", label: "Injury news", sub: "New injuries and status changes" },
+];
+export const defaultAlerts = (): SportsAlerts => ({ on: false, start: true, scores: true, close: true, final: true, moves: true, injuries: true });
+export function cleanAlerts(raw: unknown): SportsAlerts {
+  const r = o(raw), d = defaultAlerts();
+  return { on: r.on === true, start: r.start !== false && d.start, scores: r.scores !== false, close: r.close !== false, final: r.final !== false, moves: r.moves !== false, injuries: r.injuries !== false };
+}
+export type SportsData = { teams: { id: string; league: string; name: string; short: string }[]; todos: SportsTodo[]; seeded: boolean; alerts?: SportsAlerts };
 export const SPORTS_LIMITS = { teams: 40, todos: 30 };
 export const emptySports = (): SportsData => ({ teams: [], todos: [], seeded: false });
 /** The to-dos a first visit starts with, which can be ticked or removed like any other. */
@@ -185,7 +205,7 @@ export function cleanSports(raw: unknown): SportsData {
     .filter((t) => (seen.has(t.league + ":" + t.id) ? false : (seen.add(t.league + ":" + t.id), true))).slice(0, SPORTS_LIMITS.teams);
   const todos = a(r.todos).map(o).filter((t) => s(t.id) && s(t.title).trim())
     .map((t) => ({ id: s(t.id, 40), title: s(t.title, 120).trim(), done: t.done === true })).slice(0, SPORTS_LIMITS.todos);
-  return { teams, todos, seeded: r.seeded === true };
+  return { teams, todos, seeded: r.seeded === true, ...(r.alerts ? { alerts: cleanAlerts(r.alerts) } : {}) };
 }
 
 export function toggleTeam(d: SportsData, t: SportsTeam): SportsData {

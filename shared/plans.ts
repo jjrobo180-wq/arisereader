@@ -439,6 +439,9 @@ export type ReaderFacts = {
  *  made before TEACHER_LICENSE_FROM.)
  *  Set this back to false to turn the paid plans (below) on again; nothing else needs to change. */
 export const READER_FREE_FOR_ALL = true;
+/** While Reader is free, a student's or parent's Reader extras (AI study sets, lessons from their own topics) are free
+ *  too: nothing in Arise Reader asks a student or parent to pay (the owner, Dec 29, 2026). */
+export const readerExtrasFree = (role: unknown): boolean => READER_FREE_FOR_ALL && (role === "student" || role === "parent");
 
 /**
  * Can this person use Arise Reader? From November 9, 2026 Reader is paid: $7 a month for a

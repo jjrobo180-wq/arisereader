@@ -3,7 +3,7 @@
 // Phones show the new layout the next time the store opens; no app update.
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pin, Plus, Search, Trash2, X } from "lucide-react";
-import { findInStore, type DiscoverCollection } from "@shared/storeDiscover";
+import { discoverRows, findInStore, type DiscoverCollection } from "@shared/storeDiscover";
 import { layoutCollections, type StoreLayout } from "@shared/storeLayout";
 import { saveStoreLayout } from "@/lib/storeLayout";
 import { useMadeByPeople } from "./MadeByPeople";
@@ -35,7 +35,7 @@ function PluginFinder({ all, onPick, placeholder }: { all: Item[]; onPick: (p: I
 export default function StoreLayoutEditor({ token, all, layout, onClose, say }: { token: string; all: Item[]; layout: StoreLayout; onClose: () => void; say: (s: string) => void }) {
   const made = useMadeByPeople(token);
   const [top, setTop] = useState(layout.top ?? "");
-  const [rows, setRows] = useState(layout.rows ?? 2);
+  const [rows, setRows] = useState(layout.rows ?? Math.min(6, discoverRows(new Date().getMonth())));
   const [cols, setCols] = useState<DiscoverCollection[]>(() => layoutCollections(layout).map((c) => ({ ...c, ids: [...c.ids] })));
   const [pinned, setPinned] = useState<string[]>(layout.pinned ?? []);
   const [busy, setBusy] = useState(false);
@@ -60,7 +60,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
       <div className="space-y-6 overflow-y-auto px-5 py-4">
         <section aria-labelledby="sle-top">
           <h3 id="sle-top" className="mb-1 text-[15px] font-bold text-[var(--s-text)]">Top card</h3>
-          <p className="mb-2 text-[13px] text-[var(--s-sub)]">The big card at the top of Discover. {top ? <>Now: <b>{nameOf(top) ?? top}</b>.</> : "Now: the built-in pick."}</p>
+          <p className="mb-2 text-[13px] text-[var(--s-sub)]">The big card at the top of Discover. {top ? <>Now: <b>{nameOf(top) ?? top}</b>.</> : "Now: none on a phone, where the collections come first. A computer shows the built-in pick."}</p>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1"><PluginFinder all={all} onPick={(p) => setTop(p.id)} placeholder="Find a plugin for the top card" /></div>
             {top && <button type="button" onClick={() => setTop("")} className={`${small} bg-[var(--s-raised)] text-[var(--s-text)]`}>Built-in</button>}

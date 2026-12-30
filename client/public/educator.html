@@ -318,6 +318,16 @@ section,header.hero,footer{overflow-x:clip}
 /* the words beside the laptop slide away as the tour starts */
 .combo .stick>.copy{will-change:opacity,transform}
 </style>
+<style id="nav-one-line">
+/* Every header item on one line (the owner, Dec 29, 2026: "words should be on 1 line not two"). Laptop widths make
+   room by tightening the spacing, then by showing the gift button as its icon (its name stays as the title). */
+.nav-links>a,.nav-auth>*,.nav-auth .gift span,.nav-auth small{white-space:nowrap}
+@media (min-width:901px) and (max-width:1500px){.nav-links{gap:2px}.nav-links>a{padding-inline:9px}.nav-auth{gap:10px}.nav-auth small{font-size:11.5px}}
+@media (min-width:901px) and (max-width:1240px){.nav-auth .gift span{display:none}.nav-auth .gift{padding-inline:11px}}
+.nav-auth small{flex:none;margin-right:6px}
+@media (min-width:901px) and (max-width:1180px){.nav-auth small{display:none}}
+/* The Plugin Store link is the way to the plugins; the old "Plugins" link to this page's section is gone (the owner, Dec 29, 2026). */
+</style>
 </head>
 <body>
 
@@ -356,7 +366,7 @@ section,header.hero,footer{overflow-x:clip}
 <div id="bar" aria-hidden="true"></div>
 <div class="top site-header" id="nav"><span id="top"></span><div class="w">
   <a class="logo" href="#top" aria-label="Todo Super App home"><img src="/home-v2/img/app-icon.png" alt="" width="32" height="32"><span>Todo <span class="todo">Super App</span> <span class="sa">by Arise</span></span></a>
-  <nav class="links nav-links" id="navLinks" aria-label="Main navigation"><a href="/plugin-store/">Plugin Store</a><a href="/about/" data-testid="nav-about">About</a><a href="#plugins">Plugins</a><a href="#pricing">Pricing</a><a class="ma" href="/app#/signin">Sign in</a><a class="ma" href="/app#/signin?create">Create account</a></nav>
+  <nav class="links nav-links" id="navLinks" aria-label="Main navigation"><a href="/plugin-store/">Plugin Store</a><a href="/about/" data-testid="nav-about">About</a><a href="#pricing">Pricing</a><a class="ma" href="/app#/signin">Sign in</a><a class="ma" href="/app#/signin?create">Create account</a></nav>
   <div class="nr nav-auth"><button class="gift" id="giftBtn" type="button" aria-expanded="false" aria-controls="giftPanel" title="How we give back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg><span>How we give back</span></button><small data-testid="plaid-badge" title="Arise uses Plaid Inc. to connect bank accounts. Plaid is a trademark of Plaid Inc.">Bank connections powered by <b>Plaid</b></small><a class="si" href="/app#/signin">Sign in</a><a class="btn" href="/app#/signin?create">Get started</a></div>
   <button class="mtog" id="mtog" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div><div class="gift-panel" id="giftPanel" role="dialog" aria-label="How we give back" hidden><aside class="gift-in" id="reading-gift"><div class="gift-body"><small class="gift-k">The Arise family</small><b>How we give back</b><span class="lg">We gave 555 kids <b>$4,800+</b> of free reading tools. Now let us organize your life.</span><details open><summary>How?</summary><p>With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide. 555 students who joined Arise Reader before Nov 9, 2026 keep it free through the 2026–27 school year. $4,800+ is 555 students at $8.75 each, the per-student price of a leading school reading program in a 2025–26 quote.</p></details></div></aside></div></div>

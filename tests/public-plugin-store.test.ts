@@ -19,7 +19,7 @@ test("the public catalog: every plugin once, none retired or teacher-only, with 
     assert.ok(p.name && p.tagline && p.shelf && /^#[0-9a-f]{6}$/i.test(p.color), p.id);
     assert.ok(p.hub === "life" || p.hub === "work");
   }
-  assert.ok(all.some((p) => p.name === "Money" && p.tier === "premium"));
+  assert.ok(all.some((p) => p.name === "Budget & Money" && p.tier === "premium"));
   assert.ok(all.some((p) => p.featured), "Picked by Arise has plugins");
   const t = publicTemplates(STARTER_TEMPLATES);
   assert.equal(t.length, STARTER_TEMPLATES.length);

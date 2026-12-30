@@ -17,8 +17,8 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
   // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026); Simple list went on Dec 8, 2026.
-  // Spotlight came on Dec 25, 2026.
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "spotlight", "classic"]);
+  // Spotlight came on Dec 25, 2026, White ("simple") and Launcher on Dec 29, 2026.
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "spotlight", "simple", "launcher", "classic"]);
   for (const id of ["lilac", "rail", "side"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
@@ -39,7 +39,7 @@ test("Customize has the Menu style choice in every hub, and it carries across hu
   // One grid of the same cards: the older themes are drawn there too, not by the big look picker.
   assert.ok(!theme.includes("<LookPicker"), "no separate picker for the older themes");
   assert.match(extras, /<ThemePreview colors=\{themeColors\(t\)\} \/>/);
-  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook", "sideMark", "lilacBg"\]/);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook", "sideMark", "lilacBg", "wallpaper"\]/);
 });
 
 test("the stylesheet and its font load with the app", () => {

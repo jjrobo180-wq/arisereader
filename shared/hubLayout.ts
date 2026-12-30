@@ -1,7 +1,7 @@
 // Arise WorkHub: how a teacher arranges the Hub, chosen in Customize. Saved in the workspace, so it follows
 // them to every device: where the menu sits on a phone, how it closes, and what Home shows in what order
 // (including the picture box).
-import { DEFAULT_HUB_THEME, isHubThemeId, type HubThemeId } from "./appThemes";
+import { DEFAULT_HUB_THEME, isHubThemeId, isServerThemeId, type HubThemeId } from "./appThemes";
 import { cleanShortcut, type HubShortcut } from "./hubShortcut";
 
 /** Where the menu sits on a phone. On a computer it is always the sidebar on the left. */
@@ -176,6 +176,8 @@ export type AnyLayout = {
   /** The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac" and let people change it): a
    *  six-digit hex, or not set for lilac. Shared between the hubs like the look itself (client/src/lib/sharedLook.ts). */
   lilacBg?: string;
+  /** Arise OS's background (Dec 29, 2026): one of shared/launcher.ts's WALLPAPERS, or not set for Midnight. */
+  wallpaper?: string;
 };
 
 export type MenuSort = "set" | "recent" | "used";
@@ -211,7 +213,7 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
-export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "spotlight" | "classic";
+export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "spotlight" | "simple" | "launcher" | "classic";
 // The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
 // Mac Finder, iPad and Menu on the right are gone, and a layout still on one goes back to Quiet. Side hubs came back
 // the same day (the owner asked where it went). Simple list went on Dec 8, 2026 (the owner: it was the same as Quiet);
@@ -225,6 +227,15 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   // looking" with a menu that opens like Lilac's): a dark band with a big hello on top of Home, soft white cards on a
   // light gray page, and a dark menu the page slides aside to show (canvas "Spotlight theme").
   { id: "spotlight", label: "Spotlight", detail: "A dark band with a big hello on Home, soft white cards, and a dark menu the page slides aside to show." },
+  // White (the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors", for people who aren't
+  // tech savvy; canvas "Minimal themes" (for the To Do app), White with menu 2): a plain white page, black buttons, thin
+  // gray lines, and on a phone a tab bar that is always there with words under every button (Home, To-dos, Calendar,
+  // Notes, More).
+  { id: "simple", label: "Simple", detail: "Plain white with black buttons, and the menu always at the bottom with a word under every button." },
+  // Launcher (the owner, Dec 29, 2026: "a funner theme that sells the super app idea", theme 3 of the canvas "Fun
+  // super app themes"): on a phone, Home is a Home Screen of plugins on a dark wallpaper with a dock, and the plugin
+  // menu is an App Library of folders. On a computer it keeps the Quiet menu.
+  { id: "launcher", label: "Arise OS", detail: "Your plugins as apps on a phone's Home Screen, with a dock, an App Library of folders and wallpapers to pick from." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
@@ -292,7 +303,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const deskSide: DeskSide = DESK_SIDES.some((s) => s.id === r.deskSide) ? r.deskSide : "left";
   const lookPicked: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
   // A hidden theme (not in SHOWN_THEMES) goes back to the default: the Quiet menu.
-  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) ? null : lookPicked;
+  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) && !isServerThemeId(r.theme) ? null : lookPicked;
   // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
   // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
   const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
@@ -308,6 +319,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
     ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
     ...(typeof r.lilacBg === "string" && /^#[0-9a-f]{6}$/i.test(r.lilacBg) ? { lilacBg: r.lilacBg.toLowerCase() } : {}),
+    ...(typeof r.wallpaper === "string" && /^[a-z]{2,20}$/.test(r.wallpaper) ? { wallpaper: r.wallpaper } : {}),
     ...(Array.isArray(r.menuPins) ? { menuPins: cleanIds(r.menuPins, 20) } : {}) };
 }
 
@@ -360,7 +372,7 @@ export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook):
 // floating bottom bar kept. What differs is how the menus open: Quiet slides its menu up as a sheet, Mac Finder slides
 // a sidebar in from the left, iPad opens a half sheet that pulls up to full, Lilac slides the page aside to show the
 // menu behind it, Spaces rail opens a drawer with the hubs strip, and Night (night mode on) fills the screen.
-export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "spotlight" | "night";
+export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "spotlight" | "simple" | "launcher" | "night";
 /** The phone look for a menu style and night mode: Classic and the older themes keep the phone as it was (null). */
 export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
   if (menuLook === "classic") return null;
@@ -368,12 +380,13 @@ export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): Pho
   // Lilac keeps its slide-aside menu at night, in its night colors (the owner, Dec 8, 2026: in dark mode it pulled up
   // the Night menu instead). The other styles open the Night menu at night.
   // Spotlight keeps its own menu at night too, in its night colors.
-  if (night) return menuLook === "lilac" || menuLook === "spotlight" ? menuLook : "night";
-  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight") return menuLook;
+  // Launcher is dark already: it keeps its own look at night.
+  if (night) return menuLook === "lilac" || menuLook === "spotlight" || menuLook === "launcher" ? menuLook : "night";
+  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight" || menuLook === "simple" || menuLook === "launcher") return menuLook;
   return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }
 /** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
-export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", night: "#7968e5" };
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", spotlight: "#7968e5", simple: "#111111", launcher: "#7c4dff", night: "#7968e5" };
 /** The swatches in Night's You sheet and what picking each one sets. */
 export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "spotlight" | "night"; label: string }[] = [
   { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "spotlight", label: "Spotlight" }, { id: "night", label: "Night" },
@@ -394,6 +407,8 @@ const SETUP_TAGLINES: Record<string, string> = {
   quiet: "Soft gray, with everything in one menu.", lilac: "Your page floats on soft lilac.",
   rail: "Your spaces in a strip beside the menu.", side: "Your hubs down the side, one tap away.",
   spotlight: "A big hello up top, soft cards below.",
+  simple: "Plain white, with the menu always at the bottom.",
+  launcher: "Your plugins as apps, like a phone.",
   classic: "The hub as it first looked.", desktop: "Windows and a dock, like a computer.", tile: "Bold, flat blocks of color.",
 };
 const THEME_LABELS: Record<string, string> = { classic: "Original", desktop: "Desktop", tile: "Tile" };

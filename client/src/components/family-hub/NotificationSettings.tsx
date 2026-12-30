@@ -1,6 +1,7 @@
 // The Notifications tab: turn phone notifications on for this device, then choose which ones
 // arrive, when, and how many of each (water, news, meals, workouts, weigh-ins, recaps…).
 // The choices are saved with the account (family.notify), so they apply on every device.
+import RemindersCard from "@/components/RemindersCard";
 import { useAuth } from "@/context/AuthContext";
 import type { ReactNode } from "react";
 import { Palmtree } from "lucide-react";
@@ -53,6 +54,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
 
     {/* Mail and Messenger: the same choices as in each plugin (components/PluginNotify.tsx). */}
     <PluginNotificationsCard Frame={({ eyebrow, title, children }) => <Panel eyebrow={eyebrow} title={title}>{children}</Panel>} />
+    <RemindersCard Frame={({ eyebrow, title, children }) => <Panel eyebrow={eyebrow} title={title}>{children}</Panel>} />
 
     <Panel eyebrow="How hard to push" title="Reminder level">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Reminder level" data-testid="notify-level">

@@ -31,6 +31,10 @@ const LOOKS = [
   { id: "spotlight-home", layout: { menuLook: "spotlight", theme: "classic" } },
   { id: "spotlight-night", layout: { menuLook: "spotlight", theme: "classic", night: true } },
   { id: "spotlight-night-menu", layout: { menuLook: "spotlight", theme: "classic", night: true }, menu: true },
+  // White (Dec 29, 2026): its Home, with the tab bar that is always there, is what sets it apart.
+  { id: "simple", layout: { menuLook: "simple", theme: "classic" } },
+  // Launcher (Dec 29, 2026): its Home Screen of plugins is what sets it apart.
+  { id: "launcher", layout: { menuLook: "launcher", theme: "classic" } },
   { id: "classic", layout: { menuLook: "classic", theme: "classic" } },
   { id: "desktop", layout: { menuLook: "classic", theme: "desktop" } },
   { id: "tile", layout: { menuLook: "classic", theme: "tile" } },

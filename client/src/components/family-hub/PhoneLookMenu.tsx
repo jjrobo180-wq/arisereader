@@ -27,6 +27,10 @@ import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 import "@/spotlight.css"; // Spotlight, on a phone and a computer
+import "@/simple.css"; // White, on a phone and a computer
+import "@/launcher.css"; // Launcher, on a phone
+import { folderPreview, launcherColor, launcherFolders, wallpaperVars } from "@shared/launcher";
+import { inOrder, useHoldToMove } from "@/lib/holdToMove";
 
 const REOPEN = "arise-phone-menu-reopen";
 
@@ -196,7 +200,7 @@ function SwipeRow({ rowKey, open, onOpen, onAsk, editing, label, children }: {
 }
 
 /** "Remove “Chores”?", the iPhone's own way: a sheet from the bottom with the red choice and Cancel under it. */
-function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; dark: boolean; onCancel: () => void; onRemove: () => void }) {
+export function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; dark: boolean; onCancel: () => void; onRemove: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     cancel.current?.focus({ preventScroll: true });
@@ -223,9 +227,12 @@ function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; da
 /** The Plugin Store's id in each hub's list: LifeHub and FamilyHub ("app-store"), WorkHub ("store"). */
 const STORE_IDS = new Set(["app-store", "store"]);
 
-export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore, onLook, onSettings, initials = "" }: {
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore, onLook, onSettings, initials = "", order, onArrange, wallpaper }: {
   /** Spotlight's foot: Look (the hub's looks) and Settings (the You sheet), and its avatar's letters. */
   onLook?: () => void; onSettings?: () => void; initials?: string;
+  /** Simple's grid: the order the person moved the plugins into (the hub's drawerOrder), and saving a new one. */
+  order?: readonly string[]; onArrange?: (keys: string[]) => void;
+  /** Arise OS's background, so the App Library matches Home. */ wallpaper?: string;
   look: PhoneLook; open: boolean; onClose: () => void;
   /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
   /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
@@ -287,7 +294,17 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const [editing, setEditing] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [asking, setAsking] = useState<PhoneMenuItem | null>(null);
-  useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); } }, [open]);
+  const [openFolder, setOpenFolder] = useState<string | null>(null); // Launcher's App Library: the folder that's open
+  useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); setOpenFolder(null); } }, [open]);
+  // Simple's grid: hold a plugin to move it (lib/holdToMove.ts). Holding also shows the red minuses, like an iPhone.
+  const gridAll = look === "simple" ? (() => {
+    const top = items.find((i) => i.id === "home"); const tips = items.find((i) => i.id === "arise-tips");
+    const rest = items.filter((i) => i.id !== "home" && i.id !== "arise-tips" && !((onStore ?? items.find((x) => STORE_IDS.has(x.id))?.onClick) && STORE_IDS.has(i.id)));
+    const split = splitMenuEssentials(rest, (x) => x.id);
+    return inOrder([...(top ? [top] : []), ...split.essentials, ...split.rest, ...(tips ? [tips] : [])], (x) => x.id, order);
+  })() : [];
+  const hold = useHoldToMove(gridAll.map((x) => x.id), onArrange, open && look === "simple");
+  useEffect(() => { if (hold.moving) setEditing(true); }, [hold.moving]);
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -370,7 +387,98 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {icon && <Lightbulb className="h-4 w-4 shrink-0" aria-hidden />}{tipsItem.label}</button> : null;
   const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}</>;
 
-  if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
+  // Launcher (look "launcher", the owner, Dec 29, 2026, theme 3 of the canvas "Fun super app themes"): an App Library
+  // like an iPhone's, on the same dark wallpaper as its Home. Plugins sort themselves into folders (Essentials, then the
+  // menu's groups); a folder opens to its icons, with Edit for the red minuses. Recently used, Search and the bell on
+  // top, you (settings) beside the title, and Get more for the Plugin Store.
+  if (look === "launcher") {
+    const { essentials, rest } = splitMenuEssentials(plugins, (x) => x.id);
+    const folders = launcherFolders([...(home ? [home] : []), ...essentials, ...(tipsItem ? [tipsItem] : [])], groupMenu(rest, (x) => x.id, (x) => x.label));
+    const icon = (item: PhoneMenuItem, i: number, size = "") => <span className={`plm-lb-icon${size}`} style={{ background: item.color || launcherColor(i) }} aria-hidden>{item.id === "home" ? <HomeIcon /> : item.icon}</span>;
+    const app = (item: PhoneMenuItem, i: number) => <div key={item.id} className="plm-lb-cell">
+      <button type="button" className="plm-lb-app" aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+        {icon(item, i)}<span className="plm-lb-name">{item.label}</span>{!!item.badge && <span className="plm-lb-badge">{item.badge}</span>}
+      </button>
+      {editing && item.onRemove && <button type="button" className="plm-sg-minus" aria-label={`Remove ${item.label}`} onClick={() => { haptic("selection"); setAsking(item); }} data-testid={`phone-look-remove-${item.id}`}><span aria-hidden /></button>}
+    </div>;
+    const inFolder = folders.find((f) => f.name === openFolder) ?? null;
+    const recent = plugins.slice(0, 4);
+    return <div className={`plm plm-launcher${closing ? " plm-closing" : ""}`} data-quiet-look="launcher" data-testid={testId} style={wallpaperVars(wallpaper) as CSSProperties}>
+      <div role="dialog" aria-modal="true" aria-label="App Library" className="plm-panel plm-lb-panel" data-cg-skip="">
+        <div className="plm-lb-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /></div>
+        <div className="plm-lb-head">
+          <h2 className="plm-lb-title">App Library</h2>
+          {onSettings && <button type="button" className="plm-lb-me" aria-label="You and settings" onClick={() => { onClose(); onSettings(); }} data-testid="phone-look-you">{initials || "Me"}</button>}
+          <button type="button" className="plm-lb-close" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        {hubTitle("plm-lb-hub", ws)}
+        <div className="plm-lb-top">
+          <button type="button" onClick={search} className="plm-lb-search" data-testid="phone-look-search"><Search aria-hidden />Find a plugin</button>
+          {inbox("plm-lb-inbox")}
+        </div>
+        <p className="plm-lb-hint">Your plugins sort themselves into folders. Tap a folder to open it.</p>
+        <div className="plm-lb-folders">
+          {folders.map((f) => { const { icons, more } = folderPreview(f.items);
+            return <button key={f.name} type="button" className="plm-lb-folder" onClick={() => { haptic("selection"); setOpenFolder(f.name); }} data-testid={`phone-look-folder-${f.name}`}>
+              <span className="plm-lb-box" aria-hidden>{icons.map((it) => <Fragment key={it.id}>{icon(it, plugins.indexOf(it), " plm-lb-mini")}</Fragment>)}{more > 0 && <span className="plm-lb-icon plm-lb-mini plm-lb-more">+{more}</span>}</span>
+              <span className="plm-lb-fname">{f.name}</span>
+            </button>; })}
+          {openStore && <button type="button" className="plm-lb-folder" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">
+            <span className="plm-lb-box plm-lb-get" aria-hidden><Plus /></span><span className="plm-lb-fname">Get more</span></button>}
+        </div>
+        {recent.length > 0 && <><p className="plm-lb-label">{byUse ? "Recently used" : "Quick open"}</p><div className="plm-lb-grid">{recent.map((it) => app(it, plugins.indexOf(it)))}</div></>}
+        {inFolder && <div className="plm-lb-open" data-testid="phone-look-folder-open">
+          <div className="plm-lb-open-shade" onClick={() => { setOpenFolder(null); setEditing(false); }} aria-hidden />
+          <div role="dialog" aria-modal="true" aria-label={inFolder.name} className="plm-lb-open-card">
+            <div className="plm-lb-open-head"><h3>{inFolder.name}</h3>
+              {inFolder.items.some((x) => !!x.onRemove) && <button type="button" className="plm-lb-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
+              <button type="button" className="plm-lb-close" aria-label="Close folder" onClick={() => { setOpenFolder(null); setEditing(false); }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+            <div className="plm-lb-grid">{inFolder.items.map((it) => app(it, plugins.indexOf(it)))}</div>
+          </div>
+        </div>}
+      </div>
+      {ask}
+    </div>;
+  }
+
+  // White (look "simple"): every plugin as a big square button with its name under it, like an iPhone's Home Screen
+  // (the owner, Dec 29, 2026: "change plugin menu to 1", the app grid on the canvas "Minimal themes" (for the To Do app)).
+  // Search and Notifications on top, Edit for the red minuses that remove a plugin, Add more for the Plugin Store.
+  if (look === "simple") {
+    const byId = new Map(gridAll.map((x) => [x.id, x]));
+    const tiles = hold.order.map((k) => byId.get(k)).filter((x): x is PhoneMenuItem => !!x);
+    const done = () => { setEditing(false); hold.setMoving(false); };
+    const tile = (item: PhoneMenuItem) => <div key={item.id} className={`plm-sg-cell${hold.dragKey === item.id ? " plm-sg-drag" : ""}`}>
+      <button type="button" {...hold.pressProps(item.id)} className="plm-sg-tile" aria-current={item.active ? "page" : undefined} onClick={() => { if (hold.swallow() || editing) return; pick(item); }} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+        <span className="plm-sg-icon" aria-hidden>{item.id === "home" ? <HomeIcon /> : item.icon}</span>
+        <span className="plm-sg-name">{item.label}</span>
+        {!!item.badge && <span className="plm-sg-badge">{item.badge}</span>}
+      </button>
+      {editing && item.onRemove && <button type="button" className="plm-sg-minus" aria-label={`Remove ${item.label}`} onClick={() => { haptic("selection"); setAsking(item); }} data-testid={`phone-look-remove-${item.id}`}><span aria-hidden /></button>}
+    </div>;
+    return <div className={`plm plm-simple-grid${closing ? " plm-closing" : ""}`} data-quiet-look="simple" data-testid={testId}>
+      <div className="plm-dim" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="Plugins" className="plm-panel plm-sg-panel">
+        <div className="plm-sg-head">
+          <h2 className="plm-sg-title">Plugins</h2>
+          {(canEdit || hold.can) && <button type="button" className="plm-sg-edit" aria-pressed={editing} onClick={() => { haptic("selection"); if (editing) done(); else { setEditing(true); hold.setMoving(true); } }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
+          <button type="button" className="plm-sg-close" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        </div>
+        {hubTitle("plm-sg-hub", ws)}
+        <div className="plm-sg-top">
+          <button type="button" onClick={search} className="plm-sg-search" data-testid="phone-look-search"><Search aria-hidden />Search</button>
+          {inbox("plm-sg-inbox")}
+        </div>
+        {/* At the top, under Search (the owner, Dec 29, 2026: "Add more plugin button to THE TOP instead of at the bottom"). */}
+        {openStore && <button type="button" className="plm-sg-add" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><Plus aria-hidden />Add more plugins</button>}
+        <p className="plm-sg-hint">{editing ? (hold.can ? "Drag a plugin to move it. Tap the red minus to remove one." : "Tap the red minus to remove a plugin.") : hold.can ? "Tap one to open it. Hold one to move it." : "Tap one to open it."}</p>
+        <div className={`plm-sg-grid${editing ? " plm-sg-moving" : ""}`}>{tiles.map(tile)}</div>
+      </div>
+      {ask}
+    </div>;
+  }
+
+  if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look={look} data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>

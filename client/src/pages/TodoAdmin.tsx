@@ -2,6 +2,7 @@
 // Who signed up, how many people are using the site, who is on which plan and what they paid, and the buttons
 // to switch an account off or on, give a free trial, cancel a plan or refund a payment. Admin only.
 // The numbers come from /api/todo-admin (server/todoAdmin.ts); the labels and rules from shared/todoAdmin.ts.
+import AdminAutoNotify from "@/components/admin/AdminAutoNotify";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, CreditCard, Gift, Loader2, Mail, RefreshCw, Search, ShieldCheck, Sparkles, Undo2, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -15,6 +16,7 @@ import { MEMBER_EVENT_LABEL, MEMBER_EVENT_TONE, type MemberEvent } from "@shared
 import type { FunnelRow, UserStep } from "@shared/userSteps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { TipsEditor } from "@/components/admin/TipsEditor";
+import AdminMessages from "@/components/admin/AdminMessages";
 
 type ListData = { rows: (Person & { memberships: ProgramMembership[] })[]; page: number; pages: number; total: number; counts: Record<PlanFilter, number>; moneyAvailable: boolean };
 type Payment = { id: string; at: string; cents: number; refundedCents: number; description: string };
@@ -585,6 +587,10 @@ export default function TodoAdmin() {
       </header>
 
       <div className="mx-auto max-w-6xl space-y-8 px-3 py-5 sm:px-5 sm:py-8">
+        <AdminMessages api={api} />
+
+        <AdminAutoNotify api={api} />
+
         <ActivityPanel api={api} onOpen={setOpen} />
 
         <StepsPanel api={api} onOpen={setOpen} />

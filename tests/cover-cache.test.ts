@@ -57,3 +57,16 @@ test("covers are sent with a month-long browser cache and an ETag; the app asks 
   }
   assert.match(readFileSync("client/src/lib/readCovers.ts", "utf8"), /\$\{API_BASE\}\/api\/news\/cover\//);
 });
+
+test("a story's picture kept under its own fixed name is sent after a restart with no lookup and no fetch", async () => {
+  const saved = new Map<string, { data: Buffer; type: string }>();
+  const store = { getFile: async (p: string) => saved.get(p) ?? null, putFile: async (p: string, data: Buffer, type: string) => { saved.set(p, { data, type }); } };
+  const calls: string[] = [];
+  const a = createCoverCache({ store, fetcher: fakeFetch(calls) });
+  assert.equal(await a.saved("news-ready/x-500-v4"), null, "nothing saved yet, and nothing fetched");
+  const c = await a.get(coverKey("news", "x-500", "https://upload.wikimedia.org/a.jpg"), "https://upload.wikimedia.org/a.jpg");
+  await a.keep("news-ready/x-500-v4", c!);
+  const b = createCoverCache({ store, fetcher: fakeFetch(calls) });
+  assert.deepEqual((await b.saved("news-ready/x-500-v4"))?.data, jpeg);
+  assert.equal(calls.length, 1, "fetched once, ever");
+});

@@ -15,3 +15,9 @@ test("the Plaid badge is plain text, says what's true, and names the trademark",
   assert.match(badge, /Plaid is a trademark of Plaid Inc\.; Arise is not affiliated with or endorsed by Plaid\./);
   assert.doesNotMatch(badge, /<img|plaid\.com|partner|certified|approved|endorsed by Plaid\b(?!\.)/i, "no Plaid logo, link or claimed relationship");
 });
+
+// The owner (Dec 29, 2026): the header's words "should be on 1 line not two" (Plugin Store, Open my hub, the Plaid line).
+test("arisetodo.com header: every item stays on one line", () => {
+  const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+  assert.match(home, /\.nav-links>a,\.nav-auth>\*,\.nav-auth \.gift span,\.nav-auth small\{white-space:nowrap\}/);
+});

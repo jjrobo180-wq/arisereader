@@ -337,7 +337,8 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 
 /* 4 · Lilac panel: the page slides right and shrinks, showing the menu behind it, on the Lilac colour (lilac, or the
    one picked; plain gray while Mail or Messages is open). Inside the page stays white by day and charcoal at night. */
-.plm-lilac { background: var(--lilac-bg) !important; color: var(--lilac-ink); animation: plm-fade .2s ease-out; }
+/* Like Spotlight: no fade on the color behind the page (it flashed the page color through it). */
+.plm-lilac { background: var(--lilac-bg) !important; color: var(--lilac-ink); }
 .plm-lilac .plm-panel { top: calc(54px + var(--sat, env(safe-area-inset-top, 0px))); left: 14px; width: 230px; bottom: 0; padding: 0 0 calc(100px + env(safe-area-inset-bottom, 0px)) !important; background: transparent !important; }
 .plm-lilac .plm-panel :is(.quiet-row)[aria-current="page"] { font-weight: 600 !important; }
 .plm-lilac-title { margin: 0 0 10px; padding: 0 10px; font: 700 18px/1.3 "Inter", system-ui, sans-serif; color: var(--lilac-ink); }
@@ -550,7 +551,6 @@ body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-runn
 .plm-finder.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel nav[aria-label="Switch app"] { animation: plm-out-left .22s cubic-bezier(.4, 0, 1, 1) forwards; }
 .plm-night.plm-closing { animation: plm-fade-out .2s ease-in forwards; }
 /* Lilac: the page slides back into place (html.plm-lilac-on comes off), then the lilac behind it fades. */
-.plm-lilac.plm-closing { animation: plm-fade-out .1s linear .28s forwards; }
 .plm-lilac.plm-closing .plm-panel { animation: plm-fade-out .18s ease-in forwards; }
 
 /* Every page matches the phone looks' zoomed-out, quieter style (the owner, Dec 5, 2026: Goals didn't): a touch

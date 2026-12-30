@@ -18,7 +18,10 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { discoverCollections, findInStore } from "@shared/storeDiscover";
+import { collectionTone, discoverCollections, discoverRows, findInStore, frontTop, posterFront } from "@shared/storeDiscover";
+import StorePosters from "./StorePosters";
+import StoreFronts, { type FrontSection } from "./StoreFronts";
+import { FRONT_LOOKS, frontTheme, isFront, lookOf, type StoreFront } from "./frontLooks";
 import { layoutCollections } from "@shared/storeLayout";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
@@ -93,6 +96,8 @@ export const STORE_NAME = "Plugin Store";
 /** How the store looks on a computer: "today" (prototype 1) or "sidebar" (prototype 2). Kept on the device. */
 export type StoreLayout = "today" | "sidebar";
 export const LAYOUT_KEY = "arise-store-layout";
+/** The store's front page, while the owner tries several (frontLooks.ts). Kept on the device. */
+export const FRONT_KEY = "arise-store-front";
 
 /**
  * Scrolls to a connection's setup box once the hub has drawn it (the tab or section opens first),
@@ -222,7 +227,7 @@ const DISCOVER_TOP = "life-fit-workouts";
 /** Free plugins listed on the Premium shelf too. */
 const ON_PREMIUM_SHELF = ["life-fit-workouts"];
 
-export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, sharedBy, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
+export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night: hubNight = false, accent, initialOpen, sharedBy, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
   // Where new users stop (shared/userSteps.ts): they found the Plugin Store.
   useEffect(() => { trackStep(user?.id, "store"); }, [user?.id]);
@@ -232,11 +237,20 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** A Plugin Maker plugin picked in "Made with Plugin Maker": the Marketplace opens on its page. */
   const [marketOpen, setMarketOpen] = useState<string | undefined>(undefined);
   const creators = !!token && !!user && user.role !== "student";
+  /** The store's front page (frontLooks.ts): the owner is trying eleven before choosing (Dec 29, 2026), so a switch at the
+   *  top changes it for everyone, kept on the device. */
+  const [front, setFront] = useState<StoreFront>(() => { try { const v = localStorage.getItem(FRONT_KEY); return isFront(v) ? v : "cards"; } catch { return "cards"; } });
+  const pickFront = (f: StoreFront) => { setFront(f); try { localStorage.setItem(FRONT_KEY, f); } catch { /* not kept */ } };
+  /** A look wears its own colors all the way through the store; a dark one is dark by day too. */
+  const theme = frontTheme(front, hubNight);
+  const night = theme ? theme.dark : hubNight;
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
+  const themeVars: Record<string, string> = theme ? { "--f-bg": theme.bg, "--f-surface": theme.surface, "--f-raised": theme.raised, "--f-line": theme.line, "--f-text": theme.text, "--f-sub": theme.sub, "--f-font": `${lookOf(front).font ? `'Store ${lookOf(front).font}', ` : ""}'Barlow', Arial, sans-serif` } : {};
   const vars = {
     "--s-bg": pal.bg, "--s-surface": pal.surface, "--s-raised": pal.raised, "--s-line": pal.line, "--s-text": pal.text, "--s-sub": pal.sub, "--s-faint": pal.faint,
     "--s-chip-on": pal.chipOn, "--s-chip-on-text": pal.chipOnText, "--s-accent": pal.accent, "--s-on-accent": pal.onAccent, "--s-accent-soft": pal.accentSoft, "--s-accent-text": pal.accentText,
     colorScheme: night ? "dark" : "light",
+    ...themeVars,
   } as CSSProperties;
   const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">(initialSection === "market" ? "creators" : "discover");
   const [category, setCategory] = useState<string | null>(null);
@@ -561,7 +575,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   /** One app as a row, like the App Store: icon, name, one line about it, and the button on the right.
    *  The whole row opens its details. A hairline under the words (not the icon) separates rows. */
-  const row = (p: Plugin) => (
+  const row = (p: Plugin) => rowOf(p, false);
+  /** `badge`: say Premium beside the name, for lists that mix free and Premium plugins. */
+  const rowOf = (p: Plugin, badge: boolean) => (
     <li key={p.id} className="group/li min-w-0">
       <div onClick={() => setOpenId(p.id)}
         className="group flex min-w-0 cursor-pointer items-center gap-3.5 rounded-2xl py-2 text-left transition-colors active:bg-[var(--s-raised)]"
@@ -571,7 +587,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
               {openName(p.id, p.name, "min-w-0 break-words text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]")}
-              {p.tier === "premium" && tier === "all" && !browsing && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]" data-testid="plugin-premium-badge">Premium</span>}
+              {p.tier === "premium" && (badge || (tier === "all" && !browsing)) && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]" data-testid="plugin-premium-badge">Premium</span>}
               {p.recommendedFor && <span title={`Recommended for Arise ${HUB_NAME[p.recommendedFor]}`} className="shrink-0 rounded-md bg-[var(--s-raised)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-faint)]">{HUB_NAME[p.recommendedFor]}</span>}
             </span>
             <span className="mt-0.5 line-clamp-2 break-words text-[13px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
@@ -826,7 +842,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // The top card and the Discover rows: as the admin set them on the server (shared/storeLayout.ts), else the built-in ones.
   const shop = useStoreLayout();
   const topPick = useMemo(() => (shop.top ? findInStore(live, shop.top) : undefined) ?? live.find((p) => p.id === DISCOVER_TOP) ?? live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick, shop.top]);
-  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth, shop.rows ?? 2, layoutCollections(shop)), [live, topPick, discoverMonth, shop]); // eslint-disable-line react-hooks/exhaustive-deps
+  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p)), discoverMonth, shop.rows ?? discoverRows(discoverMonth), layoutCollections(shop)), [live, discoverMonth, shop]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editLayout, setEditLayout] = useState(false);
   const sellOn = creators && CREATOR_STORE_OPEN;
   const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
@@ -837,9 +853,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <h2 id="ps-discover" className="mt-1 text-[32px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Discover</h2>
     </div>
 
+    {/* "Picked collections" (the owner picked design 15 of 20, Dec 29, 2026): the collections come first, each a soft
+        colored card, then every section of the store. The black top card shows only when the admin picks one in
+        "Edit the store". */}
     {/* The top card: the black Super app card, with Arise Mail (the owner, Dec 19, 2026: in place of the Plugin of
         the day, "keep the same black color", only the plugin changed to Arise Email). */}
-    {topPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
+    {shop.top && topPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
       <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: topPick.color }} aria-hidden />
       <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(topPick.color, "#ffffff", 0.45) }} aria-hidden />
       <span className={`relative ${eyebrow}`} style={{ color: mix(topPick.color, "#ffffff", 0.5) }}>{topPick.tier === "premium" ? "Super app" : "Featured"}</span>
@@ -850,6 +869,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(topPick.id); }} className={`inline-flex min-h-10 items-center rounded-full bg-white/15 px-4 text-[14px] font-bold text-white ${ring}`}>Details</button>
       </span>
     </div>}
+
+    {pickedCollections()}
+    {browseAll()}
 
     {/* Selling on Arise, as one thin row (the owner picked design 8, "Icon row", Dec 19, 2026: "more professional,
         thinner like a strip"). The whole row opens the seller page, which has the full details. */}
@@ -862,25 +884,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </span>
       <ChevronRightStrip className="h-4 w-4 shrink-0 text-[var(--s-sub)]" aria-hidden />
     </button>}
-
-    {collections.slice(0, 1).map((x) => <div key={x.c.id}>{discoverList(x.c, x.items)}</div>)}
-
-
-    {collections.slice(1).map((x) => <div key={x.c.id}>{discoverList(x.c, x.items)}</div>)}
-
-    {gameCount > 0 && <div data-testid="discover-arcade">
-      <div className="mb-2.5 flex items-baseline justify-between">
-        <h3 className="text-[22px] font-extrabold text-[var(--s-text)]">{ARCADE_NAME}</h3>
-        <button type="button" onClick={() => goSide({ arcade: true })} className={`-mr-2 inline-flex h-9 items-center rounded-full px-2 text-[15px] font-semibold text-[var(--s-accent-text)] ${ring}`}>See all</button>
-      </div>
-      <div className="grid grid-cols-2 gap-3">{GAME_SHELVES.slice(0, 4).map((g, i) =>
-        <button key={g} type="button" onClick={() => goSide({ arcade: true })}
-          className={`flex h-[6.5rem] flex-col justify-between rounded-[1.1rem] p-3.5 text-left text-white ${ring}`} style={{ background: ARCADE_TONES[i % ARCADE_TONES.length] }}>
-          <Gamepad2Tile className="h-6 w-6" aria-hidden />
-          <span className="text-[15px] font-extrabold leading-tight">{g}</span>
-        </button>)}
-      </div>
-    </div>}
   </section>;
   // ── Discover on a computer (the owner picked design 1 of 5, Dec 20, 2026: "matches the mobile version") ─────────
   // The phone's Discover, spread wide: the Plugin of the day beside the card for selling on Arise, this month's
@@ -891,6 +894,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <p className={`${eyebrow} text-[var(--s-faint)]`}>{todayLabel}</p>
       <h2 id="ps-discover-desk" className="mt-1 text-[40px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Discover</h2>
     </div>
+    {pickedCollections()}
     <div className="grid grid-cols-3 gap-5">
       {p && <div onClick={() => setOpenId(p.id)} className={`${topPick ? "col-span-2" : "col-span-3"} flex cursor-pointer flex-col overflow-hidden rounded-[1.4rem] bg-[var(--s-surface)] shadow-[0_14px_34px_-20px_rgba(0,0,0,.5)] ring-1 ring-[var(--s-line)]`} data-testid="plugin-spotlight-desk">
         <div className="relative flex-1 overflow-hidden px-7 pb-8 pt-7 text-white" style={{ background: mix(p.color, "#000000", 0.55) }}>
@@ -933,8 +937,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <ChevronRightStrip className="h-5 w-5 shrink-0 text-[var(--s-sub)]" aria-hidden />
     </button>}
 
-    {collections.length > 0 && <div className={`grid gap-5 ${collections.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>{collections.map((x) => <div key={x.c.id}>{discoverList(x.c, x.items)}</div>)}</div>}
-
     <section aria-labelledby="ps-cats-desk" data-testid="discover-categories">
       <div className="mb-3 flex items-baseline justify-between">
         <h3 id="ps-cats-desk" className="text-[26px] font-extrabold text-[var(--s-text)]">Categories</h3>
@@ -955,14 +957,67 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </div>
     </section>}
   </section>;
-  /** One of this month's collections as a white card: its eyebrow, title, one line, then its plugins as rows. */
-  function discoverList(c: { id: string; eyebrow: string; title: string; blurb: string }, items: Plugin[]) {
-    return <div className="rounded-[1.4rem] bg-[var(--s-surface)] px-4 pb-1 pt-5 ring-1 ring-[var(--s-line)]" data-testid={`discover-collection-${c.id}`}>
-      <p className={`${eyebrow} text-[var(--s-accent-text)]`}>{c.eyebrow}</p>
-      <h3 className="mt-1 text-[22px] font-extrabold leading-tight text-[var(--s-text)]">{c.title}</h3>
-      {c.blurb && <p className="mt-1 text-[13.5px] leading-snug text-[var(--s-sub)]">{c.blurb}</p>}
-      <ul className="mt-2">{items.map(row)}</ul>
+  /** The picked collections: big soft-colored cards, one under the other on a phone, side by side on a computer. The
+   *  color is mixed into the store's own card color, so it's right in light and dark and in every look. */
+  function pickedCollections() {
+    if (!collections.length) return null;
+    return <div className={wide ? "grid grid-cols-2 items-start gap-5 xl:grid-cols-3" : "space-y-4"} data-testid="discover-collections">
+      {collections.map((x, i) => <section key={x.c.id} aria-labelledby={`ps-col-${x.c.id}`} className="rounded-[1.6rem] px-4 pb-2 pt-5"
+        style={{ background: `color-mix(in srgb, ${collectionTone(x.c.id, i)} ${night ? 20 : 13}%, var(--s-surface))`, "--s-sub": "color-mix(in srgb, var(--s-text) 80%, transparent)" } as CSSProperties} data-testid={`discover-collection-${x.c.id}`}>
+        <h3 id={`ps-col-${x.c.id}`} className="text-[28px] font-extrabold leading-[1.1] tracking-[-.02em] text-[var(--s-text)]">{x.c.title}</h3>
+        {x.c.blurb && <p className="mt-1 text-[15px] leading-snug text-[var(--s-text)]">{x.c.blurb}</p>}
+        <ul className="mt-2">{x.items.map((p) => rowOf(p, true))}</ul>
+      </section>)}
     </div>;
+  }
+  /** The switch between the front pages, in the same place on each: a row to swipe, the open one kept in view. */
+  function frontSwitch() {
+    return <div role="group" aria-label="Store look" className={`flex gap-1.5 overflow-x-auto [scrollbar-width:none] ${wide ? "flex-wrap" : "-mx-5 px-5"}`} data-testid="store-front-switch">
+      {FRONT_LOOKS.map((l) => <button key={l.id} type="button" onClick={() => pickFront(l.id)} aria-pressed={front === l.id} data-testid={`store-front-${l.id}`}
+        ref={(el) => { if (el && front === l.id && !wide) { const box = el.parentElement!; const x = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2; if (Math.abs(box.scrollLeft - x) > 4 && !box.dataset.at?.startsWith(front)) { box.dataset.at = front; box.scrollLeft = x; } } }}
+        className={`inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-semibold ${ring} ${front === l.id ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`}><span className="font-medium opacity-80">{l.no}</span>{l.label}</button>)}
+    </div>;
+  }
+  /** The open look's front page, or null for Cards, which each layout draws its own way. */
+  function frontPage() {
+    if (front === "cards") return null;
+    if (front === "posters") return posters();
+    const list = live.filter((p) => isAddable(p));
+    const icons: Record<string, { icon: LucideIcon; color: string }> = { [TIER_NAME.premium]: { icon: StarTile2, color: "#a16207" }, [ARCADE_NAME]: { icon: Gamepad2Tile, color: "#5b4bd6" }, Packs: { icon: Puzzle, color: "#0e7490" }, Templates: { icon: TableTile, color: "#be185d" }, Marketplace: { icon: UsersTile, color: "#37352f" }, Connections: { icon: Link2, color: "#0369a1" }, ...SHELF_LOOK };
+    const few = (name: string) => name === TIER_NAME.premium ? list.filter((p) => p.tier === "premium").slice(0, 3) : name === ARCADE_NAME ? list.filter((p) => p.tier === "game").slice(0, 3) : list.filter((p) => p.tier === "mini" && p.shelf === name).slice(0, 3);
+    const sections: FrontSection[] = storeSections().map(([name, count, go]) => ({ name, count, go, few: few(name), ...(icons[name] ?? { icon: Puzzle, color: "#475569" }) }));
+    return <StoreFronts key={front} look={front} top={frontTop(list, front)} rows={posterFront(list).rows} sections={sections} iconOf={(p) => ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle}
+      action={(p) => action(p)} onOpen={setOpenId} wide={wide} night={night} ring={ring} />;
+  }
+  /** "Movie posters": the hero, the poster rows and every section (StorePosters.tsx). */
+  function posters() {
+    const f = posterFront(live.filter((p) => isAddable(p)));
+    const more: Record<string, () => void> = { games: () => goSide({ arcade: true }), home: () => goSide({ tier: "mini", category: "Money & home" }), good: () => goSide({ tier: "mini", category: "Health & wellness" }), work: () => goSide({ tier: "premium" }) };
+    return <StorePosters hero={f.hero} rows={f.rows.map((x) => ({ ...x, seeAll: more[x.id] }))} sections={storeSections().map(([name, count, go]) => ({ name, count, go }))}
+      iconOf={(p) => ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle} action={(p) => action(p, true, true)} onOpen={setOpenId} wide={wide} ring={ring} />;
+  }
+  /** Every section of the store: its name, how many it has, and the way there. */
+  function storeSections(): [string, string, () => void][] {
+    return [
+      ...(premiumCount > 0 ? [[TIER_NAME.premium, String(premiumCount), () => goSide({ tier: "premium" })] as [string, string, () => void]] : []),
+      ...(gameCount > 0 ? [[ARCADE_NAME, String(gameCount), () => goSide({ arcade: true })] as [string, string, () => void]] : []),
+      ...shelvesOf("mini").map((sh): [string, string, () => void] => [sh, String(live.filter((p) => p.tier === "mini" && p.shelf === sh).length), () => goSide({ tier: "mini", category: sh })]),
+      ...(templates.length > 0 ? [["Packs", String(templates.length), () => goSide({ view: "templates" })] as [string, string, () => void]] : []),
+      ...(onUseTemplate ? [["Templates", String(tplCatalog.length), () => goSide({ tpl: true })] as [string, string, () => void]] : []),
+      ...(creators ? [["Marketplace", "", () => goSide({ view: "creators" })] as [string, string, () => void]] : []),
+      ...(connections.length > 0 ? [["Connections", String(connections.length), () => goSide({ conn: true })] as [string, string, () => void]] : []),
+    ];
+  }
+  /** Every section in two plain columns, each with how many it has. */
+  function browseAll() {
+    const all = storeSections();
+    return <section aria-labelledby="ps-browse-all" data-testid="discover-browse-all">
+      <h3 id="ps-browse-all" className="text-[22px] font-extrabold text-[var(--s-text)]">Browse all</h3>
+      <ul className="mt-1 grid grid-cols-2 gap-x-5">{all.map(([name, count, go]) => <li key={name} className="min-w-0">
+        <button type="button" onClick={go} className={`flex min-h-12 w-full items-center justify-between gap-2 border-b border-[var(--s-line)] py-2 text-left text-[15.5px] font-medium leading-tight text-[var(--s-text)] ${ring}`}>
+          <span className="min-w-0 break-words">{name}</span><span className="shrink-0 text-[14px] text-[var(--s-sub)]">{count}</span>
+        </button></li>)}</ul>
+    </section>;
   }
 
   // ── The sidebar layout (prototype 2, Dec 3, 2026) ──────────────────────────────
@@ -1205,17 +1260,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>}
     {getting.length > 0 && <div className="spot-store-list" data-testid="quiet-store-getting-started">{rows(getting)}</div>}
   </>;
-  /** The phone's Today: plugins first, in rows, then Marketplace as one white row, Premium, and every shelf. */
+  /** The phone's home: the picked collections, every section, then plugins people made. */
   const phoneHome = (getting: Plugin[]) => {
-    const head = (title: string, seeAll?: () => void) => <div className="flex items-baseline justify-between">
-      <h2 className="text-[19px] font-bold tracking-[-.01em] text-[var(--s-text)]">{title}</h2>
-      {seeAll && <button type="button" onClick={seeAll} className={`text-[14px] text-[var(--s-sub)] ${ring}`}>See all</button>}</div>;
-    const shelves = shelvesOf("mini");
+    if (front !== "cards") return <div className="space-y-4" data-testid="phone-store-home">{frontSwitch()}{frontPage()}{madeRow()}</div>;
     return <div className="space-y-7" data-testid="phone-store-home">
-      {/* Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling on Arise, this month's collections,
-          a Premium spotlight and the Arcade come first; Premium and every shelf follow. */}
-      {spotStore ? spotDiscover(spotlight, (getting.length ? getting : todayPicks).slice(0, 6)) : <>{discoverPhone(spotlight)}
-      {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}</>}
+      {frontSwitch()}
+      {spotStore ? <>{spotDiscover(spotlight, (getting.length ? getting : todayPicks).slice(0, 6))}{pickedCollections()}{browseAll()}</> : discoverPhone(spotlight)}
       {madeRow()}
       {creators && !sellOn && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
         className={`flex w-full items-center gap-3.5 border-y border-[var(--s-line)] py-3.5 text-left ${ring}`}>
@@ -1224,13 +1274,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           <span className="mt-0.5 block text-[13px] leading-snug text-[var(--s-sub)]">Templates made by people like you: Google Sheets, Excel, docs and more, checked by Arise.</span></span>
         <ChevronRight className="h-5 w-5 shrink-0 text-[var(--s-faint)]" aria-hidden />
       </button>}
-      {premiumList.length > 0 && <section>{head(TIER_NAME.premium, () => goSide({ tier: "premium" }))}{rows(premiumList.slice(0, 4))}</section>}
-      {shelves.length > 0 && <section>{head("Every shelf")}
-        <ul className="mt-1">{shelves.map((sh) => <li key={sh}><button type="button" onClick={() => goSide({ tier: "mini", category: sh })}
-          className={`flex h-12 w-full items-center gap-3 border-b border-[var(--s-line)] text-left text-[16px] text-[var(--s-text)] ${ring}`}>
-          <span className="min-w-0 flex-1 truncate">{sh}</span><span className="text-[14px] text-[var(--s-faint)]">{live.filter((p) => p.tier === "mini" && p.shelf === sh).length}</span>
-          <ChevronRight className="h-4 w-4 text-[var(--s-faint)]" aria-hidden /></button></li>)}</ul>
-      </section>}
     </div>;
   };
   const quietHome = () => {
@@ -1301,7 +1344,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
-    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
+    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-store-front={theme ? front : undefined} data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${spotStore ? "relative z-10 bg-[#18181b]" : phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
       {spotStore ? spotHeader() : phoneStore ? phoneHeader() : wide ? deskHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
@@ -1394,7 +1437,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         2026: "everything is HUGE on the desktop version"). */}
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined} data-desk-zoom={wide ? DESK_ZOOM : undefined}>
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5" style={wide ? { maxWidth: 1600 } : undefined}>
-        {wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}</div>
+        {wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? <div className="space-y-6">{frontSwitch()}{frontPage() ?? discoverDesktop(spotlight)}</div> : sidebarView("main")}</div>
         : quietStore ? quietBody() : sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
           {arcOn ? <section aria-label={ARCADE_NAME} data-testid="plugin-arcade">{arcadeSection()}</section>
           : connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
@@ -1407,13 +1450,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </div>}
           {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
           {browsing && tier === "all" && view === "discover" && spotlight && <div className="hidden lg:block">{todaySection(spotlight)}</div>}
-          {browsing && tier === "all" && view === "discover" && <div className="lg:hidden">{discoverPhone(spotlight)}</div>}
+          {browsing && tier === "all" && view === "discover" && <div className="space-y-4 lg:hidden">{frontSwitch()}{frontPage() ?? discoverPhone(spotlight)}</div>}
 
           {view === "creators" && creators && !CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />}
           {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && marketBody()}
 
           {/* How the gallery is grouped, at a glance: a tile for each group. */}
-          {view === "discover" && browsing && tier === "all" && <section aria-labelledby="ps-cats" data-testid="plugin-categories">
+          {view === "discover" && browsing && tier === "all" && <section aria-labelledby="ps-cats" data-testid="plugin-categories" className="hidden lg:block">
             <h2 id="ps-cats" className={`mb-3 ${heading}`}>Browse by category</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{shelvesOf("mini").map(categoryTile)}</div>
           </section>}

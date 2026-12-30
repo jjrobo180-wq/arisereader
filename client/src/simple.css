@@ -1,0 +1,102 @@
+/* White (MenuLook "simple", the owner, Dec 29, 2026: "simple nothing crazy minimalist theme with basic colors"; canvas
+   "Minimal themes" (for the To Do app), White with menu 2). A plain white page, black for what you tap, thin gray lines,
+   no shadows or colours of its own. On a phone the tab bar is always there with a word under every button
+   (components/family-hub/PhoneTabBar.tsx), and a round black + above it adds something. */
+
+/* ─── A phone ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+[data-phone-look="simple"] { background: #ffffff; }
+.simple-bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center;
+  box-sizing: border-box; min-height: 64px; padding: 6px 8px max(10px, env(safe-area-inset-bottom, 0px)); background: #ffffff;
+  border-top: 1px solid #e6e6e6; font-family: Inter, -apple-system, system-ui, sans-serif; }
+.simple-bar > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px; border: 0; background: none;
+  padding: 0; color: #6b6b6b; font-size: 12px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+.simple-bar > button svg { width: 24px; height: 24px; }
+.simple-bar > button[aria-current="page"] { color: #111111; font-weight: 700; }
+.simple-bar > button[aria-current="page"] svg { stroke-width: 2.2; }
+.simple-bar > button:active { opacity: .55; }
+.simple-add { position: fixed; right: 18px; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 72px); width: 58px; height: 58px; border: 0; border-radius: 50%;
+  display: grid; place-items: center; background: #111111; color: #ffffff; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); -webkit-tap-highlight-color: transparent; }
+.simple-add svg { transition: transform .2s; }
+.simple-add:active { transform: scale(.94); }
+.simple-bar > button:focus-visible, .simple-add:focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
+/* The More sheet: plain rows, black icons. */
+[data-simple-more] { font-family: Inter, -apple-system, system-ui, sans-serif; }
+[data-simple-more] button span[class*="text-slate-500"] { color: #111111 !important; }
+
+/* Its plugins menu (from More › All my plugins) opens the Quiet way, white with black. */
+.plm-simple .plm-panel { background: #ffffff !important; }
+.plm-simple .plm-panel .plm-more { background: #111111 !important; box-shadow: none; }
+.plm-simple .plm-panel .plm-more:active { background: #333333 !important; }
+.plm-simple .plm-panel .plm-more-icon { background: rgba(255, 255, 255, .16); }
+
+/* Home's "Add plugins" card: black instead of purple. */
+[data-phone-look="simple"] .apc .apc-open, [data-quiet-look="simple"] .apc .apc-open { background: #111111 !important; }
+[data-phone-look="simple"] .apc-mark, [data-quiet-look="simple"] .apc-mark { background: #f2f2f2; }
+[data-phone-look="simple"] .apc-mark svg, [data-quiet-look="simple"] .apc-mark svg { stroke: #111111; }
+[data-phone-look="simple"] .apc, [data-quiet-look="simple"] .apc { border-color: #e6e6e6; box-shadow: none; }
+
+/* ─── A computer: the Quiet menu, in white with a thin line beside it ─────────────────────────────────────────── */
+[data-quiet-look="simple"] aside[data-quiet-menu], [data-quiet-look="simple"] aside[data-quiet-menu="work"] > div { background: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] { border-right: 1px solid #ececec !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: #111111 !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #f4f4f4 !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: #111111 !important; color: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row)[aria-current="page"] svg,
+[data-quiet-look="simple"] aside[data-quiet-menu="life"] nav button[aria-current="page"] > svg:first-child { color: #ffffff !important; }
+[data-quiet-look="simple"] aside[data-quiet-menu] .plm-more, [data-quiet-look="simple"] .plm-more { background: #111111 !important; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .simple-add:active { transform: none; } .simple-add svg { transition: none; } }
+/* The Plugin Store and Add buttons at the top and corner of the page: black, like every button in White. */
+[data-quiet-look="simple"] :is(.hub-store-btn, [data-testid$="-add-button"]) { background: #111111 !important; color: #ffffff !important; }
+[data-quiet-look="simple"] :is(.hub-store-btn, [data-testid$="-add-button"]):hover { background: #333333 !important; }
+
+/* Its plugins menu: an app grid, every plugin a big square button with its name under it (the owner, Dec 29, 2026:
+   "change plugin menu to 1", canvas "Minimal themes" (for the To Do app), menu 1). The tab bar stays in view below it. */
+.plm-simple-grid .plm-sg-panel { left: 0; right: 0; bottom: 0; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px); box-sizing: border-box;
+  padding: 14px 18px calc(96px + env(safe-area-inset-bottom, 0px)); border-radius: 22px 22px 0 0; background: #ffffff; color: #111111;
+  font-family: Inter, -apple-system, system-ui, sans-serif; animation: plm-up .28s cubic-bezier(.2,.8,.2,1); }
+.plm-simple-grid.plm-closing .plm-sg-panel { animation: plm-down .24s cubic-bezier(.4, 0, 1, 1) forwards; }
+.plm-sg-head { display: flex; align-items: center; gap: 8px; }
+.plm-sg-title { flex: 1; margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: #111111; }
+.plm-sg-edit { min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: #f2f2f2; color: #111111; font-size: 15px; font-weight: 600; }
+.plm-sg-edit[aria-pressed="true"] { background: #111111; color: #ffffff; }
+.plm-sg-close { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #f2f2f2; color: #111111; display: grid; place-items: center; }
+.plm-simple-grid .plm-sg-hub { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; margin-top: 4px; padding: 0; border: 0; background: none; color: #5f5f5f; font-size: 15px; font-weight: 500; }
+.plm-simple-grid .plm-sg-hub .quiet-ws { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.plm-simple-grid .plm-sg-hub .quiet-ws-mark { width: 22px; height: 22px; border-radius: 6px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+.plm-simple-grid .plm-hub-drop { margin: 4px 0 6px; padding: 6px; border-radius: 14px; background: #f6f6f6; }
+.plm-sg-top { display: flex; gap: 8px; margin-top: 10px; }
+.plm-sg-search { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: #f2f2f2; color: #5f5f5f; font-size: 17px; text-align: left; }
+.plm-sg-search svg { width: 20px; height: 20px; }
+.plm-simple-grid .plm-sg-inbox { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 46px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: #f2f2f2 !important; color: #111111 !important; font-size: 15px; font-weight: 600; }
+.plm-sg-hint { margin: 14px 2px 0; font-size: 15px; color: #5f5f5f; }
+.plm-sg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 6px; margin-top: 18px; }
+.plm-sg-cell { position: relative; display: flex; justify-content: center; }
+.plm-sg-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 0; color: #111111; -webkit-tap-highlight-color: transparent; }
+.plm-sg-icon { width: 66px; height: 66px; border-radius: 18px; background: #f2f2f2; display: grid; place-items: center; color: #111111; }
+.plm-sg-icon svg { width: 28px; height: 28px; color: #111111; stroke: currentColor; }
+.plm-sg-tile[aria-current="page"] .plm-sg-icon { background: #111111; }
+.plm-sg-tile[aria-current="page"] .plm-sg-icon svg { color: #ffffff; }
+.plm-sg-name { max-width: 100%; font-size: 13px; font-weight: 500; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.plm-sg-badge { position: absolute; top: -4px; right: calc(50% - 40px); min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: #111111; color: #ffffff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.plm-sg-tile:active .plm-sg-icon { transform: scale(.94); }
+.plm-sg-tile[aria-disabled="true"] { animation: plm-sg-wiggle .3s ease-in-out infinite alternate; }
+@keyframes plm-sg-wiggle { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+.plm-sg-minus { position: absolute; top: -8px; left: calc(50% - 44px); width: 28px; height: 28px; border: 0; border-radius: 50%; background: #e5352b; display: grid; place-items: center; padding: 0; }
+.plm-sg-minus span { width: 12px; height: 2.5px; border-radius: 2px; background: #ffffff; }
+.plm-sg-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 12px; border: 1px solid #e6e6e6; border-radius: 16px; background: #ffffff; color: #111111; font-size: 17px; font-weight: 600; }
+.plm-sg-add svg { width: 22px; height: 22px; }
+.plm-sg-panel :is(button):focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .plm-simple-grid .plm-sg-panel, .plm-simple-grid.plm-closing .plm-sg-panel { animation: none; }
+  .plm-sg-tile[aria-disabled="true"] { animation: none; }
+  .plm-sg-tile:active .plm-sg-icon { transform: none; }
+}
+/* Hold a plugin to move it (lib/holdToMove.ts). */
+.plm-sg-moving .plm-sg-tile { touch-action: none; }
+.plm-sg-tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.plm-sg-drag .plm-sg-tile { transform: scale(1.12); opacity: .85; animation: none; }
+.plm-sg-drag { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .plm-sg-drag .plm-sg-tile { transform: none; } }

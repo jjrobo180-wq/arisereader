@@ -12,7 +12,10 @@ import {
   applyFix, cleanFix, distanceM, emptyMember, placesAt, setSharing, stepDrive, alertFor, sayDistance, miles,
   LOCATION_ALWAYS_REASON, SAFETY_URL, type SafetyFix, type SafetyPlace,
 } from "../shared/familySafety";
-import { safetyView, safetySettings, safetyLocation, safetyPlaces, safetySos, safetyForget, type SafetyDeps } from "../server/familySafety";
+import { safetyView, safetySettings, safetyLocation, safetyPlaces, safetySos, safetyForget, safetyInvite, safetyGuests, linkView, linkLocation, linkStop, safetyCheckIn, safetyTrip, safetyCrash, safetyFamilySettings, safetyTick, type SafetyDeps } from "../server/familySafety";
+import { alertsNow, addToTrail, cleanInfo, stepPlus, thin } from "../shared/familySafetyPlus";
+import { linkPage } from "../server/familySafetyLink";
+import { inviteMessage } from "../shared/familySafety";
 import { createMemoryKv } from "../server/fitKv";
 import { PLUGINS, pluginTier } from "../shared/pluginStore";
 import { FAMILY_SECTIONS, TOGGLEABLE } from "../shared/familyHub";
@@ -132,8 +135,10 @@ test("server: nobody's location is kept or shown until they turn sharing on", as
   await safetySettings(deps, 2, { sharing: false });
   v = await safetyView(deps, 1);
   assert.equal(v.body.members.find((m: any) => m.id === 2).fix, null);
-  // Someone outside the family gets nothing.
-  assert.equal((await safetyView(deps, 99)).status, 404);
+  // Someone outside the family sees nothing of it: just their own circle, with only them in it.
+  const out = await safetyView(deps, 99);
+  assert.equal(out.status, 200); assert.equal(out.body.solo, true);
+  assert.deepEqual(out.body.members.map((m: any) => m.id), [99]); assert.deepEqual(out.body.guests, []);
 });
 
 test("server: arrival alerts go to the others who left alerts on", async () => {
@@ -244,4 +249,187 @@ test("configure-ios.py takes out the location background mode and keeps the othe
   const out = JSON.parse(execFileSync("python3", ["-c", "import plistlib,json,sys; d=plistlib.load(open(sys.argv[1],'rb')); print(json.dumps({'modes': d['UIBackgroundModes'], 'always': d['NSLocationAlwaysAndWhenInUseUsageDescription']}))", plist]).toString());
   assert.deepEqual(out.modes, ["remote-notification"]);
   assert.equal(out.always, LOCATION_ALWAYS_REASON);
+});
+
+// The owner (Dec 29, 2026): "u can't add people. i want to be able to send a message with link & the person receiving
+// shouldn't have to log in, the map isn't real, the entire plugin is complicated".
+test("server: someone added by link sees where the sender is, with no sign-in, and can share back", async () => {
+  const { deps, sent, tick } = setup();
+  const r = await safetyInvite(deps, 1, { name: "Grandma Jo" });
+  assert.equal(r.status, 200); const token: string = r.body.token;
+  assert.match(token, /^[A-Za-z0-9_-]{20,64}$/);
+  // Only a hash of the secret is kept.
+  const fam: any = await deps.kv.get("family_safety_family_1");
+  assert.equal(fam.guests[0].name, "Grandma Jo"); assert.notEqual(fam.guests[0].key, token); assert.ok(!JSON.stringify(fam).includes(token));
+  // The sender isn't sharing yet: the link says so, and shows no spot.
+  let v = await linkView(deps, token);
+  assert.equal(v.status, 200); assert.equal(v.body.from, "Dana"); assert.equal(v.body.them, null);
+  await safetySettings(deps, 1, { sharing: true });
+  await safetyLocation(deps, 1, { lat: HOME.lat, lng: HOME.lng, at: tick(1000) });
+  v = await linkView(deps, token);
+  assert.equal(v.body.them.lat, HOME.lat);
+  // Grandma shares back: everyone in the family sees her, and Dana is told once.
+  assert.equal((await linkLocation(deps, token, { lat: 40.1, lng: -75.2, acc: 20 })).status, 200);
+  const seen = await safetyView(deps, 2);
+  assert.equal(seen.body.guests[0].sharing, true); assert.equal(seen.body.guests[0].fix.lat, 40.1);
+  assert.equal(sent.filter((m) => m.to === 1 && /Grandma Jo is sharing/.test(m.title)).length, 1);
+  tick(20_000); await linkLocation(deps, token, { lat: 40.2, lng: -75.2 });
+  assert.equal(sent.filter((m) => /Grandma Jo is sharing/.test(m.title)).length, 1, "told only the first time");
+  // She stops: her spot is gone.
+  await linkStop(deps, token);
+  assert.equal((await safetyView(deps, 1)).body.guests[0].fix, null);
+  // A wrong or old link shows nothing.
+  assert.equal((await linkView(deps, "x".repeat(24))).status, 404);
+  assert.equal((await linkView(deps, "bad token!")).status, 404);
+  const renewed = await safetyGuests(deps, 1, { renew: fam.guests[0].id });
+  assert.equal((await linkView(deps, token)).status, 404, "a new link stops the old one");
+  assert.equal((await linkView(deps, renewed.body.token)).status, 200);
+  await safetyGuests(deps, 1, { remove: fam.guests[0].id });
+  assert.equal((await linkView(deps, renewed.body.token)).status, 404);
+  assert.deepEqual((await safetyView(deps, 1)).body.guests, []);
+});
+
+test("server: it works without a FamilyHub family, and links name who sent them", async () => {
+  const { deps } = setup();
+  const r = await safetyInvite(deps, 50, { name: "Sam", fromName: "Jermaine" });
+  const v = await linkView(deps, r.body.token);
+  assert.equal(v.body.from, "Jermaine");
+  const mine = await safetyView(deps, 50);
+  assert.equal(mine.body.solo, true); assert.equal(mine.body.guests[0].name, "Sam");
+  assert.equal((await safetyInvite(deps, 50, { name: "  " })).status, 400);
+});
+
+test("the link page needs no sign-in, keeps the secret out of its text and asks before sharing", () => {
+  const html = linkPage("SECRETSECRETSECRETSECRET");
+  assert.ok(!html.includes("SECRETSECRET"));
+  assert.match(html, /location\.pathname\.split\("\/"\)\.pop\(\)/);
+  assert.match(html, /\/api\/safety-link\//); assert.match(html, /tile\.openstreetmap\.org/); assert.match(html, /© <a href="https:\/\/www\.openstreetmap\.org\/copyright"/);
+  assert.match(html, /\$\("share"\)\.onclick=function\(\)\{/, "location only after a tap");
+  assert.doesNotMatch(html, /Authorization|localStorage|cookie/i);
+  const msg = inviteMessage("Grandma Jo", "Dana", "https://arisetodo.com/where/abc");
+  assert.match(msg, /^Grandma, /); assert.match(msg, /https:\/\/arisetodo\.com\/where\/abc/); assert.match(msg, /No app or sign-in needed/);
+});
+
+test("the plugin is one screen with a real map, Add someone, and Places, Drives and SOS as buttons", () => {
+  const src = readFileSync(new URL("../client/src/components/family-hub/FamilySafety.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /role="tablist"/); assert.doesNotMatch(src, /function Radar/);
+  assert.match(src, /data-testid="safety-add-person"/); assert.match(src, /data-testid="safety-map"/);
+  assert.match(src, /appleMapPicture\(/); assert.match(src, /tile\.openstreetmap\.org/);
+  for (const id of ["places", "drives", "sos"]) assert.match(src, new RegExp(`data-testid="safety-open-${id}"`));
+  const swift = readFileSync(new URL("../native/arise-location/ios/Sources/AriseLocationPlugin/AriseLocationPlugin.swift", import.meta.url), "utf8");
+  assert.match(swift, /CAPPluginMethod\(name: "snapshot"/); assert.match(swift, /MKMapSnapshotter\(options: options\)/); assert.match(swift, /import MapKit/);
+});
+
+// The owner (Dec 29, 2026): "i cant see the phone battery and other features of my family with the link".
+test("server: the link shows the sender's battery, place and driving, and family members only if they chose to be seen", async () => {
+  const { deps, tick } = setup();
+  await safetyPlaces(deps, 1, { place: { name: "Home", lat: HOME.lat, lng: HOME.lng, radius: 150 } });
+  const r = await safetyInvite(deps, 1, { name: "Grandma Jo" });
+  for (const id of [1, 2]) { await safetySettings(deps, id, { sharing: true }); await safetyLocation(deps, id, { lat: HOME.lat, lng: HOME.lng, at: tick(1000), battery: 0.42 }); }
+  let v = await linkView(deps, r.body.token);
+  assert.equal(v.body.people.length, 1, "Mia didn't choose to be seen on links");
+  assert.equal(v.body.people[0].name, "Dana"); assert.equal(v.body.people[0].battery, 0.42); assert.equal(v.body.people[0].place, "Home"); assert.equal(v.body.people[0].driving, false);
+  const s = await safetySettings(deps, 2, { linkVisible: true });
+  assert.equal(s.body.settings.linkVisible, true);
+  v = await linkView(deps, r.body.token);
+  assert.deepEqual(v.body.people.map((p: any) => p.name), ["Dana", "Mia"]);
+  await safetySettings(deps, 2, { sharing: false });
+  v = await linkView(deps, r.body.token);
+  assert.deepEqual(v.body.people.map((p: any) => p.name), ["Dana"], "nobody shows who isn't sharing");
+  // The person with the link sends their battery too, where their browser can tell.
+  await linkLocation(deps, r.body.token, { lat: 40.1, lng: -75.2, battery: 0.8 });
+  assert.equal((await safetyView(deps, 1)).body.guests[0].fix.battery, 0.8);
+});
+
+test("the plugin opens from what it showed last time, and keeps the last map picture", () => {
+  const src = readFileSync(new URL("../client/src/components/family-hub/FamilySafety.tsx", import.meta.url), "utf8");
+  assert.match(src, /useState<View \| null>\(\(\) => readCachedView\(user\?\.id\)\)/);
+  assert.match(src, /keep\(MAP_CACHE, /); assert.match(src, /localStorage\.removeItem\(viewCacheKey\(user\?\.id\)\)/, "deleting my data clears it");
+  const page = linkPage("x");
+  assert.match(page, /p\.battery\*100/); assert.match(page, /"At "\+p\.place/); assert.match(page, /"Driving"/);
+});
+
+// The owner (Dec 29, 2026) picked "all" ten extra features.
+test("plus: trail, low battery, speed, crash check and trips, from the readings", () => {
+  const f = (at: number, o: Partial<SafetyFix> = {}): SafetyFix => ({ lat: HOME.lat, lng: HOME.lng, acc: 10, speed: null, at, battery: null, ...o });
+  let trail = addToTrail([], f(T0)); trail = addToTrail(trail, f(T0 + 60_000));
+  assert.equal(trail.length, 1, "still and soon: no new point");
+  trail = addToTrail(trail, f(T0 + 11 * 60_000)); assert.equal(trail.length, 2);
+  assert.equal(addToTrail(trail, f(T0 + 26 * 3600_000)).length, 1, "a day at most");
+  const base = { trail: [], lowBatterySent: false, speedAlertAt: 0, crash: null, trip: null };
+  let r = stepPlus(base, null, f(T0, { battery: 0.12 }), { speedMph: 0 });
+  assert.deepEqual(r.events.map((e) => e.kind), ["lowBattery"]);
+  assert.equal(stepPlus(r.state, null, f(T0 + 1000, { battery: 0.1 }), { speedMph: 0 }).events.length, 0, "told once");
+  r = stepPlus(base, null, f(T0, { speed: 36 }), { speedMph: 75 });
+  assert.equal(r.events[0].kind, "speed"); assert.equal(r.events[0].mph, 81);
+  r = stepPlus(base, f(T0, { speed: 25 }), f(T0 + 2000, { speed: 0.5 }), { speedMph: 0 });
+  assert.equal(r.events[0].kind, "crash"); assert.ok(r.state.crash);
+  assert.equal(stepPlus(base, f(T0, { speed: 25 }), f(T0 + 8000, { speed: 5 }), { speedMph: 0 }).events.length, 0, "a normal stop isn't a crash");
+  const trip = { placeId: "h", placeName: "Home", lat: HOME.lat, lng: HOME.lng, radius: 150, started: T0, due: T0 + 1800_000, eta: null, lateSent: false };
+  r = stepPlus({ ...base, trip }, null, f(T0, { lat: HOME.lat + 0.05, speed: 20 }), { speedMph: 0 });
+  assert.ok(r.state.trip!.eta! > T0); assert.equal(r.events.length, 0);
+  r = stepPlus(r.state, null, f(T0 + 600_000), { speedMph: 0 });
+  assert.equal(r.events[0].kind, "tripDone"); assert.equal(r.state.trip, null);
+  assert.equal(thin([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 4).length, 4);
+});
+
+test("plus: alerts only at chosen times, and emergency info is cleaned", () => {
+  const s = { on: true, days: [1, 2, 3, 4, 5], from: 15 * 60, to: 18 * 60, tz: "America/Chicago" };
+  assert.equal(alertsNow(s, Date.parse("2026-12-29T22:00:00Z")), true, "Tuesday 4 pm in Chicago");
+  assert.equal(alertsNow(s, Date.parse("2026-12-29T15:00:00Z")), false, "Tuesday 9 am");
+  assert.equal(alertsNow(s, Date.parse("2027-01-02T22:00:00Z")), false, "Saturday");
+  assert.equal(alertsNow({ ...s, on: false }, Date.parse("2026-12-29T15:00:00Z")), true);
+  assert.equal(cleanInfo({ allergies: "", meds: "" }), null);
+  assert.deepEqual(cleanInfo({ allergies: "Peanuts", contacts: [{ name: "Mom", phone: "555-1234<script>" }] })!.contacts, [{ name: "Mom", phone: "555-1234" }]);
+});
+
+test("server: check-in, a late trip, an unanswered crash check, speed alerts and links that end", async () => {
+  const { deps, sent, tick, nowAt } = setup();
+  await safetyPlaces(deps, 1, { place: { id: "home", name: "Home", lat: HOME.lat, lng: HOME.lng, radius: 150 } });
+  for (const id of [1, 2]) await safetySettings(deps, id, { sharing: true });
+  // Check-in tells everyone.
+  assert.equal((await safetyCheckIn(deps, 2, {})).body.told, 2);
+  assert.equal(sent.filter((m) => m.title === "Mia checked in").length, 2);
+  // A trip that runs late.
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.05, lng: HOME.lng, at: tick(1000), speed: 20 });
+  assert.equal((await safetyTrip(deps, 2, { placeId: "home", due: nowAt() + 15 * 60_000 })).status, 200);
+  assert.ok((await safetyView(deps, 1)).body.members.find((m: any) => m.id === 2).trip.eta, "family sees an ETA");
+  tick(16 * 60_000); await safetyTick(deps);
+  assert.equal(sent.filter((m) => m.title === "Mia isn't at Home yet").length, 2);
+  await safetyLocation(deps, 2, { lat: HOME.lat, lng: HOME.lng, at: tick(1000) });
+  assert.ok(sent.some((m) => m.title === "Mia got to Home"));
+  // A sudden stop: Mia is asked first; with no answer, the family gets an SOS.
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.01, lng: HOME.lng, at: tick(60_000), speed: 26 });
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.0101, lng: HOME.lng, at: tick(2000), speed: 0 });
+  assert.ok(sent.some((m) => m.to === 2 && m.title === "Are you OK?"));
+  tick(3 * 60_000); await safetyTick(deps);
+  assert.ok(sent.some((m) => m.to === 1 && /may have been in a crash/.test(m.title)));
+  assert.ok((await safetyView(deps, 1)).body.members.find((m: any) => m.id === 2).sos);
+  // Answered in time: nothing goes out.
+  await safetySos(deps, 2, { safe: true });
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.02, lng: HOME.lng, at: tick(60_000), speed: 26 });
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.0201, lng: HOME.lng, at: tick(2000), speed: 0 });
+  await safetyCrash(deps, 2, { ok: true });
+  const before = sent.length; tick(3 * 60_000); await safetyTick(deps);
+  assert.equal(sent.filter((m, i) => i >= before && /crash/.test(m.title)).length, 0);
+  // Speed alert for the family.
+  await safetyFamilySettings(deps, 1, { speedMph: 70 });
+  await safetyLocation(deps, 2, { lat: HOME.lat + 0.03, lng: HOME.lng, at: tick(60_000), speed: 35 });
+  assert.ok(sent.some((m) => m.title === "Mia is going 78 mph"));
+  // Links that end: after an hour, and when the sender gets to a place.
+  const hour = await safetyInvite(deps, 1, { name: "Sam", ends: "1h" });
+  assert.equal((await linkView(deps, hour.body.token)).status, 200);
+  tick(61 * 60_000);
+  assert.equal((await linkView(deps, hour.body.token)).status, 404);
+  assert.equal((await safetyView(deps, 1)).body.guests.find((g: any) => g.name === "Sam").ended, true);
+  await safetyLocation(deps, 1, { lat: HOME.lat + 0.05, lng: HOME.lng, at: tick(1000) });
+  const arrive = await safetyInvite(deps, 1, { name: "Kim", ends: { placeId: "home" } });
+  await safetyLocation(deps, 1, { lat: HOME.lat, lng: HOME.lng, at: tick(60_000) });
+  assert.equal((await linkView(deps, arrive.body.token)).status, 404, "ended when Dana got home");
+  // History and emergency info.
+  await safetySettings(deps, 2, { info: { allergies: "Peanuts" } });
+  const mia = (await safetyView(deps, 1)).body.members.find((m: any) => m.id === 2);
+  assert.ok(mia.trail.length >= 2); assert.equal(mia.info.allergies, "Peanuts");
+  await safetySettings(deps, 2, { sharing: false });
+  assert.deepEqual((await safetyView(deps, 1)).body.members.find((m: any) => m.id === 2).trail, [], "history goes when sharing stops");
 });

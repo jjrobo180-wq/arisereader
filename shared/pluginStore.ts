@@ -13,6 +13,7 @@
 // it back brings everything back. What is added is saved with the hub itself, so it syncs between
 // devices like any other change. The store page is client/src/components/plugin-store/PluginStore.tsx.
 
+import { CLEAR_NAMES } from "./plainNames";
 import { isTabOn, type HubTab } from "./teacherHub";
 import type { MiniApp } from "./webPlugins";
 import { BUNDLES, BUNDLE_PARENT, BUNDLE_BY_SECTION, bundleMembers } from "./appBundles";
@@ -239,6 +240,10 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   // Plugin Maker (the owner, Dec 22, 2026: prototypes 3 and 2): build your own plugin from blocks, a look, a layout and
   // buttons, from a template or from nothing, then use it or sell it in the store (shared/pluginMaker.ts,
   // components/plugin-maker/MakerApp.tsx). What it makes is settings, never code.
+  // Arise Pages (the owner, Dec 22, 2026: "yes" to giving pages their own app, since Plugin Maker is now only for
+  // making plugins with Ari): pages of text, lists, to-dos, toggles, pictures, tables and the hub's real to-dos and
+  // calendar (components/plugin-maker/PagesApp.tsx, shared/pluginMaker.ts). Settings, never code.
+  { id: `${hub}-pages`, hub, name: "Arise Pages", tagline: "Plans, notes, lists and tables on one page", description: "Make pages for anything: a weekly plan, meeting notes, a reading list, a trip. Type to write, press / for any block (headings, lists, to-dos, toggles, callouts, pictures, tables, pages inside pages), and drag blocks to move them or put them side by side. Add your real to-dos and calendar from this hub, tick and add right on the page. Start blank or from a template, and pick a cover and colors.", features: ["Type / for any block", "Drag blocks, or put them side by side", "Your real to-dos and calendar on the page", "Tables with views, filters and totals", "Templates: My Day, Weekly Planner, Meeting Notes"], category: "Premium", icon: "FileText", color: "#5b4bd6", featured: true, target: { kind: "officeApp", id: `${hub}-pages`, href: "#/pro?app=pages" } },
   { id: `${hub}-plugin-maker`, hub, name: "Plugin Maker", tagline: "Tell Ari the plugin you want, and it builds it", description: "Say or type the plugin you want (a plant care tracker, a chore chart, a study timer with flashcards) and Ari, Arise's smart AI, builds it. Then change anything by asking: \"make it blue\", \"add a timer\", \"make the list bigger\". Beside the chat are hundreds of plugs to add by hand: timers, clocks, calendars, word boxes, checklists, trackers, goals, charts, dice, pickers, quizzes, calculators and more. Drag any plug anywhere, size it to anything, and give it its own color, background, type and corners. Use it yourself, or set a price and send it to Arise: once it's approved, it's in the Plugin Store with your name on it.", features: ["Ari builds it from what you say or type", "Hundreds of plugs: timers, calendars, word boxes and more", "Drag and size anything, any color and type", "Works on phone and computer", "Set a price and sell it in the Plugin Store"], category: "Premium", icon: "Blocks", color: "#6e5ae0", featured: true, target: { kind: "officeApp", id: `${hub}-plugin-maker`, href: "#/pro?app=plugin-maker" } },
   { id: `${hub}-mail`, hub, name: "Arise Email", tagline: "Your own email address, with all your email in one inbox", description: "Get your own Arise email address and forward your other email accounts (personal, school or work) to it, so every account lands in one inbox (each email shows which account it came to). Everything you'd expect from a full email app: Main, Updates and Deals tabs, conversations, labels, stars, pins, snooze, search with from:, has:attachment and older_than:, reply, reply all and forward with files, a signature, templates, send later, undo send, an auto-reply, rules and blocked senders. Clean up deletes in bulk: everything from a sender, a whole tab, old mail, or everything a search finds, and unsubscribes for you. Arise Intelligence sums up long emails and suggests replies.", features: ["Your own Arise address", "All your email accounts in one inbox", "Clean up: delete thousands at once by sender, tab or age", "Unsubscribe and block in one tap", "Snooze, send later, undo send, templates", "Rules, labels, search and keyboard shortcuts", "AI summaries and suggested replies"], category: "Premium", icon: "Mail", color: "#2f6fde", featured: true, target: { kind: "officeApp", id: `${hub}-mail`, href: "#/pro?app=mail" } },
   { id: `${hub}-buddy`, hub, name: "TTS Buddy", tagline: "Worksheets read aloud to students", description: "Snap a photo of any worksheet with your phone. TTS Buddy splits it into one question at a time, and a student on a laptop hears each question and every answer choice read aloud in a natural voice while the words light up. The student opens arisetodo.com/buddy and you pair with a 4-digit code: no student accounts or names needed.", features: ["Snap a worksheet, ready in seconds", "Natural voice with words that light up", "Supports: simpler wording, hints, word banks", "Pairs with a 4-digit code, no student accounts"], category: "Premium", icon: "AudioLines", color: "#0ea5a4", featured: true, target: { kind: "officeApp", id: `${hub}-buddy`, href: "#/pro?app=buddy" } },
@@ -340,7 +345,8 @@ const CLASSROOM_APPS: readonly Plugin[] = [
  *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
  *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
 const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...ADVENTURE_GAMES.map((g) => ADVENTURE_PLUGIN(hub, g)), ...ROAD_GAMES.map((g) => ROAD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
-  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
+  // Named for the game it is ("Checkers", not "Kingmaker"), the owner, Dec 29, 2026; the arcade keeps its titles.
+  id: gamePluginId(hub, g.id), hub, name: g.name, tagline: g.tagline,
   description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
   features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
   category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
@@ -938,6 +944,11 @@ export const GALLERY_MERGES: { keep: string; name?: string; tagline?: string; dr
 ];
 const DROPPED = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
 const RENAMED = new Map<string, { name?: string; tagline?: string }>(GALLERY_MERGES.filter((m) => m.keep && (m.name || m.tagline)).map((m) => [m.keep, m]));
+// Names that say what each plugin is (the owner, Dec 29, 2026: the names "may be difficult for people to know what it
+// is"). Code-named games are called by the game they are; vague one-word names say what they do.
+// The plain names (shared/plainNames.ts), used by the Plugin Store and by every hub's own menus.
+
+for (const [old, v] of Object.entries(CLEAR_NAMES) as [string, { name: string; tagline?: string }][]) if (!RENAMED.has(old)) RENAMED.set(old, v);
 // In the gallery, Health & Fitness is the bundle of its tracker plugins (Water, Sleep, Food Diary, Workouts…) (Nov 29, 2026); in the menu it keeps its name.
 RENAMED.set("Arise Health & Fitness", { name: "Arise Health and Fitness plugin bundle" });
 /** The gallery's name for an app (after the merges above). */
@@ -961,7 +972,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini" | "game";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -1016,7 +1027,7 @@ export function pluginShelf(p: Plugin): string {
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
     if (PREMIUM_READS.test(p.id)) return "Daily reads";
-    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
+    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";

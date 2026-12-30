@@ -5,6 +5,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import { SignupShell, lightStyles } from "@/components/SignupShell";
 import { isReaderHost } from "@/lib/hubs";
+import { READER_FREE_FOR_ALL } from "@shared/plans";
 
 export default function ParentSignup() {
   const [, navigate] = useLocation();
@@ -12,7 +13,8 @@ export default function ParentSignup() {
   // Opens the next page only once the new sign-in has reached every screen, so the plan page never
   // shows a "sign in" banner for a moment before it knows who is signed in.
   const [goNext, setGoNext] = useState(false);
-  useEffect(() => { if (goNext && user) navigate(isReaderHost() ? "/subscribe" : "/signin", { replace: true }); }, [goNext, user]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Arise Reader is free for parents (READER_FREE_FOR_ALL): straight to the parent's Reader page, never a plan page.
+  useEffect(() => { if (goNext && user) navigate(isReaderHost() ? (READER_FREE_FOR_ALL ? "/reader" : "/subscribe") : "/signin", { replace: true }); }, [goNext, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
@@ -22,8 +24,8 @@ export default function ParentSignup() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // The plan page comes right after sign-up: have its code ready so it opens without a loading screen.
-  useEffect(() => { void import("./ReaderSubscribe").catch(() => {}); }, []);
+  // When Reader is paid, the plan page comes right after sign-up: have its code ready so it opens without a loading screen.
+  useEffect(() => { if (!READER_FREE_FOR_ALL) void import("./ReaderSubscribe").catch(() => {}); }, []);
   useEffect(() => {
     try {
       const query = window.location.hash.includes("?") ? window.location.hash.split("?")[1] : "";

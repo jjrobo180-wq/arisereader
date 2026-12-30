@@ -140,7 +140,7 @@ import { openBundleTab } from "@/lib/bundleTab";
 import { appsIn, countsAsApp, FREE_APPS } from "@shared/todoPlan";
 import { addDays, eventsOn, choreDoneOn, choreDueOn, choreOwner, toggleChore, cleanFamily, cleanSectionOrder, emptyFamily, FAMILY_SECTIONS, isCurrentFamily, isOn, orderedToggleable, TOGGLEABLE, ADD_ON_SECTIONS, type Family, type FamilySection } from "@shared/familyHub";
 import FamilyHome, { type FamilySpot } from "@/components/family-hub/FamilyHome";
-import { initialsOf, type SpotTaskLike } from "@shared/spotlight";
+import { initialsOf, tasksLeft, type SpotTaskLike } from "@shared/spotlight";
 import { startQuickNote } from "@/lib/quickNote";
 import Chores from "@/components/family-hub/Chores";
 import Behavior from "@/components/family-hub/Behavior";
@@ -219,6 +219,9 @@ import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
+import LauncherHome from "@/components/launcher/LauncherHome";
+import { mergeOrder } from "@/lib/holdToMove";
+import { launcherNext } from "@shared/launcher";
 import { forgetDuoPodPush } from "@/components/super-apps/podsterLink";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
@@ -1757,7 +1760,17 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   } : null;
   // "Add plugins" on Home for a new person's first 3 days (the owner, Dec 28, 2026); a pick opens the Store at it.
   const addPlugins = <AddPluginsCard userId={user?.id} hub="life" onStore={(id) => { dismissOverlays(); setStoreSharedBy(""); setStoreOpenApp(id ?? null); setStore(true); }} />;
-  const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  // Launcher (Dec 29, 2026): on a phone, Home is a Home Screen of the plugins (components/launcher/LauncherHome.tsx).
+  const launcherOn = phoneLook === "launcher" && shown === "home" && noAppOver && layout.theme !== "feed";
+  const launcherLeft = launcherOn ? tasksLeft(spotTasksData, currentDay) : [];
+  const nowHmL = `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+  const launcherHome = launcherOn ? <LauncherHome order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} apps={withRemove(sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort))}
+    onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }} onLibrary={() => { setAddMenu(false); setYouOpen(false); setLookMenu(true); }}
+    next={launcherNext(family.events.map((e) => ({ title: e.title, date: e.date, time: e.time })), currentDay, nowHmL)}
+    tasks={launcherLeft.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => { const task = data.tasks.find((row) => row.id === t.id); if (task) toggleDone(task); } }))}
+    left={launcherLeft.length} onTasks={() => goSection("tasks")}
+    below={<>{addPlugins}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
+  const familyContent: ReactNode = launcherHome ? launcherHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
@@ -2303,7 +2316,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />}
     {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
     {family.widgets.chat && !aiOff && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
-    {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
+    {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" os={phoneLook === "launcher"} wallpaper={layout.wallpaper} onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {linksOpen && <HubModal title="Connected accounts" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="life-google-apple-settings">
       <AppleRemindersCard token={token} check={async () => { await pullReminders(true); return 0; }} />
@@ -2355,13 +2368,18 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}
       onTasks={() => { closeApps(); setStore(false); setAddMenu(false); goSection("tasks"); }}
+      calendar={shown === "calendar" && !notesAppOpen && !store} notes={shown === "notes" && !notesAppOpen && !store}
+      onCalendar={() => { closeApps(); setStore(false); setAddMenu(false); goSection("calendar"); }}
+      onNotes={() => { closeApps(); setStore(false); setAddMenu(false); goSection("notes"); }}
+      onSearch={() => setSearching(true)}
+        wallpaper={layout.wallpaper} onWallpaper={(wallpaper) => setLayout({ ...layout, wallpaper })}
       youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
       you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
       look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
       status={isSampleMode() ? "Sample profile: nothing is saved" : sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
-    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={withRemove([...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)])} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
+    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={withRemove([...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)])} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
       initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomizing(true); }} onSettings={() => setYouOpen(true)} />}

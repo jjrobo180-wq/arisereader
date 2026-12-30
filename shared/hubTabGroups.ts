@@ -1,6 +1,7 @@
 // Arise WorkHub: tabs that belong together share one place in the menu (goals and minutes, tasks and notes...). Inside, a row of buttons switches
 // between them. The tabs themselves (and "Customize tabs") are unchanged, so a link to
 // "tasks" still opens Tasks, now inside "Tasks & Notes".
+import { plainName } from "./plainNames";
 import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
@@ -85,6 +86,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
 ];
+// Plugins go by the same plain names as in the Plugin Store and the other hubs (shared/plainNames.ts).
+for (const g of HUB_GROUPS) (g as { label: string }).label = plainName(g.label);
 /** What a tab is called on the row of buttons inside its group. */
 export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   start: "Getting started", calendar: "Calendar", schedules: "Student schedules",
@@ -97,6 +100,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
+for (const [k, v] of Object.entries(SUB_LABELS)) if (v) SUB_LABELS[k as HubTab] = plainName(v);
 
 /** A group's name when only one of its tabs shows. */
 const ALONE: Partial<Record<HubTab, string>> = { iep: "Case Manager", caseload: "Case Manager", minutes: "Case Manager", schedules: "Schedules" };

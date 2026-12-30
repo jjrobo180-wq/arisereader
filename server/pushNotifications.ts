@@ -111,6 +111,41 @@ export async function notifyUser(userId: number, message: PushMessage, only?: Pu
   return delivered;
 }
 
+/** The admin's own notification (server/appMessages.ts): every device that turned notifications on, or only the
+ *  iPhone app's; `onlyUser` sends it to one person's devices (the admin's test). Gone devices are dropped as usual. */
+export async function broadcast(message: PushMessage, which: "iphone" | "all", onlyUser?: number): Promise<{ devices: number; delivered: number; people: number }> {
+  const keys = await pushKeys();
+  await appleKey();
+  let devices = 0, delivered = 0;
+  const people = new Set<number>();
+  for (let from = 0; ; from += PAGE) {
+    let q = supabase.from("push_subscriptions").select(SUBSCRIPTION_COLUMNS).order("id", { ascending: true }).range(from, from + PAGE - 1);
+    if (onlyUser) q = q.eq("user_id", onlyUser);
+    const { data, error } = await q;
+    if (error) { console.error("[push] could not list devices", error.message); break; }
+    for (const row of (data || []) as Row[]) {
+      if (which === "iphone" && !isAppleDevice(row.endpoint)) continue;
+      devices++;
+      if (await deliver(row, message, keys)) { delivered++; people.add(row.user_id); }
+    }
+    if (!data || data.length < PAGE) break;
+  }
+  return { devices, delivered, people: people.size };
+}
+
+/** How many devices and people a notification from the admin would reach. */
+export async function deviceCounts(): Promise<{ iphone: number; web: number; people: number }> {
+  let iphone = 0, web = 0;
+  const people = new Set<number>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from("push_subscriptions").select("id, user_id, endpoint").order("id", { ascending: true }).range(from, from + PAGE - 1);
+    if (error) break;
+    for (const r of (data || []) as { user_id: number; endpoint: string }[]) { if (isAppleDevice(r.endpoint)) iphone++; else web++; people.add(r.user_id); }
+    if (!data || data.length < PAGE) break;
+  }
+  return { iphone, web, people: people.size };
+}
+
 /** Devices saved before LifeHub reminders existed were all Arise WorkHub devices. */
 const wants = (row: Row, app: PushApp) => (app === "hub" ? row.hub !== false : row.todo === true);
 

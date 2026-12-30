@@ -27,7 +27,7 @@ import { AppleVerifyError, allAccessState, isAllAccessProduct, verifyAppleJws, t
 import {
   APP_IDS, APP_NAMES, PLANS, PLAN_KINDS, PREMIUM_REQUIRED, appAccessFor, appOfClassKind, classAppCents, classGrantCovers, classKindOf, clampBlocks, isAppId, isClassAppKind, entitlementFor, grantLive, hubAccessFor, isAddonKind, isDemoAccount, isFreeSchoolName, isHubKind, isPlanKind, todoAccessFor,
   type AddonAccess, type AppId,
-  isSchoolKind, parentCanLink, premiumMessage, priceOf, schoolKindOf, seatsFor,
+  isSchoolKind, parentCanLink, premiumMessage, readerExtrasFree, priceOf, schoolKindOf, seatsFor,
   type Entitlement, type HubAccess, type PlanFacts, type PlanGrant, type PlanKind, type PlanPerson,
   todoUnlimitedFor, stripeMode, cleanVipEmail, cleanVipList, onVipList, VIP_MAX, type VipEntry,
   NOTES_PLAN_KINDS, isNotesKind, notesKindOf, notesProductOf,
@@ -607,7 +607,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const user: any = await deps.userForToken(token);
       if (!user || user.isAdmin || user.is_eye_gaze_user || user.isEyeGazeUser) return next();
       if ((await readerAccess(user)).access) return next();
-      return res.status(402).json({ message: "This account needs an Arise Reader plan. A family plan is $7 a month at arisereader.com.", code: READER_PLAN_REQUIRED });
+      return res.status(402).json({ message: "Teacher accounts in Arise Reader come with a school or district license. Arise Reader is free for students and parents.", code: READER_PLAN_REQUIRED });
     } catch (e: any) {
       console.error("[plans] Reader check failed:", e?.message);
       return next();
@@ -619,6 +619,8 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   const blockFreeStudent = async (req: any, res: any): Promise<boolean> => {
     try {
       if (req.adminPreview || req.user?.isAdmin) return false;
+      // Arise Reader is free for students and parents, extras included (the owner, Dec 29, 2026).
+      if (readerExtrasFree(req.user?.role)) return false;
       if ((await entitlement(req.user)).premium) return false;
       res.status(402).json({ message: premiumMessage("student"), code: PREMIUM_REQUIRED });
       return true;
@@ -627,7 +629,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       return false;
     }
   };
-  const isPremium = async (user: AnyUser | null | undefined) => { try { return (await entitlement(user)).premium; } catch { return true; } };
+  const isPremium = async (user: AnyUser | null | undefined) => { try { return readerExtrasFree((user as any)?.role) || (await entitlement(user)).premium; } catch { return true; } };
 
   /** Can this parent link another child? Five on Free; no limit for a family with a child in a Premium class. */
   const parentLinkAllowed = async (linkedIds: number[], newChildId: number): Promise<{ ok: boolean; message?: string }> => {

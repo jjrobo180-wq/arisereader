@@ -57,7 +57,7 @@ export default function AriseNews() {
           <div className="nw-front">
             {lead && (
               <Link href={`/news/${lead.slug}`} className="nw-front-lead" style={sectionStyle(lead)}>
-                <NewsArt article={lead} />
+                <NewsArt article={lead} eager />
                 <Kicker a={lead} />
                 <h3>{lead.title}</h3>
                 <p>{lead.dek}</p>

@@ -30,7 +30,10 @@
 .nw-lead { display: grid; grid-template-columns: 1.35fr 1fr; gap: 36px; align-items: center; padding: 36px 0 28px; }
 .nw-art { position: relative; border-radius: 22px; overflow: hidden; background: var(--rule); aspect-ratio: 16 / 9; }
 .nw-art svg { display: block; width: 100%; height: 100%; }
-.nw-art .nw-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The photo lies over the drawn picture and fades in once it has loaded (useNews.tsx NewsArt). */
+.nw-art .nw-photo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease-out; }
+.nw-art .nw-photo.is-loaded { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .nw-art .nw-photo { transition: none; } }
 .nw-credit { margin: 8px 4px 0; font-size: 13px; color: var(--muted, #5d5a7a); text-align: right; }
 .nw-credit a { color: inherit; text-decoration: underline; }
 .nw-lead .nw-art { box-shadow: 0 24px 60px -24px rgba(23, 20, 59, .45); }

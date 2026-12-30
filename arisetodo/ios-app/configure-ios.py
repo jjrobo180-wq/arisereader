@@ -22,7 +22,7 @@ NAME = "Todo Super App"
 # App Store name "Todo Super app", and short enough to show in full). The permission sentences keep NAME.
 DISPLAY = "Super App"
 # Kept word for word the same as LOCATION_ALWAYS_REASON in shared/familySafety.ts (tests/family-safety.test.ts checks).
-ALWAYS_REASON = "If you turn on location sharing in Family Safety, Todo Super App shares your location with the family members in your FamilyHub, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety."
+ALWAYS_REASON = "If you turn on location sharing in Family Safety, Todo Super App shares your location with your FamilyHub family and the people you add in Family Safety, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety."
 KEYS = {
     "CFBundleDisplayName": DISPLAY,
     "NSHealthShareUsageDescription": f"{NAME} reads your activity (steps, distance, floors, exercise and stand time, calories burned), sleep and sleep stages, heart (heart rate, resting heart rate, heart rate variability, VO2 max, blood pressure), breathing rate, blood oxygen, temperature, weight, body fat, blood glucose, calories and water you log, mindful minutes and workouts to fill in your Food & fitness diary and your Life Score.",

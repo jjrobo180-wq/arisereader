@@ -191,7 +191,10 @@ html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-loo
 .spot-bar[data-spot-night] > .spot-bar-add { background: #ffffff; color: #111113; }
 
 /* A phone: the menu behind the page. */
-.plm-spot { background: var(--spot-deep) !important; color: var(--spot-ink); color-scheme: dark; animation: plm-fade .2s ease-out; font-family: var(--quiet-apple); }
+/* No fade on the dark behind the page, in or out: it is hidden by the page until the page moves, and fading it showed
+   the light page color through it, a grey flash opening and a white one closing (the owner, Dec 29, 2026). The rows still
+   slide in. */
+.plm-spot { background: var(--spot-deep) !important; color: var(--spot-ink); color-scheme: dark; font-family: var(--quiet-apple); }
 .plm-spot .plm-panel { top: 0; left: 0; width: 250px; bottom: 0; box-sizing: border-box; padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 18px) 14px calc(96px + env(safe-area-inset-bottom, 0px)) 20px !important; background: transparent !important; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none; font-family: Inter, var(--quiet-apple); }
 .plm-spot .plm-panel::-webkit-scrollbar { display: none; }
 .plm-spot-step { display: flex; flex-direction: column; gap: 4px; animation: plm-spot-in .34s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(60ms + var(--i, 0) * 18ms); }
@@ -232,7 +235,6 @@ html.plm-spot-on [data-phone-store] { transform: translateX(262px) scale(.84); b
 html.plm-spot-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 !important; }
 @media (prefers-reduced-motion: reduce) { html.plm-spot-lift [data-phone-look="spotlight"] main[data-tour], html.plm-spot-lift [data-phone-store] { transition: none; } }
 /* Closing: the page slides back, then the menu fades. */
-.plm-spot.plm-closing { animation: plm-fade-out .1s linear .3s forwards; }
 .plm-spot.plm-closing .plm-panel { animation: plm-fade-out .18s ease-in forwards; }
 /* The + menu at night in Spotlight: dark, like Night's. */
 [data-phone-look="spotlight"][data-phone-night] [data-testid$="add-menu"] { background: #1c1c1f !important; border-color: #2e2e33 !important; color: #f4f4f5; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
