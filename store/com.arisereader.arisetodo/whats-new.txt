@@ -1,4 +1,6 @@
 New:
+• Now Playing: podcasts, music, radio and audiobooks keep playing when you open another plugin, with a bar to pause, skip or close them on every page, even with the phone locked.
+• A plugin switcher like the iPhone's: swipe up on the bottom bar (or hold Plugins) to jump back to a plugin you used.
 • Marquee, a new look for every hub: bold poster type and every plugin as a color poster. Black at night, white by day.
 • In Marquee, Tasks, the Calendar's Day view, the plugin menu, notifications, You and Quick add all take the new look.
 • The plugin menu shows your plugins as Shelves or as a Grid; switch any time, and add plugins right from the top.
