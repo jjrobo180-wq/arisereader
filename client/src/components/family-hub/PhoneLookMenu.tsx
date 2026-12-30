@@ -429,7 +429,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   }
 
   // White (look "simple"): every plugin as a big square button with its name under it, like an iPhone's Home Screen
-  // (the owner, Dec 29, 2026: "change plugin menu to 1", the app grid on the canvas "Minimal themes for Arise To Do").
+  // (the owner, Dec 29, 2026: "change plugin menu to 1", the app grid on the canvas "Minimal themes" (for the To Do app)).
   // Search and Notifications on top, Edit for the red minuses that remove a plugin, Add more for the Plugin Store.
   if (look === "simple") {
     const { essentials, rest } = splitMenuEssentials(plugins, (x) => x.id);

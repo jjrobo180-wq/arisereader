@@ -7,26 +7,7 @@
 // client/src/components/eye-gaze/EyeGazeLayer.tsx.
 import type { NewsBlock } from "./ariseNews";
 
-export const GAZE_SPEEDS = [
-  { id: "quick", label: "Quick", ms: 800 },
-  { id: "normal", label: "Normal", ms: 1200 },
-  { id: "slow", label: "Slow", ms: 2000 },
-] as const;
-export type GazeSpeed = (typeof GAZE_SPEEDS)[number]["id"];
-
-export type EyeGazeSettings = { on: boolean; speed: GazeSpeed };
-export const EYE_GAZE_OFF: EyeGazeSettings = { on: false, speed: "normal" };
-
-/** Settings read back from storage; anything odd falls back to off and Normal. */
-export function cleanGazeSettings(raw: unknown, onByDefault = false): EyeGazeSettings {
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const speed = GAZE_SPEEDS.some((s) => s.id === r.speed) ? (r.speed as GazeSpeed) : "normal";
-  return { on: typeof r.on === "boolean" ? r.on : onByDefault, speed };
-}
-
-export const dwellMs = (s: EyeGazeSettings) => (GAZE_SPEEDS.find((x) => x.id === s.speed) ?? GAZE_SPEEDS[1]).ms;
-/** "Keep going" after a pause needs a longer look, so it isn't pressed by accident. */
-export const resumeMs = (s: EyeGazeSettings) => Math.round(dwellMs(s) * 1.5);
+export { GAZE_SPEEDS, EYE_GAZE_OFF, cleanGazeSettings, dwellMs, resumeMs, type GazeSpeed, type EyeGazeSettings } from "./eyeGazeSettings";
 
 /** A piece of a story page: a paragraph (or part of one), a heading, a fact box, a quote or a list. */
 export type GazePiece =

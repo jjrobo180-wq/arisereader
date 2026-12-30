@@ -1,7 +1,7 @@
 // Eye gaze mode's setting on this device (shared/eyeGazeMode.ts says what the mode is). Kept per signed-in person,
 // so a shared classroom iPad keeps each reader's choice. On by default for an eye gaze account.
 import { useEffect, useState } from "react";
-import { cleanGazeSettings, type EyeGazeSettings } from "@shared/eyeGazeMode";
+import { cleanGazeSettings, type EyeGazeSettings } from "@shared/eyeGazeSettings";
 
 const EVENT = "arise-eye-gaze";
 export const OPEN_GAZE_SETTINGS = "arise-eye-gaze-settings";
