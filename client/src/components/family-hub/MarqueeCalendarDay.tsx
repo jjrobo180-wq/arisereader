@@ -39,7 +39,7 @@ export function MarqueeCalendarDay({ today, picked, onPick, itemsOn, onAdd, onOp
     {items.length ? <ul className="mqc-events">{items.map((it) => { const t = marqueeTileFor(it.color || it.kind); const Icon = ICON[it.kind];
       return <li key={it.key}><button type="button" className="mqc-event" style={{ background: t.bg }} onClick={() => onOpen(it.key)} data-testid="marquee-calendar-event">
         <Icon className="mqc-event-art" style={{ color: t.ink }} aria-hidden />
-        <span className="mqc-event-when"><span className="mqc-event-time">{it.time ? clock12(it.time).replace(/ ?[AP]M$/, "") : "All day"}</span>{it.end && <span className="mqc-event-end">{clock12(it.end)}</span>}</span>
+        <span className="mqc-event-when"><span className="mqc-event-time" data-allday={it.time ? undefined : ""}>{it.time ? clock12(it.time).replace(/ ?[AP]M$/, "") : "All day"}</span>{it.end && <span className="mqc-event-end">{clock12(it.end)}</span>}</span>
         <span className="mqc-event-what"><span className="mqc-event-title">{it.title}</span>{it.where && <span className="mqc-event-where">{it.where}</span>}</span>
       </button></li>; })}</ul>
       : <div className="mqc-empty"><p className="mqc-empty-big">Wide open</p><p className="mqc-empty-line">Nothing on this day yet.</p></div>}

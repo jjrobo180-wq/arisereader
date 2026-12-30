@@ -56,7 +56,10 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     return () => document.removeEventListener("keydown", esc);
   }, [youOpen, setYouOpen]);
   const initial = (name.trim()[0] || "Y").toUpperCase();
-  const darkYou = look === "night" || (night && look === "lilac") || (night && look === "spotlight") || (night && look === "marquee");
+  // Marquee keeps the full You sheet, by day and at night, in its own colors (marquee.css); its bar is the lighter
+  // black at night so it shows on the black page.
+  const darkYou = look === "night" || (night && look === "lilac") || (night && look === "spotlight");
+  const liftBar = darkYou || (night && look === "marquee");
   // Home and Tasks close the Plugins menu and the You sheet if one is open (the owner, Dec 6, 2026).
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
@@ -124,7 +127,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   return <>
     {launcher ? launcherDock : simple ? simpleBar : spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
-      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${liftBar ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
       <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       {/* The + carries its name, so it's clear right away what it's for (the owner, Dec 20, 2026). */}

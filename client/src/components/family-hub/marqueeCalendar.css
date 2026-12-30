@@ -41,6 +41,7 @@
 .mqc-event-art { position: absolute; right: -18px; top: -16px; width: 120px; height: 120px; stroke-width: 2.2; }
 .mqc-event-when { position: relative; width: 64px; flex: none; }
 .mqc-event-time { display: block; font-size: 28px; }
+.mqc-event-time[data-allday] { font-size: 20px; }
 .mqc-event-end { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .8; }
 .mqc-event-what { position: relative; min-width: 0; padding-right: 70px; }
 .mqc-event-title { display: block; font-size: 30px; overflow-wrap: anywhere; }

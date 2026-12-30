@@ -469,13 +469,13 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         <button type="button" className="mqd-poster" style={{ background: t.bg }} aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
           <span className="mqd-poster-art" style={{ color: t.ink }} aria-hidden>{art(item)}</span>
           {!!item.badge && <span className="mqd-poster-badge">{item.badge}</span>}
-          <span className="mqd-poster-name">{item.label}</span>
+          <span className="mqd-poster-name" data-long={item.label.split(" ").some((w) => w.length > 9) || item.label.length > 18 ? "" : undefined}>{item.label}</span>
         </button>{minus(item)}</div>; };
     const square = (item: PhoneMenuItem) => { const t = marqueeTileFor(item.id);
       return <div key={item.id} className="mqd-cell">
         <button type="button" className="mqd-app" aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
           <span className="mqd-app-icon" style={{ background: t.bg, color: t.ink }} aria-hidden>{art(item)}{!!item.badge && <span className="mqd-app-badge">{item.badge}</span>}</span>
-          <span className="mqd-app-name">{item.label}</span>
+          <span className="mqd-app-name" data-long={item.label.split(" ").some((w) => w.length > 9) ? "" : undefined}>{item.label}</span>
         </button>{minus(item)}</div>; };
     const storeBtn = openStore && <button type="button" className="mqd-store" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">Get more plugins</button>;
     const shelves = [
