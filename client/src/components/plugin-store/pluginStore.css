@@ -52,3 +52,7 @@
 [data-plugin-store] .store-white.store-white.store-white.store-white { background: #ffffff !important; color: #111111 !important; }
 [data-plugin-store][data-plugin-store][data-plugin-store] header input[data-testid="plugin-search"][data-testid="plugin-search"] { background: #232328 !important; color: #ffffff !important; }
 [data-plugin-store][data-plugin-store][data-plugin-store] header input[data-testid="plugin-search"][data-testid="plugin-search"]::placeholder { color: #a9a9b2 !important; opacity: 1; }
+
+/* The store's page is always its own black, under the tabs too: no hub look or Tasks design paints it (the owner,
+   Dec 30, 2026: "get rid of the white gap on light and dark mode"). */
+html body [data-plugin-store] > main { background: #0b0b0d !important; }

@@ -687,7 +687,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[#0b0b0d] text-white outline-none" data-phone-store={phoneStore ? "" : undefined}
     style={{ colorScheme: "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     <header className="relative z-10 shrink-0 bg-[#0b0b0d] pt-[var(--sat,env(safe-area-inset-top,0px))]">{header}</header>
-    <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined}>
+    <main ref={listRef} className="min-h-0 flex-1 bg-[#0b0b0d] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined}>
       <div className={wide ? "mx-auto max-w-[1700px] px-12 pb-20 pt-4" : "px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-5"}>{body()}</div>
     </main>
 
