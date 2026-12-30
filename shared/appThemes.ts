@@ -7,7 +7,7 @@
 // a hub's theme never touches the Reader site's own colors or any other hub's.
 
 import { NOTES_THEMES, type NotesTheme } from "./notesThemes";
-import { SERVER_THEME_ID, lookOf, type ServerTheme } from "./serverThemes";
+import { SERVER_THEME_ID, lookOf, type HomeLayoutId, type ServerTheme } from "./serverThemes";
 
 export type HubThemeId =
   /** A theme made on the server (shared/serverThemes.ts): "s-" and its name. */
@@ -37,7 +37,7 @@ export type HubTheme = {
    *                 labels, no tile pictures.
    *  Adding a new structural variant means adding its id here and teaching HomeParts to render
    *  it — the layout logic itself (drag, reorder, resize, hide) never changes per variant. */
-  homeLayout?: "cards" | "tiles" | "terminal";
+  homeLayout?: HomeLayoutId;
   /** The Arise Notes look this theme shares its colors, type and designs with (hub-looks.css, HubLookHero). */
   look?: NotesTheme;
 };
