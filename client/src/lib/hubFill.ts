@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
+import { isOpaqueColor } from "@shared/cssColor";
 import { HUB_RAIL_WIDTH, tuckHubMenu } from "@/components/HubMenuToggle";
 import { phoneMargins } from "@shared/hubFillMath";
 
@@ -81,7 +82,10 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     };
     // The page behind it (and so the strip under the iPhone's clock) takes the color of what the app shows at its top
     // right now: the chat list, or an open chat (the owner, Dec 6, 2026: "it should be one solid color"). On a phone.
-    const solid = (c: string) => !!c && !/transparent|rgba\([^)]*,\s*0\)$/.test(c);
+    // Only a solid color counts: a see-through one (Mail's message bar is 92% white, to blur what scrolls under it) painted
+    // the page and the strip under the clock see-through, gray over the black behind them (the owner, Dec 30, 2026:
+    // "tf is there grey"). Skipped, so the color below it (the reader's white) is used.
+    const solid = isOpaqueColor;
     const topColor = (): string => {
       const r = el.getBoundingClientRect();
       const y = Math.max(r.top, 0) + 6;
@@ -128,3 +132,4 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     };
   }, [root, on, attr, prefix, desktop, colorOf]);
 }
+
