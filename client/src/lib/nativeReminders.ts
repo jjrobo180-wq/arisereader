@@ -28,7 +28,9 @@ export function mostFor(kind: ReminderKind, fitCount: number): number {
   let checkins = 0; try { checkins = Number(localStorage.getItem("arise-ai-checkin-count")) || 0; } catch { /* none */ }
   // And Famous Quotes & Life Lessons' daily quote, a week ahead (lib/legendsNotify.ts).
   let drake = 0; try { drake = Number(localStorage.getItem("arise-drake-count")) || 0; } catch { /* none */ }
-  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins)) - Math.min(7, Math.max(0, drake));
+  // And Prevention & Health Screenings' daily one, a week ahead (lib/preventionNotify.ts).
+  let prevention = 0; try { prevention = Number(localStorage.getItem("arise-prevention-count")) || 0; } catch { /* none */ }
+  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins)) - Math.min(7, Math.max(0, drake)) - Math.min(7, Math.max(0, prevention));
   return Math.max(4, Math.floor((MOST_PER_KIND[kind] * room) / 64));
 }
 const fitCount = () => { try { return Number(localStorage.getItem("arise-fit-local-count")) || 0; } catch { return 0; } };

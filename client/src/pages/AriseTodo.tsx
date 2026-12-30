@@ -306,7 +306,7 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { closeNativeTasks, nativeTasksAvailable, nativeTasksPluginThere, openNativeTasks, takeNativeTaskActions, tasksPayload, updateNativeTasks } from "@/lib/nativeTasks";
 import { isSampleMode } from "@/lib/sampleMode";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
-import { installLegendsTaps } from "@/lib/legendsTaps";
+import { installLegendsTaps, installPreventionTaps } from "@/lib/legendsTaps";
 import AutomationsHost, { announceFired } from "@/components/AutomationsHost";
 import FeedbackHost from "@/components/FeedbackHost";
 import { runOnChange } from "@shared/automations";
@@ -515,7 +515,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const remindData = useRef(data); remindData.current = data;
   useEffect(() => {
     if (!user || !isNativeApp() || custom) return;
-    installReminderTaps(); installLegendsTaps();
+    installReminderTaps(); installLegendsTaps(); installPreventionTaps();
     // FamilyHub schedules its own shared check-ins and chores (kind "family"); LifeHub keeps its own.
     const again = () => { void scheduleNativeReminders(familySpace ? "family" : "life", remindData.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
