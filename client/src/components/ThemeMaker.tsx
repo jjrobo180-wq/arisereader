@@ -27,7 +27,7 @@ export default function ThemeMaker({ onClose, onUse }: { onClose: () => void; on
     finally { setBusy(false); }
   };
 
-  return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Themes for everyone" data-testid="theme-maker">
+  return <div className="fixed inset-0 z-[80] kb-sheet flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Themes for everyone" data-testid="theme-maker">
     <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl">
       <header className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
         {draft && <button type="button" onClick={() => setDraft(null)} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-slate-100" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>}
