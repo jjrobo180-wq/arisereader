@@ -35,6 +35,10 @@
   formulas; `shared/hubTemplates.ts`) is added on the server, as the admin with `PUT /api/templates/:id` or in the
   `hub_templates` setting (`server/hubTemplates.ts`), and reaches every hub and phone with no app build. Only a new
   kind of column, view or formula needs a build. Prefer a template over a new hand-built plugin when one fits.
+- **Themes are data too** (Dec 29, 2026). A theme made on the server (`shared/serverThemes.ts`: seven colors, a font from
+  the app's list, corners, shadows, a Home layout, and optionally a built-in look's designs) reaches every hub and phone
+  with no build: the admin makes it in Customize › Theme › Make or change themes (`PUT /api/themes`, the `hub_themes`
+  setting), or Claude adds it to `server/themesByArise.ts`. Only a new kind of design needs a build.
 
 ## Checking a change
 

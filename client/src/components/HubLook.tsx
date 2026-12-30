@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { rememberHubBackdrop } from "@/lib/hubBackdrop";
 import { hubThemeOf } from "@shared/appThemes";
+import { useServerThemes } from "@/lib/serverThemes";
 import { nightLook, themeVars, type NotesTheme } from "@shared/notesThemes";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { useContrastGuard } from "@/lib/contrastGuard";
@@ -25,6 +26,8 @@ const loadFont = (href?: string) => {
  *  the page body carries it too at night, so pop-ups that open outside the hub (dialogs, sheets, menus, a plugin's
  *  own windows) turn dark with the page instead of staying white (Dec 11, 2026). */
 export function useHubLook(themeId: unknown, night: boolean, nightClass?: string): { look: NotesTheme | null; className: string; style?: CSSProperties } {
+  // Themes made on the server (shared/serverThemes.ts): the hub draws again when they arrive or change.
+  useServerThemes();
   const base = hubThemeOf(themeId).look ?? null;
   const look = base && night ? nightLook(base) : base;
   const sent = useRef(false);
