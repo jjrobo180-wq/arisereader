@@ -44,15 +44,22 @@
 .mq-pill { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); font: 700 14px var(--mq-body); cursor: pointer; }
 .mq-pill-on { background: var(--mq-on); color: var(--mq-on-ink); }
 .mq-rows { display: flex; flex-direction: column; gap: 2px; }
-.mq-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 0 14px; border: 0; background: var(--mq-card); color: var(--mq-ink); text-align: left; cursor: pointer; }
+/* The task boxes are black, with white words, by day and at night (the owner, Dec 30, 2026: "I want the tasks box to be
+   black be sure to change the text and that it works on dark mode"). At night a thin edge keeps them off the black page. */
+[data-phone-look="marquee"], [data-quiet-look="marquee"] { --mq-task: #0b0b0d; --mq-task-ink: #ffffff; --mq-task-sub: #b4b4bc; --mq-task-check: #8a8a94; --mq-task-late: #ff8a99; --mq-task-edge: transparent; }
+[data-phone-look="marquee"][data-phone-night], [data-quiet-look="marquee"][data-quiet-night] { --mq-task: #000000; --mq-task-edge: #2c2c32; --mq-task-check: #6b6b74; }
+.mq-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 0 14px; border: 0; box-shadow: inset 0 0 0 1px var(--mq-task-edge, transparent); background: var(--mq-task, #0b0b0d); color: var(--mq-task-ink, #ffffff); text-align: left; cursor: pointer; }
+.mq-row .mq-check { border-color: var(--mq-task-check, #8a8a94); }
+.mq-row .mq-row-when { color: var(--mq-task-sub, #b4b4bc); }
+.mq-row .mq-late { color: var(--mq-task-late, #ff8a99); }
 .mq-check { width: 28px; height: 28px; flex: none; border-radius: 999px; box-sizing: border-box; border: 2.5px solid var(--mq-check); }
 .mq-row:active .mq-check { background: #4caf50; border-color: #4caf50; }
 .mq-row-text { flex: 1; min-width: 0; }
 .mq-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
 .mq-row-when { display: block; font-size: 13px; font-weight: 600; color: var(--mq-sub); }
 .mq-late { color: var(--mq-late); }
-.mq-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; background: var(--mq-card); color: var(--mq-sub); font-size: 15px; font-weight: 500; }
-.mq-empty .mq-type { font-size: 36px; color: var(--mq-ink); }
+.mq-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; box-shadow: inset 0 0 0 1px var(--mq-task-edge, transparent); background: var(--mq-task, #0b0b0d); color: var(--mq-task-sub, #b4b4bc); font-size: 15px; font-weight: 500; }
+.mq-empty .mq-type { font-size: 36px; color: var(--mq-task-ink, #ffffff); }
 .mq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mq-tile { position: relative; overflow: hidden; height: 170px; border: 0; padding: 0; text-align: left; cursor: pointer; }
 .mq-tile:active { transform: scale(.98); }

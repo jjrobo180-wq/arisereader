@@ -2,7 +2,7 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
+import { Bell, BellRing, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
 import { aiOffNow } from "@/lib/aiOff";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -32,8 +32,8 @@ export function hubMoreGroups(o: {
     { title: "Notifications", items: [
       { id: "notification-settings", label: "Notification settings", detail: "Reminders on this phone and in the app", icon: <BellRing />, onClick: o.notificationSettings },
       // In the iPhone app: the first-run setup again, for anything skipped then.
-      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) },
-        { id: "apple-health", label: "Apple Health", detail: "What Todo Super App reads from and saves to Health", icon: <HeartPulse />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+      // One entry for all of them (the owner, Dec 30, 2026: an "Apple Health" item opened the same page).
     ] },
     { title: "Settings", items: [
       { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },

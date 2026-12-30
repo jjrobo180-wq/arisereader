@@ -13,9 +13,10 @@ import { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
 import { pluginsFor } from "@shared/pluginStore";
 import { cleanGuideState, tipFor, type GuideSpace, type GuideState, type GuideTip } from "@shared/guideTips";
 import { IPHONE_SETUP_EVENT, WALKTHROUGH_EVENT } from "@/components/HubMoreMenu";
-import { appleRemindersAvailable, appleRemindersOn, connectAppleReminders } from "@/lib/nativeAppleReminders";
+import { appleRemindersAvailable, connectAppleReminders } from "@/lib/nativeAppleReminders";
 import { iphoneCalendarAvailable } from "@/lib/nativeCalendar";
 import { askHealthPermission, nativeHealthAvailable } from "@/lib/nativeHealth";
+import { connectionsChecked, connectionsNow, type IphoneConnection } from "@/lib/iphoneConnections";
 import { looksLikeDuoInner, useAriseDuo } from "@/lib/useAriseDuo";
 import { isNativeApp } from "@/lib/nativeApp";
 import { isSampleMode } from "@/lib/sampleMode";
@@ -297,61 +298,72 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
 
 /** The iPhone setup page: three things to connect, each with its own button and a check once it's on.
  *  Notifications raise iOS's prompt; Calendar and Reminders ask for their own permission when tapped. */
-function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, doneLabel }: {
+export function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, doneLabel }: {
   hub: "life" | "work"; font: CSSProperties; shell: string; primary: string;
   onConnectCalendar?: () => Promise<number>; onDone: () => void; doneLabel: string;
 }) {
-  type Row = "notify" | "health" | "calendar" | "reminders";
-  const [on, setOn] = useState<Record<Row, boolean>>(() => ({
-    notify: nativeRemindersOn(hub),
-    health: (() => { try { return localStorage.getItem("arise-apple-health-asked") === "1"; } catch { return false; } })(),
-    calendar: (() => { try { return localStorage.getItem("arise-iphone-calendar-on") === "1"; } catch { return false; } })(),
-    reminders: appleRemindersOn(),
-  }));
+  type Row = IphoneConnection;
+  // On wherever it was turned on (Prevention, Life Score, Calendar…), and checked again with iOS when the page opens
+  // and when you come back from iPhone Settings (lib/iphoneConnections.ts).
+  const [on, setOn] = useState<Record<Row, boolean>>(() => connectionsNow(hub));
+  useEffect(() => {
+    let live = true;
+    const check = () => { void connectionsChecked(hub).then((c) => { if (live) setOn(c); }); };
+    check();
+    const back = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { live = false; document.removeEventListener("visibilitychange", back); };
+  }, [hub]);
   const [busy, setBusy] = useState<Row | "">("");
   const [note, setNote] = useState<{ row: Row; text: string } | null>(null);
   const run = async (row: Row, fn: () => Promise<string | void>) => {
     if (busy) return;
     setBusy(row); setNote(null);
-    try { const text = await fn(); setOn((o) => ({ ...o, [row]: true })); if (text) setNote({ row, text }); }
-    catch (e: any) { setNote({ row, text: e?.message || "That didn't work. You can try again any time from ⋯ → iPhone connections." }); }
+    try { const text = await fn(); setOn((o) => ({ ...o, [row]: true })); haptic("success"); if (text) setNote({ row, text }); }
+    catch (e: any) { haptic("error"); setNote({ row, text: e?.message || "That didn't work. You can try again any time from ⋯ → iPhone connections." }); }
     finally { setBusy(""); }
   };
   const rows: { id: Row; show: boolean; icon: ReactNode; tint: string; title: string; text: string; go: () => Promise<string | void> }[] = [
-    { id: "notify", show: nativeRemindersAvailable(), icon: <Bell />, tint: "#e0465f", title: "Notifications", text: "A morning summary and a heads-up before tasks, events and bills.",
+    { id: "notify", show: nativeRemindersAvailable(), icon: <Bell />, tint: "#ff3b30", title: "Notifications", text: "A morning summary, and a heads-up before tasks, events and bills",
       go: async () => { await turnOnNativeReminders(hub); } },
-    // Apple Health (HealthKit), named plainly so it's clear what the app reads (App Review 2.5.1).
-    { id: "health", show: nativeHealthAvailable(), icon: <HeartPulse />, tint: "#ff2d55", title: "Apple Health", text: "Todo Super App uses Apple Health (HealthKit). It reads steps, activity, calories, weight, sleep and heart data for Food & fitness, Cooked Fitness and Prevention, and saves the weight, workouts and mindful minutes you log, only if you allow it. Health data is never used for ads or sold.",
-      go: async () => { await askHealthPermission(); try { localStorage.setItem("arise-apple-health-asked", "1"); } catch { /* asked */ } return "Apple Health is connected. Your steps, active calories and weight show in Food & fitness. Change it any time in the Health app → Sharing → Apps → Todo Super App."; } },
-    { id: "calendar", show: iphoneCalendarAvailable() && !!onConnectCalendar, icon: <CalendarDays />, tint: "#0a84ff", title: "iPhone Calendar", text: "Every calendar on your phone (iCloud, Google, Outlook, school), in your hub.",
+    // Apple Health (HealthKit), named plainly so it's clear what the app reads (App Review 2.5.1); the full
+    // sentence is in the note under the list.
+    { id: "health", show: nativeHealthAvailable(), icon: <HeartPulse />, tint: "#ff2d55", title: "Apple Health", text: "Steps, sleep, heart and weight, through Apple's HealthKit",
+      go: async () => { await askHealthPermission(); return "Connected. Change it any time in the Health app → Sharing → Apps → Todo Super App."; } },
+    { id: "calendar", show: iphoneCalendarAvailable() && !!onConnectCalendar, icon: <CalendarDays />, tint: "#0a84ff", title: "iPhone Calendar", text: "iCloud, Google, Outlook and school calendars, in your hub",
       go: async () => { const n = await onConnectCalendar!(); try { localStorage.setItem("arise-iphone-calendar-on", "1"); } catch { /* still connected */ } return `${n} ${n === 1 ? "event" : "events"} brought in.`; } },
-    { id: "reminders", show: appleRemindersAvailable(), icon: <ListChecks />, tint: "#f59e0b", title: "Apple Reminders", text: "Your reminders come into LifeHub → Tasks, and check-offs stay in step.",
+    { id: "reminders", show: appleRemindersAvailable(), icon: <ListChecks />, tint: "#ff9500", title: "Apple Reminders", text: "Your reminders in Tasks, checked off in both places",
       go: async () => { await connectAppleReminders(); } },
   ];
   const shown = rows.filter((r) => r.show);
-  return <div onClickCapture={(e) => tapFeel(e.target)} className={shell} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
-    <div className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col px-6">
-      <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto py-6">
-        <div className="text-center">
-          <h1 className="text-[30px] font-bold leading-tight tracking-[-.02em] [text-wrap:balance]">Bring in your iPhone</h1>
-          <p className="mx-auto mt-2 max-w-[20rem] text-[16px] leading-snug text-[#6b6879] [text-wrap:balance]">Turn on what you want. You can change any of it later in ⋯ → iPhone connections.</p>
+  const count = shown.filter((r) => on[r.id]).length;
+  return <div onClickCapture={(e) => tapFeel(e.target)} className={shell.replace("bg-white", "bg-[#f2f2f7]")} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
+    {/* Scrolls when it's taller than the screen, and sits in the middle when it isn't (auto margins never cut off the top). */}
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]" style={{ touchAction: "pan-y" }} data-testid="iphone-setup-scroll">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5 py-6">
+        <div className="my-auto">
+          <div className="px-1 text-center">
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-.02em] [text-wrap:balance]">Connect your iPhone</h1>
+            <p className="mx-auto mt-1.5 max-w-[19rem] text-[15px] leading-snug text-[#6e6e73] [text-wrap:balance]">{count && count === shown.length ? "Everything's connected." : "Turn on what you want. You can change it any time in ⋯ → iPhone connections."}</p>
+          </div>
+          <ul className="mt-6 overflow-hidden rounded-[16px] bg-white">
+            {shown.map((r, k) => <li key={r.id} className="relative pl-4" data-testid={`setup-${r.id}`}>
+              <div className={`flex min-h-[68px] items-center gap-3 py-3 pr-4 ${k ? "border-t-[0.5px] border-black/[.12]" : ""}`}>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] text-white [&_svg]:h-5 [&_svg]:w-5" style={{ background: r.tint }}>{r.icon}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{r.title}</span><span className="mt-0.5 block text-[13px] leading-snug text-[#6e6e73]">{r.text}</span></span>
+                {on[r.id]
+                  ? <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e8f7ee] px-3 text-[13px] font-semibold text-[#1f7a3d]" data-testid={`setup-${r.id}-on`}><Check className="h-3.5 w-3.5" strokeWidth={3} />On</span>
+                  : <button type="button" onClick={() => void run(r.id, r.go)} disabled={!!busy} className="inline-flex h-8 min-w-[76px] shrink-0 items-center justify-center rounded-full bg-[#5b4fe0] px-3.5 text-[13px] font-semibold text-white active:opacity-85 disabled:opacity-50" data-testid={`setup-${r.id}-go`}>{busy === r.id ? "…" : r.id === "notify" ? "Turn on" : "Connect"}</button>}
+              </div>
+              {note?.row === r.id && <p role="status" className="-mt-1 pb-3 pl-12 pr-4 text-[13px] leading-snug text-[#3c3c43]">{note.text}</p>}
+            </li>)}
+          </ul>
+          {shown.some((r) => r.id === "health") && <p className="mt-3 px-4 text-[12px] leading-[1.45] text-[#8e8e93]" data-testid="setup-health-note">Todo Super App uses Apple Health (HealthKit) only if you allow it. It reads steps, activity, calories, weight, sleep and heart data for Food &amp; fitness, Cooked Fitness, Life Score and Prevention, and saves the weight, workouts and mindful minutes you log. Health data is never used for ads or sold.</p>}
         </div>
-        <ul className="mt-7 divide-y divide-black/[.06] overflow-hidden rounded-[18px] bg-[#f6f5fb]">
-          {shown.map((r) => <li key={r.id} className="px-4 py-3.5" data-testid={`setup-${r.id}`}>
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] text-white [&_svg]:h-[22px] [&_svg]:w-[22px]" style={{ background: r.tint }}>{r.icon}</span>
-              <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">{r.title}</span><span className="mt-0.5 block text-[13px] leading-snug text-[#6b6879]">{r.text}</span></span>
-              {on[r.id]
-                ? <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-3 text-[13px] font-semibold text-emerald-800" data-testid={`setup-${r.id}-on`}><Check className="h-4 w-4" strokeWidth={3} />On</span>
-                : <button type="button" onClick={() => void run(r.id, r.go)} disabled={!!busy} className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#5b4fe0] px-4 text-[14px] font-semibold text-white active:opacity-85 disabled:opacity-50" data-testid={`setup-${r.id}-go`}>{busy === r.id ? "…" : r.id === "notify" ? "Turn on" : "Connect"}</button>}
-            </div>
-            {note?.row === r.id && <p role="status" className="mt-2 pl-[3.25rem] text-[13px] leading-snug text-[#3d3a4b]">{note.text}</p>}
-          </li>)}
-        </ul>
       </div>
-      <div className="shrink-0 space-y-2 pt-3">
-        <button type="button" onClick={onDone} className={`${primary} bg-[#111018]`} data-testid="native-notify-later">{doneLabel}</button>
-      </div>
+    </div>
+    <div className="mx-auto w-full max-w-md shrink-0 px-5 pt-2">
+      <button type="button" onClick={onDone} className={`${primary} bg-[#111018]`} data-testid="native-notify-later">{doneLabel}</button>
     </div>
   </div>;
 }
