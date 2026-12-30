@@ -1,0 +1,43 @@
+name: Plugin Store screenshots
+# Real screenshots of chosen plugins for the Plugin Store (script/pluginShots/capture.mjs), taken from the built app
+# with the made-up sample family. The pictures and shared/pluginShotFiles.ts go to the plugin-store-shots branch, to be
+# looked at and copied into master by hand (Dec 30, 2026, for Weather's Simple and Poster styles).
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Plugin ids or keys, comma separated (life-weather,work-weather)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+      - name: Which plugins, and the sample family
+        run: npx tsx script/pluginShots/plugins.ts && npx tsx script/pluginShots/sampleData.ts
+      - name: Install a browser and sharp
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1 sharp
+          npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
+      - name: Take the screenshots
+        timeout-minutes: 15
+        run: timeout 840 node script/pluginShots/capture.mjs --only "${{ inputs.only }}" || true
+      - name: Write the list of pictures
+        run: node script/pluginShots/manifest.mjs || true
+      - name: Save to the plugin-store-shots branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp -r client/public/plugin-shots /tmp/out/ && cp shared/pluginShotFiles.ts /tmp/out/ 2>/dev/null; cp -r script/pluginShots/out /tmp/out/log 2>/dev/null || true
+          cd /tmp/out && git init -q -b plugin-store-shots
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Plugin Store screenshots ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" plugin-store-shots
