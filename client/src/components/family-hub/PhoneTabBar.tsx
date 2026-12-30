@@ -1,12 +1,14 @@
 // Todo Super App on a phone: a floating tab bar along the bottom (Home, Tasks, Add, Apps, You), the same
 // shape as the one in Podster. Apps opens the full app drawer (PhoneMenu); You opens a sheet with the
 // account and every setting. On a computer (lg and up) the sidebar is used instead, so this hides.
+import { WALLPAPERS, wallpaperOf } from "@shared/launcher";
 import { useEffect, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
 import { useAiOff } from "@/lib/aiOff";
 import { initialsOf } from "@shared/spotlight";
+import { haptic } from "@/lib/haptics";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
@@ -18,7 +20,7 @@ const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch, wallpaper, onWallpaper }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -40,7 +42,8 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** White's tab bar (look "simple") has Calendar and Notes tabs: whether each is the page on screen, and opening it.
    *  A hub without one leaves it out, and that tab isn't shown. */
   calendar?: boolean; notes?: boolean; onCalendar?: () => void; onNotes?: () => void;
-  /** Launcher's dock has Search. */ onSearch?: () => void;
+  /** Arise OS's dock has Search. */ onSearch?: () => void;
+  /** Arise OS's background, and picking another (the settings sheet shows the choices). */ wallpaper?: string; onWallpaper?: (id: string) => void;
 }) {
   const aiOff = useAiOff(); // AI off (lib/aiOff.ts): no AI tab
   const work = hub === "work";
@@ -86,8 +89,10 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <button type="button" onClick={() => { shutAll(); onHome(); }} aria-current={home && !pluginsOpen && !youOpen ? "page" : undefined} data-testid={id("tab-home")}>{sIcon(<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />)}Home</button>
       <button type="button" onClick={() => { shutAll(); onTasks(); }} aria-current={tasks && !pluginsOpen && !youOpen ? "page" : undefined} data-testid={id("tab-tasks")}>{sIcon(<><rect x="4" y="4" width="16" height="16" rx="3" /><path d="m8 12 3 3 5-6" /></>)}To-dos</button>
       {onCalendar && <button type="button" onClick={() => { shutAll(); onCalendar(); }} aria-current={calendar && !pluginsOpen && !youOpen ? "page" : undefined} data-testid={id("tab-calendar")}>{sIcon(<><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 10h16M9 3v4M15 3v4" /></>)}Calendar</button>}
-      {onNotes && <button type="button" onClick={() => { shutAll(); onNotes(); }} aria-current={notes && !pluginsOpen && !youOpen ? "page" : undefined} data-testid={id("tab-notes")}>{sIcon(<><path d="M6 3h9l3 3v15H6z" /><path d="M9 11h6M9 15h6" /></>)}Notes</button>}
-      <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen || pluginsOpen ? "page" : undefined} data-testid={id("tab-more")}>{sIcon(<><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>)}More</button>
+      {/* Plugins, right on the bar (the owner, Dec 29, 2026: "make the plugin button visible instead of the user having
+          to go to settings then plugins"). Notes is the first square in it. */}
+      <button type="button" onClick={() => { if (youOpen) setYouOpen(false); closeStore(); if (onPlugins) onPlugins(); else window.dispatchEvent(new Event(OPEN_APPS_EVENT)); }} aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>)}Plugins</button>
+      <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-more")}>{sIcon(<><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>)}More</button>
     </nav>
     {/* Hidden while the plugins or More are open, so it never sits on top of them. */}
     {!pluginsOpen && !youOpen && <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
@@ -112,6 +117,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg></button>
     {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" data-testid={id("tab-ai")}>{sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}</button>}
     <button type="button" onClick={() => (onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-label="App Library" aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>)}</button>
+    <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-label="Settings" aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-settings")}>{sIcon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>)}</button>
   </nav>;
   return <>
     {launcher ? launcherDock : simple ? simpleBar : spot ? spotBar : <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
@@ -165,6 +171,12 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
           <div className="min-w-0 flex-1"><p className="truncate text-base font-extrabold text-slate-900">{name || "You"}</p><p className="text-xs text-slate-500" data-testid={id("you-status")}>{status ?? "Account and settings"}</p></div>
           <button type="button" onClick={() => setYouOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
+        {/* Arise OS: pick the background, right here (the owner, Dec 29, 2026: "allow users to change backgrounds"). */}
+        {launcher && onWallpaper && <div className="launch-walls" data-testid={id("wallpapers")}>
+          <p>Background</p>
+          <div className="launch-walls-row">{WALLPAPERS.map((w) => <button key={w.id} type="button" className="launch-wall-pick" aria-pressed={wallpaperOf(wallpaper).id === w.id} onClick={() => { haptic("selection"); onWallpaper(w.id); }} data-testid={id(`wallpaper-${w.id}`)}>
+            <span style={{ background: w.base, ...({ "--wall-a": w.a, "--wall-b": w.b } as Record<string, string>) }} aria-hidden /><span>{w.name}</span></button>)}</div>
+        </div>}
         {(sheetGroups ?? [{ title: "", items: you }]).map((g, gi) => <div key={g.title || gi} className={gi ? "mt-1 border-t border-slate-100 pt-1" : ""}>
           {g.title && <p className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>}
           <ul className="space-y-0.5">

@@ -31,3 +31,20 @@ export function launcherNext(events: { title: string; date: string; time?: strin
   const allDay = todays.find((e) => !e.time);
   return allDay ? `${allDay.title || "Event"} today` : null;
 }
+
+/** Arise OS's backgrounds (the owner, Dec 29, 2026: "allow users to change backgrounds"): a base colour and two soft
+ *  glows, like a phone's wallpaper. Kept in the hub's layout (HubLayout.wallpaper); Midnight is the first. */
+export type Wallpaper = { id: string; name: string; base: string; a: string; b: string };
+export const WALLPAPERS: Wallpaper[] = [
+  { id: "midnight", name: "Midnight", base: "#1b1f3b", a: "#3b2d8f", b: "#0f6e8c" },
+  { id: "ocean", name: "Ocean", base: "#0b2a43", a: "#0f6e8c", b: "#1b4fa8" },
+  { id: "sunset", name: "Sunset", base: "#3a1630", a: "#b8325a", b: "#d9731f" },
+  { id: "forest", name: "Forest", base: "#0f2a22", a: "#1f6b4a", b: "#4a7d1f" },
+  { id: "berry", name: "Berry", base: "#2a1240", a: "#7b2fa8", b: "#c2257a" },
+  { id: "graphite", name: "Graphite", base: "#18181b", a: "#3f3f46", b: "#27272a" },
+  { id: "dawn", name: "Dawn", base: "#2b2350", a: "#d9658a", b: "#e8a33d" },
+  { id: "lagoon", name: "Lagoon", base: "#062f33", a: "#0f8a7d", b: "#2a6fd1" },
+];
+export const wallpaperOf = (id: string | undefined): Wallpaper => WALLPAPERS.find((w) => w.id === id) ?? WALLPAPERS[0];
+/** The CSS variables that paint a wallpaper (launcher.css reads them). */
+export const wallpaperVars = (id: string | undefined): Record<string, string> => { const w = wallpaperOf(id); return { "--wall-base": w.base, "--wall-a": w.a, "--wall-b": w.b }; };

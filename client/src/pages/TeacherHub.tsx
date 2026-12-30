@@ -315,6 +315,7 @@ import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
+import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
@@ -2552,7 +2553,7 @@ function TeacherHubPage() {
                   const now = new Date();
                   const nowHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
                   const left = tasksLeft(workspace.tasks as SpotTaskLike[], today);
-                  return <LauncherHome apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
+                  return <LauncherHome order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
                     onLibrary={() => { setAddMenu(false); setYouOpen(false); setLookMenu(true); }}
                     next={launcherNext(workspace.events.map((e) => ({ title: e.title, date: e.date, time: e.start })), today, nowHm)}
                     tasks={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })) }))}
@@ -2686,7 +2687,7 @@ function TeacherHubPage() {
             return { label: d.label, undo: () => setWorkspace((p) => d.undo(p)) };
           },
         }} />}
-      {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" onClose={() => setSearching(false)} />}
+      {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" os={phoneLook === "launcher"} onClose={() => setSearching(false)} />}
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}
       {classesOpen && <HubModal title="Classes, subjects & teachers" size="lg" closeOnBackdrop onClose={() => setClassesOpen(false)}><HubClassesCard workspace={workspace} setWorkspace={setWorkspace} makeId={id} /></HubModal>}
@@ -2744,13 +2745,14 @@ function TeacherHubPage() {
         onCalendar={visible.calendar !== false ? () => { setAddMenu(false); goTab("calendar"); } : undefined}
         onNotes={visible.notes !== false ? () => { setAddMenu(false); goTab("notes"); } : undefined}
         onSearch={() => setSearching(true)}
+        wallpaper={layout.wallpaper} onWallpaper={(wallpaper) => setLayout({ ...layout, wallpaper })}
         youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
         you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
         look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}
         lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
         onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
-      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
         onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
         initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomize(true); }} onSettings={() => setYouOpen(true)} />}

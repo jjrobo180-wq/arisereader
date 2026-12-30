@@ -29,7 +29,8 @@ import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 import "@/spotlight.css"; // Spotlight, on a phone and a computer
 import "@/simple.css"; // White, on a phone and a computer
 import "@/launcher.css"; // Launcher, on a phone
-import { folderPreview, launcherColor, launcherFolders } from "@shared/launcher";
+import { folderPreview, launcherColor, launcherFolders, wallpaperVars } from "@shared/launcher";
+import { inOrder, useHoldToMove } from "@/lib/holdToMove";
 
 const REOPEN = "arise-phone-menu-reopen";
 
@@ -226,9 +227,12 @@ function RemoveAsk({ item, dark, onCancel, onRemove }: { item: PhoneMenuItem; da
 /** The Plugin Store's id in each hub's list: LifeHub and FamilyHub ("app-store"), WorkHub ("store"). */
 const STORE_IDS = new Set(["app-store", "store"]);
 
-export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore, onLook, onSettings, initials = "" }: {
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore, onLook, onSettings, initials = "", order, onArrange, wallpaper }: {
   /** Spotlight's foot: Look (the hub's looks) and Settings (the You sheet), and its avatar's letters. */
   onLook?: () => void; onSettings?: () => void; initials?: string;
+  /** Simple's grid: the order the person moved the plugins into (the hub's drawerOrder), and saving a new one. */
+  order?: readonly string[]; onArrange?: (keys: string[]) => void;
+  /** Arise OS's background, so the App Library matches Home. */ wallpaper?: string;
   look: PhoneLook; open: boolean; onClose: () => void;
   /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
   /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
@@ -292,6 +296,15 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const [asking, setAsking] = useState<PhoneMenuItem | null>(null);
   const [openFolder, setOpenFolder] = useState<string | null>(null); // Launcher's App Library: the folder that's open
   useEffect(() => { if (!open) { setEditing(false); setOpenRow(null); setAsking(null); setOpenFolder(null); } }, [open]);
+  // Simple's grid: hold a plugin to move it (lib/holdToMove.ts). Holding also shows the red minuses, like an iPhone.
+  const gridAll = look === "simple" ? (() => {
+    const top = items.find((i) => i.id === "home"); const tips = items.find((i) => i.id === "arise-tips");
+    const rest = items.filter((i) => i.id !== "home" && i.id !== "arise-tips" && !((onStore ?? items.find((x) => STORE_IDS.has(x.id))?.onClick) && STORE_IDS.has(i.id)));
+    const split = splitMenuEssentials(rest, (x) => x.id);
+    return inOrder([...(top ? [top] : []), ...split.essentials, ...split.rest, ...(tips ? [tips] : [])], (x) => x.id, order);
+  })() : [];
+  const hold = useHoldToMove(gridAll.map((x) => x.id), onArrange, open && look === "simple");
+  useEffect(() => { if (hold.moving) setEditing(true); }, [hold.moving]);
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -390,7 +403,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </div>;
     const inFolder = folders.find((f) => f.name === openFolder) ?? null;
     const recent = plugins.slice(0, 4);
-    return <div className={`plm plm-launcher${closing ? " plm-closing" : ""}`} data-quiet-look="launcher" data-testid={testId}>
+    return <div className={`plm plm-launcher${closing ? " plm-closing" : ""}`} data-quiet-look="launcher" data-testid={testId} style={wallpaperVars(wallpaper) as CSSProperties}>
       <div role="dialog" aria-modal="true" aria-label="App Library" className="plm-panel plm-lb-panel" data-cg-skip="">
         <div className="plm-lb-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /></div>
         <div className="plm-lb-head">
@@ -432,10 +445,11 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   // (the owner, Dec 29, 2026: "change plugin menu to 1", the app grid on the canvas "Minimal themes" (for the To Do app)).
   // Search and Notifications on top, Edit for the red minuses that remove a plugin, Add more for the Plugin Store.
   if (look === "simple") {
-    const { essentials, rest } = splitMenuEssentials(plugins, (x) => x.id);
-    const tiles = [...(home ? [home] : []), ...essentials, ...rest, ...(tipsItem ? [tipsItem] : [])];
-    const tile = (item: PhoneMenuItem) => <div key={item.id} className="plm-sg-cell">
-      <button type="button" className="plm-sg-tile" aria-current={item.active ? "page" : undefined} onClick={() => (editing ? undefined : pick(item))} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
+    const byId = new Map(gridAll.map((x) => [x.id, x]));
+    const tiles = hold.order.map((k) => byId.get(k)).filter((x): x is PhoneMenuItem => !!x);
+    const done = () => { setEditing(false); hold.setMoving(false); };
+    const tile = (item: PhoneMenuItem) => <div key={item.id} className={`plm-sg-cell${hold.dragKey === item.id ? " plm-sg-drag" : ""}`}>
+      <button type="button" {...hold.pressProps(item.id)} className="plm-sg-tile" aria-current={item.active ? "page" : undefined} onClick={() => { if (hold.swallow() || editing) return; pick(item); }} aria-disabled={editing || undefined} data-testid={`phone-look-item-${item.id}`}>
         <span className="plm-sg-icon" aria-hidden>{item.id === "home" ? <HomeIcon /> : item.icon}</span>
         <span className="plm-sg-name">{item.label}</span>
         {!!item.badge && <span className="plm-sg-badge">{item.badge}</span>}
@@ -447,7 +461,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       <div role="dialog" aria-modal="true" aria-label="Plugins" className="plm-panel plm-sg-panel">
         <div className="plm-sg-head">
           <h2 className="plm-sg-title">Plugins</h2>
-          {canEdit && <button type="button" className="plm-sg-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
+          {(canEdit || hold.can) && <button type="button" className="plm-sg-edit" aria-pressed={editing} onClick={() => { haptic("selection"); if (editing) done(); else { setEditing(true); hold.setMoving(true); } }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
           <button type="button" className="plm-sg-close" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
         {hubTitle("plm-sg-hub", ws)}
@@ -455,8 +469,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
           <button type="button" onClick={search} className="plm-sg-search" data-testid="phone-look-search"><Search aria-hidden />Search</button>
           {inbox("plm-sg-inbox")}
         </div>
-        <p className="plm-sg-hint">{editing ? "Tap the red minus to remove a plugin." : "Tap one to open it."}</p>
-        <div className="plm-sg-grid">{tiles.map(tile)}</div>
+        <p className="plm-sg-hint">{editing ? (hold.can ? "Drag a plugin to move it. Tap the red minus to remove one." : "Tap the red minus to remove a plugin.") : hold.can ? "Tap one to open it. Hold one to move it." : "Tap one to open it."}</p>
+        <div className={`plm-sg-grid${editing ? " plm-sg-moving" : ""}`}>{tiles.map(tile)}</div>
         {openStore && <button type="button" className="plm-sg-add" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><Plus aria-hidden />Add more plugins</button>}
       </div>
       {ask}

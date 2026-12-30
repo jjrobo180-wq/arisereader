@@ -3,29 +3,36 @@
 // and three to-dos, then every plugin as an app icon with its name (and a red count where there's one), a tile for the
 // App Library, and the dock below (PhoneTabBar). The same in LifeHub, FamilyHub and WorkHub. Styles: launcher.css.
 // data-cg-skip: the contrast guard (lib/contrastGuard.ts) can't see the wallpaper behind the words, which are made for it.
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { splitMenuEssentials } from "@shared/menuGroups";
-import { launcherColor } from "@shared/launcher";
+import { launcherColor, wallpaperVars } from "@shared/launcher";
 import { plainName } from "@shared/plainNames";
 import "@/launcher.css";
+import { inOrder, useHoldToMove } from "@/lib/holdToMove";
 
 export type LauncherTask = { id: string; title: string; onToggle: () => void };
 
-export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, left, onTasks, below }: {
+export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, left, onTasks, below, order, onArrange, wallpaper }: {
   /** The hub's plugins, as its menu lists them (Home and the Plugin Store are left out here). */ apps: PhoneMenuItem[];
   onOpen: (item: PhoneMenuItem) => void; onLibrary: () => void;
   /** What's next on the calendar today ("Dentist at 2:00 PM"), if anything. */ next: string | null;
   /** Up to three to-dos still to do today, and how many are left in all. */ tasks: LauncherTask[]; left: number; onTasks: () => void;
   /** Under the icons (the trial note, the "Add plugins" card). */ below?: ReactNode;
+  /** The order the person moved the icons into (the hub's drawerOrder), and saving a new one. */
+  order?: readonly string[]; onArrange?: (keys: string[]) => void;
+  /** The background picked in the settings sheet (shared/launcher.ts WALLPAPERS). */ wallpaper?: string;
 }) {
   const now = new Date();
   const list = apps.filter((a) => a.id !== "home" && a.id !== "app-store" && a.id !== "store").map((a) => ({ ...a, label: plainName(a.label) }));
   // The Plugin Store, big and plain under the icons (the owner, Dec 29, 2026: "Plugin store needs to be more obvious").
   const store = apps.find((a) => a.id === "app-store" || a.id === "store");
   const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
-  const shown = [...essentials, ...rest].slice(0, 15);
-  return <div className="launch-home" data-testid="launcher-home" data-cg-skip="">
+  const base = inOrder([...essentials, ...rest], (a) => a.id, order);
+  const hold = useHoldToMove(base.map((a) => a.id), onArrange);
+  const byId = new Map(base.map((a) => [a.id, a]));
+  const shown = hold.order.map((k) => byId.get(k)).filter((a): a is PhoneMenuItem => !!a);
+  return <div className="launch-home" data-testid="launcher-home" data-cg-skip="" style={wallpaperVars(wallpaper) as CSSProperties}>
     <div className="launch-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /></div>
     <div className="launch-scroll">
       <section className="launch-today" data-testid="home-greeting">
@@ -40,8 +47,10 @@ export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, lef
             <span className="launch-box" aria-hidden /><span className="launch-todo-title">{t.title}</span></button>)}
         </div>
       </section>
-      <div className="launch-grid" data-testid="launcher-apps">
-        {shown.map((a, i) => <button key={a.id} type="button" className="launch-app" onClick={() => onOpen(a)} data-testid={`launcher-app-${a.id}`}>
+      {hold.moving && <div className="launch-moving" data-testid="launcher-moving"><span>Drag a plugin to move it.</span><button type="button" onClick={() => hold.setMoving(false)} data-testid="launcher-moving-done">Done</button></div>}
+      <div className={`launch-grid${hold.moving ? " launch-grid-moving" : ""}`} data-testid="launcher-apps">
+        {shown.map((a, i) => <button key={a.id} type="button" {...hold.pressProps(a.id)} className={`launch-app${hold.moving && hold.dragKey !== a.id ? " arise-wiggle" : ""}${hold.dragKey === a.id ? " launch-app-drag" : ""}`}
+          onClick={() => { if (hold.swallow() || hold.moving) return; onOpen(a); }} data-testid={`launcher-app-${a.id}`}>
           <span className="launch-icon" style={{ background: a.color || launcherColor(i) }} aria-hidden>{a.icon}{!!a.badge && <span className="launch-badge">{a.badge}</span>}</span>
           <span className="launch-name">{a.label}</span>
         </button>)}
@@ -55,7 +64,7 @@ export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, lef
         <span className="launch-store-text"><b>Plugin Store</b><span>Add new plugins to your hub. All free.</span></span>
         <span className="launch-store-go" aria-hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>
       </button>}
-      <p className="launch-hint">Your whole life is in here. Tap All plugins for the rest.</p>
+      <p className="launch-hint">{onArrange ? "Hold a plugin to move it." : "Your whole life is in here."}</p>
       {below && <div className="launch-below">{below}</div>}
     </div>
   </div>;

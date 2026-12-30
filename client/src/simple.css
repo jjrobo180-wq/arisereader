@@ -94,3 +94,9 @@
   .plm-sg-tile[aria-disabled="true"] { animation: none; }
   .plm-sg-tile:active .plm-sg-icon { transform: none; }
 }
+/* Hold a plugin to move it (lib/holdToMove.ts). */
+.plm-sg-moving .plm-sg-tile { touch-action: none; }
+.plm-sg-tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.plm-sg-drag .plm-sg-tile { transform: scale(1.12); opacity: .85; animation: none; }
+.plm-sg-drag { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .plm-sg-drag .plm-sg-tile { transform: none; } }

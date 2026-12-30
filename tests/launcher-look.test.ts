@@ -9,7 +9,7 @@ import { folderPreview, launcherFolders, launcherNext } from "../shared/launcher
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
 test("Launcher is a look people can pick, in Customize and in setup, and keeps itself at night", () => {
-  assert.equal(MENU_LOOKS.find((l) => l.id === "launcher")?.label, "Launcher");
+  assert.equal(MENU_LOOKS.find((l) => l.id === "launcher")?.label, "Arise OS", "renamed from Launcher on Dec 29, 2026");
   assert.ok(SETUP_LOOKS.some((l) => l.id === "launcher"));
   assert.equal(cleanLayout({ menuLook: "launcher" }).menuLook, "launcher");
   assert.equal(phoneLookOf("launcher", false), "launcher");
@@ -43,4 +43,38 @@ test("Home, the dock and the App Library are in every hub", () => {
   assert.match(menu, /if \(look === "launcher"\) \{/);
   assert.match(menu, /aria-label="App Library" className="plm-panel plm-lb-panel"/);
   assert.match(menu, /data-testid="phone-look-folder-open"/);
+});
+
+test("hold a plugin to move it, on Arise OS's Home and in Simple's grid, saved as the hub's order", async () => {
+  const { inOrder, mergeOrder } = await import("../client/src/lib/holdToMove");
+  const items = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+  assert.deepEqual(inOrder(items, (x) => x.id, ["c", "a"]).map((x) => x.id), ["c", "a", "b", "d"]);
+  assert.deepEqual(inOrder(items, (x) => x.id, undefined).map((x) => x.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(mergeOrder(["b", "a"], ["x", "a", "b"]), ["b", "a", "x"]);
+  assert.match(read("client/src/components/launcher/LauncherHome.tsx"), /\{\.\.\.hold\.pressProps\(a\.id\)\}/);
+  assert.match(read("client/src/components/family-hub/PhoneLookMenu.tsx"), /\{\.\.\.hold\.pressProps\(item\.id\)\}/);
+  for (const hub of ["AriseTodo", "TeacherHub"]) assert.match(read(`client/src/pages/${hub}.tsx`), /onArrange=\{\(keys\) => setLayout\(\{ \.\.\.layout, drawerOrder: mergeOrder\(keys, layout\.drawerOrder\) \}\)\}/);
+});
+
+test("Arise OS's backgrounds: picked in the settings sheet, kept with the hub, shared like the look", async () => {
+  const { WALLPAPERS, wallpaperOf, wallpaperVars } = await import("../shared/launcher");
+  assert.ok(WALLPAPERS.length >= 6);
+  assert.equal(wallpaperOf("nope").id, "midnight");
+  assert.equal(wallpaperVars("sunset")["--wall-base"], "#3a1630");
+  assert.equal(cleanLayout({ wallpaper: "ocean" }).wallpaper, "ocean");
+  assert.equal(cleanLayout({ wallpaper: "<script>" }).wallpaper, undefined);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"lilacBg", "wallpaper"\]/);
+  const bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
+  assert.match(bar, /aria-label="Settings"/, "a Settings button on the dock");
+  assert.match(bar, /data-testid=\{id\("wallpapers"\)\}/);
+});
+
+test("Arise OS search opens as frosted glass over the Home Screen, with no second app grid", () => {
+  const src = readFileSync("client/src/components/HubSearch.tsx", "utf8");
+  assert.match(src, /os = false/);
+  assert.match(src, /!typed && !os && <section>/, "the before-typing app grid is not shown in Arise OS");
+  assert.match(src, /hub-search-os/);
+  assert.match(readFileSync("client/src/launcher.css", "utf8"), /\.hub-search-os \{[^}]*backdrop-filter/);
+  for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"])
+    assert.match(readFileSync(page, "utf8"), /<HubSearch [^\n]*os=\{phoneLook === "launcher"\}/, page);
 });

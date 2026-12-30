@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 
 test("White is a look people can pick, in Customize and in setup, and is kept when picked", () => {
   const white = MENU_LOOKS.find((l) => l.id === "simple");
-  assert.equal(white?.label, "White");
+  assert.equal(white?.label, "Simple", "renamed from White on Dec 29, 2026");
   assert.ok(SETUP_LOOKS.some((l) => l.id === "simple" && l.kind === "menu"), "setup's Choose your look");
   assert.equal(cleanLayout({ menuLook: "simple" }).menuLook, "simple");
   assert.equal(phoneLookOf("simple", false), "simple");
@@ -17,13 +17,13 @@ test("White is a look people can pick, in Customize and in setup, and is kept wh
   assert.equal(PHONE_ACCENT.simple, "#111111");
   assert.ok(existsSync(new URL("../client/public/setup2/look-simple.webp", import.meta.url)), "setup's picture");
   assert.ok(existsSync(new URL("../client/public/setup-looks/simple.jpg", import.meta.url)), "the real screenshot");
-  assert.match(read("client/src/components/DuoSetup.tsx"), /simple: "White"/);
+  assert.match(read("client/src/components/DuoSetup.tsx"), /simple: "Simple"/);
 });
 
 test("on a phone, White's tab bar is always there with a word under every button", () => {
   const bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
   assert.match(bar, /data-phone-bar="simple"/);
-  for (const word of ["Home", "To-dos", "Calendar", "Notes", "More"]) assert.match(bar, new RegExp(`\\)\\}${word}</button>`), word);
+  for (const word of ["Home", "To-dos", "Calendar", "Plugins", "More"]) assert.match(bar, new RegExp(`\\)\\}${word}</button>`), word);
   assert.match(bar, /id\("tab-more"\)/);
   assert.match(bar, /label: "All my plugins"/, "More holds the plugins, then the settings");
   assert.match(bar, /className=\{`simple-add /, "a round + adds something");
@@ -48,7 +48,7 @@ test("its styles: white, black and thin gray lines, on a phone and a computer", 
 test("White's plugins menu is an app grid: big square buttons with names, Edit to remove, Add more for the Store", () => {
   const menu = read("client/src/components/family-hub/PhoneLookMenu.tsx");
   assert.match(menu, /if \(look === "simple"\) \{/);
-  assert.match(menu, /className="plm-sg-grid">\{tiles\.map\(tile\)\}/);
+  assert.match(menu, /className=\{`plm-sg-grid\$\{editing \? " plm-sg-moving" : ""\}`\}>\{tiles\.map\(tile\)\}/);
   assert.match(menu, /className="plm-sg-minus" aria-label=\{`Remove \$\{item\.label\}`\}/);
   assert.match(menu, />Add more plugins<\/button>/);
   assert.match(read("client/src/simple.css"), /\.plm-sg-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);

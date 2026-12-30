@@ -176,6 +176,8 @@ export type AnyLayout = {
   /** The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac" and let people change it): a
    *  six-digit hex, or not set for lilac. Shared between the hubs like the look itself (client/src/lib/sharedLook.ts). */
   lilacBg?: string;
+  /** Arise OS's background (Dec 29, 2026): one of shared/launcher.ts's WALLPAPERS, or not set for Midnight. */
+  wallpaper?: string;
 };
 
 export type MenuSort = "set" | "recent" | "used";
@@ -229,11 +231,11 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   // tech savvy; canvas "Minimal themes" (for the To Do app), White with menu 2): a plain white page, black buttons, thin
   // gray lines, and on a phone a tab bar that is always there with words under every button (Home, To-dos, Calendar,
   // Notes, More).
-  { id: "simple", label: "White", detail: "Plain white with black buttons, and the menu always at the bottom with a word under every button." },
+  { id: "simple", label: "Simple", detail: "Plain white with black buttons, and the menu always at the bottom with a word under every button." },
   // Launcher (the owner, Dec 29, 2026: "a funner theme that sells the super app idea", theme 3 of the canvas "Fun
   // super app themes"): on a phone, Home is a Home Screen of plugins on a dark wallpaper with a dock, and the plugin
   // menu is an App Library of folders. On a computer it keeps the Quiet menu.
-  { id: "launcher", label: "Launcher", detail: "Home looks like a phone's Home Screen of plugins, with a dock and an App Library of folders." },
+  { id: "launcher", label: "Arise OS", detail: "Your plugins as apps on a phone's Home Screen, with a dock, an App Library of folders and wallpapers to pick from." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
@@ -317,6 +319,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
     ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
     ...(typeof r.lilacBg === "string" && /^#[0-9a-f]{6}$/i.test(r.lilacBg) ? { lilacBg: r.lilacBg.toLowerCase() } : {}),
+    ...(typeof r.wallpaper === "string" && /^[a-z]{2,20}$/.test(r.wallpaper) ? { wallpaper: r.wallpaper } : {}),
     ...(Array.isArray(r.menuPins) ? { menuPins: cleanIds(r.menuPins, 20) } : {}) };
 }
 
@@ -405,7 +408,7 @@ const SETUP_TAGLINES: Record<string, string> = {
   rail: "Your spaces in a strip beside the menu.", side: "Your hubs down the side, one tap away.",
   spotlight: "A big hello up top, soft cards below.",
   simple: "Plain white, with the menu always at the bottom.",
-  launcher: "Your plugins as a phone's Home Screen.",
+  launcher: "Your plugins as apps, like a phone.",
   classic: "The hub as it first looked.", desktop: "Windows and a dock, like a computer.", tile: "Bold, flat blocks of color.",
 };
 const THEME_LABELS: Record<string, string> = { classic: "Original", desktop: "Desktop", tile: "Tile" };

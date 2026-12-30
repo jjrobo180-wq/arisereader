@@ -5,6 +5,7 @@ import { CornerDownLeft, Search, X } from "lucide-react";
 import { APP_KINDS, STORE_KIND, groupResults, searchHub, searchTileId, type SearchEntry } from "@shared/hubSearch";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { MenuTile } from "./MenuTile";
+import "@/launcher.css";
 
 
 /** One thing search can find. Apps show their icon (and colour) like on a phone. */
@@ -27,7 +28,9 @@ export function HubSearchButton({ onOpen, className = "" }: { onOpen: () => void
   </button>;
 }
 
-export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950" }: { entries: HubSearchEntry[]; onClose: () => void; hubName: string; accent?: string }) {
+/** `os`: the Arise OS look. Search then opens like a phone's search: frosted glass over the Home Screen, and no
+ *  second grid of apps before typing (the owner, Dec 29, 2026: "it opens up a different app tray"). */
+export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", os = false }: { entries: HubSearchEntry[]; onClose: () => void; hubName: string; accent?: string; os?: boolean }) {
   const [q, setQ] = useState("");
   const [at, setAt] = useState(0);
   const [opened, setOpened] = useState<string[]>([]);
@@ -70,16 +73,19 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950" }
         {on && e.kind !== STORE_KIND && <CornerDownLeft className="h-4 w-4 shrink-0 opacity-80" />}
       </button>
     </li>; };
-  return <div className="fixed inset-0 z-[690] flex items-start justify-center bg-slate-950/40 p-0 sm:p-4 sm:pt-[10vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  if (os) accent = "bg-white/25";
+  return <div className={`fixed inset-0 z-[690] flex items-start justify-center bg-slate-950/40 p-0 sm:p-4 sm:pt-[10vh]${os ? " hub-search-os" : ""}`} {...(os ? { "data-cg-skip": "" } : {})} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div role="dialog" aria-modal="true" aria-label={`Search ${hubName}`} data-testid="hub-search" className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl">
-      <div className="flex items-center gap-2 border-b border-slate-100 px-3 pb-2 pt-[max(0.5rem,var(--sat,env(safe-area-inset-top,0px)))] sm:p-3">
+      <div className="hub-search-head flex items-center gap-2 border-b border-slate-100 px-3 pb-2 pt-[max(0.5rem,var(--sat,env(safe-area-inset-top,0px)))] sm:p-3">
         <Search className="ml-1 h-5 w-5 shrink-0 text-slate-400" />
-        <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={key} placeholder={`Search apps, notes, to-dos and more`} aria-label={`Search all of ${hubName}`} role="combobox" aria-expanded aria-controls="hub-search-list"
+        <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={key} placeholder={os ? "Search" : `Search apps, notes, to-dos and more`} aria-label={`Search all of ${hubName}`} role="combobox" aria-expanded aria-controls="hub-search-list"
           className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400" />
-        <button type="button" onClick={onClose} aria-label="Close search" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+        {os ? <button type="button" onClick={onClose} className="hub-search-os-cancel shrink-0 px-2 text-[15px] font-semibold" data-testid="hub-search-cancel">Cancel</button>
+          : <button type="button" onClick={onClose} aria-label="Close search" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>}
       </div>
       <div ref={list} id="hub-search-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2" data-testid="hub-search-results">
-        {!typed && <section>
+        {!typed && os && <p className="hub-search-os-hint px-3 pt-3 text-sm" data-testid="hub-search-hint">Search your plugins, to-dos, notes, events and everything else.</p>}
+        {!typed && !os && <section>
           <p className="px-3 pb-2 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Apps</p>
           <div className="grid grid-cols-4 gap-1 sm:grid-cols-6" data-testid="hub-search-apps">{apps.slice(0, 24).map((e) => <button key={e.id} type="button" onClick={() => go(e)} className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl p-2 hover:bg-slate-50">
             {iconBox(e, true)}<span className="w-full truncate text-center text-[11px] font-semibold text-slate-700">{e.title}</span>
