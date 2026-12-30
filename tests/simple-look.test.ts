@@ -51,5 +51,7 @@ test("White's plugins menu is an app grid: big square buttons with names, Edit t
   assert.match(menu, /className=\{`plm-sg-grid\$\{editing \? " plm-sg-moving" : ""\}`\}>\{tiles\.map\(tile\)\}/);
   assert.match(menu, /className="plm-sg-minus" aria-label=\{`Remove \$\{item\.label\}`\}/);
   assert.match(menu, />Add more plugins<\/button>/);
+  const simple = menu.slice(menu.indexOf('if (look === "simple") {'));
+  assert.ok(simple.indexOf(">Add more plugins</button>") < simple.indexOf('className={`plm-sg-grid'), "Add more plugins is at the top, above the plugins");
   assert.match(read("client/src/simple.css"), /\.plm-sg-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
 });

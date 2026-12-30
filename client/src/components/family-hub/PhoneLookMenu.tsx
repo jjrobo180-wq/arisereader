@@ -469,9 +469,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
           <button type="button" onClick={search} className="plm-sg-search" data-testid="phone-look-search"><Search aria-hidden />Search</button>
           {inbox("plm-sg-inbox")}
         </div>
+        {/* At the top, under Search (the owner, Dec 29, 2026: "Add more plugin button to THE TOP instead of at the bottom"). */}
+        {openStore && <button type="button" className="plm-sg-add" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><Plus aria-hidden />Add more plugins</button>}
         <p className="plm-sg-hint">{editing ? (hold.can ? "Drag a plugin to move it. Tap the red minus to remove one." : "Tap the red minus to remove a plugin.") : hold.can ? "Tap one to open it. Hold one to move it." : "Tap one to open it."}</p>
         <div className={`plm-sg-grid${editing ? " plm-sg-moving" : ""}`}>{tiles.map(tile)}</div>
-        {openStore && <button type="button" className="plm-sg-add" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><Plus aria-hidden />Add more plugins</button>}
       </div>
       {ask}
     </div>;

@@ -86,7 +86,7 @@
 @keyframes plm-sg-wiggle { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
 .plm-sg-minus { position: absolute; top: -8px; left: calc(50% - 44px); width: 28px; height: 28px; border: 0; border-radius: 50%; background: #e5352b; display: grid; place-items: center; padding: 0; }
 .plm-sg-minus span { width: 12px; height: 2.5px; border-radius: 2px; background: #ffffff; }
-.plm-sg-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 28px; border: 1px solid #e6e6e6; border-radius: 16px; background: #ffffff; color: #111111; font-size: 17px; font-weight: 600; }
+.plm-sg-add { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 12px; border: 1px solid #e6e6e6; border-radius: 16px; background: #ffffff; color: #111111; font-size: 17px; font-weight: 600; }
 .plm-sg-add svg { width: 22px; height: 22px; }
 .plm-sg-panel :is(button):focus-visible { outline: 2px solid #111111; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
