@@ -10,6 +10,8 @@ export function PremiumFace({ type, t, size, inert }: { type: string; t: WidgetT
   const hub = hubOnScreen(), key = type.replace(/^premium-/, "");
   const { defs, card } = usePremiumBoard(hub);
   const def = defs.find((d) => d.key === key), c = card(key);
+  // Its plugin was taken away since: say so, rather than an empty tile.
+  if (defs.length && !def) return <p className="my-auto text-[13px] font-medium" style={{ color: t.sub }}>This plugin isn't offered any more. Take this widget off when you like.</p>;
   if (!def || !c) return <span className="sr-only">Loading</span>;
   const small = size === "small", large = size === "large";
   const rows = (max: number) => <ul className={`w-full min-w-0 ${large ? "space-y-2" : "space-y-1.5"}`}>{(c.rows ?? []).slice(0, max).map((r: CardRow, i) => (
@@ -21,7 +23,7 @@ export function PremiumFace({ type, t, size, inert }: { type: string; t: WidgetT
       {r.d && <span className="shrink-0 text-xs" style={{ color: t.sub }}>{r.d}</span>}
     </li>))}</ul>;
   const ring = (px: number, w: number) => { const v = Math.min(1, Math.max(0, c.progress ?? 0)), r = 18 - w / 2, len = 2 * Math.PI * r; return <svg aria-hidden width={px} height={px} viewBox="0 0 36 36" className="shrink-0 -rotate-90"><circle cx="18" cy="18" r={r} fill="none" stroke={t.soft} strokeWidth={w} /><circle cx="18" cy="18" r={r} fill="none" stroke={t.accent} strokeWidth={w} strokeLinecap="round" strokeDasharray={`${Math.max(0.01, v) * len} ${len}`} /></svg>; };
-  const value = (cls: string) => c.value ? <p className="flex min-w-0 items-baseline gap-1.5"><span className={`truncate font-bold tabular-nums leading-none ${cls}`}>{c.value}</span>{c.unit && <span className="truncate text-xs font-medium" style={{ color: t.sub }}>{c.unit}</span>}</p> : null;
+  const value = (cls: string) => c.value ? <p className={`flex min-w-0 gap-x-1.5 ${small && c.value.length > 4 ? "flex-col gap-y-1" : "items-baseline"}`}><span className={`max-w-full shrink-0 truncate font-bold tabular-nums leading-none ${cls}`}>{c.value}</span>{c.unit && <span className="truncate text-xs font-medium" style={{ color: t.sub }}>{c.unit}</span>}</p> : null;
   const words = <>{c.title && <p className={`${large ? "line-clamp-3 text-base" : "line-clamp-2 text-[13px]"} font-semibold leading-snug`}>{c.title}</p>}{c.detail && <p className="truncate text-xs" style={{ color: t.sub }}>{c.detail}</p>}</>;
   const bars = (h: string) => <div aria-hidden className={`flex w-full items-end gap-1.5 ${h}`}>{(c.bars ?? []).map((b, i) => <span key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end text-center"><span className="block rounded-[3px]" style={{ height: `${Math.max(5, b.v * 82)}%`, background: t.accent, opacity: b.on ? 1 : 0.38 }} /><span className="mt-1 block truncate text-[9px] leading-none" style={{ color: t.sub }}>{b.l}</span></span>)}</div>;
   const button = <span className="inline-flex min-h-8 items-center self-start rounded-full px-3 text-[13px] font-semibold" style={{ background: t.soft, color: t.fg }}>{c.action || def.action}</span>;
