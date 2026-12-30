@@ -48,3 +48,12 @@ test("the floating bar with the purple +, a clean red badge and a Marquee pop-up
   assert.match(skins, /html:has\(\[data-phone-night\]\[data-phone-look="marquee"\]/);
   assert.match(read("client/src/marquee.css"), /\[data-testid="notification-bell"\] > span\.absolute \{[^}]*background: #e5484d !important;/);
 });
+
+test("Add plugins sits at the top of the drawer, by the close button", () => {
+  const menu = read("client/src/components/family-hub/PhoneLookMenu.tsx");
+  const at = menu.indexOf('if (look === "marquee")');
+  const block = menu.slice(at, menu.indexOf('// White (look "simple")', at));
+  assert.match(block, /\{hubTitle\("mqd-hub", ws\)\}\s*\{storeBtn\}\s*<button type="button" className="mqd-round" aria-label="Close"/);
+  assert.equal((block.match(/\{storeBtn\}/g) ?? []).length, 1);
+  assert.match(block, /Add plugins<\/button>/);
+});

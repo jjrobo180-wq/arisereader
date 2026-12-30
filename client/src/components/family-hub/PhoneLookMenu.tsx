@@ -477,7 +477,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
           <span className="mqd-app-icon" style={{ background: t.bg, color: t.ink }} aria-hidden>{art(item)}{!!item.badge && <span className="mqd-app-badge">{item.badge}</span>}</span>
           <span className="mqd-app-name" data-long={item.label.split(" ").some((w) => w.length > 9) ? "" : undefined}>{item.label}</span>
         </button>{minus(item)}</div>; };
-    const storeBtn = openStore && <button type="button" className="mqd-store" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">Get more plugins</button>;
+    // Add plugins sits at the top, by the close button (the owner, Dec 30, 2026: "add add plugin button to the top").
+    const storeBtn = openStore && <button type="button" className="mqd-addplug" onClick={() => { haptic("selection"); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>Add plugins</button>;
     const shelves = [
       ...(pinned.length ? [{ name: "Pinned", items: pinned, note: "" }] : []),
       { name: "Essentials", items: first, note: "" },
@@ -491,20 +492,22 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       <div role="dialog" aria-modal="true" aria-label="Plugins" className="plm-panel mqd-panel" data-cg-skip="">
         <div className="mqd-head">
           {hubTitle("mqd-hub", ws)}
+          {storeBtn}
           <button type="button" className="mqd-round" aria-label="Close" onClick={onClose} data-testid="phone-look-close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
         <div className="mqd-titlerow">
           <h2 className="mqd-title">Plugins</h2>
+          <span className="mqd-flex" aria-hidden />
           <div className="mqd-switch" role="group" aria-label="Show plugins as" data-testid="marquee-drawer-switch">
             {MARQUEE_DRAWER_VIEWS.map((v) => <button key={v.id} type="button" aria-pressed={mqView === v.id} onClick={() => { haptic("selection"); setMqView(v.id); }} data-testid={`marquee-drawer-${v.id}`}>{v.label}</button>)}
           </div>
+          {canEdit && <button type="button" className="mqd-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button>}
         </div>
         <button type="button" onClick={search} className="mqd-search" data-testid="phone-look-search"><Search aria-hidden />Search plugins</button>
         <div className="mqd-quick">
           <button type="button" className="mqd-quick-btn" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai"><Sparkles aria-hidden />Ask AI</button>
           {inbox("mqd-quick-btn")}
         </div>
-        {canEdit && <div className="mqd-editrow"><button type="button" className="mqd-edit" aria-pressed={editing} onClick={() => { haptic("selection"); setEditing((v) => !v); }} data-testid="phone-look-edit">{editing ? "Done" : "Edit"}</button></div>}
         {mqView === "shelves"
           ? <div data-testid="marquee-drawer-shelves">{shelves.map((sh) => <section key={sh.name} className="mqd-shelf" data-testid={`phone-look-group-${sh.name}`}>
               <div className="mqd-shelf-head"><h3 className="mqd-h">{sh.name}</h3>{sh.note && <span className="mqd-note">{sh.note}</span>}</div>
@@ -515,7 +518,6 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
               <h3 className="mqd-h mqd-grid-h">{chip.id === "all" ? "Everything" : chip.label.replace(/ · \d+$/, "")}</h3>
               <div className="mqd-grid">{gridItems.map(square)}</div>
             </div>}
-        {storeBtn}
       </div>
       {ask}
     </div>;
