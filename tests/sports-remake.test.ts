@@ -198,3 +198,12 @@ test("news videos play inside the plugin and never open ESPN's app or site", () 
   const vs = ui.slice(ui.indexOf("function VideoStory"), ui.indexOf("export function timeAgo"));
   assert.ok(!/openLink|href=|espn\.com/.test(vs), "a video story has no way out to ESPN");
 });
+
+test("highlight videos show their picture before they play", () => {
+  const css = read("client/src/components/family-hub/sports.css");
+  assert.ok(!/\.sp-video-poster[^{]*\{[^}]*background:[^;]*!important/.test(css), "no background shorthand painting over the picture");
+  assert.ok(!/\.sp-story-img[^{]*\{[^}]*background:[^;]*!important/.test(css));
+  const ui = read("client/src/components/family-hub/SportsPages.tsx");
+  assert.match(ui, /backgroundImage: `url\("\$\{v\.thumb\}"\)`/);
+  assert.match(ui, /!v\.thumb && v\.mp4 && <video className="sp-video-frame"/, "no picture: the first frame stands in");
+});

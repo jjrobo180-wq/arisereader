@@ -219,6 +219,7 @@ function Videos({ list }: { list: Video[] }) {
     {playing === v.id ? <video src={v.mp4 || undefined} poster={v.thumb || undefined} controls autoPlay playsInline preload="metadata">
       {v.hls && <source src={v.hls} type="application/x-mpegURL" />}
     </video> : <button type="button" className="sp-video-poster" style={v.thumb ? { backgroundImage: `url("${v.thumb}")` } : undefined} onClick={() => setPlaying(v.id)} aria-label={`Play ${v.title}`}>
+      {!v.thumb && v.mp4 && <video className="sp-video-frame" src={`${v.mp4}#t=1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} />}
       <span className="sp-video-play"><PlayIcon size={18} fill="currentColor" /></span>
       {v.seconds > 0 && <span className="sp-video-len">{Math.floor(v.seconds / 60)}:{String(Math.round(v.seconds % 60)).padStart(2, "0")}</span>}
     </button>}

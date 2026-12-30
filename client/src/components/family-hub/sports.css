@@ -237,7 +237,11 @@ td .sp-inj-status { min-width: 0; margin-left: 6px; }
 /* highlight videos */
 .sp-videos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .sp-video { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.sp-video video, .sp-video-poster { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; background: #000 center / cover no-repeat !important; display: block; }
+/* The picture is the poster's own background-image: only the color and fit are set here (a "background" shorthand
+   with !important painted over it, Dec 29, 2026: "there needs to be a thumbnail image"). */
+.sp-video video, .sp-video-poster { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; background-color: #000 !important; background-position: center; background-size: cover; background-repeat: no-repeat; display: block; overflow: hidden; }
+.sp-video-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.sp-video-play, .sp-video-len { z-index: 1; }
 .sp-video-poster { position: relative; }
 .sp-video-play { position: absolute; left: 10px; bottom: 10px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 99px; background: rgba(0, 0, 0, .72); color: #fff; }
 .sp-video-len { position: absolute; right: 8px; bottom: 8px; padding: 1px 6px; border-radius: 3px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 11px; font-weight: 600; }
