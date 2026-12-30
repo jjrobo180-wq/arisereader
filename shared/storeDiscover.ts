@@ -53,10 +53,24 @@ export function discoverCollections<T extends { id: string }>(list: readonly T[]
 
 /** The admin's layouts saved before the posters were drawn for the old Discover page, so Home starts from its own. */
 const POSTERS_SINCE = Date.UTC(2026, 11, 30, 2, 50);
+/** The saved layout the store really uses: one saved before the posters is ignored. "Edit the store" opens on this
+ *  too, so the editor and the store always match (the owner, Dec 30, 2026: "make sure the edit plugin works and is in
+ *  sync"). */
+export function liveLayout<L extends { at?: number }>(layout: L | null | undefined): L | Record<string, never> { return layout && (layout.at ?? 0) > POSTERS_SINCE ? layout : {}; }
+
+/** Why a row is or isn't on Home in this hub this month, for "Edit the store". */
+export function rowStatus<T extends { id: string }>(list: readonly T[], c: Pick<DiscoverCollection, "ids" | "months">, month: number): { on: boolean; text: string } {
+  const found = c.ids.filter((id) => findInStore(list, id)).length;
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  if (found < 2) return { on: false, text: `Hidden here: needs at least 2 plugins this hub has (${found} now)` };
+  if (c.months?.length && !c.months.includes(month)) return { on: false, text: `Shows only in ${c.months.map((m) => names[m]).join(", ")}` };
+  return { on: true, text: c.months?.length ? `Showing now (${c.months.map((m) => names[m]).join(", ")})` : "Showing now, all year" };
+}
+
 /** Home: the big poster and the rows, from the admin's saved layout (shared/storeLayout.ts) or the built-in one. A
  *  season's row goes after the first two, so Home always opens on the same things. "For class" shows in WorkHub. */
 export function storeFront<T extends { id: string; hub?: string }>(list: readonly T[], month: number, layout: { top?: string; rows?: number; collections?: readonly DiscoverCollection[]; at?: number } = {}): { hero: T | undefined; rows: { id: string; title: string; items: T[] }[] } {
-  const l = (layout.at ?? 0) > POSTERS_SINCE ? layout : {};
+  const l = liveLayout(layout);
   const own = !!l.collections?.length;
   const all = discoverCollections(list, month, 99, own ? l.collections! : DISCOVER_COLLECTIONS.filter((c) => c.id !== "teachers" || list.some((p) => p.id.startsWith("work-"))));
   const steady = all.filter((x) => !x.c.months), season = all.filter((x) => x.c.months);

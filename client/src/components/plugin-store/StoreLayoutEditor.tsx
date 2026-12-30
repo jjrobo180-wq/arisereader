@@ -3,7 +3,7 @@
 // Phones show the new layout the next time the store opens; no app update.
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Pin, Plus, Search, Trash2, X } from "lucide-react";
-import { findInStore, type DiscoverCollection } from "@shared/storeDiscover";
+import { findInStore, rowStatus, type DiscoverCollection } from "@shared/storeDiscover";
 import { layoutCollections, type StoreLayout } from "@shared/storeLayout";
 import { saveStoreLayout } from "@/lib/storeLayout";
 import { useMadeByPeople } from "./MadeByPeople";
@@ -35,7 +35,9 @@ function PluginFinder({ all, onPick, placeholder }: { all: Item[]; onPick: (p: I
 export default function StoreLayoutEditor({ token, all, layout, onClose, say }: { token: string; all: Item[]; layout: StoreLayout; onClose: () => void; say: (s: string) => void }) {
   const made = useMadeByPeople(token);
   const [top, setTop] = useState(layout.top ?? "");
-  const [rows, setRows] = useState(layout.rows ?? 6);
+  // The store shows every row that's ready when none is set (shared/storeDiscover.ts storeFront).
+  const [rows, setRows] = useState(layout.rows ?? 12);
+  const month = new Date().getMonth();
   const [cols, setCols] = useState<DiscoverCollection[]>(() => layoutCollections(layout).map((c) => ({ ...c, ids: [...c.ids] })));
   const [pinned, setPinned] = useState<string[]>(layout.pinned ?? []);
   const [busy, setBusy] = useState(false);
@@ -72,7 +74,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
             <h3 id="sle-rows" className="text-[15px] font-bold text-[var(--s-text)]">Rows on Home</h3>
             <label className="flex items-center gap-2 text-[13px] text-[var(--s-sub)]">Show
               <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="rounded-lg border border-[var(--s-line)] bg-[var(--s-surface)] px-2 py-1 text-[var(--s-text)]" aria-label="How many rows Discover shows">
-                {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n === 12 ? "All" : n}</option>)}
               </select> at a time</label>
           </div>
           <p className="mb-3 text-[13px] text-[var(--s-sub)]">In order. A row shows when at least two of its plugins are in that hub, and in the months you pick (none: all year).</p>
@@ -80,6 +82,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
             <div className="flex items-center gap-2">
               <input value={c.title} onChange={(e) => setCol(i, { title: e.target.value })} placeholder="Title" aria-label="Row title" className={field} />
             </div>
+            {(() => { const st = rowStatus(all, c, month); return <p className={`text-[12px] font-semibold ${st.on ? "text-[#34c759]" : "text-[var(--s-faint)]"}`} data-testid="sle-row-status">{st.text}</p>; })()}
             <div className="flex flex-wrap gap-1">{MONTHS.map((m, k) => { const on = c.months?.includes(k); return <button key={m} type="button" aria-pressed={!!on} onClick={() => setCol(i, { months: on ? (c.months ?? []).filter((x) => x !== k) : [...(c.months ?? []), k].sort((a, b) => a - b) })}
               className={`${small} h-7 px-2.5 text-[12px] ${on ? "bg-[var(--s-accent)] text-[var(--s-on-accent)]" : "bg-[var(--s-raised)] text-[var(--s-sub)]"}`}>{m}</button>; })}</div>
             <ul className="flex flex-wrap gap-1.5">{c.ids.map((id, k) => <li key={id} className="flex items-center gap-0.5 rounded-full bg-[var(--s-raised)] py-1 pl-3 pr-1 text-[13px] text-[var(--s-text)]">

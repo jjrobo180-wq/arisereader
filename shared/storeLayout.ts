@@ -14,7 +14,7 @@ export type StoreLayout = {
   top?: string;
   /** The Discover rows, in order. None: the built-in ones (shared/storeDiscover.ts). */
   collections?: DiscoverCollection[];
-  /** How many rows Discover shows (1 to 6). */
+  /** How many rows Discover shows (1 to 12). */
   rows?: number;
   /** Plugin Maker plugins (Marketplace ids) that come first in the "Made with Plugin Maker" row. */
   pinned?: string[];
@@ -40,7 +40,7 @@ export function cleanStoreLayout(raw: unknown): StoreLayout {
       return { id: str(c?.id, 40).replace(/[^\w-]/g, "") || `row-${i + 1}`, eyebrow: str(c?.eyebrow, 40) || "Collection", title, blurb: str(c?.blurb, 160), ids: list, ...(months.length ? { months: [...new Set(months)] as number[] } : {}) };
     }).filter((c): c is DiscoverCollection => !!c);
   }
-  const rows = Number(r.rows); if (Number.isInteger(rows) && rows >= 1 && rows <= 6) out.rows = rows;
+  const rows = Number(r.rows); if (Number.isInteger(rows) && rows >= 1 && rows <= LAYOUT_LIMITS.collections) out.rows = rows;
   const pinned = ids(r.pinned, LAYOUT_LIMITS.pinned); if (pinned.length) out.pinned = pinned;
   const at = Number(r.at); if (Number.isFinite(at) && at > 0) out.at = at;
   return out;

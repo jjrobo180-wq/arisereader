@@ -17,7 +17,7 @@ import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersT
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { storeFront } from "@shared/storeDiscover";
+import { liveLayout, storeFront } from "@shared/storeDiscover";
 import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, StoreTabs, grayBtn, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
@@ -694,7 +694,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <div className={wide ? "mx-auto max-w-[1700px] px-12 pb-20 pt-4" : "px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-5"}>{body()}</div>
     </main>
 
-    {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
+    {editLayout && token && <StoreLayoutEditor token={token} layout={liveLayout(shop)} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
 
     {/* A plugin being used keeps the hub's own colors, day or night: it isn't part of the store's look. */}
     {running_ && <div className="fixed inset-0 z-[87] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)]" style={vars} role="dialog" aria-modal="true" aria-label={kitDef(running)?.name || runningNotesApp?.name} data-testid="kit-running">
