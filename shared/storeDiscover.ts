@@ -19,18 +19,32 @@ export type DiscoverCollection = {
   months?: readonly number[];
 };
 
+/** Each collection's own color, mixed softly into the store's card color, so it works in light and dark
+ *  ("Picked collections", design 15 of 20, the owner, Dec 29, 2026). Rows the admin adds take the next color. */
+const TONES = ["#7c5cfc", "#f97316", "#0d9488", "#0284c7", "#ca8a04", "#db2777"] as const;
+const TONE: Readonly<Record<string, string>> = { "game-night": TONES[0], "game-day": TONES[1], office: TONES[2], fitness: TONES[3], house: TONES[4], "new-year": TONES[5] };
+export const collectionTone = (id: string, i: number): string => TONE[id] ?? TONES[i % TONES.length];
+
 export const DISCOVER_COLLECTIONS: readonly DiscoverCollection[] = [
   { id: "new-year", eyebrow: "New year, new habits", title: "Start a streak you'll keep", blurb: "One tap a day, and a chart that shows you're doing it.", ids: ["fit-water", "fit-steps", "no-spend"], months: [0, 1] },
   { id: "spring", eyebrow: "Collection", title: "Spring reset", blurb: "Clean out, plant something, sell what you don't need.", ids: ["spring-cleaning", "garden", "donate-sell"], months: [2, 3, 4] },
   { id: "summer", eyebrow: "Collection", title: "Summer trips", blurb: "Packed and ready before you leave the driveway.", ids: ["road-trip", "camping", "beach-day", "travel-ideas"], months: [5, 6, 7] },
   { id: "school", eyebrow: "Collection", title: "Back to school", blurb: "Supplies, rides and every practice in one place.", ids: ["back-to-school", "carpool", "kid-activities", "library-books"], months: [7, 8] },
+  // "Picked collections" (the owner picked design 15 of 20, Dec 29, 2026): fun first, then work, health and the house.
+  { id: "game-night", eyebrow: "Arise Arcade", title: "Game night", blurb: "Everybody plays, no board needed.", ids: ["game-four", "game-gofish", "game-word-tiles", "game-memory"] },
+  { id: "game-day", eyebrow: "Sports", title: "Game day", blurb: "Scores, snacks and who is coming over.", ids: ["sports", "ai-party-plan", "party-guests"] },
   // The owner, Dec 20, 2026: the first collection is the Premium work plugins, the second the Premium fitness ones
   // (in place of "Ready for winter" and "Quick wins for class", which follow when a hub lacks them).
   { id: "office", eyebrow: "Premium", title: "Get work done", blurb: "Docs, slides, spreadsheets and designs, made for your phone.", ids: ["office-doc", "office-slides", "office-sheet", "office-design"] },
-  { id: "fitness", eyebrow: "Premium", title: "Health & fitness", blurb: "Water, sleep, medicine and your cycle, tracked in one place.", ids: ["fit-water", "fit-sleep", "fit-meds", "fit-period"] },
+  { id: "fitness", eyebrow: "Health", title: "Health & fitness", blurb: "Water, sleep, medicine and workouts.", ids: ["fit-water", "fit-sleep", "fit-meds", "fit-workouts"] },
+  { id: "house", eyebrow: "Home", title: "Run the house", blurb: "Dinner, chores, money and upkeep.", ids: ["kitchen", "chores", "moneyhub", "homehub"] },
   { id: "teachers", eyebrow: "For teachers", title: "Quick wins for class", blurb: "Keep the room calm and moving.", ids: ["brain-breaks", "group-maker", "student-picker", "management-tips"] },
-  { id: "home", eyebrow: "Collection", title: "Run the house", blurb: "What you own, who's driving and what to clear out.", ids: ["home-inventory", "carpool", "no-spend", "donate-sell"] },
+  { id: "home", eyebrow: "Collection", title: "Clear the clutter", blurb: "What you own, who's driving and what to clear out.", ids: ["home-inventory", "carpool", "no-spend", "donate-sell"] },
 ];
+
+/** How many collections Discover shows when the admin hasn't set a number (shared/storeLayout.ts): the five picked
+ *  ones, plus the season's. */
+export const discoverRows = (month: number): number => 5 + DISCOVER_COLLECTIONS.filter((c) => c.months?.includes(month)).length;
 
 /** The store plugin a collection id means in this list: the whole id, else the kit plugin "<hub>-kit-<id>", else
  *  "<hub>-<id>" (a Health & Fitness tracker is "fit-water", "life-fit-water" in the store). */

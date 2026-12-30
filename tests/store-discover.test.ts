@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DISCOVER_COLLECTIONS, discoverCollections, findInStore } from "../shared/storeDiscover";
+import { collectionTone, DISCOVER_COLLECTIONS, discoverCollections, discoverRows, findInStore } from "../shared/storeDiscover";
 import { pluginsFor } from "../shared/pluginStore";
 
 const life = pluginsFor("life", { teacher: false });
@@ -18,14 +18,24 @@ test("a collection finds the open hub's own copy of a kit plugin", () => {
   assert.equal(findInStore([{ id: "work-kit-winter-prep-2" }], "winter-prep"), undefined);
 });
 
-test("seasonal collections show only in their months, first, and at most two", () => {
-  // December (no seasonal one since Dec 20, 2026): the Premium work plugins, then the Premium fitness ones.
-  assert.deepEqual(discoverCollections(life, 11).map((x) => x.c.id), ["office", "fitness"]);
-  assert.deepEqual(discoverCollections(life, 11)[0].items.map((p) => p.id), ["life-office-doc", "life-office-slides", "life-office-sheet", "life-office-design"]);
-  assert.deepEqual(discoverCollections(life, 11)[1].items.map((p) => p.id), ["life-fit-water", "life-fit-sleep", "life-fit-meds", "life-fit-period"]);
-  assert.equal(discoverCollections(work, 11)[0].c.id, "office");
-  assert.ok(!discoverCollections(life, 6).some((x) => x.c.id === "winter"));
-  assert.equal(discoverCollections(life, 0)[0].c.id, "new-year");
+test("the five picked collections come first (design 15 of 20, Dec 29, 2026), with the season's before them", () => {
+  const picked = ["game-night", "game-day", "office", "fitness", "house"];
+  assert.equal(discoverRows(11), 5);
+  assert.deepEqual(discoverCollections(life, 11, discoverRows(11)).map((x) => x.c.id), picked);
+  const got = discoverCollections(life, 11, 5);
+  assert.deepEqual(got[0].items.map((p) => p.id), ["life-game-four", "life-game-gofish", "life-game-word-tiles", "life-game-memory"]);
+  assert.ok(got[1].items.some((p) => p.id === "life-sports"), "live scores are on the front page");
+  assert.deepEqual(got[2].items.map((p) => p.id), ["life-office-doc", "life-office-slides", "life-office-sheet", "life-office-design"]);
+  assert.deepEqual(got[3].items.map((p) => p.id), ["life-fit-water", "life-fit-sleep", "life-fit-meds", "life-fit-workouts"]);
+  // January: the season's collection, then all five.
+  assert.deepEqual(discoverCollections(life, 0, discoverRows(0)).map((x) => x.c.id), ["new-year", ...picked]);
+  // WorkHub starts with the same three.
+  assert.deepEqual(discoverCollections(work, 11, 5).map((x) => x.c.id).slice(0, 3), picked.slice(0, 3));
+});
+
+test("each picked collection has its own color, and a row the admin adds gets one too", () => {
+  assert.equal(new Set(["game-night", "game-day", "office", "fitness", "house"].map((id, i) => collectionTone(id, i))).size, 5);
+  assert.match(collectionTone("row-9", 9), /^#[0-9a-f]{6}$/);
 });
 
 test("every hub gets at least one collection, each with two or more plugins", () => {

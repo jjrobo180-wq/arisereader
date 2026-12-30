@@ -324,5 +324,7 @@ test("the phone store is B · Big title: one thin row, the big title, sections a
   const home = store.slice(store.indexOf("const phoneHome = "), store.indexOf("const quietHome = "));
   assert.ok(home.indexOf('head("Picked by Arise")') < home.indexOf('data-testid="phone-store-market"'));
   assert.ok(!home.includes("MarketPromo") && !home.includes("todayLabel") && !home.includes("#37352f"));
-  assert.match(home, /head\("Every shelf"\)/);
+  // The picked collections and every section, in Spotlight too (design 15 of 20, Dec 29, 2026).
+  assert.match(home, /\{pickedCollections\(\)\}\{browseAll\(\)\}/);
+  assert.match(store, /shelvesOf\("mini"\)\.map\(\(sh\): \[string, string, \(\) => void\]/, "Browse all has every shelf");
 });

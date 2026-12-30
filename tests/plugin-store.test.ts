@@ -309,14 +309,16 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
   // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
   assert.match(s, /<div className="lg:hidden">\{discoverPhone\(spotlight\)\}<\/div>/);
-  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-collections", "discover-browse-all"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
   assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
   assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
   // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
   // day, and the Super app card is not shown a second time lower down.
   assert.match(s, /const topPick = useMemo\(\(\) => \(shop\.top \? findInStore\(live, shop\.top\) : undefined\) \?\? live\.find\(\(p\) => p\.id === DISCOVER_TOP\) \?\? live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
-  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections.slice(0, 1).map("));
+  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("const discoverDesktop = "));
+  // "Picked collections" (design 15 of 20, Dec 29, 2026): the collections, then every section, then selling.
+  assert.ok(phone.indexOf("{pickedCollections()}") > 0 && phone.indexOf("{pickedCollections()}") < phone.indexOf("{browseAll()}") && phone.indexOf("{browseAll()}") < phone.indexOf('data-testid="discover-sell"'));
   assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
   assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
   assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
