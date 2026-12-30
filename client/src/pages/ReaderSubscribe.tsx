@@ -3,19 +3,27 @@
 // here on Stripe's page and a teacher is sent to their plan page. In the iPhone app nothing is
 // sold: the button opens arisereader.com in Safari (allowed on the US App Store).
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { Redirect, useLocation } from "wouter";
 import { BookOpen, Check, ExternalLink, LogOut, Trash2 } from "lucide-react";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { usePlan } from "@/lib/plan";
-import { PLANS, usd } from "@shared/plans";
+import { PLANS, READER_FREE_FOR_ALL, usd } from "@shared/plans";
 
 // Safari opens the website's plan page: sign in with this same account there, then pay.
 const SITE = "https://www.arisereader.com/#/subscribe";
 
 export default function ReaderSubscribe() {
+  const { user } = useAuth();
+  // Arise Reader is free for every student and parent (the owner, Dec 29, 2026: "no need for payment of any kind for
+  // parents/students"): they never see a plan or a price here, not even for a moment while the plan loads.
+  if (READER_FREE_FOR_ALL && user && user.role !== "teacher") return <Redirect to={user.role === "student" ? "/library" : "/reader"} replace />;
+  return <SubscribeScreen />;
+}
+
+function SubscribeScreen() {
   const { user, token, logout } = useAuth();
   const { plan, refresh } = usePlan(token);
   const [, navigate] = useLocation();
