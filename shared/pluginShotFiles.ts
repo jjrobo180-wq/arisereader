@@ -613,7 +613,7 @@ export const PLUGIN_SHOT_COUNT: Record<string, number> = {
   "life-trending":1,
   "life-trips":1,
   "life-wartime":1,
-  "life-weather":2,
+  "life-weather":3,
   "life-widgets":2,
   "life-wiki":3,
   "life-work-notes":1,
