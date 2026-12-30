@@ -315,6 +315,8 @@ import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
+import MarqueeHome from "@/components/marquee/MarqueeHome";
+import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
@@ -1699,6 +1701,8 @@ function TeacherHubPage() {
   const spotOn = phoneLook === "spotlight" || (quiet && layout.menuLook === "spotlight");
   const noAppOverW = !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !store;
   const spotHome = spotOn && tab === "overview" && layout.theme !== "feed" && noAppOverW;
+  // Marquee (Dec 29, 2026): Home is the poster Home, as in LifeHub (components/marquee/MarqueeHome.tsx).
+  const mqHome = (phoneLook === "marquee" || (quiet && layout.menuLook === "marquee")) && tab === "overview" && layout.theme !== "feed" && noAppOverW;
   const spotTasks = spotOn && tab === "tasks" && noAppOverW;
   return (
     <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
@@ -2183,9 +2187,9 @@ function TeacherHubPage() {
         <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
           {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-          {!osOn && !spotHome && !spotTasks && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
+          {!osOn && !spotHome && !spotTasks && !mqHome && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
-          {(quiet || phoneLook) && !spotHome && !spotTasks && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+          {(quiet || phoneLook) && !spotHome && !spotTasks && !mqHome && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
             <div className="quiet-crumbs"><span className="flex-1" />
               <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
@@ -2559,6 +2563,15 @@ function TeacherHubPage() {
                     tasks={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })) }))}
                     left={left.length} onTasks={() => goTab("tasks")} below={<HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
                 }
+                if (mqHome) {
+                  const today = TODAY();
+                  return <MarqueeHome hubLabel={space?.name ?? "Work"} current={space ? `space:${space.id}` : "hub"} name={(user.displayName || "").trim().split(/\s+/)[0] || ""}
+                    bell={() => bellFor("relative inline-flex items-center justify-center")} onSearch={() => setSearching(true)}
+                    today={marqueeToday(workspace.tasks as SpotTaskLike[], today)} todayIso={today}
+                    onToggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, today).tasks }))} onTasks={() => goTab("tasks")}
+                    apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
+                    below={() => <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                }
                 const spotTop = spotHome ? (() => {
                   const today = TODAY();
                   const now = new Date();
@@ -2752,7 +2765,7 @@ function TeacherHubPage() {
         lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
         onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
-      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" || phoneLook === "marquee" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
         onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
         initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomize(true); }} onSettings={() => setYouOpen(true)} />}

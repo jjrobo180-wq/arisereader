@@ -1,0 +1,65 @@
+// Marquee (the owner, Dec 29, 2026: "add this as a theme looking exactly like what the prototype is … this would be a
+// dark mode so … ship a day mode as well … add this theme also to the first time user setup"; canvas "Arise To Do
+// poster theme"): bold poster type, a poster Home, Spotlight's flat bar in its own colors, in every hub and in setup.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MENU_LOOKS, PHONE_ACCENT, SETUP_LOOKS, phoneLookOf } from "../shared/hubLayout";
+import { MARQUEE_TILES, marqueeHello, marqueeTileFor, marqueeToday, marqueeWhen } from "../shared/marquee";
+
+const read = (f: string) => readFileSync(f, "utf8");
+
+test("Marquee is a look people can pick, keeps its own look at night, and is in setup", () => {
+  assert.ok(MENU_LOOKS.some((m) => m.id === "marquee" && m.label === "Marquee"));
+  assert.equal(phoneLookOf("marquee", false), "marquee");
+  assert.equal(phoneLookOf("marquee", true), "marquee");
+  assert.ok(PHONE_ACCENT.marquee);
+  assert.ok(SETUP_LOOKS.some((l) => l.id === "marquee" && l.kind === "menu" && l.tagline));
+  assert.match(read("client/src/components/DuoSetup.tsx"), /marquee: "Marquee"/);
+});
+
+test("Home's today: what's left, what was done today, and the banner's words", () => {
+  const today = "2026-12-29";
+  const tasks = [
+    { id: "a", title: "Pick up groceries", dueDate: today, dueTime: "18:30", done: false },
+    { id: "b", title: "Return books", dueDate: "2026-12-28", done: false },
+    { id: "c", title: "Workout", dueDate: today, done: true, doneAt: new Date(2026, 11, 29, 7).toISOString() },
+    { id: "d", title: "Next week", dueDate: "2027-01-04", done: false },
+  ];
+  const t = marqueeToday(tasks, today);
+  assert.deepEqual(t.left.map((x) => x.id), ["b", "a"]);
+  assert.equal(t.done, 1);
+  assert.equal(t.banner, "2 left");
+  assert.equal(t.line, "1 of 3 done today. Lock in.");
+  assert.equal(marqueeToday([tasks[2]], today).banner, "All done");
+  assert.equal(marqueeToday([], today).line, "Nothing due today. Add something to lock in.");
+  assert.equal(marqueeWhen(tasks[0], today), "6:30 PM");
+  assert.equal(marqueeWhen(tasks[1], today), "Overdue");
+  assert.equal(marqueeHello(8), "Good morning");
+  assert.equal(marqueeHello(20), "Good evening");
+  assert.equal(marqueeTileFor("money"), marqueeTileFor("money"));
+  assert.ok(MARQUEE_TILES.includes(marqueeTileFor("notes")));
+});
+
+test("every hub draws Marquee's Home and opens its menu Quiet's way by day and Night's at night", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const s = read(f);
+    assert.match(s, /const mqHome = \(phoneLook === "marquee" \|\| \(quiet && layout\.menuLook === "marquee"\)\)/, f);
+    assert.match(s, /<MarqueeHome hubLabel=/, f);
+    assert.match(s, /phoneLook === "side" \|\| phoneLook === "marquee" \? \(night \? "night" : "quiet"\)/, f);
+  }
+  const bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
+  assert.match(bar, /const spot = look === "spotlight" \|\| look === "marquee";/);
+  assert.match(bar, /\(night && look === "marquee"\)/);
+});
+
+test("its night is the prototype and its day the light twin, in the Plugin Store's poster type", () => {
+  const css = read("client/src/marquee.css");
+  assert.match(css, /bebas-neue-latin\.woff2/);
+  assert.match(css, /\[data-phone-look="marquee"\]\[data-phone-night\], \[data-quiet-look="marquee"\]\[data-quiet-night\] \{\n  --mq-bg: #0b0b0d;/);
+  assert.match(css, /--mq-bg: #f3f2ee; --mq-ink: #0b0b0d;/);
+  assert.match(css, /\.mq-banner \{[^}]*background: #1c3a20;/);
+  assert.match(css, /\.spot-bar\[data-phone-bar="marquee"\]/);
+  const home = read("client/src/components/marquee/MarqueeHome.tsx");
+  for (const id of ["marquee-home", "marquee-banner", "marquee-next", "marquee-tiles"]) assert.match(home, new RegExp(`data-testid="${id}"`));
+});

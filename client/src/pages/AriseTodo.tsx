@@ -220,6 +220,8 @@ import Wartime from "@/components/Wartime";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
+import MarqueeHome from "@/components/marquee/MarqueeHome";
+import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
 import { forgetDuoPodPush } from "@/components/super-apps/podsterLink";
@@ -1770,7 +1772,19 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     tasks={launcherLeft.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => { const task = data.tasks.find((row) => row.id === t.id); if (task) toggleDone(task); } }))}
     left={launcherLeft.length} onTasks={() => goSection("tasks")}
     below={<>{addPlugins}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
-  const familyContent: ReactNode = launcherHome ? launcherHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  // Marquee (Dec 29, 2026): Home is a big poster hello, today's banner, the next to-dos and every plugin as a poster,
+  // on a phone and a computer (components/marquee/MarqueeHome.tsx).
+  const mqHome = (phoneLook === "marquee" || (quiet && layout.menuLook === "marquee")) && shown === "home" && noAppOver && layout.theme !== "feed";
+  const marqueeHome = mqHome ? <MarqueeHome hubLabel={custom ? customSpace!.name : familySpace ? "Family" : "Life"}
+    current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"}
+    name={(user?.displayName || user?.username || "").trim().split(/\s+/)[0] || ""}
+    bell={() => bellFor("relative inline-flex items-center justify-center")} onSearch={() => setSearching(true)}
+    today={marqueeToday(spotTasksData, currentDay)} todayIso={currentDay}
+    onToggle={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }} onTasks={() => goSection("tasks")}
+    apps={sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)}
+    onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
+    below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
+  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
@@ -2379,7 +2393,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
       status={isSampleMode() ? "Sample profile: nothing is saved" : sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
-    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={withRemove([...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)])} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
+    {phoneLook && <PhoneLookMenu look={phoneLook === "side" || phoneLook === "marquee" ? (night ? "night" : "quiet") : phoneLook} order={layout.drawerOrder} onArrange={(keys) => setLayout({ ...layout, drawerOrder: mergeOrder(keys, layout.drawerOrder) })} wallpaper={layout.wallpaper} open={lookMenu} onClose={() => setLookMenu(false)} items={withRemove([...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)])} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")}
       initials={initialsOf(user.displayName || user.username || "")} onLook={() => { setCustomizeTab("look"); setCustomizing(true); }} onSettings={() => setYouOpen(true)} />}
@@ -2458,10 +2472,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-        {!osCore && !spotHome && !spotTasks && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
+        {!osCore && !spotHome && !spotTasks && !mqHome && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
         {/* The first thing on Home in the quiet looks, as in WorkHub (the owner, Dec 3, 2026; LifeHub and FamilyHub match it Dec 13, 2026). */}
         {quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" />}
-        {(quiet || phoneLook) && !spotHome && !spotTasks && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+        {(quiet || phoneLook) && !spotHome && !spotTasks && !mqHome && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
           <div className="quiet-crumbs"><span className="flex-1" />
             <PluginStoreButton quiet onClick={() => setStore(true)} testId="life-store-top" />

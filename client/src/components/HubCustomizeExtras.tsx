@@ -163,6 +163,7 @@ function MenuLookPreview({ id, lilac }: { id: string; lilac?: string }) {
     spotlight: { bg: "#f2f2f7", side: "#18181b", row: "#3a3a3f", on: "#ffffff", page: "#ffffff" },
     simple: { bg: "#ffffff", side: "#ffffff", row: "#e6e6e6", on: "#111111" },
     launcher: { bg: "#1b1f3b", side: "#2a2f5a", row: "#7c4dff", on: "#f06595", page: "#262b52" },
+    marquee: { bg: "#0b0b0d", side: "#0b0b0d", row: "#232328", on: "#ffffff", page: "#16161a" },
     classic: { bg: "#f1f5f9", side: "#ffffff", row: "#a5b4fc", on: "#17162a", top: true },
   };
   const c = p[id] ?? p.quiet;

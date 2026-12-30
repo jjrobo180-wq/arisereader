@@ -52,7 +52,7 @@ test("the iPad sheet lists plugins A–Z and searches them", () => {
 test("every hub opens its look's menu from the bottom bar", () => {
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
-    assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
+    assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side"( \|\| phoneLook === "marquee")? \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
     assert.match(src, /look=\{phoneLook\} night=\{night\} pluginsOpen=\{lookMenu\}/, page);
     assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
     assert.match(src, /<PhoneRailStrip /, page); // every look since Dec 7, 2026
@@ -70,7 +70,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     const src = readFileSync(page, "utf8");
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
 
-    assert.match(src, /\{\(quiet \|\| phoneLook\) && (!spotHome && !spotTasks && )?<div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
+    assert.match(src, /\{\(quiet \|\| phoneLook\) && (!spotHome && !spotTasks && (!mqHome && )?)?<div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
     assert.ok(!src.includes("<HubBanner "), page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
