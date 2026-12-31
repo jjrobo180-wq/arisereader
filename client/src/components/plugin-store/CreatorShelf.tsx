@@ -154,7 +154,7 @@ const shown = (list: CView[], canBuy: boolean) => (canBuy ? list : list.filter((
 function PluginRow({ p, onOpen }: { p: CView; onOpen: () => void }) {
   return <div className="min-w-0"><Poster name={p.def.name} color={p.def.color} icon={kitIcon(p.def.icon)} onOpen={onOpen} max={40} className="aspect-[2/3]" testId="creator-plugin" />
     <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[var(--s-sub)] lg:text-[17px]">{p.def.tagline}</p>
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[14px] text-[var(--s-sub)]"><b className="text-white">{p.owned ? "Yours" : p.price ? priceLabel(p.price) : "Free"}</b><span className="min-w-0 truncate">@{p.handle}</span><Stars n={p.rating} count={p.ratings} /></p>
+    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[14px] text-[var(--s-sub)]"><b className="text-[var(--s-text)]">{p.owned ? "Yours" : p.price ? priceLabel(p.price) : "Free"}</b><span className="min-w-0 truncate">@{p.handle}</span><Stars n={p.rating} count={p.ratings} /></p>
   </div>;
 }
 
