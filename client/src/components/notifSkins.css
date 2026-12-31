@@ -267,7 +267,7 @@ html:has([data-phone-night][data-phone-look="marquee"], [data-quiet-night][data-
 /* Smaller (the owner, Dec 31, 2026: "make the notification pop up for this theme smaller and match the theme"): a
    popover under the bell, not a sheet across the screen, with tighter rows, rounded cards like Home's and its type a
    step down. */
-.hub-notif[data-skin="marquee"] { width: min(360px, calc(100vw - 24px)) !important; max-height: min(62vh, 520px) !important; }
+.hub-notif[data-skin="marquee"] { width: min(320px, calc(100vw - 24px)) !important; max-height: min(58vh, 480px) !important; }
 @media (max-width: 767px) { .hub-notif[data-skin="marquee"] { left: auto !important; right: 12px !important; } }
 .hub-notif[data-skin="marquee"] .nf-head { padding: 14px 14px 6px; }
 .hub-notif[data-skin="marquee"] .nf-head .nf-h { font-size: 28px; }

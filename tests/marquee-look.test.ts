@@ -99,7 +99,7 @@ test("search and the bell's pop-up in Marquee's style, the pop-up a small popove
   assert.match(css, /\[data-testid="hub-search"\] \{ background: var\(--mq-bg\) !important;/);
   assert.match(css, /\[data-testid="hub-search"\] \.hub-search-head input \{[^}]*border-radius: 999px; background: var\(--mq-card\);/);
   const skins = read("client/src/components/notifSkins.css");
-  assert.match(skins, /\.hub-notif\[data-skin="marquee"\] \{ width: min\(360px, calc\(100vw - 24px\)\) !important; max-height: min\(62vh, 520px\) !important; \}/);
+  assert.match(skins, /\.hub-notif\[data-skin="marquee"\] \{ width: min\(320px, calc\(100vw - 24px\)\) !important; max-height: min\(58vh, 480px\) !important; \}/);
 });
 
 test("the Plugin Store is on every bottom bar, in every look and every hub (Dec 31, 2026)", () => {
