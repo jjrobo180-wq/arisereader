@@ -162,3 +162,24 @@
 .fps-perks { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: var(--fp-strong); }
 .fps-perks li { display: flex; align-items: center; gap: 12px; }
 .fps-perks svg { color: var(--fp-accent); flex: none; }
+
+/* Photos, Albums and Memories (Dec 31, 2026): square tiles, three across on a phone, more on a computer. */
+.fp-app .qp-tabs { margin-bottom: 14px; }
+.fp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; border-radius: 12px; overflow: hidden; }
+@media (min-width: 640px) { .fp-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .fp-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.fp-tile { position: relative; display: block; aspect-ratio: 1; padding: 0; border: 0; background: var(--q-raised, #f1f1ef); overflow: hidden; cursor: pointer; }
+.fp-tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s ease; }
+.fp-tile:active img { transform: scale(.97); }
+.fp-tile-wait { position: absolute; inset: 0; background: linear-gradient(110deg, rgba(0,0,0,.04) 30%, rgba(0,0,0,.08) 50%, rgba(0,0,0,.04) 70%); background-size: 200% 100%; animation: fp-shimmer 1.4s linear infinite; }
+@keyframes fp-shimmer { to { background-position: -200% 0; } }
+.fp-tile-play, .fp-tile-heart { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: #fff; background: rgba(0,0,0,.45); }
+.fp-tile-play { right: 5px; bottom: 5px; }
+.fp-tile-heart { left: 5px; bottom: 5px; color: #ff6b81; }
+.fp-albums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 640px) { .fp-albums { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fp-album { display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: inherit; }
+.fp-album-cover { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--q-raised, #f1f1ef); color: var(--q-muted, #8a8a86); margin-bottom: 6px; }
+.fp-album-cover img { width: 100%; height: 100%; object-fit: cover; }
+.fp-album-name { font-weight: 600; font-size: 15px; }
+.fp-album-count { font-size: 13px; color: var(--q-muted, #8a8a86); }

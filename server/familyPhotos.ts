@@ -24,6 +24,7 @@ import {
   FP_ACCOUNT_WORDS, FP_LIMITS, FP_MAX_PHOTO_BYTES, FP_MAX_THUMB_BYTES, FP_MAX_VIDEO_BYTES, FP_PHOTO_TYPES, FP_VIDEO_TYPES,
   applyFpOp, cleanFeed, emptyFeed, feedBytes, feedKeyOk, feedPaths, feedPrefix, fpPathOk, guestPrefix, idOk, joinFeed, linkTokenOk,
   pagePaths, postHeadline, viewFeed, type FpFeed, type FpOp, type FpPage, type FpResult, type FpViewer, type FpWho, type NewMedia,
+  libraryOf,
 } from "../shared/familyPhotos";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 
@@ -216,6 +217,21 @@ export function registerFamilyPhotosRoutes(app: Express, authMiddleware: Request
     } catch (e: any) {
       console.error("[family-photos] load failed:", e?.message || e);
       res.status(500).json({ message: "Family Photos couldn't open just now. Try again." });
+    }
+  });
+
+  // Every photo and video in a feed, for Photos, Albums and Memories (Dec 31, 2026). Small copies are signed as the
+  // grid shows them (POST /api/family-photos/urls), not all at once.
+  app.get("/api/family-photos/library", authMiddleware, async (req: any, res) => {
+    const userId = me(req); if (!userId) return res.status(401).json({ message: "Sign in first." });
+    try {
+      const a = await access(userId, req.query.feed);
+      if (!a) return res.status(403).json({ message: "You aren't in that feed any more." });
+      res.set("Cache-Control", "no-store");
+      res.json({ items: libraryOf(await read(a.s.key), { kind: "member", id: userId, owner: a.owner }) });
+    } catch (e: any) {
+      console.error("[family-photos] library failed:", e?.message || e);
+      res.status(500).json({ message: "Your photos couldn't open just now. Try again." });
     }
   });
 

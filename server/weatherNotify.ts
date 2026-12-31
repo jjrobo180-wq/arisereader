@@ -41,7 +41,7 @@ async function officialWarnings(place: string): Promise<NwsNote[]> {
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.notes;
   try {
     const r = await fetch(`https://api.weather.gov/alerts/active?point=${k}`, {
-      headers: { "User-Agent": "Arise To Do (support@arisetodo.com)", Accept: "application/geo+json" }, signal: AbortSignal.timeout(8000),
+      headers: { "User-Agent": "Todo Super App (support@arisetodo.com)", Accept: "application/geo+json" }, signal: AbortSignal.timeout(8000),
     });
     const notes = r.ok ? nwsNotes(await r.json()) : [];
     nwsCache.set(k, { at: Date.now(), notes });

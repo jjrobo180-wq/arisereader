@@ -5,15 +5,17 @@
 // feed and adds photos with no account: pages/FamilyPhotosShare.tsx); people who join from it with an account get
 // videos, hearts and comments too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Copy, Heart, ImagePlus, Link2, Loader2, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, Video, X } from "lucide-react";
+import { Camera, Check, Copy, FolderPlus, Heart, ImagePlus, Link2, Loader2, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, Video, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { formatBytes } from "@shared/driveApp";
 import {
   FP_LIMITS, FP_OPEN_KEY, agoText, fpShareUrl, mediaWords, postHeadline, type FpMedia, type FpOp, type FpPage, type FpPostView,
 } from "@shared/familyPhotos";
-import { QpBar, QpButton, QpChips, QpEmpty, QpHead, QpIconButton, QpPage, QpSheet, QpSwitch } from "@/components/quiet-plugin/QuietKit";
+import { QpBar, QpButton, QpChips, QpEmpty, QpHead, QpIconButton, QpPage, QpSheet, QpSwitch, QpTabs } from "@/components/quiet-plugin/QuietKit";
 import { FpFace, FpMosaic, FpViewer, makeId, preparePicked, sendAll, shortName, type Picked } from "./fpParts";
+import { FpLibrary, type LibTab } from "./FpLibrary";
+import type { FpLibItem } from "@shared/familyPhotos";
 
 type Person = { id: number; name: string };
 type Space = { key: string; kind: "family" | "me" | "joined"; name: string; owner: boolean; ownerId: number; ownerName: string; members: Person[]; joined: Person[] };
@@ -38,6 +40,12 @@ export default function FamilyPhotosApp() {
   const [viewing, setViewing] = useState<{ post: FpPostView; index: number } | null>(null);
   const [composing, setComposing] = useState<Picked[] | null>(null);
   const [sharing, setSharing] = useState(false);
+  // Feed, Photos (every photo by month), Albums and Memories (Dec 31, 2026).
+  const [tab, setTab] = useState<"feed" | LibTab>("feed");
+  const [lib, setLib] = useState<{ key: string; items: FpLibItem[] } | null>(null);
+  const [libBusy, setLibBusy] = useState(false);
+  const [libError, setLibError] = useState("");
+  const [gridView, setGridView] = useState<{ media: FpMedia[]; index: number; title?: string } | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const asking = useRef(new Set<string>());
@@ -63,6 +71,18 @@ export default function FamilyPhotosApp() {
   }, [call, feedKey]);
   useEffect(() => { if (token) void load(feedKey); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 3800); return () => window.clearTimeout(t); }, [toast]);
+
+  const loadLibrary = useCallback(async (key: string) => {
+    setLibBusy(true); setLibError("");
+    try { const d = await call(`/api/family-photos/library?feed=${encodeURIComponent(key)}`); setLib({ key, items: d.items || [] }); }
+    catch (e: any) { setLibError(e?.message || ""); }
+    setLibBusy(false);
+  }, [call]);
+  // The library follows the feed: loaded when a library page opens, and again after any change to the feed.
+  const feedStamp = data ? `${data.space.key}|${data.feed.total}|${data.feed.posts.map((p) => `${p.id}${p.album ?? ""}${p.hearted ? 1 : 0}`).join(",").slice(0, 4000)}` : "";
+  useEffect(() => { if (tab !== "feed" && data) void loadLibrary(data.space.key); }, [tab, feedStamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const albumNames = useMemo(() => [...new Set([...(lib?.items ?? []).map((i) => i.album || ""), ...(data?.feed.posts ?? []).map((p) => p.album || "")].filter(Boolean))].slice(0, 40), [lib, data]);
+  const today = new Date().toLocaleDateString("en-CA");
 
   const pickFeed = (key: string) => { if (key === data?.space.key) return; remember(FP_OPEN_KEY, key); setFeedKey(key); void load(key); };
 
@@ -137,6 +157,9 @@ export default function FamilyPhotosApp() {
           <button type="button" className="fp-person" onClick={() => setSharing(true)} data-testid="fp-invite"><span className="fp-person-add"><Plus size={20} /></span><span>Invite</span></button>
         </div>
 
+        <QpTabs value={tab} onChange={setTab} label="Family Photos pages" tabs={[{ id: "feed", label: "Feed", testId: "fp-tab-feed" }, { id: "photos", label: "Photos", testId: "fp-tab-photos" }, { id: "albums", label: "Albums", testId: "fp-tab-albums" }, { id: "memories", label: "Memories", testId: "fp-tab-memories" }]} />
+        {tab !== "feed" ? <FpLibrary tab={tab} items={lib && lib.key === space.key ? lib.items : null} loading={libBusy} error={libError} urls={urls} want={want} today={today}
+          onOpen={(media, index, title) => setGridView({ media, index, title })} /> : <>
         <button type="button" className="fp-compose" onClick={() => pickRef.current?.click()} data-testid="fp-compose">
           <FpFace name={user?.displayName || "You"} size={36} />
           <span>Share photos or a video{space.kind === "family" ? " with the family" : ""}…</span>
@@ -144,12 +167,13 @@ export default function FamilyPhotosApp() {
         </button>
 
         {data.feed.posts.length ? <div data-testid="fp-feed">
-          {data.feed.posts.map((p) => <Post key={p.id} post={p} urls={urls} me={data.me} send={send} open={(index) => setViewing({ post: p, index })} />)}
+          {data.feed.posts.map((p) => <Post key={p.id} post={p} urls={urls} me={data.me} send={send} open={(index) => setViewing({ post: p, index })} albumNames={albumNames} />)}
           {data.feed.more && <div style={{ textAlign: "center", marginTop: 16 }}><QpButton onClick={() => void more()} disabled={moreBusy} testId="fp-more">{moreBusy ? <Loader2 size={15} className="qp-spin" /> : null}Show older posts</QpButton></div>}
         </div> : <QpEmpty title={space.kind === "joined" ? "No photos here yet" : "Start the family's feed"}
           action={<div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}><QpButton kind="main" onClick={() => pickRef.current?.click()}><ImagePlus size={16} />Post photos</QpButton><QpButton onClick={() => cameraRef.current?.click()}><Camera size={16} />Take a photo</QpButton></div>}>
           Post photos and videos with a line about them. Everyone in the feed sees them, hearts and comments.{space.owner ? " Share a link so grandparents and friends can see them and add their own, no account needed." : ""}
         </QpEmpty>}
+        </>}
       </> : null}
 
     {composing && data && <Compose picked={composing} setPicked={setComposing} feedKey={data.space.key} feedName={title} call={call} pickMore={() => pickRef.current?.click()}
@@ -157,17 +181,19 @@ export default function FamilyPhotosApp() {
     {sharing && data && <ShareSheet data={data} call={call} close={() => setSharing(false)} setToast={setToast}
       changed={(link) => setData((x) => (x ? { ...x, link } : x))} send={send} reload={() => void load(data.space.key)}
       leave={async () => { if (await send({ op: "unjoin", userId: data.me })) { setSharing(false); remember(FP_OPEN_KEY, null); setFeedKey(""); void load(""); } }} />}
+    {gridView && <FpViewer media={gridView.media} start={gridView.index} urls={urls} want={want} close={() => setGridView(null)} onDownload={(m) => void download(m)} caption={gridView.title} />}
     {viewing && <FpViewer media={viewing.post.media} start={viewing.index} urls={urls} want={want} close={() => setViewing(null)} onDownload={(m) => void download(m)} caption={viewing.post.caption} />}
     {toast && <div className="fp-toast" role="status">{toast}</div>}
   </QpPage>;
 }
 
 /** One post: who and when, the words, the photos, hearts and comments. */
-function Post({ post, urls, me, send, open }: { post: FpPostView; urls: Record<string, string>; me: number; send: (op: FpOp) => Promise<boolean>; open: (index: number) => void }) {
+function Post({ post, urls, me, send, open, albumNames }: { post: FpPostView; urls: Record<string, string>; me: number; send: (op: FpOp) => Promise<boolean>; open: (index: number) => void; albumNames: string[] }) {
   const [all, setAll] = useState(false);
   const [say, setSay] = useState("");
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [album, setAlbum] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const shown = all ? post.comments : post.comments.slice(-2);
   const comment = async () => { const t = say.trim(); if (!t) return; setSay(""); if (!(await send({ op: "comment", postId: post.id, id: makeId(), text: t }))) setSay(t); };
@@ -204,10 +230,19 @@ function Post({ post, urls, me, send, open }: { post: FpPostView; urls: Record<s
     </form>
 
     {menu && <QpSheet title="Post" onClose={() => setMenu(false)} testId="fp-post-sheet">
-      {editing !== null ? <div className="qp-form">
+      {album !== null ? <div className="qp-form" data-testid="fp-album-form">
+        <input className="qp-field" value={album} onChange={(e) => setAlbum(e.target.value)} maxLength={FP_LIMITS.album} autoFocus aria-label="Album name" placeholder="Album name, like Summer 2026" list="fp-album-names" />
+        <datalist id="fp-album-names">{albumNames.map((n) => <option key={n} value={n} />)}</datalist>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <QpButton kind="main" testId="fp-album-save" onClick={async () => { if (await send({ op: "album", id: post.id, album })) { setAlbum(null); setMenu(false); } }}>Save</QpButton>
+          {post.album && <QpButton onClick={async () => { if (await send({ op: "album", id: post.id, album: "" })) { setAlbum(null); setMenu(false); } }}>Take out of {post.album}</QpButton>}
+          <QpButton onClick={() => setAlbum(null)}>Cancel</QpButton>
+        </div>
+      </div> : editing !== null ? <div className="qp-form">
         <textarea className="qp-field" value={editing} onChange={(e) => setEditing(e.target.value)} maxLength={FP_LIMITS.caption} autoFocus aria-label="Caption" placeholder="What was happening?" />
         <div style={{ display: "flex", gap: 8 }}><QpButton kind="main" onClick={async () => { if (await send({ op: "caption", id: post.id, caption: editing })) { setEditing(null); setMenu(false); } }}>Save</QpButton><QpButton onClick={() => setEditing(null)}>Cancel</QpButton></div>
       </div> : <div className="qp-list">
+        {post.canEdit && <button type="button" className="qp-row" onClick={() => setAlbum(post.album || "")} data-testid="fp-album"><FolderPlus size={17} /><span className="qp-row-main"><span className="qp-row-title">{post.album ? `In ${post.album} · change album` : "Add to an album"}</span></span></button>}
         {post.canEdit && <button type="button" className="qp-row" onClick={() => setEditing(post.caption)}><Pencil size={17} /><span className="qp-row-main"><span className="qp-row-title">{post.caption ? "Edit the caption" : "Add a caption"}</span></span></button>}
         {post.canRemove && (sure
           ? <div className="qp-note is-bad" style={{ marginTop: 8 }}><p style={{ margin: "0 0 10px" }}>Delete this post and its {post.media.length === 1 ? (post.media[0].kind === "video" ? "video" : "photo") : `${post.media.length} files`} for everyone? This can't be undone.</p>
