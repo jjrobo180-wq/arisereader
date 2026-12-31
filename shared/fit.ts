@@ -2,6 +2,7 @@
 // the app and the server: the data saved for each person, the built-in exercise catalog and
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
+import { cleanDailyMeals } from "./foodDiary";
 import { MORE_PROGRAMS } from "./fitPrograms";
 import { cleanBottles, type BottlePrefs } from "./waterBottles";
 
@@ -44,6 +45,9 @@ export type FitData = {
   /** Outdoor runs, walks and hikes tracked by GPS (shared/fitRun.ts). */
   runs?: Run[];
   savedMeals?: SavedMeal[];
+  /** Food that logs itself on the days picked, and the daily entries deleted on a day (shared/foodDiary.ts). */
+  dailyMeals?: import("./foodDiary").DailyMeal[];
+  dailySkipped?: string[];
   /** Sleep nights and goal (shared/fitSleep.ts). */
   sleep?: Sleep;
   /** A trip being planned around (shared/fitVacation.ts). */
@@ -148,6 +152,10 @@ export function cleanFit(raw: any): FitData {
   const meals = (Array.isArray(raw.savedMeals) ? raw.savedMeals : []).slice(0, 60).filter((m: any) => m?.id && Array.isArray(m?.items) && m.items.length)
     .map((m: any): SavedMeal => ({ id: str(m.id, 40), name: str(m.name, 60) || "Meal", items: m.items.slice(0, 30).map(food) }));
   if (meals.length) d.savedMeals = meals;
+  const daily = cleanDailyMeals(raw.dailyMeals);
+  if (daily.length) d.dailyMeals = daily;
+  const skipped = (Array.isArray(raw.dailySkipped) ? raw.dailySkipped : []).filter((x: unknown) => typeof x === "string" && /^dm-[\w-]{1,80}$/.test(x)).slice(-200);
+  if (skipped.length) d.dailySkipped = skipped;
   const sleep = cleanSleep(raw.sleep);
   if (sleep) d.sleep = sleep;
   const vacation = cleanVacation(raw.vacation);

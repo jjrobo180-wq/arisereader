@@ -17,7 +17,7 @@ export function healthyAsLibrary(r: FitRecipe): LibraryRecipe {
   return {
     id: `healthy-${r.id}`, title: r.name, category: categoryOf(r), cuisine: "Healthy", minutes: r.mins, servings: r.serves, wiki: "",
     ingredients: [...r.ingredients], steps: [...r.steps],
-    tags: ["Healthy", ...r.tags.map((t) => TAG_NAME[t]), `${r.kcal} cal a serving`, `${r.p} g protein`],
+    tags: ["Healthy", ...r.tags.map((t) => TAG_NAME[t]), `${r.kcal} cal a serving`, `${r.p} g protein`, `${r.c} g carbs`, `${r.f} g fat`],
   };
 }
 

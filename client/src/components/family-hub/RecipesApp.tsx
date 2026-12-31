@@ -4,7 +4,7 @@
 // so LifeHub and FamilyHub share them. Photos: the dish's own photo when a recipe is saved from a link, or one you take.
 // Dec 14, 2026: Discover, the 500-recipe library with photos and videos (RecipeLibrary.tsx, shared/recipeLibrary.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Camera, ChefHat, ChevronLeft, ChevronRight, Clock, Heart, Link2, Pencil, Play, Plus, Search, ShoppingCart, Sparkles, Timer, Trash2, Users, X } from "lucide-react";
+import { BookOpen, Camera, ChefHat, ChevronLeft, ChevronRight, Clock, Heart, Link2, Pencil, Play, Plus, Search, ShoppingCart, Sparkles, Timer, Trash2, Users, Utensils, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import type { Family, MealSlot, Recipe } from "@shared/familyHub";
@@ -13,6 +13,7 @@ import { RECIPE_TAGS, addDays, addToGroceries, cookbooks, fillWeek, findRecipes,
 import type { SectionProps } from "./ui";
 import { QpButton, QpCard, QpCheck, QpChips, QpEmpty, QpField, QpHead, QpIconButton, QpPage, QpRow, QpSection, QpSheet, QpTabs, QpTag } from "../quiet-plugin/QuietKit";
 import { LibraryPage, LibraryTab } from "./RecipeLibrary";
+import { LogToDiary, type DiaryRecipe } from "./LogToDiary";
 import { HEALTHY_TAGS, healthyAsLibrary, healthyRecipes, healthyTagName, macrosOf } from "@shared/healthyRecipes";
 import type { RecipeTag } from "@shared/fitRecipes";
 import { libraryToDraft, type LibraryRecipe } from "@shared/recipeLibrary";
@@ -58,6 +59,8 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
   // With nothing saved yet, Recipes opens on the library.
   const [tab, setTab] = useState<Tab>(start ?? (family.recipes.length ? "recipes" : "discover"));
   const [libOpen, setLibOpen] = useState<LibraryRecipe | null>(null);
+  // Send a recipe to Food Diary (Dec 31, 2026): the two stay separate plugins.
+  const [logging, setLogging] = useState<DiaryRecipe | null>(null);
   const [libCook, setLibCook] = useState<Recipe | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RecipeFilter>("all");
@@ -105,9 +108,12 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
     {open && !cooking && <RecipePage r={open} today={today} onClose={() => setOpenId(null)} onCook={() => setCookId(open.id)} onEdit={() => setEditing(open)}
       onShop={(lines) => shop(lines, open.title)} onFav={() => update(open.id, (r) => ({ ...r, fav: !r.fav || undefined }))}
       onPlan={() => setPlanFor({ date: today, slot: "dinner", recipeId: open.id })}
+      onLog={() => setLogging({ title: open.title, tags: String(open.tags || "").split(",").map((t) => t.trim()).filter(Boolean), ingredients: open.ingredients, servings: open.servings || 1 })}
       onDelete={() => { setFamily((f) => ({ ...f, recipes: f.recipes.filter((r) => r.id !== open.id), meals: f.meals.filter((m) => m.recipeId !== open.id) })); setOpenId(null); say(`${open.title} deleted.`); }} />}
     {libOpen && !libCook && <LibraryPage r={libOpen} saved={savedTitles.has(libOpen.title.toLowerCase())} onClose={() => setLibOpen(null)} onSave={() => saveFromLibrary(libOpen)}
-      onCook={() => setLibCook({ ...libraryToDraft(libOpen), id: `library-${libOpen.id}` } as Recipe)} onShop={(lines) => shop(lines, libOpen.title)} />}
+      onCook={() => setLibCook({ ...libraryToDraft(libOpen), id: `library-${libOpen.id}` } as Recipe)} onShop={(lines) => shop(lines, libOpen.title)}
+      onLog={() => setLogging({ title: libOpen.title, tags: libOpen.tags, ingredients: libOpen.ingredients, servings: libOpen.servings })} />}
+    {logging && <LogToDiary recipe={logging} token={token ?? null} onClose={() => setLogging(null)} say={say} />}
     {libCook && <CookMode r={libCook} onClose={() => setLibCook(null)} onDone={() => { setLibCook(null); say(`Nice. Save ${libCook.title} to your recipes to keep track of when you made it.`); }} />}
     {cooking && <CookMode r={cooking} onClose={() => setCookId(null)} onDone={() => { update(cooking.id, (r) => markCooked(r, today)); setCookId(null); say(`Nice. ${cooking.title} is marked as cooked today.`); }} />}
     {editing && <Editor start={editing} books={books.map((b) => b.name)} api={api} say={say} onClose={() => setEditing(null)}
@@ -206,7 +212,7 @@ function Week({ family, today, monday, setMonday, onOpen, onPlan, onFill, onShop
   </>;
 }
 
-function RecipePage({ r, today, onClose, onCook, onEdit, onShop, onFav, onPlan, onDelete }: { r: Recipe; today: string; onClose: () => void; onCook: () => void; onEdit: () => void;
+function RecipePage({ r, today, onClose, onCook, onEdit, onShop, onFav, onPlan, onDelete, onLog }: { r: Recipe; today: string; onClose: () => void; onCook: () => void; onEdit: () => void; onLog: () => void;
   onShop: (lines: string[]) => void; onFav: () => void; onPlan: () => void; onDelete: () => void }) {
   const [serves, setServes] = useState(r.servings || 4);
   const [have, setHave] = useState<Set<number>>(new Set());
@@ -232,6 +238,7 @@ function RecipePage({ r, today, onClose, onCook, onEdit, onShop, onFav, onPlan, 
       <div className="rcp-row-btns">
         <QpButton kind="main" big onClick={onCook} disabled={!steps.length} testId="recipe-cook"><Play size={15} />Start cooking</QpButton>
         <QpButton big onClick={() => onShop(need)} disabled={!need.length} testId="recipe-shop"><ShoppingCart size={15} />{need.length ? `Add ${need.length} to Groceries` : "You have everything"}</QpButton>
+        <QpButton big onClick={onLog} testId="recipe-log"><Utensils size={15} />Log to Food Diary</QpButton>
       </div>
       <div className="rcp-serves">
         <span><Users size={15} aria-hidden="true" />Serves <b data-testid="recipe-serves">{serves}</b>{r.servings && serves !== r.servings ? <small> (recipe makes {r.servings})</small> : null}</span>
