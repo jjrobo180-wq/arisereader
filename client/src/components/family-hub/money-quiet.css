@@ -59,5 +59,5 @@
 
 /* At night (Dec 31, 2026, the dark check: "Kids' money" and the tabs were black on black in Quiet, Lilac and Side):
    the same quiet look in night greys. */
-:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .money-quiet { --mny-ink: #f2f2f0; --mny-text: #e3e3e0; --mny-muted: #a5a49f; --mny-line: #2f2f2d; --mny-raised: #232322; --mny-tint: #2c2745; --mny-accent: #a99bf5; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .money-quiet { --mny-ink: #f2f2f0; --mny-text: #e3e3e0; --mny-muted: #a5a49f; --mny-line: #2f2f2d; --mny-raised: #232322; --mny-tint: #2c2745; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .money-quiet .modal-page-back:hover { background: #2a2a28; }
