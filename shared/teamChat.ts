@@ -193,13 +193,14 @@ export function msgHtml(text: string, members: readonly Member[] = []): string {
   return h.replace(/\n/g, "<br>");
 }
 /** One line of a message, for lists and notifications. */
-export function preview(m: Pick<Msg, "text" | "files" | "poll" | "meeting" | "deleted" | "subject"> & { call?: CallNote }): string {
+/** `max`: 140 in lists; a notification shows up to 600 (shared/notifyPreview.ts, Dec 31, 2026). */
+export function preview(m: Pick<Msg, "text" | "files" | "poll" | "meeting" | "deleted" | "subject"> & { call?: CallNote }, max = 140): string {
   if (m.deleted) return "Message deleted";
   if (m.call) return callLine(m.call);
   if (m.poll) return `Poll: ${m.poll.question}`;
   if (m.meeting) return `Meeting: ${m.meeting.title}`;
   const words = (m.subject ? `${m.subject}: ` : "") + m.text.replace(/[*~`]/g, "").replace(/\s+/g, " ").trim();
-  if (words) return words.slice(0, 140);
+  if (words) return words.length > max ? `${words.slice(0, max - 1).trimEnd()}…` : words;
   return m.files.length ? `Sent ${m.files.length === 1 ? m.files[0].name : `${m.files.length} files`}` : "";
 }
 

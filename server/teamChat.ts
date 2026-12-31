@@ -3,6 +3,7 @@
 // presence and status, an Activity feed, search, and Arise's AI (catch me up, help me write). FamilyHub's family is
 // a team by itself, kept in step with who is in the family. Kept in the site's key-value store; each chat's messages
 // are changed one at a time, so two people sending at once never lose a message.
+import { PREVIEW_MAX } from "../shared/notifyPreview";
 import { inSubHub, subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { randomBytes } from "node:crypto";
@@ -228,7 +229,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       if (!chatShouldNotify(st.notify, { chat: !!where.chat, direct, named, inThread, urgent, muted: st.muted.includes(conv), dnd: st.presence === "dnd" })) continue;
       const title = where.chat ? (direct ? me.name : `${me.name} in ${where.title}`) : `${me.name} in ${where.title}`;
       await deps.notify(o.id, st.notify.preview
-        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg).slice(0, 170), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }
+        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg, PREVIEW_MAX), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }
         : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }).catch(() => {});
     }
   }

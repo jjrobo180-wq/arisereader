@@ -2376,7 +2376,7 @@ export async function registerRoutes(
     },
     me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
     // Tapping it opens that exact email (client/src/lib/mailOpen.ts); each email gets its own notification.
-    notify: (id, m) => notifyUser(id, { title: m.title, body: m.body, url: `#/lifehub?go=pro&app=mail${m.mail ? `&mail=${encodeURIComponent(m.mail)}` : ""}`, tag: m.mail ? `arise-mail-${m.mail}` : "arise-mail" }, "todo"),
+    notify: (id, m) => notifyUser(id, { title: m.title, ...(m.subtitle ? { subtitle: m.subtitle } : {}), body: m.body, url: `#/lifehub?go=pro&app=mail${m.mail ? `&mail=${encodeURIComponent(m.mail)}` : ""}`, tag: m.mail ? `arise-mail-${m.mail}` : "arise-mail" }, "todo"),
     ai: (system, content) => askBestJson({ system, content, maxTokens: 1500, temperature: 0.4, timeoutMs: 45_000, label: "arise-mail", effort: "low" }),
     now: () => Date.now(),
   };

@@ -9,6 +9,7 @@
 //   u/<id>/settings.json       their name, signature, labels, rules, blocked senders, templates, auto-reply
 //   u/<id>/m/<mail>.json       one email in full
 //   u/<id>/f/<mail>/<file>     a file sent with an email from here (received files stay with the email service)
+import { mailNotification } from "../shared/notifyPreview";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
@@ -92,7 +93,7 @@ export type MailDeps = {
   send(mail: OutgoingMail): Promise<{ sent: boolean; error?: string }>;
   me(userId: number): Promise<{ name: string; email: string } | null>;
   /** `mail`: the email's id, so tapping the notification opens that exact email (the owner, Dec 16, 2026). */
-  notify?(userId: number, message: { title: string; body: string; mail?: string }): Promise<unknown>;
+  notify?(userId: number, message: { title: string; subtitle?: string; body: string; mail?: string }): Promise<unknown>;
   /** Accounts the person logged in to (server/mailAccounts.ts): mail can go out from them. */
   accounts?: {
     find(userId: number, id: string): Promise<{ email: string; name: string; canSend: boolean } | null>;
@@ -280,7 +281,8 @@ export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, 
     // New mail rings only as the person chose (Mail's Settings or the hub's Notifications page, the same settings).
     if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify && mailShouldNotify(settings.notify, { from: from.email, category: ruled.category })) {
       const n = settings.notify;
-      void deps.notify(u, { ...(n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Email", body: "New email" }), mail: id }).catch(() => undefined);
+      // With previews on: the sender, the subject, and what the email says (shared/notifyPreview.ts, Dec 31, 2026).
+      void deps.notify(u, { ...(n.preview ? mailNotification({ fromName: from.name, fromEmail: from.email, subject, text: text || htmlToText(html || "") }) : { title: "Arise Email", body: "New email" }), mail: id }).catch(() => undefined);
     }
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;
