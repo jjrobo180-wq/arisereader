@@ -1,4 +1,5 @@
 import { plainName } from "@shared/plainNames";
+import { useScrollSpot } from "@/lib/scrollSpots";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { trackStep } from "@/lib/userSteps";
 import { keepWelcomeNudges } from "@/lib/welcomeNudges";
@@ -661,6 +662,8 @@ function TeacherHubPage() {
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
+  // Each screen keeps where you scrolled, until the app is closed (lib/scrollSpots.ts, Dec 31, 2026).
+  useScrollSpot(`work|${tab}|${kitOpen ?? ""}|${notesAppOpen ?? ""}`);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
    *  the same way a Kit plugin or a Notes-app install does. */
   const [sheetsAppOpen, setSheetsAppOpen] = useStayOnRefresh<string | null>("work-sheets-app", null);
@@ -991,7 +994,7 @@ function TeacherHubPage() {
   useKitFlowSource(useMemo(() => hubPeople(workspace.students, cleanLessonClasses((workspace as any).lessonClasses).flatMap((c) => c.students)), [workspace.students, (workspace as any).lessonClasses]), // eslint-disable-line react-hooks/exhaustive-deps
     ((workspace as any).kitInstalled as string[] | undefined) ?? []);
   const setKitRecords = (update: (all: KitRecord[]) => KitRecord[]) => setWorkspace((prev) => ({ ...prev, kitRecords: cleanKit(update(cleanKit((prev as any).kitRecords, 8000)), 8000) }));
-  const openKit = (k: string | null) => { setKitOpen(k); if (k) window.scrollTo({ top: 0 }); };
+  const openKit = (k: string | null) => { setKitOpen(k); };
   // The WorkHub's own Link page (workspace.linkPage). It is separate from the LifeHub's: nothing is shared between them.
   // Links saved by the first version of this plugin (a plain list) show up here until the page is first changed.
   const workLinks = useMemo(() => workLinkPage((workspace as any).linkPage, kitRecords), [(workspace as any).linkPage, kitRecords]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1001,7 +1004,7 @@ function TeacherHubPage() {
   const notesAppRecords = Object.fromEntries(Object.entries((workspace as any).notesApps ?? {}).map(([pid, list]) => [pid, cleanNotesApp(list)])) as Record<string, ReturnType<typeof cleanNotesApp>>;
   const setNotesAppRecords = (pid: string, update: (all: ReturnType<typeof cleanNotesApp>) => ReturnType<typeof cleanNotesApp>) =>
     setWorkspace((prev) => ({ ...prev, notesApps: { ...(prev as any).notesApps, [pid]: update(cleanNotesApp(((prev as any).notesApps ?? {})[pid])) } }));
-  const openNotesApp = (k: string | null) => { setNotesAppOpen(k); if (k) window.scrollTo({ top: 0 }); };
+  const openNotesApp = (k: string | null) => { setNotesAppOpen(k); };
   /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
    *  icon and color, like the other plugins (Dec 1, 2026). */
   const myTables = cleanTables((workspace as any).tables);
@@ -1496,7 +1499,7 @@ function TeacherHubPage() {
     return { ...prev, hiddenLearning: hide ? [...new Set([...cur, id])] : cur.filter((x) => x !== id) } as typeof prev;
   });
   // Search everything in the Hub (header button, Ctrl/⌘ K or "/") and the Daily Brief app.
-  const goTab = (t: HubTab) => { setTab(t); closeApps(); window.scrollTo({ top: 0 }); };
+  const goTab = (t: HubTab) => { setTab(t); closeApps(); };
   // Opening a linked thing (components/teacher-hub/HubLinks.tsx): each kind goes where it lives.
   const openLink = (l: HubLink) => {
     if (l.kind === "file") {

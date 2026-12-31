@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { useScrollSpot } from "@/lib/scrollSpots";
 import { trackStep } from "@/lib/userSteps";
 import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
@@ -599,7 +600,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     if (next === "cooked") { openFitRef.current(null); return; }
     setSectionState(next);
     try { if (!inDuoPane()) localStorage.setItem(familySpace ? FAMILY_SECTION_KEY : SECTION_KEY, next); } catch {}
-    window.scrollTo({ top: 0 });
   };
   // A tapped AI Reminders phone notification opens "#/lifehub?plan=<id>": go to AI Reminders with that
   // reminder picked out (LifePlanApp reads it), then tidy the address so a refresh doesn't do it again.
@@ -1320,7 +1320,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const goSection = (id: string) => {
     if (id === "reader") { goToReader(); return; }
     setSection(id as FamilySection);
-    window.scrollTo({ top: 0 });
   };
   // The iPhone app's Tasks tab is a native screen over the web app (native/arise-native). Everything it does comes back as
   // actions applied here; without the plugin (the website, an older app) the web Tasks screen is used.
@@ -1454,27 +1453,30 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** A Notes-app install (see shared/notesApp.ts; e.g. Work Notes, added from the App Store) open
    *  full-page, by its App Store plugin id. Not a FamilySection, so it sits alongside `section`. */
   const [notesAppOpen, setNotesAppOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-notes-app" : "life-notes-app", null);
-  const setNotesAppOpen = (id: string | null) => { setNotesAppOpenState(id); if (id) window.scrollTo({ top: 0 }); };
+  const setNotesAppOpen = (id: string | null) => { setNotesAppOpenState(id); };
   /** Notes-app plugins this family added from the Store that aren't built into LifeHub. */
   const myNotesApps = pinnableNotes;
   const setNotesAppRecords = (pid: string, update: (all: Family["notesApps"][string]) => Family["notesApps"][string]) =>
     setFamily((f) => ({ ...f, notesApps: { ...f.notesApps, [pid]: update(f.notesApps[pid] ?? []) } }));
   /** Sheets, Drive, and Drop (App Store add-ons) open full-page, the same way a Notes-app install does. */
   const [sheetsAppOpen, setSheetsAppOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-sheets-app" : "life-sheets-app", null);
-  const setSheetsAppOpen = (id: string | null) => { setSheetsAppOpenState(id); if (id) window.scrollTo({ top: 0 }); };
+  const setSheetsAppOpen = (id: string | null) => { setSheetsAppOpenState(id); };
   const [driveOpen, setDriveOpenState] = useStayOnRefresh("life-drive", false);
-  const setDriveOpen = (on: boolean) => { setDriveOpenState(on); if (on) window.scrollTo({ top: 0 }); };
+  const setDriveOpen = (on: boolean) => { setDriveOpenState(on); };
   const [dropOpen, setDropOpenState] = useStayOnRefresh("life-drop", false);
-  const setDropOpen = (on: boolean) => { setDropOpenState(on); if (on) window.scrollTo({ top: 0 }); };
+  const setDropOpen = (on: boolean) => { setDropOpenState(on); };
   /** A Kit plugin added from WorkHub's shelf (App Store), open full-page. LifeHub's own kit plugins
    *  are menu sections; these crossed-over ones work like a Notes-app install. */
   const [kitOpen, setKitOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-kit" : "life-kit", null);
+  // Each screen keeps where you scrolled, until the app is closed: going back to Home lands where you left it
+  // (lib/scrollSpots.ts, the owner, Dec 31, 2026).
+  useScrollSpot(`${familySpace ? "family" : "life"}|${shown}|${notesAppOpen ?? ""}|${sheetsAppOpen ?? ""}|${driveOpen ? 1 : 0}|${dropOpen ? 1 : 0}|${kitOpen ?? ""}`);
   const webOpen = kitOpen?.startsWith("web:") ? webApps.find((a) => `web:${a.id}` === kitOpen) ?? null : null;
   /** A game (or the Games page) is open: its Games group in the menu stays open. */
   const gamesOpen = kitOpen === `pro:${GAMES_PAGE_APP}` || installedGames.some(gameOpen);
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
   useStickyScreen(`${shown}-${kitOpen ?? ""}`);
-  const setKitOpen = (id: string | null) => { setKitOpenState(id); if (id) window.scrollTo({ top: 0 }); };
+  const setKitOpen = (id: string | null) => { setKitOpenState(id); };
   /** The floating add menu (bottom right), the same idea as WorkHub's: one button that adds
    *  anything, instead of a + wedged into the header beside the search, bell and ⋯ buttons. */
   const [addMenu, setAddMenu] = useState(false);
