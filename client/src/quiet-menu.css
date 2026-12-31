@@ -798,3 +798,10 @@ span.plm-minus-none { display: inline-block; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-pick { background: #2a2a2a !important; color: #ececec; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-x { color: #a6a6a6; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc-mark svg { stroke: #b3a6ff; }
+
+/* Tile on a phone (Dec 31, 2026): the hub switcher sits in the header, centred and in the header's own colour, and
+   Home starts right under it, no gap (the owner: "get rid of the gap and get rid of the hub switcher"). */
+.tile-hubline { margin: 0 !important; align-self: center; }
+.tile-hubline > button { color: var(--hub-text, #ffffff) !important; font-size: 15px !important; }
+main[data-tile-phone] { padding-top: 8px !important; }
+main[data-tile-phone] > .mx-auto > .mt-2 { margin-top: 0 !important; }
