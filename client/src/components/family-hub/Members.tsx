@@ -120,7 +120,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   arisenotes: { label: "Arise Notes", detail: "AI notes: record, transcribe, summarize", icon: <NotebookPen size={17} /> },
   podster: { label: "Arise Podcasts", detail: "Podcasts picked for you, news and live audio", icon: <PodcastIcon3 size={17} /> },
   audiobooks: { label: "Arise Audiobooks", detail: "Free classic audiobooks", icon: <BookOpenIcon5 size={17} /> },
-  music: { label: "Arise Music", detail: "Free music to play any time", icon: <MusicIcon5 size={17} /> },
+  music: { label: "Arise Classical Music", detail: "Free classical music to play any time", icon: <MusicIcon5 size={17} /> },
   radio: { label: "Arise Radio", detail: "Live radio stations", icon: <RadioIcon5 size={17} /> },
   studypod: { label: "Study Podster", detail: "Your notes, turned into an episode", icon: <GradIcon5 size={17} /> },
   arisesocial: { label: "Arise Social", detail: "Posts, photos and stories with your people", icon: <SocialIcon5 size={17} /> },

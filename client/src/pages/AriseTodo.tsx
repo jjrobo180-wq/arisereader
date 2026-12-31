@@ -1093,7 +1093,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // menu once someone has them (its section stays on, so links into it still open it).
   const installedSections = sections.filter((id) => ADD_ON_SECTIONS.includes(id) && (id !== "cooked" || familySpace || combinedFitInMenu(family)));
   // Sharing ("linked") opens from Settings (the You sheet and Family & settings), not from the app list.
-  const builtInSections = sections.filter((id) => !ADD_ON_SECTIONS.includes(id) && id !== "linked");
+  // Family & settings is a setting, not a plugin: it opens from the ⋯ / You menu only (the owner, Dec 31, 2026:
+  // "Family and settings shouldn't be a plugin or show as a plugin since it's already in the settings menu").
+  const builtInSections = sections.filter((id) => !ADD_ON_SECTIONS.includes(id) && id !== "linked" && id !== "family");
   const trial = useLifeHubTrial();
   sectionsNow.current = sections;
   const shown: FamilySection = sections.includes(section) ? section : (parentOf(section) && sections.includes(parentOf(section) as FamilySection)) ? (parentOf(section) as FamilySection) : "home";

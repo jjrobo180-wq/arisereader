@@ -13,7 +13,8 @@ export const MEDIA_PLUGINS: readonly MediaPlugin[] = [
   { id: "audiobooks", page: "books", name: "Arise Audiobooks", icon: "BookOpen", color: "#b45309", tagline: "Free classic audiobooks",
     description: "Thousands of free classic audiobooks, read by real people: pick a book, listen chapter by chapter, and pick up where you left off on any device.",
     features: ["Free classic audiobooks", "Chapter by chapter, with your place saved", "Sleep timer and speed", "Listen offline"] },
-  { id: "music", page: "music", name: "Arise Music", icon: "Music", color: "#7c3aed", tagline: "Free music to play any time",
+  // Arise Classical Music (the owner, Dec 31, 2026: "Change arise music to arise classical music").
+  { id: "music", page: "music", name: "Arise Classical Music", icon: "Music", color: "#7c3aed", tagline: "Free classical music to play any time",
     description: "Free public domain recordings, from classical and jazz to blues and old-time favorites, to play while you work, study or relax.",
     features: ["Free public domain music", "Classical, jazz, blues and more", "Play in the background", "Keep playing while you use the rest of To Duo"] },
   { id: "radio", page: "radio", name: "Arise Radio", icon: "Radio", color: "#0891b2", tagline: "Live radio stations",
