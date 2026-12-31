@@ -55,7 +55,7 @@ test("on every page of the app, in both hubs' Add menus, saved to the account", 
   assert.match(app, /stickiesHere && user && !isStudent && !isReaderApp\(\) && <Suspense fallback=\{null\}><PageStickies \/><\/Suspense>/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = readFileSync(f, "utf8");
-    assert.match(s, /key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere"/, f);
+    assert.match(s, /key: "page-sticky", label: "Sticky note here", detail: "On this page, anywhere"/, f);
     assert.match(s, /useStickyScreen\(`\$\{(shown|tab)\}-\$\{kitOpen \?\? ""\}`\)/, f);
   }
   const ui = readFileSync("client/src/components/PageStickies.tsx", "utf8");

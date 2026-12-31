@@ -457,6 +457,12 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+/* Every other look at night that keeps its own menu (Side, Arise OS…): the same dark menu, not the day one (Dec 31, 2026). */
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+[data-phone-night] [data-testid$="add-menu"] :is([data-testid$="add-edit"], .border-t) { border-color: #333333 !important; }
+[data-phone-night]:not([data-phone-look="marquee"]) [data-testid$="add-menu"] [data-testid$="add-edit"] { color: #c9c9c6 !important; }
 /* The page's top on a phone in a phone look (the owner, Dec 4, 2026: "the new themes don't need most of this"): no
    header bar (logo, hub switch, people, search, bell) and no "You're in WorkHub" line, as in the prototypes. Hubs,
    search and the inbox are in the Plugins menu, settings in You. Just "Work / Home", the title and the sub-hub tabs. */
@@ -798,3 +804,9 @@ span.plm-minus-none { display: inline-block; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-pick { background: #2a2a2a !important; color: #ececec; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-x { color: #a6a6a6; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc-mark svg { stroke: #b3a6ff; }
+/* At night on a phone (Dec 31, 2026, the dark check: "Home" was dark gray on black in Side): the page's head in night
+   colors, and Sign out a red you can read on the dark sheet. */
+[data-phone-night] .quiet-page-head { color: #e9e8ee; }
+[data-phone-night] .quiet-crumbs { color: #a3a29e; }
+[data-phone-night] .quiet-crumbs > button:hover, [data-phone-night] .quiet-crumbs > div > button:hover { background: #2c2c2c !important; }
+:is([data-phone-night], [data-quiet-night], .todo-night, .hub-night) .plm-you-danger, .plm-you-night .plm-you-danger { color: #ff6961 !important; }

@@ -2383,9 +2383,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             { key: "calendar", label: "Event", detail: "", icon: <CalendarDays size={16} />, go: () => goSection("calendar"), section: "calendar" },
             { key: "grocery", label: "Grocery item", detail: "", icon: <ShoppingCart size={16} />, go: () => goSection("grocery"), section: "grocery" },
             { key: "notes", label: "Note", detail: "", icon: <StickyNote size={16} />, go: () => goSection("notes"), section: "notes" },
-            ...(family.widgets.stickies ? [{ key: "sticky", label: "Sticky note", detail: "On your Home page", icon: <StickyNote size={16} />, go: () => { if (shown !== "home") setSection("home"); window.setTimeout(() => window.dispatchEvent(new Event(ADD_STICKY_EVENT)), shown === "home" ? 0 : 350); } }] : []),
+            ...(family.widgets.stickies ? [{ key: "sticky", label: "Sticky note on Home", detail: "On your Home page", icon: <StickyNote size={16} />, go: () => { if (shown !== "home") setSection("home"); window.setTimeout(() => window.dispatchEvent(new Event(ADD_STICKY_EVENT)), shown === "home" ? 0 : 350); } }] : []),
             { key: "money", label: "Bill or expense", detail: "", icon: <Wallet size={16} />, go: () => goSection("money"), section: "money" },
-            { key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere", icon: <StickyNote size={16} />, go: () => addPageSticky() },
+            { key: "page-sticky", label: "Sticky note here", detail: "On this page, anywhere", icon: <StickyNote size={16} />, go: () => addPageSticky() },
           ].filter((item) => !item.section || sections.includes(item.section as FamilySection));
           const all: QuickItem[] = [...own.map(({ section: _s, ...i }: any) => i), ...phoneItems.filter((i) => i.id !== "home" && !own.some((o: any) => o.key === i.id)).map((i) => ({ key: `app:${i.id}`, label: i.label, detail: "Open it", icon: i.icon, go: i.onClick }))];
           return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}
