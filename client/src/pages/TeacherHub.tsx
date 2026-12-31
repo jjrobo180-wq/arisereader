@@ -320,6 +320,7 @@ import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
 import MarqueeHome from "@/components/marquee/MarqueeHome";
+import { useNightChrome } from "@/lib/nightChrome";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -1104,6 +1105,8 @@ function TeacherHubPage() {
   }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
   const hubLook = useHubLook(layout.theme, night, "hub-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
+  // The page behind the hub, the browser's controls and the status bar follow night mode, and the switch is instant.
+  useNightChrome(night, hubRootRef, `${layout.menuLook}|${layout.theme}|${hubLook.className}|${loaded}`);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the
   // WorkHub name cut off), because "100vw" counts the scrollbar and anything a pixel too wide let the page move.
   useEffect(() => {

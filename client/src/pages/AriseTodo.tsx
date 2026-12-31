@@ -220,6 +220,7 @@ import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
 import MarqueeHome from "@/components/marquee/MarqueeHome";
+import { useNightChrome } from "@/lib/nightChrome";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -1282,6 +1283,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): the bottom bar's menus opened the way the computer's
   // menu style does on a phone. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideLife ? phoneLookOf(layout.menuLook, night) : null;
+  // The page behind the hub, the browser's controls and the status bar follow night mode, and the switch is instant.
+  useNightChrome(night, hubRootRef, `${phoneLook}|${layout.menuLook}|${layout.theme}|${sync.loaded}`);
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
   /** The side menu hidden or shown (components/HubMenuToggle.tsx): a button on the menu, kept with the account. */
   const hubMenu = useHubMenu();
