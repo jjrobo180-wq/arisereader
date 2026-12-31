@@ -291,6 +291,7 @@ export default function AmbientStandby() {
   const { user, token } = useAuth();
   const key = "arise-atmosphere-prefs:" + (user?.id ?? "guest");
   const params = hashParams();
+  const leaveRef = useRef<() => void>(() => {});
   const origin: Source = params.get("hub") === "work" ? "work" : params.get("hub") === "life" ? "life" : user?.role === "teacher" ? "work" : "life";
   const [prefs, setPrefs] = useState<Prefs>(() => {
     const saved = safeRead(key), mode = params.get("mode");
@@ -436,9 +437,14 @@ export default function AmbientStandby() {
     return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, wakeUp)); };
   }, [prefs.autoHide, immersive, settingsOpen, menuOpen]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenuOpen(false); setSettingsOpen(false); if (focus) setFocus(false); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Escape closes what's open first; with nothing open, it leaves.
+      if (menuOpen || settingsOpen || focus) { setMenuOpen(false); setSettingsOpen(false); if (focus) setFocus(false); return; }
+      leaveRef.current();
+    };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
-  }, [focus]);
+  }, [focus, menuOpen, settingsOpen]);
 
   const [locating, setLocating] = useState(false);
   const requestLocation = () => {
@@ -493,6 +499,15 @@ export default function AmbientStandby() {
     { id: "work" as Source, label: "WorkHub", href: "#/workhub", Icon: BriefcaseBusiness },
     { id: "life" as Source, label: "LifeHub", href: "#/lifehub", Icon: Home },
   ].sort((a, b) => (a.id === origin ? -1 : b.id === origin ? 1 : 0));
+  // Leaving is one tap (the owner, Dec 31, 2026: "make it easier to leave the plugin"): Done, top left, always on
+  // screen (faint while the clock is resting), back to the hub it was opened from. Escape does the same on a computer.
+  const exitHref = params.get("hub") === "family" ? "#/familyhub" : hubs[0].href;
+  const leave = async () => {
+    const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())?.catch?.(() => {});
+    window.location.hash = exitHref.slice(1);
+  };
+  leaveRef.current = () => void leave();
   const statusText = sleeping ? "SLEEP STUDIO" : pickedVideo ? pickedVideo.name.toUpperCase() : pickedNight ? NIGHT_SCENES[pickedNight].name.toUpperCase() : kiteTheme ? KITE_THEMES[kiteTheme].name.toUpperCase() : weather ? "LIVE WEATHER" : "STANDBY";
   const Clock = ({ big }: { big?: boolean }) => <div className={"ambient-clock" + (big ? " ambient-clock-xl" : "")}><span>{clockText}</span>{secs && <em>{secs}</em>}{ampm && <small>{ampm}</small>}</div>;
 
@@ -512,6 +527,7 @@ export default function AmbientStandby() {
       ? <KiteCanvas theme={kiteTheme} kites={prefs.kites} wind={prefs.breeze} strings={prefs.strings} quality={prefs.quality} sleepy={sleeping} />
       : <AtmosphereCanvas scene={scene} sleep={sleeping} quality={prefs.quality} intensity={prefs.rain} />}
     <div className="ambient-vignette" aria-hidden="true" />
+    <button type="button" className="ambient-done ambient-chrome-soft" onClick={() => void leave()} aria-label="Done, leave Night Clock" data-testid="standby-done"><X size={17} strokeWidth={2.4} />Done</button>
     <div className="ambient-screen">
       <header className="ambient-header ambient-chrome">
         <div className="ambient-menu-wrap">
@@ -532,7 +548,7 @@ export default function AmbientStandby() {
             </div>
           </>}
         </div>
-        <div className="ambient-mark"><span className="ambient-mark-dot" /> A.R.I.S.E. <strong>STANDBY</strong></div>
+        <div className="ambient-mark"><span className="ambient-mark-dot" /> <strong>NIGHT CLOCK</strong></div>
         <div className="ambient-top-actions">
           <span className="ambient-live"><span />{statusText}</span>
           <button className="ambient-icon-action" onClick={() => setSettingsOpen(s => !s)} aria-label="Settings" aria-expanded={settingsOpen}><Settings2 size={18} /></button>

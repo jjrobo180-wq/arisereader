@@ -372,3 +372,9 @@
 .ambient-night-yt { position: absolute; top: 50%; left: 50%; z-index: 2; width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); transform: translate(-50%, -50%); border: 0; opacity: 0; transition: opacity 1.8s ease; pointer-events: none; }
 .ambient-night-yt.ambient-video-on { opacity: 1; }
 .ambient-video-link .ambient-help { margin-top: 8px; }
+
+/* Done (Dec 31, 2026): one tap out, top left, over the clock's own corner menu; faint while the clock rests. */
+.ambient-done { position: fixed; z-index: 60; top: max(16px, calc(var(--sat, env(safe-area-inset-top)) + 8px)); left: max(16px, env(safe-area-inset-left)); display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px 0 12px; border-radius: 999px; color: #fff; font: 600 15px/1 inherit; background: rgba(6,16,30,.48); border: 1px solid rgba(255,255,255,.22); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: opacity .5s ease; }
+.ambient-done:active { transform: scale(.97); }
+.ambient-root .ambient-header { padding-left: 112px; }
+.ambient-idle .ambient-done { opacity: .6; }

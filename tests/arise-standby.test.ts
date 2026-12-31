@@ -16,7 +16,7 @@ test("the app is named Arise Standby everywhere people can see it", () => {
     assert.ok(!/atmosphere/i.test(entry!.name + entry!.tagline + entry!.description + entry!.features.join(" ")));
     assert.ok(/night/i.test(entry!.description));
   }
-  assert.match(app, /<strong>STANDBY<\/strong>/);
+  assert.match(app, /<strong>NIGHT CLOCK<\/strong>/); // its store name, Night Clock (Dec 31, 2026)
   assert.match(app, /data-testid="arise-standby"/);
   for (const label of ["Standby menu", "Standby mode", "Standby settings"]) assert.ok(app.includes(label), label);
   assert.ok(!/ATMOSPHERE|Atmosphere (menu|mode|settings|is open)|open Atmosphere/.test(app), "no visible 'Atmosphere' text is left");
