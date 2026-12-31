@@ -128,7 +128,7 @@ test("the Arise Notes iPhone app keeps the clock's space like Todo Super App", (
 
 test("the Plugin Store keeps one design in every look (the body carries the look's classes for pop-ups)", () => {
   assert.match(store(), /import "\.\/pluginStore\.css";/);
-  assert.match(store(), /data-plugin-store>/);
+  assert.match(store(), /data-plugin-store data-store-mode=\{storeMode\}>/);
   const css = read("client/src/components/plugin-store/pluginStore.css");
   for (const rule of [
     /\.hub-look \[data-plugin-store\] input \{ background-color: var\(--s-raised\) !important; color: var\(--s-text\) !important;/,

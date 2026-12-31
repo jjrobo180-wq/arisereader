@@ -13,7 +13,7 @@ test("no Tasks design rule reaches the Plugin Store's page", () => {
   assert.deepEqual(bare, []);
 });
 
-test("the store's page is pinned to its own black", () => {
-  assert.match(store, /html body \[data-plugin-store\] > main \{ background: #0b0b0d !important; \}/);
-  assert.match(tsx, /<main ref=\{listRef\} className="min-h-0 flex-1 bg-\[#0b0b0d\]/);
+test("the store's page is pinned to its own color (black in Dark, white in Day)", () => {
+  assert.match(store, /html body \[data-plugin-store\] > main \{ background: var\(--st-page\) !important; \}/);
+  assert.match(tsx, /<main ref=\{listRef\} className="min-h-0 flex-1 bg-\[var\(--st-page\)\]/);
 });

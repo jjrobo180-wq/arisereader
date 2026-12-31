@@ -1,7 +1,8 @@
 // The Plugin Store's look, everywhere in it: "Movie posters" (the owner picked design 22 of 54, Dec 29, 2026: "build it
 // as a whole new plugin experience… the entire store needs to match 22"). Every plugin, game, pack, template and section
 // is a poster: its own color, very dark, with its picture huge behind tall white letters. This file is how things look;
-// PluginStore.tsx has the plugins, the pages and what every button does. Always dark, in every hub, by day and by night.
+// PluginStore.tsx has the plugins, the pages and what every button does. Two modes (Dec 31, 2026): Dark, black as it was,
+// and Day, white with black type. The store's colors are the --st-* variables in pluginStore.css; posters stay dark in both.
 import type { CSSProperties, ReactNode } from "react";
 import {
   AlignLeft, Bean, Bell, BookOpen, Brain, Building2, Calculator, Car, Check, Circle, CircleDot, Clock3, Combine, Contrast, Copy, Crown, Divide, Eye, Film, Fish, FlaskConical, Gauge, Gem, Globe2, Grid3x3, Hash,
@@ -38,10 +39,12 @@ export const posterType = (name: string, max: number): string => {
   return `min(${name.length > 24 ? Math.round(max * 0.8) : max}px, ${(82 / (longest * 0.43)).toFixed(1)}cqw)`;
 };
 
-export const storeRing = "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b0b0d]";
-/** The store's buttons: white for the one thing to do, dark gray for the rest. */
-export const whiteBtn = `inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full store-white px-6 text-[16px] font-bold transition active:scale-[.97] disabled:opacity-60 ${storeRing}`;
-export const grayBtn = `inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#2a2a30] px-6 text-[16px] font-bold text-white transition active:scale-[.97] ${storeRing}`;
+export { STORE_MODE_KEY, readStoreMode, storeModeFor, type StoreMode } from "./storeMode";
+
+export const storeRing = "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--st-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--st-page)]";
+/** The store's buttons: the main color for the one thing to do (white in Dark, black in Day), gray for the rest. */
+export const whiteBtn = `inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full store-primary px-6 text-[16px] font-bold transition active:scale-[.97] disabled:opacity-60 ${storeRing}`;
+export const grayBtn = `inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--st-raised)] px-6 text-[16px] font-bold text-[var(--st-text)] transition active:scale-[.97] ${storeRing}`;
 
 type Art = { name: string; color: string; icon: LucideIcon };
 
@@ -76,8 +79,8 @@ export const PosterGrid = ({ children, testId }: { children: ReactNode; testId?:
 export function PosterRow({ id, title, children, seeAll, wide }: { id: string; title: string; children: ReactNode; seeAll?: () => void; wide: boolean }) {
   return <section aria-labelledby={`sp-${id}`} data-testid={`poster-row-${id}`}>
     <div className="mb-2.5 flex items-end justify-between gap-3">
-      <h2 id={`sp-${id}`} className="store-poster-type text-[30px] text-white lg:text-[38px]">{title}</h2>
-      {seeAll && <button type="button" onClick={seeAll} aria-label={`See all: ${title}`} className={`-mr-2 inline-flex h-11 shrink-0 items-end rounded-full px-2 pb-0.5 text-[15.5px] font-semibold text-white lg:text-[18px] ${storeRing}`}>See all</button>}
+      <h2 id={`sp-${id}`} className="store-poster-type text-[30px] text-[var(--st-text)] lg:text-[38px]">{title}</h2>
+      {seeAll && <button type="button" onClick={seeAll} aria-label={`See all: ${title}`} className={`-mr-2 inline-flex h-11 shrink-0 items-end rounded-full px-2 pb-0.5 text-[15.5px] font-semibold text-[var(--st-text)] lg:text-[18px] ${storeRing}`}>See all</button>}
     </div>
     <ul className={`flex snap-x gap-2.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-3.5 ${wide ? "" : "-mx-5 scroll-px-5 px-5"}`}>{children}</ul>
   </section>;
@@ -92,7 +95,7 @@ export function Hero({ name, color, icon: Icon, line, action, onOpen, wide }: Ar
       <Icon aria-hidden strokeWidth={2.4} className={`pointer-events-none absolute ${wide ? "-top-16 right-10 h-[600px] w-[600px]" : "-right-20 -top-8 h-[360px] w-[360px]"}`} style={{ color: c.art }} />
       <span className="store-poster-type relative block" style={{ fontSize: posterType(name, wide ? 150 : 104) }}>{name}</span>
     </button>
-    <div className="flex items-center justify-between gap-4 pt-4"><p className="min-w-0 text-[17px] leading-snug text-white lg:text-[21px]">{line}</p>{action}</div>
+    <div className="flex items-center justify-between gap-4 pt-4"><p className="min-w-0 text-[17px] leading-snug text-[var(--st-text)] lg:text-[21px]">{line}</p>{action}</div>
   </div>;
 }
 
@@ -110,56 +113,56 @@ export function PageBanner({ name, color, icon: Icon, line, wide, children }: Ar
 
 /** The filters under a banner. */
 export const FilterRow = ({ items }: { items: { label: string; on: boolean; go: () => void }[] }) => <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] max-lg:-mx-5 max-lg:px-5" role="group" aria-label="Show" data-testid="store-filters">
-  {items.map((f) => <button key={f.label} type="button" onClick={f.go} aria-pressed={f.on} className={`inline-flex h-11 shrink-0 items-center rounded-full px-[18px] text-[15.5px] font-semibold ${storeRing} ${f.on ? "store-white" : "bg-[#232328] text-white"}`}>{f.label}</button>)}
+  {items.map((f) => <button key={f.label} type="button" onClick={f.go} aria-pressed={f.on} className={`inline-flex h-11 shrink-0 items-center rounded-full px-[18px] text-[15.5px] font-semibold ${storeRing} ${f.on ? "store-primary" : "bg-[var(--st-field)] text-[var(--st-text)]"}`}>{f.label}</button>)}
 </div>;
 
 /** The store's menu: five places, all on the screen at once, in the posters' letters. */
 export function StoreTabs({ tabs, wide }: { tabs: { id: string; label: string; on: boolean; go: () => void }[]; wide: boolean }) {
   return <nav aria-label="Store sections" className={wide ? "flex items-stretch gap-7" : "flex items-stretch justify-between"} data-testid="store-tabs">
     {tabs.map((t) => <button key={t.id} type="button" onClick={t.go} aria-current={t.on ? "page" : undefined} data-testid={`store-tab-${t.id}`}
-      className={`store-poster-type relative inline-flex items-center whitespace-nowrap ${storeRing} ${wide ? "h-16 text-[30px]" : "h-[46px] text-[22px]"} ${t.on ? "text-white" : "text-[#a9a9b2]"}`}>
-      {t.label}{t.on && <span aria-hidden className={`absolute inset-x-0 bottom-0 store-white ${wide ? "h-[5px]" : "h-1"}`} />}</button>)}
+      className={`store-poster-type relative inline-flex items-center whitespace-nowrap ${storeRing} ${wide ? "h-16 text-[30px]" : "h-[46px] text-[22px]"} ${t.on ? "text-[var(--st-text)]" : "text-[var(--st-muted)]"}`}>
+      {t.label}{t.on && <span aria-hidden className={`absolute inset-x-0 bottom-0 store-primary ${wide ? "h-[5px]" : "h-1"}`} />}</button>)}
   </nav>;
 }
 
 /** Nothing to show here. */
 export const Empty = ({ title, line, children }: { title: string; line: string; children?: ReactNode }) => <div className="flex flex-col items-start gap-2 py-10" data-testid="store-empty">
-  <p className="store-poster-type text-[44px] text-white">{title}</p><p className="text-[17px] text-[#c4c4cd]">{line}</p>{children && <div className="mt-3">{children}</div>}</div>;
+  <p className="store-poster-type text-[44px] text-[var(--st-text)]">{title}</p><p className="text-[17px] text-[var(--st-sub)]">{line}</p>{children && <div className="mt-3">{children}</div>}</div>;
 
 /** A whole-screen page over the store: a plugin's, or a pack's. A poster across the top on a phone, down the side on a
  *  computer; the buttons stay in view at the bottom of a phone. */
 export function PosterPage({ name, color, icon: Icon, kicker, line, wide, onClose, actions, children, testId, actionsTestId }: Art & { kicker: ReactNode; line: string; wide: boolean; onClose: () => void; actions: ReactNode; children: ReactNode; testId: string; actionsTestId?: string }) {
   const c = posterColors(color);
   const close = <button type="button" onClick={onClose} aria-label="Close" className={`grid h-12 w-12 place-items-center rounded-full bg-black/60 text-white ${storeRing}`} data-testid="store-page-close"><X className="h-6 w-6" strokeWidth={2.4} aria-hidden /></button>;
-  const title = (max: number) => <h2 className="store-poster-type relative text-white" style={{ fontSize: posterType(name, max) }}>{name}</h2>;
-  if (wide) return <div role="dialog" aria-modal="true" aria-label={name} className="kb-sheet absolute inset-0 z-[85] overflow-y-auto overscroll-contain bg-[#0b0b0d] text-white" style={{ zoom: 0.78 } as CSSProperties} data-testid={testId}>
+  const title = (max: number, ink = "text-[var(--st-text)]") => <h2 className={`store-poster-type relative ${ink}`} style={{ fontSize: posterType(name, max) }}>{name}</h2>;
+  if (wide) return <div role="dialog" aria-modal="true" aria-label={name} className="kb-sheet absolute inset-0 z-[85] overflow-y-auto overscroll-contain bg-[var(--st-page)] text-[var(--st-text)]" style={{ zoom: 0.78 } as CSSProperties} data-testid={testId}>
     <div className="mx-auto grid max-w-[1600px] grid-cols-[minmax(340px,460px)_minmax(0,1fr)] gap-16 px-12 py-12">
       <div className="relative self-start overflow-hidden lg:sticky lg:top-12" style={{ background: c.ground, aspectRatio: "2 / 3" }}><Icon aria-hidden strokeWidth={2.4} className="absolute right-[-30%] top-[-6%] h-auto w-[130%]" style={{ color: c.art }} /></div>
       <div className="min-w-0 pb-16">
         <div className="mb-8 flex justify-end">{close}</div>
         <div style={{ containerType: "inline-size" }}>{title(150)}</div>
-        <div className="mt-4 text-[19px] font-medium text-[#c4c4cd]">{kicker}</div>
+        <div className="mt-4 text-[19px] font-medium text-[var(--st-sub)]">{kicker}</div>
         <p className="mt-4 max-w-[46rem] text-[27px] leading-snug">{line}</p>
         <div className="mt-8 flex flex-wrap gap-3 [&_:is(button,a)]:min-h-16 [&_:is(button,a)]:px-9 [&_:is(button,a)]:text-[21px]" data-testid={actionsTestId}>{actions}</div>
         <div className="mt-12 space-y-12 [&_p]:max-w-[52rem]">{children}</div>
       </div>
     </div>
   </div>;
-  return <div role="dialog" aria-modal="true" aria-label={name} className="kb-sheet fixed inset-0 z-[85] flex flex-col bg-[#0b0b0d] text-white" data-testid={testId}>
+  return <div role="dialog" aria-modal="true" aria-label={name} className="kb-sheet fixed inset-0 z-[85] flex flex-col bg-[var(--st-page)] text-[var(--st-text)]" data-testid={testId}>
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
       <header className="relative flex h-[430px] flex-col justify-end overflow-hidden px-5 pb-5" style={{ background: c.ground, containerType: "inline-size" }}>
         <Icon aria-hidden strokeWidth={2.4} className="pointer-events-none absolute -right-20 top-5 h-[370px] w-[370px]" style={{ color: c.art }} />
         <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2" style={{ background: `linear-gradient(to top, ${c.ground} 15%, transparent)` }} />
-        {title(96)}
+        {title(96, "text-white")}
       </header>
-      <div className="space-y-8 px-5 pb-8 pt-4"><div><div className="text-[15.5px] font-medium text-[#c4c4cd]">{kicker}</div><p className="mt-2 text-[21px] leading-snug">{line}</p></div>{children}</div>
+      <div className="space-y-8 px-5 pb-8 pt-4"><div><div className="text-[15.5px] font-medium text-[var(--st-sub)]">{kicker}</div><p className="mt-2 text-[21px] leading-snug">{line}</p></div>{children}</div>
     </div>
     <span className="absolute left-3 top-[calc(var(--sat,env(safe-area-inset-top,0px))+.5rem)]">{close}</span>
-    <div className="flex shrink-0 gap-2.5 bg-[#0b0b0d] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [&>*]:flex-1" data-testid={actionsTestId}>{actions}</div>
+    <div className="flex shrink-0 gap-2.5 bg-[var(--st-page)] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 [&>*]:flex-1" data-testid={actionsTestId}>{actions}</div>
   </div>;
 }
 /** A titled part of a poster page. */
-export const Part = ({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) => <section data-testid={testId}><h3 className="store-poster-type mb-3 text-[30px] text-white lg:text-[40px]">{title}</h3>{children}</section>;
+export const Part = ({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) => <section data-testid={testId}><h3 className="store-poster-type mb-3 text-[30px] text-[var(--st-text)] lg:text-[40px]">{title}</h3>{children}</section>;
 /** Plain lines with a check or a number beside each. */
-export const Lines = ({ items, numbered = false }: { items: readonly string[]; numbered?: boolean }) => <ul className="lg:max-w-[52rem]">{items.map((t, i) => <li key={`${i}${t}`} className="flex gap-3.5 border-b border-[#2c2c33] py-3 text-[17px] leading-snug last:border-0 lg:text-[21px]">
+export const Lines = ({ items, numbered = false }: { items: readonly string[]; numbered?: boolean }) => <ul className="lg:max-w-[52rem]">{items.map((t, i) => <li key={`${i}${t}`} className="flex gap-3.5 border-b border-[var(--st-divider)] py-3 text-[17px] leading-snug last:border-0 lg:text-[21px]">
   {numbered ? <span className="store-poster-type w-6 shrink-0 text-[26px] leading-none">{i + 1}</span> : <Check className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={3} aria-hidden />}<span className="min-w-0">{t}</span></li>)}</ul>;
