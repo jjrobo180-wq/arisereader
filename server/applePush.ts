@@ -73,9 +73,9 @@ function connect(): http2.ClientHttp2Session {
   return session;
 }
 
-export type AppleMessage = { title: string; body: string; url?: string; tag?: string };
+export type AppleMessage = { title: string; body: string; url?: string; tag?: string; /** The line under the title, like an email's subject (Dec 31, 2026). */ subtitle?: string };
 /** The notification Apple shows: title and words, the default sound, and where tapping it goes. */
-export const applePayload = (m: AppleMessage) => JSON.stringify({ aps: { alert: { title: String(m.title || "").slice(0, 160), body: String(m.body || "").slice(0, 600) }, sound: "default", ...(m.tag ? { "thread-id": String(m.tag).slice(0, 64) } : {}) }, url: m.url || "/" });
+export const applePayload = (m: AppleMessage) => JSON.stringify({ aps: { alert: { title: String(m.title || "").slice(0, 160), ...(m.subtitle ? { subtitle: String(m.subtitle).slice(0, 160) } : {}), body: String(m.body || "").slice(0, 600) }, sound: "default", ...(m.tag ? { "thread-id": String(m.tag).slice(0, 64) } : {}) }, url: m.url || "/" });
 
 /** Sends to one iPhone. `gone`: Apple says the app was deleted or the token is no good, so forget it. */
 /** `topic` is the app's bundle id (Todo Super App unless another app is named, like Podster). */

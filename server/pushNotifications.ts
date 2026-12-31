@@ -61,7 +61,7 @@ const appleKey = () => loadAppleKey(async () => (await supabase.from("push_setti
 async function deliver(row: Row, message: PushMessage, keys: VapidKeys | null): Promise<boolean> {
   try {
     // The Todo Super App iPhone app: straight to Apple.
-    const result = isAppleDevice(row.endpoint) ? await sendApplePush(appleToken(row.endpoint), message, appleTopic(row.endpoint)) : !keys ? { ok: false, gone: false } : await sendWebPush({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, message, keys);
+    const result = isAppleDevice(row.endpoint) ? await sendApplePush(appleToken(row.endpoint), message, appleTopic(row.endpoint)) : !keys ? { ok: false, gone: false } : await sendWebPush({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, message.subtitle ? { ...message, subtitle: undefined, body: `${message.subtitle}\n${message.body}` } : message, keys);
     if (result.gone) await supabase.from("push_subscriptions").delete().eq("id", row.id);
     return result.ok;
   } catch (error: any) {
