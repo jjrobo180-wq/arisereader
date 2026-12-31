@@ -116,7 +116,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   focushub: { label: "Focus & Routines", detail: "Focus timer, clocks, routines", icon: <Wallet size={17} /> },
   // Cooked, Cooked PT, Arise Notes and Podster, inside To Do (shared/superApps.ts).
   cooked: { label: "Arise Health & Fitness", detail: "Workouts, food, sleep and a coach", icon: <DumbbellIcon2 size={17} /> },
-  cookedpt: { label: "Cooked PT", detail: "Coach your clients", icon: <HeartHandshake size={17} /> },
+  cookedpt: { label: "Personal Trainer Hub", detail: "Coach your clients", icon: <HeartHandshake size={17} /> },
   arisenotes: { label: "Arise Notes", detail: "AI notes: record, transcribe, summarize", icon: <NotebookPen size={17} /> },
   podster: { label: "Arise Podcasts", detail: "Podcasts picked for you, news and live audio", icon: <PodcastIcon3 size={17} /> },
   audiobooks: { label: "Arise Audiobooks", detail: "Free classic audiobooks", icon: <BookOpenIcon5 size={17} /> },

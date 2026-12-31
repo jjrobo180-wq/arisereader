@@ -22,7 +22,7 @@ export type DiscoverCollection = {
 export const DISCOVER_TOP = "sports";
 /** The rows on the store's Home (the owner picked design 22, "Movie posters", Dec 29, 2026). A season's row comes third. */
 export const DISCOVER_COLLECTIONS: readonly DiscoverCollection[] = [
-  { id: "new-year", eyebrow: "New year, new habits", title: "Start a streak you'll keep", blurb: "One tap a day, and a chart that shows you're doing it.", ids: ["fit-water", "fit-steps", "no-spend"], months: [0, 1] },
+  { id: "new-year", eyebrow: "New year, new habits", title: "Start a streak you'll keep", blurb: "One tap a day, and a chart that shows you're doing it.", ids: ["fit-water", "fit-workouts", "no-spend"], months: [0, 1] },
   { id: "spring", eyebrow: "Collection", title: "Spring reset", blurb: "Clean out, plant something, sell what you don't need.", ids: ["spring-cleaning", "garden", "donate-sell"], months: [2, 3, 4] },
   { id: "summer", eyebrow: "Collection", title: "Summer trips", blurb: "Packed and ready before you leave the driveway.", ids: ["road-trip", "camping", "beach-day", "travel-ideas"], months: [5, 6, 7] },
   { id: "school", eyebrow: "Collection", title: "Back to school", blurb: "Supplies, rides and every practice in one place.", ids: ["back-to-school", "carpool", "kid-activities", "library-books"], months: [7, 8] },

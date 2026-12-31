@@ -247,7 +247,7 @@ import { PluginSwitcherHost } from "@/components/hub-pieces/PluginSwitcher";
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
-import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
+import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, mergeFitTrackers, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -1171,6 +1171,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     if (familySpace || !sync.loaded || sync.recovery || !splitCombinedFit(family, cookedOn)) return;
     setFamily((f) => splitCombinedFit(f, f.sections.cooked === true) ?? f);
   }, [familySpace, sync.loaded, sync.recovery, cookedOn, family.fitSplit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fitness Stats, Steps, Workout Friends and Form Check are inside Workouts now; Personal Trainer and Healthy Recipes
+  // are gone (shared/fitGroups.ts mergeFitTrackers): anyone who had them gets Workouts, once, after the account loads.
+  const fitMerge = mergeFitTrackers(family.fitInstalled);
+  useEffect(() => {
+    if (!sync.loaded || sync.recovery || !fitMerge) return;
+    setFamily((f) => { const next = mergeFitTrackers(f.fitInstalled); return next ? { ...f, fitInstalled: next } : f; });
+  }, [sync.loaded, sync.recovery, !!fitMerge]); // eslint-disable-line react-hooks/exhaustive-deps
   useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery && !custom, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
     const p = officeAppPlugin("life", "life-para-team");
     if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));
@@ -1807,7 +1814,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
     // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
-    : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Cooked PT"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Personal Trainer Hub"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "arisenotes" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="arisenotes" name="Arise Notes"><Suspense fallback={superWaiting}><NotesInDuo key={startFor("arisenotes")?.at ?? 0} family={family} setFamily={setFamily} night={night} start={startFor("arisenotes")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     // Podcasts and its parts are drawn in the audio plugins' own spot (audioPage, Now Playing, Dec 30, 2026).
     : shown === "podster" ? null

@@ -622,7 +622,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
         // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.
         if (embed && inline) {
           const openTo = (id: WeekGo) => {
-            if (id === "templates" || id === "maxes") { if (only) setOnlyPart(id); else openApp(id); return; }
+            if (id === "templates" || id === "maxes" || id === "steps" || id === "stats" || id === "buddy") { const part = id === "stats" ? "progress" : id === "buddy" ? "friends" : id; if (only) setOnlyPart(part); else openApp(part); return; }
+            if (id === "form") { openApp("form"); return; }
             if (id === "empty") { setActive(startWorkout({ name: "Workout", exercises: [] })); return; }
             if (id === "coach") { setCoach(true); return; }
             if (id === "gym" || id === "scan" || id === "gyms" || id === "library" || id === "ask") { setOver(id); return; }

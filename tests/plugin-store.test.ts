@@ -158,7 +158,7 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
     for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Photo & File Storage", "Send Files to Your Devices", "Night Clock & Sleep Sounds"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
-    if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts"]) assert.ok(premium.has(name), `${name} is Premium`);
+    if (hub === "life") for (const name of ["Personal Trainer Hub", "Arise Podcasts"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
@@ -228,8 +228,9 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const life = pluginsFor("life", { teacher: false, arise: false });
   const fit = life.filter((p) => p.target.kind === "fitPart");
   assert.equal(fit.length, FIT_PLUGINS.length);
-  assert.ok(fit.length >= 20);
-  for (const name of ["Water Tracker", "Sleep Score", "Medicine Tracker", "Food Diary", "Workouts", "Yoga", "Step Counter", "Fasting Timer"]) assert.ok(fit.some((p) => p.name === name), name);
+  // Stats, Steps, the buddy and Form Check went into Workouts, and Personal Trainer and Healthy Recipes left (Dec 31, 2026).
+  assert.ok(fit.length >= 15);
+  for (const name of ["Water Tracker", "Sleep Score", "Medicine Tracker", "Food Diary", "Workouts", "Yoga", "Fasting Timer"]) assert.ok(fit.some((p) => p.name === name), name);
   // Every part of every tab belongs to exactly one plugin.
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());

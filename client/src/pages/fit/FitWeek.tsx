@@ -2,7 +2,7 @@
 // Sunday. Today is open with its workout and Start; the other days are one line each (shared/fitWeek.ts). Then every
 // part of Workouts as a plain list, each opening in the page, not over it (the owner: "access everything without pop
 // up", and "build a workout easily": Build a workout is the first button).
-import { BarChart3, Check, ChevronRight, ClipboardList, Dumbbell, History, LayoutGrid, MapPin, Play, Plus, ScanLine, Search, Sparkles, SquarePen, Trophy, UserRound, Video, CalendarRange, type LucideIcon } from "lucide-react";
+import { BarChart3, Check, ChevronRight, ClipboardList, Dumbbell, Footprints, History, LayoutGrid, MapPin, Play, Plus, ScanFace, ScanLine, Search, Sparkles, SquarePen, Trophy, UserRound, Users, Video, CalendarRange, type LucideIcon } from "lucide-react";
 import { PROGRAMS, PROGRAM_BY_ID, dayKey, nextProgramDay, type FitData } from "@shared/fit";
 import { useState } from "react";
 import { programDayMins, weekAgenda, weekRange } from "@shared/fitWeek";
@@ -14,29 +14,39 @@ import { C, haptic } from "./fitUi";
 const mins = (secs: number) => `${Math.max(1, Math.round(secs / 60))} min`;
 
 /** Every part of Workouts, as the list under the week opens them (FitApp.tsx openTo). */
-export type WeekGo = "build" | "empty" | "templates" | "programs" | "types" | "library" | "videos" | "maxes" | "history" | "stats" | "extras" | "gym" | "scan" | "gyms" | "ask" | "coach" | "all";
-export const WEEK_GO_TITLE: Partial<Record<WeekGo, string>> = { programs: "Programs", types: "Train by type", videos: "Form videos", history: "History", stats: "Stats", extras: "Your split", all: "Everything in Workouts" };
+export type WeekGo = "build" | "empty" | "templates" | "programs" | "types" | "library" | "videos" | "maxes" | "history" | "stats" | "extras" | "gym" | "scan" | "gyms" | "ask" | "coach" | "all" | "form" | "steps" | "buddy";
+export const WEEK_GO_TITLE: Partial<Record<WeekGo, string>> = { programs: "Workout programs", types: "Train by type", videos: "Form videos", history: "History", stats: "Stats", extras: "Your split", all: "Everything in Workouts" };
+// Each kind of thing in its own area (the owner, Dec 31, 2026: "some may click template and think it's for made
+// templates, or build a workout and think it's the fitness library, those needs to be in different areas and workout
+// programs button needs to be in that area"): ready-made plans, the workouts you make, the exercise library and gym
+// tools, tracking (with Stats and Steps, once their own plugins), and the workout buddy.
 const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }[] = [
-  // Programs first (the owner, Dec 11, 2026: "move programs as the first one, right above build a workout").
-  { title: "Train", items: [
-    ["programs", "Programs", "Step-by-step plans for every goal and level", CalendarRange],
-    ["build", "Build a workout", "Pick exercises, sets and reps, then start or save", SquarePen],
+  { title: "Workout programs", items: [
+    ["programs", "Workout programs", "Ready-made plans for every goal and level, week by week", CalendarRange],
+    ["types", "Train by type", "Recovery map, runs, HIIT, yoga and more", LayoutGrid],
+  ] },
+  { title: "Your workouts", items: [
+    ["build", "Build a workout", "Make your own: pick exercises, sets and reps", SquarePen],
+    ["templates", "My saved workouts", "Workouts you built or saved, one tap to start", ClipboardList],
     ["empty", "Empty workout", "Start now and add exercises as you go", Plus],
-    ["templates", "Templates", "Your saved workouts, one tap to start", ClipboardList],
-    ["types", "Train by type", "Recovery map, runs, form check, HIIT, yoga", LayoutGrid],
-    ["library", "Exercises", "Every exercise, with how to do it", Search],
+  ] },
+  { title: "Exercise library & gym", items: [
+    ["library", "Exercise library", "Every exercise, with how to do it", Search],
     ["videos", "Form videos", "Watch the big lifts done right", Video],
+    ["form", "Form check", "The camera coaches each rep", ScanFace],
+    ["scan", "Gym machines", "Point the camera at a machine to learn it", ScanLine],
+    ["gym", "My gym", "Workouts use only its equipment", Dumbbell],
+    ["gyms", "Gyms near me", "Map, hours and how busy", MapPin],
   ] },
   { title: "Track", items: [
+    ["stats", "Stats", "Volume, records, calories and weight", BarChart3],
+    ["steps", "Steps", "Daily steps and your week", Footprints],
     ["maxes", "Maxes", "Your best on every lift", Trophy],
     ["history", "History", "Every workout you've finished", History],
-    ["stats", "Stats", "Your totals and how they're going", BarChart3],
     ["extras", "Your split", "Your weekly split and any trip", CalendarRange],
   ] },
-  { title: "Gym and help", items: [
-    ["gym", "My gym", "Workouts use only its equipment", Dumbbell],
-    ["scan", "Scan a machine", "Point the camera at it to find its exercises", ScanLine],
-    ["gyms", "Gyms near me", "Map, hours and how busy", MapPin],
+  { title: "Buddy & help", items: [
+    ["buddy", "Workout buddy", "Your circle and a buddy to keep you going", Users],
     ["ask", "Ask Fit", "Ask anything about training", Sparkles],
     ["coach", "Find a trainer", "A real person: in person, live video or online", UserRound],
     ["all", "Everything on one page", "All of Workouts in one long page", LayoutGrid],

@@ -19,7 +19,7 @@ test("each thing opens its tracker", () => {
   assert.equal(trackerForPart("water"), "life-fit-water");
   assert.equal(trackerForPart("sleep"), "life-fit-sleep");
   assert.equal(trackerForPart("meds"), "life-fit-meds");
-  assert.equal(trackerForPart("coach"), "life-fit-coach");
+  assert.equal(trackerForPart("progress"), "life-fit-workouts"); // Fitness Stats is inside Workouts (Dec 31, 2026)
   assert.equal(trackerForPart(null), "life-fit-food");
   assert.equal(homeFitTracker(["life-fit-water", "life-fit-food"]), "life-fit-food");
   assert.equal(homeFitTracker(["life-fit-water"]), "life-fit-water");
@@ -28,7 +28,7 @@ test("each thing opens its tracker", () => {
   assert.equal(trackerForPart(partForAction("train")), "life-fit-workouts");
   assert.equal(trackerForPart(partForAction("weigh-in")), "life-fit-food");
   assert.equal(fitTrackersOn({ fitInstalled: [] }), false);
-  assert.equal(fitTrackersOn({ fitInstalled: ["life-fit-steps"] }), true);
+  assert.equal(fitTrackersOn({ fitInstalled: ["life-fit-workouts"] }), true);
 });
 
 test("nothing in LifeHub opens the old app", () => {

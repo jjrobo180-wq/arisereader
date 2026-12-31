@@ -13,10 +13,12 @@ import { RECIPE_TAGS, addDays, addToGroceries, cookbooks, fillWeek, findRecipes,
 import type { SectionProps } from "./ui";
 import { QpButton, QpCard, QpCheck, QpChips, QpEmpty, QpField, QpHead, QpIconButton, QpPage, QpRow, QpSection, QpSheet, QpTabs, QpTag } from "../quiet-plugin/QuietKit";
 import { LibraryPage, LibraryTab } from "./RecipeLibrary";
+import { HEALTHY_TAGS, healthyAsLibrary, healthyRecipes, healthyTagName, macrosOf } from "@shared/healthyRecipes";
+import type { RecipeTag } from "@shared/fitRecipes";
 import { libraryToDraft, type LibraryRecipe } from "@shared/recipeLibrary";
 import "./recipes.css";
 
-type Tab = "discover" | "recipes" | "books" | "week";
+type Tab = "discover" | "healthy" | "recipes" | "books" | "week";
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 const SLOT_NAME: Record<MealSlot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 const TINTS = ["#fbecdd", "#e7f3f8", "#edf3ec", "#fbf3db", "#f6f3f9", "#fdebec", "#eeeae4"];
@@ -90,9 +92,10 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
   return <QpPage testId="recipes-app" className="rcp">
     <QpHead trail="Plugins" title="Recipes" sub={recipes.length ? `${recipes.length} recipe${recipes.length === 1 ? "" : "s"}${books.length ? ` in ${books.length} cookbook${books.length === 1 ? "" : "s"}` : ""}` : undefined}
       actions={<QpButton kind="main" onClick={() => setEditing({})} testId="recipes-new"><Plus size={16} />New recipe</QpButton>} />
-    <QpTabs value={tab} onChange={setTab} label="Recipes pages" tabs={[{ id: "discover", label: "Discover", testId: "recipes-tab-discover" }, { id: "recipes", label: "My recipes", testId: "recipes-tab-recipes" }, { id: "books", label: "Cookbooks", testId: "recipes-tab-books" }, { id: "week", label: "This week", testId: "recipes-tab-week" }]} />
+    <QpTabs value={tab} onChange={setTab} label="Recipes pages" tabs={[{ id: "discover", label: "Discover", testId: "recipes-tab-discover" }, { id: "healthy", label: "Healthy", testId: "recipes-tab-healthy" }, { id: "recipes", label: "My recipes", testId: "recipes-tab-recipes" }, { id: "books", label: "Cookbooks", testId: "recipes-tab-books" }, { id: "week", label: "This week", testId: "recipes-tab-week" }]} />
 
     {tab === "discover" && <LibraryTab token={token} today={today} savedTitles={savedTitles} onOpen={setLibOpen} />}
+    {tab === "healthy" && <HealthyTab onOpen={setLibOpen} savedTitles={savedTitles} />}
     {tab === "recipes" && <RecipeList recipes={recipes} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} onOpen={setOpenId} onNew={() => setEditing({})} onLink={() => setEditing({ source: "" })} />}
     {tab === "books" && <Books recipes={recipes} books={books} onPick={(b) => { setFilter(`book:${b}`); setQuery(""); setTab("recipes"); }} onOpen={setOpenId} />}
     {tab === "week" && <Week family={family} today={today} monday={monday} setMonday={setMonday} onOpen={setOpenId} onPlan={(date, slot) => setPlanFor({ date, slot })}
@@ -398,4 +401,18 @@ function PlanSheet({ family, pick, monday, onClose, onSave }: { family: Family; 
       </>}
     </div>
   </QpSheet>;
+}
+
+/** Healthy (Dec 31, 2026): recipes with calories and macros a serving, once the Healthy Recipes plugin. */
+function HealthyTab({ onOpen, savedTitles }: { onOpen: (r: LibraryRecipe) => void; savedTitles: Set<string> }) {
+  const [tag, setTag] = useState<RecipeTag | "">("");
+  const list = healthyRecipes(tag);
+  return <div data-testid="recipes-healthy">
+    <p className="qp-muted" style={{ margin: "12px 2px 4px" }}>Recipes with their calories and macros for one serving. Open one to cook it, shop for it or save it to your recipes.</p>
+    <div className="rcp-chips"><QpChips value={tag} onChange={(v) => setTag(v === tag ? "" : v)} options={HEALTHY_TAGS.map((t) => [t, healthyTagName(t)] as [RecipeTag, string])} scroll label="Kind" /></div>
+    <QpSection title={`${list.length} healthy recipes`}>
+      {list.map((r) => <QpRow key={r.id} title={r.name} sub={`${r.mins} min · ${macrosOf(r)}`} onClick={() => onOpen(healthyAsLibrary(r))} testId={`healthy-${r.id}`}
+        end={savedTitles.has(r.name.toLowerCase()) ? <QpTag tone="ok">Saved</QpTag> : undefined} />)}
+    </QpSection>
+  </div>;
 }
