@@ -6,9 +6,13 @@
 //   places  up to 6 more towns, to switch between with one tap.
 //   alert   tomorrow's morning heads-up (rain, snow, real cold or heat), written by the page when it reads the
 //           forecast (shared/weatherPlan.ts morningHeadsUp), sent at the morning time by the hub's reminders.
+import { cleanWeatherNotify, type WeatherNotify } from "./weatherNotify";
+
 export type WeatherStyle = "simple" | "poster";
 export type WeatherHeadsUp = { date: string; title: string; body: string };
-export type WeatherPrefs = { place: string; unit: "F" | "C"; style?: WeatherStyle; places?: string[]; alert?: WeatherHeadsUp };
+//   notify  the Weather notifications chosen on the page (shared/weatherNotify.ts); the server sends them. When on, the
+//           older morning heads-up (alert) is not sent as well.
+export type WeatherPrefs = { place: string; unit: "F" | "C"; style?: WeatherStyle; places?: string[]; alert?: WeatherHeadsUp; notify?: WeatherNotify };
 
 export const WEATHER_STYLES: readonly { id: WeatherStyle; label: string }[] = [
   { id: "simple", label: "Simple" },
@@ -37,6 +41,7 @@ export function cleanWeatherPrefs(raw: unknown): WeatherPrefs {
   const a = w.alert && typeof w.alert === "object" ? (w.alert as Record<string, unknown>) : null;
   if (a && typeof a.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.date) && typeof a.title === "string" && a.title.trim())
     out.alert = { date: a.date, title: a.title.slice(0, 80), body: typeof a.body === "string" ? a.body.slice(0, 160) : "" };
+  if (w.notify && typeof w.notify === "object") out.notify = cleanWeatherNotify(w.notify);
   return out;
 }
 

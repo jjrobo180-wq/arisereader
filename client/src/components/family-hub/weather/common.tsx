@@ -15,6 +15,7 @@ import { useMarqueeHere } from "@/lib/useMarqueeHere";
 import { useLifeFeed } from "../useLifeFeed";
 import type { SectionProps } from "../ui";
 import { QpButton, QpChips, QpEmpty, QpHead, QpIconButton, QpPage } from "../../quiet-plugin/QuietKit";
+import { WeatherNotifyPanel } from "./WeatherNotifyPanel";
 import "./weather.css";
 
 /** A line icon for an Open-Meteo weather code (the moon for a clear night). */
@@ -111,6 +112,7 @@ export function WeatherShell({ family, setFamily, testId, children }: SectionPro
       {townForm}
       {state ?? (w ? <div data-weather-style={style} data-testid="weather-style">
         {children({ w, style, prefs, setStyle: (s) => setPrefs({ style: s }), setUnit: (unit) => setPrefs({ unit }), refresh, busy: feed.busy, places: style === "poster" ? places : null })}
+        <WeatherNotifyPanel prefs={prefs} onChange={(notify) => setPrefs({ notify })} />
         <p className="qw-credit">Weather data by Open-Meteo.com</p>
       </div> : null)}
     </QpPage>

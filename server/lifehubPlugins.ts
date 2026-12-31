@@ -3,7 +3,7 @@
 // is cached, so a busy morning costs one request per feed, and an old copy is served if a feed is down.
 import type { Express, RequestHandler } from "express";
 import { isTranslation } from "../shared/bibleDaily";
-import { cleanPlace, cleanReference, cleanWord, parseBiblePassage, parseDefinition, parseForecast, parseMostRead, parseOnThisDay, parseTrendsRss } from "../shared/lifePlugins";
+import { cleanPlace, cleanReference, cleanWord, parseBiblePassage, parseDefinition, parseForecast, parseMostRead, parseOnThisDay, parseTrendsRss, type Forecast } from "../shared/lifePlugins";
 
 const UA = "AriseLifeHub/1.0 (https://arisereader.onrender.com)";
 const cache = new Map<string, { at: number; value: unknown }>();
@@ -123,27 +123,41 @@ export function registerLifehubPluginRoutes(app: Express, authMiddleware: Reques
     const coords = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && req.query?.lat !== "" ? { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 } : null;
     if (!place && !coords) return res.status(400).json({ message: "Type your town or city." });
     try {
-      const where = coords ? { value: { ...coords, name: place || "Your location" } } : await cached(`geo:${place.toLowerCase()}`, 30 * 86_400_000, async () => {
-        const json: any = await (await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place.split(",")[0])}&count=10&language=en&format=json`)).json();
-        const results: any[] = Array.isArray(json?.results) ? json.results : [];
-        // "Denver, CO" or "Paris, France": prefer the result whose state or country matches the part after the comma.
-        const hint = place.includes(",") ? place.split(",").slice(1).join(",").trim().toLowerCase() : "";
-        const best = results.find((r) => hint && [r.admin1, r.country, r.country_code].some((x: unknown) => typeof x === "string" && (x.toLowerCase() === hint || x.toLowerCase().startsWith(hint)))) ?? results[0];
-        return best ? { lat: Number(best.latitude), lon: Number(best.longitude), name: [best.name, best.admin1, best.country_code].filter(Boolean).join(", ") } : null;
-      });
-      if (!where.value) return res.status(404).json({ message: `We couldn't find “${place}”. Try adding the state, like Denver, CO.` });
-      const { lat, lon, name } = where.value;
-      const got = await cached(`weather2:${lat.toFixed(2)},${lon.toFixed(2)}:${unit}`, 15 * 60_000, async () => {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,wind_direction_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max,precipitation_sum,snowfall_sum&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""}`;
-        const forecast = parseForecast(await (await get(url)).json(), name, unit);
-        if (!forecast) throw new Error("weather answer was not readable");
-        return forecast;
-      });
+      const forecast = await forecastFor(place, unit, coords);
       res.set("Cache-Control", "private, max-age=600");
-      return res.json(got.value);
+      return res.json(forecast);
     } catch (error: any) {
+      if (error?.status === 404) return res.status(404).json({ message: error.message });
       console.error("[lifehub] weather:", error?.message);
       return res.status(503).json({ message: "The weather can't be reached right now. Try again in a minute." });
     }
   });
+}
+
+/** The forecast for a town or for coordinates, cached 15 minutes (the Weather page and its notifications,
+ *  server/weatherNotify.ts). Throws with status 404 when the town can't be found. */
+export async function forecastFor(place: string, unit: "F" | "C", coords: { lat: number; lon: number } | null = null): Promise<Forecast> {
+  const where = { value: coords ? { ...coords, name: place || "Your location" } : await whereIs(place) };
+  if (!where.value) throw Object.assign(new Error(`We couldn't find “${place}”. Try adding the state, like Denver, CO.`), { status: 404 });
+  const { lat, lon, name } = where.value;
+  const got = await cached(`weather2:${lat.toFixed(2)},${lon.toFixed(2)}:${unit}`, 15 * 60_000, async () => {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,wind_direction_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max,precipitation_sum,snowfall_sum&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""}`;
+    const forecast = parseForecast(await (await get(url)).json(), name, unit);
+    if (!forecast) throw new Error("weather answer was not readable");
+    return forecast;
+  });
+  return got.value;
+}
+
+/** Where a typed town is: its coordinates and full name (Open-Meteo's geocoder), cached 30 days. Null when not found. */
+export async function whereIs(place: string): Promise<{ lat: number; lon: number; name: string } | null> {
+  const got = await cached(`geo:${place.toLowerCase()}`, 30 * 86_400_000, async () => {
+    const json: any = await (await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place.split(",")[0])}&count=10&language=en&format=json`)).json();
+    const results: any[] = Array.isArray(json?.results) ? json.results : [];
+    // "Denver, CO" or "Paris, France": prefer the result whose state or country matches the part after the comma.
+    const hint = place.includes(",") ? place.split(",").slice(1).join(",").trim().toLowerCase() : "";
+    const best = results.find((r) => hint && [r.admin1, r.country, r.country_code].some((x: unknown) => typeof x === "string" && (x.toLowerCase() === hint || x.toLowerCase().startsWith(hint)))) ?? results[0];
+    return best ? { lat: Number(best.latitude), lon: Number(best.longitude), name: [best.name, best.admin1, best.country_code].filter(Boolean).join(", ") } : null;
+  });
+  return got.value;
 }
