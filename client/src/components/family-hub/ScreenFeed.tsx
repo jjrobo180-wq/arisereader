@@ -271,7 +271,7 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
   return <div className="mx-auto w-full max-w-2xl py-6" data-testid="screen-feed">
     <div className="relative overflow-hidden rounded-[24px] bg-[#0b0b0f] px-5 pb-6 pt-5 text-white sm:px-7">
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,.35),transparent_65%)]" />
-      <div className="relative flex items-center gap-2.5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b45309]"><Clapperboard size={20} /></span><p className="text-[26px] font-black tracking-tight">Arise Movies</p></div>
+      <div className="relative flex items-center gap-2.5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b45309]"><Clapperboard size={20} /></span><p className="text-[26px] font-black tracking-tight">Movie & Show Trailers</p></div>
       <p className="relative mt-2 text-[15px] leading-snug text-white/75">Movies and shows, one trailer at a time. Swipe up for the next. It learns what you like as you go, so it gets better every time you open it.</p>
       {ready === false ? <p className="relative mt-5 rounded-2xl bg-white/5 p-4 text-sm text-white/75" data-testid="screen-not-ready">Arise Movies can't reach its movie library right now. Try again in a little while.</p>
         : onboarding ? <div className="relative mt-5">

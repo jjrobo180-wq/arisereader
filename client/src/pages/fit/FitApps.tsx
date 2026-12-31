@@ -305,7 +305,7 @@ export function WaterApp({ data, update, say, inline, onClose }: { data: FitData
   const [picking, setPicking] = useState(false);
   const setBottles = (list: WaterBottle[], mainId?: string) => update((d) => ({ ...d, bottles: list.length ? { list, ...(mainId && list.some((x) => x.id === mainId) ? { main: mainId } : {}) } : undefined }));
   const addBottle = (x: WaterBottle) => { if (!mine.some((y) => y.id === x.id)) setBottles([...mine, x].slice(0, 12), data.bottles?.main ?? (mine.length ? undefined : x.id)); setPicking(false); say(`${bottleName(x)} added.`); };
-  return <Sheet title="Water" onClose={onClose} inline={inline} testId="fit-water">
+  return <Sheet title="Water Tracker" onClose={onClose} inline={inline} testId="fit-water">
     <Card className="!p-5"><div className="flex items-center gap-5">
       <div className="relative h-[150px] w-[96px] shrink-0 overflow-hidden rounded-b-[28px] rounded-t-[12px]" style={{ background: C.card2, boxShadow: `inset 0 0 0 2px ${C.line}` }} role="img" aria-label={`${Math.round(pct * 100)}% of today's water goal`}>
         <div className="absolute inset-x-0 bottom-0 transition-all duration-700" style={{ height: `${pct * 100}%`, background: "linear-gradient(180deg,#60a5fa,#1d4ed8)" }}><div className="absolute inset-x-0 top-0 h-2 opacity-60" style={{ background: "radial-gradient(60% 100% at 50% 0%, #bfdbfe, transparent)" }} /></div>
@@ -417,7 +417,7 @@ export function ReadinessRing({ data, size = 110 }: { data: FitData; size?: numb
 export function RecoveryApp({ data, inline, onClose, onBodyMap, onSleep, onYoga }: { data: FitData; inline?: boolean; onClose: () => void; onBodyMap: () => void; onSleep: () => void; onYoga: () => void }) {
   const r = readiness(data);
   const rec = useMemo(() => recovery(data.workouts), [data.workouts]);
-  return <Sheet title="Recovery" onClose={onClose} inline={inline} testId="fit-recovery">
+  return <Sheet title="Workout Recovery" onClose={onClose} inline={inline} testId="fit-recovery">
     <Card className="!p-5" testId="fit-readiness"><div className="flex items-center gap-4"><ReadinessRing data={data} size={120} />
       <div className="min-w-0 flex-1"><p className="text-[12px] tracking-[.14em]" style={{ ...display, color: C.dim }}>Readiness today</p><p className="mt-0.5 text-[28px] leading-none" style={display}>{r.word}</p><p className="mt-1.5 text-[13px] leading-snug" style={{ color: C.steel }}>{r.advice}</p></div></div>
       <div className="mt-4 space-y-2">{r.parts.map((p) => <div key={p.label}><div className="flex items-center gap-2 text-[13px]"><span className="w-[120px] shrink-0 font-semibold">{p.label}</span>

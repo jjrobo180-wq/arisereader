@@ -155,7 +155,7 @@ export default function DropApp({ say, token }: Props) {
 
   return <div className="space-y-6" data-testid="drop-app">
     <div>
-      <h2 className="text-lg font-black text-slate-900">Drop</h2>
+      <h2 className="text-lg font-black text-slate-900">Send Files to Your Devices</h2>
       <p className="mt-1 text-sm text-slate-500">Send a file to anyone with a code, a QR code, or a link. They don't need an Arise account: the link opens the picture or document right in their browser, ready to view or download, as many times as they need until it expires.</p>
     </div>
 

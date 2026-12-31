@@ -655,7 +655,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
     <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-white text-slate-900">
       <div className="px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
         <div className="flex items-end justify-between gap-3 border-b border-slate-200 pb-3">
-          <p className="text-[38px] font-extrabold leading-none tracking-[-0.02em] sm:text-[48px]">Arise Wiki</p>
+          <p className="text-[38px] font-extrabold leading-none tracking-[-0.02em] sm:text-[48px]">Wikipedia Feed</p>
           <p className="shrink-0 pb-1 text-right text-[11px] font-bold uppercase leading-tight tracking-[.14em] text-slate-500">{new Date().toLocaleDateString(undefined, { weekday: "long" })}<br />{new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
         </div>
         <p className="mt-3 max-w-2xl text-[15px] leading-snug text-slate-600">Every article on Wikipedia, one swipe at a time. It learns what you like as you read.</p>

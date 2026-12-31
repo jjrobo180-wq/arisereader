@@ -27,7 +27,7 @@ export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m:
   return <div className="min-h-[100dvh] w-full" style={{ background: B.bg, color: B.ink, fontFamily: FONT }} data-testid="buddy-home">
     <div className="mx-auto grid min-h-[100dvh] max-w-6xl items-center gap-10 px-5 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-10">
       <div>
-        <div className="flex items-center gap-3"><BuddyMark size={56} /><p className="flex-1 text-[38px] font-semibold" style={{ fontFamily: BRAND_FONT }}>TTS Buddy</p><InfoButton testId="buddy-info-home" /></div>
+        <div className="flex items-center gap-3"><BuddyMark size={56} /><p className="flex-1 text-[38px] font-semibold" style={{ fontFamily: BRAND_FONT }}>Read-Aloud Worksheets</p><InfoButton testId="buddy-info-home" /></div>
         <h1 className="mt-6 text-[34px] font-semibold leading-[1.1] sm:text-[44px]" style={{ fontFamily: BRAND_FONT }}>Worksheets that read themselves out loud.</h1>
         <p className="mt-4 max-w-lg text-[18px] leading-relaxed" style={{ color: B.dim }}>A teacher snaps a paper worksheet. Each student hears it one question at a time, every word lit up as it's read, with hints and easier words a tap away. No accounts for students.</p>
         <div className="mt-8 grid max-w-lg gap-4">{wide ? [student, teacher] : [teacher, student]}</div>

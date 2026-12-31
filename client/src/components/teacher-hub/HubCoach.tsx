@@ -48,7 +48,7 @@ export default function HubCoach({ workspace, setWorkspace, today, makeId, say, 
 
   return <div className="mx-auto max-w-4xl space-y-5 pb-10" data-testid="teach-coach">
     <div>
-      <h1 className="text-2xl font-black tracking-tight text-slate-950">Coach</h1>
+      <h1 className="text-2xl font-black tracking-tight text-slate-950">Teaching Coach</h1>
       <p className="mt-1 text-sm text-slate-600">Help explaining it right now, what works for each student, and how to explain a lesson before you teach it.</p>
     </div>
     <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Coach">

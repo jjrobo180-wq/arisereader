@@ -65,7 +65,7 @@ export function FastingSheet({ data, update, onClose, inline }: { data: FitData;
   const streak = fastingStreak(f);
   const done = f.log.filter((x) => Date.parse(x.end) - Date.parse(x.start) >= x.goalH * 3_600_000).length;
   const longest = Math.max(0, ...f.log.map((x) => Date.parse(x.end) - Date.parse(x.start)));
-  return <Sheet title="Fasting" onClose={onClose} testId="fit-fasting" inline={inline}>
+  return <Sheet title="Fasting Timer" onClose={onClose} testId="fit-fasting" inline={inline}>
     <div className="mt-4 grid place-items-center">
       <Ring value={st.active ? st.pct : 0} goal={1} size={260} stroke={18} glow>
         <div>

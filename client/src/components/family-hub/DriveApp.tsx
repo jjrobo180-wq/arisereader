@@ -244,7 +244,7 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
     {/* Header: name, storage, upload */}
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight text-slate-950">Drive</h1>
+        <h1 className="text-xl font-bold tracking-tight text-slate-950">Photo & File Storage</h1>
         <div className="mt-1 flex items-center gap-2 text-xs text-slate-500" data-testid="drive-meter">
           <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200" role="meter" aria-label="Drive storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meter.percent}>
             <span className={`block h-full rounded-full ${meter.nearlyFull ? "bg-amber-500" : "bg-slate-700"}`} style={{ width: `${meter.percent}%` }} /></span>

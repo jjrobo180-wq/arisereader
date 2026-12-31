@@ -37,7 +37,7 @@ export function MedsApp({ data, update, say, inline, onClose }: { data: FitData;
   const remove = (id: string) => { set((x) => ({ ...x, list: x.list.filter((y) => y.id !== id) })); setEditing(null); };
   const taken = doses.filter((d) => d.status === "taken").length;
 
-  return <Sheet title="Medicine" onClose={onClose} inline={inline} testId="fit-meds" right={<button type="button" onClick={() => setEditing(blank())} className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.lime, color: "var(--fit-on-accent)" }} aria-label="Add a medicine" data-testid="fit-meds-add"><Plus className="h-5 w-5" /></button>}>
+  return <Sheet title="Medicine Tracker" onClose={onClose} inline={inline} testId="fit-meds" right={<button type="button" onClick={() => setEditing(blank())} className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.lime, color: "var(--fit-on-accent)" }} aria-label="Add a medicine" data-testid="fit-meds-add"><Plus className="h-5 w-5" /></button>}>
     <div className="flex items-center justify-between gap-2">
       <button type="button" onClick={() => setDate(shift(date, -1))} aria-label="Day before" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }}><ChevronLeft className="h-5 w-5" /></button>
       <button type="button" onClick={() => setDate(today)} className="text-[17px] font-semibold">{date === today ? "Today" : pretty(date)}</button>
