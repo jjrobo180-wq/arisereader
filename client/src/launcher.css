@@ -52,7 +52,7 @@
 .launch-dock { position: fixed; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom, 0px)); height: 76px; box-sizing: border-box; padding: 0 8px;
   border-radius: 30px; background: rgba(36, 40, 74, .82); -webkit-backdrop-filter: saturate(160%) blur(20px); backdrop-filter: saturate(160%) blur(20px);
   display: flex; align-items: center; justify-content: space-around; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
-.launch-dock > button { width: min(52px, 14vw); height: min(52px, 14vw); border: 0; border-radius: 15px; background: rgba(255, 255, 255, .14); color: #ffffff; display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent; }
+.launch-dock > button { width: min(50px, 12.4vw); height: min(50px, 12.4vw); border: 0; border-radius: 15px; background: rgba(255, 255, 255, .14); color: #ffffff; display: grid; place-items: center; padding: 0; -webkit-tap-highlight-color: transparent; }
 .launch-dock > button svg { width: 24px; height: 24px; }
 .launch-dock > button[aria-current="page"] { background: #ffffff; color: #1b1f3b; }
 .launch-dock > .launch-dock-add { background: #7c4dff; }

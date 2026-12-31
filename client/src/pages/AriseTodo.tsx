@@ -2414,6 +2414,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}
       onTasks={() => { closeApps(); setStore(false); setAddMenu(false); goSection("tasks"); }}
+      store={store} onStore={() => { closeApps(); setAddMenu(false); setStoreOpenApp(null); setStore(true); }}
       calendar={shown === "calendar" && !notesAppOpen && !store} notes={shown === "notes" && !notesAppOpen && !store}
       onCalendar={() => { closeApps(); setStore(false); setAddMenu(false); goSection("calendar"); }}
       onNotes={() => { closeApps(); setStore(false); setAddMenu(false); goSection("notes"); }}

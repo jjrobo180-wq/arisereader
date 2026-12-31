@@ -101,3 +101,10 @@ test("search and the bell's pop-up in Marquee's style, the pop-up a small popove
   const skins = read("client/src/components/notifSkins.css");
   assert.match(skins, /\.hub-notif\[data-skin="marquee"\] \{ width: min\(360px, calc\(100vw - 24px\)\) !important; max-height: min\(62vh, 520px\) !important; \}/);
 });
+
+test("the Plugin Store is on every bottom bar, in every look and every hub (Dec 31, 2026)", () => {
+  const bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
+  assert.equal((bar.match(/data-testid=\{id\("tab-store"\)\}/g) || []).length, 4); // Spotlight, White, Arise OS, the floating bar
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(f), /store=\{store\} onStore=\{\(\) => \{ closeApps\(\); setAddMenu\(false\); setStoreOpenApp\(null\); setStore\(true\); \}\}/, f);
+  assert.match(read("client/src/spotlight.css"), /\.spot-bar \{[^}]*grid-auto-flow: column; grid-auto-columns: minmax\(0, 1fr\);/);
+});

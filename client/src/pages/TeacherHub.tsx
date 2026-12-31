@@ -2778,9 +2778,10 @@ function TeacherHubPage() {
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
       {canUseHub && loaded && !loadError && !needsPlan && <PluginSwitcherHost hub="work" storeKey={space ? `work:${space.id}` : "work"} items={phoneLookItems} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />}
       {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
-        home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
+        home={group.id === "home" && !store} tasks={tab === "tasks" && !store} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
+        store={store} onStore={() => { closeApps(); setAddMenu(false); setStoreOpenApp(null); setStore(true); }}
         calendar={tab === "calendar"} notes={tab === "notes"}
         onCalendar={visible.calendar !== false ? () => { setAddMenu(false); goTab("calendar"); } : undefined}
         onNotes={visible.notes !== false ? () => { setAddMenu(false); goTab("notes"); } : undefined}

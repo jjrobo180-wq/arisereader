@@ -4,7 +4,7 @@
 import { WALLPAPERS, wallpaperOf } from "@shared/launcher";
 import { useEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
-import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
+import { CheckSquare, Home, LayoutGrid, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
 import { useAiOff } from "@/lib/aiOff";
 import { initialsOf } from "@shared/spotlight";
@@ -20,7 +20,7 @@ const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch, wallpaper, onWallpaper, onSwitcher }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, store = false, onStore, onPlugins, lookNow, onPickLook, calendar = false, notes = false, onCalendar, onNotes, onSearch, wallpaper, onWallpaper, onSwitcher }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -36,6 +36,9 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): Plugins opens that look's menu (PhoneLookMenu)
    *  instead of the app drawer, the + takes the look's color, and Mac Finder and Night have their own You menus. */
   look?: PhoneLook | null; pluginsOpen?: boolean; onPlugins?: () => void;
+  /** The Plugin Store, on every bar in every look and hub (the owner, Dec 31, 2026: "for all the menus on all the themes
+   *  on all hubs … add plugin store to the menu"): whether it's open, and opening it. */
+  store?: boolean; onStore?: () => void;
   /** Opens the plugin switcher (hub-pieces/PluginSwitcher.tsx): swipe up on the bar, or hold Plugins. */
   onSwitcher?: () => void;
   /** Night mode: Lilac keeps its own menu at night (Dec 8, 2026) and takes Night's dark You sheet. */ night?: boolean;
@@ -85,7 +88,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     onContextMenu: (e: RMouseEvent) => { if ((e.target as Element).closest?.('[data-testid$="tab-apps"]')) e.preventDefault(); },
   } : {};
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
-  const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
+  const tab = (active: boolean) => `relative flex min-h-12 min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   // Spotlight (the canvas "Spotlight theme", Dec 25, 2026): a flat bar across the bottom, white by day and near-black
   // at night, six even spots with a round black + in the middle and no word under it, and you as initials.
   // Marquee (Dec 29, 2026) has the same flat bar, in its own colors and poster type (marquee.css).
@@ -101,6 +104,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg>
     </button>
     <button type="button" onClick={() => (onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="0.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="0.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="0.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="0.8" /></>)}Plugins</button>
+    {onStore && <button type="button" onClick={() => { shut(); onStore(); }} aria-current={store ? "page" : undefined} data-testid={id("tab-store")}>{sIcon(<><path d="M5.5 7.5h13l-1 12.5h-11z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></>)}Store</button>}
     {ai && !aiOff ? <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" data-testid={id("tab-ai")}>{sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}AI</button> : <span aria-hidden />}
     <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-you")}>
       <span className="spot-bar-me" aria-hidden>{initials}</span>You
@@ -120,6 +124,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       {/* Plugins, right on the bar (the owner, Dec 29, 2026: "make the plugin button visible instead of the user having
           to go to settings then plugins"). Notes is the first square in it. */}
       <button type="button" onClick={() => { if (youOpen) setYouOpen(false); closeStore(); if (onPlugins) onPlugins(); else window.dispatchEvent(new Event(OPEN_APPS_EVENT)); }} aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>)}Plugins</button>
+      {onStore && <button type="button" onClick={() => { shut(); onStore(); }} aria-current={store ? "page" : undefined} data-testid={id("tab-store")}>{sIcon(<><path d="M5.5 7.5h13l-1 12.5h-11z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></>)}Store</button>}
       <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-more")}>{sIcon(<><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>)}More</button>
     </nav>
     {/* Hidden while the plugins or More are open, so it never sits on top of them. */}
@@ -145,6 +150,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className={addOpen ? "rotate-45" : ""}><path d="M12 5v14M5 12h14" /></svg></button>
     {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" data-testid={id("tab-ai")}>{sIcon(<path d="M12 3l2 5.5L19.5 10 14 12l-2 6-2-6-5.5-2L10 8.5z" />)}</button>}
     <button type="button" onClick={() => (onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-label="App Library" aria-expanded={pluginsOpen} aria-current={pluginsOpen ? "page" : undefined} data-testid={id("tab-apps")}>{sIcon(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" /></>)}</button>
+    {onStore && <button type="button" onClick={() => { shut(); onStore(); }} aria-label="Plugin Store" aria-current={store ? "page" : undefined} data-testid={id("tab-store")}>{sIcon(<><path d="M5.5 7.5h13l-1 12.5h-11z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></>)}</button>}
     <button type="button" onClick={() => { if (pluginsOpen && onPlugins) onPlugins(); if (!youOpen) closeStore(); setYouOpen(!youOpen); }} aria-label="Settings" aria-haspopup="dialog" aria-expanded={youOpen} aria-current={youOpen ? "page" : undefined} data-testid={id("tab-settings")}>{sIcon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>)}</button>
   </nav>;
   return <>
@@ -167,6 +173,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
           app drawer since the Home Screen for this theme already lists the plugins"). */}
       {look !== "marquee" && <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
         className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>}
+      {onStore && <button type="button" onClick={() => { shut(); onStore(); }} aria-current={store ? "page" : undefined} className={tab(store)} data-testid={id("tab-store")}><ShoppingBag className="h-[22px] w-[22px]" />Store</button>}
       {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(look ? !youOpen : true); /* the Plugin Store closes first: You opened under it (Dec 20, 2026) */ }} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
