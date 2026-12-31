@@ -6,7 +6,7 @@ import { FLOWS, type CycleLog, type Flow } from "./familyHub";
 
 export { SYMPTOMS, FLOWS };
 export type CycleEntry = { date: string; flow: Flow; symptoms: string[]; note: string };
-export type FitCycle = { entries: CycleEntry[]; /** Remind me a couple of days before the next period. */ remind: boolean };
+export type FitCycle = { entries: CycleEntry[]; /** Remind me a couple of days before the next period. */ remind: boolean; /** And when the fertile window starts (Dec 31, 2026). */ remindFertile?: boolean };
 
 const isDay = (k: unknown): k is string => typeof k === "string" && /^\d{4}-\d{2}-\d{2}$/.test(k);
 
@@ -18,7 +18,7 @@ export function cleanCycle(raw: any): FitCycle | undefined {
     symptoms: (Array.isArray(e.symptoms) ? e.symptoms : []).filter((s: unknown): s is string => typeof s === "string" && SYMPTOMS.includes(s)).slice(0, 12),
     note: typeof e.note === "string" ? e.note.trim().slice(0, 300) : "",
   })).filter((e: CycleEntry) => (seen.has(e.date) ? false : (seen.add(e.date), true))).filter(entryUsed).sort((a: CycleEntry, b: CycleEntry) => a.date.localeCompare(b.date)).slice(-1500);
-  return entries.length || raw.remind ? { entries, remind: !!raw.remind } : undefined;
+  return entries.length || raw.remind || raw.remindFertile ? { entries, remind: !!raw.remind, ...(raw.remindFertile ? { remindFertile: true } : {}) } : undefined;
 }
 
 export const entryUsed = (e: CycleEntry) => e.flow !== "none" || e.symptoms.length > 0 || !!e.note;
@@ -36,4 +36,43 @@ export const entryOn = (c: FitCycle | undefined, day: string): CycleEntry => c?.
 export function summaryOf(c: FitCycle | undefined, today: string): CycleSummary {
   const logs: CycleLog[] = (c?.entries ?? []).map((e) => ({ id: e.date, memberId: "me", date: e.date, flow: e.flow, symptoms: e.symptoms, note: e.note }));
   return cycleSummary(logs, "me", today);
+}
+
+// ─── Up to standard (Dec 31, 2026): history, patterns and reminders ───
+import { addDays as plusDays, daysBetween as between } from "./familyHub";
+
+/** Each past cycle: when it started, how long the period lasted, and how long the cycle ran (to the next start). */
+export function cycleHistory(s: CycleSummary): { start: string; periodDays: number; cycleDays: number | null }[] {
+  return s.periods.map((p, i) => ({ start: p.start, periodDays: p.days, cycleDays: s.periods[i + 1] ? between(p.start, s.periods[i + 1].start) : null })).reverse();
+}
+
+/** The symptoms logged most, and on which cycle days they usually come ("days 1–2"). */
+export function symptomPatterns(c: FitCycle | undefined, s: CycleSummary): { symptom: string; count: number; days: string }[] {
+  const starts = s.periods.map((p) => p.start);
+  const by = new Map<string, number[]>();
+  for (const e of c?.entries ?? []) {
+    if (!e.symptoms.length) continue;
+    const start = [...starts].reverse().find((x) => x <= e.date);
+    const day = start ? between(start, e.date) + 1 : null;
+    for (const sym of e.symptoms) { if (!by.has(sym)) by.set(sym, []); if (day && day <= 60) by.get(sym)!.push(day); else by.get(sym)!.push(0); }
+  }
+  return Array.from(by.entries()).map(([symptom, days]: [string, number[]]) => {
+    const known = days.filter((d) => d > 0).sort((a, b) => a - b);
+    const lo = known[Math.floor(known.length * 0.25)], hi = known[Math.floor(known.length * 0.75)];
+    return { symptom, count: days.length, days: known.length ? (lo === hi ? `day ${lo}` : `days ${lo}–${hi}`) : "" };
+  }).sort((a, b) => b.count - a.count).slice(0, 6);
+}
+
+export type CycleReminder = { id: number; date: string; title: string; body: string };
+/** The reminders to put on the phone: two days before the next period, the day it's due, and the fertile window. */
+export function cycleReminders(c: FitCycle | undefined, s: CycleSummary, today: string): CycleReminder[] {
+  const out: CycleReminder[] = [];
+  if (!s.nextStart || s.late) return out;
+  if (c?.remind) {
+    const before = plusDays(s.nextStart, -2);
+    if (before > today) out.push({ id: 950_001, date: before, title: "Period in about 2 days", body: "A heads-up from Period Tracker, so you're ready." });
+    if (s.nextStart > today) out.push({ id: 950_002, date: s.nextStart, title: "Period expected today", body: "Tap to log it when it starts." });
+  }
+  if (c?.remindFertile && s.fertileStart && s.fertileStart > today) out.push({ id: 950_003, date: s.fertileStart, title: "Fertile window starts today", body: `Through ${new Date(`${s.fertileEnd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" })}. An estimate, not birth control.` });
+  return out;
 }
