@@ -1266,8 +1266,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
    *  screen's one button stands in for the bar's Add and AI. Not in the Duo's book view, which has its own controls. */
   /** A look runs as its own system, everywhere but the Duo's book view and split-screen panes. */
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
-  const tabBar = osOn || (!tileMode && layout.menuSide === "tabs" && duo.mode !== "book");
-  const phoneSide = osOn ? "tabs" : tileMode ? "drawer" : layout.menuSide === "tabs" && !tabBar ? "drawer" : layout.menuSide;
+  // Tile has the floating black bar too (the owner, Dec 31, 2026: "Add to … tile theme").
+  const tabBar = osOn || ((tileMode || layout.menuSide === "tabs") && duo.mode !== "book");
+  const phoneSide = osOn || (tileMode && tabBar) ? "tabs" : tileMode ? "drawer" : layout.menuSide === "tabs" && !tabBar ? "drawer" : layout.menuSide;
   const [youOpen, setYouOpen] = useState(false);
   useEffect(() => {
     const before = document.title;
@@ -1280,6 +1281,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Design #19, the quiet side menu, in LifeHub, FamilyHub and every hub of your own (the owner, Dec 3, 2026; Classic
   // in Customize brings the old menu back): on a computer the top bar goes and the sidebar holds everything.
   const wideLife = useMinWidth(1024);
+  // Tile on a phone: one hub switcher, the one every other look has ("[L] LifeHub ⌄"), in the header in place of the
+  // row of hub icons, and no second hub row under it leaving a gap (the owner, Dec 31, 2026).
+  const tilePhone = tileMode && tabBar && !wideLife;
   // The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): the bottom bar's menus opened the way the computer's
   // menu style does on a phone. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideLife ? phoneLookOf(layout.menuLook, night) : null;
@@ -2328,13 +2332,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {/* The same header as WorkHub: the hub on the left, everything you do to it on the right. */}
     {!quiet && !phoneLook && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
-        <button type="button" onClick={() => setSection("home")} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label={`${hubTitle} home`}>
+        {tilePhone ? <PhoneRailStrip className="tile-hubline min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />
+        : <button type="button" onClick={() => setSection("home")} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label={`${hubTitle} home`}>
           <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone={familySpace ? "family" : "life"} accent={custom ? customSpace!.color : hubLooks[familySpace ? "family" : "life"]?.color || undefined} className="h-full w-full" /></span>
           <span className="min-w-0 truncate whitespace-nowrap text-[12.5px] font-extrabold tracking-tight text-slate-700 sm:text-[15px]" data-testid="hub-name">{hubTitle}</span>
-        </button>
+        </button>}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <DuoHeaderButton onOpen={() => { setCustomizeTab("duo"); setCustomizing(true); }} />
-          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} night={night} />}
+          {!tilePhone && (user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} night={night} />}
           <div className={layout.shortcut ? "contents" : "hidden sm:contents duo:hidden"}>
           {/* Not in the iPhone app: the app is the real thing, no Shortcut. */}{!isNativeApp() && <HeaderShortcut shortcut={layout.shortcut} choices={phoneItems} say={setMessage}
             onChange={(next) => setFamily((f) => { const { shortcut: _old, ...rest } = f.layout ?? layout; return { ...f, layout: next ? { ...rest, shortcut: next } : rest }; })} />}
@@ -2504,11 +2509,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </div>
       </aside>
 
-      <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" data-feel-pane="" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isPluginApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
+      <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" data-feel-pane="" data-tile-phone={tilePhone ? "" : undefined} className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isPluginApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
         {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-        {!osCore && !spotHome && !spotTasks && !mqHome && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
+        {tilePhone && !isPluginApp(shown) && moveButton && <div className="flex justify-end">{moveButton}</div>}
+        {!osCore && !spotHome && !spotTasks && !mqHome && !tilePhone && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
         {/* The first thing on Home in the quiet looks, as in WorkHub (the owner, Dec 3, 2026; LifeHub and FamilyHub match it Dec 13, 2026). */}
         {quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" />}
         {(quiet || phoneLook) && !spotHome && !spotTasks && !mqHome && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
