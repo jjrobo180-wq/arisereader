@@ -425,6 +425,22 @@ async function readAnyFile(deps: MailDeps, u: number, mailId: string, fileId: st
 }
 
 /** Emails scheduled for now or earlier go out. */
+/** A reply typed right on the notification (hold it down, Reply; the owner, Dec 31, 2026): sent to whoever wrote,
+ *  "Re:" on the subject and threaded under the email, like a reply written in Mail. */
+export async function quickReply(deps: MailDeps, u: number, id: string, text: string): Promise<{ ok: true } | { ok: false; message: string; status: number }> {
+  const body = String(text || "").trim().slice(0, 5000);
+  if (!body) return { ok: false, message: "Type a reply first.", status: 400 };
+  if (!/^[\w-]{4,60}$/.test(id)) return { ok: false, message: "That email wasn't found.", status: 404 };
+  const orig = await deps.store.getJson<Stored>(msgPath(u, id));
+  if (!orig) return { ok: false, message: "That email wasn't found.", status: 404 };
+  const to = orig.replyTo?.length ? orig.replyTo : [orig.from.email];
+  const subject = /^re:/i.test(orig.subject) ? orig.subject : `Re: ${orig.subject}`;
+  const saved = await saveDraft(deps, u, { to: to.join(", "), subject, html: textToHtml(body), replyOf: id });
+  if (!saved.ok) return saved;
+  const sent = await sendDraft(deps, u, saved.message.id);
+  return sent.ok ? { ok: true } : { ok: false, message: sent.message, status: sent.status };
+}
+
 export async function sendDue(deps: MailDeps): Promise<number> {
   const due = await serial(SCHED, async () => {
     const list = (await deps.store.getJson<{ u: number; id: string; at: string }[]>(SCHED)) ?? [];
@@ -624,6 +640,12 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
   }));
 
   /** Saves and sends (or schedules) in one go. */
+  // A reply from the notification itself (client/src/lib/applePush.ts).
+  app.post("/api/mail/quick-reply", auth, route(async (req, res, u) => {
+    const r = await quickReply(deps, u, String(req.body?.id || ""), String(req.body?.text || ""));
+    if (!r.ok) return res.status(r.status).json({ message: r.message });
+    res.json({ sent: true });
+  }));
   app.post("/api/mail/send", auth, route(async (req, res, u) => {
     const later = typeof req.body?.sendAt === "string" && Date.parse(req.body.sendAt) > deps.now() + 30000;
     const saved = await saveDraft(deps, u, req.body || {}, later ? "scheduled" : "drafts");

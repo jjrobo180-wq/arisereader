@@ -23,7 +23,7 @@ export type TeamChatDeps = {
   findUser(who: string): Promise<Person | null>;
   /** The family this person is in: its owner, name and members, or null. */
   familyOf(userId: number): Promise<{ ownerId: number; name: string; members: Person[] } | null>;
-  notify(userId: number, message: { title: string; body: string; url: string; tag: string }): Promise<unknown>;
+  notify(userId: number, message: { title: string; body: string; url: string; tag: string; reply?: { kind: "chat"; id: string } }): Promise<unknown>;
   files: { put(path: string, data: Buffer, type: string): Promise<void>; url(path: string, name: string): Promise<string | null> };
   /** The site's AI, answering in JSON. */
   ai(system: string, user: string): Promise<string>;
@@ -229,8 +229,8 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       if (!chatShouldNotify(st.notify, { chat: !!where.chat, direct, named, inThread, urgent, muted: st.muted.includes(conv), dnd: st.presence === "dnd" })) continue;
       const title = where.chat ? (direct ? me.name : `${me.name} in ${where.title}`) : `${me.name} in ${where.title}`;
       await deps.notify(o.id, st.notify.preview
-        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg, PREVIEW_MAX), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }
-        : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }).catch(() => {});
+        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg, PREVIEW_MAX), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}`, reply: { kind: "chat", id: conv } }
+        : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}`, reply: { kind: "chat", id: conv } }).catch(() => {});
     }
   }
 

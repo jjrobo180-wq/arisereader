@@ -163,6 +163,8 @@ export async function nativeReminderPermission(): Promise<"granted" | "denied" |
 
 let tapsInstalled = false;
 /** Tapping a reminder opens the screen it's about (its `url`). */
+/** The notification kind with a Reply box; the same id as the server's (server/applePush.ts). */
+export const REPLY_ACTIONS = "arise-reply";
 export function installReminderTaps(): void {
   if (tapsInstalled || !isNativeApp()) return;
   tapsInstalled = true;
@@ -172,7 +174,12 @@ export function installReminderTaps(): void {
   void startApplePush(false);
   try {
     // The buttons on a meal reminder (Nov 27, 2026): "Same as last time" logs it again; "Log it" opens the check-in on it.
-    void nativeCall(PLUGIN, NAME, "registerActionTypes", { types: [{ id: MEAL_ACTIONS, actions: [{ id: "same", title: "Same as last time", foreground: true }, { id: "log", title: "Log it", foreground: true }] }] }).catch(() => {});
+    // And Reply on an email or a message (Dec 31, 2026): hold the notification down, type, Send, as in Messages. The
+    // server marks those notifications with this kind (server/applePush.ts REPLY_CATEGORY); applePush.ts sends it.
+    void nativeCall(PLUGIN, NAME, "registerActionTypes", { types: [
+      { id: MEAL_ACTIONS, actions: [{ id: "same", title: "Same as last time", foreground: true }, { id: "log", title: "Log it", foreground: true }] },
+      { id: REPLY_ACTIONS, actions: [{ id: "reply", title: "Reply", input: true, inputButtonTitle: "Send", inputPlaceholder: "Reply…" }] },
+    ] }).catch(() => {});
     void nativeListen("LocalNotifications", "localNotificationActionPerformed", (e: any) => {
       let url = String(e?.notification?.extra?.url || "");
       if (!url) return;
