@@ -4,6 +4,7 @@
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
 import { cleanDailyMeals } from "./foodDiary";
 import { cleanPrepIngredients, cleanPrepReminder } from "./mealPrepPlus";
+import { cleanYogaPlan } from "./yogaPlus";
 import { MORE_PROGRAMS } from "./fitPrograms";
 import { cleanBottles, type BottlePrefs } from "./waterBottles";
 
@@ -72,6 +73,8 @@ export type FitData = {
   /** Meal prep: the week planned ahead (shared/fitMealPrep.ts). Same shape as the diary. */
   prep?: { start: string; foods: FoodEntry[]; /** A planned recipe's ingredients, by its entry (shared/mealPrepPlus.ts). */ ingredients?: import("./mealPrepPlus").PrepIngredients };
   prepReminder?: import("./mealPrepPlus").PrepReminder;
+  /** Yoga's favorites, 30-day challenge and daily reminder (shared/yogaPlus.ts). */
+  yoga?: import("./yogaPlus").YogaPlan;
   /** Items on the "Finish your day" checklist ticked by hand, by date (shared/fitChecklist.ts). */
   checks?: Record<string, string[]>;
   /** Maxes they've entered, as a history (shared/fitMaxes.ts). */
@@ -146,6 +149,8 @@ export function cleanFit(raw: any): FitData {
   if (raw.foodNotes && typeof raw.foodNotes === "object") { const n: Record<string, string> = {}; for (const [k, v] of Object.entries(raw.foodNotes).slice(-400)) if (day(k) && typeof v === "string" && v.trim()) n[k] = str(v, 600); if (Object.keys(n).length) d.foodNotes = n; }
   if (raw.prep && typeof raw.prep === "object" && day(raw.prep.start)) d.prep = { start: day(raw.prep.start), foods: (Array.isArray(raw.prep.foods) ? raw.prep.foods : []).slice(0, 400).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) })) };
   if (d.prep) { const ing = cleanPrepIngredients(raw.prep.ingredients, new Set(d.prep.foods.map((f) => f.id))); if (ing) d.prep.ingredients = ing; }
+  const yoga = cleanYogaPlan(raw.yoga);
+  if (yoga) d.yoga = yoga;
   const prepReminder = cleanPrepReminder(raw.prepReminder);
   if (prepReminder) d.prepReminder = prepReminder;
   if (raw.grocery && typeof raw.grocery === "object" && Array.isArray(raw.grocery.items)) d.grocery = { made: str(raw.grocery.made, 30), from: str(raw.grocery.from, 40), items: raw.grocery.items.slice(0, 200).filter((x: any) => x?.id && x?.name).map((x: any) => ({ id: str(x.id, 40), name: str(x.name, 80), qty: str(x.qty, 40), aisle: str(x.aisle, 30) || "Other", done: !!x.done })) };
