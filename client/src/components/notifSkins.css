@@ -231,7 +231,7 @@ html:has([data-phone-night][data-phone-look="spotlight"], [data-quiet-night][dat
   --nf-bg: #ffffff; --nf-head: #ffffff; --nf-ink: #0b0b0d; --nf-muted: #55555e; --nf-line: transparent; --nf-hover: #e8e8ec; --nf-card: #f2f2f4;
   --nf-accent: #0b0b0d; --nf-chip: #0f2340; --nf-chip-ink: #6fa3ec; --nf-alert: #4a1f2a; --nf-alert-ink: #ff8fa0;
   --nf-sec: rgba(255,255,255,.97); --nf-dot-needs: #e5484d; --nf-dot-upd: #4caf50;
-  --nf-radius: 22px; --nf-chip-radius: 0; --nf-font: 'Barlow', Arial, Helvetica, sans-serif; --nf-title-font: var(--nf-font);
+  --nf-radius: 22px; --nf-chip-radius: 10px; --nf-font: 'Barlow', Arial, Helvetica, sans-serif; --nf-title-font: var(--nf-font);
   --nf-shadow: 0 24px 70px rgba(0,0,0,.3); --nf-border: 1px solid #e6e6ea;
 }
 html:has([data-phone-night][data-phone-look="marquee"], [data-quiet-night][data-quiet-look="marquee"]) .hub-notif[data-skin="marquee"] {
@@ -263,3 +263,26 @@ html:has([data-phone-night][data-phone-look="marquee"], [data-quiet-night][data-
 .hub-notif[data-skin="marquee"] .nf-open { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .hub-notif[data-skin="marquee"] .nf-x { width: 44px; color: var(--nf-muted); }
 .hub-notif[data-skin="marquee"] .nf-foot { border-top: 1px solid var(--nf-card); color: var(--nf-ink); }
+
+/* Smaller (the owner, Dec 31, 2026: "make the notification pop up for this theme smaller and match the theme"): a
+   popover under the bell, not a sheet across the screen, with tighter rows, rounded cards like Home's and its type a
+   step down. */
+.hub-notif[data-skin="marquee"] { width: min(360px, calc(100vw - 24px)) !important; max-height: min(62vh, 520px) !important; }
+@media (max-width: 767px) { .hub-notif[data-skin="marquee"] { left: auto !important; right: 12px !important; } }
+.hub-notif[data-skin="marquee"] .nf-head { padding: 14px 14px 6px; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-h { font-size: 28px; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-sub { font-size: 12px; margin-top: 2px; }
+.hub-notif[data-skin="marquee"] .nf-btn { min-height: 32px; min-width: 32px; }
+.hub-notif[data-skin="marquee"] .nf-list { padding: 0 10px 10px; }
+.hub-notif[data-skin="marquee"] .nf-sec { padding: 10px 4px 6px; }
+.hub-notif[data-skin="marquee"] :is(.nf-label, .nf-count) { font-size: 18px; }
+.hub-notif[data-skin="marquee"] ul { gap: 6px; }
+.hub-notif[data-skin="marquee"] .nf-row { border-radius: 14px; overflow: hidden; }
+.hub-notif[data-skin="marquee"] .nf-main { padding: 10px; gap: 10px; }
+.hub-notif[data-skin="marquee"] .nf-icon { width: 32px; height: 32px; }
+.hub-notif[data-skin="marquee"] .nf-icon svg { width: 17px; height: 17px; }
+.hub-notif[data-skin="marquee"] .nf-title { font-size: 14px; }
+.hub-notif[data-skin="marquee"] .nf-body { font-size: 12.5px; line-height: 1.35; }
+.hub-notif[data-skin="marquee"] .nf-time { font-size: 11px; }
+.hub-notif[data-skin="marquee"] .nf-x { width: 40px; }
+.hub-notif[data-skin="marquee"] .nf-foot { min-height: 40px; font-size: 12px; }

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { MENU_LOOKS, PHONE_ACCENT, SETUP_LOOKS, phoneLookOf } from "../shared/hubLayout";
-import { MARQUEE_TILES, marqueeHello, marqueeTileFor, marqueeToday, marqueeWhen } from "../shared/marquee";
+import { MARQUEE_TILES, marqueeHello, marqueeTileFor, marqueeTileLine, marqueeToday, marqueeWhen } from "../shared/marquee";
 
 const read = (f: string) => readFileSync(f, "utf8");
 
@@ -69,4 +69,35 @@ test("its night is the prototype and its day the light twin, in the Plugin Store
 test("Marquee has no plugin drawer: its bar has no Plugins tab, since Home lists every plugin (Dec 30, 2026)", () => {
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
   assert.match(bar, /\{look !== "marquee" && <button type="button" onClick=\{\(\) => \(look && onPlugins \? onPlugins\(\) : window\.dispatchEvent\(new Event\(OPEN_APPS_EVENT\)\)\)\}/);
+});
+
+test("Home, perfected: Up next inside the green banner, contained icons, rounded everything (Dec 31, 2026)", () => {
+  const home = read("client/src/components/marquee/MarqueeHome.tsx");
+  const banner = home.slice(home.indexOf('className="mq-banner"'), home.indexOf("</section>"));
+  assert.match(banner, /data-testid="marquee-next"/); // the rows are in the banner
+  assert.match(banner, /className="mq-next-row" onClick=\{\(\) => onToggle\(t\.id\)\}/);
+  assert.match(banner, /className="mq-next-all" onClick=\{onTasks\}/);
+  assert.doesNotMatch(home, /mq-tile-art/);
+  assert.match(home, /className="mq-tile-icon"/);
+  const css = read("client/src/marquee.css");
+  assert.match(css, /\.mq-tile \{[^}]*border-radius: 22px;/);
+  assert.match(css, /\.mq-tile-icon \{[^}]*width: 44px; height: 44px;[^}]*border-radius: 13px;/);
+  assert.match(css, /\.mq-tiles \{[^}]*gap: 12px;/);
+  assert.match(read("client/src/components/teacher-hub/taskDesignMarquee.css"), /\.mqt-list \{[^}]*border-radius: 18px;/);
+  assert.match(read("client/src/components/family-hub/marqueeCalendar.css"), /\.mqc-event \{[^}]*border-radius: 22px;/);
+});
+
+test("each tile's short line is real: Tasks says what's left, others their new count or nothing", () => {
+  assert.equal(marqueeTileLine({ id: "tasks" }, 2), "2 to do today");
+  assert.equal(marqueeTileLine({ id: "tasks" }, 0), "All done today");
+  assert.equal(marqueeTileLine({ id: "photos", badge: 3 }, 1), "3 new");
+  assert.equal(marqueeTileLine({ id: "notes" }, 1), "");
+});
+
+test("search and the bell's pop-up in Marquee's style, the pop-up a small popover", () => {
+  const css = read("client/src/marquee.css");
+  assert.match(css, /\[data-testid="hub-search"\] \{ background: var\(--mq-bg\) !important;/);
+  assert.match(css, /\[data-testid="hub-search"\] \.hub-search-head input \{[^}]*border-radius: 999px; background: var\(--mq-card\);/);
+  const skins = read("client/src/components/notifSkins.css");
+  assert.match(skins, /\.hub-notif\[data-skin="marquee"\] \{ width: min\(360px, calc\(100vw - 24px\)\) !important; max-height: min\(62vh, 520px\) !important; \}/);
 });

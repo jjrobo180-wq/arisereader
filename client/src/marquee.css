@@ -30,43 +30,45 @@
 .mq-round svg { width: 18px; height: 18px; }
 .mq-bell > * { color: var(--mq-pill-ink) !important; }
 .mq-home .spot-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill) !important; color: var(--mq-pill-ink) !important; font: 600 15px var(--mq-body); }
-.mq-date { margin: 22px 0 0; font-size: 15px; font-weight: 600; color: var(--mq-sub); }
-.mq-hello { margin: 4px 0 0; font-size: 60px; color: var(--mq-ink); }
-.mq-banner { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: 168px; margin-top: 18px;
-  padding: 20px 22px; box-sizing: border-box; border: 0; background: #1c3a20; color: #ffffff; text-align: left; cursor: pointer; }
-.mq-banner-art { position: absolute; right: -26px; top: -6px; width: 180px; height: 180px; color: #4caf50; }
-.mq-banner-big { position: relative; font-size: 72px; }
-.mq-banner-line { position: relative; margin-top: 6px; font-size: 16px; font-weight: 500; }
-.mq-bar { position: relative; display: block; width: 190px; height: 6px; margin-top: 14px; background: rgba(255,255,255,.16); }
-.mq-bar > span { display: block; height: 100%; background: #4caf50; }
-.mq-head { display: flex; align-items: center; justify-content: space-between; margin: 26px 0 12px; }
-.mq-head h2 { margin: 0; font-size: 34px; color: var(--mq-ink); }
-.mq-pill { height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); font: 700 14px var(--mq-body); cursor: pointer; }
-.mq-pill-on { background: var(--mq-on); color: var(--mq-on-ink); }
-.mq-rows { display: flex; flex-direction: column; gap: 2px; }
-/* The task boxes are black, with white words, by day and at night (the owner, Dec 30, 2026: "I want the tasks box to be
-   black be sure to change the text and that it works on dark mode"). At night a thin edge keeps them off the black page. */
-[data-phone-look="marquee"], [data-quiet-look="marquee"] { --mq-task: #0b0b0d; --mq-task-ink: #ffffff; --mq-task-sub: #b4b4bc; --mq-task-check: #8a8a94; --mq-task-late: #ff8a99; --mq-task-edge: transparent; }
-[data-phone-look="marquee"][data-phone-night], [data-quiet-look="marquee"][data-quiet-night] { --mq-task: #000000; --mq-task-edge: #2c2c32; --mq-task-check: #6b6b74; }
-.mq-row { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 0 14px; border: 0; box-shadow: inset 0 0 0 1px var(--mq-task-edge, transparent); background: var(--mq-task, #0b0b0d); color: var(--mq-task-ink, #ffffff); text-align: left; cursor: pointer; }
-.mq-row .mq-check { border-color: var(--mq-task-check, #8a8a94); }
-.mq-row .mq-row-when { color: var(--mq-task-sub, #b4b4bc); }
-.mq-row .mq-late { color: var(--mq-task-late, #ff8a99); }
-.mq-check { width: 28px; height: 28px; flex: none; border-radius: 999px; box-sizing: border-box; border: 2.5px solid var(--mq-check); }
-.mq-row:active .mq-check { background: #4caf50; border-color: #4caf50; }
+.mq-date { margin: 20px 0 0; font-size: 15px; font-weight: 600; color: var(--mq-sub); }
+.mq-hello { margin: 6px 0 0; font-size: 58px; line-height: .9; color: var(--mq-ink); }
+/* Home, perfected (the owner, Dec 31, 2026: "Apple quality … perfected, refined, flawless, structured correctly"; canvas
+   "Marquee, perfected", design 1): 16 px margins, one set of corners (24 the banner, 22 the tiles, 13 the icon squares,
+   round pills), 12 px gaps, icons one size inside their tiles, poster type only for headings and names. */
+.mq-banner { display: block; width: 100%; margin-top: 22px; overflow: hidden; border-radius: 24px; background: #1c3a20; color: #ffffff; }
+.mq-banner-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; padding: 20px 20px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mq-banner-words { min-width: 0; }
+.mq-banner-big { display: block; font-size: 46px; line-height: .95; }
+.mq-banner-line { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.74); }
+.mq-banner-mark { width: 48px; height: 48px; flex: none; border-radius: 999px; background: rgba(98,197,105,.18); color: #62c569; display: grid; place-items: center; }
+.mq-banner-mark svg { width: 24px; height: 24px; }
+.mq-bar { display: block; height: 6px; margin: 18px 20px 20px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.mq-bar > span { display: block; height: 100%; border-radius: 3px; background: #62c569; }
+.mq-next { background: rgba(0,0,0,.22); }
+.mq-next-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 20px; border: 0; background: transparent; color: #ffffff; text-align: left; cursor: pointer; }
+.mq-next-row + .mq-next-row { box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.mq-next .mq-check { width: 26px; height: 26px; flex: none; border-radius: 999px; box-sizing: border-box; border: 2.5px solid rgba(255,255,255,.5); }
+.mq-next-row:active .mq-check { background: #62c569; border-color: #62c569; }
 .mq-row-text { flex: 1; min-width: 0; }
-.mq-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
-.mq-row-when { display: block; font-size: 13px; font-weight: 600; color: var(--mq-sub); }
-.mq-late { color: var(--mq-late); }
-.mq-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; box-shadow: inset 0 0 0 1px var(--mq-task-edge, transparent); background: var(--mq-task, #0b0b0d); color: var(--mq-task-sub, #b4b4bc); font-size: 15px; font-weight: 500; }
-.mq-empty .mq-type { font-size: 36px; color: var(--mq-task-ink, #ffffff); }
-.mq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.mq-tile { position: relative; overflow: hidden; height: 170px; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.mq-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; line-height: 22px; }
+.mq-row-when { display: block; font-size: 13px; font-weight: 600; line-height: 18px; color: rgba(255,255,255,.66); }
+.mq-next .mq-late { color: #ff9aa8; }
+.mq-next-empty { margin: 0; padding: 16px 20px; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.74); }
+.mq-next-all { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 20px; border: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); background: transparent; color: #ffffff; font: 700 14px var(--mq-body); cursor: pointer; }
+.mq-next-all svg { width: 14px; height: 14px; opacity: .6; }
+.mq-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 12px; }
+.mq-head h2 { margin: 0; font-size: 30px; line-height: 1; color: var(--mq-ink); }
+.mq-pill { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); font: 700 14px var(--mq-body); cursor: pointer; }
+.mq-pill-on { background: var(--mq-on); color: var(--mq-on-ink); }
+.mq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mq-tile { position: relative; height: 156px; padding: 16px; box-sizing: border-box; border: 0; border-radius: 22px; color: #ffffff; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; transition: transform .12s ease; }
 .mq-tile:active { transform: scale(.98); }
-.mq-tile-art { position: absolute; right: -24px; top: -14px; width: 150px; height: 150px; display: block; }
-.mq-tile-art svg { width: 150px !important; height: 150px !important; stroke-width: 2.4 !important; color: inherit !important; }
-.mq-tile-name { position: absolute; left: 14px; right: 12px; bottom: 14px; font-size: 32px; color: #ffffff; }
-.mq-tile-badge { position: absolute; left: 10px; top: 10px; min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #0b0b0d; color: #ffffff; font: 700 13px/26px var(--mq-body); text-align: center; }
+.mq-tile-icon { width: 44px; height: 44px; flex: none; border-radius: 13px; background: rgba(255,255,255,.08); color: color-mix(in srgb, var(--mq-tile-ink, #6b9be0) 70%, #ffffff); display: grid; place-items: center; }
+.mq-tile-icon svg { width: 24px !important; height: 24px !important; stroke-width: 2 !important; color: inherit !important; }
+.mq-tile-words { display: block; width: 100%; min-width: 0; }
+.mq-tile-name { display: block; font-size: 30px; line-height: .95; color: #ffffff; overflow-wrap: normal; }
+.mq-tile-line { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.66); }
+.mq-tile-badge { position: absolute; top: 14px; right: 14px; min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #ffffff; color: #0b0b0d; font: 700 13px/24px var(--mq-body); text-align: center; }
 .mq-below { margin-top: 20px; }
 @media (min-width: 768px) { .mq-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .mq-hello { font-size: 76px; } .mq-banner { max-width: 640px; } }
 
@@ -116,8 +118,8 @@
 /* Tasks: Fill with AI as a round green button, like the prototype, not the purple gradient. */
 [data-task-design="marquee"] [data-testid="task-fill-ai"] { width: 40px; min-width: 40px; padding: 0 !important; justify-content: center; background: #1c3a20 !important; color: #c1f7d4 !important; }
 [data-task-design="marquee"] [data-testid="task-fill-ai"] > span { display: none; }
-/* Shared lists and the other sections under Tasks: Marquee's square gray cards with poster headings. */
-:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] { border-radius: 0 !important; background: var(--mq-card) !important; --tw-ring-shadow: 0 0 #0000 !important; box-shadow: none !important; }
+/* Shared lists and the other sections under Tasks: Marquee's rounded gray cards with poster headings. */
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] { border-radius: 18px !important; background: var(--mq-card) !important; --tw-ring-shadow: 0 0 #0000 !important; box-shadow: none !important; }
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 { font: 400 30px/.94 var(--mq-type) !important; text-transform: uppercase; letter-spacing: .01em; color: var(--mq-ink) !important; }
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 svg { display: none; }
 :is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] :is(.text-slate-500, .text-slate-600) { color: var(--mq-sub) !important; }
@@ -129,3 +131,27 @@
 [data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] .border-t { border-color: #232328 !important; }
 [data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #f2f2f4 !important; }
 [data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #232328 !important; }
+
+/* Search (the owner, Dec 31, 2026: "update how search looks to look like the theme"): Marquee's own page, white by day
+   and black at night, the field a round gray pill with the glass inside it, the headings in poster type, rounded rows,
+   and the picked row in Marquee's black (white at night) instead of the hub's purple. */
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] { background: var(--mq-bg) !important; color: var(--mq-ink); font-family: var(--mq-body); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head { gap: 10px; padding-left: 16px; padding-right: 12px; border-color: transparent !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head > svg:first-child { position: relative; z-index: 1; margin: 0 -44px 0 14px; color: var(--mq-sub) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head input { min-height: 44px; padding: 0 16px 0 42px; border-radius: 999px; background: var(--mq-card); color: var(--mq-ink); font: 500 17px var(--mq-body); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head input::placeholder { color: var(--mq-sub); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head > button { width: 40px; height: 40px; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-results"] { padding: 4px 12px 24px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] p.uppercase { padding-top: 18px; font: 400 24px/1 var(--mq-type); letter-spacing: .01em; color: var(--mq-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--mq-sub) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .text-slate-700 { color: var(--mq-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-apps"] span.truncate { font-size: 12px; font-weight: 600; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [role="listbox"] button { border-radius: 14px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover) { background: var(--mq-card) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-top"] button { border-radius: 18px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .bg-slate-50 { background: var(--mq-card) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-\[\#292446\], .bg-teal-700, .bg-slate-950) { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-\[\#292446\], .bg-teal-700, .bg-slate-950) :is(span, svg) { color: inherit !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-white.ring-1, .bg-slate-100) { background: var(--mq-pill) !important; color: var(--mq-ink) !important; --tw-ring-color: transparent; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .border-slate-100 { border-color: var(--mq-line) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] kbd { border-color: var(--mq-line); }

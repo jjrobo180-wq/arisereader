@@ -1,15 +1,16 @@
 // Marquee's Home (the owner, Dec 29, 2026: "add this as a theme looking exactly like what the prototype is"; canvas
 // the poster theme canvas, screen 1). A hub pill with search and the bell, the date and a big poster hello, a green
-// banner with what's left today, the next three to-dos to tick off, and every plugin as a poster tile with its big
-// icon, like the Plugin Store's posters. The same in LifeHub, FamilyHub and WorkHub, on a phone and a computer; night
-// is the prototype, day is the same in black on paper white (marquee.css). Worked out in shared/marquee.ts.
-import type { ReactNode } from "react";
+// banner with what's left today and the next three to-dos to tick off inside it, and every plugin as a deep color tile
+// with its icon in a small square, its name in poster type and a short line (canvas "Marquee, perfected", design 1).
+// The same in LifeHub, FamilyHub and WorkHub, on a phone and a computer; night is black, day is paper white
+// (marquee.css). Worked out in shared/marquee.ts.
+import type { CSSProperties, ReactNode } from "react";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import type { HubSwitchCurrent } from "@/components/HubSwitch";
 import { SpotHubPill } from "@/components/spotlight/SpotlightHome";
 import { splitMenuEssentials } from "@shared/menuGroups";
 import { plainName } from "@shared/plainNames";
-import { marqueeHello, marqueeTileFor, marqueeWhen, type marqueeToday } from "@shared/marquee";
+import { marqueeHello, marqueeTileFor, marqueeTileLine, marqueeWhen, type marqueeToday } from "@shared/marquee";
 import "@/marquee.css";
 
 export default function MarqueeHome({ hubLabel, current, name, bell, onSearch, today, todayIso, onToggle, onTasks, apps, onOpen, below }: {
@@ -40,30 +41,35 @@ export default function MarqueeHome({ hubLabel, current, name, bell, onSearch, t
     <p className="mq-date">{now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
     <h1 className="mq-type mq-hello" data-testid="home-greeting">{marqueeHello(now.getHours())}{name ? `, ${name}` : ""}</h1>
 
-    <button type="button" className="mq-banner" onClick={onTasks} data-testid="marquee-banner">
-      <svg className="mq-banner-art" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg>
-      <span className="mq-type mq-banner-big">{today.banner}</span>
-      <span className="mq-banner-line">{today.line}</span>
+    {/* Today and Up next together in the green banner (the owner, Dec 31, 2026, canvas "Marquee, perfected": "I like
+        number one but I want the up next to be shown in the green box like number 2"). The top opens Tasks; each row
+        checks its to-do off. */}
+    <section className="mq-banner" aria-label="Today" data-testid="marquee-banner">
+      <button type="button" className="mq-banner-top" onClick={onTasks} aria-label={`${today.banner} today. Open Tasks`}>
+        <span className="mq-banner-words"><span className="mq-type mq-banner-big">{today.left.length ? `${today.banner} today` : today.banner}</span>
+          <span className="mq-banner-line">{today.line}</span></span>
+        <span className="mq-banner-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg></span>
+      </button>
       <span className="mq-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
-    </button>
-
-    <div className="mq-head"><h2 className="mq-type">Up next</h2>
-      <button type="button" className="mq-pill" onClick={onTasks}>All to-dos</button></div>
-    {today.left.length ? <div className="mq-rows" data-testid="marquee-next">
-      {today.left.slice(0, 3).map((t) => <button key={t.id} type="button" className="mq-row" onClick={() => onToggle(t.id)} aria-label={`Mark done: ${t.title}`}>
-        <span className="mq-check" aria-hidden="true" />
-        <span className="mq-row-text"><span className="mq-row-title">{t.title}</span><span className={`mq-row-when${marqueeWhen(t, todayIso) === "Overdue" ? " mq-late" : ""}`}>{marqueeWhen(t, todayIso)}</span></span>
-      </button>)}
-    </div> : <div className="mq-empty"><span className="mq-type">Wide open</span><span>Nothing left for today.</span></div>}
+      <div className="mq-next" data-testid="marquee-next">
+        {today.left.length ? today.left.slice(0, 3).map((t) => { const when = marqueeWhen(t, todayIso);
+          return <button key={t.id} type="button" className="mq-next-row" onClick={() => onToggle(t.id)} aria-label={`Mark done: ${t.title}`}>
+            <span className="mq-check" aria-hidden="true" />
+            <span className="mq-row-text"><span className="mq-row-title">{t.title}</span><span className={`mq-row-when${when === "Overdue" ? " mq-late" : ""}`}>{when === "Overdue" ? "Overdue" : when}</span></span>
+          </button>; })
+          : <p className="mq-next-empty">Nothing left for today. Wide open.</p>}
+        <button type="button" className="mq-next-all" onClick={onTasks}>{today.left.length > 3 ? `All to-dos · ${today.left.length - 3} more` : "All to-dos"}<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg></button>
+      </div>
+    </section>
 
     <div className="mq-head"><h2 className="mq-type">Your hub</h2>
       {store && <button type="button" className="mq-pill mq-pill-on" onClick={() => onOpen(store)} data-testid="marquee-store">Plugin Store</button>}</div>
     <div className="mq-tiles" data-testid="marquee-tiles">
-      {tiles.map((a) => { const c = marqueeTileFor(a.id);
-        return <button key={a.id} type="button" className="mq-tile" style={{ background: c.bg, color: c.ink }} onClick={() => onOpen(a)} data-testid={`marquee-tile-${a.id}`}>
-          <span className="mq-tile-art" aria-hidden="true">{a.icon}</span>
+      {tiles.map((a) => { const c = marqueeTileFor(a.id); const line = marqueeTileLine(a, today.left.length);
+        return <button key={a.id} type="button" className="mq-tile" style={{ background: c.bg, "--mq-tile-ink": c.ink } as CSSProperties} onClick={() => onOpen(a)} data-testid={`marquee-tile-${a.id}`}>
+          <span className="mq-tile-icon" aria-hidden="true">{a.icon}</span>
           {!!a.badge && <span className="mq-tile-badge">{a.badge}</span>}
-          <span className="mq-type mq-tile-name">{a.label}</span>
+          <span className="mq-tile-words"><span className="mq-type mq-tile-name">{a.label}</span>{line && <span className="mq-tile-line">{line}</span>}</span>
         </button>; })}
     </div>
     {below && <div className="mq-below">{below()}</div>}

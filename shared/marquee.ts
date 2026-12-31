@@ -51,6 +51,13 @@ export function marqueeToday(tasks: SpotTaskLike[], today: string): { left: Spot
 export const marqueeWhen = (t: Pick<SpotTaskLike, "dueDate" | "dueTime">, today: string) =>
   t.dueDate && t.dueDate < today ? "Overdue" : clock(t.dueTime) || "Today";
 
+/** The short line under a plugin's name on its Home tile: Tasks says what's left today, anything with new things says
+ *  how many; the rest show their name alone (nothing made up). */
+export function marqueeTileLine(item: { id: string; badge?: number }, leftToday: number): string {
+  if (item.id === "tasks" || item.id === "todo" || item.id === "work-tasks") return leftToday ? `${leftToday} to do today` : "All done today";
+  return item.badge ? `${item.badge} new` : "";
+}
+
 /** Marquee's colors for the screens it draws itself (Tasks, the Calendar), night and day: the same as marquee.css. */
 export const MARQUEE_TASK_TOKENS = {
   night: { bg: "#0b0b0d", ink: "#ffffff", sub: "#a9a9b2", card: "#16161a", pill: "#232328", on: "#ffffff", onInk: "#0b0b0d", line: "#232328", check: "#5b5b66", late: "#f2788a", go: "#4caf50", field: "#1b1b20" },

@@ -58,13 +58,15 @@ for (const night of [true, false]) {
     await step("tasks", async () => { await tap('[data-testid="life-tab-tasks"]'); await page.waitForTimeout(1500); await shot("tasks"); await frame().evaluate(() => window.scrollTo(0, 700)); await shot("tasks-scrolled"); await frame().evaluate(() => window.scrollTo(0, 0)); });
     await step("calendar", async () => { await frame().evaluate(() => { location.hash = "#/lifehub?go=calendar"; }); await page.waitForTimeout(2500); await shot("calendar");
       const week = f.locator('[data-testid="calendar-view-week"]'); if (await week.count()) { await week.first().click(); await shot("calendar-week"); await f.locator('[data-testid="calendar-view-month"]').first().click(); await shot("calendar-month"); await f.locator('[data-testid="calendar-view-agenda"]').first().click(); } });
-    await step("drawer", async () => { await tap('[data-testid="life-tab-home"]'); await page.waitForTimeout(800); await tap('[data-testid="life-tab-apps"]'); await page.waitForTimeout(1200);
+    if (process.env.MQ_DRAWER) await step("drawer", async () => { await tap('[data-testid="life-tab-home"]'); await page.waitForTimeout(800); await tap('[data-testid="life-tab-apps"]'); await page.waitForTimeout(1200);
       const shelves = f.locator('[data-testid="marquee-drawer-shelves"]'); if (await shelves.count() === 0 && await f.locator('[data-testid="marquee-drawer-switch"]').count()) await tap('[data-testid="marquee-drawer-shelves"]');
       await shot("drawer-shelves"); await tap('button[data-testid="marquee-drawer-grid"]'); await shot("drawer-grid"); await f.locator('[data-testid^="marquee-chip-g:"]').first().click().catch(() => {}); await shot("drawer-grid-group");
       await tap('button[data-testid="marquee-drawer-shelves"]'); await tap('[data-testid="phone-look-close"]'); });
+    await step("search", async () => { await tap('[data-testid="marquee-search"]'); await page.waitForTimeout(900); await shot("search"); await f.locator('[data-testid="hub-search"] input').first().fill("call"); await shot("search-typed"); await page.keyboard.press("Escape"); await page.waitForTimeout(400); });
+    await step("bar", async () => { const n = await f.locator('[data-testid="life-tab-apps"]').count(); note(`bar ${mode}: plugins tab ${n ? "SHOWN" : "gone"}`); });
     await step("you", async () => { await tap('[data-testid="life-tab-you"]'); await shot("you"); await tap('[data-testid="life-tab-you"]').catch(() => page.keyboard.press("Escape")); });
     await step("quickadd", async () => { await tap('[data-testid="life-tab-add"]'); await shot("quickadd"); await tap('[data-testid="life-tab-add"]').catch(() => page.keyboard.press("Escape")); });
-    await step("store", async () => { await tap('[data-testid="life-tab-apps"]'); await page.waitForTimeout(1000); await tap('[data-testid="phone-look-store"]'); await page.waitForTimeout(2500); await shot("store"); });
+    await step("store", async () => { await tap('[data-testid="life-tab-home"]'); await page.waitForTimeout(800); await tap('[data-testid="marquee-store"]'); await page.waitForTimeout(2500); await shot("store"); });
     if (errors.length) note(`errors ${mode}: ${errors.slice(0, 4).join(" | ")}`);
   } catch (e) { note(`FAIL ${mode}: ${String(e?.message || e).split("\n")[0]}`); }
   await ctx.close().catch(() => {});

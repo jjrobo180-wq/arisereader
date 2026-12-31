@@ -21,32 +21,33 @@
 [data-mq-cal] .ring-violet-500 { --tw-ring-color: var(--mq-ink) !important; }
 
 .mqc-month { margin: 4px 0 0; font-size: 15px; font-weight: 700; color: var(--mq-sub); }
-.mqc-big { margin: 2px 0 0; font-size: 84px; color: var(--mq-ink); }
-.mqc-week { margin-top: 16px; display: grid; grid-template-columns: 20px repeat(7, minmax(0, 1fr)) 20px; gap: 4px; align-items: stretch; }
+.mqc-big { margin: 2px 0 0; font-size: 64px; line-height: .9; color: var(--mq-ink); }
+.mqc-week { margin-top: 16px; display: grid; grid-template-columns: 20px repeat(7, minmax(0, 1fr)) 20px; gap: 6px; align-items: stretch; }
 .mqc-step { border: 0; padding: 0; background: transparent; color: var(--mq-sub); font: 700 22px 'Barlow', Arial, sans-serif; }
-.mqc-wd { height: 74px; border: 0; padding: 0; background: var(--mq-card); color: var(--mq-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.mqc-wd { height: 70px; border: 0; border-radius: 14px; padding: 0; background: var(--mq-card); color: var(--mq-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .mqc-wd[aria-pressed="true"] { background: var(--mq-on); color: var(--mq-on-ink); }
 .mqc-wd-name { font: 700 12px 'Barlow', Arial, sans-serif; opacity: .75; }
-.mqc-wd-num { font-size: 32px; }
+.mqc-wd-num { font-size: 28px; }
 .mqc-wd[aria-current="date"]:not([aria-pressed="true"]) .mqc-wd-num { text-decoration: underline; text-underline-offset: 4px; }
 .mqc-wd-dot { width: 6px; height: 6px; border-radius: 999px; background: transparent; }
 .mqc-wd-dot[data-on] { background: #4caf50; }
 .mqc-wd[aria-pressed="true"] .mqc-wd-dot[data-on] { background: currentColor; }
-.mqc-countrow { margin-top: 22px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.mqc-count { margin: 0; font-size: 34px; color: var(--mq-ink); }
-.mqc-add { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--mq-on); color: var(--mq-on-ink); font: 700 15px 'Barlow', Arial, sans-serif; }
+.mqc-countrow { margin-top: 28px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.mqc-count { margin: 0; font-size: 30px; line-height: 1; color: var(--mq-ink); }
+.mqc-add { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--mq-on); color: var(--mq-on-ink); font: 700 15px 'Barlow', Arial, sans-serif; }
 .mqc-add svg { width: 16px; height: 16px; stroke-width: 2.8; }
-.mqc-events { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.mqc-event { position: relative; overflow: hidden; display: flex; gap: 14px; width: 100%; min-height: 96px; padding: 14px 16px; border: 0; color: #ffffff; text-align: left; }
-.mqc-event-art { position: absolute; right: -18px; top: -16px; width: 120px; height: 120px; stroke-width: 2.2; }
+.mqc-events { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.mqc-event { position: relative; overflow: hidden; display: flex; gap: 14px; width: 100%; min-height: 88px; padding: 16px; border: 0; border-radius: 22px; color: #ffffff; text-align: left; }
+/* The icon sits whole in a small square, like Home's tiles (Dec 31, 2026), not huge and cropped. */
+.mqc-event-art { position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; padding: 10px; box-sizing: border-box; border-radius: 13px; background: rgba(255,255,255,.08); stroke-width: 2; }
 .mqc-event-when { position: relative; width: 64px; flex: none; }
 .mqc-event-time { display: block; font-size: 28px; }
 .mqc-event-time[data-allday] { font-size: 20px; }
 .mqc-event-end { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; opacity: .8; }
-.mqc-event-what { position: relative; min-width: 0; padding-right: 70px; }
-.mqc-event-title { display: block; font-size: 30px; overflow-wrap: anywhere; }
+.mqc-event-what { position: relative; min-width: 0; padding-right: 56px; }
+.mqc-event-title { display: block; font-size: 28px; overflow-wrap: anywhere; }
 .mqc-event-where { display: block; margin-top: 3px; font-size: 14px; font-weight: 500; opacity: .85; }
-.mqc-empty { margin-top: 12px; padding: 26px 18px; background: var(--mq-card); }
-.mqc-empty-big { margin: 0; font-size: 40px; }
+.mqc-empty { margin-top: 12px; padding: 24px 20px; border-radius: 18px; background: var(--mq-card); }
+.mqc-empty-big { margin: 0; font-size: 36px; }
 .mqc-empty-line { margin: 6px 0 0; font-size: 15px; color: var(--mq-sub); }
-@media (min-width: 1024px) { .mqc-big { font-size: 110px; } .mqc-week { max-width: 720px; } }
+@media (min-width: 1024px) { .mqc-big { font-size: 84px; } .mqc-week { max-width: 720px; } }

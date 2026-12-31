@@ -33,9 +33,9 @@ test("one iPhone connections entry in the menu, no separate Apple Health one", (
   assert.doesNotMatch(menu, /id: "apple-health"/);
 });
 
-test("Marquee's task boxes are black with white words, by day and at night", () => {
+test("Marquee's to-dos on Home sit in the green banner with white words, by day and at night (Dec 31, 2026)", () => {
   const css = readFileSync("client/src/marquee.css", "utf8");
-  assert.match(css, /\[data-phone-look="marquee"\], \[data-quiet-look="marquee"\] \{ --mq-task: #0b0b0d; --mq-task-ink: #ffffff;/);
-  assert.match(css, /\[data-phone-look="marquee"\]\[data-phone-night\], \[data-quiet-look="marquee"\]\[data-quiet-night\] \{ --mq-task: #000000; --mq-task-edge: #2c2c32;/);
-  assert.match(css, /\.mq-row \{[^}]*background: var\(--mq-task, #0b0b0d\); color: var\(--mq-task-ink, #ffffff\)/);
+  assert.match(css, /\.mq-banner \{[^}]*background: #1c3a20; color: #ffffff;/);
+  assert.match(css, /\.mq-next-row \{[^}]*color: #ffffff;/);
+  assert.doesNotMatch(css, /--mq-task:/);
 });
