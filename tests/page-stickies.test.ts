@@ -75,3 +75,18 @@ test("sticky notes show in LifeHub, FamilyHub, To Do and Cooked, not in games or
   for (const h of ["#/lifehub", "#/familyhub", "#/to-do", "#/family", "#/fit", "#/talk", "#/hub", "#/lifehub?go=tasks", ""]) assert.equal(stickiesAllowedOn(h), true, h);
   for (const h of ["#/games", "#/paintball-arena", "#/present", "#/t/coach-sam", "#/c/abc", "#/buddy/x"]) assert.equal(stickiesAllowedOn(h), false, h);
 });
+
+test("the note button can be dragged anywhere and stays where it's let go (Dec 31, 2026)", async () => {
+  const { tabSpot, cleanPageStickies } = await import("../shared/pageStickies");
+  const screen = { w: 390, h: 844 };
+  assert.deepEqual(tabSpot(346, 400, screen), { tabX: 1, tabY: 0.5 }, "let go by the right edge: back flat against it");
+  const mid = tabSpot(100, 100, screen);
+  assert.ok(mid.tabX > 0.25 && mid.tabX < 0.35); assert.ok(mid.tabY > 0.13 && mid.tabY < 0.15);
+  assert.equal(tabSpot(-50, -50, screen).tabX, 0); assert.equal(tabSpot(-50, -50, screen).tabY, 0.03);
+  assert.equal(cleanPageStickies({}).tabX, 1, "starts on the right edge");
+  assert.equal(cleanPageStickies({ tabX: 0.4, tabY: 0.2 }).tabX, 0.4);
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync("client/src/components/PageStickies.tsx", "utf8");
+  assert.match(ui, /if \(!s\.moved\) \{ onTap\(\); return; \}/, "a tap without moving opens the menu");
+  assert.match(ui, /onMoved=\{\(spot\) => setData\(\(d\) => \(\{ \.\.\.d, \.\.\.spot \}\)\)\}/, "saved to the account");
+});

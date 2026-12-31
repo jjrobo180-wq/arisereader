@@ -40,3 +40,10 @@ test("iPhone gets the subtitle; browsers get it above the words; chat shows up t
   assert.match(readFileSync("server/ariseMail.ts", "utf8"), /n\.preview \? mailNotification\(\{ fromName: from\.name, fromEmail: from\.email, subject, text: text \|\| htmlToText\(html \|\| ""\) \}\)/);
   assert.match(readFileSync("server/routes.ts", "utf8"), /\.\.\.\(m\.subtitle \? \{ subtitle: m\.subtitle \} : \{\}\)/);
 });
+
+test("podcast player: cover centred in its room, and the feed fits above the floating bar with no look (Dec 31, 2026)", () => {
+  const s = readFileSync("client/src/components/family-hub/earshot/EarshotPlayer.tsx", "utf8");
+  assert.match(s, /<div className="flex min-h-0 w-full flex-1 flex-col justify-center" data-testid="podcast-middle">/);
+  assert.match(s, /document\.querySelector<HTMLElement>\('\[data-phone-bar\], nav\[data-duo-chrome\]\[data-testid\$="tab-bar"\]'\)/);
+  assert.match(s, /\}, \[standalone, full, tab, visible\]\);/);
+});

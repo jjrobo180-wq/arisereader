@@ -19,7 +19,10 @@ export type PageSticky = {
   /** Last changed (ms), so the newest sits on top. */
   at: number;
 };
-export type PageStickies = { notes: PageSticky[]; /** The sticky note button on the edge of the screen. */ button: boolean; /** Where that button sits, a share of the height. */ tabY: number };
+export type PageStickies = { notes: PageSticky[]; /** The sticky note button on the edge of the screen. */ button: boolean; /** Where that button sits, a share of the height. */ tabY: number;
+  /** And across, a share of the width: 1 is against the right edge, where it starts. It can be dragged anywhere (the
+   *  owner, Dec 31, 2026: "allow user to move the note thing around virtually anywhere on the app and it saves where
+   *  it was last put"). */ tabX: number };
 
 export const STICKY_COLORS = ["#fde68a", "#fbcfe8", "#bfdbfe", "#bbf7d0", "#ddd6fe", "#fed7aa"] as const;
 export const STICKY_MIN = { w: 140, h: 100 }, STICKY_MAX = { w: 520, h: 640 }, STICKY_DEFAULT = { w: 220, h: 180 };
@@ -28,6 +31,15 @@ const EVERY = "*";
 
 const num = (v: unknown, lo: number, hi: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const pageOk = (v: unknown): v is string => typeof v === "string" && (v === EVERY || /^[\w/:?=&.%-]{1,160}$/.test(v));
+
+/** Where the button goes after a drag: kept on the screen, and snapped flat against the right edge when it's let go
+ *  close to it (so it looks like the tab it started as). `left`/`top` are its new top-left corner in pixels. */
+export function tabSpot(left: number, top: number, screen: { w: number; h: number }, size = { w: 44, h: 44 }): { tabX: number; tabY: number } {
+  const room = Math.max(1, screen.w - size.w);
+  const x = Math.max(0, Math.min(1, left / room));
+  const y = Math.max(0.03, Math.min(0.97, (top + size.h / 2) / Math.max(1, screen.h)));
+  return { tabX: x > 0.94 ? 1 : Math.round(x * 1000) / 1000, tabY: Math.round(y * 1000) / 1000 };
+}
 
 export function cleanPageStickies(raw: unknown): PageStickies {
   const r: any = raw && typeof raw === "object" ? raw : {};
@@ -43,7 +55,7 @@ export function cleanPageStickies(raw: unknown): PageStickies {
       ...(n.min ? { min: true } : {}), at: Math.round(num(n.at, 0, 9e15, 0)),
     });
   }
-  return { notes, button: r.button !== false, tabY: num(r.tabY, 0.1, 0.9, 0.62) };
+  return { notes, button: r.button !== false, tabY: num(r.tabY, 0.03, 0.97, 0.62), tabX: num(r.tabX, 0, 1, 1) };
 }
 
 /** Address bits that say which screen you're on; the rest (ids of a task being edited, a plan link…) don't. */

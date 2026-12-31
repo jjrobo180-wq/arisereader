@@ -1,12 +1,12 @@
 // Sticky notes on any page (shared/pageStickies.ts). A small tab on the right edge of every screen adds a note to the
 // page you're on; drag a note by its top strip, resize it from the corner, type in it, change its color, fold it to a
 // small tab, or put it on every page. Saved to the account, so the notes follow you to your phone, iPad and computer.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Globe, GripHorizontal, Minus, Palette, Plus, StickyNote, Trash2, X } from "lucide-react";
 import { useAppData } from "@/lib/cloudDocs";
 import { ADD_PAGE_STICKY, onStickyScreen, stickyScreen } from "@/lib/stickyPage";
 import {
-  EVERY_PAGE, STICKY_COLORS, changeSticky, cleanPageStickies, movedTo, newSticky, notesOn, pageKey, placeOn, removeSticky, resizedTo,
+  EVERY_PAGE, STICKY_COLORS, changeSticky, cleanPageStickies, movedTo, newSticky, notesOn, pageKey, placeOn, removeSticky, resizedTo, tabSpot,
   type PageSticky, type PageStickies as Stickies,
 } from "@shared/pageStickies";
 
@@ -46,19 +46,54 @@ export default function PageStickies() {
 
   return <>
     {notes.map((n) => <Note key={n.id} n={n} page={page} screen={screen} focus={fresh === n.id} onChange={(p) => change(n.id, p)} onRemove={() => setData((d) => removeSticky(d, n.id))} />)}
-    {data.button && <div className="fixed right-0 z-[640]" style={{ top: `${data.tabY * 100}%` }} data-testid="page-sticky-tab">
-      <button type="button" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label="Sticky notes"
-        className="grid h-11 w-8 place-items-center rounded-l-xl bg-amber-300/90 text-amber-950 shadow-[0_4px_14px_#0002] ring-1 ring-black/5 backdrop-blur active:scale-95">
-        <StickyNote size={17} aria-hidden="true" />{notes.length > 0 && <span className="sr-only">{notes.length} on this page</span>}
-      </button>
-      {menu && <div className="absolute right-10 top-0 w-56 rounded-2xl bg-white p-1.5 text-sm text-slate-800 shadow-[0_12px_32px_#0003] ring-1 ring-black/5" role="menu">
+    {data.button && <StickyTab x={data.tabX} y={data.tabY} screen={screen} menu={menu} onTap={() => setMenu((v) => !v)} count={notes.length}
+      onMoved={(spot) => setData((d) => ({ ...d, ...spot }))}>
+      {menu && <div className={`absolute ${data.tabX > 0.5 ? "right-12" : "left-12"} ${data.tabY > 0.6 ? "bottom-0" : "top-0"} w-56 rounded-2xl bg-white p-1.5 text-sm text-slate-800 shadow-[0_12px_32px_#0003] ring-1 ring-black/5`} role="menu">
         <button type="button" role="menuitem" onClick={add} className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left font-bold hover:bg-slate-100" data-testid="page-sticky-add"><Plus size={16} aria-hidden="true" />New sticky note here</button>
         {notes.some((n) => !n.min) && <button type="button" role="menuitem" onClick={() => { setData((d) => ({ ...d, notes: d.notes.map((x) => (notes.some((y) => y.id === x.id) ? { ...x, min: true } : x)) })); setMenu(false); }} className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left hover:bg-slate-100"><Minus size={16} aria-hidden="true" />Fold the notes here</button>}
         <button type="button" role="menuitem" onClick={() => { setData((d) => ({ ...d, button: false })); setMenu(false); }} className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-3 text-left text-slate-500 hover:bg-slate-100"><X size={16} aria-hidden="true" />Hide this button</button>
         <p className="px-3 pb-1.5 pt-1 text-[11.5px] leading-snug text-slate-400">Bring it back from the Add menu: Sticky note.</p>
       </div>}
-    </div>}
+    </StickyTab>}
   </>;
+}
+
+/** The sticky note button. Tap: its menu. Press and drag: put it anywhere; it stays where it's let go, saved to the
+ *  account. Flat against the right edge when it's there (where it starts), a round-cornered square anywhere else. */
+function StickyTab({ x, y, screen, menu, onTap, onMoved, count, children }: { x: number; y: number; screen: { w: number; h: number }; menu: boolean; onTap: () => void; onMoved: (spot: { tabX: number; tabY: number }) => void; count: number; children?: ReactNode }) {
+  const SIZE = 44;
+  const edge = x >= 1;
+  const w = edge ? 32 : SIZE;
+  const at = { left: Math.round(x * Math.max(0, screen.w - w)), top: Math.round(y * screen.h - SIZE / 2) };
+  const [live, setLive] = useState<{ left: number; top: number } | null>(null);
+  const start = useRef<{ px: number; py: number; left: number; top: number; moved: boolean } | null>(null);
+  const down = (e: ReactPointerEvent<HTMLButtonElement>) => { start.current = { px: e.clientX, py: e.clientY, left: at.left, top: at.top, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); };
+  const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const s = start.current; if (!s) return;
+    const dx = e.clientX - s.px, dy = e.clientY - s.py;
+    if (!s.moved && Math.hypot(dx, dy) < 8) return;
+    s.moved = true;
+    setLive({ left: Math.max(0, Math.min(screen.w - SIZE, s.left + dx)), top: Math.max(0, Math.min(screen.h - SIZE, s.top + dy)) });
+  };
+  const up = () => {
+    const s = start.current; start.current = null;
+    if (!s) return;
+    if (!s.moved) { onTap(); return; }
+    if (live) onMoved(tabSpot(live.left, live.top, screen, { w: SIZE, h: SIZE }));
+    setLive(null);
+  };
+  const box = live ?? at;
+  const flat = !live && edge;
+  return <div className="fixed z-[640]" style={{ left: flat ? undefined : box.left, right: flat ? 0 : undefined, top: box.top }} data-testid="page-sticky-tab">
+    <button type="button" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setLive(null); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); } }}
+      aria-expanded={menu} aria-label="Sticky notes. Drag to move it."
+      className={`grid touch-none select-none place-items-center bg-amber-300/90 text-amber-950 shadow-[0_4px_14px_#0002] ring-1 ring-black/5 backdrop-blur ${flat ? "h-11 w-8 rounded-l-xl" : "h-11 w-11 rounded-2xl"} ${live ? "scale-110 cursor-grabbing shadow-[0_10px_24px_#0003]" : "active:scale-95"}`}
+      data-testid="page-sticky-button">
+      <StickyNote size={17} aria-hidden="true" />{count > 0 && <span className="sr-only">{count} on this page</span>}
+    </button>
+    {children}
+  </div>;
 }
 
 function Note({ n, page, screen, focus, onChange, onRemove }: { n: PageSticky; page: string; screen: { w: number; h: number }; focus: boolean; onChange: (p: Partial<Omit<PageSticky, "id">>) => void; onRemove: () => void }) {
