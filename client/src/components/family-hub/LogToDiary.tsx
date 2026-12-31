@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { Loader2, Repeat, Sparkles } from "lucide-react";
 import type { Meal } from "@shared/fit";
 import { ALL_DAYS, DAY_LETTERS, addDailyMeal, entryFromRecipe, mealNow, recipeNumbers } from "@shared/foodDiary";
+import { planRecipe } from "@shared/mealPrepPlus";
+import { prepStart, weekDays } from "@shared/fitMealPrep";
+import { dayKey } from "@shared/fit";
 import { useFitData } from "@/pages/fit/fitStore";
 import { estimateMeal } from "@/lib/foodLookup";
 import { aiOffNow } from "@/lib/aiOff";
@@ -38,6 +41,12 @@ export function LogToDiary({ recipe, token, onClose, say }: { recipe: DiaryRecip
   const [daily, setDaily] = useState(false);
   const [days, setDays] = useState<number[]>([...ALL_DAYS]);
   const [busy, setBusy] = useState(false);
+  // Log it today, or plan it on a day of this week's Meal Prep (its ingredients go on the grocery list).
+  const [mode, setMode] = useState<"log" | "plan">("log");
+  const prep = fit.data.prep && (weekDays(fit.data.prep.start).includes(dayKey()) || fit.data.prep.start > dayKey()) ? fit.data.prep : null;
+  const start = prep?.start ?? prepStart();
+  const week = weekDays(start);
+  const [planDay, setPlanDay] = useState(week.includes(dayKey()) ? dayKey() : week[0]);
   const [note, setNote] = useState("");
   const aiOff = aiOffNow();
 
@@ -60,6 +69,11 @@ export function LogToDiary({ recipe, token, onClose, say }: { recipe: DiaryRecip
   const ok = Number(kcal) > 0 && s > 0 && fit.loaded;
   const log = () => {
     const r = { title: recipe.title, kcal: Number(kcal) || 0, p: Number(p) || 0, c: Number(c) || 0, f: Number(f) || 0 };
+    if (mode === "plan") {
+      fit.update((d) => planRecipe(d, start, { id: uid(), ...r, ingredients: recipe.ingredients, date: planDay, meal, servings: s }));
+      say(`${recipe.title} planned for ${new Date(`${planDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" })} in Meal Prep.`);
+      onClose(); return;
+    }
     const entry = entryFromRecipe(r, { id: uid(), date: today(), meal, servings: s });
     fit.update((d) => {
       let n = { ...d, foods: [...d.foods, entry] };
@@ -71,21 +85,23 @@ export function LogToDiary({ recipe, token, onClose, say }: { recipe: DiaryRecip
   };
 
   const field = (label: string, v: string, set: (x: string) => void) => <QpField label={label}><input className="qp-field" inputMode="decimal" type="number" min={0} value={v} onChange={(e) => set(e.target.value)} aria-label={label} /></QpField>;
-  return <QpSheet title="Log to Food Diary" onClose={onClose} testId="log-to-diary">
+  return <QpSheet title={mode === "plan" ? "Plan in Meal Prep" : "Log to Food Diary"} onClose={onClose} testId="log-to-diary">
     <p className="qp-muted" style={{ margin: "0 0 10px" }}>{recipe.title}</p>
-    <QpChips value={meal} onChange={setMeal} options={MEALS} label="Meal" />
+    <QpChips value={mode} onChange={setMode} options={[["log", "Log today"], ["plan", "Plan this week"]]} label="Log or plan" />
+    {mode === "plan" && <div style={{ margin: "10px 0 0" }}><QpChips scroll value={planDay} onChange={setPlanDay} label="Day" options={week.map((d) => [d, new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })] as [string, string])} /></div>}
+    <div style={{ marginTop: 10 }}><QpChips value={meal} onChange={setMeal} options={MEALS} label="Meal" /></div>
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
       {field("Servings you ate", servings, setServings)}{field("Calories in one serving", kcal, setKcal)}
     </div>
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>{field("Protein g", p, setP)}{field("Carbs g", c, setC)}{field("Fat g", f, setF)}</div>
     {!aiOff && <QpButton onClick={() => void estimate()} disabled={busy} testId="log-estimate">{busy ? <Loader2 size={15} className="qp-spin" /> : <Sparkles size={15} />}{known.kcal != null ? "Work it out again with AI" : "Work it out with AI"}</QpButton>}
     {note && <p className="qp-muted" style={{ fontSize: 13, margin: "8px 2px" }}>{note}</p>}
-    <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0 6px" }}>
+    {mode === "log" && <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "14px 0 6px" }}>
       <Repeat size={17} aria-hidden /><span style={{ flex: 1 }}><b style={{ display: "block", fontSize: 15 }}>Make it a daily meal</b><span className="qp-muted" style={{ fontSize: 13 }}>Logs itself on the days you pick</span></span>
       <QpSwitch on={daily} onChange={setDaily} label="Make it a daily meal" testId="log-daily" />
-    </div>
-    {daily && <div style={{ margin: "6px 0 10px" }}><Days days={days} onChange={setDays} /></div>}
+    </div>}
+    {mode === "log" && daily && <div style={{ margin: "6px 0 10px" }}><Days days={days} onChange={setDays} /></div>}
     <p className="qp-muted tabular-nums" style={{ fontSize: 13, margin: "8px 2px 12px" }}>Total: {Math.round((Number(kcal) || 0) * s)} cal · {Math.round((Number(p) || 0) * s)} g protein</p>
-    <QpButton kind="main" big wide onClick={log} disabled={!ok} testId="log-save">{fit.loaded ? "Log it" : "Opening Food Diary…"}</QpButton>
+    <QpButton kind="main" big wide onClick={log} disabled={!ok} testId="log-save">{!fit.loaded ? "Opening Food Diary…" : mode === "plan" ? "Plan it" : "Log it"}</QpButton>
   </QpSheet>;
 }
