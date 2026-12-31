@@ -43,7 +43,7 @@ function useSharing() {
 type Host = { owner: SharedLink; access: Access; family: Family; slice: Record<string, unknown>; loadedAt: number };
 
 /** For the app on screen: the props to draw it with (their copy, when that's the one in use) and the bar above it. */
-export function useSharedApp(section: string, common: SectionProps): { props: SectionProps | null; bar: ReactNode } {
+export function useSharedApp(section: string, common: SectionProps): { props: SectionProps | null; bar: ReactNode; share: ReactNode; openShare: (() => void) | null; label: string } {
   const { token } = useAuth();
   const api = useMemo(() => linksApi(token), [token]);
   const app = sharedAppFor(section);
@@ -73,7 +73,7 @@ export function useSharedApp(section: string, common: SectionProps): { props: Se
   }, [api, app, owner?.ownerId, section]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setHost(null); if (!owner) return; void load(); const t = window.setInterval(() => { if (document.visibilityState === "visible" && pending.current === null) void load(); }, 8_000); const vis = () => { if (document.visibilityState === "visible" && pending.current === null) void load(); }; document.addEventListener("visibilitychange", vis); return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", vis); }; }, [owner?.ownerId, section]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!app) return { props: null, bar: null };
+  if (!app) return { props: null, bar: null, share: null, openShare: null, label: "" };
   const ownerName = owner?.ownerName || offers[0]?.ownerName || "They";
   const save = (next: Family) => {
     if (!host || !owner) return;
@@ -105,6 +105,7 @@ export function useSharedApp(section: string, common: SectionProps): { props: Se
   };
 
   let bar: ReactNode;
+  let share: ReactNode = null;
   if (owner) {
     bar = <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2.5 text-sm ring-1 ring-violet-100" data-testid="shared-app-bar">
       <Users size={16} className="shrink-0 text-violet-600" />
@@ -123,12 +124,14 @@ export function useSharedApp(section: string, common: SectionProps): { props: Se
       </div>
     </div>;
   } else {
-    bar = <div className="mb-3 flex items-center justify-end gap-2">
-      {offers.length > 0 && <button type="button" onClick={() => use(offers[0].ownerId)} className="text-xs font-bold text-violet-700 hover:underline" data-testid="shared-app-open-theirs">Open {offers[0].ownerName}'s</button>}
-      <button type="button" onClick={() => setSheet(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-sm font-bold text-violet-700 shadow-sm ring-1 ring-violet-200 hover:bg-violet-50" data-testid="shared-app-share"><Share2 size={15} />Share</button>
-    </div>;
+    // Not shared yet: no row of its own above the plugin (the owner, Dec 31, 2026: "most plugins have this insane
+    // dumb gap"). Share sits in the hub's top row, beside ⋯ (`share`), and "Open …'s" stays a small line.
+    bar = offers.length > 0 ? <div className="mb-2 flex justify-end">
+      <button type="button" onClick={() => use(offers[0].ownerId)} className="text-xs font-bold text-violet-700 hover:underline" data-testid="shared-app-open-theirs">Open {offers[0].ownerName}'s</button>
+    </div> : null;
+    share = <button type="button" onClick={() => setSheet(true)} aria-label="Share this plugin" title="Share" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-violet-700 hover:bg-violet-50" data-testid="shared-app-share"><Share2 size={18} /></button>;
   }
-  return { props, bar: <>{bar}{sheet && <ShareAppSheet app={app} links={links} acct={acct} onClose={() => setSheet(false)} onChanged={() => void reload()} say={common.say} />}</> };
+  return { props, share, openShare: share ? () => setSheet(true) : null, label: app.label, bar: <>{bar}{sheet && <ShareAppSheet app={app} links={links} acct={acct} onClose={() => setSheet(false)} onChanged={() => void reload()} say={common.say} />}</> };
 }
 
 /** The Share button's sheet: everyone you're connected with, each with Off / View / Edit for this one app. */

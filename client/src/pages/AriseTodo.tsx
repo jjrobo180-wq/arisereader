@@ -2161,6 +2161,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     connections: () => { setStoreOpenApp("@connections"); setStore(true); },
     googleApple: () => setLinksOpen(true),
     extra: [
+      // The phone looks have no top row for Share (SharedApp.tsx), so it's here, for the plugin on screen.
+      ...(sharedApp.openShare && shown !== "home" && shown !== "linked" && shown !== "family" ? [{ id: "share-this", label: `Share ${sharedApp.label}`, detail: "With people or a team, to view or to edit together", icon: <Users />, onClick: sharedApp.openShare }] : []),
       { id: "sharing", label: "Sharing", detail: "Everyone you share with, and what", icon: <Users />, onClick: () => { closeApps(); goSection("linked"); } },
       { id: "family", label: "Family & settings", detail: "People, linked children and sections", icon: <Users />, onClick: () => { closeApps(); goSection("family"); } },
       ...(familySpace && onFamilyPeople ? [{ id: "family-people", label: "Who's in FamilyHub", detail: "Your family code, and who's in it", icon: <Users />, onClick: onFamilyPeople }] : []),
@@ -2354,6 +2356,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <LockButton className="hidden sm:inline-flex duo:hidden" />
           <FocusButton className="hidden lg:inline-flex duo:hidden" />
           <PluginStoreButton onClick={() => setStore(true)} testId="life-store-top" className="hidden sm:inline-flex" />
+          {shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.share}
           {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
           <div className={tabBar && !osOn ? "hidden lg:contents" : "contents"}>
           <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
@@ -2527,6 +2530,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <PluginStoreButton quiet onClick={() => setStore(true)} testId="life-store-top" />
             <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
             <LockButton /><FocusButton />
+            {shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.share}
             <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
               buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
