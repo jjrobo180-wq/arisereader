@@ -6,7 +6,7 @@ import {
   DEMENTIA_FACTORS, cleanPrevention, doctorSummary, emptyPrevention, latestBp, markDone, planPreventionNotifications, risksFor, screeningsFor, stepsFor, summarizeHealth, toggleStep,
 } from "../shared/prevention";
 import { GUIDES, PREVENTION_TIPS, STUDIES } from "../shared/preventionStudies";
-import { PLUGINS, searchPlugins } from "../shared/pluginStore";
+import { PLUGINS, familyShareable, pluginsFor, searchPlugins } from "../shared/pluginStore";
 
 const T = "2026-12-30";
 const sample = () => cleanPrevention({
@@ -100,4 +100,9 @@ test("in every hub's store, opened full screen, with notifications and taps wire
   assert.match(readFileSync("client/src/lib/nativeReminders.ts", "utf8"), /arise-prevention-count/);
   assert.match(readFileSync("client/src/lib/legendsTaps.ts", "utf8"), /go=pro&app=prevention/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /installLegendsTaps\(\); installPreventionTaps\(\);/, f);
+});
+
+test("it's really offered: not in a hidden category, in LifeHub, FamilyHub and WorkHub (the owner, Dec 31, 2026: \"no its not\")", () => {
+  for (const hub of ["life", "work"] as const) assert.ok(pluginsFor(hub, { teacher: true }).some((p) => p.id === `${hub}-prevention`), hub);
+  assert.ok(familyShareable(PLUGINS.find((p) => p.id === "life-prevention")!), "FamilyHub");
 });
