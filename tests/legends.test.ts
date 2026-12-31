@@ -6,7 +6,7 @@ import {
   LEGENDS, LEGEND_FIELDS, LEGEND_TOPICS, QUOTES, addOwn, cleanLegends, emptyLegends, planLegendNotifications, peopleIn, quoteOfDay, quotesBy, removeOwn,
   searchLegends, toggleSaved, notifyFromLabel,
 } from "../shared/legends";
-import { PLUGINS, searchPlugins } from "../shared/pluginStore";
+import { PLUGINS, familyShareable, pluginsFor, searchPlugins } from "../shared/pluginStore";
 
 test("every person and quote is complete, sourced and unique", () => {
   assert.ok(LEGENDS.length >= 25 && QUOTES.length >= 100);
@@ -73,4 +73,9 @@ test("the store calls it Famous Quotes & Life Lessons in every hub, and the app 
   assert.match(readFileSync("client/src/lib/nativeReminders.ts", "utf8"), /arise-drake-count/);
   assert.match(readFileSync("client/src/lib/legendsTaps.ts", "utf8"), /go=pro&app=drake/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /installReminderTaps\(\); installLegendsTaps\(\);/, f);
+});
+
+test("offered in LifeHub, FamilyHub and WorkHub (Dec 31, 2026)", () => {
+  for (const hub of ["life", "work"] as const) assert.ok(pluginsFor(hub, { teacher: true }).some((p) => p.id === `${hub}-drake`), hub);
+  assert.ok(familyShareable(PLUGINS.find((p) => p.id === "life-drake")!), "FamilyHub");
 });

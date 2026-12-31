@@ -1103,7 +1103,10 @@ const FAMILY_NOT_IDS = new Set([
   "life-kit-passwords-hint", "life-kit-credit-cards", "life-kit-bank-accounts", "life-kit-debts",
 ]);
 /** Whether a LifeHub plugin makes sense in FamilyHub, shared by everyone in it. */
+/** In FamilyHub even though their category isn't (every hub, every time: the owner, Dec 31, 2026). */
+const FAMILY_YES_IDS = new Set(["life-drake"]);
 export function familyShareable(p: Plugin): boolean {
+  if (p.hub === "life" && FAMILY_YES_IDS.has(p.id)) return true;
   if (p.hub !== "life" || FAMILY_NOT_IDS.has(p.id) || FAMILY_NOT_CATEGORIES.has(p.category)) return false;
   if (p.id.startsWith("life-kit-") && KIT_WORK_INDEX.includes(p.id.slice(9))) return false; // work and school kits
   if (isHealthPlugin(p)) return false; // one person's health
