@@ -1,4 +1,5 @@
 import { plainName } from "@shared/plainNames";
+import { useScrollSpot } from "@/lib/scrollSpots";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { trackStep } from "@/lib/userSteps";
 import { keepWelcomeNudges } from "@/lib/welcomeNudges";
@@ -27,7 +28,10 @@ import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
 import { SunMoon, Trophy as SportsTrophy, BookCopy as StudyIcon, BookMarked as BibleIcon, CloudSun as WeatherIcon } from "lucide-react";
+import { usePremiumWidgets } from "@/lib/premiumWidgets";
+import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import WeatherPlan, { workWeatherProps } from "@/components/family-hub/weather/WeatherPlan";
+import { PluginSwitcherHost } from "@/components/hub-pieces/PluginSwitcher";
 import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
@@ -115,13 +119,14 @@ import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
 import { FillWithAiButton } from "@/components/FillWithAi";
 import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
-import { OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
+import { RETIRED_IDS, OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LinkPageEditor } from "@/components/family-hub/LinkPage";
 import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
-import { cleanLinkPage } from "@shared/familyHub";
+import { cleanLinkPage, type Family } from "@shared/familyHub";
+import type { Forecast } from "@shared/lifePlugins";
 import { workLinkPage } from "@shared/workLinks";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
 import { LifeAssistant } from "@/components/LifeAssistant";
@@ -129,7 +134,7 @@ import { applyWorkData, lifeToWork, workPicture, workToLife } from "@shared/work
 import { HUB_THEMES as WORK_THEMES_ALL, type HubThemeId } from "@shared/appThemes";
 import { setTheme as setHubTheme } from "@shared/hubLayout";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
-import { cleanWidgets } from "@shared/widgets";
+import { cleanWidgets, isPremiumWidget } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { useMiniApps } from "@/lib/miniApps";
 import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
@@ -315,6 +320,10 @@ import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
+import MarqueeHome from "@/components/marquee/MarqueeHome";
+import { useNightChrome } from "@/lib/nightChrome";
+import QuietHubTitle from "@/components/QuietHubTitle";
+import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
@@ -325,7 +334,7 @@ import { HubEndedNote, HubTrialNote, useHubTrial } from "@/components/HubTrialNo
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { isNativeApp } from "@/lib/nativeApp";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
-import { installDrakeTaps } from "@/lib/drakeTaps";
+import { installLegendsTaps, installPreventionTaps } from "@/lib/legendsTaps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
 import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
@@ -342,6 +351,10 @@ const inHubOf = (href: string) => /^#\/arise-notes(?:[?/]|$)/.test(href) ? "in:n
 
 // Today where the teacher is (not in London: an evening in Denver is already tomorrow there).
 const TODAY = () => localDay();
+/** The premium plugins and their widgets' keys (premiumKey in shared/premiumWidgets.ts, which loads later). */
+const PREMIUM_WORK = PLUGINS.filter((p) => p.hub === "work" && p.tier === "premium" && !RETIRED_IDS.has(p.id));
+const WORK_WEATHER = PLUGINS.find((p) => p.id === "work-weather")!;
+const premiumKeyOf = (id: string) => id.replace(/^(life|work)-/, "");
 const id = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -650,6 +663,8 @@ function TeacherHubPage() {
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
+  // Each screen keeps where you scrolled, until the app is closed (lib/scrollSpots.ts, Dec 31, 2026).
+  useScrollSpot(`work|${tab}|${kitOpen ?? ""}|${notesAppOpen ?? ""}`);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
    *  the same way a Kit plugin or a Notes-app install does. */
   const [sheetsAppOpen, setSheetsAppOpen] = useStayOnRefresh<string | null>("work-sheets-app", null);
@@ -760,7 +775,7 @@ function TeacherHubPage() {
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
     if (!user || !isNativeApp() || space) return;
-    installReminderTaps(); installDrakeTaps();
+    installReminderTaps(); installLegendsTaps(); installPreventionTaps();
     const again = () => { void scheduleNativeReminders("work", remindWorkspace.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
     window.addEventListener(REMINDERS_CHANGED, again); document.addEventListener("visibilitychange", front);
@@ -866,6 +881,7 @@ function TeacherHubPage() {
   const [homeTask, setHomeTask] = useStayOnRefresh<string | null>("work-home-task", null);
   const [homeQuick, setHomeQuick] = useState("");
   // "@arise" asks (lib/ariseAsks.ts), the same as in To Do: typing "@arise ..." in a to-do sends it to Arise's AI.
+  const openPluginNow = useRef<((key: string) => void) | null>(null);
   /** The tabs that are off (read by the "?go=" handler below, which is set up once). */
   const workOffNow = useRef<readonly string[]>([]);
   /** Whether Chat is added (for a chat notification's link). */
@@ -933,6 +949,11 @@ function TeacherHubPage() {
         const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
         if (app) { closeApps(); setKitOpen(`in:pro:${app}`); }
         params.delete("app");
+      } else if (go === "plugin") {
+        // A premium plugin's widget (lib/premiumWidgets.ts): that plugin, or its Plugin Store page if it isn't added.
+        const key = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80);
+        const tryOpen = (left: number) => { const f = openPluginNow.current; if (f) f(key); else if (left > 0) window.setTimeout(() => tryOpen(left - 1), 200); };
+        if (key) tryOpen(75);
       } else return;
       params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m"); params.delete("plugin");
       const rest = params.toString();
@@ -974,7 +995,7 @@ function TeacherHubPage() {
   useKitFlowSource(useMemo(() => hubPeople(workspace.students, cleanLessonClasses((workspace as any).lessonClasses).flatMap((c) => c.students)), [workspace.students, (workspace as any).lessonClasses]), // eslint-disable-line react-hooks/exhaustive-deps
     ((workspace as any).kitInstalled as string[] | undefined) ?? []);
   const setKitRecords = (update: (all: KitRecord[]) => KitRecord[]) => setWorkspace((prev) => ({ ...prev, kitRecords: cleanKit(update(cleanKit((prev as any).kitRecords, 8000)), 8000) }));
-  const openKit = (k: string | null) => { setKitOpen(k); if (k) window.scrollTo({ top: 0 }); };
+  const openKit = (k: string | null) => { setKitOpen(k); };
   // The WorkHub's own Link page (workspace.linkPage). It is separate from the LifeHub's: nothing is shared between them.
   // Links saved by the first version of this plugin (a plain list) show up here until the page is first changed.
   const workLinks = useMemo(() => workLinkPage((workspace as any).linkPage, kitRecords), [(workspace as any).linkPage, kitRecords]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -984,7 +1005,7 @@ function TeacherHubPage() {
   const notesAppRecords = Object.fromEntries(Object.entries((workspace as any).notesApps ?? {}).map(([pid, list]) => [pid, cleanNotesApp(list)])) as Record<string, ReturnType<typeof cleanNotesApp>>;
   const setNotesAppRecords = (pid: string, update: (all: ReturnType<typeof cleanNotesApp>) => ReturnType<typeof cleanNotesApp>) =>
     setWorkspace((prev) => ({ ...prev, notesApps: { ...(prev as any).notesApps, [pid]: update(cleanNotesApp(((prev as any).notesApps ?? {})[pid])) } }));
-  const openNotesApp = (k: string | null) => { setNotesAppOpen(k); if (k) window.scrollTo({ top: 0 }); };
+  const openNotesApp = (k: string | null) => { setNotesAppOpen(k); };
   /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
    *  icon and color, like the other plugins (Dec 1, 2026). */
   const myTables = cleanTables((workspace as any).tables);
@@ -1088,6 +1109,8 @@ function TeacherHubPage() {
   }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
   const hubLook = useHubLook(layout.theme, night, "hub-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
+  // The page behind the hub, the browser's controls and the status bar follow night mode, and the switch is instant.
+  useNightChrome(night, hubRootRef, `${layout.menuLook}|${layout.theme}|${hubLook.className}|${loaded}`);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the
   // WorkHub name cut off), because "100vw" counts the scrollbar and anything a pixel too wide let the page move.
   useEffect(() => {
@@ -1297,6 +1320,18 @@ function TeacherHubPage() {
   /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store.
    *  Made here, above the early returns: made after them, WorkHub broke on every open with React error 310 (Dec 20, 2026). */
   const guideOpenNow = useRef<(t: string) => void>(() => {});
+  // The plugin switcher (hub-pieces/PluginSwitcher.tsx, Dec 30, 2026), open or not; above the early returns too.
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  /** Opens an added plugin: from the Plugin Store, and from its widget (the "?go=plugin" links). */
+  const openPlugin = (p: Plugin) => { if (p.target.kind === "webPlugin") { closeApps(); openKit(`web:${p.target.id}`); setStore(false); return; } const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; };
+  const isInstalledHere = (p: Plugin) => p.target.kind === "webPlugin" ? webIds.includes(p.target.id) : workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff);
+  openPluginNow.current = !loaded ? null : (key) => { const p = PREMIUM_WORK.find((x) => premiumKeyOf(x.id) === key); if (p && isInstalledHere(p)) openPlugin(p); else { setStoreOpenApp(`work-${key}`); setStore(true); } };
+  // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
+  const workPlace = workspace.weather?.place ?? "";
+  const workForecast = useLifeFeed<Forecast>(workPlace && isInstalledHere(WORK_WEATHER) ? `/api/lifehub/weather?place=${encodeURIComponent(workPlace)}&unit=${workspace.weather?.unit ?? "F"}` : null, 0);
+  usePremiumWidgets({ on: !!user && loaded && canUseHub && !space, hub: "work", token, role: user?.role, today: TODAY(), family: workspace as unknown as Family, forecast: workForecast.data ?? null,
+    keys: PREMIUM_WORK.filter(isInstalledHere).map((p) => premiumKeyOf(p.id)),
+    board: cleanWidgets((workspace as any).widgetItems).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
   if (!user) return <Redirect to="/signin" replace />;
 
   if (!canUseHub) {
@@ -1465,7 +1500,7 @@ function TeacherHubPage() {
     return { ...prev, hiddenLearning: hide ? [...new Set([...cur, id])] : cur.filter((x) => x !== id) } as typeof prev;
   });
   // Search everything in the Hub (header button, Ctrl/⌘ K or "/") and the Daily Brief app.
-  const goTab = (t: HubTab) => { setTab(t); closeApps(); window.scrollTo({ top: 0 }); };
+  const goTab = (t: HubTab) => { setTab(t); closeApps(); };
   // Opening a linked thing (components/teacher-hub/HubLinks.tsx): each kind goes where it lives.
   const openLink = (l: HubLink) => {
     if (l.kind === "file") {
@@ -1699,6 +1734,8 @@ function TeacherHubPage() {
   const spotOn = phoneLook === "spotlight" || (quiet && layout.menuLook === "spotlight");
   const noAppOverW = !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !store;
   const spotHome = spotOn && tab === "overview" && layout.theme !== "feed" && noAppOverW;
+  // Marquee (Dec 29, 2026): Home is the poster Home, as in LifeHub (components/marquee/MarqueeHome.tsx).
+  const mqHome = (phoneLook === "marquee" || (quiet && layout.menuLook === "marquee")) && tab === "overview" && layout.theme !== "feed" && noAppOverW;
   const spotTasks = spotOn && tab === "tasks" && noAppOverW;
   return (
     <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
@@ -1734,7 +1771,7 @@ function TeacherHubPage() {
         teacher
         teacherApps={user.role === "teacher" || !!user.isAdmin}
         arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
-        isInstalled={(p: Plugin) => p.target.kind === "webPlugin" ? webIds.includes(p.target.id) : workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)}
+        isInstalled={isInstalledHere}
         onToggle={toggleWorkPlugin}
         kit={{
           records: kitRecords,
@@ -1747,7 +1784,7 @@ function TeacherHubPage() {
           setNotes: setNotesAppRecords,
           makeId: id,
         }}
-        onOpen={(p: Plugin) => { if (p.target.kind === "webPlugin") { closeApps(); openKit(`web:${p.target.id}`); setStore(false); return; } const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
+        onOpen={openPlugin}
         onClose={() => { setStore(false); setStoreOpenApp(null); }}
         onUseTemplate={(t) => { const copy = tableFromTemplate(t); setWorkspace((p) => ({ ...p, tables: [copy, ...cleanTables((p as any).tables)] } as Workspace)); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); toasts.show(`${t.name} added. It's yours to change.`, []); }}
       />}
@@ -1844,10 +1881,8 @@ function TeacherHubPage() {
               <p className="truncate text-xs text-slate-500">@{user.username}</p>
             </div>}
             {quiet && <div className="quiet-top" data-testid="quiet-top">
-              <div className="quiet-ws-row"><a href="#/workhub" onClick={(e) => { e.preventDefault(); closeApps(); setTab("overview"); }} className="quiet-ws" data-testid="quiet-workspace">
-                <span className="quiet-ws-mark" aria-hidden>{(space?.name ?? "WorkHub").slice(0, 1).toUpperCase()}</span>
-                <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{space?.name ?? "WorkHub"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
-              </a>
+              <div className="quiet-ws-row"><QuietHubTitle mark={(space?.name ?? "WorkHub").slice(0, 1).toUpperCase()} owner={`${(user.displayName || "").split(" ")[0]}’s `} name={space?.name ?? "WorkHub"}
+                current={space ? `space:${space.id}` : "hub"} onHome={() => { closeApps(); setTab("overview"); }} />
               <HubMenuHide onHide={hubMenu.hide} /></div>
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
@@ -2183,9 +2218,12 @@ function TeacherHubPage() {
         <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
           {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-          {!osOn && !spotHome && !spotTasks && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
+          {!osOn && !spotHome && !spotTasks && !mqHome && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
-          {(quiet || phoneLook) && !spotHome && !spotTasks && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+          {/* On a computer the row with Settings, Sign out and the rest (the ⋯ menu) shows in every look, Marquee and Spotlight
+              too (the owner, Dec 31, 2026: "on desktop the settings button isn't here along with the logout button … use the
+              buttons that are on the lilac theme"). Those looks keep their own Home heading; on a phone they have You. */}
+          {(quiet || (phoneLook && !spotHome && !spotTasks && !mqHome)) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
             <div className="quiet-crumbs"><span className="flex-1" />
               <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
@@ -2196,7 +2234,7 @@ function TeacherHubPage() {
                   : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
-            {tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
+            {!spotHome && !spotTasks && !mqHome && tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
           </div>}
           {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
               file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}
@@ -2559,6 +2597,15 @@ function TeacherHubPage() {
                     tasks={left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, t.id, today).tasks })) }))}
                     left={left.length} onTasks={() => goTab("tasks")} below={<HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
                 }
+                if (mqHome) {
+                  const today = TODAY();
+                  return <MarqueeHome hubLabel={space?.name ?? "Work"} current={space ? `space:${space.id}` : "hub"} name={(user.displayName || "").trim().split(/\s+/)[0] || ""}
+                    bell={() => bellFor("relative inline-flex items-center justify-center")} onSearch={() => setSearching(true)}
+                    today={marqueeToday(workspace.tasks as SpotTaskLike[], today)} todayIso={today}
+                    onToggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, today).tasks }))} onTasks={() => goTab("tasks")}
+                    apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
+                    below={() => <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                }
                 const spotTop = spotHome ? (() => {
                   const today = TODAY();
                   const now = new Date();
@@ -2715,7 +2762,7 @@ function TeacherHubPage() {
                 { key: "meeting", label: "Meeting", detail: "", icon: <CalendarDays className="h-4 w-4" />, go: () => setTab("iep"), tab: "iep" as HubTab },
                 { key: "goal", label: "Goal", detail: "", icon: <Target className="h-4 w-4" />, go: () => setTab("goals"), tab: "goals" as HubTab },
                 { key: "note", label: "Note", detail: "", icon: <StickyNote className="h-4 w-4" />, go: () => setTab("notes"), tab: "notes" as HubTab },
-                { key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere", icon: <StickyNote className="h-4 w-4" />, go: () => addPageSticky() },
+                { key: "page-sticky", label: "Sticky note here", detail: "On this page, anywhere", icon: <StickyNote className="h-4 w-4" />, go: () => addPageSticky() },
               ].filter((item) => !item.tab || visible[item.tab] !== false);
               const all: QuickItem[] = [...own.map(({ tab: _t, ...i }: any) => i), ...menu.filter((m) => m.id !== "home").map((m) => ({ key: `app:${m.id}`, label: groupLabel(m.id, visible), detail: "Open it", icon: GROUP_ICON[m.id], go: () => goGroup(m.id) }))];
               return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}
@@ -2737,10 +2784,12 @@ function TeacherHubPage() {
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
-      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" name={user.displayName || user.username || ""}
-        home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
+      {canUseHub && loaded && !loadError && !needsPlan && <PluginSwitcherHost hub="work" storeKey={space ? `work:${space.id}` : "work"} items={phoneLookItems} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />}
+      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
+        home={group.id === "home" && !store} tasks={tab === "tasks" && !store} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
+        store={store} onStore={() => { closeApps(); setAddMenu(false); setStoreOpenApp(null); setStore(true); }}
         calendar={tab === "calendar"} notes={tab === "notes"}
         onCalendar={visible.calendar !== false ? () => { setAddMenu(false); goTab("calendar"); } : undefined}
         onNotes={visible.notes !== false ? () => { setAddMenu(false); goTab("notes"); } : undefined}

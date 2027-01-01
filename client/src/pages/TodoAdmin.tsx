@@ -3,8 +3,8 @@
 // to switch an account off or on, give a free trial, cancel a plan or refund a payment. Admin only.
 // The numbers come from /api/todo-admin (server/todoAdmin.ts); the labels and rules from shared/todoAdmin.ts.
 import AdminAutoNotify from "@/components/admin/AdminAutoNotify";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, CreditCard, Gift, Loader2, Mail, RefreshCw, Search, ShieldCheck, Sparkles, Undo2, Users, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Bell, LayoutDashboard, Lightbulb, Puzzle, Rocket, UserPlus, ChevronLeft, ChevronRight, CreditCard, Gift, Loader2, Mail, RefreshCw, Search, ShieldCheck, Sparkles, Undo2, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { usd } from "@shared/plans";
@@ -17,6 +17,24 @@ import type { FunnelRow, UserStep } from "@shared/userSteps";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { TipsEditor } from "@/components/admin/TipsEditor";
 import AdminMessages from "@/components/admin/AdminMessages";
+import AdminEmails from "@/components/admin/AdminEmails";
+const AdminReleases = lazy(() => import("@/components/admin/AdminReleases"));
+const AdminPluginBuilder = lazy(() => import("@/components/admin/AdminPluginBuilder"));
+
+/** The admin, a page for each job (the owner, Dec 30, 2026: "reorganize admin page"): it was one long page before.
+ *  "#/todo-admin?tab=emails" opens one; the last one open is remembered while the tab is. */
+const ADMIN_TABS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard }, { id: "signups", label: "Sign-ups", icon: UserPlus }, { id: "people", label: "People", icon: Users },
+  { id: "emails", label: "Emails", icon: Mail }, { id: "notifications", label: "Notifications", icon: Bell }, { id: "tips", label: "Tips", icon: Lightbulb },
+  { id: "plugins", label: "Plugin builder", icon: Puzzle }, { id: "releases", label: "Releases", icon: Rocket },
+] as const;
+type AdminTab = (typeof ADMIN_TABS)[number]["id"];
+const TAB_KEY = "arise-todo-admin-tab";
+const firstTab = (): AdminTab => {
+  let want = new URLSearchParams(window.location.hash.split("?")[1] || "").get("tab");
+  try { want ??= sessionStorage.getItem(TAB_KEY); } catch { /* the first one */ }
+  return ADMIN_TABS.find((t) => t.id === want)?.id ?? "overview";
+};
 
 type ListData = { rows: (Person & { memberships: ProgramMembership[] })[]; page: number; pages: number; total: number; counts: Record<PlanFilter, number>; moneyAvailable: boolean };
 type Payment = { id: string; at: string; cents: number; refundedCents: number; description: string };
@@ -493,8 +511,10 @@ function PersonRow({ p, showMoney, onOpen, onToggle, busy, picked, onPick }: { p
 }
 
 export default function TodoAdmin() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const api = useApi();
+  const [tab, setTab] = useState<AdminTab>(firstTab);
+  const goTab = (t: AdminTab) => { setTab(t); try { sessionStorage.setItem(TAB_KEY, t); } catch { /* this visit only */ } window.scrollTo({ top: 0 }); };
   const [overview, setOverview] = useState<Overview | null>(null);
   const [overviewError, setOverviewError] = useState("");
   const [list, setList] = useState<ListData | null>(null);
@@ -586,19 +606,21 @@ export default function TodoAdmin() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl space-y-8 px-3 py-5 sm:px-5 sm:py-8">
-        <AdminMessages api={api} />
+      <div className="mx-auto grid max-w-6xl gap-x-8 px-3 sm:px-5 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
+        <nav aria-label="Admin" className="sticky top-16 z-20 -mx-3 overflow-x-auto bg-slate-50 px-3 py-2 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:top-24 lg:mx-0 lg:mt-8 lg:self-start lg:overflow-visible lg:p-0" data-testid="admin-nav">
+          <ul className="flex gap-1.5 lg:flex-col lg:gap-1">{ADMIN_TABS.map(({ id, label, icon: Icon }) => <li key={id} className="shrink-0">
+            <button type="button" aria-current={tab === id ? "page" : undefined} onClick={() => goTab(id)} data-testid={`admin-tab-${id}`}
+              className={`flex min-h-11 w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 text-[15px] font-semibold ${tab === id ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-200/70"}`}><Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />{label}</button>
+          </li>)}</ul>
+        </nav>
+        <div className="min-w-0 space-y-8 py-5 sm:py-8" key={tab}>
+        {tab === "overview" && <>
+        <OverviewPanel data={overview} error={overviewError} onRetry={() => void loadOverview()} />
 
-        <AdminAutoNotify api={api} />
-
-        <ActivityPanel api={api} onOpen={setOpen} />
-
-        <StepsPanel api={api} onOpen={setOpen} />
-
-        <Section title="Programs" hint="Each program's numbers. Tap one to list only its members below.">
+        <Section title="Programs" hint="Each program's numbers. Tap one to see its members.">
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" data-testid="program-cards">
             {(programs ?? []).map((g) => (
-              <button key={g.id} type="button" onClick={() => { setProgram(program === g.id ? "any" : g.id); setRole("all"); setPlan("all"); setPage(1); setPicked(new Set()); }} aria-pressed={program === g.id}
+              <button key={g.id} type="button" onClick={() => { setProgram(program === g.id ? "any" : g.id); setRole("all"); setPlan("all"); setPage(1); setPicked(new Set()); goTab("people"); }} aria-pressed={program === g.id}
                 className={`min-w-0 rounded-2xl border-2 bg-white p-3 text-left ${program === g.id ? "border-violet-600" : "border-slate-200 hover:border-slate-300"}`}>
                 <div className="truncate text-sm font-black text-slate-900">{g.name}</div>
                 <div className="mt-1 text-2xl font-black text-slate-900">{n(g.members)}</div>
@@ -609,13 +631,15 @@ export default function TodoAdmin() {
           </div>
         </Section>
 
-        <Section title="Arise Tips" hint="Add, change or remove tips. Saved tips show in every hub and on every phone right away, with no app update.">
-          <TipsEditor api={api} />
-        </Section>
+        </>}
 
-        <>
-        <OverviewPanel data={overview} error={overviewError} onRetry={() => void loadOverview()} />
+        {tab === "signups" && <>
+        <ActivityPanel api={api} onOpen={setOpen} />
 
+        <StepsPanel api={api} onOpen={setOpen} />
+        </>}
+
+        {tab === "people" && <>
         <Section title={program === "any" ? (role === "all" ? "Everyone" : ROLE_LABEL[role]) : `${(programs ?? []).find((g) => g.id === program)?.name ?? ""} members`} hint="Tick people to delete several at once. Tap a person for their memberships, payments and a delete button. The switch turns their account on or off.">
           <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Kind of account">
             {ROLE_FILTERS.map((r) => (
@@ -669,8 +693,26 @@ export default function TodoAdmin() {
             </div>
           )}
         </Section>
-        </>
+        </>}
+
+        {tab === "emails" && <Section title="Emails" hint="Write to everyone who uses the app. Ari knows every plugin, price and what's new, and nothing goes out until you press Send."><AdminEmails api={api} /></Section>}
+
+        {tab === "notifications" && <>
+        <AdminMessages api={api} />
+
+        <AdminAutoNotify api={api} />
+        </>}
+
+        {tab === "tips" && <Section title="Arise Tips" hint="Add, change or remove tips. Saved tips show in every hub and on every phone right away, with no app update.">
+          <TipsEditor api={api} />
+        </Section>}
+
+        {/* These two are drawn in the app's dark colors (they began on the Reader admin). */}
+        {tab === "plugins" && <div className="dark rounded-3xl bg-background p-4 text-foreground sm:p-6"><Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-card" />}><AdminPluginBuilder token={token || cookieToken() || ""} /></Suspense></div>}
+        {tab === "releases" && <div className="dark rounded-3xl bg-background p-4 text-foreground sm:p-6"><Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-card" />}><AdminReleases token={token || cookieToken() || ""} /></Suspense></div>}
+
         <p className="flex items-center gap-2 text-xs text-slate-500"><Users className="h-3.5 w-3.5" /> Only you can see this page.</p>
+        </div>
       </div>
 
       {open !== null && <PersonSheet id={open} onClose={() => setOpen(null)} onChanged={refresh} />}

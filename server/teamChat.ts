@@ -3,6 +3,7 @@
 // presence and status, an Activity feed, search, and Arise's AI (catch me up, help me write). FamilyHub's family is
 // a team by itself, kept in step with who is in the family. Kept in the site's key-value store; each chat's messages
 // are changed one at a time, so two people sending at once never lose a message.
+import { PREVIEW_MAX } from "../shared/notifyPreview";
 import { inSubHub, subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { randomBytes } from "node:crypto";
@@ -22,7 +23,7 @@ export type TeamChatDeps = {
   findUser(who: string): Promise<Person | null>;
   /** The family this person is in: its owner, name and members, or null. */
   familyOf(userId: number): Promise<{ ownerId: number; name: string; members: Person[] } | null>;
-  notify(userId: number, message: { title: string; body: string; url: string; tag: string }): Promise<unknown>;
+  notify(userId: number, message: { title: string; body: string; url: string; tag: string; reply?: { kind: "chat"; id: string } }): Promise<unknown>;
   files: { put(path: string, data: Buffer, type: string): Promise<void>; url(path: string, name: string): Promise<string | null> };
   /** The site's AI, answering in JSON. */
   ai(system: string, user: string): Promise<string>;
@@ -228,8 +229,8 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       if (!chatShouldNotify(st.notify, { chat: !!where.chat, direct, named, inThread, urgent, muted: st.muted.includes(conv), dnd: st.presence === "dnd" })) continue;
       const title = where.chat ? (direct ? me.name : `${me.name} in ${where.title}`) : `${me.name} in ${where.title}`;
       await deps.notify(o.id, st.notify.preview
-        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg).slice(0, 170), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }
-        : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }).catch(() => {});
+        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg, PREVIEW_MAX), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}`, reply: { kind: "chat", id: conv } }
+        : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}`, reply: { kind: "chat", id: conv } }).catch(() => {});
     }
   }
 

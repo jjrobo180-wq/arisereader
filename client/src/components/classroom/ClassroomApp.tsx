@@ -56,7 +56,7 @@ export default function ClassroomApp() {
           <div className="flex flex-wrap items-start gap-4">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15"><GraduationCap size={24} /></span>
             <div className="min-w-0 flex-1">
-              <h2 className="text-[28px] font-semibold tracking-tight">Arise Classroom</h2>
+              <h2 className="text-[28px] font-semibold tracking-tight">Homeschool Classroom</h2>
               <p className="mt-1 max-w-xl text-sm text-violet-100/80">Assignments with rubrics, turned-in work, grades and discussions. Students sign in at <b className="text-white">{STUDENT_SITE}</b> with the class code and their own code. No email or account needed.</p>
             </div>
             <button type="button" onClick={() => setMaking(true)} className={`${BTN} min-h-11 bg-white text-slate-950 hover:bg-violet-50`} data-testid="classroom-new-course"><Plus size={16} /> New course</button>

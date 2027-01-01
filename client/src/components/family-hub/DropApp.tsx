@@ -50,6 +50,8 @@ export default function DropApp({ say, token }: Props) {
 
   // How long a new drop stays up (1 hour, 1 day or 7 days), remembered for next time.
   const [keep, setKeep] = useSavedChoice<string>("drop-keep", "1h", Object.keys(DROP_KEEP));
+  const [notifyPick, setNotifyPick] = useSavedChoice<string>("drop-notify", "on", ["on", "off"]);
+  const tellDevices = notifyPick === "on";
   // The link opens a plain page the server makes (server/dropApp.ts): no account, no app to load,
   // and pictures, PDFs and Office files show right there.
   const link = (code: string) => `${webOrigin()}/drop/${code}`;
@@ -82,9 +84,14 @@ export default function DropApp({ say, token }: Props) {
 
   const pick = () => inputRef.current?.click();
 
+  // Several at once (Dec 31, 2026): each file is its own drop, one after another; the last one shows its code, and
+  // all of them wait under "Yours" on your other devices.
   const upload = async (fileList: FileList | null) => {
-    const file = fileList?.[0];
-    if (!file) return;
+    const list = [...(fileList ?? [])];
+    if (list.length > 1) { for (const f of list.slice(0, 10)) await uploadOne(f); if (list.length > 10) say("Sent the first 10. Send the rest in another go."); else say(`${list.length} files sent.`); return; }
+    if (list[0]) await uploadOne(list[0]);
+  };
+  const uploadOne = async (file: File) => {
     const fail = (msg: string) => { setSendError(msg); say(msg); };
     if (!token) { fail("Sign in again to send with Drop."); return; }
     if (file.size > DROP_MAX_BYTES) { fail("Keep a Drop file under 200 MB."); return; }
@@ -94,7 +101,7 @@ export default function DropApp({ say, token }: Props) {
       const body = await file.arrayBuffer();
       const res = await fetch(`${API_BASE}/api/lifehub/drop/upload`, {
         method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream", "x-drop-name": encodeURIComponent(file.name), "x-drop-keep": keep, Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": file.type || "application/octet-stream", "x-drop-name": encodeURIComponent(file.name), "x-drop-keep": keep, "x-drop-notify": tellDevices ? "on" : "off", Authorization: `Bearer ${token}` },
         body,
       });
       const j = await res.json().catch(() => null);
@@ -155,7 +162,7 @@ export default function DropApp({ say, token }: Props) {
 
   return <div className="space-y-6" data-testid="drop-app">
     <div>
-      <h2 className="text-lg font-black text-slate-900">Drop</h2>
+      <h2 className="text-lg font-black text-slate-900">Send Files to Your Devices</h2>
       <p className="mt-1 text-sm text-slate-500">Send a file to anyone with a code, a QR code, or a link. They don't need an Arise account: the link opens the picture or document right in their browser, ready to view or download, as many times as they need until it expires.</p>
     </div>
 
@@ -163,13 +170,14 @@ export default function DropApp({ say, token }: Props) {
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
       <h3 className="text-sm font-black uppercase tracking-wide text-slate-400">Send a file</h3>
       {!sent ? <>
-        <input ref={inputRef} type="file" className="hidden" onChange={(e) => upload(e.target.files)} />
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600" role="group" aria-label="Keep it for">
           <span className="font-semibold">Keep it for</span>
           {Object.entries(DROP_KEEP).map(([k, v]) => <button key={k} type="button" aria-pressed={keep === k} onClick={() => setKeep(k)} className={`min-h-9 rounded-lg border px-3 text-xs font-bold ${keep === k ? "border-[#292446] bg-[#292446] text-white" : "border-slate-200 text-slate-600"}`}>{v.label}</button>)}
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={tellDevices} onChange={(e) => setNotifyPick(e.target.checked ? "on" : "off")} className="h-4 w-4 accent-[#292446]" data-testid="drop-notify" />Tell my other devices it's waiting</label>
         <button type="button" onClick={pick} disabled={busy} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#292446] px-4 text-sm font-bold text-white disabled:opacity-60" data-testid="drop-upload">
-          <Upload size={16} /> {busy ? "Preparing…" : "Choose a file"}
+          <Upload size={16} /> {busy ? "Preparing…" : "Choose files"}
         </button>
         {sendError && <p className="mt-2 text-sm font-semibold text-rose-600" data-testid="drop-send-error">{sendError}</p>}
       </> : <div className="mt-3 space-y-4">

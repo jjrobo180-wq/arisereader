@@ -1987,8 +1987,10 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
     if (standalone || full) { setFitH(null); return; }
     const measure = () => {
       const el = shellRef.current;
-      const bar = document.querySelector<HTMLElement>("[data-phone-bar]");
+      // The bar at the bottom of a hub: any look's, and the plain floating one, which has no look name on it.
+      const bar = document.querySelector<HTMLElement>('[data-phone-bar], nav[data-duo-chrome][data-testid$="tab-bar"]');
       if (!el || !bar || getComputedStyle(bar).display === "none") { setFitH(null); return; }
+      if (!el.getClientRects().length) return; // hidden for now: measured when it shows
       // Where the feed starts on its page, with the page scrolled to its top.
       let top = el.getBoundingClientRect().top + window.scrollY;
       for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) top += n.scrollTop;
@@ -1999,7 +2001,8 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
     const again = window.setTimeout(measure, 400);
     window.addEventListener("resize", measure);
     return () => { window.clearTimeout(again); window.removeEventListener("resize", measure); };
-  }, [standalone, full, tab]);
+    // Measured again when the feed is shown: while it's hidden it has no place on the page.
+  }, [standalone, full, tab, visible]);
   const shell = standalone ? "fixed inset-0" : full ? "fixed inset-0 z-[60]" : fitH ? "relative rounded-3xl" : "relative h-[min(84dvh,880px)] min-h-[560px] rounded-3xl";
   const TAB_NAMES: Record<Tab, string> = { foryou: "For You", following: "Following", openmic: "Open Mic", social: "Social", explore: "Explore", library: "Library" };
   const allTabs: [Tab, string][] = student ? [["foryou", "For You"], ["following", "Following"], ["explore", "Explore"], ["library", "Library"]] : [["foryou", "For You"], ["following", "Following"], ["openmic", "Open Mic"], ["social", "Social"], ["explore", "Explore"], ["library", "Library"]];
@@ -2359,6 +2362,9 @@ function Card(p: CardProps) {
     {hearts.map((h) => <Heart key={h.id} className="pointer-events-none absolute z-[5] -ml-12 -mt-12 h-24 w-24 animate-ping fill-rose-500 text-rose-500" style={{ left: h.x, top: h.y, animationIterationCount: 1 }} />)}
 
     <div className={`pointer-events-none relative z-[2] flex h-full flex-col ${p.slim ? "pt-14" : "pt-16"}`}>
+      {/* The cover and its words sit in the middle of the room above the title, not stuck to the top with a big gap
+          under them (the owner, Dec 31, 2026: "why is the cover art so far up and that huge gap"). */}
+      <div className="flex min-h-0 w-full flex-1 flex-col justify-center" data-testid="podcast-middle">
       <div className="flex flex-none justify-center px-3">
         {p.full ? <div className="relative aspect-square w-[min(calc(100vw-1.5rem),60svh,680px)]">
           {!p.playing && ep && (p.unlocked && p.active
@@ -2375,8 +2381,9 @@ function Card(p: CardProps) {
         </Cover>}
       </div>
 
-      <div className={`min-h-0 w-full flex-1 overflow-hidden pt-4 [mask-image:linear-gradient(180deg,#000_60%,transparent)] ${p.slim ? "pl-5 pr-14" : "pl-6 pr-[4.75rem]"}`}>
-        {p.notes && ep?.about && <p className="line-clamp-3 text-[13px] leading-relaxed text-white/40">{ep.about}</p>}
+      {p.notes && ep?.about && <div className={`w-full flex-none overflow-hidden pt-4 ${p.slim ? "pl-5 pr-14" : "pl-6 pr-[4.75rem]"}`}>
+        <p className="line-clamp-3 text-[13px] leading-relaxed text-white/40">{ep.about}</p>
+      </div>}
       </div>
 
       <div className={`flex w-full flex-none flex-col ${p.slim ? "pb-4 pl-5 pr-14" : "pb-6 pl-6 pr-[4.75rem]"}`}>

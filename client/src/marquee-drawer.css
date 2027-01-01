@@ -1,0 +1,63 @@
+/* Marquee's plugin drawer on a phone (PhoneLookMenu look "marquee"): Shelves and Grid, black at night, white by day.
+   The menu is drawn outside the hub, so it carries its own colors. The bottom bar stays showing under it. */
+@font-face { font-family: 'Marquee Poster'; src: url('./assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-display: swap; }
+.plm-mq {
+  --mqd-bg: #ffffff; --mqd-ink: #0b0b0d; --mqd-sub: #55555e; --mqd-card: #f2f2f4; --mqd-pill: #ededf0; --mqd-on: #0b0b0d; --mqd-on-ink: #ffffff; --mqd-line: #e6e6ea;
+  background: var(--mqd-bg); color: var(--mqd-ink); color-scheme: light; animation: plm-fade .2s ease-out; font-family: 'Barlow', 'Inter', Arial, sans-serif;
+}
+.plm-mq[data-mq-night] { --mqd-bg: #0b0b0d; --mqd-ink: #ffffff; --mqd-sub: #a9a9b2; --mqd-card: #16161a; --mqd-pill: #232328; --mqd-on: #ffffff; --mqd-on-ink: #0b0b0d; --mqd-line: #232328; color-scheme: dark; }
+.plm-mq.plm-closing { animation: plm-fade-out .2s ease-in forwards; }
+.plm-mq .mqd-panel { inset: 0; padding: calc(14px + var(--sat, env(safe-area-inset-top, 0px))) 18px calc(112px + env(safe-area-inset-bottom, 0px)); }
+.mqd-head { display: flex; align-items: center; gap: 8px; position: relative; }
+.plm-mq .mqd-hub { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; margin-right: auto; height: 40px; padding: 0 14px 0 6px; border: 0; border-radius: 999px; background: var(--mqd-pill); color: var(--mqd-ink); font: 700 15px 'Barlow', Arial, sans-serif; }
+.plm-mq .mqd-hub .quiet-ws { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; background: none; color: inherit; font: inherit; }
+.plm-mq .mqd-hub .quiet-ws-mark { width: 30px; height: 30px; flex: none; border-radius: 999px; background: #6a5bf0; color: #ffffff; display: grid; place-items: center; font: 400 22px 'Marquee Poster', 'Arial Narrow', sans-serif; }
+.plm-mq .mqd-hub .quiet-ws-owner { color: inherit; font-weight: inherit; }
+.plm-mq .plm-hub-drop { position: absolute; top: 52px; left: 0; right: 0; z-index: 3; padding: 8px; border-radius: 18px; background: var(--mqd-card); box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+.mqd-round { width: 40px; height: 40px; flex: none; border: 0; border-radius: 999px; background: var(--mqd-pill); color: var(--mqd-ink); display: grid; place-items: center; }
+.mqd-titlerow { margin: 10px 0 8px; display: flex; align-items: flex-end; gap: 6px; }
+.mqd-flex { flex: 1; }
+.mqd-title, .mqd-h, .mqd-poster-name, .mqd-app-name { font-family: 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .94; }
+.mqd-title { margin: 0; font-size: 52px; }
+.mqd-switch { display: flex; gap: 3px; margin-bottom: 4px; padding: 4px; border-radius: 999px; background: var(--mqd-pill); }
+.mqd-switch button { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--mqd-ink); font: 700 14px 'Barlow', Arial, sans-serif; }
+.mqd-switch button[aria-pressed="true"] { background: var(--mqd-on); color: var(--mqd-on-ink); }
+.mqd-search { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--mqd-card); color: var(--mqd-sub); font: 500 16px 'Barlow', Arial, sans-serif; text-align: left; }
+.mqd-search svg { width: 20px; height: 20px; }
+.mqd-quick { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.plm-mq .mqd-quick-btn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--mqd-card); color: var(--mqd-ink); font: 700 15px 'Barlow', Arial, sans-serif; text-align: left; }
+.plm-mq .mqd-quick-btn svg { width: 20px; height: 20px; flex: none; }
+.plm-mq .mqd-quick-btn > span.ml-auto { margin-left: auto; min-width: 26px; height: 26px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: #e5484d; color: #ffffff; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+.mqd-edit { margin-bottom: 4px; height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--mqd-pill); color: var(--mqd-ink); font: 700 14px 'Barlow', Arial, sans-serif; }
+.mqd-shelf { margin-top: 14px; }
+.mqd-shelf-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 2px; }
+.mqd-h { margin: 0; font-size: 24px; color: var(--mqd-ink); }
+.mqd-note { font: 700 14px 'Barlow', Arial, sans-serif; color: var(--mqd-sub); }
+.mqd-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 8px 18px 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
+.mqd-row::-webkit-scrollbar { display: none; }
+.mqd-cell { position: relative; flex: none; }
+.mqd-row .mqd-cell { scroll-snap-align: start; }
+.mqd-poster { position: relative; overflow: hidden; width: 92px; height: 112px; padding: 10px; border: 0; border-radius: 16px; color: #ffffff; display: flex; align-items: flex-end; text-align: left; }
+.mqd-poster[aria-current="page"] { outline: 3px solid var(--mqd-ink); outline-offset: 2px; }
+.mqd-poster-art { position: absolute; left: 10px; top: 10px; width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.08); display: grid; place-items: center; }
+.mqd-poster-art svg { width: 19px; height: 19px; stroke-width: 2.1; }
+.mqd-poster-name { position: relative; font-size: 19px; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.mqd-poster-name[data-long] { font-size: 15px; }
+.mqd-poster-badge, .mqd-app-badge { position: absolute; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: grid; place-items: center; font: 700 12px 'Barlow', Arial, sans-serif; }
+.mqd-poster-badge { top: 10px; right: 10px; background: #ffffff; color: #0b0b0d; }
+.mqd-chips { margin: 12px -18px 0; padding: 0 18px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.mqd-chips::-webkit-scrollbar { display: none; }
+.mqd-chips button { flex: none; height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: var(--mqd-pill); color: var(--mqd-ink); font: 700 14px 'Barlow', Arial, sans-serif; white-space: nowrap; }
+.mqd-chips button[aria-pressed="true"] { background: var(--mqd-on); color: var(--mqd-on-ink); }
+.mqd-grid-h { margin: 14px 0 10px; }
+.mqd-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 8px; }
+.mqd-app { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; padding: 0; border: 0; background: transparent; color: var(--mqd-ink); }
+.mqd-app-icon { position: relative; width: 100%; max-width: 56px; aspect-ratio: 1; border-radius: 15px; display: grid; place-items: center; }
+.mqd-app-icon svg { width: 52%; height: 52%; stroke-width: 2.3; }
+.mqd-app[aria-current="page"] .mqd-app-icon { outline: 3px solid var(--mqd-ink); outline-offset: 2px; }
+.mqd-app-badge { top: -6px; right: -6px; background: #e5484d; color: #ffffff; }
+.mqd-app-name { max-width: 100%; font-size: 14px; text-align: center; line-height: 1; overflow-wrap: normal; }
+.mqd-app-name[data-long] { font-size: 11.5px; }
+.mqd-addplug { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mqd-on); color: var(--mqd-on-ink); font: 700 14px 'Barlow', Arial, sans-serif; white-space: nowrap; }
+.plm-mq .plm-sg-minus { position: absolute; top: -4px; left: -4px; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .plm-mq, .plm-mq.plm-closing { animation: none; } }

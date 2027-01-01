@@ -9,6 +9,7 @@
 //   u/<id>/settings.json       their name, signature, labels, rules, blocked senders, templates, auto-reply
 //   u/<id>/m/<mail>.json       one email in full
 //   u/<id>/f/<mail>/<file>     a file sent with an email from here (received files stay with the email service)
+import { mailNotification } from "../shared/notifyPreview";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
@@ -92,7 +93,7 @@ export type MailDeps = {
   send(mail: OutgoingMail): Promise<{ sent: boolean; error?: string }>;
   me(userId: number): Promise<{ name: string; email: string } | null>;
   /** `mail`: the email's id, so tapping the notification opens that exact email (the owner, Dec 16, 2026). */
-  notify?(userId: number, message: { title: string; body: string; mail?: string }): Promise<unknown>;
+  notify?(userId: number, message: { title: string; subtitle?: string; body: string; mail?: string }): Promise<unknown>;
   /** Accounts the person logged in to (server/mailAccounts.ts): mail can go out from them. */
   accounts?: {
     find(userId: number, id: string): Promise<{ email: string; name: string; canSend: boolean } | null>;
@@ -280,7 +281,8 @@ export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, 
     // New mail rings only as the person chose (Mail's Settings or the hub's Notifications page, the same settings).
     if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify && mailShouldNotify(settings.notify, { from: from.email, category: ruled.category })) {
       const n = settings.notify;
-      void deps.notify(u, { ...(n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Email", body: "New email" }), mail: id }).catch(() => undefined);
+      // With previews on: the sender, the subject, and what the email says (shared/notifyPreview.ts, Dec 31, 2026).
+      void deps.notify(u, { ...(n.preview ? mailNotification({ fromName: from.name, fromEmail: from.email, subject, text: text || htmlToText(html || "") }) : { title: "Arise Email", body: "New email" }), mail: id }).catch(() => undefined);
     }
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;
@@ -423,6 +425,22 @@ async function readAnyFile(deps: MailDeps, u: number, mailId: string, fileId: st
 }
 
 /** Emails scheduled for now or earlier go out. */
+/** A reply typed right on the notification (hold it down, Reply; the owner, Dec 31, 2026): sent to whoever wrote,
+ *  "Re:" on the subject and threaded under the email, like a reply written in Mail. */
+export async function quickReply(deps: MailDeps, u: number, id: string, text: string): Promise<{ ok: true } | { ok: false; message: string; status: number }> {
+  const body = String(text || "").trim().slice(0, 5000);
+  if (!body) return { ok: false, message: "Type a reply first.", status: 400 };
+  if (!/^[\w-]{4,60}$/.test(id)) return { ok: false, message: "That email wasn't found.", status: 404 };
+  const orig = await deps.store.getJson<Stored>(msgPath(u, id));
+  if (!orig) return { ok: false, message: "That email wasn't found.", status: 404 };
+  const to = orig.replyTo?.length ? orig.replyTo : [orig.from.email];
+  const subject = /^re:/i.test(orig.subject) ? orig.subject : `Re: ${orig.subject}`;
+  const saved = await saveDraft(deps, u, { to: to.join(", "), subject, html: textToHtml(body), replyOf: id });
+  if (!saved.ok) return saved;
+  const sent = await sendDraft(deps, u, saved.message.id);
+  return sent.ok ? { ok: true } : { ok: false, message: sent.message, status: sent.status };
+}
+
 export async function sendDue(deps: MailDeps): Promise<number> {
   const due = await serial(SCHED, async () => {
     const list = (await deps.store.getJson<{ u: number; id: string; at: string }[]>(SCHED)) ?? [];
@@ -622,6 +640,12 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
   }));
 
   /** Saves and sends (or schedules) in one go. */
+  // A reply from the notification itself (client/src/lib/applePush.ts).
+  app.post("/api/mail/quick-reply", auth, route(async (req, res, u) => {
+    const r = await quickReply(deps, u, String(req.body?.id || ""), String(req.body?.text || ""));
+    if (!r.ok) return res.status(r.status).json({ message: r.message });
+    res.json({ sent: true });
+  }));
   app.post("/api/mail/send", auth, route(async (req, res, u) => {
     const later = typeof req.body?.sendAt === "string" && Date.parse(req.body.sendAt) > deps.now() + 30000;
     const saved = await saveDraft(deps, u, req.body || {}, later ? "scheduled" : "drafts");

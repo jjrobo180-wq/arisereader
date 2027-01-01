@@ -223,3 +223,66 @@ html:has([data-phone-night][data-phone-look="spotlight"], [data-quiet-night][dat
   --nf-chip: #2c2c30; --nf-chip-ink: #e4e4e7; --nf-alert: #3a1618; --nf-alert-ink: #fca5a5; --nf-sec: rgba(28,28,31,.96); --nf-head: #0e0e10;
 }
 
+/* ── Marquee (phone and computer, the owner, Dec 30, 2026: "the notification pop up is ugly"): white by day, black at
+   night, the title and sections in poster type, each notification a gray card with its icon in a color square, and red
+   only for what needs you. ── */
+@font-face { font-family: 'Marquee Poster'; src: url('../assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-display: swap; }
+.hub-notif[data-skin="marquee"] {
+  --nf-bg: #ffffff; --nf-head: #ffffff; --nf-ink: #0b0b0d; --nf-muted: #55555e; --nf-line: transparent; --nf-hover: #e8e8ec; --nf-card: #f2f2f4;
+  --nf-accent: #0b0b0d; --nf-chip: #0f2340; --nf-chip-ink: #6fa3ec; --nf-alert: #4a1f2a; --nf-alert-ink: #ff8fa0;
+  --nf-sec: rgba(255,255,255,.97); --nf-dot-needs: #e5484d; --nf-dot-upd: #4caf50;
+  --nf-radius: 22px; --nf-chip-radius: 10px; --nf-font: 'Barlow', Arial, Helvetica, sans-serif; --nf-title-font: var(--nf-font);
+  --nf-shadow: 0 24px 70px rgba(0,0,0,.3); --nf-border: 1px solid #e6e6ea;
+}
+html:has([data-phone-night][data-phone-look="marquee"], [data-quiet-night][data-quiet-look="marquee"]) .hub-notif[data-skin="marquee"] {
+  --nf-bg: #0b0b0d; --nf-head: #0b0b0d; --nf-ink: #ffffff; --nf-muted: #a9a9b2; --nf-hover: #232328; --nf-card: #16161a; --nf-accent: #ffffff;
+  --nf-sec: rgba(11,11,13,.97); --nf-border: 1px solid #232328; --nf-shadow: 0 24px 70px rgba(0,0,0,.7);
+}
+.hub-notif[data-skin="marquee"] .nf-head { border-bottom: 0; padding: 16px 16px 8px; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-h { font: 400 34px/.94 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; text-transform: uppercase; letter-spacing: .01em; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-sub { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.hub-notif[data-skin="marquee"] .nf-btn { min-height: 34px; min-width: 34px; border-radius: 999px; background: var(--nf-card); color: var(--nf-ink); font-weight: 700; }
+.hub-notif[data-skin="marquee"] .nf-btn:hover { background: var(--nf-hover); }
+.hub-notif[data-skin="marquee"] :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
+.hub-notif[data-skin="marquee"] .nf-list { padding: 0 12px 12px; }
+.hub-notif[data-skin="marquee"] .nf-sec { border-bottom: 0; padding: 12px 4px 8px; backdrop-filter: none; }
+.hub-notif[data-skin="marquee"] .nf-label { font: 400 22px/.94 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; letter-spacing: .01em; color: var(--nf-ink); }
+.hub-notif[data-skin="marquee"] .nf-count { font: 400 22px/.94 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; color: var(--nf-muted); }
+.hub-notif[data-skin="marquee"] .nf-dot { width: 10px; height: 10px; }
+.hub-notif[data-skin="marquee"] .nf-dot[data-sec="needs"] { background: var(--nf-dot-needs); }
+.hub-notif[data-skin="marquee"] .nf-dot[data-sec="upd"] { background: var(--nf-dot-upd); }
+.hub-notif[data-skin="marquee"] ul { display: flex; flex-direction: column; gap: 4px; }
+.hub-notif[data-skin="marquee"] .nf-row { border-bottom: 0; background: var(--nf-card); }
+.hub-notif[data-skin="marquee"] .nf-main { padding: 12px; gap: 12px; }
+.hub-notif[data-skin="marquee"] .nf-main:hover, .hub-notif[data-skin="marquee"] .nf-main:focus-visible { background: var(--nf-hover); }
+.hub-notif[data-skin="marquee"] .nf-icon { width: 40px; height: 40px; }
+.hub-notif[data-skin="marquee"] .nf-icon svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.hub-notif[data-skin="marquee"] .nf-title { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.hub-notif[data-skin="marquee"] .nf-body { font-size: 13px; line-height: 1.4; }
+.hub-notif[data-skin="marquee"] .nf-time { font-size: 12px; font-weight: 600; }
+.hub-notif[data-skin="marquee"] .nf-open { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.hub-notif[data-skin="marquee"] .nf-x { width: 44px; color: var(--nf-muted); }
+.hub-notif[data-skin="marquee"] .nf-foot { border-top: 1px solid var(--nf-card); color: var(--nf-ink); }
+
+/* Smaller (the owner, Dec 31, 2026: "make the notification pop up for this theme smaller and match the theme"): a
+   popover under the bell, not a sheet across the screen, with tighter rows, rounded cards like Home's and its type a
+   step down. */
+.hub-notif[data-skin="marquee"] { width: min(320px, calc(100vw - 24px)) !important; max-height: min(58vh, 480px) !important; }
+@media (max-width: 767px) { .hub-notif[data-skin="marquee"] { left: auto !important; right: 12px !important; } }
+.hub-notif[data-skin="marquee"] .nf-head { padding: 14px 14px 6px; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-h { font-size: 28px; }
+.hub-notif[data-skin="marquee"] .nf-head .nf-sub { font-size: 12px; margin-top: 2px; }
+.hub-notif[data-skin="marquee"] .nf-btn { min-height: 32px; min-width: 32px; }
+.hub-notif[data-skin="marquee"] .nf-list { padding: 0 10px 10px; }
+.hub-notif[data-skin="marquee"] .nf-sec { padding: 10px 4px 6px; }
+.hub-notif[data-skin="marquee"] :is(.nf-label, .nf-count) { font-size: 18px; }
+.hub-notif[data-skin="marquee"] ul { gap: 6px; }
+.hub-notif[data-skin="marquee"] .nf-row { border-radius: 14px; overflow: hidden; }
+.hub-notif[data-skin="marquee"] .nf-main { padding: 10px; gap: 10px; }
+.hub-notif[data-skin="marquee"] .nf-icon { width: 32px; height: 32px; }
+.hub-notif[data-skin="marquee"] .nf-icon svg { width: 17px; height: 17px; }
+.hub-notif[data-skin="marquee"] .nf-title { font-size: 14px; }
+.hub-notif[data-skin="marquee"] .nf-body { font-size: 12.5px; line-height: 1.35; }
+.hub-notif[data-skin="marquee"] .nf-time { font-size: 11px; }
+.hub-notif[data-skin="marquee"] .nf-x { width: 40px; }
+.hub-notif[data-skin="marquee"] .nf-foot { min-height: 40px; font-size: 12px; }

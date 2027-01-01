@@ -457,6 +457,12 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+/* Every other look at night that keeps its own menu (Side, Arise OS…): the same dark menu, not the day one (Dec 31, 2026). */
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
+[data-phone-night]:not([data-phone-look="lilac"]):not([data-phone-look="marquee"]):not([data-phone-look="spotlight"]):not([data-phone-look="night"]) [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+[data-phone-night] [data-testid$="add-menu"] :is([data-testid$="add-edit"], .border-t) { border-color: #333333 !important; }
+[data-phone-night]:not([data-phone-look="marquee"]) [data-testid$="add-menu"] [data-testid$="add-edit"] { color: #c9c9c6 !important; }
 /* The page's top on a phone in a phone look (the owner, Dec 4, 2026: "the new themes don't need most of this"): no
    header bar (logo, hub switch, people, search, bell) and no "You're in WorkHub" line, as in the prototypes. Hubs,
    search and the inbox are in the Plugins menu, settings in You. Just "Work / Home", the title and the sub-hub tabs. */
@@ -798,3 +804,28 @@ span.plm-minus-none { display: inline-block; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-pick { background: #2a2a2a !important; color: #ececec; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc .apc-x { color: #a6a6a6; }
 :is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .apc-mark svg { stroke: #b3a6ff; }
+/* At night on a phone (Dec 31, 2026, the dark check: "Home" was dark gray on black in Side): the page's head in night
+   colors, and Sign out a red you can read on the dark sheet. */
+[data-phone-night] .quiet-page-head { color: #e9e8ee; }
+[data-phone-night] .quiet-crumbs { color: #a3a29e; }
+[data-phone-night] .quiet-crumbs > button:hover, [data-phone-night] .quiet-crumbs > div > button:hover { background: #2c2c2c !important; }
+:is([data-phone-night], [data-quiet-night], .todo-night, .hub-night) .plm-you-danger, .plm-you-night .plm-you-danger { color: #ff6961 !important; }
+
+/* Tile on a phone (Dec 31, 2026): the hub switcher sits in the header, centred and in the header's own colour, and
+   Home starts right under it, no gap (the owner: "get rid of the gap and get rid of the hub switcher"). */
+.tile-hubline { margin: 0 !important; align-self: center; }
+.tile-hubline > button { color: var(--hub-text, #ffffff) !important; font-size: 15px !important; }
+main[data-tile-phone] { padding-top: 8px !important; }
+main[data-tile-phone] > .mx-auto > .mt-2 { margin-top: 0 !important; }
+/* The hub's name on a computer or an iPad opens the hubs (the owner, Dec 31, 2026; components/QuietHubTitle.tsx): a
+   small card under the name, like the phone menu's drop-down, in the menu's own colors by day and at night. */
+.quiet-ws-box { position: relative; flex: 1; min-width: 0; }
+.quiet-ws-box > .quiet-ws { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 8px; }
+.quiet-ws-box > .quiet-ws:hover { background: rgba(55,53,47,.06); }
+.quiet-ws-box > .quiet-ws[aria-expanded="true"] { background: rgba(55,53,47,.08); }
+.quiet-ws-drop { position: absolute; top: calc(100% - 4px); left: 0; right: -30px; z-index: 80; max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border: 1px solid #e9e9e7; border-radius: 12px; background: #ffffff; color: #37352f; box-shadow: 0 16px 40px rgba(15,15,15,.16); animation: plm-fade .15s ease-out; }
+[data-quiet-night] .quiet-ws-drop, .todo-night .quiet-ws-drop, .hub-night .quiet-ws-drop { border-color: #333333; background: #222222; color: #e9e8ee; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+[data-quiet-night] .quiet-ws-box > .quiet-ws:hover, [data-quiet-night] .quiet-ws-box > .quiet-ws[aria-expanded="true"] { background: rgba(255,255,255,.08); }
+[data-quiet-look="marquee"] .quiet-ws-drop { border-color: var(--mq-line); border-radius: 18px; background: var(--mq-bg); color: var(--mq-ink); font-family: var(--mq-body); }
+[data-quiet-look="lilac"]:not([data-quiet-night]) .quiet-ws-drop { color: var(--lilac-ink); }
+@media (prefers-reduced-motion: reduce) { .quiet-ws-drop { animation: none; } }

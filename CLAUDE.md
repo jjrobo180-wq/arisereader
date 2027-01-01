@@ -14,6 +14,12 @@
 - **Every hub, every time.** Anything added or changed for one hub goes to ALL hubs (LifeHub, FamilyHub and WorkHub;
   `pages/AriseTodo.tsx` is LifeHub and FamilyHub, `pages/TeacherHub.tsx` is WorkHub) unless the owner says otherwise.
   The owner said so on Nov 29, 2026.
+- **Every premium plugin comes with a widget** (Dec 30, 2026: "going forward for every new premium plugin (put it in
+  code so other ai's can see it)"). Adding a premium plugin means adding its widget in the same change: one line in
+  `shared/premiumWidgets.json` (name, symbol, color, sizes, words when empty) and its card in `shared/premiumWidgets.ts`
+  (`CARDS`, plus `FEEDS` if it asks the server). That one entry makes the iPhone Home and Lock Screen widget
+  (`native/widget-extension/DuoPremium.swift`, written by `.github/scripts/add_widget.rb`) and the one on Home in every
+  hub (`components/widgets/PremiumFace.tsx`). `tests/premium-widgets.test.ts` fails when a premium plugin has none.
 - **Sharing is inside the plugins, not a separate hub** (Dec 13, 2026: "no more business hub"). To-do lists, notes,
   calendars and Kanban boards can be shared with people or with Chat's teams (`shared/collab.ts`, `server/collab.ts`),
   in every hub. The Business Hub was removed; don't bring it back.

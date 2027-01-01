@@ -10,11 +10,10 @@
 // Then it keeps going forever, about 30 cards a page: Bible verses and whole chapters (KJV), quotes, new podcasts
 // to follow, workouts, stretches and breathing, food ideas to log, hobbies, things to consider, kindness, family
 // time, money moves, books, lessons, facts, trivia, words, Mindset advice, affirmations, challenges and stories,
-// Life Score insights, science tips, stats and records, check-ins, prompts, memories and real items resurfaced.
+// Insights from what they track, science tips, stats and records, prompts, memories and real items resurfaced.
 // Each library is walked in a shuffled order, so nothing repeats until all of it has been seen.
 // Pure, so it's tested (tests/arise-feed.test.ts). Seeded by page and day, so a page is the same on every render.
 import { METRICS, localDay, plusDays, type LifeScoreResult } from "./lifeScore";
-import { SCALES } from "./lifeScales";
 import { buildFeed, cardId, newMindset, type Card as MindCard, type MindsetData } from "./mindset";
 import { ADVICE, AFFIRMATIONS, BIBLE_STORIES, CHALLENGES, LESSONS, LIFE_STORIES, QUOTES as MIND_QUOTES, VERSES as MIND_VERSES } from "./mindsetContent";
 import { CONVERSATION_STARTERS, DATE_IDEAS, QUOTES as PLUGIN_QUOTES, VERSES as PLUGIN_VERSES, WORDS } from "./lifePlugins";
@@ -227,11 +226,11 @@ export function realCards(x: FeedCtx): FeedCard[] {
   const stepGoal = Number(f.lifeScore?.settings?.stepGoal) || 8000;
   if (h.steps !== undefined || h.exMin !== undefined) {
     const left = Math.max(0, stepGoal - (h.steps ?? 0));
-    out.push(card({ id: "rings", kind: "rings", cat: "health", kicker: "Move goal", title: left ? `${left.toLocaleString("en-US")} steps to go` : "Step goal reached", body: left ? `About a ${Math.max(5, Math.round(left / 110))}-minute walk closes it.` : "Nice. Anything more is a bonus.", big: (h.steps ?? 0).toLocaleString("en-US"), sub: `of ${stepGoal.toLocaleString("en-US")} steps`, pct: Math.min(100, Math.round(((h.steps ?? 0) / stepGoal) * 100)), chips: [`${h.exMin ?? 0} of 30 exercise min`, ...(h.active ? [`${h.active} active cal`] : [])], source: "Apple Health", open: "lifescore", doneable: false, snoozable: false }));
+    out.push(card({ id: "rings", kind: "rings", cat: "health", kicker: "Move goal", title: left ? `${left.toLocaleString("en-US")} steps to go` : "Step goal reached", body: left ? `About a ${Math.max(5, Math.round(left / 110))}-minute walk closes it.` : "Nice. Anything more is a bonus.", big: (h.steps ?? 0).toLocaleString("en-US"), sub: `of ${stepGoal.toLocaleString("en-US")} steps`, pct: Math.min(100, Math.round(((h.steps ?? 0) / stepGoal) * 100)), chips: [`${h.exMin ?? 0} of 30 exercise min`, ...(h.active ? [`${h.active} active cal`] : [])], source: "Apple Health", doneable: false, snoozable: false }));
   }
   if (h.sleep !== undefined) {
     const hrs = h.sleep as number;
-    out.push(card({ id: "sleep", kind: "sleep", cat: "health", kicker: "Last night", title: `${Math.floor(hrs)} h ${Math.round((hrs % 1) * 60)} min asleep`, body: hrs >= 7 ? "In the 7 to 9 hour range adults need." : `${Math.round((7 - hrs) * 60)} minutes short of 7 hours. An earlier wind-down tonight helps.`, chips: [...(h.deep ? [`${h.deep} min deep`] : []), ...(h.rem ? [`${h.rem} min REM`] : [])], source: "Apple Health", open: "lifescore", doneable: false, snoozable: false }));
+    out.push(card({ id: "sleep", kind: "sleep", cat: "health", kicker: "Last night", title: `${Math.floor(hrs)} h ${Math.round((hrs % 1) * 60)} min asleep`, body: hrs >= 7 ? "In the 7 to 9 hour range adults need." : `${Math.round((7 - hrs) * 60)} minutes short of 7 hours. An earlier wind-down tonight helps.`, chips: [...(h.deep ? [`${h.deep} min deep`] : []), ...(h.rem ? [`${h.rem} min REM`] : [])], source: "Apple Health", doneable: false, snoozable: false }));
   }
 
   // Food: today so far, and the meal to log now (Cooked's diary, the LifeHub diary, Apple Health).
@@ -282,10 +281,6 @@ export function realCards(x: FeedCtx): FeedCard[] {
   for (const t of soon.slice(0, 12)) out.push(taskCard(t, `To-do · ${when(t.due, T)}`));
   for (const d of week.slice(1)) for (const e of evOn(d)) out.push(card({ id: `event:${e.id}:${d}`, kind: "event", cat: "week", kicker: "This week", title: e.title, chips: [`${dayName(d)}${e.time ? ` · ${clock(e.time)}` : ""}`, ...(e.location ? [e.location] : [])], body: `In ${daysTo(T, d)} day${daysTo(T, d) === 1 ? "" : "s"}.${e.notes ? ` ${e.notes}` : ""}`, big: String(at(d).getDate()), sub: at(d).toLocaleDateString("en-US", { weekday: "short" }).toUpperCase(), source: "Calendar", open: "calendar", ref: e.id, doneable: false, snoozable: false }));
 
-  // Today's check-in (Life Score), when it isn't done.
-  const ci = f.lifeScore?.days?.[T] ?? {};
-  if (ci.happy === undefined) out.push(card({ id: `checkin:happy:${T}`, kind: "checkin", cat: "score", kicker: "Quick check-in", title: "How happy are you right now?", field: "happy", low: "Awful", high: "Wonderful", source: "Life Score · Check in", open: "lifescore", doneable: false, snoozable: false }));
-
   // Birthdays and countdowns in the next 30 days.
   const y = Number(T.slice(0, 4));
   for (const b of arr(f.birthdays)) {
@@ -307,13 +302,6 @@ export function realCards(x: FeedCtx): FeedCard[] {
   }
   for (const j of arr(f.jars).filter((j: any) => j.target > j.saved).slice(0, 2)) out.push(card({ id: `jar:${j.id}`, kind: "jar", cat: "money", kicker: "Money goal", title: `${j.emoji ? `${j.emoji} ` : ""}${j.name}`, big: money(j.saved), sub: `of ${money(j.target)}`, pct: Math.min(100, Math.round((j.saved / Math.max(1, j.target)) * 100)), body: `${money(j.target - j.saved)} to go.`, source: "Savings jars", open: "jars", ref: j.id, doneable: false, snoozable: false }));
 
-  // Questionnaires due (weekly or monthly).
-  for (const def of SCALES) {
-    const list = arr(f.lifeScore?.scales?.[def.id]); const last = list[list.length - 1];
-    const due = !last || daysTo(last.date, T) >= (def.every === "week" ? 7 : 30);
-    if (due && list.length) out.push(card({ id: `measure:${def.id}:${T}`, kind: "measure", cat: "score", kicker: `${def.every === "week" ? "Weekly" : "Monthly"} measure`, title: def.name, body: def.about, source: "Life Score · Measures", open: "lifescore", doneable: false, snoozable: true }));
-  }
-
   // One podcast episode up front.
   const ep = x.podcasts?.find((e) => !e.discover) ?? x.podcasts?.[0];
   if (ep) out.push(podcastCard(ep));
@@ -329,13 +317,6 @@ const podcastCard = (ep: FeedEpisode, kicker = "From your shows"): FeedCard => c
 const showCard = (ep: FeedEpisode): FeedCard => card({ id: `show:${ep.showId ?? ep.show}`, kind: "show", cat: "pods", kicker: ep.genre ? `New to you · ${ep.genre}` : "A show you might like", title: ep.show, sub: ep.author, body: `Latest: ${ep.title}`, audio: ep.audio, art: ep.art, mins: Math.round((ep.secs || 0) / 60), ep, source: "Arise Podcasts · Discover", open: "podster", doneable: false, snoozable: false });
 
 // ——— Endless: discovery pages ——————————————————————————————————————————————————————————————————————————————————
-const CHECKINS: { field: string; title: string; low: string; high: string }[] = [
-  { field: "stress", title: "How stressed are you right now?", low: "Calm", high: "Overwhelmed" },
-  { field: "energy", title: "How's your energy?", low: "Drained", high: "Full" },
-  { field: "connect", title: "How connected do you feel to the people in your life?", low: "Alone", high: "Deeply connected" },
-  { field: "faithFelt", title: "How close do you feel to God today?", low: "Far", high: "Very close" },
-  { field: "happy", title: "How happy are you right now?", low: "Awful", high: "Wonderful" },
-];
 const GRATITUDE = ["What's one small thing that went right today?", "Who made your week better, and how?", "What's something you'd miss if it were gone?", "What made you laugh recently?", "What's a comfort you usually take for granted?", "What's one thing your body did for you today?", "Who taught you something you still use?", "What are you looking forward to?", "What's a prayer God answered for you?", "What's something beautiful you saw this week?", "Who would you want to thank if you could?", "What's a skill you're glad you have?"];
 const JOURNAL = ["What's taking up the most space in your head right now?", "What would make tomorrow a good day?", "What did you learn about yourself this week?", "What's one thing you'd tell yourself a year ago?", "Where did you spend your energy today, and was it worth it?", "What are you avoiding, and what's the smallest first step?", "What does a great week look like for you?", "What's something you're proud of that nobody saw?", "What would you do if you weren't afraid?", "What do you want people to say about you when you're not in the room?", "What's one belief about yourself you'd like to drop?", "What season of life are you in, and what is it asking of you?"];
 /** Breathing patterns: seconds to breathe in, hold, breathe out, hold. */
@@ -388,7 +369,7 @@ export function discoverCards(x: FeedCtx, page: number, seen: ReadonlySet<string
 
   // Fitness: a workout, a quick activity log or a breathing break.
   out.push(workoutCard(W("workout", WORKOUTS)(n + 1)!, "Workout", `workout:${n}`));
-  if (page % 4 === 1) { const a = W("act", ACTIVITY_PRESETS)(n)!; out.push(card({ id: `activity:${page}`, kind: "activity", cat: "fit", kicker: "Log a workout", title: "Did you move today?", body: "Tap what you did and how long. It goes in your diary and counts toward Life Score.", chips: ACTIVITY_PRESETS.map((p) => p.name), sub: a.name, source: "Health · Exercise", open: "cooked", doneable: false, snoozable: false })); }
+  if (page % 4 === 1) { const a = W("act", ACTIVITY_PRESETS)(n)!; out.push(card({ id: `activity:${page}`, kind: "activity", cat: "fit", kicker: "Log a workout", title: "Did you move today?", body: "Tap what you did and how long. It goes in your diary.", chips: ACTIVITY_PRESETS.map((p) => p.name), sub: a.name, source: "Health · Exercise", open: "cooked", doneable: false, snoozable: false })); }
   if (page % 3 === 2) { const b = BREATHS[Math.floor(page / 3) % BREATHS.length]; out.push(card({ id: `breath:${page}`, kind: "breath", cat: "fit", kicker: "One-minute reset", title: b.name, body: b.why, breath: b.pattern, source: "Breathe", open: "meditate", doneable: false, snoozable: false })); }
 
   // Food: an idea to log, matched to the time of day half the time.
@@ -431,8 +412,7 @@ export function discoverCards(x: FeedCtx, page: number, seen: ReadonlySet<string
   // Their own life: insights, the science behind a score, stats, records, check-ins, prompts, memories, real items.
   const patterns = [...(x.score?.patterns?.map((p) => p.text) ?? []), ...(x.stats?.insights ?? [])];
   const low = (x.score?.metrics ?? []).filter((m) => m.score !== null).sort((a, b) => (a.score ?? 0) - (b.score ?? 0)).slice(0, 6).map((m) => m.id);
-  const statPool = (x.stats?.sections ?? []).flatMap((s) => s.stats.map((st) => ({ s, st }))).filter((p) => p.st.value && p.st.value !== "—" && p.st.value !== "0");
-  const ci = f.lifeScore?.days?.[T] ?? {};
+  const statPool = (x.stats?.sections ?? []).flatMap((s) => s.stats.filter((st) => !/life score/i.test(st.label)).map((st) => ({ s, st }))).filter((p) => p.st.value && p.st.value !== "—" && p.st.value !== "0");
   const past = [...arr(f.journal).filter((j: any) => j.date < plusDays(T, -6) && String(j.body || "").trim()).map((j: any) => ({ d: j.date, t: j.title || "Journal", b: String(j.body) })),
     ...arr(f.gratitude).filter((g: any) => g.date < plusDays(T, -6) && arr(g.items).some((i: any) => String(i).trim())).map((g: any) => ({ d: g.date, t: "You were grateful for", b: arr<string>(g.items).filter((i) => i.trim()).join(" · ") }))];
   const open = x.tasks.filter((t) => !t.done && t.mine);
@@ -440,16 +420,15 @@ export function discoverCards(x: FeedCtx, page: number, seen: ReadonlySet<string
   const kindWord: Record<string, string> = { bucket: "Bucket list", reading: "On your reading list", learning: "Want to learn", watchlist: "To watch", restaurants: "Restaurants to try", projects: "Project" };
   const routines = arr(x.fit?.routines);
   const makers: (() => FeedCard | null)[] = [
-    () => { const t = W("pattern", patterns)(n); return t ? card({ id: `insight:${t}`, kind: "insight", cat: "score", kicker: "Life Score insight", title: t, source: "Life Score · Patterns", open: "lifescore", doneable: false, snoozable: false }) : null; },
+    () => { const t = W("pattern", patterns)(n); return t ? card({ id: `insight:${t}`, kind: "insight", cat: "score", kicker: "Something we noticed", title: t, source: "Your patterns", doneable: false, snoozable: false }) : null; },
     () => {
       const pool = r() < 0.6 && low.length ? METRICS.filter((m) => low.includes(m.id)) : METRICS;
       const m = pick(pool, r); if (!m) return null;
       const tip = pick(m.improve, r)!, res = x.score?.metrics.find((q) => q.id === m.id);
-      return card({ id: `tip:${m.id}:${tip.slice(0, 24)}`, kind: "tip", cat: "score", kicker: `Raise ${m.name}${res?.score != null ? ` · ${res.score}` : ""}`, title: tip, body: m.sources[0] ? `${m.sources[0].finding} (${m.sources[0].title})` : undefined, todo: pick(m.todos, r), source: "Life Score · The science", open: "lifescore", doneable: false, snoozable: false });
+      return card({ id: `tip:${m.id}:${tip.slice(0, 24)}`, kind: "tip", cat: "score", kicker: `Raise ${m.name}${res?.score != null ? ` · ${res.score}` : ""}`, title: tip, body: m.sources[0] ? `${m.sources[0].finding} (${m.sources[0].title})` : undefined, todo: pick(m.todos, r), source: "The science", doneable: false, snoozable: false });
     },
-    () => { const p = W("stat", statPool)(n); return p ? card({ id: `stat:${p.s.id}:${p.st.label}`, kind: "stat", cat: "score", kicker: p.s.name, title: p.st.label, big: p.st.value, sub: p.st.sub, source: "Life Score · Stats", open: "lifescore", doneable: false, snoozable: false }) : null; },
-    () => { const rc = W("record", x.stats?.records ?? [])(n); return rc ? card({ id: `record:${rc.label}`, kind: "record", cat: "score", kicker: "Personal record", title: rc.label, big: rc.value, sub: rc.when, source: "Life Score · Records", open: "lifescore", doneable: false, snoozable: false }) : null; },
-    () => { const left = CHECKINS.filter((q) => (ci as any)[q.field] === undefined), c = left[Math.floor(n / 2)]; return c ? card({ id: `checkin:${c.field}:${T}`, kind: "checkin", cat: "score", kicker: "Quick check-in", title: c.title, field: c.field, low: c.low, high: c.high, source: "Life Score · Check in", open: "lifescore", doneable: false, snoozable: false }) : null; },
+    () => { const p = W("stat", statPool)(n); return p ? card({ id: `stat:${p.s.id}:${p.st.label}`, kind: "stat", cat: "score", kicker: p.s.name, title: p.st.label, big: p.st.value, sub: p.st.sub, source: "Your numbers", doneable: false, snoozable: false }) : null; },
+    () => { const rc = W("record", x.stats?.records ?? [])(n); return rc ? card({ id: `record:${rc.label}`, kind: "record", cat: "score", kicker: "Personal record", title: rc.label, big: rc.value, sub: rc.when, source: "Your records", doneable: false, snoozable: false }) : null; },
     () => card({ id: `gratitude:${T}:${page}`, kind: "gratitude", cat: "mind", kicker: "Gratitude", title: W("grat", GRATITUDE)(n)!, source: "Gratitude", open: "gratitude", doneable: false, snoozable: false }),
     () => card({ id: `journal:${T}:${page}`, kind: "journal", cat: "mind", kicker: "Journal", title: W("jour", JOURNAL)(n)!, source: "Journal", open: "journal", doneable: false, snoozable: false }),
     () => { const m = W("memory", past)(n); return m ? card({ id: `memory:${m.d}:${m.t}`, kind: "memory", cat: "mind", kicker: `${daysTo(m.d, T)} days ago · ${shortDate(m.d)}`, title: m.t, body: m.b.length > 420 ? `${m.b.slice(0, 419)}…` : m.b, source: "Memories", open: "journal", doneable: false, snoozable: false }) : null; },
@@ -474,7 +453,7 @@ export function discoverCards(x: FeedCtx, page: number, seen: ReadonlySet<string
 export function introCard(x: FeedCtx, left: number): FeedCard {
   const h = (x.now ?? new Date()).getHours();
   const greet = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  return card({ id: "intro", kind: "intro", cat: "todo", kicker: at(x.today).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }), title: `${greet}${x.name ? `, ${x.name}` : ""}.`, body: "Your whole life, one card at a time: to-dos, your week, food, workouts, faith, money, home, podcasts, ideas and Life Score. Swipe up. It never runs out.", big: x.score?.score != null ? String(x.score.score) : undefined, sub: `${left} thing${left === 1 ? "" : "s"} need${left === 1 ? "s" : ""} you`, pct: x.score?.score ?? undefined, source: "Arise Feed", doneable: false, snoozable: false });
+  return card({ id: "intro", kind: "intro", cat: "todo", kicker: at(x.today).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }), title: `${greet}${x.name ? `, ${x.name}` : ""}.`, body: "Your whole life, one card at a time: to-dos, your week, food, workouts, faith, money, home, podcasts and ideas. Swipe up. It never runs out.", sub: `${left} thing${left === 1 ? "" : "s"} need${left === 1 ? "s" : ""} you`, source: "Arise Feed", doneable: false, snoozable: false });
 }
 
 /** Cards for a filter ("all" shows everything). */

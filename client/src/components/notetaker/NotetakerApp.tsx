@@ -5,7 +5,7 @@
 // (server/ariseNotes.ts); what's Notetaker's own is in shared/notetaker.ts. Colours: notetaker.css.
 import "./notetaker.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, AudioLines, Check, CheckSquare, ChevronDown, FileText, Flag, Loader2, Mic, Pause, Phone, Play, RefreshCw, Search, Sparkles, Square, Trash2, Users } from "lucide-react";
+import { Copy, Languages, Link2, Mail, MessageCircleQuestion, ArrowLeft, AudioLines, Check, CheckSquare, ChevronDown, FileText, Flag, Loader2, Mic, Pause, Phone, Play, RefreshCw, Search, Sparkles, Square, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { notesApi, setNotesToken, NotesError, type FullNote, type HubTargets, type ListNote, type Me } from "@/components/arise-notes/api";
 import { NotesRecorder, canRecord } from "@/components/arise-notes/recorder";
@@ -87,6 +87,8 @@ function Home({ me, notes, onRecord, onOpen }: { me: Me; notes: ListNote[]; onRe
       <p className="nt-faint mt-2 text-xs" data-testid="notetaker-minutes">{me.planName}: {left} AI minute{left === 1 ? "" : "s"} left this month{me.usage.resetOn ? `, more on ${dayWords(me.usage.resetOn)}` : ""}.</p>
       {!canRecord() && <p className="nt-warn mt-3 px-4 py-3 text-sm">Recording doesn't work in this browser. Try Safari or Chrome, or the Arise iPhone app.</p>}
     </section>
+
+    {notes.length > 0 && me.services.ai && <AskNotes onOpen={onOpen} />}
 
     <section className="nt-card p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2 px-1 pb-3">
@@ -289,6 +291,8 @@ function NoteView({ id, me, onBack, say }: { id: string; me: Me; onBack: () => v
       </div>
     </section>
 
+    <NoteExtras note={note} setNote={setNote} say={say} />
+
     <section className="nt-card p-5">
       <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={showTranscript} onClick={() => setShowTranscript((v) => !v)} data-testid="notetaker-transcript-toggle">
         <AudioLines className="nt-accent-text h-5 w-5" /><h3 className="flex-1 font-black">Transcript</h3><span className="nt-faint text-xs">{note.segments.length} line{note.segments.length === 1 ? "" : "s"}</span><ChevronDown className={`nt-faint h-4 w-4 transition ${showTranscript ? "rotate-180" : ""}`} />
@@ -298,4 +302,59 @@ function NoteView({ id, me, onBack, say }: { id: string; me: Me; onBack: () => v
 
     <div className="flex justify-end"><button type="button" className="nt-btn nt-danger" onClick={remove} disabled={!!busy} data-testid="notetaker-delete"><Trash2 className="h-4 w-4" />Delete recording</button></div>
   </div>;
+}
+
+// ─── Up to standard (Dec 31, 2026): share, email, copy, translate and play back a recording; ask across them all ───
+const LANGS = [["es", "Spanish"], ["fr", "French"], ["pt", "Portuguese"], ["de", "German"], ["zh", "Chinese"], ["vi", "Vietnamese"], ["ar", "Arabic"], ["ko", "Korean"]] as const;
+/** The notes as plain text: title, summary, decisions, action items. */
+function notesText(n: FullNote): string {
+  const s = n.summary as any;
+  const list = (h: string, xs: unknown) => (Array.isArray(xs) && xs.length ? `\n${h}\n${xs.map((x: any) => `• ${typeof x === "string" ? x : x?.text ?? x?.title ?? ""}`).join("\n")}` : "");
+  return [`${n.title}`, s?.summary || "", list("Key points", s?.points ?? s?.keyPoints), list("Decisions", s?.decisions), list("Action items", s?.actions ?? s?.actionItems), list("Open questions", s?.questions ?? s?.openQuestions)].filter(Boolean).join("\n").trim();
+}
+
+function NoteExtras({ note, setNote, say }: { note: FullNote; setNote: (f: (n: FullNote | null) => FullNote | null) => void; say: (m: string) => void }) {
+  const [busy, setBusy] = useState("");
+  const [lang, setLang] = useState("es");
+  const [translated, setTranslated] = useState<{ language: string; summary: any } | null>(null);
+  const [audio, setAudio] = useState<{ url: string; start: number }[] | null>(null);
+  const run = async (what: string, f: () => Promise<void>) => { setBusy(what); try { await f(); } catch (e: any) { say(e?.message || "That didn't work. Try again."); } finally { setBusy(""); } };
+  const shareUrl = note.shareToken ? `${window.location.origin}/notes/#/s/${note.shareToken}` : "";
+  const copy = async (text: string, done: string) => { try { await navigator.clipboard.writeText(text); say(done); } catch { window.prompt("Copy:", text); } };
+  return <section className="nt-card p-5" data-testid="notetaker-extras">
+    <div className="mb-3 flex items-center gap-2"><Link2 className="nt-accent-text h-5 w-5" /><h3 className="flex-1 font-black">Share and more</h3></div>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="nt-btn nt-second" disabled={!!busy || !note.summary} onClick={() => void copy(notesText(note), "Notes copied. Paste them anywhere.")} data-testid="notetaker-copy"><Copy className="h-4 w-4" />Copy notes</button>
+      <button type="button" className="nt-btn nt-second" disabled={!!busy || !note.summary} onClick={() => run("email", async () => { const r = await notesApi.email(note.id); say(`Sent to ${r.to}.`); })} data-testid="notetaker-email">{busy === "email" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}Email them to me</button>
+      <button type="button" className="nt-btn nt-second" disabled={!!busy} onClick={() => run("share", async () => { const r = await notesApi.share(note.id, !note.shareOn); setNote((n) => (n ? { ...n, shareOn: r.on, shareToken: r.token } : n)); if (r.on) await copy(`${window.location.origin}${r.path}`, "Link copied. Anyone with it can read the notes."); else say("The link is off."); })} data-testid="notetaker-share">{busy === "share" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}{note.shareOn ? "Turn the link off" : "Share a link"}</button>
+      {note.audio && <button type="button" className="nt-btn nt-second" disabled={!!busy} onClick={() => run("audio", async () => { const r = await notesApi.audio(note.id); setAudio(r.pieces.map((p) => ({ url: p.url, start: p.start }))); })} data-testid="notetaker-play"><Play className="h-4 w-4" />Play the recording</button>}
+    </div>
+    {note.shareOn && shareUrl && <p className="nt-sub mt-2 break-all text-xs">Shared: {shareUrl}</p>}
+    {audio && <div className="mt-3 space-y-2" data-testid="notetaker-audio">{audio.map((a) => <div key={a.url} className="flex items-center gap-2"><span className="nt-faint w-12 text-xs tabular-nums">{fmtClock(a.start)}</span><audio controls preload="none" src={a.url} className="w-full" /></div>)}</div>}
+    {note.summary && <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-2"><Languages className="nt-accent-text h-4 w-4" /><span className="text-sm font-bold">Translate the summary</span>
+        <select className="nt-input !min-h-9 !w-auto" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language">{LANGS.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select>
+        <button type="button" className="nt-btn nt-second !min-h-9" disabled={!!busy} onClick={() => run("translate", async () => { setTranslated(await notesApi.translate(note.id, lang)); })} data-testid="notetaker-translate">{busy === "translate" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Translate</button></div>
+      {translated && <div className="nt-sub mt-2 whitespace-pre-wrap text-sm" data-testid="notetaker-translated">{notesText({ ...note, summary: translated.summary })}</div>}
+    </div>}
+  </section>;
+}
+
+/** Ask a question across every recording ("what did we decide about the budget?"), with the notes it came from. */
+function AskNotes({ onOpen }: { onOpen: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [reply, setReply] = useState<{ answer: string; found: boolean; cites: { noteId: string; title: string; date: string }[] } | null>(null);
+  const [err, setErr] = useState("");
+  const ask = async () => { const question = q.trim(); if (!question) return; setBusy(true); setErr(""); try { setReply(await notesApi.ask(question, new Date().toLocaleDateString("en-CA"))); } catch (e: any) { setErr(e?.message || "Couldn't ask just now."); } setBusy(false); };
+  return <section className="nt-card p-4" data-testid="notetaker-ask">
+    <div className="mb-2 flex items-center gap-2"><MessageCircleQuestion className="nt-accent-text h-5 w-5" /><h3 className="flex-1 font-black">Ask your recordings</h3></div>
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+      <input className="nt-input" value={q} onChange={(e) => setQ(e.target.value)} maxLength={300} placeholder="What did we decide about the budget?" aria-label="Ask your recordings" data-testid="notetaker-ask-input" />
+      <button type="submit" className="nt-btn nt-primary" disabled={busy || !q.trim()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Ask</button>
+    </form>
+    {err && <p className="nt-warn mt-2 px-3 py-2 text-sm">{err}</p>}
+    {reply && <div className="mt-3"><p className="whitespace-pre-wrap text-[15px]">{reply.answer}</p>
+      {reply.cites.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{[...new Map(reply.cites.map((c) => [c.noteId, c])).values()].map((c) => <button key={c.noteId} type="button" className="nt-chip" onClick={() => onOpen(c.noteId)}>{c.title} · {c.date}</button>)}</div>}</div>}
+  </section>;
 }

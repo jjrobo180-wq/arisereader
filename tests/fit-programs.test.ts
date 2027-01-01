@@ -73,8 +73,8 @@ test("program lines: notes, rests and times", () => {
 
 test("Programs is first under Train, above Build a workout, and the browser filters in the page", () => {
   const week = readFileSync(new URL("../client/src/pages/fit/FitWeek.tsx", import.meta.url), "utf8");
-  assert.ok(week.indexOf('["programs", "Programs"') < week.indexOf('["build", "Build a workout"'));
-  assert.ok(week.indexOf('{ title: "Train", items: [') < week.indexOf('["programs", "Programs"'));
+  assert.ok(week.indexOf('["programs", "Workout programs"') < week.indexOf('["build", "Build a workout"'));
+  assert.ok(week.indexOf('{ title: "Workout programs", items: [') < week.indexOf('["programs", "Workout programs"'));
   const train = readFileSync(new URL("../client/src/pages/fit/FitTrain.tsx", import.meta.url), "utf8");
   assert.match(train, /<ProgramBrowser programs=\{PROGRAMS\}/);
   assert.match(train, /testId="fit-program-how"/);

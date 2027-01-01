@@ -34,12 +34,13 @@ export type FpMedia = {
  *  their own browser has, kept hashed, so they can take back what they posted). */
 export type FpAuthor = { kind: "member"; id: number; name: string } | { kind: "guest"; name: string; tag: string };
 export type FpComment = { id: string; by: { id: number; name: string }; at: string; text: string };
-export type FpPost = { id: string; by: FpAuthor; at: string; caption: string; media: FpMedia[]; hearts: number[]; comments: FpComment[] };
+/** album: the album the post is in (Dec 31, 2026), by name; blank when it isn't in one. */
+export type FpPost = { id: string; by: FpAuthor; at: string; caption: string; media: FpMedia[]; hearts: number[]; comments: FpComment[]; album?: string };
 export type FpJoined = { id: number; name: string; at: string };
 export type FpLink = { token: string; on: boolean; at: string };
 export type FpFeed = { posts: FpPost[]; joined: FpJoined[]; link: FpLink | null; updatedAt: string };
 
-export const FP_LIMITS = { posts: 3000, media: 30, guestMedia: 20, comments: 300, caption: 500, comment: 500, name: 40, joined: 100 } as const;
+export const FP_LIMITS = { album: 40, posts: 3000, media: 30, guestMedia: 20, comments: 300, caption: 500, comment: 500, name: 40, joined: 100 } as const;
 export const FP_PHOTO_TYPES: Readonly<Record<string, string>> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic", "image/heif": "heif",
 };
@@ -99,6 +100,9 @@ function cleanAuthor(r: any): FpAuthor | null {
   return id ? { kind: "member", id, name: name || "Someone" } : null;
 }
 
+/** An album's name: one line, trimmed, up to 40 letters. */
+export const cleanAlbum = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, FP_LIMITS.album) : "");
+
 export function cleanPost(r: any): FpPost | null {
   if (!r || typeof r !== "object" || !idOk(r.id)) return null;
   const by = cleanAuthor(r.by); if (!by) return null;
@@ -112,7 +116,9 @@ export function cleanPost(r: any): FpPost | null {
     cids.add(c.id); comments.push({ id: c.id, by: { id, name: str(c.by.name, FP_LIMITS.name) || "Someone" }, at: str(c.at, 40), text: t });
     if (comments.length >= FP_LIMITS.comments) break;
   }
+  const album = cleanAlbum(r.album);
   return {
+    ...(album ? { album } : {}),
     id: r.id, by, at: str(r.at, 40), caption: text(r.caption, FP_LIMITS.caption), media,
     hearts: [...new Set((Array.isArray(r.hearts) ? r.hearts : []).map(userId).filter(Boolean) as number[])].slice(0, 500), comments,
   };
@@ -137,6 +143,8 @@ export type NewMedia = Pick<FpMedia, "id" | "path" | "contentType" | "size"> & P
 export type FpOp =
   | { op: "post"; id: string; caption?: string; media: NewMedia[] }
   | { op: "caption"; id: string; caption: string }
+  /** Put a post in an album, or take it out (a blank name). */
+  | { op: "album"; id: string; album: string }
   | { op: "remove"; id: string }
   | { op: "heart"; id: string; on: boolean }
   | { op: "comment"; postId: string; id: string; text: string }
@@ -185,6 +193,12 @@ export function applyFpOp(feed: FpFeed, op: FpOp, who: FpWho, now = new Date().t
       const p = find(op.id); if (!p) return fail("That post is gone.");
       if (!isAuthor(p, who) && !(who.kind === "member" && who.owner)) return fail("Only the person who posted it can change it.");
       return done({ posts: feed.posts.map((x) => (x.id === p.id ? { ...x, caption: text(op.caption, FP_LIMITS.caption) } : x)) });
+    }
+    case "album": {
+      const p = find(op.id); if (!p) return fail("That post is gone.");
+      if (!isAuthor(p, who) && !(who.kind === "member" && who.owner)) return fail("Only the person who posted it can change its album.");
+      const album = cleanAlbum(op.album);
+      return done({ posts: feed.posts.map((x) => { if (x.id !== p.id) return x; const { album: _old, ...rest } = x; return album ? { ...rest, album } : rest; }) });
     }
     case "remove": {
       const p = find(op.id); if (!p) return fail("That post is gone.");
@@ -237,7 +251,7 @@ export function joinFeed(feed: FpFeed, person: { id: number; name: string }, now
 // ─── What each person sees ───────────────────────────────────────────────────
 
 export type FpPostView = {
-  id: string; at: string; caption: string; media: FpMedia[];
+  id: string; at: string; caption: string; media: FpMedia[]; album?: string;
   by: { kind: "member" | "guest"; name: string; id?: number };
   hearts: number; hearted: boolean; heartNames: string[];
   comments: { id: string; at: string; text: string; by: { name: string; id?: number }; mine: boolean; canRemove: boolean }[];
@@ -259,7 +273,7 @@ export function viewFeed(feed: FpFeed, viewer: FpViewer, opts: { before?: string
   const posts = slice.map((p): FpPostView => {
     const mine = member ? p.by.kind === "member" && p.by.id === viewer.id : p.by.kind === "guest" && p.by.tag === viewer.tag;
     return {
-      id: p.id, at: p.at, caption: p.caption, media: p.media,
+      id: p.id, at: p.at, caption: p.caption, media: p.media, ...(p.album ? { album: p.album } : {}),
       by: p.by.kind === "member" ? { kind: "member", name: p.by.name, ...(member ? { id: p.by.id } : {}) } : { kind: "guest", name: p.by.name },
       hearts: p.hearts.length, hearted: member && p.hearts.includes(viewer.id),
       heartNames: member ? p.hearts.map((id) => names.get(id) || "Someone").slice(0, 20) : [],
@@ -312,4 +326,61 @@ export const lengthText = (seconds?: number) => (seconds ? `${Math.floor(seconds
 export function fpShareUrl(token: string, origin?: string): string {
   const o = origin && /^https:\/\//.test(origin) ? origin : "https://arisetodo.com";
   return /(^|\.)(arisetodo|todosuperapp)\.com$/i.test(new URL(o).hostname) ? `${o}/app#/family-photos/${token}` : `${o}/#/family-photos/${token}`;
+}
+
+// ─── The library: every photo and video, by month, album, person and memory (Dec 31, 2026) ─────────────────────
+/** One photo or video in the library (Photos, Albums and Memories), newest first. */
+export type FpLibItem = { post: string; at: string; by: string; byId?: number; album?: string; hearted: boolean; mine: boolean; media: FpMedia };
+
+export function libraryOf(feed: Pick<FpFeed, "posts">, viewer: FpViewer, cap = 4000): FpLibItem[] {
+  const member = viewer.kind === "member";
+  const out: FpLibItem[] = [];
+  for (const p of feed.posts) {
+    const mine = member ? p.by.kind === "member" && p.by.id === viewer.id : p.by.kind === "guest" && p.by.tag === viewer.tag;
+    for (const m of p.media) {
+      out.push({ post: p.id, at: p.at, by: p.by.name, ...(member && p.by.kind === "member" ? { byId: p.by.id } : {}), ...(p.album ? { album: p.album } : {}), hearted: member && p.hearts.includes(viewer.id), mine, media: m });
+      if (out.length >= cap) return out;
+    }
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "December 2026" groups, newest first. */
+export function byMonth(items: FpLibItem[]): { key: string; label: string; items: FpLibItem[] }[] {
+  const groups = new Map<string, FpLibItem[]>();
+  for (const it of items) { const k = it.at.slice(0, 7); if (!/^\d{4}-\d{2}$/.test(k)) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(it); }
+  return [...groups.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([key, list]) => ({ key, label: `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`, items: list }));
+}
+
+/** The albums, the most recently added to first, each with its newest photo as the cover. */
+export function albumsOf(items: FpLibItem[]): { name: string; count: number; cover: FpLibItem; latest: string }[] {
+  const m = new Map<string, FpLibItem[]>();
+  for (const it of items) if (it.album) { const k = it.album.toLowerCase(); if (!m.has(k)) m.set(k, []); m.get(k)!.push(it); }
+  return [...m.values()].map((list) => ({ name: list[0].album!, count: list.length, cover: list[0], latest: list[0].at })).sort((a, b) => b.latest.localeCompare(a.latest));
+}
+
+/** On this day: photos from today's date in earlier years, by how many years ago (newest year first). */
+export function onThisDay(items: FpLibItem[], today: string): { years: number; label: string; items: FpLibItem[] }[] {
+  const md = today.slice(5, 10), y = Number(today.slice(0, 4));
+  const m = new Map<number, FpLibItem[]>();
+  for (const it of items) { const iy = Number(it.at.slice(0, 4)); if (it.at.slice(5, 10) !== md || !(iy < y)) continue; const n = y - iy; if (!m.has(n)) m.set(n, []); m.get(n)!.push(it); }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([years, list]) => ({ years, label: years === 1 ? "1 year ago today" : `${years} years ago today`, items: list }));
+}
+/** This week in earlier years (a softer memory when nothing landed on today's date): within 3 days either side. */
+export function thisWeekBefore(items: FpLibItem[], today: string): FpLibItem[] {
+  const t = new Date(`${today}T12:00:00Z`), y = t.getUTCFullYear();
+  return items.filter((it) => {
+    const d = new Date(`${it.at.slice(0, 10)}T12:00:00Z`), iy = d.getUTCFullYear();
+    if (!(iy < y) || Number.isNaN(d.getTime())) return false;
+    const same = new Date(Date.UTC(y, d.getUTCMonth(), d.getUTCDate(), 12));
+    return Math.abs(same.getTime() - t.getTime()) <= 3 * 86_400_000;
+  });
+}
+
+/** Who posted what, for the person filter: name and count, most first. */
+export function postersOf(items: FpLibItem[]): { name: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const it of items) m.set(it.by, (m.get(it.by) ?? 0) + 1);
+  return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }

@@ -4,6 +4,7 @@
 // at a time, and what's still owed carries into the next month. A plan by paycheck shows what each check has to
 // cover and what's safe to spend until the next one. Saved in family.money; bills, spending and categories stay
 // in family.bills, family.expenses and family.budget (so the calendar, alerts and widgets keep working).
+import { cleanDebts } from "./debtPlan";
 import type { Bill, Expense, BudgetCategory } from "./familyHub";
 
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
@@ -43,6 +44,8 @@ export type Goal = { id: string; name: string; kind: GoalKind; target: number; s
 export type GoalMove = { id: string; goalId: string; amount: number; date: string };
 export type PlanStyle = "paycheck" | "monthly";
 export type MoneyPlan = {
+  /** Debts and how to pay them off (shared/debtPlan.ts, Dec 31, 2026). */
+  debts?: import("./debtPlan").Debt[]; debtMethod?: import("./debtPlan").DebtMethod; debtExtra?: number;
   setUp: boolean; who: "me" | "two" | "family"; style: PlanStyle;
   sources: IncomeSource[]; onHand: OnHand[]; incomeLog: IncomeEntry[]; payments: BillPayment[]; goals: Goal[]; goalMoves: GoalMove[];
   /** Kept aside each month before anything else, so a slow month doesn't break the plan. */
@@ -156,6 +159,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     }),
     goalMoves: rows(r.goalMoves, MONEY_LIMITS.goalMoves, (m) => isDay(m.date) && Number.isFinite(Number(m.amount)) && Number(m.amount) !== 0
       ? { id: str(m.id, 100), goalId: str(m.goalId, 100), amount: cents(num(m.amount, -100_000_000, 100_000_000)), date: m.date } : null),
+    ...(() => { const debts = cleanDebts(r.debts); return debts.length ? { debts, debtMethod: r.debtMethod === "snowball" ? "snowball" as const : "avalanche" as const, debtExtra: cents(num(r.debtExtra, 0, 10_000_000)) } : {}; })(),
   };
 }
 /** Cleans a bill's parts: 1 to 4 parts, each on a day with an amount above zero. */

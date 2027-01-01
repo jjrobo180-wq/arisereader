@@ -1,0 +1,28 @@
+/* The Now Playing bar (NowPlayingBar.tsx): the same black pill as the bottom bar, just above it on a phone; a card in
+   the corner on a computer. */
+.npb { position: fixed; z-index: 44; left: 12px; right: 12px; bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 70px); margin: 0 auto; max-width: 28rem;
+  display: flex; align-items: center; gap: 2px; min-height: 58px; padding: 6px 6px 6px 8px; overflow: hidden; border-radius: 20px;
+  background: #1c1c1e; color: #ffffff; box-shadow: 0 12px 32px #00000055; font-family: 'Barlow', 'Inter', Arial, sans-serif; animation: npb-in .22s ease-out; }
+html.dark .npb, .todo-night .npb { background: #2c2c2e; }
+.npb.is-raised { bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem + 70px); }
+.npb.no-tabs { bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+@keyframes npb-in { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.npb-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.npb-art { width: 44px; height: 44px; flex: none; border-radius: 10px; object-fit: cover; background: #3a3a3c; }
+.npb-art-blank { display: grid; place-items: center; font-size: 20px; color: #c7c7cc; }
+.npb-words { min-width: 0; display: flex; flex-direction: column; }
+.npb-title { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npb-sub { margin-top: 1px; font-size: 12.5px; font-weight: 500; color: #aeaeb2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.npb-live { display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 4px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.npb-btn { position: relative; flex: none; width: 40px; height: 44px; border: 0; padding: 0; background: transparent; color: #ffffff; display: grid; place-items: center; border-radius: 12px; }
+.npb-btn:active { background: #ffffff1a; }
+.npb-btn svg { width: 22px; height: 22px; stroke-width: 2; }
+.npb-n { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -42%); font-size: 7.5px; font-weight: 800; }
+.npb-play svg { width: 24px; height: 24px; }
+.npb-x { width: 34px; color: #aeaeb2; }
+.npb-x svg { width: 18px; height: 18px; }
+.npb-line { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 2px; background: #ffffff26; }
+.npb-line > span { display: block; height: 100%; border-radius: 2px; background: #ffffff; }
+@media (min-width: 1024px) { .npb:not(.is-work) { left: auto; right: 24px; bottom: 24px; width: 380px; } }
+@media (min-width: 768px) { .npb.is-work { left: auto; right: 24px; bottom: 24px; width: 380px; } }
+@media (prefers-reduced-motion: reduce) { .npb { animation: none; } }

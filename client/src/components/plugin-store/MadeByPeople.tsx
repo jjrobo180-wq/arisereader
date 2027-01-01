@@ -34,5 +34,5 @@ export default function MadeByPeople({ token, onOpen, onAll, wide, pinned }: { t
   if (!list.length) return null;
   return <div data-testid="store-made-by-people"><PosterRow id="made" title="Made with Plugin Maker" wide={wide} seeAll={onAll}>{list.map((p) => <li key={p.id} className="w-[146px] shrink-0 snap-start lg:w-[200px]">
     <Poster name={p.def.name} color={p.def.color} icon={kitIcon(p.def.icon)} onOpen={() => onOpen(p.id)} max={wide ? 44 : 33} className={ROW_POSTER} testId="store-made-item" />
-    <p className="mt-2 truncate text-[14.5px] text-[#c4c4cd] lg:text-[17px]">Made by @{p.handle}</p><p className="text-[14.5px] font-semibold text-white lg:text-[17px]">{p.owned ? "Yours" : priceLabel(p.price)}</p></li>)}</PosterRow></div>;
+    <p className="mt-2 truncate text-[14.5px] text-[var(--st-sub)] lg:text-[17px]">Made by @{p.handle}</p><p className="text-[14.5px] font-semibold text-[var(--st-text)] lg:text-[17px]">{p.owned ? "Yours" : priceLabel(p.price)}</p></li>)}</PosterRow></div>;
 }

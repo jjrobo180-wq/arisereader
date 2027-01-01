@@ -42,7 +42,7 @@ export function InfoSheet({ audience, onClose }: { audience: "teacher" | "studen
     <div role="dialog" aria-modal="true" aria-label="About TTS Buddy" className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-t-[26px] p-5 sm:rounded-[26px] sm:p-7" style={{ background: B.bg, color: B.ink }} onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center gap-3">
         <BuddyMark size={44} />
-        <p className="flex-1 text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>TTS Buddy</p>
+        <p className="flex-1 text-[26px] font-semibold" style={{ fontFamily: BRAND_FONT }}>Read-Aloud Worksheets</p>
         <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full" style={{ background: B.card, border: `2px solid ${B.line}` }} data-testid="buddy-info-close"><X className="h-5 w-5" /></button>
       </div>
       {audience === "student" ? <StudentInfo /> : <TeacherInfo />}

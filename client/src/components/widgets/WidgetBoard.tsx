@@ -9,12 +9,14 @@
 import { useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import {
-  MAX_WIDGETS, WIDGET_CITIES, WIDGET_DEFS, WIDGET_GROUPS, WIDGET_SIZES, WIDGET_THEMES, cleanWidgets, dayKey, newWidget, sizesFor, themeOf, widgetDef, widgetThemeOf,
+  MAX_WIDGETS, WIDGET_CITIES, WIDGET_DEFS, WIDGET_GROUPS, WIDGET_SIZES, WIDGET_THEMES, cleanWidgets, dayKey, isPremiumWidget, newWidget, sizesFor, themeOf, widgetDef, widgetThemeOf,
   type WidgetGroup, type WidgetItem, type WidgetSize,
 } from "@shared/widgets";
 import { WIDGET_CSS, WidgetFace, fontOf, useNow } from "./WidgetFace";
 import { LaunchWidget, isLaunchType } from "./LaunchFaces";
 import { useNight } from "@/lib/useNight";
+import { usePremiumBoard } from "@/lib/premiumWidgets";
+import { hubOnScreen } from "@/lib/launchBoard";
 /** A widget's theme, in its night colors while the hub is at night. */
 function useThemeOf() { const night = useNight("life"); return (id: string | undefined) => widgetThemeOf(id, night); }
 
@@ -26,8 +28,9 @@ const SIZE_ORDER: WidgetSize[] = ["small", "wide", "large"];
 /** How many pixels of drag it takes to step the resize handle to the next size. */
 const RESIZE_STEP_PX = 56;
 const GROUP_NOTE: Record<WidgetGroup, string> = {
+  Premium: "Every premium plugin comes with its own widget, here and on your iPhone's Home Screen.",
   "Quick launch": "Full-size launchers, like the iPhone Home Screen ones: every button opens that part of the app.",
-  Clocks: "Ten ways to tell the time, from classic to binary.",
+  Clocks: "Eight ways to tell the time, from classic to binary.",
   Calendars: "Today, this week, this month and the whole year.",
   Countdowns: "What's coming, what's done, and how far through the day you are.",
   Fun: "Little things to tap and smile at.",
@@ -233,7 +236,7 @@ export default function WidgetBoard({ items: raw, setItems, makeId, accent = "bg
         <button type="button" onClick={() => setGallery(true)} className="flex w-full flex-col items-center gap-2 rounded-[1.6rem] border-2 border-dashed border-slate-300 bg-white/60 px-6 py-10 text-center transition hover:bg-white" data-testid="widget-empty">
           <span className="text-3xl" aria-hidden>🕰️</span>
           <span className="text-base font-bold text-slate-900">Add your first widget</span>
-          <span className="max-w-sm text-sm text-slate-600">Clocks, calendars, countdowns, fun ones and timers, in eleven themes.</span>
+          <span className="max-w-sm text-sm text-slate-600">One for every premium plugin, plus clocks, calendars, countdowns and timers, in eleven themes.</span>
         </button>
       )}
 
@@ -295,9 +298,15 @@ export function WidgetCell({ item, now, onChange }: { item: WidgetItem; now: Dat
 
 function Gallery({ now, onAdd, onClose, accent }: { now: Date; onAdd: (type: string) => void; onClose: () => void; accent: string }) {
   const tOf = useThemeOf();
-  const [group, setGroup] = useState<WidgetGroup>("Quick launch");
+  const [group, setGroup] = useState<WidgetGroup>("Premium");
+  const premium = usePremiumBoard(hubOnScreen());
+  const [find, setFind] = useState("");
   const [mood, setMood] = useState<"all" | "fun" | "serious">("all");
-  const list = WIDGET_DEFS.filter((d) => d.group === group && (mood === "all" || d.mood === mood || d.mood === "both"));
+  // Premium: one for each premium plugin (shared/premiumWidgets.json), the ones added here first.
+  const list = group === "Premium"
+    ? premium.defs.filter((d) => `${d.name} ${d.blurb}`.toLowerCase().includes(find.trim().toLowerCase())).map((d) => ({ d, on: premium.isAdded(d.key) })).sort((a, b) => Number(b.on) - Number(a.on))
+      .map(({ d, on }) => ({ id: `premium-${d.key}`, name: d.name, blurb: on ? d.blurb : `${d.blurb} Add ${d.name} from the Plugin Store to fill it in.`, size: "wide" as WidgetSize }))
+    : WIDGET_DEFS.filter((d) => d.group === group && (mood === "all" || d.mood === mood || d.mood === "both"));
   return (
     <HubModal title="Add a widget" size="lg" onClose={onClose}>
       <div className="space-y-4" data-testid="widget-gallery">
@@ -309,9 +318,10 @@ function Gallery({ now, onAdd, onClose, accent }: { now: Date; onAdd: (type: str
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-600">{GROUP_NOTE[group]}</p>
+          {group === "Premium" ? <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a plugin" aria-label="Find a plugin's widget" className="min-h-10 w-full rounded-full bg-slate-100 px-4 text-base text-slate-900 outline-none focus:ring-2 focus:ring-slate-300 sm:w-56 sm:text-sm" data-testid="widget-find" /> :
           <div className="flex rounded-full bg-slate-100 p-0.5 text-xs font-semibold" role="radiogroup" aria-label="Show">
             {(["all", "fun", "serious"] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mood === m} onClick={() => setMood(m)} className={`min-h-8 rounded-full px-3 ${mood === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}>{m === "all" ? "All" : m === "fun" ? "Fun" : "Serious"}</button>)}
-          </div>
+          </div>}
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {list.map((d) => {
@@ -328,7 +338,7 @@ function Gallery({ now, onAdd, onClose, accent }: { now: Date; onAdd: (type: str
               </div>
             );
           })}
-          {!list.length && <p className="text-sm text-slate-500">No {mood} widgets here. Try All.</p>}
+          {!list.length && <p className="text-sm text-slate-500">{group === "Premium" ? (find ? "No plugin by that name." : "Loading…") : `No ${mood} widgets here. Try All.`}</p>}
         </div>
       </div>
     </HubModal>
@@ -343,7 +353,8 @@ function Settings({ item, now, onChange, onRemove, onMove, onClose, accent }: {
   item: WidgetItem; now: Date; onChange: (p: Partial<WidgetItem>) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void; accent: string;
 }) {
   const tOf = useThemeOf();
-  const def = widgetDef(item.type)!;
+  const base = widgetDef(item.type)!, premium = usePremiumBoard(hubOnScreen());
+  const def = isPremiumWidget(item.type) ? { ...base, name: premium.defs.find((d) => `premium-${d.key}` === item.type)?.name ?? base.name } : base;
   const has = (o: (typeof def.options)[number]) => def.options.includes(o);
   const tzs = item.tzs?.length ? item.tzs : ["America/New_York", "Europe/London", "Asia/Tokyo"];
   const citySelect = (value: string, set: (tz: string) => void, label: string) => (

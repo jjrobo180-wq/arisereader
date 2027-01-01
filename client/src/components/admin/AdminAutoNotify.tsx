@@ -28,7 +28,7 @@ function Words({ text }: { text: string }) {
     return m ? <span key={i} className="mx-0.5 rounded bg-violet-50 px-1 py-px text-[12px] font-semibold text-violet-700">{SAY[m[1]]}</span> : part;
   })}</>;
 }
-const DOT: Record<CampaignId, string> = { daily: "bg-violet-500", streak: "bg-orange-500", comeback: "bg-sky-500", welcome: "bg-emerald-500", weekly: "bg-slate-500" };
+const DOT: Record<CampaignId, string> = { daily: "bg-violet-500", streak: "bg-orange-500", comeback: "bg-sky-500", welcome: "bg-emerald-500", weekly: "bg-slate-500", widgets: "bg-pink-500" };
 
 function Toggle({ on, onChange, label: l, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={l} data-testid={testId} onClick={() => onChange(!on)}

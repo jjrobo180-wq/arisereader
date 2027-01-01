@@ -1,0 +1,31 @@
+/* Tasks in the Marquee look (TaskDesignMarquee.tsx): black at night, white by day. */
+@font-face { font-family: 'Marquee Poster'; src: url('../../assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-display: swap; }
+.mqt { --mqt-bg: #ffffff; --mqt-ink: #0b0b0d; --mqt-sub: #55555e; --mqt-card: #f2f2f4; --mqt-pill: #ededf0; --mqt-on: #0b0b0d; --mqt-on-ink: #ffffff; --mqt-go: #1f7a2c; --mqt-field: #f2f2f4; --mqt-line: #e4e4e8;
+  background: var(--mqt-bg); color: var(--mqt-ink); padding: 8px 18px 24px; font-family: 'Barlow', Arial, Helvetica, sans-serif; }
+.mqt[data-mq-night] { --mqt-bg: #0b0b0d; --mqt-ink: #ffffff; --mqt-sub: #a9a9b2; --mqt-card: #16161a; --mqt-pill: #232328; --mqt-on: #ffffff; --mqt-on-ink: #0b0b0d; --mqt-go: #4caf50; --mqt-field: #1b1b20; --mqt-line: #26262c; color-scheme: dark; }
+.mqt-tools { display: flex; justify-content: flex-end; min-height: 40px; }
+.mqt-titlerow { margin-top: 6px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.mqt-title, .mqt-count, .mqt-h, .mqt-time, .mqt-empty-big { font-family: 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .94; }
+.mqt-title { margin: 0; font-size: 64px; line-height: .9; color: var(--mqt-ink); }
+.mqt-count { margin: 0 0 6px; font-size: 26px; color: var(--mqt-go); white-space: nowrap; }
+.mqt-tabs { margin-top: 14px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.mqt-tabs::-webkit-scrollbar { display: none; }
+.mqt-tabs button { flex: none; min-height: 36px; padding: 0 15px; border: 0; border-radius: 999px; background: var(--mqt-pill); color: var(--mqt-ink); font: 700 15px 'Barlow', Arial, sans-serif; }
+.mqt-tabs button[aria-pressed="true"] { background: var(--mqt-on); color: var(--mqt-on-ink); }
+.mqt .mqt-add { margin-top: 14px; min-height: 54px; padding: 6px 8px 6px 20px; border-radius: 999px !important; border: 0 !important; background: var(--mqt-field) !important; }
+.mqt .mqt-add-input { min-height: 28px; font-size: 16px !important; font-weight: 500; color: var(--mqt-ink) !important; background: transparent !important; }
+.mqt .mqt-add-input::placeholder { color: var(--mqt-sub) !important; opacity: 1; }
+.mqt-group { margin-top: 28px; }
+.mqt-h { margin: 0 0 12px; font-size: 26px; line-height: 1; }
+/* One rounded card per group, rows split by a hairline (Dec 31, 2026: Marquee, perfected). */
+.mqt-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-radius: 18px; overflow: hidden; background: var(--mqt-card); }
+.mqt-row { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 6px 16px; background: transparent; }
+.mqt-row + .mqt-row { box-shadow: inset 0 1px 0 var(--mqt-line, #e4e4e8); }
+.mqt-row-main { flex: 1; min-width: 0; padding: 4px 0; border: 0; background: transparent; text-align: left; }
+.mqt-row-title { display: block; font-size: 17px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.mqt-row-sub { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+.mqt-time { flex: none; font-size: 20px; color: var(--mqt-sub); }
+.mqt-empty { margin-top: 24px; padding: 24px 20px; border-radius: 18px; background: var(--mqt-card); }
+.mqt-empty-big { margin: 0; font-size: 36px; }
+.mqt-empty-line { margin: 6px 0 0; font-size: 15px; color: var(--mqt-sub); }
+@media (min-width: 1024px) { .mqt { padding: 20px 40px 32px; border-radius: 20px; } .mqt-title { font-size: 84px; } }

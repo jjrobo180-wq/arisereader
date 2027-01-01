@@ -152,7 +152,6 @@ export default function WhatsNew({ embedded = false }: { embedded?: boolean }) {
         </a>
         <div className="flex items-center gap-2">
           {!user && <a href={signIn} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs font-extrabold text-indigo-700 sm:text-sm">Admin sign in</a>}
-          {user && !canEdit && <a href={signIn} className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 text-xs font-extrabold text-indigo-700 sm:text-sm">Switch to admin</a>}
           {canEdit && <button type="button" onClick={() => { backToList(); setAdminView(v => !v); setFilter("all"); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-50 sm:text-sm">{adminView ? "Public view" : "Manage posts"}</button>}
           <a href={home} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-extrabold text-white sm:text-sm" style={buttonStyle}><ArrowLeft size={15} /> <span className="hidden min-[370px]:inline">Website</span></a>
         </div>
@@ -184,7 +183,6 @@ export default function WhatsNew({ embedded = false }: { embedded?: boolean }) {
           </div>
           <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-500 sm:w-64"><Search size={16} /><input className="min-w-0 w-full border-0 bg-transparent text-sm text-slate-900 outline-none" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search announcements" aria-label="Search announcements" /></label>
         </div>
-        {!canEdit && <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-white p-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm font-semibold text-slate-600">Own this website? Sign in with your A.R.I.S.E. administrator account to write and publish announcements.</p><a href={signIn} className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white">Admin sign in</a></div>}
         {message && <p role="status" className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700">{message}</p>}
         {loading ? <div className="flex items-center gap-3 py-16 text-slate-500"><Loader2 className="animate-spin" size={20} /> Loading announcements...</div> :
          loadError ? <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">{loadError} <button className="ml-2 underline" onClick={() => void load()}>Try again</button></div> :

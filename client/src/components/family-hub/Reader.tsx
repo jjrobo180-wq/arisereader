@@ -16,7 +16,8 @@ import { ParentBehaviorCard } from "@/components/ClassBehaviorCards";
 import HubPlayTime from "@/components/hub-pieces/HubPlayTime";
 import HubCameraQuizzes from "@/components/hub-pieces/HubCameraQuizzes";
 import { HubPrizeBoard, HubPrizeManager } from "@/components/hub-pieces/HubPrizes";
-import { Empty, Label, Modal, PageHead, Panel, Toggle, inputClass, plain, primary, soft } from "./ui";
+import { Empty, Label, Modal, PageHead, Panel, Toggle, inputClass, plain, primary } from "./ui";
+import { ChildAccessPanel, ChildSignInStep } from "./ChildAccess";
 
 type Child = { id: number; displayName: string; username: string; isEyeGazeUser: boolean; teacherId: number | null };
 type QuizResult = { bookId: number; title: string; author: string; coverUrl: string | null; score: number; total: number; pointsEarned: number; passed: boolean; completedAt: string };
@@ -172,10 +173,7 @@ export default function Reader({ say, night = false }: { say: (message: string) 
                   {Array.isArray(growth.skillSummary) && growth.skillSummary.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{growth.skillSummary.map((s: any, i: number) => <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-600">{s.skillName}: {s.correct}/{s.total}</span>)}</div>}
                   <p className="mt-3 text-xs text-slate-500">A snapshot of reading skills, not a grade.</p>
                 </Panel>}
-                <Panel eyebrow="Club" title="A.R.I.S.E. Reading Club" right={<Users size={18} className="text-amber-500" />}>
-                  <p className="text-sm text-slate-600">Sign up {child!.displayName} for the Reading Club.</p>
-                  <button type="button" onClick={() => { window.location.hash = "#/reading-club"; }} className={soft + " mt-3"}>Sign up</button>
-                </Panel>
+                <ChildAccessPanel child={{ id: child!.id, displayName: child!.displayName, username: child!.username }} />
               </aside>
             </div>
             <CameraPanel childId={child!.id} name={child!.displayName} />
@@ -246,7 +244,7 @@ export default function Reader({ say, night = false }: { say: (message: string) 
       <div id="parent-plans" className="scroll-mt-4" />
     </>}
 
-    {adding && <AddChild get={get} onClose={() => setAdding(false)} onAdded={async () => { setAdding(false); say("Child connected"); await loadFamily(); }} />}
+    {adding && <AddChild get={get} onClose={() => setAdding(false)} onAdded={async () => { say("Child connected"); await loadFamily(); }} />}
   </div>;
 }
 
@@ -282,26 +280,33 @@ function AddChild({ get, onClose, onAdded }: { get: (path: string, init?: Reques
   const [eyeGaze, setEyeGaze] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Once the child is added: the next step, having them sign in (the owner, Dec 31, 2026).
+  const [added, setAdded] = useState<{ name: string; username?: string | null; studentId?: number | null } | null>(null);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setBusy(true); setError("");
     try {
       if (mode === "link") {
-        await get("/api/parent/link-code", { method: "POST", body: JSON.stringify({ parentCode: code }) });
+        const r = await get("/api/parent/link-code", { method: "POST", body: JSON.stringify({ parentCode: code }) });
+        const ids: number[] = Array.isArray(r?.studentIds) ? r.studentIds.map(Number) : [];
+        setAdded({ name: "your child", username: null, studentId: ids.length ? ids[ids.length - 1] : null });
       } else {
-        await get("/api/parent/create-independent-student", {
+        const r = await get("/api/parent/create-independent-student", {
           method: "POST",
           body: JSON.stringify({ displayName: name.trim(), username: username.trim().toLowerCase(), password, gradeLevel: grade, isEyeGazeUser: eyeGaze }),
         });
+        setAdded({ name: String(r?.displayName || name.trim()), username: r?.username || username.trim().toLowerCase(), studentId: Number(r?.studentId) || null });
       }
       await onAdded();
-      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't set up this child. Please try again.");
     } finally {
       setBusy(false);
     }
   };
+  if (added) return <Modal eyebrow="Arise Reader" title="Next: have them sign in" onClose={onClose}>
+    <ChildSignInStep name={added.name} username={added.username} studentId={added.studentId} onDone={onClose} />
+  </Modal>;
   return <Modal eyebrow="Arise Reader" title="Add a child" onClose={onClose}>
     <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1" role="group" aria-label="Choose how to add your child">
       <button type="button" onClick={() => { setMode("create"); setError(""); }} aria-pressed={mode === "create"} className={"min-h-11 rounded-lg px-2 text-sm font-bold " + (mode === "create" ? "bg-white text-violet-800 shadow-sm" : "text-slate-600")}>Create new reader</button>

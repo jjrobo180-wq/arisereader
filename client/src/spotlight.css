@@ -148,7 +148,7 @@ html:has([data-phone-look="spotlight"][data-spot-top]), html:has([data-phone-loo
 .spot-tasks-body > :not(.spot-card):not(.spot-add) { margin: 0; }
 
 /* The tab bar (PhoneTabBar.tsx): flat, edge to edge, six even spots. */
-.spot-bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; box-sizing: border-box; min-height: 62px; padding: 6px 6px max(10px, env(safe-area-inset-bottom, 0px)); background: rgba(255,255,255,.94); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid rgba(0,0,0,.12); font-family: Inter, var(--quiet-apple); }
+.spot-bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; box-sizing: border-box; min-height: 62px; padding: 6px 6px max(10px, env(safe-area-inset-bottom, 0px)); background: rgba(255,255,255,.94); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 0.5px solid rgba(0,0,0,.12); font-family: Inter, var(--quiet-apple); }
 .spot-bar > button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 48px; justify-content: center; border: 0; background: none; padding: 0; color: #6e6e76; font-size: 10px; font-weight: 500; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
 .spot-bar > button:active { transform: scale(.92); }
 .spot-bar > button[aria-current="page"] { color: #111113; font-weight: 600; }

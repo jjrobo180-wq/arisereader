@@ -646,6 +646,13 @@ export function heldMenu(doc: Document = document): ReturnType<typeof measureStr
   if (!html.classList.contains("plm-spot-lift") && !html.classList.contains("plm-lilac-lift")) return null;
   const menu = doc.querySelector(".plm-spot, .plm-lilac");
   if (!menu) return null;
+  // Only while the menu, or the page sliding over it, is what's under the clock. A screen opened over them (Ari, a
+  // full-screen plugin) is read as it is: the strip held the menu's lilac over Ari's white top (the owner, Dec 31,
+  // 2026: "Figure out this issue that I've tried 10000x to resolve").
+  const win = doc.defaultView || window;
+  const y = Math.min(win.innerHeight - 1, stripHeight(doc) + 1);
+  const top = doc.elementsFromPoint?.(win.innerWidth / 2, y)?.[0];
+  if (top && !menu.contains(top) && !top.closest('[data-phone-look] main[data-tour], [data-phone-store], [data-phone-bar]')) return null;
   const c = parseColor(getComputedStyle(menu).backgroundColor);
   if (!c || c[3] < 0.99) return null;
   return { background: toHex(c), clock: c, top: c };

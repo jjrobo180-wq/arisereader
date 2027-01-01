@@ -57,21 +57,37 @@ if own.empty?
     if link.(w) then "        AriseLink#{i}()"
     elsif check.(w) then "        AriseCheck#{i}()"
     elsif live.(w) then "        AriseLive#{i}()"
-    elsif designs.(w) then "        DuoSmallWidgets().body\n        DuoMediumWidgets().body\n        DuoLargeWidgets().body\n        DuoLockWidgets().body\n        DuoMoreWidgets().body\n        RiseScoreWidgets().body\n        DuoFitWidgets().body\n        DuoLifeWidgets().body\n        DuoLaunchWidgets().body"
+    elsif designs.(w) then "        DuoSmallWidgets().body\n        DuoMediumWidgets().body\n        DuoLargeWidgets().body\n        DuoLockWidgets().body\n        DuoMoreWidgets().body\n        DuoPremiumWidgets().body\n        DuoFitWidgets().body\n        DuoLifeWidgets().body\n        DuoLaunchWidgets().body"
     else "        AriseSimple#{i}()
         AriseDetail#{i}()"
     end
   end.join("
 ")
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoDesigns.swift")) if widgets.any? { |w| designs.(w) }
-  # The Rise Score widgets (day, week and year standing) come with the task designs.
-  src += "\n" + File.read(File.join(root, "native/widget-extension/DuoScores.swift")) if widgets.any? { |w| designs.(w) }
+  # A widget for every premium plugin (Dec 30, 2026): one for each line of shared/premiumWidgets.json, except the plugins
+  # with a widget of their own ("own"). To add one, add its line there; nothing here changes. A bundle body holds at
+  # most 10 entries, so they go in sets of 10, and up to 10 sets.
+  if widgets.any? { |w| designs.(w) }
+    premium = JSON.parse(File.read(File.join(root, "shared/premiumWidgets.json")))
+    sizes = { "s" => [".systemSmall"], "m" => [".systemMedium"], "l" => [".systemLarge"], "k" => [".accessoryRectangular", ".accessoryCircular", ".accessoryInline"] }
+    defs = premium.map do |p|
+      fam = p["sizes"].chars.flat_map { |c| sizes.fetch(c) }.join(", ")
+      "    PremiumDef(key: #{p["key"].to_json}, name: #{p["name"].to_json}, symbol: #{p["symbol"].to_json}, tint: 0x#{p["tint"].delete("#").upcase}, blurb: #{p["blurb"].to_json}, empty: #{p["empty"].to_json}, action: #{p["action"].to_json}, hidden: #{p["private"] ? "true" : "false"}, families: [#{fam}]),"
+    end.join("\n")
+    mine = premium.each_index.reject { |i| premium[i]["own"] }
+    abort "more than 100 premium widgets: nest the sets once more" if mine.length > 100
+    sets = mine.each_slice(10).to_a
+    made = mine.map { |i| "struct PremiumW#{i}: Widget { var body: some WidgetConfiguration { premiumConfig(#{i}) } }" }
+    made += sets.each_with_index.map { |s, n| "struct PremiumSet#{n}: WidgetBundle {\n    var body: some Widget {\n#{s.map { |i| "        PremiumW#{i}()" }.join("\n")}\n    }\n}" }
+    made << "struct DuoPremiumWidgets: WidgetBundle {\n    var body: some Widget {\n#{sets.each_index.map { |n| "        PremiumSet#{n}().body" }.join("\n")}\n    }\n}"
+    src += "\n" + File.read(File.join(root, "native/widget-extension/DuoPremium.swift")).sub("__PREMIUM_DEFS__") { defs }.sub("__PREMIUM_WIDGETS__") { made.join("\n") }
+  end
   # The food and fitness widgets (Food, Workouts, Water, Food Stats, Fitness Stats; Dec 13, 2026) come with them too.
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoFit.swift")) if widgets.any? { |w| designs.(w) }
   # Accountability, Chores and Sleep (Dec 13, 2026) come with them too; one bundle body holds at most 10 entries,
   # and the To Do app's list makes 9 with these (7 here and the focus timer's Live Activity, plus this one).
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoLife.swift")) if widgets.any? { |w| designs.(w) }
-  # The ten full-screen quick launch widgets (Dec 20, 2026; iOS 27's extra-large portrait size). With them the To Do
+  # The full-screen quick launch widgets (Dec 20, 2026; iOS 27's extra-large portrait size). With them the To Do
   # app's bundle body has 10 entries, the most one can hold: anything new goes into one of these bundles.
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoLaunch.swift")) if widgets.any? { |w| designs.(w) }
   # Arise Intelligence's Control Center button opens the app through this intent, built into the extension too

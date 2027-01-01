@@ -470,7 +470,7 @@ export function MinutesTab({ workspace: own, setWorkspace: setOwn, remove: remov
     <>
       <section className="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="minutes-page">
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 truncate text-[26px] font-semibold tracking-tight text-slate-950">Minutes</h2>
+          <h2 className="min-w-0 flex-1 truncate text-[26px] font-semibold tracking-tight text-slate-950">Service Minutes Log</h2>
           <div className="relative">
             <button type="button" onClick={() => { setWhoOpen((o) => !o); void loadColleagues(); }} aria-expanded={whoOpen} className="inline-flex min-h-10 max-w-[11rem] items-center gap-1 rounded-full bg-slate-100 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-200" data-testid="minutes-who">
               <span className="truncate">{colleague ? colleague.name : "My students"}</span><ChevronDown className="h-4 w-4 shrink-0" />

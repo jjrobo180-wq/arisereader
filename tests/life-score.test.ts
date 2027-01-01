@@ -93,12 +93,12 @@ test("every score explains its science and how to improve, with no medical claim
   assert.match(METRICS.find((m) => m.id === "prevention")!.measures, /not your personal risk/);
 });
 
-test("Life Score is a LifeHub plugin, saved with the hub, and Apple Health's permission sentence says what it reads", async () => {
+test("Life Score is hidden but still saved with the hub, and Apple Health's permission sentence says what it reads", async () => {
   const { readFileSync } = await import("node:fs");
   const { FAMILY_SECTIONS, TOGGLEABLE, ADD_ON_SECTIONS, cleanFamily } = await import("../shared/familyHub.ts");
   const { pluginsFor } = await import("../shared/pluginStore.ts");
   assert.ok(FAMILY_SECTIONS.includes("lifescore" as any) && TOGGLEABLE.includes("lifescore" as any) && ADD_ON_SECTIONS.includes("lifescore" as any));
-  assert.ok(pluginsFor("life", {} as any).some((p: any) => p.id === "life-lifescore"), "in LifeHub's store");
+  assert.ok(!pluginsFor("life", {} as any).some((p: any) => p.id === "life-lifescore"), "hidden from the store (the owner, Dec 30, 2026)");
   const f = cleanFamily({ lifeScore: { days: { "2026-11-26": { happy: 8 } }, settings: {} } });
   assert.deepEqual((f as any).lifeScore.days["2026-11-26"], { happy: 8 });
   assert.equal((cleanFamily({}) as any).lifeScore, undefined);

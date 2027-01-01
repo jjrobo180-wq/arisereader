@@ -19,6 +19,8 @@ export type DriveFile = {
   /** A folder name ("" or missing: not in a folder). */
   folder?: string;
   starred?: boolean;
+  /** Recently deleted (Dec 31, 2026): when it was deleted. It's kept 30 days, then deleted for good. */
+  deletedAt?: string;
 };
 
 const LIMIT = 2000;
@@ -36,7 +38,7 @@ export function cleanDriveFiles(raw: unknown): DriveFile[] {
     // not a JPEG — guessing image/jpeg made the screen try to draw a PDF as a photo.
     const folder = typedEnd(str((r as any).folder, 60));
     out.push({ id, path, name: str((r as any).name, 160) || "File", size: numPositive((r as any).size), contentType: str((r as any).contentType, 100) || "application/octet-stream", uploadedAt: str((r as any).uploadedAt, 40),
-      ...(folder ? { folder } : {}), ...((r as any).starred === true ? { starred: true } : {}) });
+      ...(folder ? { folder } : {}), ...((r as any).starred === true ? { starred: true } : {}), ...(typeof (r as any).deletedAt === "string" && !Number.isNaN(Date.parse((r as any).deletedAt)) ? { deletedAt: (r as any).deletedAt.slice(0, 40) } : {}) });
     if (out.length >= LIMIT) break;
   }
   return out;
@@ -83,3 +85,12 @@ export function driveMeter(used: number, limit: number): { used: string; left: s
   const exact = (used / cap) * 100;
   return { used: formatBytes(used), left: formatBytes(Math.max(0, cap - used)), total: formatBytes(cap), percent: used > 0 ? Math.min(100, Math.max(1, Math.round(exact * 10) / 10)) : 0, nearlyFull: exact >= 90 };
 }
+
+// ─── Recently deleted (Dec 31, 2026) ───
+export const KEEP_DELETED_DAYS = 30;
+export const trashDriveFiles = (list: DriveFile[], ids: string[], now = new Date().toISOString()): DriveFile[] => list.map((f) => (ids.includes(f.id) ? { ...f, deletedAt: now } : f));
+export const restoreDriveFiles = (list: DriveFile[], ids: string[]): DriveFile[] => list.map((f) => { if (!ids.includes(f.id)) return f; const { deletedAt: _d, ...rest } = f; return rest; });
+/** Days left before a deleted file goes for good (0 when it's due). */
+export const daysLeft = (f: Pick<DriveFile, "deletedAt">, now = Date.now()) => (f.deletedAt ? Math.max(0, KEEP_DELETED_DAYS - Math.floor((now - Date.parse(f.deletedAt)) / 864e5)) : KEEP_DELETED_DAYS);
+/** Deleted files past their 30 days. */
+export const dueForPurge = (list: DriveFile[], now = Date.now()) => list.filter((f) => f.deletedAt && daysLeft(f, now) === 0);

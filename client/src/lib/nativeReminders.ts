@@ -26,9 +26,11 @@ export const MOST_PER_KIND: Record<ReminderKind, number> = { life: 26, work: 24,
 export function mostFor(kind: ReminderKind, fitCount: number): number {
   // Arise Intelligence's check-ins (lib/aiCheckins.ts) keep their few spots too.
   let checkins = 0; try { checkins = Number(localStorage.getItem("arise-ai-checkin-count")) || 0; } catch { /* none */ }
-  // And Drake Quotes' morning quote, a week ahead (lib/drakeNotify.ts).
+  // And Famous Quotes & Life Lessons' daily quote, a week ahead (lib/legendsNotify.ts).
   let drake = 0; try { drake = Number(localStorage.getItem("arise-drake-count")) || 0; } catch { /* none */ }
-  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins)) - Math.min(7, Math.max(0, drake));
+  // And Prevention & Health Screenings' daily one, a week ahead (lib/preventionNotify.ts).
+  let prevention = 0; try { prevention = Number(localStorage.getItem("arise-prevention-count")) || 0; } catch { /* none */ }
+  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins)) - Math.min(7, Math.max(0, drake)) - Math.min(7, Math.max(0, prevention));
   return Math.max(4, Math.floor((MOST_PER_KIND[kind] * room) / 64));
 }
 const fitCount = () => { try { return Number(localStorage.getItem("arise-fit-local-count")) || 0; } catch { return 0; } };
@@ -161,6 +163,8 @@ export async function nativeReminderPermission(): Promise<"granted" | "denied" |
 
 let tapsInstalled = false;
 /** Tapping a reminder opens the screen it's about (its `url`). */
+/** The notification kind with a Reply box; the same id as the server's (server/applePush.ts). */
+export const REPLY_ACTIONS = "arise-reply";
 export function installReminderTaps(): void {
   if (tapsInstalled || !isNativeApp()) return;
   tapsInstalled = true;
@@ -170,7 +174,12 @@ export function installReminderTaps(): void {
   void startApplePush(false);
   try {
     // The buttons on a meal reminder (Nov 27, 2026): "Same as last time" logs it again; "Log it" opens the check-in on it.
-    void nativeCall(PLUGIN, NAME, "registerActionTypes", { types: [{ id: MEAL_ACTIONS, actions: [{ id: "same", title: "Same as last time", foreground: true }, { id: "log", title: "Log it", foreground: true }] }] }).catch(() => {});
+    // And Reply on an email or a message (Dec 31, 2026): hold the notification down, type, Send, as in Messages. The
+    // server marks those notifications with this kind (server/applePush.ts REPLY_CATEGORY); applePush.ts sends it.
+    void nativeCall(PLUGIN, NAME, "registerActionTypes", { types: [
+      { id: MEAL_ACTIONS, actions: [{ id: "same", title: "Same as last time", foreground: true }, { id: "log", title: "Log it", foreground: true }] },
+      { id: REPLY_ACTIONS, actions: [{ id: "reply", title: "Reply", input: true, inputButtonTitle: "Send", inputPlaceholder: "Reply…" }] },
+    ] }).catch(() => {});
     void nativeListen("LocalNotifications", "localNotificationActionPerformed", (e: any) => {
       let url = String(e?.notification?.extra?.url || "");
       if (!url) return;

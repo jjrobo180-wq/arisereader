@@ -1,0 +1,60 @@
+name: Arise Reader app screens (for the store design)
+# Fresh screens of Arise Reader at the iPhone 6.9" size (script/readerAppShots.mjs), for the "Arise Reader App Store
+# screenshots" design. Signs in as its own screenshot account, "Sample Reader" (sample-screens): made on the first run,
+# with a password worked out from a repository secret inside the run, so nobody sees or types it. Sends nothing to
+# App Store Connect. The pictures go to the reader-app-shots branch and the run's "reader-app-shots" artifact.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      DEMO_USER: sample-screens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The screenshot account (made once; signing in proves it)
+        env:
+          SEED: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          pass="Rs-$(printf '%s' "reader-app-shots:$SEED" | sha256sum | cut -c1-28)"
+          echo "::add-mask::$pass"
+          echo "DEMO_PASS=$pass" >> "$GITHUB_ENV"
+          body=$(jq -nc --arg u "$DEMO_USER" --arg p "$pass" '{username:$u,password:$p,displayName:"Sample Reader",independent:true,gradeLevel:"3"}')
+          code=$(curl -sS -o reg.json -w "%{http_code}" -X POST https://arisetodo.com/api/register -H "Content-Type: application/json" -d "$body")
+          echo "register: $code $(jq -c '{message}' reg.json 2>/dev/null)"
+          login=$(curl -sS -o login.json -w "%{http_code}" -X POST https://arisetodo.com/api/login -H "Content-Type: application/json" -d "$(jq -nc --arg u "$DEMO_USER" --arg p "$pass" '{username:$u,password:$p}')")
+          echo "sign in: $login $(jq -c '{message, role: .user.role}' login.json 2>/dev/null)"
+          [[ "$login" == "200" ]] || { echo "::error::The screenshot account can't sign in"; exit 1; }
+          tok=$(jq -r '.token' login.json); echo "::add-mask::$tok"
+          curl -sS -o /dev/null -w "favorites: %{http_code}\n" -X POST https://arisetodo.com/api/student/favorites -H "Authorization: Bearer $tok" -H "Content-Type: application/json" -d '{"topics":["Animals","Space","Adventure"]}'
+          rm -f login.json reg.json
+      - name: The screens
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          free() { for i in $(seq 1 180); do pgrep -x apt-get >/dev/null || pgrep -x apt >/dev/null || pgrep -x dpkg >/dev/null || return 0; sleep 5; done; }
+          ok=0
+          for n in 1 2 3; do
+            free
+            if timeout 1500 npx playwright install --with-deps chromium; then ok=1; break; fi
+            [ "$n" = 2 ] && sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+            sleep 15
+          done
+          [ "$ok" = 1 ]
+          node script/readerAppShots.mjs
+          ls -la reader-app-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: reader-app-shots, path: reader-app-shots, retention-days: 14 }
+      - name: To the reader-app-shots branch (to look at)
+        if: always()
+        working-directory: reader-app-shots
+        run: |
+          git init -q -b reader-app-shots
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Reader app screens for ${GITHUB_SHA}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" reader-app-shots

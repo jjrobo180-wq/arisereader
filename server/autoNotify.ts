@@ -12,6 +12,7 @@
 import type { Express, RequestHandler } from "express";
 import { supabase } from "./supabase";
 import { notifyUser } from "./pushNotifications";
+import { appleTopic, isAppleDevice } from "./applePush";
 import { ACTIVITY_KEY_PREFIX, fetchAll, isDemoUsername, parseActivityDay } from "./adminStats";
 import {
   CAMPAIGN_IDS, cleanAutoConfig, dueNow, fill, localNow, pick, planDays, plusDays,
@@ -21,6 +22,8 @@ import {
 const CONFIG_KEY = "auto_notify_config";
 const LOG_PREFIX = "auto_notify_log_";
 const OFF_PREFIX = "auto_notify_off_";
+/** Who has had the widgets message (sent once ever; the daily logs are too short-lived to know). */
+const TOLD_WIDGETS = "auto_notify_widgets_";
 /** The admin's own day (the owner is in Chicago): the log and the plan go by it. */
 const ADMIN_TZ = "America/Chicago";
 const adminDay = (ms = Date.now()) => localNow(ms, ADMIN_TZ).day;
@@ -43,9 +46,10 @@ let cache: Loaded | null = null;
 
 export async function loadPeople(force = false): Promise<Loaded> {
   if (!force && cache && Date.now() - cache.at < 4 * 60_000) return cache;
-  const devices = await fetchAll<any>((a, b) => supabase.from("push_subscriptions").select("user_id, time_zone").order("id").range(a, b));
+  const devices = await fetchAll<any>((a, b) => supabase.from("push_subscriptions").select("user_id, time_zone, endpoint").order("id").range(a, b));
   const tzOf = new Map<number, string>();
   for (const d of devices) { const id = Number(d.user_id); if (id > 0 && (!tzOf.has(id) || (!tzOf.get(id) && d.time_zone))) tzOf.set(id, String(d.time_zone || "")); }
+  const iphones = new Set(devices.filter((d) => isAppleDevice(String(d.endpoint || "")) && !appleTopic(String(d.endpoint || ""))).map((d) => Number(d.user_id)));
   const ids = Array.from(tzOf.keys());
   const users: any[] = [];
   for (let i = 0; i < ids.length; i += 200) {
@@ -55,6 +59,11 @@ export async function loadPeople(force = false): Promise<Loaded> {
   }
   const offRows = await fetchAll<any>((a, b) => supabase.from("settings").select("key, value").like("key", `${OFF_PREFIX}%`).range(a, b));
   const off = new Set(offRows.filter((r) => String(r.value) === "true").map((r) => Number(String(r.key).slice(OFF_PREFIX.length))));
+  const toldRows = await fetchAll<any>((a, b) => supabase.from("settings").select("key").like("key", `${TOLD_WIDGETS}%`).range(a, b));
+  const told = new Set(toldRows.map((r) => Number(String(r.key).slice(TOLD_WIDGETS.length))));
+  // Arise Reader parents: how many children are on each account (settings parent_student_links).
+  const links = await readSetting<Record<string, unknown>>("parent_student_links", {});
+  const kidsOf = (id: number) => { const v = links?.[String(id)]; return Array.isArray(v) ? new Set(v.map(Number).filter((n) => n > 0)).size : 0; };
   const first = plusDays(adminDay(), -40);
   const dayRows = await fetchAll<any>((a, b) => supabase.from("settings").select("key, value").like("key", `${ACTIVITY_KEY_PREFIX}%`).gte("key", ACTIVITY_KEY_PREFIX + first).order("key").range(a, b));
   const visits = new Map<number, [number, number][]>();
@@ -77,10 +86,12 @@ export async function loadPeople(force = false): Promise<Loaded> {
     const signed = u.created_at ? localNow(Date.parse(u.created_at), tz).day : "";
     const earliest = Array.from(days).sort()[0] ?? "";
     people.push({
-      userId: id, name: String(u.display_name || ""), days, tz,
+      userId: id, name: String(u.display_name || ""), days, tz, iphone: iphones.has(id), toldWidgets: told.has(id),
+      role: String(u.role || ""), kids: u.role === "parent" ? kidsOf(id) : 0,
       firstDay: [signed, earliest].filter(Boolean).sort()[0] || adminDay(),
       usualHour: recent.length >= 3 ? recent[Math.floor(recent.length / 2)] : null,
-      url: u.role === "teacher" ? "/#/workhub" : "/#/lifehub",
+      // Arise Reader's students open their Library, and parents their Reader page.
+      url: u.role === "teacher" ? "/#/workhub" : u.role === "student" ? "/#/library" : u.role === "parent" ? "/#/reader" : "/#/lifehub",
     });
   }
   cache = { at: Date.now(), people, optedOut: off.size };
@@ -121,7 +132,11 @@ export async function autoNotifyPass(now = Date.now()): Promise<number> {
     const due = dueNow(config, p, local, done);
     if (!due) continue;
     let ok = 0;
-    try { ok = await notifyUser(p.userId, { title: due.msg.title, body: due.msg.body, url: p.url, tag: `auto-${due.id}` }); }
+    // Marked before it's sent: if marking fails it waits, so nobody ever gets it twice.
+    if (due.id === "widgets") { try { await saveSetting(`${TOLD_WIDGETS}${p.userId}`, now); p.toldWidgets = true; } catch { continue; } }
+    // The widgets message opens the Widgets page of the Plugin Store, which says how to add them.
+    const url = due.id === "widgets" ? `${p.url}?go=store&plugin=${p.url.endsWith("workhub") ? "work" : "life"}-widgets` : p.url;
+    try { ok = await notifyUser(p.userId, { title: due.msg.title, body: due.msg.body, url, tag: `auto-${due.id}` }); }
     catch (e: any) { console.error("[auto-notify] send failed", p.userId, e?.message); }
     const entry: LogEntry = { u: p.userId, n: p.name.slice(0, 60), c: due.id, t: due.msg.title, b: due.msg.body, at: now, d: local.day, ok };
     recent.push(entry);

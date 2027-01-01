@@ -225,7 +225,7 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
   if (error && !view) return <div className="fsafe mx-auto w-full max-w-[760px] pb-8 pt-2" data-testid="family-safety">
     <div className="fs-card p-6 text-center">
       <ShieldCheck className="mx-auto fs-accent-text" size={36} />
-      <h2 className="mt-3 text-xl font-black">Family Safety</h2>
+      <h2 className="mt-3 text-xl font-black">Family Location Sharing</h2>
       <p className="mx-auto mt-2 max-w-md text-sm fs-muted">{error}</p>
       <button type="button" className="fs-btn fs-ghost mt-4" onClick={() => void load()}><RefreshCw size={16} />Try again</button>
     </div>
@@ -265,7 +265,7 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
     </div>}
 
     <header className="flex items-center justify-between gap-3">
-      <div className="min-w-0">{!inHub && <h1 className="text-[28px] font-black leading-tight">Family Safety</h1>}{!view.solo && <p className="fs-eyebrow">{view.family.name}</p>}</div>
+      <div className="min-w-0">{!inHub && <h1 className="text-[28px] font-black leading-tight">Family Location Sharing</h1>}{!view.solo && <p className="fs-eyebrow">{view.family.name}</p>}</div>
       <div className="flex gap-2">
         <button type="button" onClick={() => void load()} className="fs-btn fs-ghost !min-h-10 !w-10 !p-0" aria-label="Refresh"><RefreshCw size={16} /></button>
         <button type="button" onClick={() => setSheet("settings")} className="fs-btn fs-ghost !min-h-10 !w-10 !p-0" aria-label="Settings" data-testid="safety-settings"><Settings2 size={16} /></button>

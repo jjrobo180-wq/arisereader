@@ -2,6 +2,7 @@ import EyeGazeCelebrations from "@/components/EyeGazeCelebrations";
 import { isTodoHostName } from "@shared/todoHosts";
 import { useEyeGaze } from "@/lib/eyeGazeMode";
 import NativeBack from "@/components/NativeBack";
+import { KidTour, ParentViewBar } from "@/components/family-hub/ChildAccess";
 import { useHubAutoOpen } from "@/lib/hubAutoOpen";
 
 import ForcePasswordChange from "@/components/ForcePasswordChange";
@@ -1315,7 +1316,7 @@ function fitBootBg() {
 }
 
 function AppInner() {
-  const { user, realUser, adminPreviewMode, token } = useAuth();
+  const { user, realUser, adminPreviewMode, token, parentViewing } = useAuth();
   const inGame = useFullscreenGameRoute();
   const stickiesHere = useStickiesAllowed();
   // The Reader first-run tour waits until the account has its plan (the plan page comes first).
@@ -1343,7 +1344,8 @@ function AppInner() {
   // The Cooked PT iPhone app: sign in, then Cooked PT (pages/trainer/TrainerApp.tsx).
   if (isTrainerApp()) return <Router hook={useHashPathLocation}><Suspense fallback={<div className="fixed inset-0" style={{ background: fitBootBg() }} />}>{user ? <TrainerApp /> : <NativeSignIn />}</Suspense></Router>;
 
-  const overlays = !inGame;
+  // A parent looking at the app as their child sees the app, not the child's pop-ups (a short tour instead).
+  const overlays = !inGame && !parentViewing;
   return (
     <>
       {/* The Reader iPhone app keeps the screen clean: no tabs on the right edge (points, Avatar World). */}
@@ -1363,6 +1365,9 @@ function AppInner() {
       <Router hook={useHashPathLocation}>
         <AuthenticatedNavigationTracker />
         {isReaderApp() && user && <NativeBack />}
+        {/* A parent looking at the app as their child: the way back, and a short tour (family-hub/ChildAccess.tsx). */}
+        <ParentViewBar />
+        <KidTour />
         <AdminPreviewBar />
       <ViewAsTeacherBar />
         <EyeGazeSiteShell>

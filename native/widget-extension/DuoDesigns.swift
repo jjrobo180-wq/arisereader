@@ -1352,43 +1352,34 @@ struct DuoS2: Widget { var body: some WidgetConfiguration { duoSmallConfig(.next
 struct DuoS3: Widget { var body: some WidgetConfiguration { duoSmallConfig(.overdue, "Overdue alert") } }
 struct DuoS4: Widget { var body: some WidgetConfiguration { duoSmallConfig(.focus, "Focus timer") } }
 struct DuoS5: Widget { var body: some WidgetConfiguration { duoSmallConfig(.checklist, "Checklist") } }
-struct DuoS6: Widget { var body: some WidgetConfiguration { duoSmallConfig(.big, "Big number") } }
 struct DuoS7: Widget { var body: some WidgetConfiguration { duoSmallConfig(.asks, "Arise asks") } }
 struct DuoS8: Widget { var body: some WidgetConfiguration { duoSmallConfig(.week, "Week dots") } }
 struct DuoS9: Widget { var body: some WidgetConfiguration { duoSmallConfig(.actions, "Quick actions") } }
-struct DuoS10: Widget { var body: some WidgetConfiguration { duoSmallConfig(.done, "Done so far") } }
 struct DuoM1: Widget { var body: some WidgetConfiguration { duoMediumConfig(.ringList, "Ring and today's list") } }
 struct DuoM2: Widget { var body: some WidgetConfiguration { duoMediumConfig(.nextButtons, "Up next with buttons") } }
 struct DuoM3: Widget { var body: some WidgetConfiguration { duoMediumConfig(.weekStrip, "Week strip") } }
-struct DuoM4: Widget { var body: some WidgetConfiguration { duoMediumConfig(.columns, "Two columns") } }
 struct DuoM5: Widget { var body: some WidgetConfiguration { duoMediumConfig(.focus, "Focus with buttons") } }
-struct DuoM6: Widget { var body: some WidgetConfiguration { duoMediumConfig(.counts, "List counts") } }
 struct DuoM7: Widget { var body: some WidgetConfiguration { duoMediumConfig(.briefing, "Arise briefing") } }
 struct DuoM8: Widget { var body: some WidgetConfiguration { duoMediumConfig(.timeline, "Timeline") } }
-struct DuoM9: Widget { var body: some WidgetConfiguration { duoMediumConfig(.editorial, "Editorial") } }
 struct DuoM10: Widget { var body: some WidgetConfiguration { duoMediumConfig(.quickAdd, "Quick add") } }
 struct DuoL1: Widget { var body: some WidgetConfiguration { duoLargeConfig(.checklist, "Full checklist") } }
 struct DuoL2: Widget { var body: some WidgetConfiguration { duoLargeConfig(.weekGrid, "Week grid") } }
 struct DuoL3: Widget { var body: some WidgetConfiguration { duoLargeConfig(.oneAtATime, "One at a time") } }
 struct DuoL4: Widget { var body: some WidgetConfiguration { duoLargeConfig(.board, "Board columns") } }
 struct DuoL5: Widget { var body: some WidgetConfiguration { duoLargeConfig(.calendar, "Month calendar") } }
-struct DuoL6: Widget { var body: some WidgetConfiguration { duoLargeConfig(.notebook, "Notebook") } }
-struct DuoL7: Widget { var body: some WidgetConfiguration { duoLargeConfig(.punch, "Punch") } }
-struct DuoL8: Widget { var body: some WidgetConfiguration { duoLargeConfig(.tiles, "Big tiles") } }
 struct DuoL9: Widget { var body: some WidgetConfiguration { duoLargeConfig(.briefing, "Arise briefing") } }
-struct DuoL10: Widget { var body: some WidgetConfiguration { duoLargeConfig(.grouped, "Grouped lists") } }
 struct DuoK1: Widget { var body: some WidgetConfiguration { duoLockConfig(.next, "Next task", [.accessoryRectangular, .accessoryInline]) } }
 struct DuoK2: Widget { var body: some WidgetConfiguration { duoLockConfig(.overdue, "Overdue", [.accessoryRectangular, .accessoryInline]) } }
 struct DuoK3: Widget { var body: some WidgetConfiguration { duoLockConfig(.gauge, "Today gauge", [.accessoryCircular]) } }
-struct DuoK4: Widget { var body: some WidgetConfiguration { duoLockConfig(.open, "Open count", [.accessoryCircular]) } }
 struct DuoK5: Widget { var body: some WidgetConfiguration { duoLockConfig(.focus, "Focus timer", [.accessoryRectangular, .accessoryCircular]) } }
 struct DuoK6: Widget { var body: some WidgetConfiguration { duoLockConfig(.line, "Above the clock", [.accessoryInline]) } }
 struct DuoK7: Widget { var body: some WidgetConfiguration { duoLockConfig(.week, "Week dots", [.accessoryRectangular]) } }
-struct DuoK8: Widget { var body: some WidgetConfiguration { duoLockConfig(.badge, "Overdue badge", [.accessoryCircular]) } }
 struct DuoK9: Widget { var body: some WidgetConfiguration { duoLockConfig(.asks, "Arise asks", [.accessoryRectangular, .accessoryCircular]) } }
-struct DuoK10: Widget { var body: some WidgetConfiguration { duoLockConfig(.progress, "Progress bar", [.accessoryRectangular, .accessoryCircular]) } }
 
-/// The ten Small designs (WidgetBundle takes ten at a time).
+/// Twelve of the forty that said the same thing as another were taken out (the owner, Dec 30, 2026): Big number, Done so
+/// far, Two columns, List counts, Editorial, Notebook, Punch, Big tiles, Grouped lists, Open count, Overdue badge and
+/// Progress bar. Their drawings are kept above, so one can come back with one line.
+/// The Small designs (WidgetBundle takes ten at a time).
 struct DuoSmallWidgets: WidgetBundle {
     var body: some Widget {
         DuoS1()
@@ -1396,31 +1387,26 @@ struct DuoSmallWidgets: WidgetBundle {
         DuoS3()
         DuoS4()
         DuoS5()
-        DuoS6()
         DuoS7()
         DuoS8()
         DuoS9()
-        DuoS10()
     }
 }
 
-/// The ten Medium designs (WidgetBundle takes ten at a time).
+/// The Medium designs (WidgetBundle takes ten at a time).
 struct DuoMediumWidgets: WidgetBundle {
     var body: some Widget {
         DuoM1()
         DuoM2()
         DuoM3()
-        DuoM4()
         DuoM5()
-        DuoM6()
         DuoM7()
         DuoM8()
-        DuoM9()
         DuoM10()
     }
 }
 
-/// The ten Large designs (WidgetBundle takes ten at a time).
+/// The Large designs (WidgetBundle takes ten at a time).
 struct DuoLargeWidgets: WidgetBundle {
     var body: some Widget {
         DuoL1()
@@ -1428,27 +1414,20 @@ struct DuoLargeWidgets: WidgetBundle {
         DuoL3()
         DuoL4()
         DuoL5()
-        DuoL6()
-        DuoL7()
-        DuoL8()
         DuoL9()
-        DuoL10()
     }
 }
 
-/// The ten Lock Screen designs (WidgetBundle takes ten at a time).
+/// The Lock Screen designs (WidgetBundle takes ten at a time).
 struct DuoLockWidgets: WidgetBundle {
     var body: some Widget {
         DuoK1()
         DuoK2()
         DuoK3()
-        DuoK4()
         DuoK5()
         DuoK6()
         DuoK7()
-        DuoK8()
         DuoK9()
-        DuoK10()
     }
 }
 

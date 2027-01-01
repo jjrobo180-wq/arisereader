@@ -120,7 +120,7 @@ test("every hub draws Spotlight's screens: Home in LifeHub, FamilyHub and WorkHu
   assert.match(work, /<SpotlightHome /);
   for (const src of [life, work]) assert.match(src, /data-spot-top=/, "the clock strip follows the dark band");
   assert.match(tasks, /<SpotlightTasks /);
-  assert.match(bar, /data-phone-bar="spotlight"/);
+  assert.match(bar, /data-phone-bar="spotlight" data-spot-night=\{night \? "" : undefined\}/); // Marquee has the floating bar (Dec 30, 2026)
   assert.match(menu, /plm-spot-seg/);
   const css = readFileSync("client/src/spotlight.css", "utf8");
   // Behind the clock: the band's color. The strip copies whatever is right below it (lib/clockStrip.ts, Dec 26, 2026),

@@ -18,7 +18,7 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
   // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026); Simple list went on Dec 8, 2026.
   // Spotlight came on Dec 25, 2026, White ("simple") and Launcher on Dec 29, 2026.
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "spotlight", "simple", "launcher", "classic"]);
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "spotlight", "simple", "launcher", "marquee", "classic"]);
   for (const id of ["lilac", "rail", "side"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
@@ -52,7 +52,8 @@ test("WorkHub: wide screen, sidebar menu, not Classic", () => {
   assert.match(work, /data-quiet-menu=\{quiet \? "work" : undefined\}/);
   assert.match(work, /\{!quiet && !phoneLook && <header/); // and no phone header in a phone look (tests/phone-looks.test.ts)
   assert.match(work, /rows\.sort\(\(a, b\) => a\.label\.localeCompare\(b\.label/);
-  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head", "quiet-admin"]) assert.ok(work.includes(`data-testid="${id}"`), id);
+  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-page-head", "quiet-admin"]) assert.ok(work.includes(`data-testid="${id}"`), id);
+  assert.ok(work.includes("<QuietHubTitle "), "the hub's name (QuietHubTitle, data-testid quiet-workspace)");
 });
 
 test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
@@ -61,7 +62,8 @@ test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
   assert.match(life, /\{!quiet && !phoneLook && <header/);
   assert.ok(!life.includes("<HubBanner ")); // gone Dec 7, 2026: the hub line shows where you are
   assert.match(life, /renderSectionItems\(\["home"\], true\)[\s\S]*groupMenu\(sortByUse\(lifeMenuKeys/); // Home, then the plugins A–Z or by use, in groups (Dec 7, 2026) // A–Z, or by use (tests/menu-sort.test.ts)
-  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
+  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
+  assert.ok(life.includes("<QuietHubTitle "), "the hub's name (QuietHubTitle, data-testid quiet-workspace)");
   assert.match(life, /bellFor\("quiet-row", "Notifications"\)/);
 });
 

@@ -599,10 +599,10 @@ struct FitWorkoutsWidget: Widget {
 struct FitWaterWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Arise.duo.fit.water", provider: FitWidgetProvider()) { e in
-            FitWaterView(d: e.data).containerBackground(for: .widget) { FitLook.background }.widgetURL(fitOpen)
+            PremiumFill("fit-water", drawn: [.systemSmall]) { FitWaterView(d: e.data) }.containerBackground(for: .widget) { FitLook.background }.widgetURL(fitOpen)
         }
-        .configurationDisplayName("Water").description("How much water you've had today.")
-        .supportedFamilies([.systemSmall])
+        .configurationDisplayName("Water").description("How much water you've had today, what's left and your week.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 

@@ -17,8 +17,8 @@ import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersT
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { storeFront } from "@shared/storeDiscover";
-import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, StoreTabs, grayBtn, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
+import { liveLayout, storeFront } from "@shared/storeDiscover";
+import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, STORE_MODE_KEY, StoreTabs, grayBtn, readStoreMode, storeModeFor, type StoreMode, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
 import { MINI_OPEN_EVENT, takePendingMini, useMiniApps } from "@/lib/miniApps";
@@ -34,7 +34,7 @@ import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileT
 import {
   Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardCheck, Clock, Droplets, Forward, GraduationCap, Handshake, HeartPulse, History, Hourglass, Landmark, Mail, MessageCircle, Newspaper, NotebookPen, Pill, Plane,
-  Plus, Puzzle, Quote, Search, ShoppingBag, ShoppingCart, Smile, SmilePlus, Sparkles, StickyNote, Sun, Target, Timer, TrendingUp, Users, Vote, Wallet, Wind, X, Shuffle, HeartHandshake, BookOpenText, Link2, Trophy, FileSignature, type LucideIcon,
+  Plus, Puzzle, Quote, Search, ShoppingBag, ShoppingCart, Smile, SmilePlus, Sparkles, StickyNote, Sun, SunMoon, Moon as MoonMode, Target, Timer, TrendingUp, Users, Vote, Wallet, Wind, X, Shuffle, HeartHandshake, BookOpenText, Link2, Trophy, FileSignature, type LucideIcon,
 } from "lucide-react";
 import { ArrowLeftRight as ArrowLeftRightTile, BookOpen as BookOpenTile, Cake as CakeTile, Car as CarTile, ChefHat as ChefHatTile, CloudSun as CloudSunTile, CreditCard as CreditCardTile, Flower2 as Flower2Tile, Gift as GiftTile, Heart as HeartTile, Mountain as MountainTile, PawPrint as PawPrintTile, Phone as PhoneTile, PiggyBank as PiggyBankTile, Repeat as RepeatTile, Tv as TvTile, UtensilsCrossed as UtensilsCrossedTile, Wrench as WrenchTile } from "lucide-react";
 import { Coins as CoinsTile2, Dumbbell as DumbbellTile2, Gauge as GaugeTile2, Globe as GlobeTile2, Hammer as HammerTile2, HandCoins as HandCoinsTile2, ListChecks as ListChecksTile2, Moon as MoonTile2, ShieldCheck as ShieldCheckTile2, Star as StarTile2, Stethoscope as StethoscopeTile2, Utensils as UtensilsTile2 } from "lucide-react";
@@ -209,6 +209,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [marketOpen, setMarketOpen] = useState<string | undefined>(undefined);
   const creators = !!token && !!user && user.role !== "student";
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
+  /** Day (white) or Dark (black), the owner, Dec 31, 2026. Picked in the store's menu and kept on this device; with
+   *  nothing picked it follows the hub's night mode. */
+  const [modePick, setModePick] = useState<StoreMode | null>(readStoreMode);
+  const storeMode = storeModeFor(modePick, night);
+  const pickMode = (m: StoreMode | null) => { setModePick(m); try { if (m) localStorage.setItem(STORE_MODE_KEY, m); else localStorage.removeItem(STORE_MODE_KEY); } catch { /* private mode: this visit only */ } };
   /** The hub's own colors, for a plugin being used from the store. */
   const vars = {
     "--s-bg": pal.bg, "--s-surface": pal.surface, "--s-raised": pal.raised, "--s-line": pal.line, "--s-text": pal.text, "--s-sub": pal.sub, "--s-faint": pal.faint,
@@ -532,7 +537,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const rowPoster = (p: Plugin) => <li key={p.id} className="shrink-0 snap-start"><Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setOpenId(p.id)} corner={corner(p)} max={wide ? 44 : 33} className={ROW_POSTER} testId={`plugin-${p.id}`} /></li>;
   /** A plugin in a grid: its poster, then one line about it. */
   const gridPoster = (p: Plugin) => <li key={p.id} className="min-w-0"><Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setOpenId(p.id)} corner={corner(p)} note={p.tier === "premium" && page !== "premium" ? "Premium" : undefined} max={wide ? 46 : 38} className="aspect-[2/3]" testId={`plugin-${p.id}`} />
-    <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[#c4c4cd] lg:text-[17px]">{p.tagline}</p></li>;
+    <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[var(--st-sub)] lg:text-[17px]">{p.tagline}</p></li>;
 
   // ── The pages ──
   const [show, setShow] = useState<"all" | "new" | "added">("all");
@@ -549,18 +554,18 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     {front.rows.map((r) => { const to = sectionOf(seeAllOf[r.id] ?? ""); return <PosterRow key={r.id} id={r.id} title={r.title} wide={wide} seeAll={to ? () => openPage(to.page) : undefined}>{r.items.map(rowPoster)}</PosterRow>; })}
     {creators && <MadeByPeople token={token} wide={wide} pinned={shop.pinned} onAll={() => openPage("market")} onOpen={(id) => { setMarketOpen(id); openPage("market"); }} />}
     <section aria-labelledby="sp-all" data-testid="store-all-categories">
-      <h2 id="sp-all" className="store-poster-type mb-1 text-[30px] text-white lg:text-[38px]">All categories</h2>
-      <ul className="lg:grid lg:grid-cols-3 lg:gap-x-14">{sections.map((s) => <li key={s.page}><button type="button" onClick={() => openPage(s.page)} className={`store-poster-type flex min-h-[54px] w-full items-center justify-between gap-3 text-left text-[38px] text-white lg:min-h-[68px] lg:text-[46px] ${storeRing}`}>
-        <span className="min-w-0">{s.name}</span><span className="shrink-0 text-[26px] text-[#a9a9b2] lg:text-[32px]">{s.count}</span></button></li>)}</ul>
+      <h2 id="sp-all" className="store-poster-type mb-1 text-[30px] text-[var(--st-text)] lg:text-[38px]">All categories</h2>
+      <ul className="lg:grid lg:grid-cols-3 lg:gap-x-14">{sections.map((s) => <li key={s.page}><button type="button" onClick={() => openPage(s.page)} className={`store-poster-type flex min-h-[54px] w-full items-center justify-between gap-3 text-left text-[38px] text-[var(--st-text)] lg:min-h-[68px] lg:text-[46px] ${storeRing}`}>
+        <span className="min-w-0">{s.name}</span><span className="shrink-0 text-[26px] text-[var(--st-muted)] lg:text-[32px]">{s.count}</span></button></li>)}</ul>
     </section>
-    {creators && CREATOR_STORE_OPEN && <button type="button" onClick={() => openPage("market")} className={`flex w-full items-center justify-between gap-4 bg-[#1b1b20] px-5 py-5 text-left lg:px-8 ${storeRing}`} data-testid="store-sell">
-      <span className="min-w-0"><span className="store-poster-type block text-[30px] text-white lg:text-[40px]">Sell your templates</span><span className="mt-1 block text-[15.5px] text-[#c4c4cd] lg:text-[19px]">{FOUNDERS_SPECIAL ? "Founders special: no Arise fee, limited time" : `Free, or ${priceLabel(PRICE_MIN_PAID_CENTS)} to ${priceLabel(PRICE_MAX_CENTS)}, paid through Stripe`}</span></span>
+    {creators && CREATOR_STORE_OPEN && <button type="button" onClick={() => openPage("market")} className={`flex w-full items-center justify-between gap-4 bg-[var(--st-surface)] px-5 py-5 text-left lg:px-8 ${storeRing}`} data-testid="store-sell">
+      <span className="min-w-0"><span className="store-poster-type block text-[30px] text-[var(--st-text)] lg:text-[40px]">Sell your templates</span><span className="mt-1 block text-[15.5px] text-[var(--st-sub)] lg:text-[19px]">{FOUNDERS_SPECIAL ? "Founders special: no Arise fee, limited time" : `Free, or ${priceLabel(PRICE_MIN_PAID_CENTS)} to ${priceLabel(PRICE_MAX_CENTS)}, paid through Stripe`}</span></span>
       <ChevronRight className="h-7 w-7 shrink-0" strokeWidth={2.6} aria-hidden /></button>}
     {user?.isAdmin && token && <button type="button" onClick={() => setEditLayout(true)} className={grayBtn} data-testid="store-edit-layout">Edit the store</button>}
   </div>;
 
   const categories = () => <div data-testid="store-categories">
-    <h1 className="store-poster-type mb-4 text-[52px] text-white lg:mb-7 lg:text-[92px]" data-testid="store-page-title">Categories</h1>
+    <h1 className="store-poster-type mb-4 text-[52px] text-[var(--st-text)] lg:mb-7 lg:text-[92px]" data-testid="store-page-title">Categories</h1>
     <PosterGrid>{sections.map((s) => <li key={s.page}><Poster name={s.name} color={s.color} icon={s.icon} note={s.page === "market" ? "Buy and sell" : `${s.count} ${s.page === "games" ? "games" : s.page === "packs" ? "packs" : s.page === "templates" ? "templates" : s.page === "connections" ? "to connect" : s.count === "1" ? "plugin" : "plugins"}`} onOpen={() => openPage(s.page)} max={wide ? 48 : 38} className="aspect-[4/5]" testId="store-category" /></li>)}</PosterGrid>
   </div>;
 
@@ -573,9 +578,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const mine = page === "added";
     return <div className="space-y-6 lg:space-y-9" data-testid="store-listing">
       <PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line={`${all.length} ${page === "games" ? "games" : page === "connections" ? "to connect" : all.length === 1 ? "plugin" : "plugins"}${mine ? ` in your ${HUB_NAME[hub]}` : ""}`} />
+      {page === "premium" && <p className="max-w-3xl text-[17px] leading-snug text-[var(--st-body)] lg:text-[22px]" data-testid="premium-widgets-line"><b className="text-[var(--st-text)]">Every premium plugin comes with premium widgets</b>, for your iPhone's Home Screen and for Home in your {HUB_NAME[hub]}.</p>}
       {page !== "connections" && all.length > 1 && <FilterRow items={[...(mine ? [{ label: "My order", on: !az, go: () => setAz(false) }] : [
         { label: "All", on: show === "all", go: () => setShow("all") }, { label: "Not added", on: show === "new", go: () => setShow("new") }, { label: "Added", on: show === "added", go: () => setShow("added") }]), { label: "A to Z", on: az, go: () => setAz(mine ? true : !az) }]} />}
-      {groupsNow.length ? groupsNow.map((g, i) => <section key={g.title ?? i}>{g.title && <h2 className="store-poster-type mb-3 text-[32px] text-white lg:mb-5 lg:text-[44px]" data-testid="store-group">{g.title}</h2>}<PosterGrid testId="store-grid">{g.items.map(gridPoster)}</PosterGrid></section>)
+      {groupsNow.length ? groupsNow.map((g, i) => <section key={g.title ?? i}>{g.title && <h2 className="store-poster-type mb-3 text-[32px] text-[var(--st-text)] lg:mb-5 lg:text-[44px]" data-testid="store-group">{g.title}</h2>}<PosterGrid testId="store-grid">{g.items.map(gridPoster)}</PosterGrid></section>)
         : <Empty title={all.length ? (show === "new" ? "You have them all" : "None added yet") : empty.title} line={all.length ? "Tap All to see everything here." : empty.line} />}
     </div>;
   };
@@ -600,7 +606,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const jobs = templates.filter((t) => t.industry), rest = templates.filter((t) => !t.industry);
     const grid = (l: HubTemplate[]) => <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-3.5">{l.map(packCard)}</ul>;
     return <div className="space-y-6 lg:space-y-9" data-testid="store-packs"><PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line="Everything for one part of life, added in one tap." />
-      {rest.length > 0 && grid(rest)}{jobs.length > 0 && <section data-testid="plugin-bundles-by-job"><h2 className="store-poster-type mb-3 text-[32px] text-white lg:mb-5 lg:text-[44px]">By job</h2>{grid(jobs)}</section>}</div>;
+      {rest.length > 0 && grid(rest)}{jobs.length > 0 && <section data-testid="plugin-bundles-by-job"><h2 className="store-poster-type mb-3 text-[32px] text-[var(--st-text)] lg:mb-5 lg:text-[44px]">By job</h2>{grid(jobs)}</section>}</div>;
   };
   const marketPage = (s: Section) => <div className="store-market space-y-6 lg:space-y-9" data-testid="store-market-page">
     <PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line="Plugins and templates made by people like you." />
@@ -610,8 +616,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   </div>;
   const results = () => {
     const found = searchPlugins([...live, ...connections], query);
-    return <div data-testid="store-results"><h1 className="store-poster-type mb-4 text-[44px] text-white lg:mb-7 lg:text-[76px]" data-testid="plugin-results-title">{found.length ? `${found.length} ${found.length === 1 ? "result" : "results"}` : "No match"}</h1>
-      {found.length ? <PosterGrid testId="store-grid">{found.map(gridPoster)}</PosterGrid> : <p className="text-[17px] text-[#c4c4cd]" aria-live="polite">Nothing is called “{q}”. Try another word, like games, meals or money.</p>}</div>;
+    return <div data-testid="store-results"><h1 className="store-poster-type mb-4 text-[44px] text-[var(--st-text)] lg:mb-7 lg:text-[76px]" data-testid="plugin-results-title">{found.length ? `${found.length} ${found.length === 1 ? "result" : "results"}` : "No match"}</h1>
+      {found.length ? <PosterGrid testId="store-grid">{found.map(gridPoster)}</PosterGrid> : <p className="text-[17px] text-[var(--st-sub)]" aria-live="polite">Nothing is called “{q}”. Try another word, like games, meals or money.</p>}</div>;
   };
   const body = () => {
     if (q && page !== "templates") return results();
@@ -639,43 +645,51 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** Where plugins go: the hubs, then the open hub's sub-hubs, so a plugin can be added to another hub on the spot. */
   const hubMenu = <>
     <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setHubsOn(false)} className="fixed inset-0 z-[1] cursor-default bg-black/50" />
-    <div role="menu" aria-label="Add plugins to" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHubsOn(false); } }} className="absolute right-0 top-[52px] z-[2] w-72 overflow-hidden bg-[#1f1f25] py-2 text-white shadow-[0_18px_50px_rgba(0,0,0,.6)]" data-testid="store-hubs">
-      <p className="store-poster-type px-5 pb-1 pt-2 text-[22px]">Add plugins to</p>
+    <div role="menu" aria-label={canPickHub ? "Add plugins to, and the look" : "The store's look"} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setHubsOn(false); } }} className="absolute right-0 top-[52px] z-[2] w-72 overflow-hidden bg-[var(--st-menu)] py-2 text-[var(--st-text)] shadow-[0_18px_50px_var(--st-shadow)] ring-1 ring-[var(--st-line)]" data-testid="store-hubs">
+      {canPickHub && <><p className="store-poster-type px-5 pb-1 pt-2 text-[22px]">Add plugins to</p>
       {hubChoices.map((h) => <button key={h} type="button" role="menuitemradio" aria-checked={h === here} onClick={h === here ? () => setHubsOn(false) : () => switchHub(h)} data-testid={`plugin-store-hub-${h}`}
-        className={`flex h-12 w-full items-center gap-3 px-5 text-left text-[17px] active:bg-[#2c2c33] ${h === here ? "font-bold" : ""}`}><HubMark tone={h} className="h-6 w-6 shrink-0" /><span className="min-w-0 flex-1 truncate">{hubLong(h)}</span>{h === here && !subKids.length && <Check className="h-5 w-5" strokeWidth={3} aria-hidden />}</button>)}
-      {subKids.length > 0 && <div className="border-t border-[#34343a] pt-1" data-testid="plugin-store-subhubs">
+        className={`flex h-12 w-full items-center gap-3 px-5 text-left text-[17px] active:bg-[var(--st-press)] ${h === here ? "font-bold" : ""}`}><HubMark tone={h} className="h-6 w-6 shrink-0" /><span className="min-w-0 flex-1 truncate">{hubLong(h)}</span>{h === here && !subKids.length && <Check className="h-5 w-5" strokeWidth={3} aria-hidden />}</button>)}
+      {subKids.length > 0 && <div className="border-t border-[var(--st-line)] pt-1" data-testid="plugin-store-subhubs">
         {[{ id: subRoot, name: `All of ${subRootName}`, href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => { const on = t.id === subOpenId;
-          return <button key={t.id} type="button" role="menuitemradio" aria-checked={on} onClick={on ? () => setHubsOn(false) : () => openStoreIn(t.href)} data-testid={`plugin-store-subhub-${t.id}`} className={`flex h-11 w-full items-center gap-3 pl-[56px] pr-5 text-left text-[16px] active:bg-[#2c2c33] ${on ? "font-bold" : ""}`}>
+          return <button key={t.id} type="button" role="menuitemradio" aria-checked={on} onClick={on ? () => setHubsOn(false) : () => openStoreIn(t.href)} data-testid={`plugin-store-subhub-${t.id}`} className={`flex h-11 w-full items-center gap-3 pl-[56px] pr-5 text-left text-[16px] active:bg-[var(--st-press)] ${on ? "font-bold" : ""}`}>
             {t.color && <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} />}<span className="min-w-0 flex-1 truncate">{t.name}</span>{on && <Check className="h-5 w-5" strokeWidth={3} aria-hidden />}</button>; })}
-      </div>}
+      </div>}</>}
+      <div className={canPickHub ? "mt-1 border-t border-[var(--st-line)] pt-1" : ""} role="group" aria-label="Look" data-testid="store-modes">
+        <p className="store-poster-type px-5 pb-1 pt-2 text-[22px]">Look</p>
+        {([[null, "Same as the hub", SunMoon], ["day", "Day", Sun], ["dark", "Dark", MoonMode]] as const).map(([m, label, Icon]) => { const on = modePick === m;
+          return <button key={label} type="button" role="menuitemradio" aria-checked={on} onClick={() => { pickMode(m); setHubsOn(false); }} data-testid={`store-mode-${m ?? "hub"}`}
+            className={`flex h-12 w-full items-center gap-3 px-5 text-left text-[17px] active:bg-[var(--st-press)] ${on ? "font-bold" : ""}`}><Icon className="h-6 w-6 shrink-0" strokeWidth={2.2} aria-hidden /><span className="min-w-0 flex-1 truncate">{label}</span>{on && <Check className="h-5 w-5" strokeWidth={3} aria-hidden />}</button>; })}
+      </div>
     </div>
   </>;
   const hubButton = <span className="relative" data-testid="store-where">
-    <button type="button" onClick={() => canPickHub && setHubsOn((o) => !o)} aria-haspopup={canPickHub ? "menu" : undefined} aria-expanded={canPickHub ? hubsOn : undefined} aria-label={`Adding to ${whereName}.${canPickHub ? " Change hub" : ""}`}
-      className={`inline-flex h-11 items-center gap-2 rounded-full bg-[#232328] pl-2.5 text-[15px] font-semibold text-white lg:h-14 lg:pl-4 lg:text-[19px] ${canPickHub ? "pr-2.5 lg:pr-4" : "pr-4"} ${storeRing}`} data-testid="store-hub-btn"><HubMark tone={here} className="h-[22px] w-[22px] shrink-0 lg:h-7 lg:w-7" /><span className="max-w-[92px] truncate lg:max-w-[220px]">{whereName}</span>{canPickHub && <ChevronDown className="h-4 w-4 lg:h-5 lg:w-5" strokeWidth={2.6} aria-hidden />}</button>
+    <button type="button" onClick={() => setHubsOn((o) => !o)} aria-haspopup="menu" aria-expanded={hubsOn} aria-label={`Adding to ${whereName}. ${canPickHub ? "Change hub, Day or Dark" : "Day or Dark"}`}
+      className={`inline-flex h-11 items-center gap-2 rounded-full bg-[var(--st-field)] pl-2.5 text-[15px] font-semibold text-[var(--st-text)] lg:h-14 lg:pl-4 lg:text-[19px] pr-2.5 lg:pr-4 ${storeRing}`} data-testid="store-hub-btn"><HubMark tone={here} className="h-[22px] w-[22px] shrink-0 lg:h-7 lg:w-7" /><span className="max-w-[92px] truncate lg:max-w-[220px]">{whereName}</span><ChevronDown className="h-4 w-4 lg:h-5 lg:w-5" strokeWidth={2.6} aria-hidden /></button>
     {hubsOn && hubMenu}</span>;
   const tabs = ([["home", "Home"], ["games", "Games"], ["premium", "Premium"], ["categories", "Categories"], ["added", "Added"]] as const).filter(([id]) => (id !== "games" || gameCount > 0) && (id !== "premium" || premiumCount > 0))
     .map(([id, label]) => ({ id, label: id === "added" && wide ? `${label} ${installedCount}` : label, on: !q && (page === id || (id === "categories" && !["home", "games", "premium", "added"].includes(page))), go: () => goTab(id) }));
   const searchBox = <label className="relative block w-full">
-    <span className="sr-only">Search plugins</span><Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#c4c4cd]" strokeWidth={2.4} aria-hidden />
+    <span className="sr-only">Search plugins</span><Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--st-sub)]" strokeWidth={2.4} aria-hidden />
     <input autoFocus={!wide} value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
       placeholder={page === "templates" ? "Search templates" : "Search plugins"} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
       className={`h-11 w-full rounded-full border-0 pl-12 pr-12 text-[17px] font-medium outline-none lg:h-14 lg:text-[19px] ${storeRing}`} data-testid="plugin-search" />
-    {(query || !wide) && <button type="button" onClick={() => { setQuery(""); if (!query) setSearchOn(false); }} aria-label={query ? "Clear search" : "Close search"} className={`absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-white ${storeRing}`} data-testid="plugin-search-clear"><X className="h-5 w-5" strokeWidth={2.4} aria-hidden /></button>}
+    {(query || !wide) && <button type="button" onClick={() => { setQuery(""); if (!query) setSearchOn(false); }} aria-label={query ? "Clear search" : "Close search"} className={`absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-[var(--st-text)] ${storeRing}`} data-testid="plugin-search-clear"><X className="h-5 w-5" strokeWidth={2.4} aria-hidden /></button>}
   </label>;
   const backLabel = pages.length > 1 ? "Back" : `Back to ${hubLong(here)}`;
-  const backBtn = <button ref={closeRef} type="button" onClick={() => (q ? setQuery("") : goBack())} aria-label={backLabel} title={backLabel} className={`-ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-full text-white lg:w-12 ${storeRing}`} data-testid="plugin-store-close"><ChevronLeft className="h-8 w-8 lg:h-10 lg:w-10" strokeWidth={2.6} aria-hidden /></button>;
+  const backBtn = <button ref={closeRef} type="button" onClick={() => (q ? setQuery("") : goBack())} aria-label={backLabel} title={backLabel} className={`-ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-full text-[var(--st-text)] lg:w-12 ${storeRing}`} data-testid="plugin-store-close"><ChevronLeft className="h-8 w-8 lg:h-10 lg:w-10" strokeWidth={2.6} aria-hidden /></button>;
   /** How large the store is drawn on a computer, so it isn't huge and more fits (Dec 20, 2026). */
   const DESK_ZOOM = 0.78;
+  /** A bit smaller on a phone too, so more fits on each screen (the owner, Dec 30, 2026: "zoom out a bit on the plugin store"). */
+  const PHONE_ZOOM = 0.88;
   const header = wide
     ? <div className="mx-auto flex max-w-[1700px] items-center gap-x-8 px-12 pb-3 pt-4" style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar">
-        <div className="flex items-center gap-2">{backBtn}<p className="store-poster-type whitespace-nowrap text-[44px] text-white">{STORE_NAME}</p></div>
+        <div className="flex items-center gap-2">{backBtn}<p className="store-poster-type whitespace-nowrap text-[44px] text-[var(--st-text)]">{STORE_NAME}</p></div>
         <StoreTabs tabs={tabs} wide />
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3"><div className="min-w-[180px] max-w-[340px] flex-1">{searchBox}</div>{hubButton}</div>
       </div>
     : <div className="px-5" data-testid="plugin-store-bar">
-        <div className="flex h-[54px] items-center gap-1">{searchOn || q ? <>{backBtn}{searchBox}</> : <>{backBtn}<p className="store-poster-type min-w-0 flex-1 whitespace-nowrap text-[30px] text-white">{STORE_NAME}</p>
-          <button type="button" onClick={() => setSearchOn(true)} aria-label="Search plugins" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white ${storeRing}`} data-testid="store-search-btn"><Search className="h-6 w-6" strokeWidth={2.5} aria-hidden /></button>{hubButton}</>}</div>
+        <div className="flex h-[54px] items-center gap-1">{searchOn || q ? <>{backBtn}{searchBox}</> : <>{backBtn}<p className="store-poster-type min-w-0 flex-1 whitespace-nowrap text-[30px] text-[var(--st-text)]">{STORE_NAME}</p>
+          <button type="button" onClick={() => setSearchOn(true)} aria-label="Search plugins" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--st-text)] ${storeRing}`} data-testid="store-search-btn"><Search className="h-6 w-6" strokeWidth={2.5} aria-hidden /></button>{hubButton}</>}</div>
         <StoreTabs tabs={tabs} wide={false} />
       </div>;
 
@@ -684,14 +698,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const running_ = running && ((kit && kitDef(running)) || (notesApp && runningNotesApp));
 
   // Rendered on the page itself, outside the hub, so the hub's theme can't repaint it.
-  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[#0b0b0d] text-white outline-none" data-phone-store={phoneStore ? "" : undefined}
-    style={{ colorScheme: "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
-    <header className="relative z-10 shrink-0 bg-[#0b0b0d] pt-[var(--sat,env(safe-area-inset-top,0px))]">{header}</header>
-    <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined}>
+  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--st-page)] text-[var(--st-text)] outline-none" data-phone-store={phoneStore ? "" : undefined}
+    style={{ colorScheme: storeMode === "day" ? "light" : "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store data-store-mode={storeMode}>
+    <header className="relative z-10 shrink-0 bg-[var(--st-page)] pt-[var(--sat,env(safe-area-inset-top,0px))]"><div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div></header>
+    <main ref={listRef} className="min-h-0 flex-1 bg-[var(--st-page)] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={{ zoom: wide ? DESK_ZOOM : PHONE_ZOOM }}>
       <div className={wide ? "mx-auto max-w-[1700px] px-12 pb-20 pt-4" : "px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-5"}>{body()}</div>
     </main>
 
-    {editLayout && token && <StoreLayoutEditor token={token} layout={shop} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
+    {editLayout && token && <StoreLayoutEditor token={token} layout={liveLayout(shop)} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
 
     {/* A plugin being used keeps the hub's own colors, day or night: it isn't part of the store's look. */}
     {running_ && <div className="fixed inset-0 z-[87] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)]" style={vars} role="dialog" aria-modal="true" aria-label={kitDef(running)?.name || runningNotesApp?.name} data-testid="kit-running">
@@ -704,32 +718,33 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         {notesApp && runningNotesApp && <NotesKitApp key={running} name={runningNotesApp.name} blurb={runningNotesApp.description} notes={notesApp.notes[running] ?? []} setNotes={(update) => notesApp.setNotes(running, update)} makeId={notesApp.makeId} say={setNote} />}
       </div></div>
     </div>}
-    {note && <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat,env(safe-area-inset-top,0px))+.75rem)] z-[90] flex justify-center px-4"><p className="max-w-md store-white px-5 py-3.5 text-[15.5px] font-semibold shadow-xl">{note}</p></div>}
+    {note && <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat,env(safe-area-inset-top,0px))+.75rem)] z-[90] flex justify-center px-4"><p className="max-w-md store-primary px-5 py-3.5 text-[15.5px] font-semibold shadow-xl">{note}</p></div>}
 
     {open && <PosterPage key={open.id} name={open.name} color={open.color} icon={iconOf(open)} wide={wide} line={open.tagline} onClose={() => setOpenId(null)} actions={actions(open)} testId="plugin-detail" actionsTestId="plugin-detail-actions"
       kicker={<span data-testid="plugin-detail-kind">{open.tier ? TIER_NAME[open.tier].replace(/s$/, "") : "Connection"}{open.shelf ? `, in ${open.shelf}` : ""}{open.recommendedFor ? `. Made for ${HUB_NAME[open.recommendedFor]}, works here too` : ""}</span>}>
-      {sharedBy && open.id === initialOpen && <p role="note" className="bg-[#1f1f25] px-5 py-4 text-[16px] leading-snug lg:text-[20px]" data-testid="plugin-detail-shared">
+      {sharedBy && open.id === initialOpen && <p role="note" className="bg-[var(--st-menu)] px-5 py-4 text-[16px] leading-snug lg:text-[20px]" data-testid="plugin-detail-shared">
         <b>{sharedBy}</b> shared {open.name} with you. {isInstalled(open)
           ? <>It's already in your {HUB_NAME[hub]}. Open Linked profiles to see what {sharedBy} shared.</>
           : <>You don't have it yet, so we brought you here to add it. Add {open.name} to your {HUB_NAME[hub]}, then open Linked profiles to see their data.</>}</p>}
-      <p className="text-[17px] leading-relaxed text-[#dcdce2] lg:text-[22px]">{isNativeApp() ? nativeBlurb(open.description) : open.description}</p>
+      <p className="text-[17px] leading-relaxed text-[var(--st-body)] lg:text-[22px]">{isNativeApp() ? nativeBlurb(open.description) : open.description}</p>
       {open.features.length > 0 && <Part title="What you get"><Lines items={open.features} /></Part>}
+      {open.tier === "premium" && !open.retired && <Part title="Premium widgets included" testId="plugin-widget"><p className="text-[17px] leading-relaxed text-[var(--st-body)] lg:text-[22px]">{open.name} comes with its own widget. On your iPhone, touch and hold the Home Screen, tap Edit, then Add Widget. In your {HUB_NAME[hub]}, add it from Widgets on Home.</p></Part>}
       <Part title="Look inside"><PluginShots plugin={open} icon={(() => { const I = ICONS[open.icon] ?? KIT_ICONS[open.icon] ?? Puzzle; return <I strokeWidth={2.2} />; })()} /></Part>
       {open.target.kind === "connection" && open.steps && <Part title="How to set it up" testId="plugin-setup-steps"><Lines numbered items={(isNativeApp() && open.appSteps) || open.steps} />
-        {open.needsNote && <p className="mt-3 text-[15px] text-[#c4c4cd] lg:text-[19px]">{(isNativeApp() && open.appNote) || open.needsNote}</p>}
-        {(() => { const need = connectionNeeds(open); return need && !isInstalled(need) ? <p className="mt-3 text-[15px] text-[#c4c4cd] lg:text-[19px]">This connects inside {need.name}. Add {need.name} first, then start setup.</p> : null; })()}</Part>}
-      {open.retired && <p className="text-[15px] leading-snug text-[#c4c4cd] lg:text-[19px]" data-testid="plugin-retired-note">No longer offered: each of its tools is now its own Mini plugin. You can keep it, or remove it and add just the tools you use.</p>}
-      {isAddable(open) && isInstalled(open) && <p className="text-[15px] leading-snug text-[#c4c4cd] lg:text-[19px]">Removing it only hides it from your menu. Everything in it is kept, and adding it back brings it all back.</p>}
-      {open.target.kind === "app" && <p className="text-[15px] leading-snug text-[#c4c4cd] lg:text-[19px]">A paid Arise add-on with its own page. {apps && !apps[open.target.app] ? "Your plans page shows the free trial and prices." : "It's included for you."}</p>}
+        {open.needsNote && <p className="mt-3 text-[15px] text-[var(--st-sub)] lg:text-[19px]">{(isNativeApp() && open.appNote) || open.needsNote}</p>}
+        {(() => { const need = connectionNeeds(open); return need && !isInstalled(need) ? <p className="mt-3 text-[15px] text-[var(--st-sub)] lg:text-[19px]">This connects inside {need.name}. Add {need.name} first, then start setup.</p> : null; })()}</Part>}
+      {open.retired && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]" data-testid="plugin-retired-note">No longer offered: each of its tools is now its own Mini plugin. You can keep it, or remove it and add just the tools you use.</p>}
+      {isAddable(open) && isInstalled(open) && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]">Removing it only hides it from your menu. Everything in it is kept, and adding it back brings it all back.</p>}
+      {open.target.kind === "app" && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]">A paid Arise add-on with its own page. {apps && !apps[open.target.app] ? "Your plans page shows the free trial and prices." : "It's included for you."}</p>}
       {more.length > 1 && <PosterRow id="more" title={`More in ${open.shelf}`} wide={wide}>{more.map(rowPoster)}</PosterRow>}
     </PosterPage>}
 
     {openTemplate && !open && (() => {
       const plugins = packOf(openTemplate), have = plugins.filter((p) => isInstalled(p)).length;
       return <PosterPage name={openTemplate.name} color={openTemplate.color} icon={ICONS[openTemplate.icon] ?? KIT_ICONS[openTemplate.icon] ?? Puzzle} wide={wide} line={openTemplate.tagline} kicker={`Pack of ${plugins.length} plugins, made by Arise${have ? `. You have ${have}` : ""}`} onClose={() => setOpenTemplateId(null)} actions={packButton(openTemplate, plugins.length, have)} testId="template-detail">
-        <p className="text-[17px] leading-relaxed text-[#dcdce2] lg:text-[22px]">{openTemplate.description}</p>
+        <p className="text-[17px] leading-relaxed text-[var(--st-body)] lg:text-[22px]">{openTemplate.description}</p>
         <Part title="In this pack"><PosterGrid>{plugins.map(gridPoster)}</PosterGrid></Part>
-        <p className="text-[15px] leading-snug text-[#c4c4cd] lg:text-[19px]">Each one is a normal plugin: remove any you don't want. Remove all only hides them; nothing in them is deleted.</p>
+        <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]">Each one is a normal plugin: remove any you don't want. Remove all only hides them; nothing in them is deleted.</p>
       </PosterPage>;
     })()}
   </div>, document.body);

@@ -831,7 +831,7 @@ only an overview:
 - Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
 - Plugin Store (... menu or the bag icon): ${PLUGIN_COUNT_LABEL} plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
-  Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Life Score, Pills,
+  Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Pills,
   Cycle, Trips, Recipes and many trackers. Free has 3 plugins and 5 tries of the AI in all (they don't reset); Todo Super App Unlimited (monthly subscription) unlocks every plugin and AI.
 - Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.
 - Also: Apple Health, Apple Watch and Apple TV apps, iPhone Calendar and Reminders (... > iPhone connections), widgets, a privacy

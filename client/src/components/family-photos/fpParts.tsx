@@ -4,7 +4,7 @@
 // and the full-screen viewer. Colors come from the --fp-* variables each page sets (fp.css).
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Download, Loader2, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Loader2, Pause, Play, X } from "lucide-react";
 import { FP_PHOTO_TYPES, FP_VIDEO_TYPES, lengthText, type FpKind, type FpMedia, type NewMedia } from "@shared/familyPhotos";
 import "./fp.css";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -167,7 +167,16 @@ export function FpViewer({ media, start, urls, want, close, onDownload, caption 
   onDownload?: (m: FpMedia) => void; caption?: string;
 }) {
   const [i, setI] = useState(start);
+  // Slideshow (Dec 31, 2026): a photo every 4 seconds; a video plays through first. Stops at the end or on any touch.
+  const [show, setShow] = useState(false);
   const m = media[i];
+  useEffect(() => {
+    if (!show) return;
+    if (i >= media.length - 1) { const t = window.setTimeout(() => setShow(false), 4000); return () => window.clearTimeout(t); }
+    if (media[i]?.kind === "video") return;
+    const t = window.setTimeout(() => setI((x) => Math.min(media.length - 1, x + 1)), 4000);
+    return () => window.clearTimeout(t);
+  }, [show, i, media]);
   const touch = useRef<number | null>(null);
   useEffect(() => { if (m) want([m.path, ...(m.thumbPath ? [m.thumbPath] : [])]); const next = media[i + 1]; if (next && next.kind === "photo") want([next.path]); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -183,12 +192,13 @@ export function FpViewer({ media, start, urls, want, close, onDownload, caption 
     onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x === null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -50) setI((v) => Math.min(media.length - 1, v + 1)); if (dx > 50) setI((v) => Math.max(0, v - 1)); }}>
     <div className="fp-viewer-top">
       <span className="fp-viewer-count">{media.length > 1 ? `${i + 1} of ${media.length}` : ""}</span>
-      {onDownload && <button type="button" className="fp-round" onClick={() => onDownload(m)} aria-label="Download"><Download size={19} /></button>}
+      {media.length > 1 && <button type="button" className="fp-round" onClick={() => setShow((v) => !v)} aria-label={show ? "Stop the slideshow" : "Play a slideshow"} aria-pressed={show} data-testid="fp-slideshow">{show ? <Pause size={18} /> : <Play size={18} />}</button>}
+      {onDownload && <button type="button" className="fp-round" onClick={() => onDownload(m)} aria-label="Save to your device"><Download size={19} /></button>}
       <button type="button" className="fp-round" onClick={close} aria-label="Close" data-testid="fp-viewer-close"><X size={21} /></button>
     </div>
     <div className="fp-viewer-stage" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       {m.kind === "video"
-        ? (full ? <video key={m.id} src={full} poster={small || undefined} controls playsInline autoPlay className="fp-viewer-media" /> : <Loader2 size={30} className="fp-spin" />)
+        ? (full ? <video key={m.id} src={full} poster={small || undefined} controls playsInline autoPlay className="fp-viewer-media" onEnded={() => { if (show) setI((x) => Math.min(media.length - 1, x + 1)); }} /> : <Loader2 size={30} className="fp-spin" />)
         : (full || small ? <img key={m.id} src={full || small} alt={caption || ""} className="fp-viewer-media" draggable={false} /> : <Loader2 size={30} className="fp-spin" />)}
       {i > 0 && <button type="button" className="fp-round fp-viewer-prev" onClick={() => setI(i - 1)} aria-label="Previous"><ChevronLeft size={24} /></button>}
       {i < media.length - 1 && <button type="button" className="fp-round fp-viewer-next" onClick={() => setI(i + 1)} aria-label="Next"><ChevronRight size={24} /></button>}

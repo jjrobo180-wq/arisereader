@@ -2,12 +2,12 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
+import { Bell, BellRing, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
 import { aiOffNow } from "@/lib/aiOff";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
 
-export type MoreItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
+export type MoreItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean; /** On or off: the phone's settings sheet shows a switch. */ on?: boolean };
 export type MoreGroup = { title: string; items: MoreItem[] };
 
 /** Opens the first-run walkthrough again (components/AppWalkthrough.tsx). */
@@ -32,19 +32,19 @@ export function hubMoreGroups(o: {
     { title: "Notifications", items: [
       { id: "notification-settings", label: "Notification settings", detail: "Reminders on this phone and in the app", icon: <BellRing />, onClick: o.notificationSettings },
       // In the iPhone app: the first-run setup again, for anything skipped then.
-      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) },
-        { id: "apple-health", label: "Apple Health", detail: "What Todo Super App reads from and saves to Health", icon: <HeartPulse />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+      ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+      // One entry for all of them (the owner, Dec 30, 2026: an "Apple Health" item opened the same page).
     ] },
     { title: "Settings", items: [
-      { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },
+      { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, on: false, onClick: () => setFocusMode(true) },
       { id: "customize", label: "Customize", detail: "Menu, Home, theme and split screen", icon: <Settings2 />, onClick: o.customize },
       // Automations and the AI switch (the owner, Dec 11, 2026): rules that run themselves, without AI, and AI off for
       // anyone who'd rather not use it. Every hub, and the phone's You sheet, since they all use these groups.
       { id: "automations", label: "Automations", detail: "When something happens, do something. No AI.", icon: <Workflow />, onClick: () => window.dispatchEvent(new Event(OPEN_AUTOMATIONS_EVENT)) },
-      { id: "ai-switch", label: aiOffNow() ? "Turn the AI on" : "Turn the AI off", detail: aiOffNow() ? "The AI is off: nothing is sent to it" : "Hide Arise Intelligence and every AI feature", icon: <Sparkles />, onClick: () => window.dispatchEvent(new Event(TOGGLE_AI_EVENT)) },
+      { id: "ai-switch", on: !aiOffNow(), label: aiOffNow() ? "Turn the AI on" : "Turn the AI off", detail: aiOffNow() ? "The AI is off: nothing is sent to it" : "Hide Arise Intelligence and every AI feature", icon: <Sparkles />, onClick: () => window.dispatchEvent(new Event(TOGGLE_AI_EVENT)) },
       // Arise Link (Dec 2, 2026, lib/ariseLink.tsx): keep Notes, Journal, plugins and Templates the same in your hubs.
       { id: "arise-link", label: "Arise Link", detail: "Keep notes and plugins the same in your hubs", icon: <Link2 />, onClick: () => window.dispatchEvent(new Event("arise:link-open")) },
-      { id: "night", label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },
+      { id: "night", on: o.night, label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
       // The Plugin Store isn't in this menu: it has its own button at the top of the page (PluginStoreButton, the owner, Dec 8, 2026).
       ...(o.connections ? [{ id: "connections", label: "Connections", detail: "Google, calendars, email, iPhone", icon: <Plug />, onClick: o.connections }] : []),

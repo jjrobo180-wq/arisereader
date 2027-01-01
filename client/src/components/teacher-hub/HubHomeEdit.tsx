@@ -248,7 +248,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const widgetBox = (w: WidgetItem, live: boolean) => <div className="min-w-0" style={{ height: W_HEIGHT[w.size] }}><WidgetCell item={w} now={kit.now} onChange={live ? (p) => kit.patch(w.id, p) : undefined} /></div>;
   const emptyWidgets = <button type="button" onClick={kit.openGallery} className="flex w-full flex-col items-center gap-2 rounded-[1.6rem] border-2 border-dashed border-slate-300 bg-white/60 px-6 py-8 text-center transition hover:bg-white" data-testid="widget-empty">
     <span className="text-3xl" aria-hidden>🕰️</span><span className="text-base font-bold text-slate-900">Add your first widget</span>
-    <span className="max-w-sm text-sm text-slate-600">Clocks, calendars, countdowns, fun ones and timers, in eleven themes.</span></button>;
+    <span className="max-w-sm text-sm text-slate-600">One for every premium plugin, plus clocks, calendars, countdowns and timers, in eleven themes.</span></button>;
   /** What a part shows on Home: a widget's face, the empty Widgets card, or the part itself. */
   const contentOf = (id: string, live = true): ReactNode => { const w = widgetOf(id); if (w) return widgetBox(w, live); if (widgets && id === "widgets") return widgetsOn ? emptyWidgets : null; return parts[id]; };
   /** The parts on Home in order (those with something to show). */

@@ -47,9 +47,11 @@ const BookingsApp = lazy(() => import("@/components/bookings/BookingsApp"));
 const QuitApp = lazy(() => import("@/components/quit/QuitApp"));
 // Arise CRM (Dec 24, 2026): the owner's "Executive" Home, refined.
 const CrmApp = lazy(() => import("@/components/crm/CrmApp"));
-const DrakeQuotesApp = lazy(() => import("@/components/drake/DrakeQuotesApp"));
+const LegendsApp = lazy(() => import("@/components/legends/LegendsApp"));
+// Prevention & Health Screenings (Dec 30, 2026): screenings, family history, Apple Health, studies and daily steps.
+const PreventionApp = lazy(() => import("@/components/prevention/PreventionApp"));
 // The ten goal plugins (Dec 29, 2026): Yearly, Savings, Habit, Reading, Fitness, OKRs, Milestones, Bucket List,
-// Deadlines and Life Wheel, black and white, full screen like Drake Quotes (components/goal-kits/GoalKitApp.tsx).
+// Deadlines and Life Wheel, black and white, full screen like Famous Quotes (components/goal-kits/GoalKitApp.tsx).
 const GoalKitApp = lazy(() => import("@/components/goal-kits/GoalKitApp"));
 const PREMIUM_20: Record<string, { App: typeof FormsApp; name: string }> = {
   forms: { App: FormsApp, name: "Arise Forms" }, pdf: { App: PdfApp, name: "Arise PDF" }, scan: { App: ScanApp, name: "Arise Scan" },
@@ -184,7 +186,8 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Email…</p>}><MailApp /></Suspense>;
   // Arise CRM opens full screen over the hub, with its own way back (Dec 24, 2026).
   if (id.startsWith("goals-") && isGoalKind(id.slice(6))) { const kind = id.slice(6) as GoalKind; return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {GOAL_KIND_INFO[kind].name}…</p>}><GoalKitApp kind={kind} onClose={onClose} /></Suspense>; }
-  if (id === "drake") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Drake Quotes…</p>}><DrakeQuotesApp onClose={onClose} /></Suspense>;
+  if (id === "prevention") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Prevention…</p>}><PreventionApp onClose={onClose} /></Suspense>;
+  if (id === "drake") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Famous Quotes…</p>}><LegendsApp onClose={onClose} /></Suspense>;
   if (id === "crm") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise CRM…</p>}><div data-testid="pro-app-crm"><CrmApp onClose={onClose} /></div></Suspense>;
   const p20 = PREMIUM_20[id];
   if (p20) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {p20.name}…</p>}><div data-testid={`pro-app-${id}`}><p20.App /></div></Suspense>;

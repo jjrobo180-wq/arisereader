@@ -67,10 +67,10 @@ export const SUPER_APPS: readonly SuperApp[] = [
     fixed: ["today", "apps"], defaults: ["today", "train", "food", "run", "apps"], pickable: false,
   },
   {
-    id: "cookedpt", section: "cookedpt", name: "Cooked PT", icon: "HeartHandshake", color: "#0d9488",
+    id: "cookedpt", section: "cookedpt", name: "Personal Trainer Hub", icon: "HeartHandshake", color: "#0d9488",
     appStore: "https://apps.apple.com/app/id6829495059",
     tagline: "Coach your clients: programs, inbox and bookings",
-    description: "Cooked PT for personal trainers, inside To Do: get found by people near you who want a trainer, then coach every client in one place. Build programs, see the workouts, food and sleep each client chooses to share, message them, book sessions and get your own website.",
+    description: "Personal Trainer Hub, for personal trainers, inside To Do: get found by people near you who want a trainer, then coach every client in one place. Build programs, see the workouts, food and sleep each client chooses to share, message them, book sessions and get your own website.",
     features: ["A client list with how each one is doing", "Program builder and workout templates", "One inbox for every client", "Bookings, payments and your own website"],
     pages: [
       { id: "clients", label: "Clients", icon: "Users" }, { id: "inbox", label: "Inbox", icon: "Inbox" }, { id: "schedule", label: "Schedule", icon: "CalendarDays" },

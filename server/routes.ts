@@ -229,6 +229,8 @@ import { ALERT_EVENTS } from "../shared/adminAlerts";
 import { donateInfoFrom } from "../shared/donate";
 import { createPresenceTracker, registerAdminStatsRoutes } from "./adminStats";
 import { registerTodoAdminRoutes } from "./todoAdmin";
+import { registerEmailCampaignRoutes } from "./emailCampaigns";
+import { fetchAll as fetchAllRows } from "./adminStats";
 import { shuffleChoices, storedLetter } from "./quizShuffle";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { registerStudentRecoveryRoutes, type StudentRow } from "./studentRecovery";
@@ -986,7 +988,7 @@ function emailConfigured(): boolean {
 // Sends through Resend. A request that times out, is rate limited or hits a Resend outage is tried
 // again (up to three tries); the idempotency key keeps a retry from sending the same email twice.
 // Every email goes out as a complete page with the site's footer (server/emailFormat.ts).
-async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string } = {}): Promise<{ sent: boolean; error?: string }> {
+async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string; /** Many-people emails (server/emailCampaigns.ts): their plain-text copy, unsubscribe headers and own key. */ text?: string; headers?: Record<string, string>; key?: string } = {}): Promise<{ sent: boolean; error?: string }> {
   const hasProxy = PROXY_URL && PROXY_TOKEN;
   if (!emailConfigured()) {
     return { sent: false, error: "No email API key configured" };
@@ -994,7 +996,7 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   const recipients = (Array.isArray(to) ? to : [to]).map((value) => String(value || "").trim()).filter(Boolean);
   if (!recipients.length) return { sent: false, error: "No email address to send to" };
   const apiUrl = hasProxy ? PROXY_URL + "/emails" : "https://api.resend.com/emails";
-  const headers: Record<string, string> = { "Content-Type": "application/json", "Idempotency-Key": randomUUID() };
+  const headers: Record<string, string> = { "Content-Type": "application/json", "Idempotency-Key": options.key || randomUUID() };
   if (hasProxy) {
     headers["x-api-key"] = PROXY_TOKEN;
   } else {
@@ -1006,7 +1008,7 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   // `brand`: the app the email is about (Todo Super App's own emails come from "Todo Super App", not "Arise Reader").
   const brand = String(options.brand || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 40);
   const from = fromName ? `"${fromName} via ${brand || "Arise Reader"}" <${fromAddress}>` : brand ? `"${brand}" <${fromAddress}>` : EMAIL_FROM;
-  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
+  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}), ...(options.text ? { text: options.text } : {}), ...(options.headers && Object.keys(options.headers).length ? { headers: options.headers } : {}) });
   let lastError = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -2205,6 +2207,7 @@ export async function registerRoutes(
       if (error) throw new Error(error.message);
       return (data || []) as Array<{ key: string; value: string }>;
     },
+    notify: (id, m) => notifyUser(id, m),
   });
   // Arise WorkHub, the paid add-on: only teachers with a Arise WorkHub plan can open it.
   registerTeacherHubRoutes(app, authMiddleware, {
@@ -2374,7 +2377,7 @@ export async function registerRoutes(
     },
     me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
     // Tapping it opens that exact email (client/src/lib/mailOpen.ts); each email gets its own notification.
-    notify: (id, m) => notifyUser(id, { title: m.title, body: m.body, url: `#/lifehub?go=pro&app=mail${m.mail ? `&mail=${encodeURIComponent(m.mail)}` : ""}`, tag: m.mail ? `arise-mail-${m.mail}` : "arise-mail" }, "todo"),
+    notify: (id, m) => notifyUser(id, { title: m.title, ...(m.subtitle ? { subtitle: m.subtitle } : {}), body: m.body, url: `#/lifehub?go=pro&app=mail${m.mail ? `&mail=${encodeURIComponent(m.mail)}` : ""}`, tag: m.mail ? `arise-mail-${m.mail}` : "arise-mail", ...(m.mail ? { reply: { kind: "mail" as const, id: m.mail } } : {}) }, "todo"),
     ai: (system, content) => askBestJson({ system, content, maxTokens: 1500, temperature: 0.4, timeoutMs: 45_000, label: "arise-mail", effort: "low" }),
     now: () => Date.now(),
   };
@@ -3770,7 +3773,10 @@ export async function registerRoutes(
   // Child credentials stay separate; the parent-child link is established server-side.
   app.post("/api/parent/create-independent-student", authMiddleware, async (req: any, res) => {
     try {
-      if (req.user?.role !== "parent" || req.user?.accountApproved === false || isDemoStudent(req.user)) {
+      if (req.user?.role === "parent" && req.user?.accountApproved === false) {
+        return res.status(403).json({ message: "Your parent account is waiting for approval. You can add your child as soon as it's approved." });
+      }
+      if (req.user?.role !== "parent" || isDemoStudent(req.user)) {
         return res.status(403).json({ message: "Sign into your own parent account to add a child." });
       }
       const { displayName, username, password, gradeLevel, isEyeGazeUser } = req.body || {};
@@ -3811,6 +3817,35 @@ export async function registerRoutes(
     } catch (err: any) {
       console.error("[parent-independent-student] failed:", err?.message);
       res.status(500).json({ message: "We couldn't set up your child's account. Please try again." });
+    }
+  });
+
+  // A parent opens the app as one of their children, to see how it works for them (the owner, Dec 31, 2026). Only a
+  // child on this parent's own account, and only from a real, approved parent account. The parent's own sign-in stays
+  // on their device, and "Back to my account" returns to it (client/src/context/AuthContext.tsx, switchToChild).
+  app.post("/api/parent/switch-to-child", authMiddleware, async (req: any, res) => {
+    try {
+      if (req.user?.role !== "parent" || req.user?.accountApproved === false || isDemoStudent(req.user)) {
+        return res.status(403).json({ message: "Sign into your own parent account to open your child's account." });
+      }
+      const studentId = Number(req.body?.studentId);
+      const links = await readParentStudentLinks();
+      if (!Number.isSafeInteger(studentId) || studentId < 1 || !normalizeLinkedIds(links[String(req.user.id)]).includes(studentId)) {
+        return res.status(404).json({ message: "That child isn't on your account." });
+      }
+      const child: any = await storage.getUser(studentId);
+      if (!child || (child.role || "student") !== "student" || child.archivedAt || child.archived_at) {
+        return res.status(404).json({ message: "That child isn't on your account." });
+      }
+      const session = await storage.createSession(child.id);
+      console.log(`[parent-switch] parent ${req.user.id} opened child ${child.id}`);
+      res.json({
+        token: session.token,
+        user: { id: child.id, username: child.username, displayName: child.displayName, isAdmin: false, assessmentPromptShown: true, is_eye_gaze_user: child.is_eye_gaze_user, role: "student", teacherId: child.teacherId, approvedByTeacher: child.approvedByTeacher, accountApproved: child.accountApproved, email: null, schoolId: child.school_id, totalPoints: child.totalPoints || 0, loginCount: 0, mustChangePassword: false },
+      });
+    } catch (err: any) {
+      console.error("[parent-switch] failed:", err?.message);
+      res.status(500).json({ message: "Couldn't open your child's account. Please try again." });
     }
   });
 
@@ -3877,9 +3912,12 @@ export async function registerRoutes(
         });
       }
 
-      // Teachers from before school emails were required, and parents, must be approved by admin
-      if ((user.role === 'teacher' || user.role === 'parent') && !user.accountApproved) {
-        return res.status(403).json({ message: `Your ${user.role} account is pending approval. The administrator will review it shortly.` });
+      // Teachers from before school emails were required must be approved by admin. A parent waiting for approval
+      // signs in all the same and uses their hub on arisetodo.com (the owner, Dec 31, 2026: "even if parent isn't
+      // approved allow them to use arisetodo while its pending"); what needs approval (adding or opening a child)
+      // still checks accountApproved, and the Reader tells them it's on its way.
+      if (user.role === 'teacher' && !user.accountApproved) {
+        return res.status(403).json({ message: "Your teacher account is pending approval. The administrator will review it shortly." });
       }
 
       const session = await storage.createSession(user.id);
@@ -5762,7 +5800,7 @@ export async function registerRoutes(
   registerStudentActivityRoutes(app, authMiddleware, adminMiddleware);
   registerAdminStatsRoutes(app, authMiddleware, adminMiddleware, { db: () => getAdminSupabase(), presence });
   // The separate To-Do admin: people, plans, payments, trials and cancelling (client/src/pages/TodoAdmin.tsx).
-  registerTodoAdminRoutes(app, authMiddleware, adminMiddleware, {
+  const todoAdmin = registerTodoAdminRoutes(app, authMiddleware, adminMiddleware, {
     db: () => getAdminSupabase(), plans, presence,
     setArchived: async (userId, archive, byUserId) => {
       const r = await archiveProfile(userId, archive, byUserId);
@@ -5775,6 +5813,17 @@ export async function registerRoutes(
       return deleteUserAccount(userId);
     },
   });
+  // Emails to everyone, written with Ari (Arise Admin › Emails). Their unsubscribe links are signed with the server's key.
+  registerEmailCampaignRoutes(app, authMiddleware, adminMiddleware, {
+    // Straight from the database, and a failed read is an error, never "nothing there": who has had an email depends on it.
+    getSetting: async (key) => { const { data, error } = await supabase.from("settings").select("value").eq("key", key).maybeSingle(); if (error) throw new Error(error.message); return String(data?.value ?? ""); },
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
+    deleteSetting: async (key) => { const { error } = await supabase.from("settings").delete().eq("key", key); if (error) throw new Error(error.message); },
+    listSettings: (prefix) => fetchAllRows<{ key: string; value: string }>((a, b) => supabase.from("settings").select("key, value").like("key", `${prefix.replace(/_/g, "\\_")}%`).order("key").range(a, b)),
+    people: todoAdmin.readers, emailConfigured,
+    sendEmail: (to, subject, html, o) => sendEmail(to, subject, html, { ...o, brand: "Todo Super App" }),
+    signKey: (() => { const source = process.env.MAILBOX_ENCRYPTION_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ""; return source ? Buffer.from(hkdfSync("sha256", source, "arise-email-campaigns", "email-stop-v1", 32)) : randomBytes(32); })(),
+  }).start();
   app.post("/api/admin/students/:id/manual-points", authMiddleware, adminMiddleware, async (req: any, res) => {
     const studentId = Number(req.params.id);
     const points = req.body?.points;
@@ -12482,7 +12531,8 @@ Important:
   // An existing parent account without a student may redeem a code after signing in.
   app.post('/api/parent/link-code', authMiddleware, async (req: any, res) => {
     try {
-      if (req.user.role !== 'parent' || req.user.accountApproved === false) return res.status(403).json({ message: 'Approved parent account required.' });
+      if (req.user.role === 'parent' && req.user.accountApproved === false) return res.status(403).json({ message: "Your parent account is waiting for approval. You can connect your child as soon as it's approved." });
+      if (req.user.role !== 'parent') return res.status(403).json({ message: 'Approved parent account required.' });
       // The sample parent is open to everyone, so it must never follow a real child.
       if (isDemoStudent(req.user)) return res.status(403).json({ message: 'The sample parent account can\'t link students. Create your own parent account.' });
       const code = typeof req.body?.parentCode === 'string' ? req.body.parentCode.replace(/[-\s]/g, '').toUpperCase() : '';

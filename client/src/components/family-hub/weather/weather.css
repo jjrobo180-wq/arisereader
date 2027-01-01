@@ -29,3 +29,25 @@
 .qw-hi { font-weight: 600; color: var(--q-strong); font-variant-numeric: tabular-nums; }
 .qw-lo { color: var(--q-faint); font-variant-numeric: tabular-nums; width: 34px; text-align: right; display: inline-block; }
 .qw-rain { color: var(--q-accent); font-size: 12px; font-weight: 500; }
+
+/* Your places (Dec 30, 2026): the main town, then the saved ones to switch to, then Add a place and Change town. */
+.qw-places { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 4px 0 14px; padding-bottom: 2px; }
+.qw-places::-webkit-scrollbar { display: none; }
+.qw-place { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--q-raised); color: var(--q-text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.qw-place.is-on { background: var(--q-strong); color: var(--q-bg); }
+.qw-place:has(.qw-place-go) { padding: 0 4px 0 12px; }
+.qw-place-go, .qw-place-x { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; }
+.qw-place-x { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; color: var(--q-muted); }
+.qw-place-add { color: var(--q-muted); }
+
+/* Simple's hour by hour and today's details (Dec 30, 2026). */
+.qw-hours { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0 0 2px; list-style: none; }
+.qw-hours::-webkit-scrollbar { display: none; }
+.qw-hour { flex: none; min-width: 58px; padding: 10px 6px; border-radius: 12px; background: var(--q-sunk); display: flex; flex-direction: column; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.qw-hour-name { font-size: 11px; font-weight: 600; color: var(--q-muted); white-space: nowrap; }
+.qw-hour-temp { font-size: 15px; font-weight: 650; color: var(--q-strong); }
+.qw-hour-rain { min-height: 13px; font-size: 11px; color: var(--q-accent); }
+.qw-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 520px) { .qw-details { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.qw-detail-value { display: block; margin-top: 2px; font-size: 20px; font-weight: 650; color: var(--q-strong); letter-spacing: -.01em; }
+.qw-detail-note { display: block; margin-top: 2px; font-size: 12px; color: var(--q-muted); }

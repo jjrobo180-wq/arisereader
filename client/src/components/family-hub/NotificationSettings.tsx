@@ -166,7 +166,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       <ul className="divide-y divide-slate-100" data-testid="notify-super-apps">
         {isOn("cooked", family) && <Info icon={<Dumbbell size={18} />} tint="bg-orange-50 text-orange-600" title="Arise Health & Fitness" open="cooked"
           detail="Messages from your trainer, new workouts and reminders. Pick which ones in Cooked: settings, then Notifications." />}
-        {isOn("cookedpt", family) && <Info icon={<HeartHandshake size={18} />} tint="bg-teal-50 text-teal-600" title="Cooked PT" open="cookedpt"
+        {isOn("cookedpt", family) && <Info icon={<HeartHandshake size={18} />} tint="bg-teal-50 text-teal-600" title="Personal Trainer Hub" open="cookedpt"
           detail="New client requests, messages, check-ins and session reminders. Pick which ones with the bell in Cooked PT." />}
         {isOn("arisenotes", family) && <Info icon={<NotebookPen size={18} />} tint="bg-violet-50 text-violet-600" title="Arise Notes" open="arisenotes"
           detail="When a recording is written up, and when your AI minutes run low." />}

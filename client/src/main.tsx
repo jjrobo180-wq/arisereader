@@ -185,7 +185,7 @@ if (window.location.protocol === "capacitor:") {
   // A tap on a To Do widget opens the section (or task) it shows, in its hub (lib/duoFocus.ts).
   void import("@/lib/duoFocus").then((m) => m.listenForWidgetGo()).catch(() => {});
   // A tap on the Link widget opens that site in Safari, whichever hub or screen is open (lib/duoLinks.ts).
-  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForAiLinks(); } }).catch(() => {});
+  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForPremiumLinks(); m.listenForAiLinks(); } }).catch(() => {});
   // Links to arisetodo.com/mini-apps/<id> open that mini app in the Plugin Store (client/src/lib/miniApps.ts).
   void import("@/lib/miniApps").then((m) => m.listenForMiniAppLinks()).catch(() => {});
 }

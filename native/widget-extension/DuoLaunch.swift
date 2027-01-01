@@ -961,11 +961,9 @@ func launchHubWidget(_ s: LaunchStyle) -> some WidgetConfiguration {
 struct LaunchGridWidget: Widget { var body: some WidgetConfiguration { launchButtonsWidget(.grid) } }
 struct LaunchTodayWidget: Widget { var body: some WidgetConfiguration { launchHubWidget(.today) } }
 struct LaunchCommandWidget: Widget { var body: some WidgetConfiguration { launchButtonsWidget(.command) } }
-struct LaunchLilacWidget: Widget { var body: some WidgetConfiguration { launchButtonsWidget(.lilac) } }
 struct LaunchBentoWidget: Widget { var body: some WidgetConfiguration { launchHubWidget(.bento) } }
 struct LaunchAgendaWidget: Widget { var body: some WidgetConfiguration { launchButtonsWidget(.agenda) } }
 struct LaunchGreetingWidget: Widget { var body: some WidgetConfiguration { launchHubWidget(.greeting) } }
-struct LaunchTypeWidget: Widget { var body: some WidgetConfiguration { launchHubWidget(.type) } }
 struct LaunchHubsWidget: Widget { var body: some WidgetConfiguration { launchButtonsWidget(.hubs) } }
 struct LaunchFocusWidget: Widget { var body: some WidgetConfiguration { launchHubWidget(.focus) } }
 
@@ -975,11 +973,9 @@ struct DuoLaunchWidgets: WidgetBundle {
         LaunchGridWidget()
         LaunchTodayWidget()
         LaunchCommandWidget()
-        LaunchLilacWidget()
         LaunchBentoWidget()
         LaunchAgendaWidget()
         LaunchGreetingWidget()
-        LaunchTypeWidget()
         LaunchHubsWidget()
         LaunchFocusWidget()
     }

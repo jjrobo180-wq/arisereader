@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Pencil, Pill, Plus, SkipForward, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { dayKey, uid, type FitData } from "@shared/fit";
 import { MED_COLORS, adherence, daysLeft, dosesOn, markDose, needsRefill, type FitMed } from "@shared/fitMeds";
-import { FLOWS, SYMPTOMS, entryOn, setEntry, summaryOf, type CycleEntry } from "@shared/fitCycle";
+import { FLOWS, SYMPTOMS, cycleHistory, cycleReminders, entryOn, setEntry, summaryOf, symptomPatterns, type CycleEntry, type FitCycle } from "@shared/fitCycle";
+import { predictedDays } from "@shared/familyCycle";
+import { isNativeApp, nativeCall } from "@/lib/nativeApp";
+import { Bell } from "lucide-react";
 import type { Flow } from "@shared/familyHub";
 import { Btn, C, Card, Field, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
 import { applyMedReminders } from "./fitNative";
@@ -37,7 +40,7 @@ export function MedsApp({ data, update, say, inline, onClose }: { data: FitData;
   const remove = (id: string) => { set((x) => ({ ...x, list: x.list.filter((y) => y.id !== id) })); setEditing(null); };
   const taken = doses.filter((d) => d.status === "taken").length;
 
-  return <Sheet title="Medicine" onClose={onClose} inline={inline} testId="fit-meds" right={<button type="button" onClick={() => setEditing(blank())} className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.lime, color: "var(--fit-on-accent)" }} aria-label="Add a medicine" data-testid="fit-meds-add"><Plus className="h-5 w-5" /></button>}>
+  return <Sheet title="Medicine Tracker" onClose={onClose} inline={inline} testId="fit-meds" right={<button type="button" onClick={() => setEditing(blank())} className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.lime, color: "var(--fit-on-accent)" }} aria-label="Add a medicine" data-testid="fit-meds-add"><Plus className="h-5 w-5" /></button>}>
     <div className="flex items-center justify-between gap-2">
       <button type="button" onClick={() => setDate(shift(date, -1))} aria-label="Day before" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }}><ChevronLeft className="h-5 w-5" /></button>
       <button type="button" onClick={() => setDate(today)} className="text-[17px] font-semibold">{date === today ? "Today" : pretty(date)}</button>
@@ -110,7 +113,18 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
   const phaseWord = s.phase === "period" ? "Period" : s.phase === "fertile" ? "Fertile window" : s.phase === "follicular" ? "Before the fertile window" : s.phase === "luteal" ? "After ovulation" : "";
   const nextLine = s.nextStart ? (s.late ? `${s.late} day${s.late === 1 ? "" : "s"} later than expected` : s.daysUntil === 0 ? "Expected today" : `Expected in ${s.daysUntil} day${s.daysUntil === 1 ? "" : "s"} (${pretty(s.nextStart)})`) : "Log the first day of your period to see predictions.";
 
-  return <Sheet title="Period" onClose={onClose} inline={inline} testId="fit-period">
+  const [page, setPage] = useState<"today" | "calendar" | "history">("today");
+  // The reminders go on the phone and follow the predictions as more is logged.
+  const remindKey = JSON.stringify(cycleReminders(cycle, s, today));
+  useEffect(() => { void scheduleCycleReminders(cycle, s, today); }, [remindKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setRemind = (patch: Partial<FitCycle>) => update((d) => ({ ...d, cycle: { entries: d.cycle?.entries ?? [], remind: !!d.cycle?.remind, ...(d.cycle?.remindFertile ? { remindFertile: true } : {}), ...patch } }));
+
+  return <Sheet title="Period Tracker" onClose={onClose} inline={inline} testId="fit-period">
+    <div className="mb-3 flex gap-1.5" role="tablist" aria-label="Period Tracker pages">{([["today", "Today"], ["calendar", "Calendar"], ["history", "History"]] as const).map(([id, label]) =>
+      <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => setPage(id)} data-testid={`fit-period-tab-${id}`} className="h-9 rounded-full px-4 text-[14px] font-semibold" style={page === id ? { background: C.text, color: C.bg } : { background: C.card2, color: C.dim }}>{label}</button>)}</div>
+    {page === "calendar" && <CycleCalendar cycle={cycle} today={today} onPick={(d) => { setDate(d); setPage("today"); }} />}
+    {page === "history" && <CycleHistory cycle={cycle} today={today} />}
+    {page !== "today" ? null : <>
     <Card testId="fit-period-summary">
       <div className="text-[13px]" style={{ ...display, color: C.dim }}>{s.dayOfCycle ? `CYCLE DAY ${s.dayOfCycle}` : "YOUR CYCLE"}</div>
       <div className="mt-1 text-[24px] leading-tight" style={display}>{phaseWord || "No periods logged yet"}</div>
@@ -131,7 +145,79 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
       <Field label="How you feel"><div className="mt-1 flex flex-wrap gap-1.5">{SYMPTOMS.map((x) => { const on = entry.symptoms.includes(x); return <button key={x} type="button" onClick={() => save({ symptoms: on ? entry.symptoms.filter((y) => y !== x) : [...entry.symptoms, x] })} aria-pressed={on} className="min-h-10 rounded-full px-3 text-[14px] font-semibold" style={chip(on, C.orange)}>{x}</button>; })}</div></Field>
       <Field label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== entry.note && save({ note })} placeholder="Anything to remember" maxLength={300} className={inputCls} style={inputStyle} /></Field>
     </Card>
+    </>}
+    <Card className="mt-3 !p-3" testId="fit-period-reminders">
+      <div className="flex items-center gap-2"><Bell className="h-5 w-5" style={{ color: C.lime }} /><span className="text-[15px] font-semibold">Reminders</span></div>
+      {([["remind", "Before my period", "Two days before, and on the day"], ["remindFertile", "Fertile window", "The day it starts"]] as const).map(([k, label, sub]) => { const on = !!cycle?.[k];
+        return <button key={k} type="button" onClick={() => setRemind({ [k]: !on })} aria-pressed={on} className="mt-2 flex w-full items-center gap-3 text-left" data-testid={`fit-period-${k}`}>
+          <span className="min-w-0 flex-1"><span className="block text-[15px]">{label}</span><span className="block text-[12.5px]" style={{ color: C.dim }}>{sub}</span></span>
+          <span className="h-6 w-10 rounded-full p-0.5" style={{ background: on ? C.lime : C.card2 }}><span className="block h-5 w-5 rounded-full bg-white transition-transform" style={{ transform: on ? "translateX(16px)" : "none" }} /></span>
+        </button>; })}
+    </Card>
     <p className="mt-4 px-1 text-[12px]" style={{ color: C.dim }}>Predictions are estimates from your own history, for planning. They are not birth control or medical advice. Your records stay in your own account.</p>
     <div className="mt-1 px-1"><HealthSources topics={["cycle"]} label="Cycle information sources" tone={{ link: C.lime, soft: C.dim, ink: C.text }} /></div>
   </Sheet>;
+}
+
+/** Puts the cycle's reminders on the phone (one-off notifications on their days, at 9 AM), replacing the last ones. */
+async function scheduleCycleReminders(c: FitCycle | undefined, s: ReturnType<typeof summaryOf>, today: string) {
+  if (!isNativeApp()) return;
+  const call = (m: string, o?: unknown) => nativeCall(/localnotif/i, "LocalNotifications", m, o).catch(() => {});
+  await call("cancel", { notifications: [{ id: 950_001 }, { id: 950_002 }, { id: 950_003 }] });
+  const list = cycleReminders(c, s, today);
+  if (list.length) await call("schedule", { notifications: list.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: new Date(`${r.date}T09:00:00`), allowWhileIdle: true }, extra: { url: "/#/lifehub?go=cooked&page=period" } })) });
+}
+
+/** The month: logged period days, predicted ones, the fertile window and ovulation (shared/familyCycle.ts). */
+function CycleCalendar({ cycle, today, onPick }: { cycle: FitCycle | undefined; today: string; onPick: (d: string) => void }) {
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const s = useMemo(() => summaryOf(cycle, today), [cycle, today]);
+  const pred = useMemo(() => predictedDays(s, 200), [s]);
+  const logged = new Map((cycle?.entries ?? []).map((e) => [e.date, e]));
+  const first = new Date(`${month}-01T12:00:00`), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells: (string | null)[] = [...Array(first.getDay()).fill(null), ...Array.from({ length: n }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+  while (cells.length % 7) cells.push(null);
+  const move = (k: number) => { const d = new Date(first); d.setMonth(d.getMonth() + k); setMonth(d.toISOString().slice(0, 7)); };
+  return <Card testId="fit-period-calendar">
+    <div className="flex items-center justify-between">
+      <button type="button" onClick={() => move(-1)} aria-label="Month before" className="grid h-9 w-9 place-items-center rounded-full" style={{ background: C.card2 }}><ChevronLeft className="h-5 w-5" /></button>
+      <span className="text-[16px] font-semibold">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
+      <button type="button" onClick={() => move(1)} aria-label="Next month" className="grid h-9 w-9 place-items-center rounded-full" style={{ background: C.card2 }}><ChevronRight className="h-5 w-5" /></button>
+    </div>
+    <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold" style={{ color: C.dim }}>{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
+    <div className="mt-1 grid grid-cols-7 gap-1">{cells.map((d, i) => {
+      if (!d) return <span key={i} />;
+      const e = logged.get(d), flow = !!e && e.flow !== "none" && e.flow !== "spotting";
+      const future = d > today, pPeriod = future && pred.period.has(d), pFertile = future && pred.fertile.has(d), pOv = future && pred.ovulation.has(d);
+      const style = flow ? { background: C.pink, color: "#fff" } : pPeriod ? { boxShadow: `inset 0 0 0 2px ${C.pink}`, color: C.pink } : pFertile ? { background: "rgba(56,189,248,.18)", color: C.text } : { background: C.card2, color: C.text };
+      return <button key={d} type="button" onClick={() => onPick(d)} aria-label={new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" })} className="relative grid aspect-square place-items-center rounded-full text-[13px] font-semibold" style={{ ...style, ...(d === today ? { outline: `2px solid ${C.text}`, outlineOffset: 1 } : {}) }}>
+        {Number(d.slice(8))}{pOv && <span className="absolute bottom-1 h-1 w-1 rounded-full" style={{ background: C.blue }} />}{e?.symptoms.length ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full" style={{ background: C.orange }} /> : null}
+      </button>; })}</div>
+    <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px]" style={{ color: C.dim }}>
+      <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: C.pink }} />Period</span>
+      <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ boxShadow: `inset 0 0 0 2px ${C.pink}` }} />Predicted</span>
+      <span className="flex items-center gap-1"><i className="h-2.5 w-2.5 rounded-full" style={{ background: "rgba(56,189,248,.35)" }} />Fertile window</span>
+      <span className="flex items-center gap-1"><i className="h-1.5 w-1.5 rounded-full" style={{ background: C.orange }} />Symptoms</span>
+    </div>
+  </Card>;
+}
+
+/** Past cycles, their averages and regularity, and the symptoms that come at the same point each cycle. */
+function CycleHistory({ cycle, today }: { cycle: FitCycle | undefined; today: string }) {
+  const s = useMemo(() => summaryOf(cycle, today), [cycle, today]);
+  const hist = cycleHistory(s), pats = symptomPatterns(cycle, s);
+  if (!hist.length) return <Card><p className="py-4 text-center text-[14px]" style={{ color: C.dim }}>Log a period and your cycles show here: how long each lasted, your average, and your patterns.</p></Card>;
+  return <div data-testid="fit-period-history">
+    <div className="grid grid-cols-3 gap-2">
+      <Card className="!p-3 text-center"><p className="text-[22px] leading-none" style={display}>{s.cycleLength}</p><p className="mt-1 text-[12px]" style={{ color: C.dim }}>day cycle{s.fromHistory ? "" : " (until more are logged)"}</p></Card>
+      <Card className="!p-3 text-center"><p className="text-[22px] leading-none" style={display}>{s.periodLength}</p><p className="mt-1 text-[12px]" style={{ color: C.dim }}>day period</p></Card>
+      <Card className="!p-3 text-center"><p className="text-[16px] font-semibold leading-tight">{s.regular == null ? "Not sure yet" : s.regular ? "Regular" : "Irregular"}</p><p className="mt-1 text-[12px]" style={{ color: C.dim }}>{s.regular == null ? "after 3 cycles" : "within 7 days"}</p></Card>
+    </div>
+    {pats.length > 0 && <><Title>Your patterns</Title><Card className="!p-1.5">{pats.map((p) => <div key={p.symptom} className="flex items-center gap-2 px-2 py-2" style={{ borderBottom: `1px solid ${C.line}` }}>
+      <span className="min-w-0 flex-1 text-[15px]">{p.symptom}</span><span className="text-[13px]" style={{ color: C.dim }}>{p.days ? `usually ${p.days}` : ""} · {p.count}×</span></div>)}</Card></>}
+    <Title>Cycles</Title>
+    <Card className="!p-1.5">{hist.map((h) => <div key={h.start} className="flex items-center gap-2 px-2 py-2" style={{ borderBottom: `1px solid ${C.line}` }}>
+      <span className="min-w-0 flex-1 text-[15px]">{new Date(`${h.start}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+      <span className="text-[13px] tabular-nums" style={{ color: C.dim }}>{h.periodDays}-day period · {h.cycleDays ? `${h.cycleDays}-day cycle` : "now"}</span></div>)}</Card>
+  </div>;
 }

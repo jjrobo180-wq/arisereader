@@ -551,30 +551,30 @@ struct LifeWidgetProvider: TimelineProvider {
 struct LifeAcctWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Arise.duo.life.accountability", provider: LifeWidgetProvider()) { e in
-            LifeAcctView(d: e.data).containerBackground(for: .widget) { LifeLook.background }.widgetURL(acctOpen)
+            PremiumFill("accountability", drawn: [.systemSmall, .systemMedium]) { LifeAcctView(d: e.data) }.containerBackground(for: .widget) { LifeLook.background }.widgetURL(acctOpen)
         }
         .configurationDisplayName("Accountability").description("Today's to-dos, your last 7 days, your partner and your goals.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 
 struct LifeChoresWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Arise.duo.life.chores", provider: LifeWidgetProvider()) { e in
-            LifeChoresView(d: e.data).containerBackground(for: .widget) { LifeLook.background }.widgetURL(choresOpen)
+            PremiumFill("chores", drawn: [.systemSmall, .systemMedium]) { LifeChoresView(d: e.data) }.containerBackground(for: .widget) { LifeLook.background }.widgetURL(choresOpen)
         }
         .configurationDisplayName("Chores").description("Chores done today, this week's points and the next reward.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 
 struct LifeSleepWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "Arise.duo.life.sleep", provider: LifeWidgetProvider()) { e in
-            LifeSleepView(d: e.data).containerBackground(for: .widget) { LifeLook.background }.widgetURL(sleepOpen)
+            PremiumFill("fit-sleep", drawn: [.systemSmall, .systemMedium]) { LifeSleepView(d: e.data) }.containerBackground(for: .widget) { LifeLook.background }.widgetURL(sleepOpen)
         }
         .configurationDisplayName("Sleep").description("Last night's score and hours, your week, and tonight's bedtime.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }
 

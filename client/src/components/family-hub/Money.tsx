@@ -12,6 +12,7 @@ import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Wallet, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download,
   CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock, Repeat } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
+import { BillCalendar, DebtsTab } from "./MoneyDebts";
 import {
   billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, clearBillInMonth, PENDING_KINDS, PENDING_LABEL, PENDING_SHORT, type PendingKind, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
   paydays, paydaysToConfirm, receivedIn, editRecurringBills, countIncomeIn, moveMoneyIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
@@ -24,7 +25,7 @@ import BudgetSetup, { type SetupResult } from "./BudgetSetup";
 import MonthCopy from "./MonthCopy";
 import BankReview from "../bank/BankReview";
 
-type Tab = "overview" | "paychecks" | "bills" | "spending" | "income" | "goals" | "insights";
+type Tab = "overview" | "paychecks" | "bills" | "spending" | "income" | "goals" | "debts" | "insights";
 const STATE_STYLE = { paid: "bg-emerald-50 text-emerald-700", partial: "bg-sky-50 text-sky-700", late: "bg-rose-50 text-rose-600", soon: "bg-amber-50 text-amber-700", later: "bg-slate-100 text-slate-600" };
 const STATE_WORD = { paid: "Paid", partial: "Part paid", late: "Past due", soon: "Due", later: "Due" };
 const KIND_WORD: Record<IncomeEntry["kind"], string> = { pay: "Paycheck", tips: "Tips", bonus: "Bonus", other: "Other" };
@@ -48,6 +49,7 @@ const SETUP_LATER = "arise-budget-setup-later";
 const MONTH_KEY = "arise-money-month";
 
 export default function Money({ family, setFamily, today, makeId, say }: SectionProps) {
+  const [billView, setBillView] = useState<"list" | "calendar">("list");
   // Before setup, the monthly income typed into the old Budget page still counts (it showed $0 coming in).
   // The month being looked at stays put when the app is closed and opened again, until it's changed.
   const [month, setMonthNow] = useState(() => { try { const m = localStorage.getItem(MONTH_KEY); if (m && /^\d{4}-\d{2}$/.test(m)) return m; } catch { /* first visit */ } return today.slice(0, 7); });
@@ -229,7 +231,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 
   // ───────── Tabs ─────────
   const TABS: [Tab, string][] = [["overview", "Overview"], ...(plan.style === "paycheck" ? [["paychecks", "Paychecks"] as [Tab, string]] : []),
-    ["bills", "Bills"], ["spending", "Spending"], ["income", "Income"], ["goals", "Goals"], ["insights", "Insights"]];
+    ["bills", "Bills"], ["spending", "Spending"], ["income", "Income"], ["goals", "Goals"], ["debts", "Debts"], ["insights", "Insights"]];
   const shown: Tab = tab === "paychecks" && plan.style !== "paycheck" ? "overview" : tab;
 
   /** A bill only in this month (a one-off cost), not one of the bills every month has. */
@@ -341,7 +343,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   // Bills
   const billsTab = <Panel title={`Bills for ${label}`} right={<div className="flex flex-wrap items-center gap-1.5"><ShareButton target="bills" title="Our bills" say={say} compact />{plan.setUp && <button type="button" onClick={() => setRecurring(true)} className={plain} data-testid="budget-edit-recurring"><Repeat size={15} /> Edit recurring bills</button>}<button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add bill</button></div>}>
     {bills.length ? <>
-      <ul className="divide-y divide-slate-100">{billRows.map((r) => billRow(r))}</ul>
+      <div className="mb-3 inline-flex rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Show bills as">{(["list", "calendar"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={billView === v} onClick={() => setBillView(v)} data-testid={`bills-${v}`}
+        className={`min-h-9 rounded-lg px-3.5 text-sm font-semibold ${billView === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{v === "list" ? "List" : "Calendar"}</button>)}</div>
+      {billView === "calendar" ? <BillCalendar month={month} bills={billRows.map(({ b, st }) => ({ id: b.id, name: b.name, dueDay: b.dueDay, amount: b.amount, paid: st.state === "paid" }))} />
+      : <ul className="divide-y divide-slate-100">{billRows.map((r) => billRow(r))}</ul>}
       <div className="mt-3 border-t border-slate-100 pt-3"><div className="mb-1.5 flex justify-between text-xs font-bold text-slate-600"><span>{money(pic.billsPaid)} paid</span><span>{money(pic.billsOwed)} this month</span></div><Bar value={pic.billsPaid} max={pic.billsOwed || 1} color="#22c55e" /></div>
       <p className="mt-3 text-xs leading-5 text-slate-500">Tap the box to pay the next amount due. Use <b>Pay</b> to pay part of a bill; what's left stays due, and anything still owed at the end of the month carries into the next.</p>
     </> : <Empty icon={<Receipt size={24} />} title="No bills yet" action={<button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add a bill</button>}>Rent, utilities, phone, insurance. They repeat every month, and can be split into payments.</Empty>}
@@ -550,6 +555,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       {shown === "spending" && spending}
       {shown === "income" && incomeTab}
       {shown === "goals" && goalsTab}
+      {shown === "debts" && <DebtsTab plan={family.money} setPlan={(fn) => setFamily((f) => ({ ...f, money: fn(f.money) }))} today={today} makeId={makeId} />}
       {shown === "insights" && insights}
     </div>
 

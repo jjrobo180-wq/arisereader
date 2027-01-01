@@ -114,6 +114,10 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
   }
 
   const from = toMinutes(prefs.morning.time) ?? MORNING_FROM_HOUR * 60;
+  // Weather's morning heads-up, as in LifeHub (shared/todoReminders.ts): written by the Weather page the day before.
+  const wx = workspace.weather?.alert;
+  if (wx && !workspace.weather?.notify?.on && wx.date === date && minutes >= from && minutes < Math.min(from + HUB_MORNING_WINDOW_MINUTES, 24 * 60) && !sent[`weather:${date}`])
+    out.push({ key: `weather:${date}`, title: wx.title, body: wx.body, url: `${HUB_REMINDER_URL}?go=weather` });
   if (prefs.morning.on && minutes >= from && minutes < Math.min(from + HUB_MORNING_WINDOW_MINUTES, 24 * 60)) {
     const key = `morning:${date}`;
     if (!sent[key]) {

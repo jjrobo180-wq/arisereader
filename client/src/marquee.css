@@ -1,0 +1,149 @@
+/* Marquee (MenuLook "marquee", the owner, Dec 29, 2026: "make a theme for arise todo that looks like this", the Plugin
+   Store's Added page, then "this would be a dark mode so … ship a day mode as well"; the poster theme
+   canvas). Bold poster type (Bebas Neue, the store's own) over Barlow, deep color tiles with big line icons, white pills
+   on near-black at night, black pills on pure white by day (the owner, Dec 29, 2026: "needs to be white"). Home: components/marquee/MarqueeHome.tsx. */
+@font-face { font-family: 'Marquee Poster'; src: url('./assets/fonts/bebas-neue-latin.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+
+/* ─── Colors: day, then night (data-phone-night on a phone, data-quiet-night on a computer) ─────────────────────── */
+[data-phone-look="marquee"], [data-quiet-look="marquee"] {
+  --mq-bg: #ffffff; --mq-ink: #0b0b0d; --mq-sub: #55555e; --mq-card: #f2f2f4; --mq-line: #e6e6ea; --mq-pill: #ededf0; --mq-pill-ink: #0b0b0d;
+  --mq-on: #0b0b0d; --mq-on-ink: #ffffff; --mq-bar: #ffffff; --mq-bar-ink: #6b6b74; --mq-check: #8a8a94; --mq-late: #c2283f;
+  --mq-type: 'Marquee Poster', 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; --mq-body: Barlow, Arial, Helvetica, sans-serif;
+}
+[data-phone-look="marquee"][data-phone-night], [data-quiet-look="marquee"][data-quiet-night] {
+  --mq-bg: #0b0b0d; --mq-ink: #ffffff; --mq-sub: #a9a9b2; --mq-card: #16161a; --mq-line: #232328; --mq-pill: #232328; --mq-pill-ink: #ffffff;
+  --mq-on: #ffffff; --mq-on-ink: #0b0b0d; --mq-bar: #111114; --mq-bar-ink: #a9a9b2; --mq-check: #5b5b66; --mq-late: #f2788a;
+}
+[data-phone-look="marquee"], [data-quiet-look="marquee"] .quiet-main { background: var(--mq-bg) !important; color: var(--mq-ink); }
+[data-phone-look="marquee"] { font-family: var(--mq-body); }
+
+/* Every page's own heading, in poster type (the prototype's TASKS, PLUGINS, MONEY). */
+[data-phone-look="marquee"] [data-testid="quiet-page-head"] h1, [data-quiet-look="marquee"] [data-testid="quiet-page-head"] h1 {
+  font-family: var(--mq-type) !important; font-weight: 400 !important; text-transform: uppercase; letter-spacing: .01em; line-height: .94; font-size: 56px !important; color: var(--mq-ink) !important; }
+
+/* ─── Home ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.mq-home { color: var(--mq-ink); font-family: var(--mq-body); padding: 4px 2px 24px; }
+.mq-type { font-family: var(--mq-type); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .94; }
+.mq-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mq-top-btns { display: flex; gap: 8px; }
+.mq-round { width: 40px; height: 40px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.mq-round svg { width: 18px; height: 18px; }
+.mq-bell > * { color: var(--mq-pill-ink) !important; }
+.mq-home .spot-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill) !important; color: var(--mq-pill-ink) !important; font: 600 15px var(--mq-body); }
+.mq-date { margin: 20px 0 0; font-size: 15px; font-weight: 600; color: var(--mq-sub); }
+.mq-hello { margin: 6px 0 0; font-size: 58px; line-height: .9; color: var(--mq-ink); }
+/* Home, perfected (the owner, Dec 31, 2026: "Apple quality … perfected, refined, flawless, structured correctly"; canvas
+   "Marquee, perfected", design 1): 16 px margins, one set of corners (24 the banner, 22 the tiles, 13 the icon squares,
+   round pills), 12 px gaps, icons one size inside their tiles, poster type only for headings and names. */
+.mq-banner { display: block; width: 100%; margin-top: 22px; overflow: hidden; border-radius: 24px; background: #1c3a20; color: #ffffff; }
+.mq-banner-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; padding: 20px 20px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mq-banner-words { min-width: 0; }
+.mq-banner-big { display: block; font-size: 46px; line-height: .95; }
+.mq-banner-line { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.74); }
+.mq-banner-mark { width: 48px; height: 48px; flex: none; border-radius: 999px; background: rgba(98,197,105,.18); color: #62c569; display: grid; place-items: center; }
+.mq-banner-mark svg { width: 24px; height: 24px; }
+.mq-bar { display: block; height: 6px; margin: 18px 20px 20px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.mq-bar > span { display: block; height: 100%; border-radius: 3px; background: #62c569; }
+.mq-next { background: rgba(0,0,0,.22); }
+.mq-next-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 20px; border: 0; background: transparent; color: #ffffff; text-align: left; cursor: pointer; }
+.mq-next-row + .mq-next-row { box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+.mq-next .mq-check { width: 26px; height: 26px; flex: none; border-radius: 999px; box-sizing: border-box; border: 2.5px solid rgba(255,255,255,.5); }
+.mq-next-row:active .mq-check { background: #62c569; border-color: #62c569; }
+.mq-row-text { flex: 1; min-width: 0; }
+.mq-row-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; line-height: 22px; }
+.mq-row-when { display: block; font-size: 13px; font-weight: 600; line-height: 18px; color: rgba(255,255,255,.66); }
+.mq-next .mq-late { color: #ff9aa8; }
+.mq-next-empty { margin: 0; padding: 16px 20px; font-size: 15px; font-weight: 500; color: rgba(255,255,255,.74); }
+.mq-next-all { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 46px; padding: 0 20px; border: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.08); background: transparent; color: #ffffff; font: 700 14px var(--mq-body); cursor: pointer; }
+.mq-next-all svg { width: 14px; height: 14px; opacity: .6; }
+.mq-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 12px; }
+.mq-head h2 { margin: 0; font-size: 30px; line-height: 1; color: var(--mq-ink); }
+.mq-pill { height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink); font: 700 14px var(--mq-body); cursor: pointer; }
+.mq-pill-on { background: var(--mq-on); color: var(--mq-on-ink); }
+.mq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mq-tile { position: relative; height: 156px; padding: 16px; box-sizing: border-box; border: 0; border-radius: 22px; color: #ffffff; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; transition: transform .12s ease; }
+.mq-tile:active { transform: scale(.98); }
+.mq-tile-icon { width: 44px; height: 44px; flex: none; border-radius: 13px; background: rgba(255,255,255,.08); color: color-mix(in srgb, var(--mq-tile-ink, #6b9be0) 70%, #ffffff); display: grid; place-items: center; }
+.mq-tile-icon svg { width: 24px !important; height: 24px !important; stroke-width: 2 !important; color: inherit !important; }
+.mq-tile-words { display: block; width: 100%; min-width: 0; }
+.mq-tile-name { display: block; font-size: 30px; line-height: .95; color: #ffffff; overflow-wrap: normal; }
+.mq-tile-line { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.66); }
+.mq-tile-badge { position: absolute; top: 14px; right: 14px; min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #ffffff; color: #0b0b0d; font: 700 13px/24px var(--mq-body); text-align: center; }
+.mq-below { margin-top: 20px; }
+@media (min-width: 768px) { .mq-tiles { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .mq-hello { font-size: 76px; } .mq-banner { max-width: 640px; } }
+
+/* ─── A phone's bar: Spotlight's flat bar, in Marquee's colors and poster type ───────────────────────────────── */
+
+/* ─── A computer: the Quiet menu in Marquee's colors, the page you're on in a white (or black) pill ─────────── */
+[data-quiet-look="marquee"] aside[data-quiet-menu], [data-quiet-look="marquee"] aside[data-quiet-menu="work"] > div { background: var(--mq-bg) !important; border-right: 1px solid var(--mq-line) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: var(--mq-ink) !important; font-family: var(--mq-body); }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: var(--mq-pill) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+[data-quiet-look="marquee"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+[data-quiet-look="marquee"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row)[aria-current="page"] svg { color: var(--mq-on-ink) !important; }
+[data-quiet-look="marquee"] :is(.hub-store-btn, [data-testid$="-add-button"]) { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+
+@media (prefers-reduced-motion: reduce) { .mq-tile:active { transform: none; } }
+
+/* The bell (the owner, Dec 30, 2026: "fix the notification badge, the button is ugly"): it fills its round button, and
+   the count is a small red pill on the button's corner, ringed in the page's color so it sits cleanly on top. */
+.mq-bell { position: relative; overflow: visible; }
+.mq-bell [data-testid="notification-bell"] { width: 100%; height: 100%; border-radius: 999px; display: grid; place-items: center; }
+[data-phone-look="marquee"] [data-testid="notification-bell"] > span.absolute, [data-quiet-look="marquee"] [data-testid="notification-bell"] > span.absolute {
+  top: -5px; right: -5px; height: 20px; min-width: 20px; padding: 0 5px; border-radius: 999px; background: #e5484d !important;
+  color: #ffffff; font: 700 11px/1 'Barlow', Arial, sans-serif; box-shadow: 0 0 0 2.5px var(--mq-bg); --tw-ring-shadow: 0 0 #0000; }
+
+/* ── From the audit (Dec 30, 2026) ── */
+/* The bar's You avatar stays white at night too, like the owner's picture of the bar. */
+[data-phone-look="marquee"] [data-testid$="tab-you"] > span:first-child { background: #ffffff !important; color: #1c1c1e !important; }
+/* Quick add: Marquee's own card, black at night. */
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"], [data-quiet-look="marquee"] [role="menu"][data-testid$="add-menu"] {
+  background: var(--mq-bg) !important; border-color: var(--mq-line) !important; border-radius: 20px !important; box-shadow: 0 20px 50px rgba(0,0,0,.35) !important; font-family: 'Barlow', Arial, sans-serif; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] :is(button, p, span), [data-quiet-look="marquee"] [role="menu"][data-testid$="add-menu"] :is(button, p, span) { color: var(--mq-ink) !important; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] [role="menuitem"] { font-size: 16px; font-weight: 600; border-radius: 12px; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] :is([role="menuitem"]:hover, [role="menuitem"]:focus-visible) { background: var(--mq-card) !important; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] :is(.text-slate-500, .text-xs) { color: var(--mq-sub) !important; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] .border-t { border-color: var(--mq-line) !important; }
+/* You: the settings sheet is the grouped cards in every look now (settingsSheet.css, Dec 31, 2026), dark at night. */
+/* Tasks: Fill with AI as a round green button, like the prototype, not the purple gradient. */
+[data-task-design="marquee"] [data-testid="task-fill-ai"] { width: 40px; min-width: 40px; padding: 0 !important; justify-content: center; background: #1c3a20 !important; color: #c1f7d4 !important; }
+[data-task-design="marquee"] [data-testid="task-fill-ai"] > span { display: none; }
+/* Shared lists and the other sections under Tasks: Marquee's rounded gray cards with poster headings. */
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] { border-radius: 18px !important; background: var(--mq-card) !important; --tw-ring-shadow: 0 0 #0000 !important; box-shadow: none !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 { font: 400 30px/.94 var(--mq-type) !important; text-transform: uppercase; letter-spacing: .01em; color: var(--mq-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] h3 svg { display: none; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) section[data-testid^="collab-"] :is(.text-slate-500, .text-slate-600) { color: var(--mq-sub) !important; }
+/* Quick add at night: its own night colors, since what it sits in can carry the day ones. */
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"], [data-quiet-look="marquee"][data-quiet-night] [role="menu"][data-testid$="add-menu"] { background: #16161a !important; border-color: #232328 !important; color-scheme: dark; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is(button, p, span) { color: #ffffff !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is(.text-slate-500, .text-xs) { color: #a9a9b2 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] :is([role="menuitem"]:hover, [role="menuitem"]:focus-visible) { background: #232328 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] .border-t { border-color: #232328 !important; }
+[data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #f2f2f4 !important; }
+[data-phone-look="marquee"][data-phone-night] [role="menu"][data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #232328 !important; }
+
+/* Search (the owner, Dec 31, 2026: "update how search looks to look like the theme"): Marquee's own page, white by day
+   and black at night, the field a round gray pill with the glass inside it, the headings in poster type, rounded rows,
+   and the picked row in Marquee's black (white at night) instead of the hub's purple. */
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] { background: var(--mq-bg) !important; color: var(--mq-ink); font-family: var(--mq-body); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head { gap: 10px; padding-left: 16px; padding-right: 12px; border-color: transparent !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head > svg:first-child { position: relative; z-index: 1; margin: 0 -44px 0 14px; color: var(--mq-sub) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head input { min-height: 44px; padding: 0 16px 0 42px; border-radius: 999px; background: var(--mq-card); color: var(--mq-ink); font: 500 17px var(--mq-body); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head input::placeholder { color: var(--mq-sub); }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .hub-search-head > button { width: 40px; height: 40px; border-radius: 999px; background: var(--mq-pill); color: var(--mq-pill-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-results"] { padding: 4px 12px 24px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] p.uppercase { padding-top: 18px; font: 400 24px/1 var(--mq-type); letter-spacing: .01em; color: var(--mq-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--mq-sub) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .text-slate-700 { color: var(--mq-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-apps"] span.truncate { font-size: 12px; font-weight: 600; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [role="listbox"] button { border-radius: 14px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover) { background: var(--mq-card) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] [data-testid="hub-search-top"] button { border-radius: 18px; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .bg-slate-50 { background: var(--mq-card) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-\[\#292446\], .bg-teal-700, .bg-slate-950) { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-\[\#292446\], .bg-teal-700, .bg-slate-950) :is(span, svg) { color: inherit !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] :is(.bg-white.ring-1, .bg-slate-100) { background: var(--mq-pill) !important; color: var(--mq-ink) !important; --tw-ring-color: transparent; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] .border-slate-100 { border-color: var(--mq-line) !important; }
+:is([data-phone-look="marquee"], [data-quiet-look="marquee"]) [data-testid="hub-search"] kbd { border-color: var(--mq-line); }

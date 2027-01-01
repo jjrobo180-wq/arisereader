@@ -72,6 +72,8 @@ export function notifSkin(): string {
   // Spotlight, on a phone or a computer: the panel matches it, a dark band on top and a white list (the owner, Dec 25,
   // 2026: "the notification doesn't match").
   if (document.querySelector('[data-phone-look="spotlight"], [data-quiet-look="spotlight"]')) return "spotlight";
+  // Marquee (the owner, Dec 30, 2026: "the notification pop up is ugly"): poster type, gray cards, black or white.
+  if (document.querySelector('[data-phone-look="marquee"], [data-quiet-look="marquee"]')) return "marquee";
   // The quiet menu styles (the owner, Dec 3, 2026): the panel matches them, white and plain like the side menu.
   if (quietLookNow()) return "quiet";
   const d = document.documentElement.dataset;

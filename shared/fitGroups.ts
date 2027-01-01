@@ -23,22 +23,21 @@ export const FIT_GROUPS: FitGroup[] = [
     { id: "pillow", label: "Pillow tracking", icon: "Bed", detail: "Smart alarm from your sleep", plus: true },
     { id: "counter", label: "Counter", icon: "CircleDot", detail: "Count breaths or rounds, or a quiet timer" },
   ] },
-  { id: "g-food", label: "Food", icon: "Apple", detail: "Food diary, meal prep, grocery list, recipes and eating out", parts: [
+  { id: "g-food", label: "Food", icon: "Apple", detail: "Food diary, meal prep, grocery list and eating out", parts: [
     { id: "food", label: "Diary", icon: "Apple", detail: "What you've eaten today" },
     { id: "prep", label: "Meal prep", icon: "CalendarRange", detail: "Plan the week's meals" },
     { id: "grocery", label: "Grocery list", icon: "ShoppingCart", detail: "What to buy for your plan" },
-    { id: "recipes", label: "Recipes", icon: "ChefHat", detail: "Meals that fit what's left today" },
     { id: "eat", label: "Eat out", icon: "Utensils", detail: "What to order to stay on plan", plus: true },
   ] },
   { id: "g-train", label: "Training", icon: "Dumbbell", detail: "Workouts, templates, maxes, intervals, 5K and runs", parts: [
     { id: "train", label: "Workouts", icon: "Dumbbell", detail: "Programs, routines and the exercise library" },
-    { id: "templates", label: "Templates", icon: "ClipboardList", detail: "Your own workouts, ready to start" },
+    { id: "templates", label: "My workouts", icon: "ClipboardList", detail: "Workouts you built or saved, ready to start" },
     { id: "maxes", label: "Maxes", icon: "Trophy", detail: "Your best on every lift" },
     { id: "hiit", label: "Intervals", icon: "Zap", detail: "HIIT and an interval timer" },
     { id: "c25k", label: "Couch to 5K", icon: "Medal", detail: "Nine weeks to 30 minutes" },
     { id: "run", label: "Run", icon: "Route", detail: "GPS runs, walks and trails" },
     { id: "form", label: "Form check", icon: "ScanFace", detail: "The camera coaches each rep" },
-    { id: "scan", label: "Scan a machine", icon: "ScanLine", detail: "Learn any gym machine" },
+    { id: "scan", label: "Gym machines", icon: "ScanLine", detail: "Point the camera at a machine to learn it" },
     { id: "gyms", label: "Gyms near me", icon: "MapPin", detail: "Prices and how busy", plus: true },
     { id: "travel", label: "Travel mode", icon: "Plane", detail: "Train and eat around a trip" },
   ] },
@@ -51,9 +50,8 @@ export const FIT_GROUPS: FitGroup[] = [
     { id: "recovery", label: "Recovery", icon: "HeartPulse", detail: "Today's readiness and fresh muscles" },
     { id: "steps", label: "Steps", icon: "Footprints", detail: "Daily steps and your week" },
   ] },
-  { id: "g-friends", label: "Friends", icon: "Users", detail: "Your workout circle, buddy and coach", parts: [
-    { id: "friends", label: "Friends", icon: "Users", detail: "Your circle and workout buddy" },
-    { id: "coach", label: "Coach", icon: "UserCheck", detail: "Plans and check-ins with a trainer" },
+  { id: "g-friends", label: "Friends", icon: "Users", detail: "Your workout circle and buddy", parts: [
+    { id: "friends", label: "Buddy", icon: "Users", detail: "Your circle and workout buddy" },
   ] },
 ];
 export const FIT_GROUP_BY_ID = new Map(FIT_GROUPS.map((g) => [g.id, g]));
@@ -124,22 +122,31 @@ export const FIT_PLUGINS: FitPlugin[] = [
   fp("breathe", "Breathing & Meditation", "g-daily", ["mind", "counter"], "Wind", "#14b8a6", "Guided breathing, meditation and a quiet counter", "Box breathing, 4-7-8 and calm-down breaths with a guide to follow, short meditations, and a counter for breaths or rounds.", ["Guided breathing patterns", "Short meditations", "A breath and round counter"]),
   fp("food", "Food Diary", "g-food", ["food"], "Apple", "#16a34a", "Calories and macros for everything you eat", "Log what you eat with calories, protein, carbs and fat. Scan a barcode, snap a photo of your plate or just type it, and see what's left today.", ["Calories and macros", "Barcode and photo logging", "What's left today", "Your goal, worked out for you"]),
   fp("meal-prep", "Meal Prep & Grocery List", "g-food", ["prep", "grocery"], "CalendarRange", "#65a30d", "Plan the week's meals and shop for them", "Plan breakfast, lunch and dinner for the week, then turn the plan into a grocery list sorted by aisle.", ["Plan the week's meals", "A grocery list from your plan", "Sorted by aisle"]),
-  fp("recipes", "Healthy Recipes", "g-food", ["recipes"], "ChefHat", "#ca8a04", "Meals that fit what's left today", "Recipes with their calories and macros, picked to fit what you have left today, and logged in one tap when you cook one.", ["Recipes with macros", "Picked for what's left today", "Log a recipe in one tap"]),
   fp("eat-out", "Eat Out", "g-food", ["eat"], "Utensils", "#b45309", "What to order to stay on plan", "At a restaurant, see what to order from the menu to stay on plan. Part of Health & Fitness Premium.", ["Picks from the menu", "Stays within your day", "Premium"]),
-  fp("workouts", "Workouts", "g-train", ["train", "templates", "maxes"], "Dumbbell", "#ea580c", "Programs, live workouts and personal bests", "Lifting programs with every set, rep and rest timer, your own workout templates, the exercise library, and your best on every lift.", ["Programs and live workouts", "Your own templates", "Exercise library", "Personal bests"]),
+  fp("workouts", "Workouts", "g-train", ["train", "templates", "maxes", "form", "scan", "progress", "steps", "friends"], "Dumbbell", "#ea580c", "Programs, form checks, stats, steps and a workout buddy", "Lifting programs with every set, rep and rest timer, the exercise library, your own saved workouts, your best on every lift, camera form checks and gym machine guides, your stats and steps, and a workout buddy.", ["Programs and live workouts", "Exercise library and your saved workouts", "Form check and gym machines", "Stats, records and steps", "A workout buddy"]),
   fp("hiit", "HIIT & Intervals", "g-train", ["hiit"], "Zap", "#f97316", "Interval workouts and a timer", "Ready-made HIIT workouts and an interval timer you can set for any work and rest.", ["HIIT workouts", "Custom interval timer"]),
   fp("running", "Running & Couch to 5K", "g-train", ["run", "c25k"], "Route", "#dc2626", "GPS runs, walks and nine weeks to a 5K", "Track runs, walks and trails with GPS, and go from the couch to 30 minutes of running in nine weeks.", ["GPS runs, walks and trails", "Couch to 5K plan", "Pace and distance"]),
-  fp("form", "Form Check & Gym Machines", "g-train", ["form", "scan"], "ScanFace", "#7c3aed", "The camera coaches each rep and explains machines", "Point the camera at yourself for coaching on each rep, or at a gym machine to learn how to use it.", ["Form coaching on every rep", "Scan any gym machine"]),
   fp("gyms", "Gyms & Travel", "g-train", ["gyms", "travel"], "MapPin", "#0891b2", "Gyms near you and training on a trip", "Find gyms near you with prices and how busy they are, and keep training and eating well while you travel.", ["Gyms near me (Premium)", "Travel mode"]),
   fp("yoga", "Yoga", "g-yoga", ["yoga"], "Flower2", "#8b5cf6", "Guided yoga flows", "Guided yoga flows with a pose for every step, for any level.", ["Guided flows", "A pose for every step", "For any level"]),
   fp("mobility", "Mobility & Stretching", "g-yoga", ["mobility"], "PersonStanding", "#a855f7", "Stretches for hips, back and desk days", "Short mobility routines for tight hips, sore backs and long days at a desk.", ["Hips, back and shoulders", "Desk-day routines", "Short and easy"]),
-  fp("stats", "Fitness Stats", "g-progress", ["progress"], "BarChart3", "#0284c7", "Volume, records, calories and weight over time", "Your training volume, records, calories and weight over time, on charts you can read at a glance.", ["Training volume and records", "Calories and weight charts"]),
   fp("recovery", "Recovery", "g-progress", ["recovery"], "HeartPulse", "#0369a1", "Today's readiness and fresh muscles", "How ready you are to train today and which muscles are fresh, from your workouts and sleep.", ["Readiness score", "Fresh and tired muscles"]),
-  fp("steps", "Steps", "g-progress", ["steps"], "Footprints", "#0d9488", "Daily steps and your week", "Today's steps toward your goal and your week, from your phone or Apple Health.", ["Daily steps and goal", "Your week", "From Apple Health"]),
-  fp("friends", "Workout Friends", "g-friends", ["friends"], "Users", "#0d9488", "Your workout circle and buddy", "Work out with friends: a circle that sees each other's workouts, and a buddy to keep you going.", ["Your workout circle", "A workout buddy"]),
-  fp("coach", "Personal Trainer", "g-friends", ["coach"], "UserCheck", "#0f766e", "Plans and check-ins with a real trainer", "Work with a real personal trainer: plans made for you, check-ins, and you choose what they can see.", ["Plans from a real trainer", "Check-ins", "You choose what they see"]),
 ];
 export const FIT_PLUGIN_BY_ID = new Map(FIT_PLUGINS.map((p) => [p.id, p]));
+
+/** Trackers folded into Workouts, and ones taken out (the owner, Dec 31, 2026): Fitness Stats, Steps, Workout Friends
+ *  (the workout buddy) and Form Check & Gym Machines are inside Workouts now; Personal Trainer is gone (Cooked PT is
+ *  the trainer plugin, Personal Trainer Hub) and Healthy Recipes is a section of the Recipe Box. */
+export const FIT_INTO_WORKOUTS = ["life-fit-stats", "life-fit-steps", "life-fit-friends", "life-fit-form"] as const;
+export const FIT_REMOVED = ["life-fit-coach", "life-fit-recipes"] as const;
+/** Someone who had any of them: Workouts in their place, the old ids dropped. Null when there's nothing to change. */
+export function mergeFitTrackers(installed: readonly string[] | undefined): string[] | null {
+  const now = installed ?? [];
+  const old = now.filter((x) => (FIT_INTO_WORKOUTS as readonly string[]).includes(x) || (FIT_REMOVED as readonly string[]).includes(x));
+  if (!old.length) return null;
+  const into = old.some((x) => (FIT_INTO_WORKOUTS as readonly string[]).includes(x));
+  const kept = now.filter((x) => !old.includes(x));
+  return into && !kept.includes("life-fit-workouts") ? [...kept, "life-fit-workouts"] : kept;
+}
 
 /** Each tracker is its own app (the owner, Nov 29, 2026: "each plugin should be a separate plugin, not in the same
  *  plugin"): added to family.fitInstalled, shown in the menu by its own name and opened on its own, with only its own

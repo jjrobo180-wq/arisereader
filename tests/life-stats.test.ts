@@ -100,7 +100,7 @@ test("the extra Apple Health readings, questionnaires and labs are kept", () => 
 test("Life Score reads every hub, the food diary and all of Apple Health, and says so in the permission sentence", async () => {
   const { readFileSync } = await import("node:fs");
   const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
-  assert.match(todo, /shown === "lifescore" \? <LifeScoreApp \{\.\.\.appProps\} token=\{token\} lifeTasks=\{data\.tasks\} lists=\{data\.lists\} familySpace=\{familySpace\} \/>/);
+  assert.doesNotMatch(todo, /LifeScoreApp/, "hidden (the owner, Dec 30, 2026)");
   const app = readFileSync("client/src/components/family-hub/LifeScoreApp.tsx", "utf8");
   for (const p of ["/api/fit/data", "/api/teacher-hub/workspace", "/api/family-space/workspace", "/api/arise-todo/workspace"]) assert.ok(app.includes(p), p);
   for (const t of ["Score", "Stats", "Explore", "Records", "Check in"]) assert.ok(app.includes(`label: "${t}"`), t);

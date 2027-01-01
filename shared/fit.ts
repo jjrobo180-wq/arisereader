@@ -2,6 +2,10 @@
 // the app and the server: the data saved for each person, the built-in exercise catalog and
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
+import { cleanDailyMeals } from "./foodDiary";
+import { cleanPrepIngredients, cleanPrepReminder } from "./mealPrepPlus";
+import { cleanYogaPlan } from "./yogaPlus";
+import { cleanMindPlan } from "./meditatePlus";
 import { MORE_PROGRAMS } from "./fitPrograms";
 import { cleanBottles, type BottlePrefs } from "./waterBottles";
 
@@ -44,6 +48,9 @@ export type FitData = {
   /** Outdoor runs, walks and hikes tracked by GPS (shared/fitRun.ts). */
   runs?: Run[];
   savedMeals?: SavedMeal[];
+  /** Food that logs itself on the days picked, and the daily entries deleted on a day (shared/foodDiary.ts). */
+  dailyMeals?: import("./foodDiary").DailyMeal[];
+  dailySkipped?: string[];
   /** Sleep nights and goal (shared/fitSleep.ts). */
   sleep?: Sleep;
   /** A trip being planned around (shared/fitVacation.ts). */
@@ -65,7 +72,12 @@ export type FitData = {
   /** A note for the day's eating, by date. */
   foodNotes?: Record<string, string>;
   /** Meal prep: the week planned ahead (shared/fitMealPrep.ts). Same shape as the diary. */
-  prep?: { start: string; foods: FoodEntry[] };
+  prep?: { start: string; foods: FoodEntry[]; /** A planned recipe's ingredients, by its entry (shared/mealPrepPlus.ts). */ ingredients?: import("./mealPrepPlus").PrepIngredients };
+  prepReminder?: import("./mealPrepPlus").PrepReminder;
+  /** Yoga's favorites, 30-day challenge and daily reminder (shared/yogaPlus.ts). */
+  yoga?: import("./yogaPlus").YogaPlan;
+  /** Breathing & Meditation's courses and daily reminder (shared/meditatePlus.ts). */
+  mind?: import("./meditatePlus").MindPlan;
   /** Items on the "Finish your day" checklist ticked by hand, by date (shared/fitChecklist.ts). */
   checks?: Record<string, string[]>;
   /** Maxes they've entered, as a history (shared/fitMaxes.ts). */
@@ -139,6 +151,13 @@ export function cleanFit(raw: any): FitData {
   if (Array.isArray(raw.favFoods) && raw.favFoods.length) d.favFoods = raw.favFoods.slice(0, 100).map(food);
   if (raw.foodNotes && typeof raw.foodNotes === "object") { const n: Record<string, string> = {}; for (const [k, v] of Object.entries(raw.foodNotes).slice(-400)) if (day(k) && typeof v === "string" && v.trim()) n[k] = str(v, 600); if (Object.keys(n).length) d.foodNotes = n; }
   if (raw.prep && typeof raw.prep === "object" && day(raw.prep.start)) d.prep = { start: day(raw.prep.start), foods: (Array.isArray(raw.prep.foods) ? raw.prep.foods : []).slice(0, 400).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) })) };
+  if (d.prep) { const ing = cleanPrepIngredients(raw.prep.ingredients, new Set(d.prep.foods.map((f) => f.id))); if (ing) d.prep.ingredients = ing; }
+  const mind = cleanMindPlan(raw.mind);
+  if (mind) d.mind = mind;
+  const yoga = cleanYogaPlan(raw.yoga);
+  if (yoga) d.yoga = yoga;
+  const prepReminder = cleanPrepReminder(raw.prepReminder);
+  if (prepReminder) d.prepReminder = prepReminder;
   if (raw.grocery && typeof raw.grocery === "object" && Array.isArray(raw.grocery.items)) d.grocery = { made: str(raw.grocery.made, 30), from: str(raw.grocery.from, 40), items: raw.grocery.items.slice(0, 200).filter((x: any) => x?.id && x?.name).map((x: any) => ({ id: str(x.id, 40), name: str(x.name, 80), qty: str(x.qty, 40), aisle: str(x.aisle, 30) || "Other", done: !!x.done })) };
   for (const [k, v] of Object.entries(raw.water && typeof raw.water === "object" ? raw.water : {})) if (day(k)) d.water[k] = num(v, 0, 20000);
   d.weights = (Array.isArray(raw.weights) ? raw.weights : []).slice(-LIMITS.weights).filter((w: any) => day(w?.date)).map((w: any) => ({ date: day(w.date), kg: num(w.kg, 20, 400) }));
@@ -148,6 +167,10 @@ export function cleanFit(raw: any): FitData {
   const meals = (Array.isArray(raw.savedMeals) ? raw.savedMeals : []).slice(0, 60).filter((m: any) => m?.id && Array.isArray(m?.items) && m.items.length)
     .map((m: any): SavedMeal => ({ id: str(m.id, 40), name: str(m.name, 60) || "Meal", items: m.items.slice(0, 30).map(food) }));
   if (meals.length) d.savedMeals = meals;
+  const daily = cleanDailyMeals(raw.dailyMeals);
+  if (daily.length) d.dailyMeals = daily;
+  const skipped = (Array.isArray(raw.dailySkipped) ? raw.dailySkipped : []).filter((x: unknown) => typeof x === "string" && /^dm-[\w-]{1,80}$/.test(x)).slice(-200);
+  if (skipped.length) d.dailySkipped = skipped;
   const sleep = cleanSleep(raw.sleep);
   if (sleep) d.sleep = sleep;
   const vacation = cleanVacation(raw.vacation);

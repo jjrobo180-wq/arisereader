@@ -14,7 +14,7 @@ test("a layout is cleaned: junk dropped, text trimmed, rows need a title and plu
     collections: [{ title: "  New  year  ", eyebrow: "Start fresh", blurb: "x", ids: ["fit-water", "no-spend", "fit-water"], months: [0, 12, -1, 0] }, { title: "", ids: ["x"] }, { title: "Empty", ids: [] }] });
   assert.deepEqual(l, { top: "life-fit-water", rows: 3, pinned: ["a1", "b2"], collections: [{ id: "row-1", eyebrow: "Start fresh", title: "New year", blurb: "x", ids: ["fit-water", "no-spend"], months: [0] }] });
   assert.deepEqual(cleanStoreLayout("nope"), {});
-  assert.equal(cleanStoreLayout({ rows: 9 }).rows, undefined);
+  assert.equal(cleanStoreLayout({ rows: 13 }).rows, undefined);
   assert.equal(layoutCollections({}), DISCOVER_COLLECTIONS);
   assert.deepEqual(pinnedFirst([{ id: "a" }, { id: "b" }, { id: "c" }], ["c", "a"]).map((x) => x.id), ["c", "a", "b"]);
 });
@@ -50,4 +50,18 @@ test("the store reads the layout, the admin edits it there, and the admin's own 
   assert.match(ed, /Save for everyone/); assert.match(ed, /Use the built-in layout/);
   const cs = read("server/creatorStore.ts");
   assert.match(cs, /if \(isAdmin\(req\)\) \{\n\s+const live: CreatorPlugin = \{[^\n]*status: "live"/);
+});
+
+test("Edit the store opens on the layout the store really uses, and says why each row is or isn't showing (Dec 30, 2026)", async () => {
+  const { liveLayout, rowStatus } = await import("../shared/storeDiscover");
+  const { cleanStoreLayout } = await import("../shared/storeLayout");
+  assert.deepEqual(liveLayout({ at: 1, rows: 3 }), {}, "a layout from before the posters is ignored by the store, so by the editor too");
+  assert.equal(liveLayout({ at: Date.UTC(2026, 11, 31), rows: 3 }).rows, 3);
+  const list = [{ id: "life-fit-water" }, { id: "life-fit-steps" }];
+  assert.deepEqual(rowStatus(list, { ids: ["fit-water", "fit-steps"], months: [0, 1] }, 11), { on: false, text: "Shows only in Jan, Feb" });
+  assert.equal(rowStatus(list, { ids: ["fit-water", "fit-steps"], months: [0, 1] }, 0).on, true);
+  assert.match(rowStatus(list, { ids: ["fit-water"] }, 0).text, /needs at least 2/);
+  assert.equal(cleanStoreLayout({ rows: 12 }).rows, 12, "All rows can be saved");
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /<StoreLayoutEditor token=\{token\} layout=\{liveLayout\(shop\)\}/);
 });

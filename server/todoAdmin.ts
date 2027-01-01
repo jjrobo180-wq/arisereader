@@ -3,6 +3,7 @@
 // and the things the admin does about it: switch an account off or on, give a free trial, cancel a plan, refund.
 //
 // Every route here is for the site admin only. The counting and the labels are in shared/todoAdmin.ts.
+import type { Reader } from "../shared/emailCampaigns";
 import type { Express, RequestHandler } from "express";
 import { ACTIVITY_KEY_PREFIX, addDays, dayKey, fetchAll, isDemoUsername, parseActivityDay, type PresenceTracker } from "./adminStats";
 import { Refused, type Plans } from "./plans";
@@ -484,4 +485,13 @@ export function registerTodoAdminRoutes(
   app.post("/api/todo-admin/people/:id/refund", auth, admin, async (req: any, res: any) => {
     try { const u = await target(req); const r = await T.refundLast(u.id); done(res, { refundedCents: r.cents }); } catch (e) { fail(res, e, "refund"); }
   });
+
+  /** Everyone, as the emails to many people need them (server/emailCampaigns.ts): with their plan, never their payments. */
+  return {
+    async readers(): Promise<Reader[]> {
+      const [l, book] = await Promise.all([load(), planBook()]);
+      const none: Money = { available: false, mode: "unset", byUser: new Map(), collected: 0, refunded: 0, todoCollected: 0, count: 0, truncated: false, note: "" };
+      return peopleFrom(l, book, none).people.map((p) => ({ id: p.id, name: p.name, email: p.email, role: p.role, enabled: p.enabled, confirmed: p.confirmed, createdAt: p.createdAt, lastActiveAt: p.lastActiveAt, tier: p.plan.tier }));
+    },
+  };
 }

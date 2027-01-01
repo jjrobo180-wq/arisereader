@@ -4,7 +4,7 @@
 import HealthSources from "@/components/HealthSources";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayGoals } from "@shared/fitVacation";
-import { Star, StickyNote, ListChecks, CalendarRange, BarChart3, Bookmark, Camera, Check, ChefHat, ChevronLeft, ChevronRight, Copy, Droplets, Loader2, MapPin, MoreHorizontal, Plus, ScanLine, Search, Sparkles, Timer, Trash2, Utensils, Zap } from "lucide-react";
+import { Repeat, Star, StickyNote, ListChecks, CalendarRange, BarChart3, Bookmark, Camera, Check, ChefHat, ChevronLeft, ChevronRight, Copy, Droplets, Loader2, MapPin, MoreHorizontal, Plus, ScanLine, Search, Sparkles, Timer, Trash2, Utensils, Zap } from "lucide-react";
 import { dayKey, goals, uid, type FitData, type FoodEntry, type Meal, type SavedMeal } from "@shared/fit";
 import type { FoundFood } from "@shared/foodLookup";
 import { estimateMeal, lookupBarcode, searchFoods, shrinkPhoto } from "@/lib/foodLookup";
@@ -17,6 +17,8 @@ import type { Update } from "./fitStore";
 import { FastingCard, FastingSheet } from "./FitFasting";
 import { Bar, Btn, C, Card, Chips, Ring, Sheet, Title, display, fmtNum, inputCls, inputStyle, stagger } from "./fitUi";
 import { aiOffNow } from "@/lib/aiOff";
+import { DailyMealsSheet, EditEntry } from "./FitFoodPlus";
+import { removeEntry, withDailyMeals } from "@shared/foodDiary";
 
 const MEALS: { id: Meal; label: string }[] = [{ id: "breakfast", label: "Breakfast" }, { id: "lunch", label: "Lunch" }, { id: "dinner", label: "Dinner" }, { id: "snack", label: "Snacks" }];
 type Picked = { name: string; kcal: number; p: number; c: number; f: number; serving?: string };
@@ -216,7 +218,12 @@ export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, 
   const [report, setReport] = useState(false);
   const [fasting, setFasting] = useState(false);
   const [more, setMore] = useState(false);
+  const [editing, setEditing] = useState<FoodEntry | null>(null);
+  const [dailyOpen, setDailyOpen] = useState(false);
   const today = date === dayKey();
+  // Daily meals log themselves for today, once (shared/foodDiary.ts).
+  const dueDaily = today && !!withDailyMeals(data, date);
+  useEffect(() => { if (dueDaily) update((d) => withDailyMeals(d, date) ?? d); }, [dueDaily, date]); // eslint-disable-line react-hooks/exhaustive-deps
   const foods = useMemo(() => data.foods.filter((f) => f.date === date), [data.foods, date]);
   const t = totals(foods);
   const g = dayGoals(data, latestKg(data), new Date(`${date}T12:00:00`));
@@ -273,12 +280,12 @@ export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, 
         {list.length > 0 && <span className="ml-1 text-[13px] font-semibold tabular-nums" style={{ color: C.dim }}>{points ? `${kp} pts` : `${Math.round(k)} cal`}</span>}</span>}>{m.label}</Title>
         <Card className="!p-1.5">
           {list.map((f) => <div key={f.id} className="fit-slide flex items-center gap-2 px-2 py-2" style={{ borderBottom: `1px solid ${C.line}` }}>
-            <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-medium">{f.name}</p>{f.note && noting !== f.id && <p className="truncate text-[12.5px] italic" style={{ color: C.steel }}>“{f.note}”</p>}
+            <div className="min-w-0 flex-1"><button type="button" onClick={() => setEditing(f)} className="block w-full truncate text-left text-[15px] font-medium" data-testid="fit-food-entry-edit">{f.id.startsWith("dm-") && <Repeat className="mr-1 inline h-3.5 w-3.5 align-[-2px]" style={{ color: C.lime }} aria-label="Daily meal" />}{f.name}{f.servings !== 1 && <span className="ml-1 text-[12.5px] font-normal" style={{ color: C.dim }}>× {f.servings}</span>}</button>{f.note && noting !== f.id && <p className="truncate text-[12.5px] italic" style={{ color: C.steel }}>“{f.note}”</p>}
               {noting === f.id && <input autoFocus defaultValue={f.note ?? ""} maxLength={300} placeholder="How did it make you feel?" className={`${inputCls} mt-1 !h-10 !text-[16px]`} style={inputStyle} aria-label={`Note on ${f.name}`}
                 onBlur={(e) => { const v = e.target.value.trim(); update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, ...(v ? { note: v } : { note: undefined }) } : x)) })); setNoting(null); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />}<p className="text-[12px]" style={{ color: C.dim }}>{f.serving ? `${f.servings !== 1 ? `${f.servings} × ` : ""}${f.serving}` : `${f.servings} serving${f.servings === 1 ? "" : "s"}`}</p></div>
             <span className="text-right text-[15px] font-semibold tabular-nums">{points ? <>{pointsOf({ kcal: f.kcal * f.servings, p: f.p * f.servings, c: f.c * f.servings, f: f.f * f.servings })}<span className="text-[11px] font-normal" style={{ color: C.dim }}> pts</span></> : Math.round(f.kcal * f.servings)}</span>
             <button type="button" onClick={() => setNoting(noting === f.id ? null : f.id)} aria-label={`Note on ${f.name}`} className="grid h-9 w-9 place-items-center" style={{ color: f.note ? C.lime : C.dim }} data-testid="fit-food-entry-note"><StickyNote className="h-4 w-4" /></button>
-            <button type="button" onClick={() => update((d) => ({ ...d, foods: d.foods.filter((x) => x.id !== f.id) }))} aria-label={`Remove ${f.name}`} className="grid h-9 w-9 place-items-center" style={{ color: C.dim }}><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={() => update((d) => removeEntry(d, f.id))} aria-label={`Remove ${f.name}`} className="grid h-9 w-9 place-items-center" style={{ color: C.dim }}><Trash2 className="h-4 w-4" /></button>
           </div>)}
           <button type="button" onClick={() => setAdding({ meal: m.id })} className="flex min-h-11 w-full items-center gap-2 px-2 text-[15px] font-semibold" style={{ color: C.lime }} data-testid={`fit-add-${m.id}`}><Plus className="h-5 w-5" />Add food</button>
         </Card></div>;
@@ -290,6 +297,7 @@ export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, 
     {more && <Sheet title="More" onClose={() => setMore(false)} testId="fit-food-more-sheet">
       <div className="space-y-2">
         <button type="button" onClick={() => { setMore(false); setPlan(true); }} className={tool} style={{ background: C.card }} data-testid="fit-open-plan"><Utensils className="h-5 w-5 shrink-0" style={{ color: C.lime }} /><span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{diet.name} plan</span><span className="block text-[12px]" style={{ color: C.dim }}>{points ? `Arise Points · ${budget} a day` : `${fmtNum(g.kcal)} calories a day`}</span></span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></button>
+        <button type="button" onClick={() => { setMore(false); setDailyOpen(true); }} className={tool} style={{ background: C.card }} data-testid="fit-open-daily"><Repeat className="h-5 w-5 shrink-0" style={{ color: C.lime }} /><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Daily meals</span><span className="block text-[13px]" style={{ color: C.dim }}>{(data.dailyMeals ?? []).length ? `${(data.dailyMeals ?? []).filter((m) => m.on).length} on · log themselves` : "Food that logs itself each day"}</span></span></button>
         <button type="button" onClick={() => { setMore(false); setGrading(true); }} className={tool} style={{ background: C.card }} data-testid="fit-food-grade"><ScanLine className="h-5 w-5 shrink-0" style={{ color: C.lime }} /><span className="flex-1 text-[15px] font-bold">Grade a food or product</span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></button>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => { setMore(false); setPrepping(true); }} className={tool} style={{ background: C.card }} data-testid="fit-food-prep"><CalendarRange className="h-5 w-5 shrink-0" style={{ color: C.lime }} /><span className="text-[15px] font-bold">Meal prep</span></button>
@@ -307,6 +315,8 @@ export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, 
     </Sheet>}
     {adding && <AddFood token={token} meal={adding.meal} start={adding.start} date={date} data={data} update={update} onClose={() => setAdding(null)} say={say} />}
     {report && <WeekReport data={data} onClose={() => setReport(false)} />}
+    {editing && <EditEntry entry={editing} update={update} say={say} onClose={() => setEditing(null)} />}
+    {dailyOpen && <DailyMealsSheet data={data} update={update} onClose={() => setDailyOpen(false)} />}
     {prepping && <MealPrep token={token} data={data} update={update} say={say} onClose={() => setPrepping(false)} onGrocery={() => { setPrepping(false); setShopping(true); }} />}
     {shopping && <GroceryList token={token} data={data} update={update} say={say} onClose={() => setShopping(false)} />}
     {plan && <PlanSheet data={data} update={update} onClose={() => setPlan(false)} />}

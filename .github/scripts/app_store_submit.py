@@ -505,6 +505,22 @@ if not cur or cur["id"] != build["id"]:
     print(f"  build {build['attributes']['version']} is now on the version" + (f" (was {cur['attributes']['version']})." if cur else "."))
 
 
+def add_item(sub_id, tries=12):
+    """Puts the version on a submission. Right after one is taken back, Apple keeps the version on it until the take-back
+    finishes ("ITEM_PART_OF_ANOTHER_SUBMISSION"): wait and try again (the owner, Dec 30, 2026: replace failed this way)."""
+    import time
+    for attempt in range(tries):
+        try:
+            return api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+                                                          "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub_id}},
+                                                                            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+        except RuntimeError as e:
+            if "ITEM_PART_OF_ANOTHER_SUBMISSION" not in str(e) or attempt == tries - 1:
+                raise
+            print("  The version is still on the submission that was taken back; trying again in 30 seconds.")
+            time.sleep(30)
+
+
 def send(sub_id, tries=12):
     """Submits, waiting while App Store Connect is still processing new screenshots ("not ready to be submitted yet")."""
     import time
@@ -523,9 +539,7 @@ if open_subs:
     sub = open_subs[0]
     # A submission left empty by an earlier try that stopped: put the version on it first.
     if not q(f"reviewSubmissions/{sub['id']}/items")["data"]:
-        api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
-                                               "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
-                                                                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+        add_item(sub["id"])
     for it in q(f"reviewSubmissions/{sub['id']}/items")["data"]:
         print(f"  open submission item {it['id']}: {it['attributes']}")
     try:
@@ -538,9 +552,7 @@ if open_subs:
     try:
         for it in q(f"reviewSubmissions/{sub['id']}/items")["data"]:
             api(f"reviewSubmissionItems/{it['id']}", method="DELETE")
-        api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
-                                               "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
-                                                                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+        add_item(sub["id"])
         send(sub["id"], tries=3)
         print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review (version put on the submission afresh).")
         sys.exit(0)
@@ -554,8 +566,6 @@ if open_subs:
         print(f"  Couldn't close the old submission: {e}")
 sub = api("reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": PLATFORM},
                                          "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})["data"]
-api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
-                                       "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
-                                                         "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
+add_item(sub["id"])
 send(sub["id"])
 print(f"Submitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")

@@ -52,7 +52,7 @@ test("the iPad sheet lists plugins A–Z and searches them", () => {
 test("every hub opens its look's menu from the bottom bar", () => {
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
-    assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
+    assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side"( \|\| phoneLook === "marquee")? \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
     assert.match(src, /look=\{phoneLook\} night=\{night\} pluginsOpen=\{lookMenu\}/, page);
     assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
     assert.match(src, /<PhoneRailStrip /, page); // every look since Dec 7, 2026
@@ -70,7 +70,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     const src = readFileSync(page, "utf8");
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
 
-    assert.match(src, /\{\(quiet \|\| phoneLook\) && (!spotHome && !spotTasks && )?<div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
+    assert.match(src, /\{\(quiet \|\| \(phoneLook && !spotHome && !spotTasks && !mqHome\)\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
     assert.ok(!src.includes("<HubBanner "), page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
@@ -104,7 +104,7 @@ test("every phone menu animates closing, however it was closed", () => {
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   assert.match(menu, /if \(!shown\) return null;/);
   assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : look === "spotlight" \? 400 : 260\);/);
-  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 9, "all nine looks (Spotlight came Dec 25, 2026, White's app grid and Launcher Dec 29, 2026)");
+  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 10, "all ten looks (Spotlight came Dec 25, 2026, White's app grid and Launcher Dec 29, 2026, Marquee's drawer Dec 30, 2026)");
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
 });
@@ -146,7 +146,11 @@ test("no Hub / Page line on any page, and no gap above the page title on a phone
 // bar; the split screen's one button stands in for the bar's + and AI, and sits above the bar.
 test("split-screen sides use the phone look picked, with the shared button above the bar", () => {
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /const tabBar = side === "tabs";/);
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /const tabBar = osOn \|\| \(!tileMode && layout\.menuSide === "tabs" && duo\.mode !== "book"\);/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /const tabBar = osOn \|\| \(\(tileMode \|\| layout\.menuSide === "tabs"\) && duo\.mode !== "book"\);/);
+  // Every look, Tile too, draws the floating black bar (Dec 31, 2026).
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.match(bar, /const FLOATING_BAR = true;/);
+  assert.match(bar, /\{FLOATING_BAR \|\| !\(launcher \|\| simple \|\| spot\) \? <nav aria-label=/);
   assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-duo-pane\] \[data-phone-bar\] :is\(\[data-testid\$="tab-add"\], \[data-testid\$="tab-add-label"\], \[data-testid\$="tab-ai"\]\) \{ display: none !important; \}/);
   const bridge = readFileSync("client/src/lib/duoPaneBridge.ts", "utf8");
   assert.match(bridge, /const ADD = \['\[data-phone-bar\] \[data-testid\$="tab-add"\]'/);

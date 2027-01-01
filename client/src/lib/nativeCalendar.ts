@@ -29,6 +29,8 @@ export async function askCalendarAccess(): Promise<void> {
   const state = String(res?.result ?? res ?? "");
   if (state !== "granted") throw new Error("Calendar access is off. Turn it on in Settings → Privacy & Security → Calendars → Todo Super App, then try again.");
 }
+/** Remembered once the iPhone's calendars come into a hub, so iPhone connections shows it On (lib/iphoneConnections.ts). */
+const markCalendarOn = () => { try { localStorage.setItem("arise-iphone-calendar-on", "1"); } catch { /* shows as off */ } };
 
 export type PhoneEvent = { title: string; date: string; start: string; end: string; location: string; notes: string };
 const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -66,6 +68,7 @@ export async function readIphoneEvents(back = 30, ahead = 120): Promise<PhoneEve
   const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - back);
   const to = new Date(); to.setHours(23, 59, 59, 999); to.setDate(to.getDate() + ahead);
   const res = await call("listEventsInRange", { from: from.getTime(), to: to.getTime() });
+  markCalendarOn();
   return toPhoneEvents(res?.result ?? res?.events ?? []);
 }
 

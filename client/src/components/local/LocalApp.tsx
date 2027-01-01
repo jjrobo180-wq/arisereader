@@ -6,8 +6,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Baby, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone,
-  Plus, Search, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine,
+  Plus, Search, Share2, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine,
 } from "lucide-react";
+import { openNow } from "@shared/openingHours";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { useAppData } from "@/lib/cloudDocs";
@@ -65,12 +66,20 @@ function CatTile({ cat, size = 52 }: { cat: LocalCat; size?: number }) {
   const Icon = CAT_ICON[cat];
   return <span className="grid shrink-0 place-items-center text-white" style={{ width: size, height: size, borderRadius: size * 0.3, background: catOf(cat).color }} aria-hidden="true"><Icon size={Math.round(size * 0.42)} /></span>;
 }
+/** Share a place: the phone's share sheet, or copied (its name, address and a map link). */
+async function sharePlace(p: Place) {
+  const url = `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}`;
+  const text = [p.name, p.address, p.hours ? `Hours: ${p.hours}` : ""].filter(Boolean).join("\n");
+  try { if (navigator.share) { await navigator.share({ title: p.name, text, url }); return; } } catch { return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); } catch { window.prompt("Copy:", `${text}\n${url}`); }
+}
+
 function PlaceRow({ p, onOpen }: { p: Place; onOpen: () => void }) {
   return <li><button type="button" onClick={onOpen} className="flex w-full items-center gap-3 border-t l-line py-3 text-left">
     <CatTile cat={p.cat} />
     <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{p.name}</b>
       <span className="block truncate text-[12.5px] l-soft">{[p.kind, milesText(p.km)].filter(Boolean).join(" · ")}</span>
-      <span className="block text-[12px] l-faint">{p.rating?.count ? `${p.rating.count} ${p.rating.count === 1 ? "review" : "reviews"} on Arise` : "No reviews yet"}</span></span>
+      <span className="block text-[12px] l-faint">{(() => { const o = openNow(p.hours); return o === null ? null : <b className={o ? "text-emerald-600" : "text-rose-600"} style={{ fontWeight: 600 }}>{o ? "Open now" : "Closed"} · </b>; })()}{p.rating?.count ? `${p.rating.count} ${p.rating.count === 1 ? "review" : "reviews"} on Arise` : "No reviews yet"}</span></span>
     <Score p={p} />
   </button></li>;
 }
@@ -90,6 +99,8 @@ export default function LocalApp() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [openOnly, setOpenOnly] = useState(false);
+  const [order, setOrder] = useState<"near" | "top">("near");
   const [q, setQ] = useState("");
   const [searched, setSearched] = useState("");
   const [picking, setPicking] = useState(false);
@@ -150,6 +161,9 @@ export default function LocalApp() {
         : <Note>Tap the heart on any place to keep it here.</Note>}</section>;
     // Explore
     const rated = places.filter((p) => p.rating?.count);
+    // Open now, and nearest or top rated first (Dec 31, 2026).
+    const shownPlaces = places.filter((p) => !openOnly || openNow(p.hours) === true)
+      .sort((a, b) => (order === "top" ? (b.rating?.avg ?? 0) - (a.rating?.avg ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) : 0) || (order === "near" ? (a.km ?? 99) - (b.km ?? 99) : 0));
     return <section className="space-y-4">
       <form onSubmit={search} className="flex gap-2" role="search">
         <label className="flex flex-1 items-center gap-2 rounded-2xl l-sunk px-3"><Search size={18} className="l-soft" aria-hidden="true" /><span className="sr-only">Search places</span>
@@ -171,7 +185,12 @@ export default function LocalApp() {
         : <>
           {searched ? <h2 className="text-lg font-semibold">Results for “{searched}”</h2>
             : <h2 className="text-lg font-semibold">{rated.length ? "Top rated near you" : "Near you"}</h2>}
-          {places.length ? <ul>{places.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} onOpen={() => open(p)} />)}</ul>
+          {places.length > 0 && <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Sort and filter" data-testid="local-sort">
+            <button type="button" className="l-chip" aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)} data-testid="local-open-now">Open now</button>
+            {([["near", "Nearest"], ["top", "Top rated"]] as const).map(([k, l]) => <button key={k} type="button" className="l-chip" aria-pressed={order === k} onClick={() => setOrder(k)}>{l}</button>)}
+          </div>}
+          {shownPlaces.length ? <ul>{shownPlaces.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} onOpen={() => open(p)} />)}</ul>
+            : places.length ? <Note>Nothing open right now that we know of. Places without hours on the map don't show with Open now.</Note>
             : <Note>Nothing mapped here for that yet. Try another kind of place, or a bigger town nearby.</Note>}
           {!rated.length && places.length > 0 && <Note>No reviews around here yet. Be the first: open a place you've been to and rate it.</Note>}
         </>}
@@ -257,6 +276,7 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
   if (!place) return <div className="space-y-4"><Back onClick={onBack} />{err ? <Note tone="bad">{err}</Note> : <p className="flex items-center gap-2 text-sm l-soft"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Opening…</p>}</div>;
   return <article className="space-y-4" aria-label={place.name}>
     <div className="flex items-center justify-between"><Back onClick={onBack} />
+      <button type="button" onClick={() => void sharePlace(place)} className="l-btn !px-3" aria-label={`Share ${place.name}`} data-testid="local-share"><Share2 size={18} aria-hidden="true" />Share</button>
       <button type="button" onClick={() => onSave(place)} className="l-btn !px-3" aria-pressed={saved}><Heart size={18} className="l-accent" fill={saved ? "currentColor" : "none"} aria-hidden="true" />{saved ? "Saved" : "Save"}</button></div>
     <div className="flex items-start gap-3"><CatTile cat={place.cat} size={60} />
       <div className="min-w-0"><h2 className="text-2xl font-semibold leading-tight">{place.name}</h2><p className="text-sm l-soft">{[place.kind, milesText(place.km)].filter(Boolean).join(" · ")}</p></div></div>

@@ -3,7 +3,7 @@
 // cuisine or diet, search by name or ingredient, open one to scale it, shop it, cook it, watch its video, or save it to
 // your own recipes. The recipes and photos come from GET /api/recipes/library (shared/recipeLibrary.ts, server/recipes.ts).
 import { useEffect, useMemo, useState } from "react";
-import { ChefHat, ChevronLeft, Clock, Globe, Play, Plus, Search, ShoppingCart, Users, Video, Check } from "lucide-react";
+import { ChefHat, ChevronLeft, Clock, Globe, Play, Plus, Search, ShoppingCart, Users, Utensils, Video, Check } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { minutesText, scaleIngredient, stepMinutes } from "@shared/recipes";
 import { LIBRARY_CATEGORIES, lookupPhotos, photoKeys, recipeOfTheDay, searchLibrary, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
@@ -138,7 +138,7 @@ export function LibraryTab({ token, today, savedTitles, onOpen }: { token?: stri
 }
 
 /** One library recipe: photo and credit, its video, servings that rescale, what you have, the rest to Groceries, the steps. */
-export function LibraryPage({ r, saved, onClose, onSave, onCook, onShop }: { r: LibraryRecipe; saved: boolean; onClose: () => void; onSave: () => void; onCook: () => void; onShop: (lines: string[]) => void }) {
+export function LibraryPage({ r, saved, onClose, onSave, onCook, onShop, onLog }: { r: LibraryRecipe; saved: boolean; onClose: () => void; onSave: () => void; onCook: () => void; onShop: (lines: string[]) => void; onLog?: () => void }) {
   const [serves, setServes] = useState(r.servings);
   const [have, setHave] = useState<Set<number>>(new Set());
   const [watch, setWatch] = useState(false);
@@ -159,6 +159,7 @@ export function LibraryPage({ r, saved, onClose, onSave, onCook, onShop }: { r: 
       <div className="rcp-row-btns">
         <QpButton kind="main" big onClick={onCook} testId="lib-cook"><Play size={15} />Start cooking</QpButton>
         <QpButton big onClick={onSave} disabled={saved} testId="lib-save">{saved ? <><Check size={15} />In your recipes</> : <><Plus size={15} />Save to my recipes</>}</QpButton>
+        {onLog && <QpButton big onClick={onLog} testId="lib-log"><Utensils size={15} />Log to Food Diary</QpButton>}
       </div>
       {r.video && <QpSection title="Video">
         {watch ? <div className="rlib-video"><iframe src={`${API_BASE}/api/screen/player/${r.video.id}?mute=0`} title={`${r.title}: video by ${r.video.by}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen data-testid="lib-video" /></div>

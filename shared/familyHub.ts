@@ -3,6 +3,7 @@
 // always has the same safe shape, and old workspaces without family data simply get an empty hub.
 
 import { cleanTables, type TableDoc } from "./hubTemplates";
+import { cleanWeatherPrefs, type WeatherPrefs } from "./weatherPrefs";
 import { cleanKitchen, emptyKitchen, type Kitchen } from "./kitchen";
 import { isLinkTheme, type LinkPageTheme } from "./linkPageLook";
 import { cleanMoney, cleanParts, emptyMoney, type MoneyPlan } from "./moneyPlan";
@@ -84,7 +85,8 @@ export const HEALTH_SECTIONS: readonly FamilySection[] = ["health", "cycle", "pi
 // each their own app (shared/fitGroups.ts). The Health & Fitness data stays; only the app is gone.
 // "dailyhub": Daily Reads is News, Today in history, What's trending and Dictionary again, each its own plugin (the
 // owner, Dec 15, 2026). The pages someone picked inside it stay on, now each in the menu.
-export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", ...HEALTH_SECTIONS];
+// "lifescore": hidden, with its widgets and badge (the owner, Dec 30, 2026); what it reads stays where it was.
+export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", "lifescore", ...HEALTH_SECTIONS];
 export const orderedToggleable = (f: Pick<Family, "sectionOrder">): FamilySection[] => cleanSectionOrder(f.sectionOrder).filter((s) => !RETIRED_SECTIONS.includes(s));
 
 export type Member = { id: string; name: string; emoji: string; color: string; kind: "adult" | "kid" };
@@ -233,7 +235,7 @@ export type SavingsJar = { id: string; name: string; emoji: string; color: strin
 /** One item in a list with a status: a book, a show, a bucket-list dream or a gift idea. */
 export type CollectionKind = "reading" | "watchlist" | "bucket" | "gifts" | "wishlist" | "restaurants" | "learning" | "projects" | "loans";
 export type CollectionItem = { id: string; kind: CollectionKind; title: string; sub: string; status: string; rating: number; note: string; url: string; price: number; doneOn: string };
-export type WeatherPrefs = { place: string; unit: "F" | "C" };
+export type { WeatherPrefs };
 export type SleepEntry = { id: string; date: string; bed: string; wake: string; quality: number };
 export type Workout = { id: string; date: string; exercise: string; sets: number; reps: number; weight: number; unit: "lb" | "kg" };
 /** A checklist that starts fresh each day. `doneSteps` counts only on `doneDate`. */
@@ -824,7 +826,7 @@ export function cleanFamily(input: unknown): Family {
       const title = typedEnd(str(r.title, 160));
       return title ? { id: id(r.id), kind: oneOf(r.kind, ["reading", "watchlist", "bucket", "gifts", "wishlist", "restaurants", "learning", "projects", "loans"] as const, "bucket"), title, sub: str(r.sub, 120), status: str(r.status, 20), rating: int(r.rating, 0, 5), note: str(r.note, 1000), url: /^https?:\/\//i.test(str(r.url, 1000)) ? str(r.url, 1000) : "", price: num(r.price, 0, 1_000_000), doneOn: day(r.doneOn) } : null;
     }),
-    weather: (() => { const w = obj(raw.weather) || {}; return { place: str(w.place, 80), unit: oneOf(w.unit, ["F", "C"] as const, "F") }; })(),
+    weather: cleanWeatherPrefs(obj(raw.weather) || {}),
     sleep: rows(raw.sleep, LIMITS.sleep, (r) => { const date = day(r.date), bed = clock(r.bed), wake = clock(r.wake); return date && bed && wake ? { id: id(r.id), date, bed, wake, quality: int(r.quality, 0, 5) } : null; }, true),
     sleepApp: cleanSleepApp(raw.sleepApp),
     sleepFinder: cleanSleepFinder(raw.sleepFinder),

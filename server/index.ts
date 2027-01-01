@@ -8,6 +8,7 @@ import { authMiddleware, registerRoutes } from "./routes";
 import { registerAppMessageRoutes } from "./appMessages";
 import { startSportsAlerts } from "./sportsAlerts";
 import { registerAutoNotifyRoutes, startAutoNotify } from "./autoNotify";
+import { registerWeatherNotifyRoutes, startWeatherNotify } from "./weatherNotify";
 import { loggablePath } from "./logPath";
 import { registerHomeWorldRoutes } from "./homeWorld";
 import { serveStatic } from "./static";
@@ -412,6 +413,8 @@ app.use((req, res, next) => {
   if (process.env.NODE_ENV !== "test") startSportsAlerts(); // notifications for the teams people follow in Sports
   registerAutoNotifyRoutes(app, authMiddleware); // automatic reminders, like Duolingo's, and their admin page
   if (process.env.NODE_ENV !== "test") startAutoNotify();
+  registerWeatherNotifyRoutes(app, authMiddleware); // the Weather plugin's daily forecast and alerts, in every hub
+  if (process.env.NODE_ENV !== "test") startWeatherNotify();
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

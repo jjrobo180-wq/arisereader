@@ -1274,3 +1274,7 @@ html body :is(.todo-night, .hub-night, .hub-look, [data-dark-island], [data-ligh
 
 /* Day ⇄ night at once (lib/instantTheme.ts, Dec 20, 2026): for the one frame a switch is painted in, nothing fades. */
 html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after { transition: none !important; }
+
+/* A theme switch is instant (the owner, Dec 31, 2026: "switches to dark with no lag"): lib/nightChrome.ts sets this for
+   the two frames the switch takes, so no card fades its colors in one after another. */
+html[data-theme-switching], html[data-theme-switching] *, html[data-theme-switching] *::before, html[data-theme-switching] *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }

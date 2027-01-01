@@ -36,6 +36,22 @@ const open = (url: string) => {
   if (hash !== null) window.location.hash = hash;
 };
 
+/** A reply typed on a notification: an email answers the email, a chat message goes into that chat. If it can't be
+ *  sent, the phone says so with a notification, so a reply never disappears without a word. */
+export async function sendQuickReply(reply: { kind?: string; id?: string }, text: string): Promise<boolean> {
+  const words = text.trim();
+  if (!words || !reply?.id) return false;
+  try {
+    if (reply.kind === "mail") await apiRequest("POST", "/api/mail/quick-reply", { id: reply.id, text: words });
+    else if (reply.kind === "chat") await apiRequest("POST", `/api/team-chat/c/${encodeURIComponent(reply.id)}/messages`, { text: words });
+    else return false;
+    return true;
+  } catch {
+    void nativeCall(/localnotif/i, "LocalNotifications", "schedule", { notifications: [{ id: 930_001, title: "Your reply wasn't sent", body: `“${words.slice(0, 80)}” Open the app to try again.`, schedule: { at: new Date(Date.now() + 1000) } }] }).catch(() => {});
+    return false;
+  }
+}
+
 /** Signs this iPhone up with the server. Asks iOS first only when `ask` (a person turning notifications on). */
 export async function startApplePush(ask = false): Promise<boolean> {
   if (!isNativeApp() || !applePushAvailable()) return false;
@@ -57,7 +73,12 @@ export async function startApplePush(ask = false): Promise<boolean> {
           .catch((e: any) => { lastToken = ""; lastProblem = `The server didn't save this iPhone (${String(e?.message || "no connection").replace(/^\d+:\s*/, "").slice(0, 120)}).`; settle(false); });
       });
       await add("registrationError", (e: any) => { lastProblem = `Apple didn't give this iPhone a notification address (${String(e?.error || e?.message || "unknown error").slice(0, 120)}).`; settle(false); });
-      await add("pushNotificationActionPerformed", (e: any) => open(String(e?.notification?.data?.url || e?.notification?.data?.aps?.url || "")));
+      await add("pushNotificationActionPerformed", (e: any) => {
+        // Held down and replied (Dec 31, 2026): send what was typed, like Messages, without opening the app's page.
+        const reply = e?.notification?.data?.reply;
+        if (e?.actionId === "reply" && reply && typeof e?.inputValue === "string") { void sendQuickReply(reply, e.inputValue); return; }
+        open(String(e?.notification?.data?.url || e?.notification?.data?.aps?.url || ""));
+      });
     }
     await nativeCall(PLUGIN, NAME, "register");
     return true;

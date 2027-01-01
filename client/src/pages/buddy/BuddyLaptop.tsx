@@ -68,7 +68,7 @@ function Waiting({ me, st, err, onJoined }: { me: LaptopId | null; st: State | n
   return <div className="mx-auto flex min-h-[100dvh] max-w-3xl flex-col items-center justify-center px-6 py-10 text-center">
     <div className="fixed right-4 top-4"><InfoButton audience="student" testId="buddy-info-kid" /></div>
     <BuddyMark size={64} />
-    <p className="mt-3 text-[30px] font-semibold" style={{ fontFamily: BRAND_FONT }}>TTS Buddy</p>
+    <p className="mt-3 text-[30px] font-semibold" style={{ fontFamily: BRAND_FONT }}>Read-Aloud Worksheets</p>
     {st?.state === "linked" ? <p className="mt-10 text-[24px]" data-testid="buddy-linked">Hi{st.name ? ` ${st.name}` : ""}! Your teacher is getting your worksheet ready…</p> : <>
       <p className="mt-8 text-[22px]" style={{ color: B.dim }}>Show this code to your teacher</p>
       <div className="mt-4 flex gap-3" data-testid="buddy-code" aria-label={code ? `Your code is ${code.split("").join(" ")}` : "Getting your code"}>

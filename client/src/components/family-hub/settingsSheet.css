@@ -1,0 +1,32 @@
+/* The settings sheet on a phone (the owner, Dec 31, 2026: prototype 2, "Grouped cards"). Its own classes and colors,
+   the same in every look and hub; dark with night mode. settingsSheet.ts has the groups. */
+.set-sheet { --set-bg: #f2f2f5; --set-card: #ffffff; --set-ink: #111111; --set-sub: #5f5f66; --set-line: #e6e6ea; --set-tile: #f0f0f3; --set-chev: #8a8a90; --set-on: #111111; --set-off: #e3e3e8; --set-knob-on: #ffffff; --set-grab: #c7c7cc; --set-danger: #c4001a;
+  position: absolute; inset-inline: 0; bottom: 0; margin-inline: auto; max-width: 28rem; max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 20px 20px 0 0; background: var(--set-bg); color: var(--set-ink); padding: 8px 16px max(1.25rem, env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(0,0,0,.18); }
+.set-sheet[data-night] { --set-bg: #000000; --set-card: #1c1c1e; --set-ink: #ffffff; --set-sub: #a1a1a8; --set-line: #2c2c2e; --set-tile: #2c2c2e; --set-chev: #8e8e93; --set-on: #ffffff; --set-off: #3a3a3c; --set-knob-on: #111111; --set-grab: #48484a; --set-danger: #ff6961; }
+.set-grab { width: 36px; height: 5px; border-radius: 3px; background: var(--set-grab); margin: 0 auto; }
+.set-top { display: grid; grid-template-columns: 72px 1fr 72px; align-items: center; margin: 4px -8px 8px; }
+.set-title { margin: 0; text-align: center; font-size: 17px; font-weight: 600; color: var(--set-ink); }
+.set-done { justify-self: end; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--set-ink); font-size: 17px; font-weight: 700; }
+.set-card { margin: 0; padding: 0; list-style: none; background: var(--set-card); border-radius: 12px; overflow: hidden; }
+.set-me { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 22px; }
+.set-avatar { width: 52px; height: 52px; border-radius: 26px; background: var(--set-ink); color: var(--set-card); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 21px; flex-shrink: 0; }
+.set-name { display: block; font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-status { display: block; margin-top: 2px; font-size: 14px; color: var(--set-sub); }
+.set-group + .set-group { margin-top: 22px; }
+.set-label { margin: 0 0 6px 14px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--set-sub); }
+.set-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 0 0 0 14px; border: 0; background: var(--set-card); color: var(--set-ink); text-align: left; font-size: 16.5px; }
+.set-row:active { background: var(--set-tile); }
+.set-row:focus-visible { outline: 2px solid var(--set-ink); outline-offset: -2px; }
+.set-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--set-tile); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--set-ink); }
+.set-icon svg { width: 18px; height: 18px; }
+.set-line { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 8px; padding-right: 14px; }
+.set-card > li + li .set-line { border-top: 1px solid var(--set-line); }
+.set-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-chev { width: 16px; height: 16px; color: var(--set-chev); flex-shrink: 0; }
+.set-switch { width: 51px; height: 31px; border-radius: 16px; padding: 2px; box-sizing: border-box; display: flex; justify-content: flex-start; background: var(--set-off); flex-shrink: 0; transition: background .2s; }
+.set-switch > span { width: 27px; height: 27px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.set-switch[data-on] { justify-content: flex-end; background: var(--set-on); }
+.set-switch[data-on] > span { background: var(--set-knob-on); }
+.set-danger, .set-danger .set-icon { color: var(--set-danger); }
+@media (prefers-reduced-motion: reduce) { .set-switch { transition: none; } }

@@ -2,8 +2,9 @@
 // Fit app library, and the apps that are new screens: Yoga, Breathe, Mobility, Intervals (with your own
 // interval timers), Couch to 5K, Water, Steps, Recovery and Friends. Strength, Food, Fasting, Run,
 // Sleep and the rest are the screens they always were (FitApp.tsx opens them).
-import { ClipboardList as ClipboardListApp, Trophy as TrophyApp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { MindExtras, YogaExtras } from "./FitYogaPlus";
+import { ClipboardList as ClipboardListApp, Star, Trophy as TrophyApp } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -200,8 +201,16 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
   // Days in a row with a session, counting back from today (or yesterday, if today isn't done yet).
   let streak = 0; { const d = new Date(); if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1); while (days.has(dayKey(d)) && streak < 366) { streak++; d.setDate(d.getDate() - 1); } }
   const today = pick(kind, data, list, done);
-  const filtered = list.filter((x) => { const m = sessionMins(x); return len === "all" || (len === "short" ? m < 10 : len === "mid" ? m >= 10 && m <= 20 : m > 20); });
+  // Yoga's favorites first (Dec 31, 2026).
+  const favs = new Set(kind === "yoga" ? data.yoga?.favs ?? [] : []);
+  const filtered = list.filter((x) => { const m = sessionMins(x); return len === "all" || (len === "short" ? m < 10 : len === "mid" ? m >= 10 && m <= 20 : m > 20); })
+    .sort((a, b) => Number(favs.has(b.id)) - Number(favs.has(a.id)));
+  const toggleFav = (id: string) => update((d) => { const f = new Set(d.yoga?.favs ?? []); if (f.has(id)) f.delete(id); else f.add(id); return { ...d, yoga: { ...(d.yoga ?? { favs: [] }), favs: [...f] } }; });
+  // A course's session marks its day done when it's finished (Breathing & Meditation courses, Dec 31, 2026).
+  const courseRef = useRef<{ id: string; day: number; session: string } | null>(null);
   const finish = (x: Session, secs: number) => {
+    const c = courseRef.current; courseRef.current = null;
+    if (c && c.session === x.id && secs >= 60) update((d) => ({ ...d, mind: { ...(d.mind ?? { courses: {} }), courses: { ...(d.mind?.courses ?? {}), [c.id]: [...new Set([...(d.mind?.courses?.[c.id] ?? []), c.day])] } } }));
     if (x.id.startsWith("timer-")) update((d) => ({ ...d, workouts: [...d.workouts, { id: uid(), date: new Date().toISOString(), name: x.name, programId: "session-timer", dayId: x.id, secs, exercises: [] }] }));
     else logSession(update, x, secs);
     setPlaying(null); haptic("success"); say("Saved to your history.");
@@ -217,6 +226,8 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
     </CoverCard>}
     {kind === "c25k" && !today && <Card className="!p-5 text-center"><Medal className="mx-auto h-10 w-10" style={{ color: k.color }} /><p className="mt-2 text-[28px] leading-none" style={display}>You ran a 5K.</p><p className="mt-1 text-[14px]" style={{ color: C.dim }}>Keep going: three 30-minute runs a week.</p></Card>}
 
+    {kind === "mind" && <MindExtras data={data} update={update} say={say} onPlay={(x, course) => { courseRef.current = course ? { ...course, session: x.id } : null; haptic("medium"); setPlaying(x); }} />}
+    {kind === "yoga" && <YogaExtras data={data} update={update} say={say} doneDays={days} onPlay={(x) => { haptic("medium"); setPlaying(x); }} />}
     <div className="mt-3 grid grid-cols-3 gap-2">
       {([[String(week), "this week"], [fmtNum(minutes), "minutes, 30 days"], [String(streak), streak === 1 ? "day streak" : "day streak"]] as const).map(([v, l], i) => <Card key={l} className="!px-2 !py-3 text-center" style={stagger(i, 0.05)}><p className="text-[26px] leading-none tabular-nums" style={display}>{v}</p><p className="mt-1 text-[11px]" style={{ color: C.dim }}>{l}</p></Card>)}
     </div>
@@ -233,6 +244,7 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
       <div className="flex items-center gap-3">
         {kind === "c25k" ? <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[12px] text-[18px]" style={{ ...display, ...(done.has(x.id) ? { background: C.lime, color: C.ink } : { background: C.card2 }) }}>{done.has(x.id) ? <Check className="h-5 w-5" strokeWidth={3} /> : `${x.week}.${x.day}`}</span>
           : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[12px] text-center" style={{ background: `linear-gradient(150deg, ${k.color}33, ${k.color}11)` }}><span className="text-[18px] leading-none tabular-nums" style={{ ...display, color: k.color }}>{sessionMins(x)}<span className="block text-[9px] tracking-[.1em]">MIN</span></span></span>}
+        {kind === "yoga" && <button type="button" onClick={(e) => { e.stopPropagation(); toggleFav(x.id); }} aria-pressed={favs.has(x.id)} aria-label={favs.has(x.id) ? `Take ${x.name} out of favorites` : `Add ${x.name} to favorites`} className="order-last grid h-9 w-9 shrink-0 place-items-center" data-testid="fit-yoga-fav"><Star className="h-5 w-5" style={{ color: favs.has(x.id) ? C.lime : C.dim }} fill={favs.has(x.id) ? "currentColor" : "none"} /></button>}
         <div className="min-w-0 flex-1"><p className="truncate text-[18px] leading-tight" style={display}>{x.name}</p><p className="line-clamp-2 text-[12.5px] leading-snug" style={{ color: C.dim }}>{x.blurb}</p></div>
         <span className="flex shrink-0 flex-col items-end gap-1"><span className="text-[10px] uppercase tracking-[.08em]" style={{ color: C.dim }}>{kind === "c25k" ? `${sessionMins(x)} min` : x.level}</span>{done.has(x.id) && kind !== "c25k" && <Check className="h-4 w-4" style={{ color: C.green }} />}</span>
       </div></Card>)}</div>
@@ -305,7 +317,7 @@ export function WaterApp({ data, update, say, inline, onClose }: { data: FitData
   const [picking, setPicking] = useState(false);
   const setBottles = (list: WaterBottle[], mainId?: string) => update((d) => ({ ...d, bottles: list.length ? { list, ...(mainId && list.some((x) => x.id === mainId) ? { main: mainId } : {}) } : undefined }));
   const addBottle = (x: WaterBottle) => { if (!mine.some((y) => y.id === x.id)) setBottles([...mine, x].slice(0, 12), data.bottles?.main ?? (mine.length ? undefined : x.id)); setPicking(false); say(`${bottleName(x)} added.`); };
-  return <Sheet title="Water" onClose={onClose} inline={inline} testId="fit-water">
+  return <Sheet title="Water Tracker" onClose={onClose} inline={inline} testId="fit-water">
     <Card className="!p-5"><div className="flex items-center gap-5">
       <div className="relative h-[150px] w-[96px] shrink-0 overflow-hidden rounded-b-[28px] rounded-t-[12px]" style={{ background: C.card2, boxShadow: `inset 0 0 0 2px ${C.line}` }} role="img" aria-label={`${Math.round(pct * 100)}% of today's water goal`}>
         <div className="absolute inset-x-0 bottom-0 transition-all duration-700" style={{ height: `${pct * 100}%`, background: "linear-gradient(180deg,#60a5fa,#1d4ed8)" }}><div className="absolute inset-x-0 top-0 h-2 opacity-60" style={{ background: "radial-gradient(60% 100% at 50% 0%, #bfdbfe, transparent)" }} /></div>
@@ -417,7 +429,7 @@ export function ReadinessRing({ data, size = 110 }: { data: FitData; size?: numb
 export function RecoveryApp({ data, inline, onClose, onBodyMap, onSleep, onYoga }: { data: FitData; inline?: boolean; onClose: () => void; onBodyMap: () => void; onSleep: () => void; onYoga: () => void }) {
   const r = readiness(data);
   const rec = useMemo(() => recovery(data.workouts), [data.workouts]);
-  return <Sheet title="Recovery" onClose={onClose} inline={inline} testId="fit-recovery">
+  return <Sheet title="Workout Recovery" onClose={onClose} inline={inline} testId="fit-recovery">
     <Card className="!p-5" testId="fit-readiness"><div className="flex items-center gap-4"><ReadinessRing data={data} size={120} />
       <div className="min-w-0 flex-1"><p className="text-[12px] tracking-[.14em]" style={{ ...display, color: C.dim }}>Readiness today</p><p className="mt-0.5 text-[28px] leading-none" style={display}>{r.word}</p><p className="mt-1.5 text-[13px] leading-snug" style={{ color: C.steel }}>{r.advice}</p></div></div>
       <div className="mt-4 space-y-2">{r.parts.map((p) => <div key={p.label}><div className="flex items-center gap-2 text-[13px]"><span className="w-[120px] shrink-0 font-semibold">{p.label}</span>

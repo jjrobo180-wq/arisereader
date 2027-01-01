@@ -52,6 +52,8 @@ export async function askHealthPermission(): Promise<void> {
     if (/entitlement|not authorized to use|com\.apple\.developer\.healthkit/i.test(msg)) throw new Error("This build of Todo Super App can't use Apple Health yet (HealthKit isn't switched on for the app). Update the app, then try again.");
     throw new Error(`Apple Health didn't connect: ${msg || "no answer"}. Try again, or check Settings → Health → Data Access & Devices → Todo Super App.`);
   }
+  // Remembered for iPhone connections (lib/iphoneConnections.ts), wherever it was asked from.
+  try { localStorage.setItem("arise-apple-health-asked", "1"); } catch { /* shows as off */ }
 }
 
 const localDay = (iso: string) => {
