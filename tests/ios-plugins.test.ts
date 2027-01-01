@@ -238,3 +238,16 @@ test("13 Local Places & Reviews, D and A: the list of places first, and a place'
   for (const w of ["Directions", "Call", "Website", "Add to plan"]) assert.ok(src.includes(`/>${w}</`), w);
   for (const id of ["local-place", "local-place-view", "local-place-sheet", "local-review", "local-open-now", "local-share"]) assert.ok(src.includes(id), id);
 });
+
+test("14 Breathing & Meditation, layout C: courses and breathing as big calm cards, the round button starts a silent timer", async () => {
+  const { silentSit, courseFirst, COURSES } = await import("../shared/meditatePlus");
+  const s = silentSit(10);
+  assert.equal(s.phases.reduce((t, p) => t + p.secs, 0), 600);
+  assert.ok(s.phases.every((p) => p.kind === "still"), "no voice cues to breathe in and out");
+  assert.equal(courseFirst(undefined).id, COURSES[0].id);
+  assert.equal(courseFirst({ courses: { sleep5: [1, 2] } }).id, "sleep5", "a course under way comes first");
+  const src = readFileSync("client/src/pages/fit/MindIos.tsx", "utf8");
+  assert.match(src, /<h1[^>]*>Breathing &amp; Meditation<\/h1>/);
+  for (const id of ["mind-tab-today", "mind-tab-courses", "mind-tab-breathe", "mind-timer", "mind-timer-start", "mind-remind", "mind-now"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/fit/FitApps.tsx", "utf8"), /props\.kind === "mind" && props\.inline && title === "Breathing & Meditation"/);
+});

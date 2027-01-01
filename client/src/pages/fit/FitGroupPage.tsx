@@ -27,7 +27,7 @@ export function FitGroupPage({ group, parts, current, onPick, onTool, render, wa
   // (QuietSleep.tsx), so the old chip row above it goes (the owner, Dec 13, 2026).
   const duo = useContext(InDuoCtx);
   // Meal Prep & Grocery List has Plan, Recipes, Grocery and Prep Day in its own sheet (MealPrepIos.tsx, Dec 31, 2026).
-  const ownTabs = duo && (open === "sleep" || group.label === MEAL_PREP_NAME);
+  const ownTabs = duo && (open === "sleep" || group.label === MEAL_PREP_NAME || group.label === "Breathing & Meditation");
   const chip = (p: FitPart, tool: boolean) => {
     const I = iconOf(p.icon), on = !tool && p.id === open;
     if (plain) return <button key={p.id} type="button" role={tool ? undefined : "tab"} aria-selected={tool ? undefined : on} title={p.detail}
