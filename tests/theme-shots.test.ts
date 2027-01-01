@@ -25,3 +25,10 @@ test("the picker shows the screenshot, the computer's on a wide screen", () => {
   assert.match(ui, /<source media="\(min-width: 1024px\)" srcSet=\{themeShot\(id, "desk", night\)\}/);
   assert.match(ui, /<img src=\{themeShot\(id, "phone", night\)\}/);
 });
+
+test("each theme is shot at its moment, sharp: Lilac, Spaces rail and Spotlight with the menu open", async () => {
+  const { THEME_MENU_OPEN } = await import("../shared/themeShots");
+  assert.deepEqual([...THEME_MENU_OPEN], ["lilac", "rail", "spotlight"]);
+  assert.match(readFileSync("script/themeShots/capture.mjs", "utf8"), /const MOMENT = \{ lilac: "menu", rail: "menu", spotlight: "menu" \};/);
+  assert.ok(statSync("client/public/theme-shots/lilac-phone-day.webp").size > 30000, "a sharp phone shot");
+});

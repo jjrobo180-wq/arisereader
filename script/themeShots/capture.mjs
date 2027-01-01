@@ -1,6 +1,3 @@
-// Takes client/public/theme-shots/: every theme on a phone and a computer, day and night, from the built app
-// (npm run build first). OUT=<folder> node script/themeShots/capture.mjs, then make each a .webp (phone 360 wide,
-// computer 720 wide). See shared/themeShots.ts.
 // Real screenshots of every theme: LifeHub's Home in the sample account, on a phone and on a computer, day and night.
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -15,7 +12,7 @@ const DEV = (process.env.DEV || "phone,desk").split(","), MODES = (process.env.M
 const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
 for (const dev of DEV) for (const mode of MODES) {
   const vp = dev === "phone" ? { width: 390, height: 844 } : { width: 1440, height: 900 };
-  const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: dev === "phone" ? 2 : 1, timezoneId: "America/Denver", colorScheme: mode === "night" ? "dark" : "light", ...(dev === "phone" ? { isMobile: true, hasTouch: true } : {}) });
+  const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: dev === "phone" ? 3 : 1.5, timezoneId: "America/Denver", colorScheme: mode === "night" ? "dark" : "light", ...(dev === "phone" ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(() => { try { sessionStorage.setItem("arise-sample:arise-get-todo-app-hidden", "1"); } catch {} });
   const page = await ctx.newPage();
   await page.goto("http://localhost:4174/duo-preview.html?sample=1", { waitUntil: "domcontentloaded" });
@@ -36,6 +33,12 @@ for (const dev of DEV) for (const mode of MODES) {
     const f = page.frameLocator("#f");
     for (const name of ["Close the brief", "Not now", "Close", "Got it", "Skip", "Done", "Maybe later"]) { const x = f.getByRole("button", { name, exact: true }); if (await x.count().catch(() => 0)) { await x.first().click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400); } }
     await page.waitForTimeout(900);
+    // Each theme at the moment that sets it apart (the owner, Jan 1, 2027: "lilac should show the menu opening").
+    const MOMENT = { lilac: "menu", rail: "menu", spotlight: "menu" };
+    if (dev === "phone" && MOMENT[look] === "menu") {
+      const bar = f.getByText("Plugins", { exact: true }).last();
+      try { await bar.click({ timeout: 3000 }); await page.waitForTimeout(1400); } catch { console.log("no menu", look); }
+    }
     await page.screenshot({ path: `${process.env.OUT || "/tmp"}/${look}-${dev}-${mode}.png` });
     console.log("shot", look, dev, mode);
   }

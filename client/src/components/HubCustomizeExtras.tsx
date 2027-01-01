@@ -144,8 +144,8 @@ const themeColors = (t: (typeof HUB_THEMES)[number]): ThemeColors => t.look
 function ThemeShot({ id }: { id: string }) {
   const night = hubNightOn();
   return <picture className="block overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
-    <source media="(min-width: 1024px)" srcSet={themeShot(id, "desk", night)} width={720} height={450} />
-    <img src={themeShot(id, "phone", night)} width={360} height={779} alt="" loading="lazy" decoding="async" className="block h-auto w-full" data-testid={`theme-shot-${id}`} />
+    <source media="(min-width: 1024px)" srcSet={themeShot(id, "desk", night)} width={1200} height={750} />
+    <img src={themeShot(id, "phone", night)} width={780} height={1688} alt="" loading="lazy" decoding="async" className="block h-auto w-full" data-testid={`theme-shot-${id}`} />
   </picture>;
 }
 
