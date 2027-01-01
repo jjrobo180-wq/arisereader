@@ -8,6 +8,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BellRing, HelpCircle, ChevronLeft, Palette, HeartHandshake, Languages, Sun, LineChart, Menu as MenuIcon, PanelLeftClose, Vote, Zap, BarChart3, BookOpen, Gift, Megaphone, Calculator, Heart, Landmark, CheckCircle2, ClipboardCheck, Clapperboard, Home, MessageSquare, Sparkles, Timer, Trophy, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { TodoBanner, TodoSheet } from "@/components/GetTodoFromReader";
 import { API_BASE } from "@/lib/queryClient";
 import { READER_APP, TODO_APP, appHref, goToSignIn, isReaderHost } from "@/lib/hubs";
 import { isNativeApp, isReaderApp, nativeCall } from "@/lib/nativeApp";
@@ -666,6 +667,7 @@ type Kid = { id: number; displayName: string; points: number; passed: number; mo
 /** A parent's Overview, in the same format as a teacher's: greeting, four counts, a list of what
  *  to look at, and the Advisory Challenge. The full child view is under "My children". */
 function ParentOverview({ name, token, challenge, go, prizes }: { name: string; token: string | null; challenge: ReturnType<typeof useAdvisoryChallenge>; go: (v: View) => void; prizes: boolean }) {
+  const userId = useAuth().user?.id;
   const [kids, setKids] = useState<Kid[] | null>(null);
   useEffect(() => {
     if (!token) return;
@@ -692,6 +694,9 @@ function ParentOverview({ name, token, challenge, go, prizes }: { name: string; 
   const mine = challenge?.mine;
   return <>
     <h1 className="text-[30px] font-black tracking-[-0.02em]">{greeting()}, {name}</h1>
+    {/* Our other app, Arise To Do: the banner, and a sheet once (components/GetTodoFromReader.tsx). */}
+    <TodoBanner />
+    {userId && <TodoSheet userId={userId} />}
     <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
       {([["Readers", kids?.length, "children"], ["Total points", sum("points"), "children"], ["Quizzes passed", sum("passed"), "children"], ["Points this month", sum("month"), "leaderboard"]] as const).map(([label, value, to], i) => (
         <button key={label} type="button" onClick={() => go(to)} data-r="stat" className="flex flex-col gap-1 rounded-2xl p-4 text-left" style={{ background: PARENT_TILES[i].bg, color: "#15131f" }}>

@@ -41,3 +41,17 @@ test("on a phone the top bar is pinned like the menu rail, so they never come ap
   assert.ok(src.includes('<div aria-hidden="true" className="h-[calc(4rem+var(--sat,0px))] lg:hidden" />'), "a spacer keeps the page below the bar");
   assert.ok(src.includes("top-[calc(4rem+var(--sat,0px))] z-40"), "the rail starts right where the bar ends");
 });
+
+test("a parent's Home shows Arise To Do: the slim banner always, and the sheet once per parent on a device (designs 1 and 4)", () => {
+  const src = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
+  assert.match(src, /<TodoBanner \/>\n\s*\{userId && <TodoSheet userId=\{userId\} \/>\}/);
+  const c = readFileSync("client/src/components/GetTodoFromReader.tsx", "utf8");
+  assert.match(c, /Get Arise To Do/);
+  assert.match(c, /One more free app for your family/);
+  assert.match(c, /Not now/);
+  assert.match(c, /localStorage\.setItem\(TODO_SHEET_SEEN\(userId\), "1"\)/, "the sheet shows once");
+  // The App Store link also inside the Reader app, but never inside the To Do app itself.
+  const links = readFileSync("client/src/lib/appLinks.ts", "utf8");
+  assert.match(links, /const same = isNativeApp\(\) && nativeFlavor\(\) === key;/);
+  assert.match(JSON.parse(readFileSync("client/public/app-links.json", "utf8")).todo, /^https:\/\/apps\.apple\.com\//);
+});
