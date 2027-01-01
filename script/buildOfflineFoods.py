@@ -68,7 +68,10 @@ def per100(food):
 def serving(food):
     ports = [p for p in (food.get("foodPortions", []) or []) if num(p.get("gramWeight"))]
     # A portion with words ("1 cheeseburger") first; one with only USDA's code for it ("1 90000") never.
-    ports.sort(key=lambda p: 0 if (p.get("portionDescription") or "").strip() and not re.search(r"not specified", p.get("portionDescription") or "", re.I) else 1)
+    # and a normal helping (15 to 450 g) before a whole roast or a pinch.
+    worded = lambda p: 0 if (p.get("portionDescription") or "").strip() and not re.search(r"not specified", p.get("portionDescription") or "", re.I) else 1
+    normal = lambda p: 0 if 15 <= num(p.get("gramWeight")) <= 450 else 1
+    ports = sorted(ports, key=lambda p: (normal(p), worded(p)))
     for p in ports:
         g = num(p.get("gramWeight"))
         if not g or g <= 0:
