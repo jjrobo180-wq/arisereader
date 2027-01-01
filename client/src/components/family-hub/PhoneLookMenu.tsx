@@ -23,7 +23,7 @@ import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
 import { REMOVE_WIDTH as REMOVE_W, swipeDirection, swipeEnd, swipeOffset } from "@shared/menuSwipe";
-import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
+import { PinStar, useOpenMenuGroups, closeAllMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 import "@/spotlight.css"; // Spotlight, on a phone and a computer
@@ -320,7 +320,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   useEffect(() => { if (hold.moving) setEditing(true); }, [hold.moving]);
   if (!shown) return null;
 
-  const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
+  const pick = (item: PhoneMenuItem) => { closeAllMenuGroups(); onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
   const search = () => { onClose(); onSearch(); };
   const home = items.find((i) => i.id === "home");
   // The Plugin Store has its own pinned row (below), so it isn't listed again among the plugins.
@@ -376,7 +376,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
       {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)), "ess")}</Fragment>)}
       {groupMenu(rest, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
-      const on = openGroups.has(group) || inGroup.some((x) => x.active);
+      const on = openGroups.has(group);
       return <Fragment key={group}>
         <button type="button" className={headClass} aria-expanded={on} onClick={() => toggleGroup(group)} data-testid={`phone-look-group-${group}`}>
           <span className="truncate">{group}</span><span className="plm-group-count">{inGroup.length}</span>

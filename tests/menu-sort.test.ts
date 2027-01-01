@@ -58,7 +58,7 @@ test("every hub: picked in Customize, applied to the computer's menu and the pho
   }
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /onClickCapture=\{\(\) => noteMenuOpen\(useHub, r\.label\)\}/);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /if \(shown !== "home"\) noteMenuOpen\(useHub, groupLabel\(shown/);
-  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /const pick = \(item: PhoneMenuItem\) => \{ onPick\?\.\(item\);/);
+  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /const pick = \(item: PhoneMenuItem\) => \{ (?:closeAllMenuGroups\(\); )?onPick\?\.\(item\);/);
 });
 
 // Most recent and Most used are kept with the account (the owner, Dec 5, 2026): opening Tasks on the computer and in the

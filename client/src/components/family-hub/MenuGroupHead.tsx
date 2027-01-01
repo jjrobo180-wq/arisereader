@@ -25,6 +25,14 @@ export function useOpenMenuGroups(): [Set<string>, (group: string) => void] {
   return [open, toggle];
 }
 
+/** Fold every group, after a plugin is opened (the owner, Jan 1, 2027: "auto collapse all the categories after a user
+ *  opens a plugin"). */
+export function closeAllMenuGroups() {
+  openNow = new Set();
+  try { localStorage.setItem(KEY, "[]"); } catch { /* kept for this visit */ }
+  window.dispatchEvent(new Event(EVENT));
+}
+
 const PIN_KEY = "arise-menu-pins:";
 const PIN_EVENT = "arise:menu-pins";
 const pinsFromDevice = (hub: string): string[] => { try { const v = JSON.parse(localStorage.getItem(PIN_KEY + hub) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(0, MAX_PINS) : []; } catch { return []; } };

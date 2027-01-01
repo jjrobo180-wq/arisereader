@@ -10,7 +10,7 @@ import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
-import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, useOpenMenuGroups, closeAllMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
 import { fillDaily } from "@shared/dailySettings";
@@ -662,6 +662,8 @@ function TeacherHubPage() {
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
   useStickyScreen(`${tab}-${kitOpen ?? ""}`);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
+  // Every category folds once a plugin is opened (the owner, Jan 1, 2027).
+  useEffect(() => { closeAllMenuGroups(); }, [tab, kitOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
   // Each screen keeps where you scrolled, until the app is closed (lib/scrollSpots.ts, Dec 31, 2026).
@@ -2147,7 +2149,7 @@ function TeacherHubPage() {
                     {pinned.map((r) => <div key={`pin-${r.id ?? r.label}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
                   </>; })()}
                   {groupMenu(sortByUse(rest, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
-                    const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
+                    const on = menuGroupsOpen.has(name);
                     return <Fragment key={name}>
                       <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(name)} data-testid={`quiet-group-${name}`}>
                         <span className="truncate">{name}</span><span className="plm-group-count">{inGroup.length}</span>

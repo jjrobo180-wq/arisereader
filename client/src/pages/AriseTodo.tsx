@@ -12,7 +12,7 @@ import { friendlyDate } from "@shared/hubDates";
 import { CalendarDays as SheetCalIcon, Clock as SheetClockIcon, Repeat as SheetRepeatIcon, List as SheetListIcon, Flag as SheetFlagIcon, ChevronsUpDown as SheetUpDown } from "lucide-react";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu, isEssential as isMenuEssential, splitMenuEssentials } from "@shared/menuGroups";
-import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, useOpenMenuGroups, closeAllMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -1105,6 +1105,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
   const trial = useLifeHubTrial();
   sectionsNow.current = sections;
   const shown: FamilySection = sections.includes(section) ? section : (parentOf(section) && sections.includes(parentOf(section) as FamilySection)) ? (parentOf(section) as FamilySection) : "home";
+  // Every category folds once a plugin is opened (the owner, Jan 1, 2027).
+  useEffect(() => { closeAllMenuGroups(); }, [shown, section]); // eslint-disable-line react-hooks/exhaustive-deps
   // One page of a bundle (Money's Gift cards, say) opens the bundle on that page (lib/bundleTab.ts).
   useEffect(() => { if (shown !== section && parentOf(section) === shown) openBundleTab(section); }, [section, shown]);
   // Haptics and motion for the whole hub (lib/appFeel.ts): the page fades in when another part of the hub opens.
@@ -2507,7 +2509,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
               {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
             {groupMenu(sortByUse(lifeMenuKeys.flatMap((k) => (k === "x:games" ? installedGames.map((p) => `x:game:${p.id}`) : [k])).filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort).filter((k) => !isMenuEssential(k)), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
-              const on = menuGroupsOpen.has(group) || keys.includes(shown);
+              const on = menuGroupsOpen.has(group);
               return <Fragment key={group}>
                 <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>
                   <span className="truncate">{group}</span><span className="plm-group-count">{keys.length}</span>
