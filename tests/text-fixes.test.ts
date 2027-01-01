@@ -47,3 +47,11 @@ test("every copy of the app applies them; only an admin sees Fix words; nothing 
   assert.match(c, /n\.nodeValue = next/);
   assert.match(read("server/routes.ts"), /registerTextFixRoutes\(app, authMiddleware,/);
 });
+
+test("no Fix words button floats on the pages; the admin starts it from the admin console (Jan 1, 2027)", () => {
+  const ui = readFileSync("client/src/components/TextFixes.tsx", "utf8");
+  assert.match(ui, /const \[hidden, setHidden\] = useState\(true\)/, "hidden until started");
+  assert.match(ui, /export function startFixWords\(\)/);
+  assert.doesNotMatch(ui, />\{on \? "Done fixing" : "Fix words"\}</, "no Fix words button on every page");
+  assert.match(readFileSync("client/src/components/admin/AdminReleases.tsx", "utf8"), /onClick=\{startFixWords\}/);
+});

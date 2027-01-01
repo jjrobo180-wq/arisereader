@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { API_BASE } from "@/lib/queryClient";
 import { SITE_PAGES } from "@shared/siteEdits";
+import { startFixWords } from "@/components/TextFixes";
 
 type State = "waiting" | "building" | "done" | "failed" | "cancelled";
 type Commit = { sha: string; short: string; title: string; author: string; at: string; onWebsite: boolean; inTestflight: boolean };
@@ -65,6 +66,13 @@ export default function AdminReleases({ token }: { token: string }) {
         </div>
         <Button variant="outline" onClick={() => void load(true)}><RefreshCw className="mr-1 h-4 w-4" /> Refresh</Button>
       </div>
+
+      {/* Fix words (components/TextFixes.tsx): starts from here now, with no button floating on every page. */}
+      <section className="rounded-2xl border border-card-border bg-card p-4" data-testid="fix-words">
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><PencilLine className="h-4 w-4" /> Fix words in the app</p>
+        <p className="mt-1 text-sm text-muted-foreground">Tap Start, go to any page, tap the words you want to change and type what they should say. It changes for everyone, in every app. Tap Done fixing when you're finished.</p>
+        <Button className="mt-3" variant="outline" onClick={startFixWords} data-testid="fix-words-start">Start fixing words</Button>
+      </section>
 
       {/* The website editor (shared/siteEdits.ts): each landing page opens with ?edit, changed on the page itself. */}
       <section className="rounded-2xl border border-card-border bg-card p-4" data-testid="edit-website">

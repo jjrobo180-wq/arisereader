@@ -1,13 +1,17 @@
 // Text fixes in the app (shared/textFixes.ts): every copy of the app, the website and the iPhone apps, shows the
-// admin's corrections in place of the words they replace. For an admin, a small "Fix words" button: tap it, tap any
-// words, type what they should say, Save. It's text only: nothing here can add code or change what the app does.
+// admin's corrections in place of the words they replace. For an admin: Fix words in the admin console's Releases
+// starts it (startFixWords), then tap any words, type what they should say, Save; Done or × ends it. It's text only:
+// nothing here can add code or change what the app does. No button floats on the pages any more (the owner, Jan 1,
+// 2027: "I want this removed").
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { fixMap, fixText, type TextFix } from "@shared/textFixes";
 
 const CACHE = "arise-text-fixes-v1";
-const HIDE = "arise-text-fixes-button-hidden";
+const START = "arise:fix-words";
+/** Start fixing words on the pages (the admin console's Fix words button). */
+export function startFixWords() { window.dispatchEvent(new Event(START)); }
 let fixes = new Map<string, string>();
 /** Each changed piece of text keeps what it said before, so it can be fixed again or put back. */
 const original = new WeakMap<Node, string>();
@@ -67,7 +71,8 @@ function wordsAt(x: number, y: number): Node | null {
 export default function TextFixes() {
   const { user, token } = useAuth();
   const [on, setOn] = useState(false);
-  const [hidden, setHidden] = useState(() => { try { return sessionStorage.getItem(HIDE) === "1"; } catch { return false; } });
+  // Hidden until the admin starts it from the admin console.
+  const [hidden, setHidden] = useState(true);
   const [pick, setPick] = useState<{ node: Node; from: string; to: string } | null>(null);
   const [list, setList] = useState<TextFix[]>([]);
   const [showList, setShowList] = useState(false);
@@ -79,6 +84,9 @@ export default function TextFixes() {
     try { const c = JSON.parse(localStorage.getItem(CACHE) || "[]"); if (Array.isArray(c) && c.length) { setList(c); applyFixes(c); } } catch { /* none yet */ }
     fetch(`${API_BASE}/api/text-fixes`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d && Array.isArray(d.fixes)) { setList(d.fixes); applyFixes(d.fixes); } }).catch(() => {});
   }, []);
+
+  useEffect(() => { const go = () => { setHidden(false); setOn(true); setPick(null); setNote("Tap any words to fix them."); }; window.addEventListener(START, go); return () => window.removeEventListener(START, go); }, []);
+  const stop = () => { setOn(false); setPick(null); setShowList(false); setNote(""); setHidden(true); };
 
   // The admin's picking: a tap on words opens the fix box instead of doing what the tap would do.
   useEffect(() => {
@@ -154,9 +162,9 @@ export default function TextFixes() {
       )}
       {note && <p className="rounded-xl bg-slate-900 px-3 py-2 text-[13px] text-white shadow-lg" role="status">{note}</p>}
       <div className="flex flex-wrap gap-1.5 rounded-2xl bg-slate-900/95 p-1.5 shadow-xl">
-        <button type="button" className={`${btn} ${on ? "bg-violet-500 text-white" : "bg-white/10 text-white hover:bg-white/20"}`} onClick={() => { setOn(!on); setPick(null); setNote(on ? "" : "Tap any words to fix them."); }} data-testid="text-fix-toggle">{on ? "Done fixing" : "Fix words"}</button>
+        <button type="button" className={`${btn} bg-violet-500 text-white`} onClick={stop} data-testid="text-fix-toggle">Done fixing</button>
         {on && <button type="button" className={`${btn} bg-white/10 text-white hover:bg-white/20`} onClick={() => setShowList(!showList)}>{showList ? "Hide list" : `All fixes (${list.length})`}</button>}
-        {!on && <button type="button" aria-label="Hide the Fix words button until you reopen the app" className={`${btn} bg-white/10 px-2.5 text-white/70 hover:bg-white/20`} onClick={() => { setHidden(true); try { sessionStorage.setItem(HIDE, "1"); } catch { /* fine */ } }}>×</button>}
+        <button type="button" aria-label="Stop fixing words" className={`${btn} bg-white/10 px-2.5 text-white/70 hover:bg-white/20`} onClick={stop} data-testid="text-fix-close">×</button>
       </div>
     </div>
   );
