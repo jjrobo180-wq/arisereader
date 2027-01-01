@@ -23,6 +23,9 @@ import { CircleSheet } from "./FitCircle";
 import { BuddySheet } from "./FitBuddy";
 import { PlusHost, PlusProvider, usePlus } from "./FitPlus";
 import { EatOut, NearbyGyms, RecipesSheet, prefetchNearby } from "./FitNearby";
+import { EatOutIos } from "./EatOutIos";
+import { FOOD_ACCENT } from "./FoodDiaryIos";
+import { IosLarge, IosPage } from "@/components/ios/IosKit";
 import { SiriSheet, useDeepLinks, type SiriAction } from "./FitSiri";
 import { GymSheet, ScanMachine } from "./FitGym";
 import { programArt } from "./fitArt";
@@ -616,7 +619,9 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "prep": return <MealPrep inline={inline} token={token} data={data} update={update} say={say} onClose={close} onGrocery={() => { if (!showPart("grocery")) setOverRaw("grocery"); }} />;
       case "grocery": return <GroceryList inline={inline} token={token} data={data} update={update} say={say} onClose={close} />;
       case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
-      case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
+      // The Eat Out plugin on its own: the same page as Food Diary's Eat Out, in its look (Jan 1, 2027).
+      case "eat": if (embed && inline) return <IosPage accent={FOOD_ACCENT} testId="eat-out-plugin"><IosLarge title="Eat Out" /><EatOutIos data={data} update={update} say={say} /></IosPage>;
+        return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "train": {
         const train = (done: () => void, goto?: string) => <TrainWithAsk token={token} goto={goto} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
         // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.

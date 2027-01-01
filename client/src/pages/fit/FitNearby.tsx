@@ -23,8 +23,8 @@ import type { MenuPick } from "@shared/fitMenuAi";
 import { PlusTag, isPlusError, usePlus } from "./FitPlus";
 
 type Crowd = { level: BusyLevel; n: number; mins: number } | null;
-const apple = () => typeof navigator !== "undefined" && /iPhone|iPad|Macintosh/.test(navigator.userAgent);
-const away = (km: number, data: FitData) => (data.profile.units === "kg" ? `${km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km"}` : `${(km / 1.609).toFixed(1)} mi`);
+export const apple = () => typeof navigator !== "undefined" && /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+export const away = (km: number, data: FitData) => (data.profile.units === "kg" ? `${km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km"}` : `${(km / 1.609).toFixed(1)} mi`);
 const LEVEL_COLOR: Record<BusyLevel, string> = { quiet: "#22c55e", some: "#eab308", busy: "#f97316", packed: "#ef4444" };
 const mealNow = (): Meal => { const h = new Date().getHours(); return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack"; };
 
@@ -36,7 +36,7 @@ export function logFood(update: Update, f: { name: string; kcal: number; p: numb
 }
 
 /** Places of one kind around you: opens on the last place right away, then where you are now. */
-function useNearby(kind: NearbyKind) {
+export function useNearby(kind: NearbyKind) {
   const { token } = useAuth();
   const [from, setFrom] = useState(lastPlace);
   const [list, setList] = useState<Place[] | null>(null);
@@ -88,7 +88,8 @@ function useNearby(kind: NearbyKind) {
     <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : err ? "No place set yet" : "Finding you…"}</p>
     {err && <p className="mt-2 px-1 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
   </div>;
-  return { list, crowd, setCrowd, busy, bar, token };
+  // The pieces of the bar too, for pages that draw their own (Food Diary's Eat Out, pages/fit/EatOutIos.tsx).
+  return { list, crowd, setCrowd, busy, bar, token, q, setQ, search, here, from, err };
 }
 
 /** Warm the caches for the last-used place so Gyms and Eat open with results already on screen. */
@@ -187,15 +188,15 @@ function GymDetail({ p, crowd, data, onClose, onSet, onReport, token }: { p: Pla
 }
 
 // ——— Eat out ————————————————————————————————————————————————————————————————————————————————————
-type Goal = "all" | "fits" | "protein" | "lowcarb" | "lowcal" | "lowfat";
-const GOALS: { id: Goal; label: string }[] = [{ id: "all", label: "Everything" }, { id: "fits", label: "Fits my day" }, { id: "protein", label: "High protein" }, { id: "lowcarb", label: "Low carb" }, { id: "lowcal", label: "Low calorie" }, { id: "lowfat", label: "Low fat" }];
-type Limits = { maxKcal: number; minP: number; maxC: number };
-const NO_LIMITS: Limits = { maxKcal: 1200, minP: 0, maxC: 120 }; // the ends of each slider mean "no limit"
-type Macro = { kcal: number; p: number; c: number; f: number };
-type Filter = { goal: Goal; lim: Limits; meal: Macro };
+export type Goal = "all" | "fits" | "protein" | "lowcarb" | "lowcal" | "lowfat";
+export const GOALS: { id: Goal; label: string }[] = [{ id: "all", label: "Everything" }, { id: "fits", label: "Fits my day" }, { id: "protein", label: "High protein" }, { id: "lowcarb", label: "Low carb" }, { id: "lowcal", label: "Low calorie" }, { id: "lowfat", label: "Low fat" }];
+export type Limits = { maxKcal: number; minP: number; maxC: number };
+export const NO_LIMITS: Limits = { maxKcal: 1200, minP: 0, maxC: 120 }; // the ends of each slider mean "no limit"
+export type Macro = { kcal: number; p: number; c: number; f: number };
+export type Filter = { goal: Goal; lim: Limits; meal: Macro };
 
 /** Whether one menu item matches the chosen goal and the sliders. */
-const matches = (m: Macro, { goal, lim, meal }: Filter) => {
+export const matches = (m: Macro, { goal, lim, meal }: Filter) => {
   if (lim.maxKcal < NO_LIMITS.maxKcal && m.kcal > lim.maxKcal) return false;
   if (lim.minP > 0 && m.p < lim.minP) return false;
   if (lim.maxC < NO_LIMITS.maxC && m.c > lim.maxC) return false;

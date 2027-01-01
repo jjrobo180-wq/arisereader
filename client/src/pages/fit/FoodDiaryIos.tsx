@@ -14,12 +14,13 @@ import { DailyMealsSheet, EditEntry } from "./FitFoodPlus";
 import { FastingSheet } from "./FitFasting";
 import { GroceryList, MealPrep } from "./FitMealPrep";
 import { FitGrade } from "./FitGrade";
+import { EatOutIos } from "./EatOutIos";
 import type { Update } from "./fitStore";
 
 export const FOOD_ACCENT = { day: "#1E7F3C", night: "#30D158", onNight: "#000000" };
 const MEALS: { id: Meal; label: string }[] = [{ id: "breakfast", label: "Breakfast" }, { id: "lunch", label: "Lunch" }, { id: "dinner", label: "Dinner" }, { id: "snack", label: "Snacks" }];
 const OZ = 29.5735;
-type Tab = "diary" | "progress" | "nutrients" | "me";
+type Tab = "diary" | "eat" | "progress" | "nutrients" | "me";
 const kcalOf = (f: FoodEntry) => f.kcal * f.servings;
 
 export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: string | null; data: FitData; update: Update; say: (m: string) => void; startMeal?: Meal | null }) {
@@ -77,7 +78,7 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
 
   return <IosPage accent={FOOD_ACCENT} testId="food-diary">
     <IosLarge title="Food Diary" sub={subtitle} actions={<IosCircle label="Scan a barcode" onClick={() => setAdding({ meal: nowMeal, start: "scan" })} testId="fd-scan"><ScanLine size={19} /></IosCircle>} />
-    <IosTabs value={tab} onChange={setTab} label="Food Diary pages" tabs={[{ id: "diary", label: "Diary", testId: "fd-tab-diary" }, { id: "progress", label: "Progress", testId: "fd-tab-progress" }, { id: "nutrients", label: "Nutrients", testId: "fd-tab-nutrients" }, { id: "me", label: "Me", testId: "fd-tab-me" }]} />
+    <IosTabs value={tab} onChange={setTab} label="Food Diary pages" tabs={[{ id: "diary", label: "Diary", testId: "fd-tab-diary" }, { id: "eat", label: "Eat Out", testId: "fd-tab-eat" }, { id: "progress", label: "Progress", testId: "fd-tab-progress" }, { id: "nutrients", label: "Nutrients", testId: "fd-tab-nutrients" }, { id: "me", label: "Me", testId: "fd-tab-me" }]} />
 
     {tab === "diary" && <>
       <div className="ios-stack">
@@ -122,6 +123,9 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
       })}
       {foods.length > 0 && <p style={{ padding: "10px 32px 0", fontSize: 13, color: "var(--sec)" }}>Tap a food to change it, move it to another meal or remove it.</p>}
     </>}
+
+    {/* Eat Out, in the diary's own look (Jan 1, 2027): pages/fit/EatOutIos.tsx. */}
+    {tab === "eat" && <EatOutIos data={data} update={update} say={say} />}
 
     {tab === "progress" && <div className="ios-stack" data-testid="fd-progress">
       <IosSeg value={range} onChange={setRange} label="Range" options={[["week", "Week"], ["month", "Month"]]} />
