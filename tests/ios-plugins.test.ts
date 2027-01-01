@@ -149,3 +149,22 @@ test("6 Arise Notetaker, layout D: recording takes the whole screen with the tim
   assert.match(src, /setWave\(\(w\) => \[\.\.\.w\.slice\(1\), level\]\)/, "the waveform is the microphone's real level");
   assert.match(src, /for \(const x of r\.segments!\) by\.set\(x\.idx, x\)/, "a line sent twice shows once");
 });
+
+test("7 Yoga, D as the home page and C as the menu: today's flow big, flow cards by time of day, the session on D", async () => {
+  const { yogaToday, YOGA_SHELVES } = await import("../shared/yogaPlus");
+  const { sessionsIn, SESSION_BY_ID } = await import("../shared/fitSessions");
+  const list = sessionsIn("yoga");
+  assert.equal(yogaToday(list, "yoga-core", 8, []).id, "yoga-core", "the challenge's day comes first");
+  assert.equal(yogaToday(list, undefined, 7, []).id, "yoga-morning");
+  assert.equal(yogaToday(list, undefined, 21, []).id, "yoga-bedtime");
+  assert.equal(yogaToday(list, undefined, 14, ["yoga-hips"]).id, "yoga-hips", "a favorite in the middle of the day");
+  for (const ids of Object.values(YOGA_SHELVES)) for (const id of ids) assert.ok(SESSION_BY_ID.get(id), id);
+  const src = readFileSync("client/src/pages/fit/YogaIos.tsx", "utf8");
+  assert.match(src, /<IosNav title="Yoga"/);
+  for (const id of ["yoga-start", "yoga-sheet", "yoga-tab-today", "yoga-tab-flows", "yoga-tab-progress", "yoga-flow", "yoga-fav", "yoga-remind-on", "yoga-build-float"]) assert.ok(src.includes(`"${id}"`), id);
+  assert.match(src, /<SessionPlayer session=\{playing\} ios=\{\{ accent: YOGA_ACCENT, title: "Yoga" \}\}/);
+  const player = readFileSync("client/src/pages/fit/FitSession.tsx", "utf8");
+  assert.match(player, /\{session\.name\.toUpperCase\(\)\} · \{i \+ 1\} OF \{session\.phases\.length\}/);
+  assert.match(player, />Up next</);
+  assert.match(readFileSync("client/src/pages/fit/FitApps.tsx", "utf8"), /props\.kind === "yoga" && props\.inline && title === "Yoga"/);
+});

@@ -89,3 +89,19 @@ export function cleanYogaPlan(raw: unknown): YogaPlan | undefined {
   const remind = r.remind && typeof r.remind === "object" ? { on: r.remind.on === true, time: typeof r.remind.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.remind.time) ? r.remind.time : "07:00" } : undefined;
   return favs.length || challenge || remind ? { favs, ...(challenge ? { challenge } : {}), ...(remind ? { remind } : {}) } : undefined;
 }
+
+// ── The owner's pick, Dec 31, 2026: D as home (today's flow) and C as the menu (flows by time of day) ──
+export type YogaShelf = "morning" | "stretch" | "strength" | "sleep";
+/** C's chips: flows by the part of the day they're for. */
+export const YOGA_SHELVES: Record<YogaShelf, string[]> = {
+  morning: ["yoga-morning", "yoga-power"],
+  stretch: ["yoga-flex", "yoga-hips", "yoga-back", "yoga-runner", "yoga-lifter"],
+  strength: ["yoga-power", "yoga-core"],
+  sleep: ["yoga-bedtime"],
+};
+/** The flow for right now: the challenge's day, else one that fits the time of day (a favorite at midday). */
+export function yogaToday(list: Session[], challengeFlow: string | undefined, hour: number, favs: string[]): Session {
+  if (challengeFlow && SESSION_BY_ID.get(challengeFlow)) return SESSION_BY_ID.get(challengeFlow)!;
+  const id = hour < 11 ? "yoga-morning" : hour >= 20 ? "yoga-bedtime" : favs.find((f) => list.some((x) => x.id === f)) ?? (hour < 16 ? "yoga-back" : "yoga-flex");
+  return list.find((x) => x.id === id) ?? list[0];
+}
