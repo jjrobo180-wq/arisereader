@@ -13,7 +13,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { goToSignIn } from "@/lib/hubs";
-import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
+import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, runningProgram, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
 import { useFitData, useLibrary, type Update } from "./fitStore";
 import { ExerciseDetail, Library, LiveWorkout, ProgramDetail, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
@@ -94,7 +94,7 @@ function TodayTab({ layout, data, update, onApp, onAllApps, onStartProgram, onSe
   const t = totals(data.foods.filter((f) => f.date === today));
   const g = dayGoals(data, latestKg(data));
   const s = streak({ ...data, workouts: data.workouts.filter(isWorkout) });
-  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const next = prog && data.program ? nextProgramDay(prog, data.program.done) : null;
   const hour = new Date().getHours();
   // Today's form tip: from the next workout when there is one, otherwise from the whole catalog.
@@ -525,7 +525,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   useEffect(() => { if (!loaded) return; return watchActions((actions) => update((d) => applyWatchActions(d, actions))); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (embed) return; const was = document.documentElement.style.background; document.documentElement.style.background = C.bg; return () => { document.documentElement.style.background = was; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const startProgram = () => {
-    const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined; if (!prog || !data.program) return;
+    const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined; if (!prog || !data.program) return;
     const next = nextProgramDay(prog, data.program.done);
     setActive(startWorkout({ name: `${prog.name}: ${next.day.name}`, programId: prog.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) }));
   };
@@ -571,7 +571,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     const a = pending; setPending(null);
     if (a === "workout") {
       if (active) { say("Your workout is already going."); return; }
-      if (data.program) startProgram(); else setActive(smartWorkoutNow(data, list));
+      if (runningProgram(data)) startProgram(); else setActive(smartWorkoutNow(data, list));
       haptic("medium");
     } else if (a === "water") {
       const ml = data.profile.units === "kg" ? 250 : 237;

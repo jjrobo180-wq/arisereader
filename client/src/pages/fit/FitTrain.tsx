@@ -3,7 +3,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock3, Dumbbell, Flame, History, MapPin, Minus, Pause, Play, PlayCircle, Plus, ScanEye, ScanLine, Search, Sparkles, Timer, Trash2, Trophy } from "lucide-react";
 import {
-  CATALOG, CATALOG_BY_ID, PROGRAMS, PROGRAM_BY_ID, dayKey, e1rm, fromKg, lastTime, newRecords, nextProgramDay, nextTime, plates, records, repRange, templateAfterWorkout, uid,
+  CATALOG, CATALOG_BY_ID, PROGRAMS, PROGRAM_BY_ID, dayKey, e1rm, fromKg, lastTime, newRecords, nextProgramDay, nextTime, pauseProgram, plates, records, repRange, runningProgram, startProgram, templateAfterWorkout, uid,
   type FitData, type FitExercise, type Program, type Routine, type Units, type Workout,
 } from "@shared/fit";
 import { videoFor } from "@shared/fitVideos";
@@ -26,7 +26,7 @@ import { gymLabel } from "@shared/fitGym";
 import { saveMindful, saveToHealth } from "./fitNative";
 import type { LibraryExercise, Update } from "./fitStore";
 import { CoverCard, VideoPlayer, VideoThumb } from "./FitVideo";
-import { ProgramBrowser } from "./FitProgramList";
+import { ProgramBrowser, ProgramNow } from "./FitProgramList";
 import { fmtReps, programTag } from "@shared/fitPrograms";
 import { PlusTag, usePlus } from "./FitPlus";
 import { Btn, C, Card, Chips, FitPlainCtx, Sheet, Spark, Title, fmtDur, fmtNum, glowBg, inputCls, inputStyle, display, stagger, Layer, font, haptic} from "./fitUi";
@@ -440,9 +440,13 @@ export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { 
       </button></li>; })}</ul></Card></div>)}
     {watch && <ExerciseDetail ex={watch} data={data} onClose={() => setWatch(null)} />}
     <div className="sticky bottom-0 mt-6 space-y-2 pb-2 pt-3" style={{ background: C.bg }}>
-      {on ? <><Btn onClick={onStartDay} className="w-full" testId="fit-program-next"><Play className="h-5 w-5" />Start next workout</Btn>
-        <Btn kind="danger" className="w-full" onClick={() => { if (window.confirm(`Stop ${p.name}? Your workouts stay in your history.`)) update((x) => ({ ...x, program: undefined })); }}>Stop this program</Btn></>
-        : <Btn onClick={() => { update((x) => ({ ...x, program: { id: p.id, started: new Date().toISOString(), done: [] } })); }} className="w-full" testId="fit-program-start">{data.program ? "Switch to this program" : "Start this program"}</Btn>}
+      {on ? <>{data.program?.paused ? <Btn onClick={() => update((x) => pauseProgram(x, false))} className="w-full" testId="fit-program-resume"><Play className="h-5 w-5" />Resume this program</Btn>
+          : <Btn onClick={onStartDay} className="w-full" testId="fit-program-next"><Play className="h-5 w-5" />Start next workout</Btn>}
+        <div className="grid grid-cols-2 gap-2">
+          {!data.program?.paused && <Btn kind="soft" className="w-full" onClick={() => update((x) => pauseProgram(x, true))} testId="fit-program-pause">Pause</Btn>}
+          <Btn kind="danger" className={`w-full ${data.program?.paused ? "col-span-2" : ""}`} onClick={() => { if (window.confirm(`End ${p.name}? Your workouts stay in your history.`)) update((x) => ({ ...x, program: undefined })); }} testId="fit-program-end">End program</Btn>
+        </div></>
+        : <Btn onClick={() => { if (data.program && !window.confirm(`Switch to ${p.name}? ${PROGRAM_BY_ID.get(data.program.id)?.name ?? "Your current program"} ends; its workouts stay in your history.`)) return; update((x) => startProgram(x, p.id)); }} className="w-full" testId="fit-program-start">{data.program ? "Switch to this program" : "Start this program"}</Btn>}
     </div>
   </Sheet>;
 }
@@ -534,9 +538,16 @@ export function TrainTab({ data, update, list, onStart, say, onCoach, onGyms, on
   const plain = useContext(FitPlainCtx);
   useEffect(() => { if (!goto || goto === "all") return; const t = window.setTimeout(() => document.getElementById(`fit-train-${goto}`)?.scrollIntoView({ block: "start" }), 60); return () => window.clearTimeout(t); }, [goto]);
   const find = (id: string) => list.find((e) => e.id === id) ?? libraryFallback().find((e) => e.id === id);
-  const active = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const active = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const next = active && data.program ? nextProgramDay(active, data.program.done) : null;
   const startDay = () => { if (!active || !next) return; onStart(startWorkout({ name: `${active.name}: ${next.day.name}`, programId: active.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) })); setProg(null); };
+  // Workout programs on a page of their own (the owner, Jan 1, 2027: "give programs its own page and not a shared
+  // one"): the one you're on, with Pause, Switch and End, then every program.
+  if (goto === "programs") return <div data-testid="fit-programs-page">
+    <ProgramNow data={data} update={update} onOpen={setProg} onStartDay={startDay} />
+    <ProgramBrowser programs={PROGRAMS} data={data} onOpen={setProg} open />
+    {prog && <ProgramDetail p={prog} data={data} update={update} list={list} onClose={() => setProg(null)} onStartDay={startDay} />}
+  </div>;
   return <div>
     {/* Small buttons in one row, so today's workout below is on screen without scrolling (Nov 29, 2026):
         Ask Fit, your gym (workouts use only its equipment), scanning a machine, gyms near you, maxes, templates. */}

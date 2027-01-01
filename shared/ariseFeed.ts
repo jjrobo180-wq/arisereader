@@ -247,7 +247,7 @@ export function realCards(x: FeedCtx): FeedCard[] {
 
   // Today's workout, when nothing's logged yet: the next day of their Cooked program, or one to do now.
   const moved = movedToday(f, fit, T);
-  const prog = fit?.program?.id ? PROGRAM_BY_ID.get(fit.program.id) : undefined;
+  const prog = fit?.program?.id && !fit.program.paused ? PROGRAM_BY_ID.get(fit.program.id) : undefined;
   if (prog && !moved) {
     const nx = nextProgramDay(prog, arr(fit.program.done));
     out.push(card({ id: `program:${T}`, kind: "program", cat: "fit", kicker: `${prog.name} · Week ${nx.week}`, title: nx.day.name, chips: nx.day.items.slice(0, 6).map((i) => `${i.sets}×${i.reps}`), body: `${nx.day.items.length} exercises. Your next day in Cooked.`, source: "Cooked · Program", open: "cooked", doneable: false, snoozable: true }));

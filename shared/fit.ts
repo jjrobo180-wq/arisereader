@@ -40,7 +40,7 @@ export type FitData = {
   profile: Profile;
   workouts: Workout[];
   routines: Routine[];
-  program?: { id: string; started: string; done: string[] };
+  program?: { id: string; started: string; done: string[]; /** Paused since then: no program days are due until it's resumed. */ paused?: string };
   foods: FoodEntry[];
   recentFoods: Omit<FoodEntry, "id" | "date" | "meal">[];
   water: Record<string, number>;
@@ -157,7 +157,7 @@ export function cleanFit(raw: any): FitData {
     exercises: (Array.isArray(r?.exercises) ? r.exercises : []).slice(0, 30).map((e: any, ei: number): RoutineItem => ({ id: str(e?.id, 40) || `${rid}-${ei}`, exId: str(e?.exId, 80), name: str(e?.name, 80), sets: num(e?.sets, 1, 20, 3), reps: str(e?.reps, 12) || "8-12", rest: num(e?.rest, 0, 900, 90),
       ...(Number(e?.weight) > 0 ? { weight: num(e.weight, 0, 2000) } : {}), ...(e?.note ? { note: str(e.note, 120) } : {}) })),
     ...(r?.note ? { note: str(r.note, 300) } : {}), ...(r?.used && day(String(r.used).slice(0, 10)) ? { used: String(r.used).slice(0, 10) } : {}), ...(Number(r?.uses) > 0 ? { uses: num(r.uses, 0, 100000) } : {}) }; });
-  if (raw.program?.id) d.program = { id: str(raw.program.id, 40), started: str(raw.program.started, 30), done: (Array.isArray(raw.program.done) ? raw.program.done : []).slice(-500).map((x: unknown) => str(x, 60)) };
+  if (raw.program?.id) d.program = { id: str(raw.program.id, 40), started: str(raw.program.started, 30), done: (Array.isArray(raw.program.done) ? raw.program.done : []).slice(-500).map((x: unknown) => str(x, 60)), ...(raw.program.paused ? { paused: str(raw.program.paused, 30) } : {}) };
   const food = (f: any) => ({ name: str(f?.name, 120) || "Food", kcal: num(f?.kcal, 0, 10000), p: num(f?.p, 0, 1000), c: num(f?.c, 0, 1500), f: num(f?.f, 0, 1000), servings: num(f?.servings, 0.05, 50, 1), ...(f?.serving ? { serving: str(f.serving, 60) } : {}), ...(f?.note ? { note: str(f.note, 300) } : {}), ...foodNutrients(f?.n) });
   d.foods = (Array.isArray(raw.foods) ? raw.foods : []).slice(-LIMITS.foods).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) }));
   d.recentFoods = (Array.isArray(raw.recentFoods) ? raw.recentFoods : []).slice(0, LIMITS.recent).map(food);
@@ -583,6 +583,21 @@ export const PROGRAMS: Program[] = [
   ...MORE_PROGRAMS,
 ];
 export const PROGRAM_BY_ID = new Map(PROGRAMS.map((p) => [p.id, p]));
+
+/** The program being followed now: none while it's paused (Jan 1, 2027: end, pause or switch a program). */
+export function runningProgram(d: Pick<FitData, "program">): FitData["program"] {
+  return d.program && !d.program.paused ? d.program : undefined;
+}
+/** Pause or resume the current program. */
+export function pauseProgram<T extends Pick<FitData, "program">>(d: T, on: boolean, now = new Date()): T {
+  if (!d.program) return d;
+  const { paused: _was, ...rest } = d.program;
+  return { ...d, program: on ? { ...rest, paused: now.toISOString() } : rest };
+}
+/** Start a program, or switch to another (the one you were on ends; its workouts stay in your history). */
+export function startProgram<T extends Pick<FitData, "program">>(d: T, id: string, now = new Date()): T {
+  return { ...d, program: { id, started: now.toISOString(), done: [] } };
+}
 
 /** The next day to do in a program: the one after the last finished day, round and round. */
 export function nextProgramDay(p: Program, done: string[]): { day: ProgramDay; index: number; week: number } {

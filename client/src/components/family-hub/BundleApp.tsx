@@ -57,12 +57,12 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
   const body = (id: FamilySection): ReactNode => {
     if (id === "grocery") return <KitchenShop {...p} />;
     if (id === "meals") return <KitchenPlan {...p} />;
-    if (id === "arise-bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
+    if (id === "arise-bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Linked accounts…</p>}><BankApp /></Suspense>;
     if (LIFE_VIEWS[id]) return LIFE_VIEWS[id]!(p);
     if (isKitLifeId(id) && kitDef(id)) return <KitPlugin key={id} def={kitDef(id)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={p.today} makeId={p.makeId} say={p.say} />;
     return null;
   };
-  const tabLabel = (id: FamilySection) => id === "arise-bank" ? "Arise Bank" : id === "grocery" ? "Shopping list" : id === "meals" ? "Plan" : id === "recipes" ? "Recipes" : labelOf(bundle, id);
+  const tabLabel = (id: FamilySection) => id === "arise-bank" ? "Linked accounts" : id === "grocery" ? "Shopping list" : id === "meals" ? "Plan" : id === "recipes" ? "Recipes" : labelOf(bundle, id);
 
   /** Money is in the site's new look (Dec 7, 2026): quiet type and hairlines, underlined tabs, and every dialog opens
    *  as a page with Back (ModalPageCtx) instead of a pop-up. */

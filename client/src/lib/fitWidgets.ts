@@ -1,6 +1,6 @@
 // What the Cooked widgets show (client/src/lib/widgets.ts sends it to the iPhone): a simple and a detailed
 // widget for each slot below. Pure, so it's tested.
-import { CATALOG_BY_ID, PROGRAM_BY_ID, fromKg, goals, nextProgramDay, streak, type FitData } from "@shared/fit";
+import { CATALOG_BY_ID, PROGRAM_BY_ID, fromKg, goals, nextProgramDay, runningProgram, streak, type FitData } from "@shared/fit";
 import { fastingStatus } from "@shared/fitNutrition";
 import { dayGoals, vacationPhase } from "@shared/fitVacation";
 import { dayKey } from "@shared/fit";
@@ -52,7 +52,7 @@ export function fitWidgetSlots(data: FitData, kg: number | undefined, now = Date
     lines: ws.slice(-5).reverse().map((w) => `${w.date.slice(5)}  ${conv(w.kg)} ${wUnit}`) });
   const fast = fastingStatus(data.fasting, now);
   slots.push({ id: "fit.fast", title: "Fasting", value: fast.active ? (fast.done ? "Done" : `${Math.floor(fast.elapsedMs / 36e5)}h ${Math.floor(fast.elapsedMs / 6e4) % 60}m`) : "Not fasting", detail: fast.active ? (fast.done ? "Goal reached" : "Ends soon") : `${fast.goalH}h plan`, tint: "#14b8a6", progress: fast.active ? fast.pct : 0, until: fast.active && !fast.done ? fast.endsAt : undefined });
-  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const next = prog && data.program ? nextProgramDay(prog, data.program.done) : null;
   slots.push({ id: "fit.next", title: "Next workout", value: next ? next.day.name.slice(0, 18) : "Rest day", detail: next && prog ? `${prog.name} · week ${next.week}` : "Pick a program in the app", tint: "#ef4444",
     lines: next ? next.day.items.slice(0, 8).map((i) => `${CATALOG_BY_ID.get(i.exId)?.name ?? i.exId} · ${i.sets}x${i.reps}`) : [] });
@@ -163,7 +163,7 @@ export function fitWidgetData(data: FitData, kg: number | undefined, now = Date.
   const moves = [...data.workouts.map((w) => ({ day: localDay(w.date), secs: w.secs })), ...(data.runs ?? []).map((x) => ({ day: localDay(x.date), secs: x.secs }))];
   const mins = week.map((k, i) => (i > dow ? -1 : r(moves.filter((m) => m.day === k).reduce((a, m) => a + m.secs, 0) / 60)));
   const sessions = moves.filter((m) => week.indexOf(m.day) >= 0 && week.indexOf(m.day) <= dow).length;
-  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const next = prog && data.program ? nextProgramDay(prog, data.program.done) : null;
   const lw = [...data.workouts].sort((a, b) => a.date.localeCompare(b.date)).pop();
   const ago = (iso: string) => { const n = Math.round((Date.parse(`${today}T12:00:00`) - Date.parse(`${localDay(iso)}T12:00:00`)) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : `${n} days ago`; };

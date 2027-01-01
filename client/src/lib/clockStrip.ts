@@ -361,6 +361,12 @@ function pageTop(el: Element, win: Window): number {
   return y;
 }
 
+/** A short message over the page (role "status" or "alert", or marked data-clock-skip), not a page-sized part. */
+export function isMessage(el: Element, win: Window): boolean {
+  const m = el.closest('[role="status"], [role="alert"], [data-clock-skip]');
+  return !!m && rectOf(m).height < win.innerHeight * 0.5;
+}
+
 /** Whether `el`, drawn at the point just under the strip, is part of "the page" there (see the top of this file). */
 function isSurface(el: Element, y: number, stripH: number, win: Window): boolean {
   const r = rectOf(el), vw = win.innerWidth, vh = win.innerHeight;
@@ -514,6 +520,9 @@ function paintAt(doc: Document, x: number, y: number, stripH: number, depth = 0,
   for (const el of doc.elementsFromPoint(x, y)) {
     if (el === doc.body || el === doc.documentElement) break;
     try {
+      // A message floating over the page ("Logged Smash burgers to Food Diary.") is never the page: the strip turned
+      // the message's navy behind the clock (the owner, Jan 1, 2027: "this weird blue thing shows up").
+      if (isMessage(el, win)) continue;
       const surface = isSurface(el, y, stripH, win);
       if (!through && !surface) continue;
       const cs = getComputedStyle(el);
