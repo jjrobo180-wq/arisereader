@@ -1,9 +1,9 @@
-// Cooked's look: bold condensed headings (Barlow Condensed), one blaze-orange accent, and motion
+// Arise's look: bold condensed headings (Barlow Condensed), one blaze-orange accent, and motion
 // on everything (screens slide in, rings and bars fill, the hero card shines). Two modes: Light, the
 // default (clean white cards on soft gray), and Dark (graphite, or true black); "Auto" follows the
 // iPhone. Nine color themes (Ember, the original orange, and Volt, Ocean, Aqua, Berry, Violet, Gold,
 // Crimson, Mono) change the accent and the glow in both modes. Every color is a CSS variable, so a
-// change repaints the whole app at once. Shared by Cooked and Cooked PT.
+// change repaints the whole app at once. Shared by Arise and Personal Training.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Moon, Smartphone, Sun, X } from "lucide-react";
@@ -37,7 +37,7 @@ const vars = (t: Record<string, string>) => Object.entries(t).map(([k, x]) => `-
 // is showing, so the rest of the site keeps its own once you leave.
 const BASE_CSS = `:root{${vars(TOKENS.light)}}[data-fit-theme="light"]{color-scheme:light}[data-fit-theme="dark"]{${vars(TOKENS.dark)};color-scheme:dark}`;
 
-// ——— Layouts: type, shape and surfaces (fitThemes.ts), set on the page while Cooked shows ————————————
+// ——— Layouts: type, shape and surfaces (fitThemes.ts), set on the page while Arise shows ————————————
 const RADII = [6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24];
 /** Tailwind's rounded-[Npx] corners, scaled by the layout (Athletic keeps them as they are). */
 const ROUND_CSS = RADII.map((n) => `[data-fit-layout] .rounded-\\[${n}px\\]{border-radius:calc(${n}px * var(--fit-rk))}`).join("");
@@ -50,7 +50,7 @@ const LAYOUT_CSS = `:root{--fit-display:${LAYOUTS.athletic.display};--fit-font:$
   + ROUND_CSS;
 
 // ——— Inside Todo Super App ——————————————————————————————————————————————————————————————————————————
-// Cooked and Cooked PT are also plugins inside Todo Super App (shared/superApps.ts). There they wear To Do's
+// Cooked and Personal Training are also plugins inside Todo Super App (shared/superApps.ts). There they wear To Do's
 // look, over whatever was picked in the app itself: To Do's page color, white cards with a hairline edge,
 // its violet and its Barlow type, in To Do's Day or Night (pages/todoNight.css). Set on the page only
 // while one of them is showing (useDuoLook), so the Cooked apps keep their own look everywhere else.
@@ -104,9 +104,9 @@ export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.l
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[14px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[16px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[18px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[20px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[14px\\]{border-radius:1.25rem}`
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[12px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[12px\\]{border-radius:.75rem}`
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
-/** True inside Todo Super App (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
+/** True inside Todo Super App (Cooked and Personal Training as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
-/** The app's name as the person sees it: "Todo Super App" inside To Do, "Cooked" in the Cooked app. */
+/** The app's name as the person sees it: "Todo Super App" inside To Do, "Cooked" in the Arise app. */
 export function AppName() { return <>{useContext(InDuoCtx) ? "Todo Super App" : "Cooked"}</>; }
 /** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
  *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
@@ -118,12 +118,12 @@ export const FitPlainCtx = createContext(false);
  *  screen of the same name doesn't say it a second time (the owner's audit, Dec 13, 2026). */
 export const FitTitleCtx = createContext("");
 /** The app's name where people read it: "Arise Health & Fitness" inside Todo Super App (Nov 24, 2026), "Cooked" in the
- *  Cooked app itself. `short` is for sentences ("Health & Fitness"). */
+ *  Arise app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
   const duo = useContext(InDuoCtx);
   return duo ? { name: "Arise Health & Fitness", short: "Health & Fitness", duo } : { name: "Cooked", short: "Cooked", duo };
 }
-/** To Do's Day or Night while Cooked or Cooked PT shows inside it; null on their own. */
+/** To Do's Day or Night while Cooked or Personal Training shows inside it; null on their own. */
 let duoLook: "light" | "dark" | null = null;
 export const inDuo = () => duoLook !== null;
 
@@ -181,7 +181,7 @@ export function setThemeChoice(c: ThemeChoice) { try { localStorage.setItem(THEM
 const PALETTE_KEY = "arise-fit-palette", BLACK_KEY = "arise-fit-black";
 export const paletteChoice = (): PaletteId => { try { const x = localStorage.getItem(PALETTE_KEY) as PaletteId | null; return x && x in PALETTES ? x : "ember"; } catch { return "ember"; } };
 const LAYOUT_KEY = "arise-fit-layout";
-/** Layouts are Cooked's (Cooked PT shares these styles but keeps its own look). */
+/** Layouts are Arise's (Personal Training shares these styles but keeps its own look). */
 let layoutsOn = false;
 export const layoutChoice = (): LayoutId => { try { const x = localStorage.getItem(LAYOUT_KEY) as LayoutId | null; return x && x in LAYOUTS ? x : "athletic"; } catch { return "athletic"; } };
 /** A new layout also brings the color theme it was drawn with (the color can be changed after). */
@@ -205,7 +205,7 @@ export function setPalette(p: PaletteId) { try { localStorage.setItem(PALETTE_KE
 export function setTrueBlack(on: boolean) { try { localStorage.setItem(BLACK_KEY, on ? "1" : "0"); } catch { /* private mode */ } applyTheme(); }
 /** The accent showing now as #rrggbb, for things that can't take a CSS variable (map lines, canvas). */
 export const accentNow = () => duoLook ? DUO_TOKENS[duoLook].accent : PALETTES[paletteChoice()][resolvedTheme()][0];
-/** Cooked or Cooked PT inside Todo Super App: To Do's look on the page while it shows (null: their own). */
+/** Cooked or Personal Training inside Todo Super App: To Do's look on the page while it shows (null: their own). */
 export function useDuoLook(mode: "light" | "dark" | null) {
   useEffect(() => {
     if (!mode) return;
@@ -232,8 +232,8 @@ export function useFitTheme(): [ThemeChoice, "light" | "dark", (c: ThemeChoice) 
   }, []);
   return [themeChoice(), resolvedTheme(), setThemeChoice];
 }
-/** Appearance: Light, Dark or Auto; a color theme; and true black for Dark (Settings in Cooked,
- * Business in Cooked PT). Each choice previews in its own colors. */
+/** Appearance: Light, Dark or Auto; a color theme; and true black for Dark (Settings in Arise,
+ * Business in Personal Training). Each choice previews in its own colors. */
 export function ThemePicker({ testId = "fit-theme" }: { testId?: string }) {
   const [choice, shown, setChoice] = useFitTheme();
   const pal = paletteChoice(), black = trueBlack();

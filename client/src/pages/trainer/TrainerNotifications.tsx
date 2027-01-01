@@ -1,4 +1,4 @@
-// Cooked PT → Notifications: reminders before each booked session, a daily "plan your day", and which
+// Personal Training → Notifications: reminders before each booked session, a daily "plan your day", and which
 // alerts from clients the server sends. Session reminders are kept in step with the schedule while the
 // app is open (useSessionReminders). Rules: shared/trainerReminders.ts and shared/fitPush.ts.
 import { useEffect, useState } from "react";
@@ -46,7 +46,7 @@ export function TrainerNotificationsSheet({ onClose }: { onClose: () => void }) 
   const [r, setR] = useState<TrainerReminders>(readTrainerReminders);
   const [msg, setMsg] = useState("");
   const push = usePushPrefs();
-  const save = (next: TrainerReminders) => { setR(next); writeTrainerReminders(next); window.dispatchEvent(new Event("trainer-reminders-changed")); setMsg(canUseNative() ? "Saved." : "Saved. Reminders ring on the Cooked PT iPhone app."); };
+  const save = (next: TrainerReminders) => { setR(next); writeTrainerReminders(next); window.dispatchEvent(new Event("trainer-reminders-changed")); setMsg(canUseNative() ? "Saved." : "Saved. Reminders ring on the Personal Training iPhone app."); };
   const paused = r.paused || (push.prefs ? !push.prefs.all : false);
   const pauseAll = (on: boolean) => { save({ ...r, paused: on }); if (push.prefs) void push.save({ ...push.prefs, all: !on }); };
   return <Sheet title="Notifications" onClose={onClose} testId="tr-notifications">
@@ -67,7 +67,7 @@ export function TrainerNotificationsSheet({ onClose }: { onClose: () => void }) 
     <PushPrefsList app="trainer" prefs={push.prefs} save={push.save} />
     {push.err && <p className="mt-2 px-1 text-[13px]" style={{ color: C.red }}>{push.err}</p>}
 
-    {canUseNative() && <Btn kind="soft" className="mt-4 w-full" onClick={async () => setMsg((await testNotification("Cooked PT")) ? "A test notification is coming in 5 seconds." : "Notifications are off for Cooked PT. Turn them on in Settings → Notifications → Cooked PT.")}>Send a test notification</Btn>}
+    {canUseNative() && <Btn kind="soft" className="mt-4 w-full" onClick={async () => setMsg((await testNotification("Personal Training")) ? "A test notification is coming in 5 seconds." : "Notifications are off for Personal Training. Turn them on in Settings → Notifications → Personal Training.")}>Send a test notification</Btn>}
     {msg && <p className="mt-3 rounded-[10px] px-3 py-2 text-[13px]" style={{ background: C.card, color: C.steel }}>{msg}</p>}
   </Sheet>;
 }

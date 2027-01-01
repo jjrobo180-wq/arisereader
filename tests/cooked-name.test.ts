@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 
-const FULL = "Cooked Fitness by Arise: Premium All in one Health & Fitness App";
+// The Cooked name is gone from the app (the owner, Jan 1, 2027: "It's not called cooked anymore").
+const FULL = "Arise Health & Fitness: Premium All in one Health & Fitness App";
 const read = (p: string) => readFileSync(p, "utf8");
 
 test("Cooked's own subscription page shows the full Cooked Fitness by Arise name; Todo Super App Unlimited doesn't list Cooked", () => {
@@ -28,8 +29,8 @@ test("no website page still says Cooked+", () => {
 test("the in-app upgrade sheet and popup use the new name", () => {
   const plus = read("client/src/pages/fit/FitPlus.tsx");
   assert.ok(!/<Sheet title="Cooked\+"/.test(plus));
-  assert.match(plus, /part of Cooked\(\\\+\| Fitness\)/);
-  assert.ok(read("client/src/pages/fit/FitApp.tsx").includes('intro={isNativeApp() ? "Cooked Fitness by Arise is free to use.'));
+  assert.match(plus, /part of \(Arise\|Cooked\)\(\\\+\| Fitness\| Health\)/);
+  assert.ok(read("client/src/pages/fit/FitApp.tsx").includes('intro={isNativeApp() ? "Arise Health & Fitness is free to use.'));
 });
 
 test("All Access perks are the app name, then a smaller description", () => {

@@ -93,7 +93,7 @@ test("add food pins its tabs and search box on top, and the Add button at the bo
   const f = read("client/src/pages/fit/FitFood.tsx");
   const main = f.slice(f.indexOf("onClose={onClose} testId=\"fit-add-food\""));
   assert.match(main, /testId="fit-add-food" tall top=\{<>\s*<Chips label="How to add"/);
-  assert.match(main, /\{tab === "search" && <div className="relative mt-3">[\s\S]*?data-testid="fit-food-search" \/><\/div>\}\s*<\/>\}/, "the search box is in the pinned part");
+  assert.match(main, /\{tab === "search" && <div className="relative mt-3">[\s\S]*?data-testid="fit-food-search" \/>[\s\S]*?data-testid="fit-food-barcode">[\s\S]*?<\/button><\/div>\}\s*<\/>\}/, "the search box (with its barcode button) is in the pinned part");
   assert.match(main, /footer=\{tab === "quick" \? <Btn type="submit" form="fit-quick-form" /, "quick add's button is pinned");
   assert.match(main, /<form id="fit-quick-form" /, "Enter in a box still submits");
   const picked = f.slice(f.indexOf("if (picked) {"), f.indexOf("onClose={onClose} testId=\"fit-add-food\""));

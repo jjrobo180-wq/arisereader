@@ -3,8 +3,8 @@
 //
 // First come the real things that need you, most urgent first: overdue and today's to-dos (LifeHub, WorkHub and
 // FamilyHub), medicines due, today's events, chores, the verse of the day and today's Bible reading, water, food
-// (today's calories and protein from Cooked's food diary, the LifeHub diary and Apple Health, and the meal to log
-// now), today's workout (Cooked's program, or one to do now), move goals, sleep, a weigh-in that's due, habits,
+// (today's calories and protein from Arise's food diary, the LifeHub diary and Apple Health, and the meal to log
+// now), today's workout (Arise's program, or one to do now), move goals, sleep, a weigh-in that's due, habits,
 // bills, the week's to-dos and events, check-ins, birthdays, countdowns, upkeep, goals, savings jars, measures, and
 // an episode from the person's own podcasts.
 // Then it keeps going forever, about 30 cards a page: Bible verses and whole chapters (KJV), quotes, new podcasts
@@ -64,7 +64,7 @@ export type FeedCtx = {
   score?: LifeScoreResult | null;
   stats?: { insights: string[]; records: { label: string; value: string; when: string }[]; sections: { id: string; name: string; stats: { label: string; value: string; sub?: string }[] }[] } | null;
   podcasts?: FeedEpisode[];
-  /** Cooked's data (food diary, workouts, program, weights), when the person uses it. */ fit?: any;
+  /** Arise's data (food diary, workouts, program, weights), when the person uses it. */ fit?: any;
   name?: string;
 };
 
@@ -108,10 +108,10 @@ const me = healthMe;
 /** The meal to log at this hour. */
 export const mealAt = (hour: number): FitMeal => (hour < 10.5 ? "breakfast" : hour < 15 ? "lunch" : hour < 17 ? "snack" : hour < 21.5 ? "dinner" : "snack");
 const MEAL_NAME: Record<FitMeal, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
-/** Whether Cooked is the person's food diary (they've logged there or set it up). */
+/** Whether Arise is the person's food diary (they've logged there or set it up). */
 export const usesCooked = (fit: any) => !!fit && (arr(fit.foods).length > 0 || !!fit.onboarded || !!fit.profile?.kcalGoal);
 
-/** Everything eaten today, from Cooked, the LifeHub diary and Apple Health, with the goals. */
+/** Everything eaten today, from Arise, the LifeHub diary and Apple Health, with the goals. */
 export function foodToday(f: any, fit: any, T: string) {
   const mid = me(f);
   const items: { name: string; meal: FitMeal; kcal: number; p: number; c: number; fat: number }[] = [];
@@ -233,34 +233,34 @@ export function realCards(x: FeedCtx): FeedCard[] {
     out.push(card({ id: "sleep", kind: "sleep", cat: "health", kicker: "Last night", title: `${Math.floor(hrs)} h ${Math.round((hrs % 1) * 60)} min asleep`, body: hrs >= 7 ? "In the 7 to 9 hour range adults need." : `${Math.round((7 - hrs) * 60)} minutes short of 7 hours. An earlier wind-down tonight helps.`, chips: [...(h.deep ? [`${h.deep} min deep`] : []), ...(h.rem ? [`${h.rem} min REM`] : [])], source: "Apple Health", doneable: false, snoozable: false }));
   }
 
-  // Food: today so far, and the meal to log now (Cooked's diary, the LifeHub diary, Apple Health).
+  // Food: today so far, and the meal to log now (Arise's diary, the LifeHub diary, Apple Health).
   const fit = x.fit, hour = (x.now ?? new Date()).getHours() + (x.now ?? new Date()).getMinutes() / 60;
   const food = foodToday(f, fit, T);
   const left = food.goal - food.kcal;
   out.push(card({ id: `foodday:${T}`, kind: "foodday", cat: "food", kicker: "Food today", title: food.kcal ? (left >= 0 ? `${left.toLocaleString("en-US")} calories left` : `${(-left).toLocaleString("en-US")} over your goal`) : "Nothing logged yet today",
     big: food.kcal.toLocaleString("en-US"), sub: `of ${food.goal.toLocaleString("en-US")} cal`, pct: Math.min(100, Math.round((food.kcal / food.goal) * 100)),
     macros: [{ label: "Protein", v: food.p, goal: food.goals.p, unit: "g" }, { label: "Carbs", v: food.c, goal: food.goals.c, unit: "g" }, { label: "Fat", v: food.fat, goal: food.goals.fat, unit: "g" }],
-    body: food.fromApple ? "From Apple Health." : food.items.length ? (["breakfast", "lunch", "dinner", "snack"] as FitMeal[]).filter((m) => food.meals.has(m)).map((m) => `${MEAL_NAME[m]}: ${food.items.filter((i) => i.meal === m).map((i) => i.name).slice(0, 4).join(", ")}`).join("\n") : "Log what you eat and it shows up here, in Cooked and in Life Score.",
-    source: usesCooked(fit) ? "Cooked · Food diary" : "Health · Food diary", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
+    body: food.fromApple ? "From Apple Health." : food.items.length ? (["breakfast", "lunch", "dinner", "snack"] as FitMeal[]).filter((m) => food.meals.has(m)).map((m) => `${MEAL_NAME[m]}: ${food.items.filter((i) => i.meal === m).map((i) => i.name).slice(0, 4).join(", ")}`).join("\n") : "Log what you eat and it shows up here, in Arise and in Life Score.",
+    source: usesCooked(fit) ? "Arise · Food diary" : "Health · Food diary", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
   const slot = mealAt(hour);
-  if (!food.meals.has(slot) || slot === "snack") out.push(card({ id: `foodlog:${T}:${slot}`, kind: "foodlog", cat: "food", kicker: `Log ${MEAL_NAME[slot].toLowerCase()}`, title: slot === "snack" ? "Had a snack?" : `What did you have for ${slot}?`, meal: slot, source: usesCooked(fit) ? "Cooked · Food diary" : "Health · Food diary", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
+  if (!food.meals.has(slot) || slot === "snack") out.push(card({ id: `foodlog:${T}:${slot}`, kind: "foodlog", cat: "food", kicker: `Log ${MEAL_NAME[slot].toLowerCase()}`, title: slot === "snack" ? "Had a snack?" : `What did you have for ${slot}?`, meal: slot, source: usesCooked(fit) ? "Arise · Food diary" : "Health · Food diary", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
 
-  // Today's workout, when nothing's logged yet: the next day of their Cooked program, or one to do now.
+  // Today's workout, when nothing's logged yet: the next day of their Arise program, or one to do now.
   const moved = movedToday(f, fit, T);
   const prog = fit?.program?.id && !fit.program.paused ? PROGRAM_BY_ID.get(fit.program.id) : undefined;
   if (prog && !moved) {
     const nx = nextProgramDay(prog, arr(fit.program.done));
-    out.push(card({ id: `program:${T}`, kind: "program", cat: "fit", kicker: `${prog.name} · Week ${nx.week}`, title: nx.day.name, chips: nx.day.items.slice(0, 6).map((i) => `${i.sets}×${i.reps}`), body: `${nx.day.items.length} exercises. Your next day in Cooked.`, source: "Cooked · Program", open: "cooked", doneable: false, snoozable: true }));
+    out.push(card({ id: `program:${T}`, kind: "program", cat: "fit", kicker: `${prog.name} · Week ${nx.week}`, title: nx.day.name, chips: nx.day.items.slice(0, 6).map((i) => `${i.sets}×${i.reps}`), body: `${nx.day.items.length} exercises. Your next day in Arise.`, source: "Arise · Program", open: "cooked", doneable: false, snoozable: true }));
   } else if (!moved) {
     const w = walker("wod", WORKOUTS.filter((w) => w.kind !== "walk" || hour >= 17), T)(0);
     if (w) out.push(workoutCard(w, "Today's workout", `wod:${T}`));
   } else {
-    out.push(card({ id: `moved:${T}`, kind: "stat", cat: "fit", kicker: "Moved today", title: "Exercise logged", big: `${moved}`, sub: "minutes today", body: moved >= 30 ? "That's a full day's worth. Nice." : `${30 - moved} more minutes reaches 30 for the day.`, source: "Cooked · Health", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
+    out.push(card({ id: `moved:${T}`, kind: "stat", cat: "fit", kicker: "Moved today", title: "Exercise logged", big: `${moved}`, sub: "minutes today", body: moved >= 30 ? "That's a full day's worth. Nice." : `${30 - moved} more minutes reaches 30 for the day.`, source: "Arise · Health", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: false }));
   }
 
   // A weigh-in, for someone who tracks weight and hasn't in a week.
   const lastW = [...arr(fit?.weights).map((w: any) => String(w.date).slice(0, 10)), ...arr(f.health?.weights).filter((w: any) => w.memberId === mid).map((w: any) => w.date)].sort().pop();
-  if (lastW && daysTo(lastW, T) >= 7) out.push(card({ id: `weigh:${T}`, kind: "weigh", cat: "health", kicker: "Weekly weigh-in", title: "Step on the scale", body: `Last weigh-in ${daysTo(lastW, T)} days ago. Same time of day each week makes the trend honest.`, sub: fit?.profile?.units === "kg" ? "kg" : "lb", source: usesCooked(fit) ? "Cooked · Weight" : "Health · Weight", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: true }));
+  if (lastW && daysTo(lastW, T) >= 7) out.push(card({ id: `weigh:${T}`, kind: "weigh", cat: "health", kicker: "Weekly weigh-in", title: "Step on the scale", body: `Last weigh-in ${daysTo(lastW, T)} days ago. Same time of day each week makes the trend honest.`, sub: fit?.profile?.units === "kg" ? "kg" : "lb", source: usesCooked(fit) ? "Arise · Weight" : "Health · Weight", open: usesCooked(fit) ? "cooked" : "health", doneable: false, snoozable: true }));
 
   // Habits not done today.
   for (const hb of arr(f.habits).filter((hb: any) => !arr(hb.days).includes(T))) {
@@ -434,7 +434,7 @@ export function discoverCards(x: FeedCtx, page: number, seen: ReadonlySet<string
     () => { const m = W("memory", past)(n); return m ? card({ id: `memory:${m.d}:${m.t}`, kind: "memory", cat: "mind", kicker: `${daysTo(m.d, T)} days ago · ${shortDate(m.d)}`, title: m.t, body: m.b.length > 420 ? `${m.b.slice(0, 419)}…` : m.b, source: "Memories", open: "journal", doneable: false, snoozable: false }) : null; },
     () => { const t = W("open", open)(n); return t ? card({ id: `task:${t.hub}:${t.id}`, kind: "task", cat: "todo", kicker: "Still on your list", title: t.title, chips: [when(t.due, T, t.time), ...(t.list ? [t.list] : [])], source: `${t.hub} · To-dos`, open: "tasks", ref: t.id, hub: t.hub, doneable: true, snoozable: true, doneWord: "DONE" }) : null; },
     () => { const c = W("coll", coll)(n); return c ? card({ id: `coll:${c.id ?? c.title}`, kind: "goal", cat: "ideas", kicker: kindWord[c.kind] ?? "Someday", title: c.title, body: c.note || undefined, todo: `${c.kind === "reading" ? "Read" : c.kind === "watchlist" ? "Watch" : "Plan"}: ${c.title}`, source: kindWord[c.kind] ?? "Lists", open: c.kind === "bucket" ? "bucket" : c.kind, doneable: false, snoozable: false }) : null; },
-    () => { const rt = W("routine", routines)(n); return rt ? card({ id: `routine:${rt.id}`, kind: "program", cat: "fit", kicker: "Your Cooked routine", title: rt.name, chips: arr(rt.exercises).slice(0, 5).map((e: any) => e.name), body: `${arr(rt.exercises).length} exercises${rt.used ? `, last done ${shortDate(String(rt.used).slice(0, 10))}` : ""}.`, source: "Cooked · Routines", open: "cooked", doneable: false, snoozable: false }) : null; },
+    () => { const rt = W("routine", routines)(n); return rt ? card({ id: `routine:${rt.id}`, kind: "program", cat: "fit", kicker: "Your Cooked routine", title: rt.name, chips: arr(rt.exercises).slice(0, 5).map((e: any) => e.name), body: `${arr(rt.exercises).length} exercises${rt.used ? `, last done ${shortDate(String(rt.used).slice(0, 10))}` : ""}.`, source: "Arise · Routines", open: "cooked", doneable: false, snoozable: false }) : null; },
   ];
   // Five of them, different ones each page.
   for (let i = 0, made = 0; i < makers.length && made < 5; i++) { const c = makers[(n * 5 + i) % makers.length](); if (c) { out.push(c); made++; } }

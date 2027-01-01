@@ -1,6 +1,6 @@
 // Arise Feed (LifeHub section "feed"): your whole life as a full-screen feed you swipe up through, one card at a
 // time, and it never runs out (cards from shared/ariseFeed.ts). Every card does something real: check off a
-// to-do, chore, habit, medicine or upkeep; move a to-do to tomorrow; log water, food (to Cooked's food diary when
+// to-do, chore, habit, medicine or upkeep; move a to-do to tomorrow; log water, food (to Arise's food diary when
 // that's where they log, else the LifeHub diary), a workout (run it here with a timer), an activity or a weigh-in;
 // read a Bible chapter in place and save verses; play podcast episodes and follow new shows; answer trivia and
 // Life Score check-ins; breathe; write a gratitude or journal line; save a word, a book or a bucket-list idea;
@@ -131,7 +131,7 @@ export default function AriseFeed(props: Props) {
   const update = (fn: (f: any) => any) => setFamily((f) => fn(f));
   const memberId = healthMe(family);
   const cooked = usesCooked(fit) && !!token;
-  /** A change to Cooked's data: shown at once, then saved over the server's latest copy (Cooked merges on its next open). */
+  /** A change to Arise's data: shown at once, then saved over the server's latest copy (Cooked merges on its next open). */
   const saveFit = async (fn: (d: any) => any) => {
     setFitOver((d: any) => fn(cleanFit(d ?? extra.fit)));
     try {
@@ -188,14 +188,14 @@ export default function AriseFeed(props: Props) {
       const row = { name: item.name, kcal: item.kcal, p: item.p, c: item.c, f: item.f, servings: 1, ...(item.serving ? { serving: item.serving } : {}) };
       void saveFit((d) => ({ ...d, foods: [...(d.foods ?? []), { id: uid(), date: today, meal, ...row }], recentFoods: [row, ...(d.recentFoods ?? []).filter((x: any) => x.name.toLowerCase() !== item.name.toLowerCase())].slice(0, 60) }));
     } else update((f) => ({ ...f, health: { ...f.health, food: [...(f.health?.food ?? []), { id: uid(), memberId, date: today, meal: meal === "snack" ? "snacks" : meal, name: item.name, servings: 1, calories: item.kcal, protein: item.p, carbs: item.c, fat: item.f }] } }));
-    tap("success"); say(`${item.name} logged to ${meal}${cooked ? " in Cooked" : ""}.`);
+    tap("success"); say(`${item.name} logged to ${meal}${cooked ? " in Arise" : ""}.`);
   };
   const logWorkout = (c: FeedCard, w: FeedWorkout, secs: number) => {
     const mins = Math.max(1, Math.round(secs / 60));
     if (cooked) void saveFit((d) => ({ ...d, workouts: [...(d.workouts ?? []), { id: uid(), date: new Date().toISOString(), name: w.name, programId: "arise-feed", dayId: w.id, secs: Math.round(secs),
       exercises: w.moves.map((m) => ({ exId: m.exId, name: CATALOG_BY_ID.get(m.exId)?.name ?? m.name, sets: Array.from({ length: w.rounds }, () => ({ reps: m.reps ?? 0, weight: 0, done: true })), ...(m.secs ? { target: `${m.secs}s` } : {}) })) }] }));
     else update((f) => ({ ...f, health: { ...f.health, exercise: [...(f.health?.exercise ?? []), { id: uid(), memberId, date: today, name: w.name, minutes: mins, calories: exerciseCalories(w.met, mins, lb()) }] } }));
-    mark(c, "done"); celebrate(); say(`${w.name}: ${mins} min logged${cooked ? " in Cooked" : ""}.`);
+    mark(c, "done"); celebrate(); say(`${w.name}: ${mins} min logged${cooked ? " in Arise" : ""}.`);
   };
   const logActivity = (c: FeedCard, name: string, met: number, mins: number) => {
     update((f) => ({ ...f, health: { ...f.health, exercise: [...(f.health?.exercise ?? []), { id: uid(), memberId, date: today, name, minutes: mins, calories: exerciseCalories(met, mins, lb()) }] } }));
@@ -396,7 +396,7 @@ export function FeedPage({ c, pos, handled, live, act, active }: { c: FeedCard; 
         <h2 className={`${H} text-[36px]`}>{c.title}</h2>
         {chips(c.chips)}
         {c.body && <p className="text-[16px] leading-7 text-white/75">{c.body}</p>}
-        <button type="button" onClick={() => act.openIt(c)} className="inline-flex min-h-12 items-center gap-2 self-start rounded-full px-5 text-base font-bold text-[#2d0c0c]" style={{ background: c.accent }}><Play className="h-4 w-4" fill="currentColor" />Start in Cooked</button>
+        <button type="button" onClick={() => act.openIt(c)} className="inline-flex min-h-12 items-center gap-2 self-start rounded-full px-5 text-base font-bold text-[#2d0c0c]" style={{ background: c.accent }}><Play className="h-4 w-4" fill="currentColor" />Start in Arise</button>
       </>}
       {c.kind === "activity" && <Activity c={c} done={isDone} onLog={(name, met, mins) => act.logActivity(c, name, met, mins)} />}
       {c.kind === "weigh" && <Weigh c={c} done={isDone} onSave={(v) => act.weigh(c, v)} />}

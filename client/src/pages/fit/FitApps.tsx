@@ -75,7 +75,7 @@ export function AppsTab({ data, update, say, onOpen }: { data: FitData; update: 
   return <Sheet inline title="Plugins" onClose={() => {}} testId="fit-apps">
     {/* What plugins are, in three steps (can be hidden once read). */}
     {help ? <Card className="!p-4" testId="fit-apps-help">
-      <p className="text-[19px] leading-tight" style={display}>Plugins add tools to Cooked</p>
+      <p className="text-[19px] leading-tight" style={display}>Plugins add tools to Arise</p>
       <p className="mt-1 text-[14px] leading-snug" style={{ color: C.dim }}>Yoga, Water, Steps, Intervals and more. Only add what you'll use: the app stays simple.</p>
       <ol className="mt-3 space-y-2.5">{([[Plus, "Add a plugin", "Browse the list and tap Add."], [Play, "Open it", "Tap it in Your plugins below, or on Today."], [Pin, "Pin your favorites", `Turn on "Tab bar" to put up to ${TAB_MAX} at the bottom of the screen for one tap.`]] as const).map(([Ic, t, d], n) =>
         <li key={t} className="flex items-start gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: C.tint, color: C.lime }}><Ic className="h-4 w-4" /></span>
@@ -136,7 +136,7 @@ function StoreRow({ app, added, pinned, onAdd, onOpen, onPin }: { app: FitApp; a
     </div></div></Card>;
 }
 
-/** The Cooked app library. */
+/** The Arise app library. */
 export function AppStore({ data, update, say, onClose, onOpen }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onOpen: (id: FitAppId) => void }) {
   const a = appsOf(data.apps);
   const [q, setQ] = useState("");

@@ -77,7 +77,7 @@ function Panel({ c, d, close }: { c: Checkin; d: DailyApi; close: () => void }) 
   }
 }
 
-/** What you ate: typed ("2 eggs and toast") or a photo; Arise's AI estimates it, you look it over, it goes in Cooked. */
+/** What you ate: typed ("2 eggs and toast") or a photo; Arise's AI estimates it, you look it over, it goes in Arise. */
 function MealPanel({ c, d }: { c: Checkin; d: DailyApi }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);

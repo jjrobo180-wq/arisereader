@@ -18,7 +18,7 @@ export const KIT_LIFE_INDEX: readonly string[] = [
   "repairs", "service-pros", "appliances", "paint-colors", "furniture-wishlist", "home-maintenance-log",
   "utility-readings", "chore-swap", "school-contacts", "teachers-list", "kid-friends", "playdates",
   "sleepovers", "lost-teeth", "kid-quotes", "first-words", "growth-chart", "family-recipes-wish",
-  "takeout-menus", "wine-list", "coffee-shops", "hikes", "parks", "museums", "concerts", "movies-seen",
+  "takeout-menus", "wine-list", "coffee-shops", "parks", "museums", "concerts", "movies-seen",
   "board-games", "video-games", "puzzles-done", "crafts", "collections", "hobby-supplies", "gift-received",
   "thank-you-notes", "holiday-cards", "recipes-to-try", "potluck", "volunteer-hours", "neighbors",
   "pet-sitters", "packing-weekend", "packing-flight", "packing-kids", "baby-proofing", "toddler-bag",

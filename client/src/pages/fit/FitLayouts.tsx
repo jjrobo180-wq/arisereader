@@ -1,4 +1,4 @@
-// The parts of Cooked that each layout (fitThemes.ts LAYOUTS) draws its own way: the tab bar, and
+// The parts of Arise that each layout (fitThemes.ts LAYOUTS) draws its own way: the tab bar, and
 // the pieces of Today that only some layouts have (Studio's three rings, Bloom's flower and checklist,
 // Pro's dashboard tiles, Zen's quiet rows). Type, corners and surfaces come from the layout's CSS.
 import type { ComponentType } from "react";

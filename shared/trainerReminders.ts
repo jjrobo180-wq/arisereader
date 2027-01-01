@@ -1,4 +1,4 @@
-// Cooked PT: reminders the trainer's iPhone sets on its own: before each booked session, and a daily
+// Personal Training: reminders the trainer's iPhone sets on its own: before each booked session, and a daily
 // "plan your day". Ids 20000–20099 sessions, 20100 daily plan. Alerts from clients (messages, check-ins)
 // come from the server: see shared/fitPush.ts.
 
@@ -29,6 +29,6 @@ export function buildTrainerReminders(r: TrainerReminders, appts: Appt[], now: n
     const coming = appts.map((a) => ({ ...a, t: Date.parse(a.at) - r.before * 60_000 })).filter((a) => Number.isFinite(a.t) && a.t > now + 60_000).sort((a, b) => a.t - b.t).slice(0, 100);
     coming.forEach((a, i) => out.push({ id: 20000 + i, title: `Session in ${r.before} min`, body: `${a.client}${a.mins ? ` · ${a.mins} min` : ""}${a.place ? ` · ${a.place}` : ""}`, at: new Date(a.t).toISOString() }));
   }
-  if (r.daily.on) { const [hour, minute] = r.daily.time.split(":").map(Number); out.push({ id: 20100, title: "Plan your day", body: "See today's sessions, check-ins and messages in Cooked PT.", on: { hour, minute } }); }
+  if (r.daily.on) { const [hour, minute] = r.daily.time.split(":").map(Number); out.push({ id: 20100, title: "Plan your day", body: "See today's sessions, check-ins and messages in Personal Training.", on: { hour, minute } }); }
   return out;
 }

@@ -1,13 +1,13 @@
 // Arise Coaching: real, human personal trainers (no AI) and the people they train.
 //
-//  • Trainers list themselves in the directory ("Find a trainer" in Cooked, and /#/trainers on the
+//  • Trainers list themselves in the directory ("Find a trainer" in Arise, and /#/trainers on the
 //    website) with their own prices for in-person, live-video or online coaching, their website,
 //    certifications and reviews. A listing shows while the trainer's monthly listing plan is paid.
-//  • A person asks a trainer to coach them from Cooked and chooses what Cooked shares (their
+//  • A person asks a trainer to coach them from Arise and chooses what Cooked shares (their
 //    profile, body weight, workouts, food, steps and fasting, runs, progress photos). Once the trainer
 //    accepts, that data goes to them automatically, with nothing to type again, until the person stops
 //    sharing or ends the coaching.
-//  • In the Cooked PT app, the trainer builds workouts and programs, puts them on the client's
+//  • In the Personal Training app, the trainer builds workouts and programs, puts them on the client's
 //    calendar, sets habits, nutrition targets, goals and check-in forms, books sessions, keeps private
 //    notes and messages the client. In Cooked the client sees it all and does it.
 //
@@ -317,7 +317,7 @@ export function sortTrainers(list: PublicTrainer[], sort: Sort, f: Filter = {}):
   return [...list].sort((a, b) => by[sort](a, b) || a.name.localeCompare(b.name));
 }
 
-// ——— What the trainer sees of a client (built on the server from Cooked, by consent) ——————————————
+// ——— What the trainer sees of a client (built on the server from Arise, by consent) ——————————————
 
 export type Snapshot = {
   name: string; since: string;
@@ -390,4 +390,4 @@ export function expandProgram(p: CoachProgram, lib: Library, start: string): Ass
 export const checkinDue = (c: Coaching, side: ClientSide, now = new Date()) => !!c.checkin && now.getDay() === c.checkin.weekday && !side.checkins.some((x) => x.formId === c.checkin!.id && x.date >= daysAgo(4, now));
 
 /** Listing plan: what a trainer pays Arise to be in the directory. */
-export const LISTING = { cents: 2900, trialDays: 14, name: "Cooked PT listing" };
+export const LISTING = { cents: 2900, trialDays: 14, name: "Personal Training listing" };

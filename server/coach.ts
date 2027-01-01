@@ -16,12 +16,12 @@
 //     GET  /api/coach/links/:id/messages       the conversation (?after=<id> for new ones)
 //     POST /api/coach/links/:id/messages       send one (the other side gets a notification)
 //     POST /api/coach/links/:id/end            stop coaching (sharing stops at once)
-//   A trainer (Cooked PT)
+//   A trainer (Personal Training)
 //     GET  /api/coach/trainer                  my listing, plan status, library and clients
 //     PUT  /api/coach/trainer/profile          my listing
 //     PUT  /api/coach/trainer/library          workout templates, own exercises, programs, forms
 //     POST /api/coach/links/:id/accept|decline a request
-//     GET  /api/coach/links/:id/client         a client: their Cooked data (by consent), my plan, their side
+//     GET  /api/coach/links/:id/client         a client: their Arise data (by consent), my plan, their side
 //     PUT  /api/coach/links/:id/coaching       my plan for a client
 //     POST /api/coach/trainer/broadcast        one message to several clients (a group)
 //     POST /api/coach/reviews/:id/reply        answer a review
@@ -388,7 +388,7 @@ export function registerCoachRoutes(app: Express, auth: RequestHandler, deps: Co
     cache = null;
     return { profile, problems: listingProblems(profile) };
   }));
-  // Which server alerts this person wants (Notifications in Cooked and Cooked PT). Read in notifyUser.
+  // Which server alerts this person wants (Notifications in Arise and Personal Training). Read in notifyUser.
   app.get("/api/coach/push-prefs", auth, wrap(async (req) => ({ prefs: cleanFitPushPrefs(await kv.get(`fit_push_prefs_${me(req)}`)) })));
   app.put("/api/coach/push-prefs", auth, wrap(async (req) => { const id = me(req); const prefs = cleanFitPushPrefs(req.body?.prefs); await kv.set(`fit_push_prefs_${id}`, prefs); return { prefs }; }));
 
@@ -396,7 +396,7 @@ export function registerCoachRoutes(app: Express, auth: RequestHandler, deps: Co
 
   const num = (v: unknown, lo: number, hi: number, fb: number) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : fb; };
   // ── Inviting a client directly (no directory listing needed, no client limit) ────────────────────────────
-  // A trainer shares a link; the client opens it in Cooked, picks what to share, and they're connected at once.
+  // A trainer shares a link; the client opens it in Arise, picks what to share, and they're connected at once.
   const secret = deps.inviteSecret ?? process.env.COACH_INVITE_SECRET ?? process.env.SESSION_SECRET ?? process.env.JWT_SECRET ?? "arise-coach-invites";
   const sign = (trainerId: number) => createHmac("sha256", secret).update(`invite:${trainerId}`).digest("base64url").slice(0, 10);
   const inviteCode = (trainerId: number) => `${trainerId.toString(36)}-${sign(trainerId)}`;
@@ -433,7 +433,7 @@ export function registerCoachRoutes(app: Express, auth: RequestHandler, deps: Co
   }));
 
   // ── The AI workout and program builder ───────────────────────────────────────────────────────────────────
-  // It may only use Cooked's catalog, so every move it picks has a name and a demo video in the client's app.
+  // It may only use Arise's catalog, so every move it picks has a name and a demo video in the client's app.
   const aiLimit = createAttemptLimiter({ max: 40, windowMs: 60 * 60_000 });
   const callAi = deps.ai ?? (async (system: string, user: string) => {
     const key = process.env.OPENAI_API_KEY;
@@ -556,7 +556,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
     const t = await store.trainer(l.trainerId);
     if (status === "active") {
       if (t?.profile.welcome) await store.addMessage(l.id, l.trainerId, t.profile.welcome);
-      void notify(l.clientId, { title: "You have a trainer", body: `${t?.profile.name || "Your trainer"} accepted. Say hi and check your plan in Cooked.`, url: "#/fit", tag: `coach-${l.id}` });
+      void notify(l.clientId, { title: "You have a trainer", body: `${t?.profile.name || "Your trainer"} accepted. Say hi and check your plan in Arise.`, url: "#/fit", tag: `coach-${l.id}` });
     }
     return { ok: true, status };
   });
@@ -623,7 +623,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
     const session = await stripe("POST", "/checkout/sessions", {
       mode: "subscription", client_reference_id: String(id), success_url: `${base}#/trainer?listing={CHECKOUT_SESSION_ID}`, cancel_url: `${base}#/trainer`,
       ...(t.stripeCustomer ? { customer: t.stripeCustomer } : { customer_email: req.user?.email || undefined }),
-      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: LISTING.cents, recurring: { interval: "month" }, product_data: { name: LISTING.name, description: "Your profile, prices and reviews in the Arise trainer directory, and the Cooked PT coaching app." } } } },
+      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: LISTING.cents, recurring: { interval: "month" }, product_data: { name: LISTING.name, description: "Your profile, prices and reviews in the Arise trainer directory, and the Personal Training coaching app." } } } },
       subscription_data: { ...(t.stripeSub ? {} : { trial_period_days: LISTING.trialDays }), metadata: { arise_trainer: String(id) } },
       metadata: { arise_trainer: String(id) },
     });
@@ -836,7 +836,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
       plan: { assigned: l.coaching.assigned, habits: l.coaching.habits, goals: l.coaching.goals, nutrition: l.coaching.nutrition ?? null, checkin: l.coaching.checkin ?? null, appointments: l.coaching.appts },
       checkins: l.clientSide.checkins, compliance: compliance(l.coaching, l.clientSide, undefined, new Date(now())) })));
     const leads = cleanLeads(await kv.get(leadsKey(id)));
-    return { app: "Cooked PT", exportedAt: new Date(now()).toISOString(), profile: t?.profile ?? null, library: (await store.library(id)) ?? emptyLibrary(), site: cleanSite((await kv.get(siteKey(id))) ?? emptySite()), leads, clients,
+    return { app: "Personal Training", exportedAt: new Date(now()).toISOString(), profile: t?.profile ?? null, library: (await store.library(id)) ?? emptyLibrary(), site: cleanSite((await kv.get(siteKey(id))) ?? emptySite()), leads, clients,
       clientsCsv: clientsCsv(clients.map((c) => ({ ...c, workoutsPct: c.compliance.pct }))) };
   }));
   app.post("/api/coach/trainer/import/clients", auth, wrap(async (req) => {
@@ -878,8 +878,8 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
     let sent = 0; const done = new Set<string>();
     for (const l of to) {
       if (!allow(mailLimit, `mail:${id}`)) break;
-      const html = `<p>Hi ${esc(l.name.split(" ")[0])},</p><p>${note ? esc(note).replace(/\n/g, "<br>") : `I'm moving my coaching to Arise. Your workouts, nutrition and our chat will live in the Cooked app from now on.`}</p><p><a href="${link}" style="display:inline-block;background:#ff5a1f;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Join me in Cooked</a></p><p>See you there,<br>${esc(coach)}</p>`;
-      const r = await deps.sendEmail(l.email, `${coach} invited you to train in Cooked`, html, { fromName: coach, replyTo: t?.profile.email || undefined }).catch(() => ({ sent: false }));
+      const html = `<p>Hi ${esc(l.name.split(" ")[0])},</p><p>${note ? esc(note).replace(/\n/g, "<br>") : `I'm moving my coaching to Arise. Your workouts, nutrition and our chat will live in the Arise app from now on.`}</p><p><a href="${link}" style="display:inline-block;background:#ff5a1f;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Join me in Arise</a></p><p>See you there,<br>${esc(coach)}</p>`;
+      const r = await deps.sendEmail(l.email, `${coach} invited you to train in Arise`, html, { fromName: coach, replyTo: t?.profile.email || undefined }).catch(() => ({ sent: false }));
       if (r.sent) { sent++; done.add(l.id); }
     }
     const next = leads.map((l) => (done.has(l.id) && l.status === "new" ? { ...l, status: "contacted" as LeadStatus } : l));
@@ -985,7 +985,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
     const r: MarketRequest = { id: Math.random().toString(36).slice(2, 12), clientId: id, name: await first(id), at: new Date(now()).toISOString(), need, status: "open", hired: null, replies: [] };
     await saveMarket([r, ...all]);
     const tell = whoToTell(await listedPublic(), r);
-    for (const t of tell) void notify(t, { title: "New client request", body: `${r.name.split(" ")[0]} is looking for: ${requestTitle(need)}. Reply in Cooked PT.`, url: "#/trainer", tag: `mk-${r.id}` });
+    for (const t of tell) void notify(t, { title: "New client request", body: `${r.name.split(" ")[0]} is looking for: ${requestTitle(need)}. Reply in Personal Training.`, url: "#/trainer", tag: `mk-${r.id}` });
     return { request: r, told: tell.length };
   }));
   app.get("/api/coach/market/mine", auth, wrap(async (req) => {
@@ -1001,14 +1001,14 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
   }));
   app.get("/api/coach/trainer/market", auth, wrap(async (req) => {
     const id = me(req); const t = await store.trainer(id);
-    if (!t || !listedNow(t) || listingProblems(t.profile).length) return { requests: [], problem: "Get listed in Cooked to see and answer client requests." };
+    if (!t || !listedNow(t) || listingProblems(t.profile).length) return { requests: [], problem: "Get listed in the trainer directory to see and answer client requests." };
     const pub = (await listedPublic()).find((x) => x.id === id);
     const list = (await market()).filter((r) => r.clientId !== id && ((isOpen(r, now()) && pub && trainerFits(pub, r)) || r.replies.some((x) => x.trainerId === id)));
     return { requests: list.map((r) => forTrainer(r, id)), problem: "" };
   }));
   app.post("/api/coach/trainer/market/:rid/reply", auth, wrap(async (req) => {
     const id = me(req); const t = await store.trainer(id);
-    if (!t || !listedNow(t)) throw new Refused("Get listed in Cooked to answer requests.", 403);
+    if (!t || !listedNow(t)) throw new Refused("Get listed in the trainer directory to answer requests.", 403);
     const all = await market(); const r = all.find((x) => x.id === req.params.rid);
     const pub = (await listedPublic()).find((x) => x.id === id);
     if (!r || !isOpen(r, now()) || !pub || !trainerFits(pub, r)) throw new Refused("That request is closed.", 404);
@@ -1036,7 +1036,7 @@ Order exercises sensibly (big compound lifts first). Respect injuries or limits 
     return { linkId: link.id, status: link.status };
   }));
 
-  // ── Branded coaching (shared/coachBrand.ts): the trainer's name, logo and color in Cooked, and their own web app ──
+  // ── Branded coaching (shared/coachBrand.ts): the trainer's name, logo and color in Arise, and their own web app ──
   const brandKey = (t: number) => `coach-brand:${t}`;
   const brandOf = async (t: number) => cleanBrand((await kv.get(brandKey(t))) ?? emptyBrand());
   app.get("/api/coach/trainer/brand", auth, wrap(async (req) => {

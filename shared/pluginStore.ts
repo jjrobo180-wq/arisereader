@@ -322,9 +322,9 @@ const PREMIUM_APPS = (hub: PluginHub): Plugin[] => {
   return [...office, ...live.filter((x) => !taken.has(x.id)).map((x) => proPlugin(hub, x))];
 };
 
-/** Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): each its own App Store app, and also a
+/** Cooked, Personal Training, Arise Notes and Podster (shared/superApps.ts): each its own App Store app, and also a
  *  LifeHub plugin that opens inside Todo Super App, signed in with the To Do account. Their own add-ons
- *  (Cooked's plugins, the Notes apps, Podster's pages) are picked inside each one. They don't use one of
+ *  (Arise's plugins, the Notes apps, Podster's pages) are picked inside each one. They don't use one of
  *  Free's 3 plugins (shared/todoPlan.ts): each has its own free version, the same as on its own. */
 const SUPER_APP_PLUGINS: readonly Plugin[] = SUPER_APPS.map((a): Plugin => ({
   id: a.id === "arisenotes" ? "life-arise-notes" : `life-${a.id}`, hub: "life", name: a.name, tagline: a.tagline, description: a.description,
@@ -979,7 +979,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 
 // ── Premium and Mini ─────────────────────────────────────────────────────────
 // The gallery shows two kinds of plugin apart (November 2026):
-//  - Premium: a full app of its own: Docs, Sheets, Slides, Drive, Drop, Notes, Cooked, Cooked PT,
+//  - Premium: a full app of its own: Docs, Sheets, Slides, Drive, Drop, Notes, Cooked, Personal Training,
 //    Podster, Arise Notes, Standby, Sleep Studio, Para Team and the Arise learning apps.
 //  - Mini: one small job each, like a final grade calculator, gift dates and ideas, or a chore chart.
 // Each sits on one shelf. The catalog's own categories grew over time (a Premium · School tool, a
@@ -1057,7 +1057,7 @@ export function pluginShelf(p: Plugin): string {
   return CATEGORY_SHELF[p.category] ?? "Everyday tools";
 }
 
-/** Health & fitness plugins are not offered any more (Cooked and Cooked PT cover fitness and food): the whole
+/** Health & fitness plugins are not offered any more (Cooked and Personal Training cover fitness and food): the whole
  *  "Health & wellness" shelf, Apple Health and the Health & fitness starter set. */
 export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
   ["Health & wellness", "Premium · Fitness", "Premium · Health"].includes(p.category)

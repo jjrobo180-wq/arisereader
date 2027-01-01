@@ -1,4 +1,4 @@
-// Today's check-ins for a hub's task list (shared/dailyCheckins.ts), live. LifeHub and WorkHub: Cooked's diary
+// Today's check-ins for a hub's task list (shared/dailyCheckins.ts), live. LifeHub and WorkHub: Arise's diary
 // (the same saved copy Cooked uses, so a meal logged in either place shows in both), what an accountability
 // partner asked for today, and (LifeHub) habits, routines, pills and chores. FamilyHub: the family's own
 // shared check-ins, chores, habits, routines and pills, which anyone in the family can add, change and tick
@@ -37,7 +37,7 @@ export type DailyInput = {
   by?: string;
   /** LifeHub only: keep today's done list for reminders. */
   writeDone?: boolean;
-  /** WorkHub: Cooked's rows only once Cooked has been used (WorkHub can't see which LifeHub plugins are added). */
+  /** WorkHub: Arise's rows only once Arise has been used (WorkHub can't see which LifeHub plugins are added). */
   cookedIfUsed?: boolean;
   /** Opens where a check-in is tracked in full. */
   open: (c: Checkin) => void;
@@ -71,7 +71,7 @@ export type DailyApi = {
   shared: boolean;
   /** Which plugins are feeding the list (the settings say what can be added). */
   on: DailyInput["on"];
-  /** Cooked's data, for the meal panel (what's logged, recent foods) and units. */
+  /** Arise's data, for the meal panel (what's logged, recent foods) and units. */
   fit: FitData;
   family: Family | null;
   token: string | null;

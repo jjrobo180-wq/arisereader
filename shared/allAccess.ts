@@ -39,7 +39,7 @@ export function usRegion(lang?: string | null): boolean {
 export type AllAccessApp = "todo" | "fit" | "notes" | "podster";
 export const ALL_ACCESS_APPS: Record<AllAccessApp, { name: string; from: string; to: string; site: string; perk: string }> = {
   todo: { name: "Todo Super App", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: `All ${PLUGIN_COUNT_LABEL} plugins` },
-  fit: { name: "Cooked Fitness by Arise", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Premium plugins" },
+  fit: { name: "Arise Health & Fitness", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Premium plugins" },
   notes: { name: "Arise Notes", from: "#5169ed", to: "#11b9af", site: "https://arisetodo.com/notes/", perk: "Notes" },
   podster: { name: "Podster", from: "#8b64e9", to: "#5169ed", site: "https://arisetodo.com/podster/", perk: "Arise Podcasts" },
 };

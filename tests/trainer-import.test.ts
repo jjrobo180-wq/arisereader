@@ -80,7 +80,7 @@ test("import, email invites and export through the routes", async () => {
   assert.equal(ap2.library.exercises.length, 1, "the coach's own exercise is reused, not added twice");
   // Export.
   const ex = (await call("GET", "/api/coach/trainer/export", 7)).body;
-  assert.equal(ex.app, "Cooked PT"); assert.equal(ex.library.workouts.length, 2); assert.equal(ex.leads.length, 2);
+  assert.equal(ex.app, "Personal Training"); assert.equal(ex.library.workouts.length, 2); assert.equal(ex.leads.length, 2);
   assert.match(ex.clientsCsv, /^Name,Status,Client since/);
 });
 

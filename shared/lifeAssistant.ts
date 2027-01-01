@@ -831,7 +831,7 @@ only an overview:
 - Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
 - Plugin Store (... menu or the bag icon): ${PLUGIN_COUNT_LABEL} plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
-  Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Pills,
+  Groceries, Chores, Mindset, Health & Fitness (Arise Health & Fitness: food, workouts, water, sleep, fasting, meds), Pills,
   Cycle, Trips, Recipes and many trackers. Free has 3 plugins and 5 tries of the AI in all (they don't reset); Todo Super App Unlimited (monthly subscription) unlocks every plugin and AI.
 - Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.
 - Also: Apple Health, Apple Watch and Apple TV apps, iPhone Calendar and Reminders (... > iPhone connections), widgets, a privacy
@@ -932,7 +932,7 @@ export function galleryEntries(text: string | undefined): { id: string; name: st
 }
 /** Is this message about plugins (asking for some, or saying yes to adding ones just offered)? Then the AI is given the
  *  real Plugin Store list up front, so it only names and adds plugins that exist (the owner, Dec 12, 2026: it suggested
- *  "Meal Prep" and "Cooked Fitness" and tried to add "fitInstalled"). */
+ *  "Meal Prep" and "Arise Health & Fitness" and tried to add "fitInstalled"). */
 export function aboutPlugins(q: string, lastReply = ""): boolean {
   const t = q.toLowerCase();
   // Only plugin talk: a recipe or a book recommendation isn't (Dec 13, 2026: "recommend"/"suggest" alone was too wide).

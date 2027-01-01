@@ -2,7 +2,7 @@
 // tested max, a max from before Cooked, a gym test day), kept as a history so they can see it go up.
 // Workouts they log count too: an exercise's max is the better of what they entered and what they've
 // logged (shared/fit.ts records). Weights are kept in kilograms so changing lb/kg never changes a max.
-// A max also fills in the weight for an exercise they haven't done in Cooked yet (FitTrain planned()).
+// A max also fills in the weight for an exercise they haven't done in Arise yet (FitTrain planned()).
 import { CATALOG_BY_ID, e1rm, fromKg, records, round, type Units, type Workout } from "./fit";
 
 /** One max, as entered. reps 1 is a true one-rep max; more reps is "this weight for this many reps".

@@ -346,7 +346,7 @@ function WebHandoff({ app }: { app?: AllAccessApp } = {}) {
   return <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 }
 
-/** Signed out on the All Access page: the sign-in of the app they came from (Cooked's, Notes', Podster's),
+/** Signed out on the All Access page: the sign-in of the app they came from (Arise's, Notes', Podster's),
  *  in its colors, never the To Do homepage. Signed in, the page shows the plan right here. */
 function AllAccessSignIn({ app }: { app: AllAccessApp }) {
   const brand = ALL_ACCESS_APPS[app];
@@ -369,7 +369,7 @@ function ReaderPlanGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-/** Cooked Fitness by Arise and Cooked PT on the website: signed out, their own branded sign-in
+/** Arise Health & Fitness and Personal Training on the website: signed out, their own branded sign-in
  *  (?start=signup opens on making an account); signed in, the app. */
 function AppSignInGate({ flavor, children }: { flavor: "fit" | "trainer"; children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -714,7 +714,7 @@ function AppRoutes() {
     <Suspense fallback={<PageFallback path={routePath} />}>
     <Switch key={routePath}>
       <Route path="/fit">
-        {/* Signed out on the website: Cooked Fitness by Arise's own sign-in (from arisetodo.com/cooked/), not the To Do homepage. */}
+        {/* Signed out on the website: Arise Health & Fitness's own sign-in (from arisetodo.com/cooked/), not the To Do homepage. */}
         <AppSignInGate flavor="fit"><ProtectedRoute><FitApp /></ProtectedRoute></AppSignInGate>
       </Route>
       {/* Todo Super App Unlimited: one $10 plan for To Do, Notes, Fit and Podster (pages/AllAccess.tsx). */}
@@ -724,9 +724,9 @@ function AppRoutes() {
         {/* A sign-in link from an app wins over whoever was signed in on this browser before. */}
         {readHandoffCode() ? <WebHandoff app={allAccessFor()} /> : user ? <AllAccess /> : <AllAccessSignIn app={allAccessFor()} />}
       </Route>
-      {/* Arise Coaching: the public trainer directory, and Cooked PT for coaches. */}
+      {/* Arise Coaching: the public trainer directory, and Personal Training for coaches. */}
       <Route path="/trainers"><TrainersPage /></Route>
-      {/* A trainer's own website, built in Cooked PT (shared/coachSite.ts). No sign-in. */}
+      {/* A trainer's own website, built in Personal Training (shared/coachSite.ts). No sign-in. */}
       <Route path="/t/:slug"><TrainerSitePage /></Route>
       {/* TTS Buddy (arisetodo.com/buddy): the teacher's phone and the student's laptop. No sign-in. */}
       <Route path="/buddy"><TtsBuddyPage /></Route>
@@ -741,7 +741,7 @@ function AppRoutes() {
       {/* A goal quiz a teacher sent as a link: no sign-in (shared/hubIep.ts). */}
       <Route path="/goal-quiz/:code"><GoalQuizPage /></Route>
       <Route path="/trainer">
-        {/* Signed out on the website: Cooked PT's own sign-in (from arisetodo.com/cooked-pt/). */}
+        {/* Signed out on the website: Personal Training's own sign-in (from arisetodo.com/cooked-pt/). */}
         <AppSignInGate flavor="trainer"><ProtectedRoute><TrainerApp /></ProtectedRoute></AppSignInGate>
       </Route>
       <Route path="/lifehub">
@@ -1279,7 +1279,7 @@ function AppRoutes() {
 }
 
 // Full-screen games need the whole screen: site tabs, banners and popups would cover their controls.
-// Cooked, Cooked PT, the trainer directory and Arise Talk are whole apps of their own on the
+// Cooked, Personal Training, the trainer directory and Arise Talk are whole apps of their own on the
 // website too, so the site's side tabs (points, Avatar World) and pop-ups stay off them.
 const FULLSCREEN_GAME_ROUTES = ["/to-do", "/lifehub", "/familyhub", "/family", "/games", "/study", "/paintball-arena", "/aurora-rally", "/skybound-sprint", "/twinlight-run", "/chime-of-aoren", "/present", "/tutorial/present", "/fit", "/trainer", "/trainers", "/talk"];
 // Sticky notes go on any page (the owner, Dec 13, 2026: "the sticky note doesn't show on LifeHub, only WorkHub"):
@@ -1310,7 +1310,7 @@ function useFullscreenGameRoute() {
 }
 
 
-/** Cooked and Cooked PT open on their theme's background (Light unless Dark was chosen), so there's no dark flash. */
+/** Cooked and Personal Training open on their theme's background (Light unless Dark was chosen), so there's no dark flash. */
 function fitBootBg() {
   try { const t = localStorage.getItem("arise-fit-theme"); return t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches) ? "#15171b" : "#f2f2f4"; } catch { return "#f2f2f4"; }
 }
@@ -1341,7 +1341,7 @@ function AppInner() {
   if (isUndercoverApp()) return <Router hook={useHashPathLocation}><Suspense fallback={<div className="fixed inset-0" style={{ background: "#fff" }} />}>{user ? <UndercoverApp /> : <NativeSignIn />}</Suspense></Router>;
   // The Arise Talk iPhone app opens straight to the boards: an account is optional (More → Backup).
   if (isTalkApp()) return <Suspense fallback={<div className="fixed inset-0" style={{ background: "#f5f4f1" }} />}><TalkApp /></Suspense>;
-  // The Cooked PT iPhone app: sign in, then Cooked PT (pages/trainer/TrainerApp.tsx).
+  // The Personal Training iPhone app: sign in, then Personal Training (pages/trainer/TrainerApp.tsx).
   if (isTrainerApp()) return <Router hook={useHashPathLocation}><Suspense fallback={<div className="fixed inset-0" style={{ background: fitBootBg() }} />}>{user ? <TrainerApp /> : <NativeSignIn />}</Suspense></Router>;
 
   // A parent looking at the app as their child sees the app, not the child's pop-ups (a short tour instead).

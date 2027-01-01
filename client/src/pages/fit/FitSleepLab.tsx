@@ -1,5 +1,5 @@
 // Cooked+ Sleep Lab: three premium sleep tools.
-//  • Pillow tracking: put the phone on the mattress or under your pillow, plugged in, with Cooked open.
+//  • Pillow tracking: put the phone on the mattress or under your pillow, plugged in, with Arise open.
 //    The motion sensor feels how much you move; calm stretches count as deep sleep, small movements as
 //    light sleep, big ones as awake. A smart alarm wakes you in the lightest moment of the window you pick.
 //    iPhone pauses apps when the screen locks, so the screen stays on (dark) all night.
@@ -114,7 +114,7 @@ export function summarize(epochs: Epoch[]): { stages: SleepStages; asleepMin: nu
 
 export function PillowTracker({ data, update, say, onClose }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void }) {
   const sched = data.sleep?.schedule;
-  // Inside Todo Super App: To Do's look and name (the owner, Dec 13, 2026); the Cooked app keeps its own.
+  // Inside Todo Super App: To Do's look and name (the owner, Dec 13, 2026); the Arise app keeps its own.
   const duo = useContext(InDuoCtx);
   const app = duo ? "Todo Super App" : "Cooked";
   const [phase, setPhase] = useState<"setup" | "night">("setup");

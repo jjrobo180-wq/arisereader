@@ -77,7 +77,7 @@ export function cleanSectionOrder(v: unknown): FamilySection[] {
 /** Apps taken out of Todo Super App: never shown or opened, nowhere to add them. What was saved in them
  *  stays in the family's data. Earshot lives on as its own app, Podster. Health Lite (Nov 15, 2026): its
  *  tools are separate plugins again, and the ones someone picked inside it stay on, now in the menu. */
-// Health & fitness plugins are gone: Cooked (and Cooked PT) cover food, workouts and fitness, and the rest were
+// Health & fitness plugins are gone: Cooked (and Personal Training) cover food, workouts and fitness, and the rest were
 // too many of the same (shared/pluginStore.ts leaves the whole "Health & wellness" shelf out of the store too).
 export const HEALTH_SECTIONS: readonly FamilySection[] = ["health", "cycle", "pills", "mood", "meditate", "habits", "gratitude", "checkups", "sleep", "sleepfinder", "workouts", "medical"];
 // "feed": Arise Feed is a theme now (shared/appThemes.ts), not a section or a plugin (Nov 29, 2026).
@@ -418,7 +418,7 @@ export type Family = {
   tipsOff?: boolean;
   /** Bundled plugins (shared/appBundles.ts) whose "Pick your tools" box has been answered. */
   bundleSet?: Record<string, boolean>;
-  /** Cooked, Cooked PT, Arise Notes and Podster inside To Do (shared/superApps.ts): the pages each one
+  /** Cooked, Personal Training, Arise Notes and Podster inside To Do (shared/superApps.ts): the pages each one
    *  shows, picked with its settings button. Missing means the app's defaults. */
   superPages?: Partial<Record<SuperAppId, string[]>>;
   /** Kitchen > Plan: who eats what this week, product picks and prices (shared/kitchen.ts). */

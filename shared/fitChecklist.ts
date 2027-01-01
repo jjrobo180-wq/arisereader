@@ -14,7 +14,7 @@ export type CheckItem = {
   /** Ticked by hand. */
   hand: boolean;
   done: boolean;
-  /** The Cooked app where it gets tracked. */
+  /** The Arise app where it gets tracked. */
   app: FitAppId;
 };
 export type DayChecklist = { date: string; items: CheckItem[]; done: number; total: number; complete: boolean };

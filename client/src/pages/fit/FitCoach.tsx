@@ -1,4 +1,4 @@
-// Cooked's trainers: "Find a trainer" (real people, never AI) and "My trainer" once one coaches you.
+// Arise's trainers: "Find a trainer" (real people, never AI) and "My trainer" once one coaches you.
 // Asking a trainer, you choose what Cooked shares with them; from then on they see it as it happens,
 // with nothing to type twice. Their plan for you (workouts on your calendar, habits, nutrition targets,
 // goals, check-ins, sessions) shows here, and their workouts start in the live workout logger.
@@ -23,12 +23,12 @@ import { Btn, C, Card, Chips, Field, Sheet, Title, display, inputCls, inputStyle
 
 type StartFn = (a: ReturnType<typeof startWorkout>) => void;
 
-/** This person's trainers, checked every 20 seconds while Cooked is open. */
+/** This person's trainers, checked every 20 seconds while Arise is open. */
 export function useCoach(token: string | null) {
   return usePoll(() => coachApi<{ links: MyLink[] }>(token, "/me").then((r) => r.links), [token], 20_000);
 }
 
-/** Marks a trainer's workout done once the matching workout is saved in Cooked. */
+/** Marks a trainer's workout done once the matching workout is saved in Arise. */
 function useMarkDone(token: string | null, links: MyLink[] | null, data: FitData, reload: () => void) {
   const sent = useRef(new Set<string>());
   useEffect(() => {
@@ -121,7 +121,7 @@ export function InviteJoinSheet({ token, code, onClose, onJoined }: { token: str
   </Sheet>;
 }
 
-/** "Trainer" in Cooked: your trainer's hub, or the directory. */
+/** "Trainer" in Arise: your trainer's hub, or the directory. */
 export function CoachScreen({ token, me, data, update, list, onStart, onClose }: { token: string | null; me: number; data: FitData; update: Update; list: LibraryExercise[]; onStart: StartFn; onClose: () => void }) {
   const { data: links, reload } = useCoach(token);
   useMarkDone(token, links, data, reload);

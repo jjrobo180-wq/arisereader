@@ -59,7 +59,7 @@ export function cleanPrefs(raw: any): Omit<BuddyProfile, "tag" | "at"> {
   };
 }
 
-/** Adults only, going by the birth year in their Cooked profile. */
+/** Adults only, going by the birth year in their Arise profile. */
 export function adultCheck(profile: { birthYear?: number } | undefined, now = new Date()): { ok: boolean; why: string } {
   const y = Number(profile?.birthYear);
   if (!Number.isFinite(y) || y < 1900) return { ok: false, why: "Add your birth year in Settings first. Workout buddies are for people 18 and over." };

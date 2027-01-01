@@ -42,7 +42,7 @@ export const isReaderApp = (): boolean => isNativeApp() && (nativeFlavor() === "
 export const isEyeGazerApp = (): boolean => isNativeApp() && nativeFlavor() === "eyegaze";
 /** Inside the Cooked iPhone app. */
 export const isFitApp = (): boolean => isNativeApp() && nativeFlavor() === "fit";
-/** Inside the Cooked PT iPhone app (coaches; pages/trainer/TrainerApp.tsx). */
+/** Inside the Personal Training iPhone app (coaches; pages/trainer/TrainerApp.tsx). */
 export const isTrainerApp = (): boolean => isNativeApp() && nativeFlavor() === "trainer";
 /** Inside the Arise Notes iPhone app (the AI note taker; components/arise-notes/NotesApp.tsx). */
 export const isNotesApp = (): boolean => isNativeApp() && nativeFlavor() === "notes";
@@ -59,9 +59,9 @@ export const NATIVE_APPS: Record<NativeFlavor, { name: string; bundle: string; a
   todo: { name: "Todo Super App", bundle: "com.arisereader.arisetodo", api: "https://arisetodo.com" },
   reader: { name: "Arise Reader", bundle: "com.arisereader.reader", api: "https://arisetodo.com" },
   educator: { name: "Arise Reader Educator", bundle: "com.arisereader.educator", api: "https://arisetodo.com" },
-  fit: { name: "Cooked Fitness by Arise", bundle: "com.arisereader.fit", api: "https://arisetodo.com" },
+  fit: { name: "Arise Health & Fitness", bundle: "com.arisereader.fit", api: "https://arisetodo.com" },
   eyegaze: { name: "Arise AAC", bundle: "com.arisereader.eyegazer", api: "https://arisetodo.com" },
-  trainer: { name: "Cooked PT", bundle: "com.arisereader.trainer", api: "https://arisetodo.com" },
+  trainer: { name: "Personal Training", bundle: "com.arisereader.trainer", api: "https://arisetodo.com" },
   notes: { name: "Arise Notes", bundle: "com.arisereader.notes", api: "https://arisetodo.com" },
   talk: { name: "Arise Talk", bundle: "com.arisereader.talk", api: "https://arisetodo.com" },
   undercover: (typeof __TODO_APP__ !== "undefined" && __TODO_APP__) ? (undefined as never) : { name: "Arise Undercover", bundle: "com.arisereader.undercover", api: "https://arisetodo.com" },

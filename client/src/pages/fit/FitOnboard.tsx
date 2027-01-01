@@ -1,4 +1,4 @@
-// Cooked's first-open setup and the animated tour of its features. The setup is a short wizard (goal, body,
+// Arise's first-open setup and the animated tour of its features. The setup is a short wizard (goal, body,
 // goal weight and pace, activity, diet, gym, calories or Arise Points, then the permissions the app likes to have),
 // ending in a plan and the tour. From Settings it opens again as "Your goals" without the tour or permissions.
 import HealthSources from "@/components/HealthSources";
@@ -325,7 +325,7 @@ const SLIDES: Slide[] = [
     art: <div className="grid h-full grid-cols-3 place-content-center gap-3 px-5">{["#c084fc", "#5eead4", "#86efac", "#fb7185", "#60a5fa", "#818cf8"].map((c, k) => <span key={k} className="ob-pop grid h-16 place-items-center rounded-[18px]" style={{ background: `linear-gradient(145deg, ${c}, rgba(0,0,0,.25))`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.4)", animationDelay: `${k * 0.12}s` }}>{[Sparkles, Activity, Users, Flame, Route, Check].map((I, j) => j === k ? <I key={j} className="h-7 w-7 text-white" /> : null)}</span>)}</div> },
   { title: "Widgets, Siri and shortcuts", line: "Add Cooked widgets to your Home and Lock Screen, or say \"Hey Siri, log water\".", tip: "Long-press your Home Screen → +.", tint: "#0ea5e9",
     art: <div className="grid h-full grid-cols-2 place-content-center gap-3 px-6">{[Flame, Activity, Users, Route].map((I, k) => <span key={k} className="ob-pop grid h-20 place-items-center rounded-[20px] bg-white/25" style={{ animationDelay: `${k * 0.15}s` }}><I className="h-8 w-8 text-white" /></span>)}</div> },
-  { title: "You're all set", line: "That's the tour. Tap the gear any time for your goals, app plugins, units, reminders and more.", tip: "Settings → How Cooked works replays this.", tint: "#ff5a1f",
+  { title: "You're all set", line: "That's the tour. Tap the gear any time for your goals, app plugins, units, reminders and more.", tip: "Settings → How Arise works replays this.", tint: "#ff5a1f",
     art: <div className="grid h-full place-items-center"><span className="ob-pop grid h-28 w-28 place-items-center rounded-full bg-white"><Check className="h-16 w-16" style={{ color: "#ff5a1f" }} strokeWidth={3.5} /></span></div> },
 ];
 const SLIDE_MS = 6000;
@@ -345,7 +345,7 @@ export function FeatureTour({ onClose }: { onClose: () => void }) {
     return () => { if (timer.current) window.clearTimeout(timer.current); };
   }, [k, hold, end]);
   const go = (d: number) => { haptic("light"); setK((n) => Math.max(0, Math.min(SLIDES.length - 1, n + d))); };
-  return <div className="fixed inset-0 z-[90] flex flex-col text-white" style={{ background: `linear-gradient(165deg, ${s.tint} 0%, #14110f 88%)`, transition: "background .6s", ...font }} role="dialog" aria-modal="true" aria-label="How Cooked works" data-testid="fit-tour">
+  return <div className="fixed inset-0 z-[90] flex flex-col text-white" style={{ background: `linear-gradient(165deg, ${s.tint} 0%, #14110f 88%)`, transition: "background .6s", ...font }} role="dialog" aria-modal="true" aria-label="How Arise works" data-testid="fit-tour">
     <style>{ONB_CSS}</style>
     {orb("rgba(255,255,255,.5)", "220px", "-60px", "8%")}{orb("rgba(255,255,255,.35)", "260px", "60%", "58%", "1.5s")}
     <div className="relative z-[2] flex gap-1.5 px-4 pt-[max(14px,var(--sat,env(safe-area-inset-top,0px)))]" aria-hidden>

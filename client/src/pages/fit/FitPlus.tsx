@@ -18,7 +18,7 @@ type Ctx = { status: PlusStatus; loaded: boolean; plus: boolean; reload: () => P
 const PlusCtx = createContext<Ctx>({ status: freeStatus(), loaded: false, plus: false, reload: async () => {}, ask: () => {} });
 export const usePlus = () => useContext(PlusCtx);
 /** True when a server answer says the person needs Fit+ (the app then opens the upgrade sheet). */
-export const isPlusError = (e: any) => e?.code === PLUS_REQUIRED || /part of Cooked(\+| Fitness)/.test(String(e?.message || ""));
+export const isPlusError = (e: any) => e?.code === PLUS_REQUIRED || /part of (Arise|Cooked)(\+| Fitness| Health)/.test(String(e?.message || ""));
 
 /** Wraps Cooked: knows whether this person has Fit+, and opens the upgrade sheet when asked. */
 export function PlusProvider({ children, say, passCode, onPassShown }: { children: ReactNode; say: (m: string) => void; passCode?: string; onPassShown?: () => void }) {
@@ -36,7 +36,7 @@ export function PlusProvider({ children, say, passCode, onPassShown }: { childre
     const paid = new URLSearchParams(window.location.search).get("paid");
     if (!paid || !token) return;
     fetch(`${API_BASE}/api/billing/confirm`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: paid }) }).catch(() => {}).finally(() => {
-      void reload().then(() => say("Welcome to Cooked Fitness by Arise Premium!"));
+      void reload().then(() => say("Welcome to Arise Health & Fitness Premium!"));
       try { const u = new URL(window.location.href); u.searchParams.delete("paid"); history.replaceState(null, "", u.toString()); } catch { /* keep the address */ }
     });
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,10 +76,10 @@ export function PlusTag() {
 export function PlusSheet({ status, feature, passCode, reload, say, onClose }: { status: PlusStatus; feature?: PlusFeature; passCode?: string; reload: () => Promise<void>; say: (m: string) => void; onClose: () => void }) {
   const { token } = useAuth();
   const native = isNativeApp();
-  // Inside Todo Super App (the owner, Dec 13, 2026: "get rid of the references to Cooked, Fit+"): Arise's names. The
-  // Cooked app keeps its own.
+  // Inside Todo Super App (the owner, Dec 13, 2026: "get rid of the references to Arise, Fit+"): Arise's names. The
+  // Arise app keeps its own.
   const duo = useContext(InDuoCtx);
-  const PREMIUM = duo ? "Todo Super App Unlimited" : "Cooked Fitness by Arise Premium";
+  const PREMIUM = duo ? "Todo Super App Unlimited" : "Arise Health & Fitness Premium";
   const PLUS = duo ? "Todo Super App Unlimited" : "Fit+";
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
@@ -101,7 +101,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
     if (!r?.code) return;
     await reload();
     const link = passLink(TODO_APP, r.code);
-    const text = `I'm sharing my ${PREMIUM} with you, free. Open ${link} or enter guest pass code ${r.code} in ${duo ? "Todo Super App" : "Cooked Fitness by Arise"} › Premium.`;
+    const text = `I'm sharing my ${PREMIUM} with you, free. Open ${link} or enter guest pass code ${r.code} in ${duo ? "Todo Super App" : "Arise Health & Fitness"} › Premium.`;
     try { if (navigator.share) { await navigator.share({ title: `${PREMIUM} guest pass`, text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); say("Guest pass copied. Paste it in a text."); } catch { say(`Your guest pass code is ${r.code}`); }
   };
@@ -109,7 +109,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
   const p = status.pass;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "");
   return <Sheet title="Premium" onClose={onClose} testId="fit-plus">
-    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">{duo ? "Premium Health & Fitness, part of Todo Super App Unlimited" : "Cooked Fitness by Arise: Premium All in one Health & Fitness App"}</p>
+    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">{duo ? "Premium Health & Fitness, part of Todo Super App Unlimited" : "Arise Health & Fitness: Premium All in one Health & Fitness App"}</p>
     {status.plus ? <Card className="!p-4" testId="fit-plus-on"><div className="flex items-center gap-3"><Crown className="h-7 w-7 shrink-0" style={{ color: C.lime }} />
       <div><p className="text-[22px] leading-none" style={display}>You have {PLUS}</p>
         <p className="mt-1 text-[13px]" style={{ color: C.steel }}>{status.via === "guest-pass" && !native ? `Shared with you by ${p.owner?.name} with their guest pass.` : status.via === "admin" ? "On your account." : status.endsAt ? `Renews or ends ${date(status.endsAt)}.` : "On your account."}</p></div></div>

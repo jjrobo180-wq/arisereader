@@ -1,4 +1,4 @@
-// "Finish your day" on Cooked's Today screen: a checklist built from the person's goals (shared/fitChecklist.ts).
+// "Finish your day" on Arise's Today screen: a checklist built from the person's goals (shared/fitChecklist.ts).
 // Items tick themselves when the food, workout, water and the rest were tracked; the circle can also be tapped
 // to tick one by hand (a rest day, a workout done elsewhere). The row opens the screen where it gets tracked.
 import { Check, ChevronRight, Droplets, Dumbbell, Flame, Footprints, Moon, Pill, Scale, Timer, Utensils } from "lucide-react";

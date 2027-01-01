@@ -95,7 +95,7 @@ export const PLANS = {
     monthlyCents: 1000,
   },
   /**
-   * Cooked+ (shared/fitPlus.ts): the paid tier of Cooked, $10 a month per account. Each paying
+   * Cooked+ (shared/fitPlus.ts): the paid tier of Arise, $10 a month per account. Each paying
    * account can share it free with one other account (the guest pass). Sold on the website only.
    */
   fitPlus: {

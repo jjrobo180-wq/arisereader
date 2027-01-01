@@ -1,5 +1,5 @@
 // The Todo Super App iPhone app is To Do: LifeHub, FamilyHub, WorkHub and the apps inside them (Notes,
-// Office, Cooked, Cooked PT, the Plugin Store's apps), plus sign-in, account and plan pages. The same
+// Office, Cooked, Personal Training, the Plugin Store's apps), plus sign-in, account and plan pages. The same
 // web code also runs Arise Reader's student side (quizzes, games, the FYP feed, rewards), the eye-gaze
 // apps and the admin pages; none of those are part of To Do, so inside the To Do app their addresses go
 // to the hub instead (App Review 5.6: nothing in the app that review doesn't see).

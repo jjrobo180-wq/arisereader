@@ -70,7 +70,7 @@ const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); };
 const timeInput = (value: string, set: (t: string) => void, label: string) => <input type="time" value={value} aria-label={label} onChange={(e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) set(e.target.value); }} className="h-12 w-full rounded-[8px] px-3 text-[17px]" style={{ background: C.card2, color: C.text }} />;
 
-/** Every notification in Cooked: food, sleep, training, and alerts from other people, with one switch to pause them all. */
+/** Every notification in Arise: food, sleep, training, and alerts from other people, with one switch to pause them all. */
 export function RemindersSheet({ data, update, onClose }: { data?: FitData; update?: Update; onClose: () => void }) {
   const [r, setR] = useState<Reminders>(readReminders);
   const [msg, setMsg] = useState("");
