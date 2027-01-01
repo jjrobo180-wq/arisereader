@@ -297,6 +297,8 @@ test("19 Today in History, C and A: one story at a time as a full Wikipedia pict
   assert.match(src, /useReadView\("history", family, setFamily, "swipe"\)/, "Swipe (C) is the main page");
   for (const id of ["history-swipe", "history-story", "history-save", "history-list", "history-day", "history-surprise"]) assert.ok(src.includes(id), id);
   assert.match(src, /scroll-snap-type:y mandatory/, "swipe up for the next");
+});
+
 test("HIIT & Intervals C and Running & Trails B (Jan 1, 2027)", async () => {
   const { hiitLine, timerLine, weekDistance, nextC25k, c25kPattern } = await import("../shared/hiitRun");
   const { SESSION_BY_ID, sessionsIn } = await import("../shared/fitSessions");
