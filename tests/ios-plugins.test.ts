@@ -203,3 +203,17 @@ test("10 Send Files to Your Devices, layout C: photos edge to edge, tick several
   assert.match(src, /await upload\(selected\.map\(\(p\) => p\.file\)\)/, "the ticked ones go through the same upload, each its own drop");
   for (const id of ["drop-grid", "drop-picked", "drop-send-float", "drop-code-input", "drop-notify"]) assert.ok(src.includes(id), id);
 });
+
+test("11 Period Tracker, layout D: the cycle as a ring with today on it; log, calendar, insights and settings in the sheet", async () => {
+  const { cycleRing } = await import("../shared/fitCycle");
+  const r = cycleRing({ cycleLength: 28, periodLength: 5, lastStart: "2026-12-06", dayOfCycle: 26, fertileStart: "2026-12-15", fertileEnd: "2026-12-20" });
+  assert.deepEqual(r.arcs.map((a) => a.kind), ["period", "follicular", "fertile", "luteal"]);
+  assert.equal(r.arcs[0].to, 5 / 28);
+  assert.equal(r.arcs[2].from, 9 / 28); assert.equal(r.arcs[2].to, 15 / 28);
+  assert.ok(Math.abs((r.at ?? 0) - 25.5 / 28) < 1e-9, "today near the end of the cycle");
+  assert.equal(cycleRing({ cycleLength: 28, periodLength: 5, lastStart: null, dayOfCycle: null, fertileStart: null, fertileEnd: null }).at, null);
+  const src = readFileSync("client/src/pages/fit/PeriodIos.tsx", "utf8");
+  assert.match(src, /<IosNav title="Period Tracker"/);
+  for (const id of ["period-today-dot", "period-days", "period-tab-today", "period-tab-calendar", "period-tab-insights", "period-tab-settings", "period-remind", "period-start"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/fit/FitTrackers.tsx", "utf8"), /useContext\(FitTitleCtx\) === "Period Tracker"/);
+});

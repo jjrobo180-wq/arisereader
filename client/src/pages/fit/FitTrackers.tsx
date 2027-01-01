@@ -1,7 +1,8 @@
 // Two Cooked health plugins: the Medicine tracker (shared/fitMeds.ts) and the Period tracker
 // (shared/fitCycle.ts). Both keep their records with the rest of a person's Cooked data.
 import HealthSources from "@/components/HealthSources";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { PeriodIos } from "./PeriodIos";
 import { Check, ChevronLeft, ChevronRight, Pencil, Pill, Plus, SkipForward, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { dayKey, uid, type FitData } from "@shared/fit";
 import { MED_COLORS, adherence, daysLeft, dosesOn, markDose, needsRefill, type FitMed } from "@shared/fitMeds";
@@ -10,7 +11,7 @@ import { predictedDays } from "@shared/familyCycle";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { Bell } from "lucide-react";
 import type { Flow } from "@shared/familyHub";
-import { Btn, C, Card, Field, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
+import { Btn, C, Card, Field, FitTitleCtx, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
 import { applyMedReminders } from "./fitNative";
 import type { Update } from "./fitStore";
 
@@ -94,7 +95,14 @@ function MedEditor({ med, isNew, onSave, onDelete, onClose }: { med: FitMed; isN
 
 // ——— Period tracker ————————————————————————————————————————————————————————
 const FLOW_LABEL: Record<Flow, string> = { none: "None", spotting: "Spotting", light: "Light", medium: "Medium", heavy: "Heavy" };
-export function PeriodApp({ data, update, say, inline, onClose }: { data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void }) {
+type PeriodProps = { data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void };
+/** Period Tracker on its own (a tracker in a hub) is the owner's pick, layout D (PeriodIos.tsx, Dec 31, 2026). */
+export function PeriodApp(props: PeriodProps) {
+  const own = useContext(FitTitleCtx) === "Period Tracker" && !!props.inline;
+  return own ? <PeriodIos data={props.data} update={props.update} say={props.say} /> : <PeriodSheet {...props} />;
+}
+
+function PeriodSheet({ data, update, say, inline, onClose }: PeriodProps) {
   const today = dayKey();
   const [date, setDate] = useState(today);
   const cycle = data.cycle;
@@ -160,7 +168,7 @@ export function PeriodApp({ data, update, say, inline, onClose }: { data: FitDat
 }
 
 /** Puts the cycle's reminders on the phone (one-off notifications on their days, at 9 AM), replacing the last ones. */
-async function scheduleCycleReminders(c: FitCycle | undefined, s: ReturnType<typeof summaryOf>, today: string) {
+export async function scheduleCycleReminders(c: FitCycle | undefined, s: ReturnType<typeof summaryOf>, today: string) {
   if (!isNativeApp()) return;
   const call = (m: string, o?: unknown) => nativeCall(/localnotif/i, "LocalNotifications", m, o).catch(() => {});
   await call("cancel", { notifications: [{ id: 950_001 }, { id: 950_002 }, { id: 950_003 }] });
