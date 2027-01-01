@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { dayGroups } from "@shared/taskDesigns";
-import { AddRow, Check2, DesignTools, DetailBody, Sheet, TILE_TOKENS, tok, isLate, type DesignProps } from "./TaskDesignParts";
+import { AddRow, Check2, DesignTools, DetailBody, Sheet, tileTok, tok, isLate, type DesignProps } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
 const inList = (p: DesignProps) => (t: Task) => p.listId === "all" || (t.listId || "") === p.listId;
@@ -19,7 +19,7 @@ function useOpen(p: DesignProps) {
 // ─── 1 · Simple list ─────────────────────────────────────────────────────────
 
 export function QuietList({ p }: { p: DesignProps }) {
-  const k = p.tile ? TILE_TOKENS : tok("quiet", p.night);
+  const k = p.tile ? tileTok(p.night) : tok("quiet", p.night);
   const det = useOpen(p);
   const g = dayGroups(p.tasks, p.today, p.listId);
   const mine = p.tasks.filter((t) => !t.archived).filter(inList(p));

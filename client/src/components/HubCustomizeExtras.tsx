@@ -12,12 +12,13 @@ import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
 import FeedThemePreview from "@/components/looks/FeedThemePreview";
 
-/** Tile and Old Computer are not looks: their preview is drawn from the colors they set on the hub. */
+/** Tile and Old Computer are not looks: their preview is drawn from the colors they set on the hub, their day ones
+ *  (they follow the app's day/night switch since Jan 1, 2027; `vars` is the day, `nightVars` the night). */
 function plainColors(t: (typeof HUB_THEMES)[number]): PreviewColors {
   const v = t.vars, mono = t.font === "mono" ? 'ui-monospace, "SF Mono", Menlo, monospace' : '-apple-system, "Segoe UI", system-ui, sans-serif';
   return { bg: v["--hub-bg"] ?? "#f6f7fc", card: v["--hub-surface"] ?? "#ffffff", line: v["--hub-border"] ?? "#e2e8f0", ink: v["--hub-text"] ?? "#0f172a", muted: v["--hub-text-soft"] ?? "#475569",
     accent: v["--hub-accent"] ?? "#7566e8", onAccent: v["--hub-accent-foreground"] ?? "#ffffff", font: mono, display: mono, radius: t.radius === "sharp" ? 0 : t.radius === "round" ? 22 : 14,
-    hardShadow: t.shadow === "hard", dark: true };
+    hardShadow: t.shadow === "hard", dark: false };
 }
 
 export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {

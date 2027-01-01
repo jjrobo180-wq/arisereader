@@ -100,6 +100,25 @@
 .hub-notif[data-skin="crt"] .nf-open::before { content: "["; } .hub-notif[data-skin="crt"] .nf-open::after { content: "]"; }
 .hub-notif[data-skin="crt"]::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
 
+/* Tile and Old Computer by day (Jan 1, 2027: both follow the app's day/night switch; the dark skins above are their
+   night). useHubLook puts data-hub-night on <html>: anything but "1" is day. */
+html:not([data-hub-night="1"]) .hub-notif[data-skin="tile"] {
+  --nf-bg: #ffffff; --nf-head: #ffffff; --nf-ink: #111111; --nf-muted: #44525c; --nf-line: #e0e0e0; --nf-hover: #ededed;
+  --nf-accent: #005f8f; --nf-chip: #0072ac; --nf-chip-ink: #ffffff; --nf-alert: #e51400; --nf-alert-ink: #ffffff; --nf-sec: #ffffff;
+  --nf-dot-needs: #c84f0a; --nf-dot-upd: #0072ac; --nf-shadow: 0 0 0 1px #e0e0e0, 0 18px 50px rgba(0,0,0,.18);
+}
+html:not([data-hub-night="1"]) .hub-notif[data-skin="tile"] .nf-label { color: #111111; }
+html:not([data-hub-night="1"]) .hub-notif[data-skin="tile"] .nf-row { background: #f2f2f2; }
+html:not([data-hub-night="1"]) .hub-notif[data-skin="tile"] .nf-time { color: #4f6b80; }
+html:not([data-hub-night="1"]) .hub-notif[data-skin="crt"] {
+  --nf-bg: #f7f2e2; --nf-head: #efe8d2; --nf-ink: #1a4a17; --nf-muted: #2f6a2a; --nf-line: #6f8a5f; --nf-hover: #e6dcc0;
+  --nf-accent: #1f5e1f; --nf-chip: #e3e9c8; --nf-chip-ink: #1a4a17; --nf-alert: #f6dcd4; --nf-alert-ink: #a0281c; --nf-sec: #efe8d2;
+  --nf-dot-needs: #a0281c; --nf-dot-upd: #1f5e1f; --nf-border: 1px solid #1a4a17;
+  --nf-shadow: 0 0 14px rgba(31,94,31,.2), 0 20px 50px rgba(60,50,20,.25);
+  text-shadow: none;
+}
+html:not([data-hub-night="1"]) .hub-notif[data-skin="crt"]::after { background: repeating-linear-gradient(0deg, rgba(60,70,20,.06) 0 1px, transparent 1px 3px); }
+
 /* ── The Notes looks: every one takes its own colors, type and corners from the look... ── */
 /* :where keeps this as weak as a skin rule, so each look's own touches below win. */
 :where(html[data-hub-look]) .hub-notif:not([data-skin="plain"]) {

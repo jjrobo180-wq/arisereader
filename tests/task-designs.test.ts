@@ -186,8 +186,8 @@ test("every design takes night colors in night mode", async () => {
   const parts = readFileSync("client/src/components/teacher-hub/TaskDesignParts.tsx", "utf8");
   assert.match(parts, /export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = \{/);
   assert.match(parts, /export const tok = \(theme: DesignTheme, night: boolean\): Tokens => \(night \? NIGHT_TOKENS\[theme\] : TOKENS\[theme\]\);/);
-  // In the Tile theme Tasks take Tile's own dark colors instead (TILE_TOKENS, Jan 1, 2027); otherwise night or day.
-  assert.match(readFileSync("client/src/components/teacher-hub/TaskDesignsA.tsx", "utf8"), /const k = p\.tile \? TILE_TOKENS : tok\("quiet", p\.night\);/);
+  // In the Tile theme Tasks take Tile's own colors instead (Jan 1, 2027), its day or night ones (tileTok); otherwise night or day.
+  assert.match(readFileSync("client/src/components/teacher-hub/TaskDesignsA.tsx", "utf8"), /const k = p\.tile \? tileTok\(p\.night\) : tok\("quiet", p\.night\);/);
   const view = readFileSync("client/src/components/teacher-hub/TaskDesigns.tsx", "utf8");
   assert.match(view, /if \(night\) html\.setAttribute\("data-td-night", ""\)/);
   assert.match(view, /data-td-theme=\{night \? "night" : theme\}/);

@@ -2,7 +2,7 @@
 // the page on the iPhone, and each look's own top of Home. Classic, Tile and Old Computer add nothing.
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { rememberHubBackdrop } from "@/lib/hubBackdrop";
-import { hubThemeOf } from "@shared/appThemes";
+import { hubThemeOf, hubThemeVars } from "@shared/appThemes";
 import { useServerThemes } from "@/lib/serverThemes";
 import { nightLook, themeVars, type NotesTheme } from "@shared/notesThemes";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
@@ -41,8 +41,9 @@ export function useHubLook(themeId: unknown, night: boolean, nightClass?: string
   }, [themeId, night]);
   // Remembered so a hub that is still arriving shows this background, not a white flash (lib/hubBackdrop).
   useEffect(() => {
-    const plain = hubThemeOf(themeId).vars["--hub-bg"];
-    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#191919" : "#f6f7fc"), look ? !!look.dark : !!plain || night);
+    // Tile and Old Computer: their day or night page (shared/appThemes.ts hubThemeVars), dark only at night.
+    const plain = hubThemeVars(hubThemeOf(themeId), night)["--hub-bg"];
+    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#191919" : "#f6f7fc"), look ? !!look.dark : night);
   }, [look, themeId, night]);
   useEffect(() => {
     const html = document.documentElement, body = document.body;

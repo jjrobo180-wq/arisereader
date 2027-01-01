@@ -5,126 +5,245 @@
    no class and changes nothing. Only three themes exist: Classic (no class), Tile, and Old
    Computer — this covers every screen (Home, Tasks, calendar, notes, settings/Customize, the
    menu/nav chrome) because it remaps the shared utility classes those screens are all built
-   from, rather than theming one screen at a time. */
+   from, rather than theming one screen at a time.
 
-/* ───────────────────────── Tile: Windows-Phone-style, a full flat-color revamp ───────────────────────── */
-.hub-theme-tile { color-scheme: dark; background: #0a0a0a; }
-.hub-theme-tile .bg-\[\#f6f7fc\], .hub-theme-tile .bg-\[\#f9fafc\], .hub-theme-tile .bg-slate-50,
-.hub-theme-tile .bg-slate-50\/60, .hub-theme-tile .bg-slate-50\/70, .hub-theme-tile .bg-slate-100, .hub-theme-tile .bg-slate-100\/60 { background-color: #0a0a0a; }
-.hub-theme-tile .bg-white, .hub-theme-tile .hover\:bg-white:hover { background-color: #141414; color: #ffffff; }
-.hub-theme-tile .bg-\[\#292446\] { background-color: #0072ac; }
-.hub-theme-tile .bg-\[\#7968e5\] { background-color: #f2600c; }
-.hub-theme-tile .border-slate-100, .hub-theme-tile .border-slate-200, .hub-theme-tile .border-slate-300,
-.hub-theme-tile .border-\[\#e7e8f0\], .hub-theme-tile .border-\[\#e7e8ef\], .hub-theme-tile .border-\[\#ececf3\], .hub-theme-tile .border-\[\#e4e6f0\] { border-color: #000000; }
+   Day and night (the owner, Jan 1, 2027: "The themes Tile and Old Computer are dark-only themes by design. Make a day
+   mode with lighter elements and backgrounds etc., and then use the dark version as night mode"). Tile and Old Computer
+   follow the app's day/night switch (Day, Night or Automatic) like every other look: at night the hub root carries its
+   night class too (todo-night in LifeHub and FamilyHub, hub-night in WorkHub; pages/AriseTodo.tsx, TeacherHub.tsx),
+   so each theme's dark colors are written under NIGHT = `.hub-theme-x:where(.todo-night, .hub-night)` and its light
+   ones under DAY = `.hub-theme-x:not(:where(.todo-night, .hub-night))`. :where() adds nothing to a selector's weight,
+   so both weigh what the old always-dark rules did and night looks exactly as before. Shapes (square corners, no
+   shadows, the monospace type, the scanlines) are the theme's in both. The palettes are in shared/appThemes.ts
+   (TILE_DAY, TILE_NIGHT, CRT_DAY, CRT_NIGHT), where tests/tile-crt-day-night.test.ts checks their contrast. */
+
+/* ═════════════════════════ Tile: Windows-Phone-style, a full flat-color revamp ═════════════════════════ */
+
+/* ── Both modes: the shapes ── */
 /* Sharp corners everywhere — live tiles are square, never rounded. */
 .hub-theme-tile .rounded-xl, .hub-theme-tile .rounded-2xl, .hub-theme-tile .rounded-3xl,
 .hub-theme-tile .rounded-\[1\.1rem\], .hub-theme-tile .rounded-\[1\.4rem\], .hub-theme-tile .rounded-\[1\.6rem\],
 .hub-theme-tile .rounded-\[1\.75rem\], .hub-theme-tile .rounded-full { border-radius: 2px; }
 .hub-theme-tile .shadow-sm, .hub-theme-tile .shadow, .hub-theme-tile .shadow-md, .hub-theme-tile .shadow-lg, .hub-theme-tile .shadow-xl { box-shadow: none; }
-.hub-theme-tile .text-slate-900, .hub-theme-tile .text-slate-800, .hub-theme-tile .text-slate-700 { color: #ffffff; }
-.hub-theme-tile .text-slate-500, .hub-theme-tile .text-slate-400 { color: #9fcbe8; }
-/* The in-between greys were left dark on the black page (slate-600, and the pale 70% white boxes): readable now. */
-.hub-theme-tile .text-slate-600 { color: #d6e8f5; }
-.hub-theme-tile .text-slate-300, .hub-theme-tile .text-slate-200 { color: #7fa7c2; }
-.hub-theme-tile .bg-white\/95, .hub-theme-tile .bg-white\/90, .hub-theme-tile .bg-white\/80, .hub-theme-tile .bg-white\/70, .hub-theme-tile .bg-white\/60, .hub-theme-tile .bg-white\/50 { background-color: #141414; }
-.hub-theme-tile .text-violet-600, .hub-theme-tile .text-violet-700 { color: #00a2e8; }
-.hub-theme-tile .bg-violet-700, .hub-theme-tile .bg-emerald-700 { background-color: #f2600c; }
-.hub-theme-tile .bg-violet-50, .hub-theme-tile .bg-indigo-50 { background-color: #142230; }
-.hub-theme-tile .bg-slate-100.hover\:bg-slate-100:hover, .hub-theme-tile .hover\:bg-slate-100:hover { background-color: #1f1f1f; }
-.hub-theme-tile input, .hub-theme-tile select, .hub-theme-tile textarea { background-color: #141414; color: #ffffff; border-color: #000000; }
-/* The menu/nav chrome's active tab and app grid read as tiles too, flat and bold. */
-.hub-theme-tile nav, .hub-theme-tile [data-testid="life-phone-menu"] { background-color: #0a0a0a; border-color: #000000; }
+.hub-theme-tile .rounded-md, .hub-theme-tile .rounded-lg { border-radius: 2px; }
+/* The bell's count badge: square and inside the button (it poked out above it). */
+.hub-theme-tile [data-testid="notification-bell"] > span { border-radius: 0; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; box-shadow: none; }
+/* A field drawn inside a filled box takes the box's fill, never a second box of its own. */
+.hub-theme-tile input.bg-transparent, .hub-theme-tile textarea.bg-transparent { background-color: transparent; }
+/* The plugin drawer: a clear, filled search field, a real close button and even spacing. */
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] { border-radius: 0; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] > .bg-slate-300 { border-radius: 2px; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 { min-height: 46px; padding: 0 14px; border-radius: 2px; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 input { font-size: 17px; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 + button, .hub-theme-tile div[role="dialog"][data-testid$="-apps"] button[aria-label^="Close"] { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 2px; }
+/* Tasks on Tile (TaskDesigns.tsx draws it on TILE_TOKENS / TILE_DAY_TOKENS): square corners like the rest of the theme. */
+.hub-theme-tile [data-td-tile] [class*="rounded-["], .hub-theme-tile [data-td-tile] .rounded-full, .hub-theme-tile [data-td-tile] .rounded-md, .hub-theme-tile [data-td-tile] .rounded-lg { border-radius: 2px !important; }
 
-/* ───────────────────────── Old Computer: green phosphor CRT ───────────────────────── */
-.hub-theme-crt { color-scheme: dark; background: #0a0f0a; font-family: "Courier New", ui-monospace, monospace !important; }
+/* ── Night: the black start screen (the look Tile always had) ── */
+.hub-theme-tile:where(.todo-night, .hub-night) { color-scheme: dark; background: #0a0a0a; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f6f7fc\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f9fafc\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-50,
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-50\/60, .hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-50\/70, .hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-100, .hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-100\/60 { background-color: #0a0a0a; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-white, .hub-theme-tile:where(.todo-night, .hub-night) .hover\:bg-white:hover { background-color: #141414; color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#292446\] { background-color: #0072ac; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#7968e5\] { background-color: #f2600c; }
+.hub-theme-tile:where(.todo-night, .hub-night) .border-slate-100, .hub-theme-tile:where(.todo-night, .hub-night) .border-slate-200, .hub-theme-tile:where(.todo-night, .hub-night) .border-slate-300,
+.hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e7e8f0\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e7e8ef\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#ececf3\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e4e6f0\] { border-color: #000000; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-slate-900, .hub-theme-tile:where(.todo-night, .hub-night) .text-slate-800, .hub-theme-tile:where(.todo-night, .hub-night) .text-slate-700 { color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-slate-500, .hub-theme-tile:where(.todo-night, .hub-night) .text-slate-400 { color: #9fcbe8; }
+/* The in-between greys were left dark on the black page (slate-600, and the pale 70% white boxes): readable now. */
+.hub-theme-tile:where(.todo-night, .hub-night) .text-slate-600 { color: #d6e8f5; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-slate-300, .hub-theme-tile:where(.todo-night, .hub-night) .text-slate-200 { color: #7fa7c2; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/95, .hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/90, .hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/80, .hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/70, .hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/60, .hub-theme-tile:where(.todo-night, .hub-night) .bg-white\/50 { background-color: #141414; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-violet-600, .hub-theme-tile:where(.todo-night, .hub-night) .text-violet-700 { color: #00a2e8; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-violet-700, .hub-theme-tile:where(.todo-night, .hub-night) .bg-emerald-700 { background-color: #f2600c; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-violet-50, .hub-theme-tile:where(.todo-night, .hub-night) .bg-indigo-50 { background-color: #142230; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-slate-100.hover\:bg-slate-100:hover, .hub-theme-tile:where(.todo-night, .hub-night) .hover\:bg-slate-100:hover { background-color: #1f1f1f; }
+.hub-theme-tile:where(.todo-night, .hub-night) input, .hub-theme-tile:where(.todo-night, .hub-night) select, .hub-theme-tile:where(.todo-night, .hub-night) textarea { background-color: #141414; color: #ffffff; border-color: #000000; }
+/* The menu/nav chrome's active tab and app grid read as tiles too, flat and bold. */
+.hub-theme-tile:where(.todo-night, .hub-night) nav, .hub-theme-tile:where(.todo-night, .hub-night) [data-testid="life-phone-menu"] { background-color: #0a0a0a; border-color: #000000; }
+
+/* ── Day: the same start screen on white (Windows Phone's light theme): white page, light grey cards, near-black type,
+   the same blue and orange, a shade deeper where words sit on them or they are words. ── */
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) { color-scheme: light; background: #ffffff; color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f6f7fc\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f9fafc\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-50,
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-50\/60, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-50\/70, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-100, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-100\/60 { background-color: #ffffff; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .hover\:bg-white:hover { background-color: #f2f2f2; color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#292446\] { background-color: #0072ac; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#7968e5\] { background-color: #c84f0a; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-slate-100, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-slate-200, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-slate-300,
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8f0\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8ef\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#ececf3\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e4e6f0\] { border-color: #e0e0e0; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-900, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-800, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-700 { color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-500, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-400 { color: #2f5f80; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-600 { color: #333f48; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-300, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-200 { color: #4f6b80; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/95, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/90, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/80, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/70, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/60, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-white\/50 { background-color: #f2f2f2; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-violet-600, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-violet-700 { color: #005f8f; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-700, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-emerald-700 { background-color: #c84f0a; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-50, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-indigo-50 { background-color: #e1f1fa; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-slate-100.hover\:bg-slate-100:hover, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .hover\:bg-slate-100:hover { background-color: #e6e6e6; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) input, .hub-theme-tile:not(:where(.todo-night, .hub-night)) select, .hub-theme-tile:not(:where(.todo-night, .hub-night)) textarea { background-color: #ffffff; color: #111111; border-color: #8a8a8a; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) nav, .hub-theme-tile:not(:where(.todo-night, .hub-night)) [data-testid="life-phone-menu"] { background-color: #ffffff; border-color: #e0e0e0; }
+/* The hub's name in the Tile bar on a phone (quiet-menu.css .tile-hubline) was white for the black page. */
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .tile-hubline > button { color: #111111 !important; }
+
+
+/* ═════════════════════════ Old Computer: a CRT terminal ═════════════════════════ */
+
+/* ── Both modes: the monospace type, square boxes and scanlines ── */
+.hub-theme-crt { font-family: "Courier New", ui-monospace, monospace !important; }
 .hub-theme-crt * { font-family: "Courier New", ui-monospace, monospace !important; }
-.hub-theme-crt .bg-\[\#f6f7fc\], .hub-theme-crt .bg-\[\#f9fafc\], .hub-theme-crt .bg-slate-50, .hub-theme-crt .bg-slate-100 { background-color: #0a0f0a; }
-.hub-theme-crt .bg-white, .hub-theme-crt .hover\:bg-white:hover { background-color: #0d140d; color: #33ff33; }
-.hub-theme-crt .bg-\[\#292446\] { background-color: #0d140d; border: 1px solid #33ff33; }
-.hub-theme-crt .border-slate-100, .hub-theme-crt .border-slate-200, .hub-theme-crt .border-slate-300,
-.hub-theme-crt .border-\[\#e7e8f0\], .hub-theme-crt .border-\[\#e7e8ef\], .hub-theme-crt .border-\[\#ececf3\], .hub-theme-crt .border-\[\#e4e6f0\] { border-color: #1f4d1f; }
 .hub-theme-crt .rounded-xl, .hub-theme-crt .rounded-2xl, .hub-theme-crt .rounded-full, .hub-theme-crt .rounded-\[1\.75rem\] { border-radius: 0; }
-.hub-theme-crt .shadow-sm, .hub-theme-crt .shadow, .hub-theme-crt .shadow-md, .hub-theme-crt .shadow-lg, .hub-theme-crt .shadow-xl { box-shadow: 0 0 8px rgba(51, 255, 51, 0.35); }
-.hub-theme-crt .text-slate-900, .hub-theme-crt .text-slate-800, .hub-theme-crt .text-slate-700 { color: #33ff33; }
-.hub-theme-crt .text-slate-500, .hub-theme-crt .text-slate-400 { color: #1f9e1f; }
-.hub-theme-crt .text-slate-600 { color: #2fd62f; }
-.hub-theme-crt .text-slate-300, .hub-theme-crt .text-slate-200 { color: #1a8a1a; }
-.hub-theme-crt .bg-white\/95, .hub-theme-crt .bg-white\/90, .hub-theme-crt .bg-white\/80, .hub-theme-crt .bg-white\/70, .hub-theme-crt .bg-white\/60, .hub-theme-crt .bg-white\/50 { background-color: #0d140d; }
-.hub-theme-crt .text-violet-600, .hub-theme-crt .text-violet-700, .hub-theme-crt .text-indigo-700 { color: #33ff33; }
-.hub-theme-crt .bg-violet-50, .hub-theme-crt .bg-indigo-50 { background-color: #0f1f0f; }
-.hub-theme-crt .bg-violet-700, .hub-theme-crt .bg-emerald-700 { background-color: #1f4d1f; color: #33ff33; }
-.hub-theme-crt input, .hub-theme-crt select, .hub-theme-crt textarea { background-color: #0a0f0a; color: #33ff33; border-color: #1f4d1f; }
-/* A faint scanline overlay for the CRT feel, decorative only. */
+.hub-theme-crt [data-testid="notification-bell"] > span { border-radius: 0; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; }
+/* A faint scanline overlay for the CRT feel, decorative only (lighter by day, on the beige screen). */
 .hub-theme-crt { position: relative; }
 .hub-theme-crt::before {
   content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px);
   mix-blend-mode: multiply;
 }
+.hub-theme-crt:not(:where(.todo-night, .hub-night))::before { background: repeating-linear-gradient(0deg, rgba(60,70,20,0.06) 0px, rgba(60,70,20,0.06) 1px, transparent 1px, transparent 3px); }
+
+/* ── Night: green phosphor on black (the look Old Computer always had) ── */
+.hub-theme-crt:where(.todo-night, .hub-night) { color-scheme: dark; background: #0a0f0a; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f6f7fc\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f9fafc\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-slate-50, .hub-theme-crt:where(.todo-night, .hub-night) .bg-slate-100 { background-color: #0a0f0a; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-white, .hub-theme-crt:where(.todo-night, .hub-night) .hover\:bg-white:hover { background-color: #0d140d; color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#292446\] { background-color: #0d140d; border: 1px solid #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .border-slate-100, .hub-theme-crt:where(.todo-night, .hub-night) .border-slate-200, .hub-theme-crt:where(.todo-night, .hub-night) .border-slate-300,
+.hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e7e8f0\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e7e8ef\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#ececf3\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e4e6f0\] { border-color: #1f4d1f; }
+.hub-theme-crt:where(.todo-night, .hub-night) .shadow-sm, .hub-theme-crt:where(.todo-night, .hub-night) .shadow, .hub-theme-crt:where(.todo-night, .hub-night) .shadow-md, .hub-theme-crt:where(.todo-night, .hub-night) .shadow-lg, .hub-theme-crt:where(.todo-night, .hub-night) .shadow-xl { box-shadow: 0 0 8px rgba(51, 255, 51, 0.35); }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-slate-900, .hub-theme-crt:where(.todo-night, .hub-night) .text-slate-800, .hub-theme-crt:where(.todo-night, .hub-night) .text-slate-700 { color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-slate-500, .hub-theme-crt:where(.todo-night, .hub-night) .text-slate-400 { color: #1f9e1f; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-slate-600 { color: #2fd62f; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-slate-300, .hub-theme-crt:where(.todo-night, .hub-night) .text-slate-200 { color: #1a8a1a; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/95, .hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/90, .hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/80, .hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/70, .hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/60, .hub-theme-crt:where(.todo-night, .hub-night) .bg-white\/50 { background-color: #0d140d; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-violet-600, .hub-theme-crt:where(.todo-night, .hub-night) .text-violet-700, .hub-theme-crt:where(.todo-night, .hub-night) .text-indigo-700 { color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-violet-50, .hub-theme-crt:where(.todo-night, .hub-night) .bg-indigo-50 { background-color: #0f1f0f; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-violet-700, .hub-theme-crt:where(.todo-night, .hub-night) .bg-emerald-700 { background-color: #1f4d1f; color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) input, .hub-theme-crt:where(.todo-night, .hub-night) select, .hub-theme-crt:where(.todo-night, .hub-night) textarea { background-color: #0a0f0a; color: #33ff33; border-color: #1f4d1f; }
+
+/* ── Day: a beige terminal, like an old computer's case and a printout: paper-colored screen, dark phosphor-green type,
+   olive lines, and a soft green glow in place of the bright one. ── */
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) { color-scheme: light; background: #efe8d2; color: #1a4a17; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f6f7fc\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f9fafc\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-slate-50, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-slate-100 { background-color: #efe8d2; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .hover\:bg-white:hover { background-color: #f7f2e2; color: #1a4a17; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#292446\] { background-color: #1d4a1d; border: 1px solid #1a4a17; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-slate-100, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-slate-200, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-slate-300,
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8f0\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8ef\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#ececf3\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e4e6f0\] { border-color: #6f8a5f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .shadow-sm, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .shadow, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .shadow-md, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .shadow-lg, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .shadow-xl { box-shadow: 0 0 8px rgba(31, 94, 31, 0.22); }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-900, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-800, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-700 { color: #1a4a17; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-500, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-400 { color: #2f6a2a; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-600 { color: #225a1f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-300, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-200 { color: #3f6e38; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/95, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/90, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/80, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/70, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/60, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-white\/50 { background-color: #f7f2e2; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-violet-600, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-violet-700, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-indigo-700 { color: #1f5e1f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-violet-50, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-indigo-50 { background-color: #e3e9c8; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-violet-700, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-emerald-700 { background-color: #1f5e1f; color: #f7f2e2; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) input, .hub-theme-crt:not(:where(.todo-night, .hub-night)) select, .hub-theme-crt:not(:where(.todo-night, .hub-night)) textarea { background-color: #fbf8ee; color: #1a4a17; border-color: #6f8a5f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) input::placeholder, .hub-theme-crt:not(:where(.todo-night, .hub-night)) textarea::placeholder { color: #566b4d; opacity: 1; }
 
 
 /* ───── Hard-coded hub colors (text-[#232139], bg-[#f4f2ff]...) were left as they are on Tile and Old
    Computer, so headings like "Good evening", "Agenda" and "Today" were dark text on the dark page.
    Generated from every such color the hub screens use: text too dark to read on the page → the
    theme's text or accent; pale boxes → its surface; pale borders → its border. Bright status
-   colors (red, orange, yellow highlights) stay as they are. ───── */
-.hub-theme-tile .text-\[\#111013\], .hub-theme-tile .text-\[\#232139\], .hub-theme-tile .text-\[\#120e14\], .hub-theme-tile .text-\[\#0e0d10\], .hub-theme-tile .text-\[\#2a2235\], .hub-theme-tile .text-\[\#0f1419\], .hub-theme-tile .text-\[\#2d2555\], .hub-theme-tile .text-\[\#242238\], .hub-theme-tile .text-\[\#0f0f0f\], .hub-theme-tile .text-\[\#292446\], .hub-theme-tile .text-\[\#3b2f8f\], .hub-theme-tile .text-\[\#2b2620\], .hub-theme-tile .text-\[\#1d1a33\], .hub-theme-tile .text-\[\#1d1838\] { color: #ffffff; }
-.hub-theme-tile .text-\[\#6c5cce\], .hub-theme-tile .text-\[\#606060\], .hub-theme-tile .text-\[\#5f4dc8\], .hub-theme-tile .text-\[\#536471\], .hub-theme-tile .text-\[\#9a3412\], .hub-theme-tile .text-\[\#7a6a62\], .hub-theme-tile .text-\[\#715fe3\] { color: #4cc3f5; }
-.hub-theme-tile .bg-\[\#f7f9fa\], .hub-theme-tile .bg-\[\#fcfbff\], .hub-theme-tile .bg-\[\#f4f2ff\], .hub-theme-tile .bg-\[\#f2f2f2\], .hub-theme-tile .bg-\[\#fff4ec\], .hub-theme-tile .bg-\[\#fbfaf6\], .hub-theme-tile .bg-\[\#f4f1ff\], .hub-theme-tile .bg-\[\#f2f4f6\], .hub-theme-tile .bg-\[\#f0f2f4\] { background-color: #141414; }
-.hub-theme-tile .border-\[\#e7e8f0\], .hub-theme-tile .border-\[\#ececf3\], .hub-theme-tile .border-\[\#e7e8ef\], .hub-theme-tile .border-\[\#e4e6f0\] { border-color: #000000; }
-.hub-theme-crt .text-\[\#111013\], .hub-theme-crt .text-\[\#232139\], .hub-theme-crt .text-\[\#120e14\], .hub-theme-crt .text-\[\#0e0d10\], .hub-theme-crt .text-\[\#2a2235\], .hub-theme-crt .text-\[\#0f1419\], .hub-theme-crt .text-\[\#2d2555\], .hub-theme-crt .text-\[\#242238\], .hub-theme-crt .text-\[\#0f0f0f\], .hub-theme-crt .text-\[\#292446\], .hub-theme-crt .text-\[\#3b2f8f\], .hub-theme-crt .text-\[\#2b2620\], .hub-theme-crt .text-\[\#1d1a33\], .hub-theme-crt .text-\[\#1d1838\] { color: #33ff33; }
-.hub-theme-crt .text-\[\#6c5cce\], .hub-theme-crt .text-\[\#606060\], .hub-theme-crt .text-\[\#5f4dc8\], .hub-theme-crt .text-\[\#536471\], .hub-theme-crt .text-\[\#9a3412\], .hub-theme-crt .text-\[\#7a6a62\], .hub-theme-crt .text-\[\#715fe3\] { color: #33ff33; }
-.hub-theme-crt .bg-\[\#f7f9fa\], .hub-theme-crt .bg-\[\#fcfbff\], .hub-theme-crt .bg-\[\#f6f7fc\], .hub-theme-crt .bg-\[\#f4f2ff\], .hub-theme-crt .bg-\[\#f2f2f2\], .hub-theme-crt .bg-\[\#fff4ec\], .hub-theme-crt .bg-\[\#fbfaf6\], .hub-theme-crt .bg-\[\#f4f1ff\], .hub-theme-crt .bg-\[\#f2f4f6\], .hub-theme-crt .bg-\[\#f0f2f4\] { background-color: #0d140d; }
-.hub-theme-crt .border-\[\#e7e8f0\], .hub-theme-crt .border-\[\#ececf3\], .hub-theme-crt .border-\[\#e7e8ef\], .hub-theme-crt .border-\[\#e4e6f0\] { border-color: #1f4d1f; }
+   colors (red, orange, yellow highlights) stay as they are. By day the same colors take the day palette. ───── */
+.hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#111013\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#232139\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#120e14\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#0e0d10\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#2a2235\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#0f1419\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#2d2555\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#242238\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#0f0f0f\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#292446\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#3b2f8f\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#2b2620\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#1d1a33\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#1d1838\] { color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#6c5cce\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#606060\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#5f4dc8\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#536471\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#9a3412\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#7a6a62\], .hub-theme-tile:where(.todo-night, .hub-night) .text-\[\#715fe3\] { color: #4cc3f5; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f7f9fa\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#fcfbff\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f4f2ff\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f2f2f2\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#fff4ec\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#fbfaf6\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f4f1ff\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f2f4f6\], .hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f0f2f4\] { background-color: #141414; }
+.hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e7e8f0\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#ececf3\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e7e8ef\], .hub-theme-tile:where(.todo-night, .hub-night) .border-\[\#e4e6f0\] { border-color: #000000; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#111013\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#232139\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#120e14\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#0e0d10\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#2a2235\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#0f1419\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#2d2555\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#242238\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#0f0f0f\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#292446\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#3b2f8f\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#2b2620\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#1d1a33\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#1d1838\] { color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#6c5cce\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#606060\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#5f4dc8\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#536471\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#9a3412\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#7a6a62\], .hub-theme-crt:where(.todo-night, .hub-night) .text-\[\#715fe3\] { color: #33ff33; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f7f9fa\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#fcfbff\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f6f7fc\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f4f2ff\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f2f2f2\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#fff4ec\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#fbfaf6\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f4f1ff\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f2f4f6\], .hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#f0f2f4\] { background-color: #0d140d; }
+.hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e7e8f0\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#ececf3\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e7e8ef\], .hub-theme-crt:where(.todo-night, .hub-night) .border-\[\#e4e6f0\] { border-color: #1f4d1f; }
+/* Day: the near-black hub inks become the theme's ink, the purples its accent, the pale boxes its cards. */
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#111013\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#232139\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#120e14\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#0e0d10\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#2a2235\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#0f1419\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#2d2555\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#242238\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#0f0f0f\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#292446\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#3b2f8f\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#2b2620\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#1d1a33\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#1d1838\] { color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#6c5cce\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#606060\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#5f4dc8\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#536471\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#9a3412\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#7a6a62\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-\[\#715fe3\] { color: #005f8f; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f7f9fa\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#fcfbff\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f4f2ff\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f2f2f2\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#fff4ec\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#fbfaf6\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f4f1ff\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f2f4f6\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f0f2f4\] { background-color: #f2f2f2; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8f0\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#ececf3\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8ef\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .border-\[\#e4e6f0\] { border-color: #e0e0e0; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#111013\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#232139\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#120e14\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#0e0d10\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#2a2235\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#0f1419\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#2d2555\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#242238\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#0f0f0f\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#292446\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#3b2f8f\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#2b2620\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#1d1a33\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#1d1838\] { color: #1a4a17; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#6c5cce\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#606060\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#5f4dc8\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#536471\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#9a3412\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#7a6a62\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-\[\#715fe3\] { color: #1f5e1f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f7f9fa\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#fcfbff\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f6f7fc\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f4f2ff\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f2f2f2\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#fff4ec\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#fbfaf6\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f4f1ff\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f2f4f6\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#f0f2f4\] { background-color: #f7f2e2; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8f0\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#ececf3\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e7e8ef\], .hub-theme-crt:not(:where(.todo-night, .hub-night)) .border-\[\#e4e6f0\] { border-color: #6f8a5f; }
+
 /* "Set up your family": the small line and the button were unreadable on Tile's blue and Old Computer's black. */
-.hub-theme-tile .bg-\[\#292446\] .text-slate-300 { color: #e6f6ff; }
-.hub-theme-tile .bg-\[\#a38cfa\] { background-color: #f2600c; }
-.hub-theme-crt .bg-\[\#292446\] .text-slate-300 { color: #2fd62f; }
-.hub-theme-crt .bg-\[\#a38cfa\] { background-color: #1f4d1f; border: 1px solid #33ff33; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#292446\] .text-slate-300 { color: #e6f6ff; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#a38cfa\] { background-color: #f2600c; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#292446\] .text-slate-300 { color: #2fd62f; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-\[\#a38cfa\] { background-color: #1f4d1f; border: 1px solid #33ff33; }
+/* By day the same box is Tile's blue and Old Computer's dark green screen, with light words on it. */
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#292446\] .text-slate-300 { color: #e6f6ff; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#a38cfa\] { background-color: #c84f0a; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#292446\] .text-slate-300 { color: #cfe3b8; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-\[\#a38cfa\] { background-color: #1f5e1f; border: 1px solid #1a4a17; }
 
 /* The hub root itself carries a light background class (WorkHub: bg-slate-100), which beat the theme's
    own background, so WorkHub stayed light in Tile and Old Computer. Two classes win now. */
-.hub-theme-tile.bg-slate-100, .hub-theme-tile.bg-\[\#f6f7fc\] { background-color: #0a0a0a; color: #ffffff; }
-.hub-theme-crt.bg-slate-100, .hub-theme-crt.bg-\[\#f6f7fc\] { background-color: #0a0f0a; color: #33ff33; }
-.hub-theme-tile .text-slate-950, .hub-theme-tile.text-slate-950, .hub-theme-tile.text-slate-900 { color: #ffffff; }
-.hub-theme-crt .text-slate-950, .hub-theme-crt.text-slate-950, .hub-theme-crt.text-slate-900 { color: #33ff33; }
-.hub-theme-tile .bg-teal-700, .hub-theme-tile .bg-teal-600 { background-color: #f2600c; }
-.hub-theme-crt .bg-teal-700, .hub-theme-crt .bg-teal-600 { background-color: #1f4d1f; color: #33ff33; }
-.hub-theme-tile .text-teal-700, .hub-theme-tile .text-teal-800 { color: #4cc3f5; }
-.hub-theme-crt .text-teal-700, .hub-theme-crt .text-teal-800 { color: #33ff33; }
+.hub-theme-tile:where(.todo-night, .hub-night).bg-slate-100, .hub-theme-tile:where(.todo-night, .hub-night).bg-\[\#f6f7fc\] { background-color: #0a0a0a; color: #ffffff; }
+.hub-theme-crt:where(.todo-night, .hub-night).bg-slate-100, .hub-theme-crt:where(.todo-night, .hub-night).bg-\[\#f6f7fc\] { background-color: #0a0f0a; color: #33ff33; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-slate-950, .hub-theme-tile:where(.todo-night, .hub-night).text-slate-950, .hub-theme-tile:where(.todo-night, .hub-night).text-slate-900 { color: #ffffff; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-slate-950, .hub-theme-crt:where(.todo-night, .hub-night).text-slate-950, .hub-theme-crt:where(.todo-night, .hub-night).text-slate-900 { color: #33ff33; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-teal-700, .hub-theme-tile:where(.todo-night, .hub-night) .bg-teal-600 { background-color: #f2600c; }
+.hub-theme-crt:where(.todo-night, .hub-night) .bg-teal-700, .hub-theme-crt:where(.todo-night, .hub-night) .bg-teal-600 { background-color: #1f4d1f; color: #33ff33; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-teal-700, .hub-theme-tile:where(.todo-night, .hub-night) .text-teal-800 { color: #4cc3f5; }
+.hub-theme-crt:where(.todo-night, .hub-night) .text-teal-700, .hub-theme-crt:where(.todo-night, .hub-night) .text-teal-800 { color: #33ff33; }
 /* Screen-size versions of the light colors (WorkHub's side menu is md:bg-white): white with white text before. */
-.hub-theme-tile .sm\:bg-white, .hub-theme-tile .md\:bg-white, .hub-theme-tile .lg\:bg-white { background-color: #141414; }
-.hub-theme-crt .sm\:bg-white, .hub-theme-crt .md\:bg-white, .hub-theme-crt .lg\:bg-white { background-color: #0d140d; }
-.hub-theme-tile .md\:border-slate-200, .hub-theme-tile .md\:border-\[\#e4e6f0\] { border-color: #000000; }
-.hub-theme-crt .md\:border-slate-200, .hub-theme-crt .md\:border-\[\#e4e6f0\] { border-color: #1f4d1f; }
-/* The bell's count badge: square and inside the button on these themes (it poked out above it). */
-.hub-theme-tile [data-testid="notification-bell"] > span { border-radius: 0; background: #f2600c; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; box-shadow: none; }
-.hub-theme-crt [data-testid="notification-bell"] > span { border-radius: 0; background: #33ff33; color: #001400; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; box-shadow: none; }
+.hub-theme-tile:where(.todo-night, .hub-night) .sm\:bg-white, .hub-theme-tile:where(.todo-night, .hub-night) .md\:bg-white, .hub-theme-tile:where(.todo-night, .hub-night) .lg\:bg-white { background-color: #141414; }
+.hub-theme-crt:where(.todo-night, .hub-night) .sm\:bg-white, .hub-theme-crt:where(.todo-night, .hub-night) .md\:bg-white, .hub-theme-crt:where(.todo-night, .hub-night) .lg\:bg-white { background-color: #0d140d; }
+.hub-theme-tile:where(.todo-night, .hub-night) .md\:border-slate-200, .hub-theme-tile:where(.todo-night, .hub-night) .md\:border-\[\#e4e6f0\] { border-color: #000000; }
+.hub-theme-crt:where(.todo-night, .hub-night) .md\:border-slate-200, .hub-theme-crt:where(.todo-night, .hub-night) .md\:border-\[\#e4e6f0\] { border-color: #1f4d1f; }
+/* The same by day: WorkHub's root and side menu take the day page and cards. */
+.hub-theme-tile:not(:where(.todo-night, .hub-night)).bg-slate-100, .hub-theme-tile:not(:where(.todo-night, .hub-night)).bg-\[\#f6f7fc\] { background-color: #ffffff; color: #111111; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)).bg-slate-100, .hub-theme-crt:not(:where(.todo-night, .hub-night)).bg-\[\#f6f7fc\] { background-color: #efe8d2; color: #1a4a17; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-slate-950, .hub-theme-tile:not(:where(.todo-night, .hub-night)).text-slate-950, .hub-theme-tile:not(:where(.todo-night, .hub-night)).text-slate-900 { color: #111111; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-slate-950, .hub-theme-crt:not(:where(.todo-night, .hub-night)).text-slate-950, .hub-theme-crt:not(:where(.todo-night, .hub-night)).text-slate-900 { color: #1a4a17; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-teal-700, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-teal-600 { background-color: #c84f0a; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-teal-700, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .bg-teal-600 { background-color: #1f5e1f; color: #f7f2e2; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-teal-700, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-teal-800 { color: #005f8f; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-teal-700, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .text-teal-800 { color: #1f5e1f; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .sm\:bg-white, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .md\:bg-white, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .lg\:bg-white { background-color: #f2f2f2; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .sm\:bg-white, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .md\:bg-white, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .lg\:bg-white { background-color: #f7f2e2; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .md\:border-slate-200, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .md\:border-\[\#e4e6f0\] { border-color: #e0e0e0; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) .md\:border-slate-200, .hub-theme-crt:not(:where(.todo-night, .hub-night)) .md\:border-\[\#e4e6f0\] { border-color: #6f8a5f; }
+/* The bell's count badge, in each theme's accent. */
+.hub-theme-tile:where(.todo-night, .hub-night) [data-testid="notification-bell"] > span { background: #f2600c; }
+.hub-theme-crt:where(.todo-night, .hub-night) [data-testid="notification-bell"] > span { background: #33ff33; color: #001400; box-shadow: none; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) [data-testid="notification-bell"] > span { background: #c84f0a; color: #ffffff; }
+.hub-theme-crt:not(:where(.todo-night, .hub-night)) [data-testid="notification-bell"] > span { background: #1f5e1f; color: #f7f2e2; box-shadow: none; }
 
 /* ───── Tile, Jan 1, 2027 (the owner: "two different shades of black which makes it look like shit", "the search bar
    is so dim", "the task theme … needs to be changed to match the theme along with calendar"). ───── */
 /* One black: the page color (bg-[#f6f7fc]) is the page everywhere, the top bar too, so the strip behind the clock,
-   the top bar and the page are the same #0a0a0a. */
-.hub-theme-tile .bg-\[\#f6f7fc\], .hub-theme-tile header.bg-\[\#f6f7fc\] { background-color: #0a0a0a; }
-/* A field drawn inside a filled box takes the box's fill, never a second box of its own. */
-.hub-theme-tile input.bg-transparent, .hub-theme-tile textarea.bg-transparent { background-color: transparent; }
-.hub-theme-tile input::placeholder, .hub-theme-tile textarea::placeholder { color: #9a9a9a; opacity: 1; }
-/* The plugin drawer: a clear, filled search field, a real close button and even spacing. */
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] { background-color: #111111; border-radius: 0; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] > .bg-slate-300 { background-color: #3a3a3a; border-radius: 2px; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 { background-color: #262626; min-height: 46px; padding: 0 14px; border-radius: 2px; color: #ffffff; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 svg { color: #d4d4d4; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 input { font-size: 17px; color: #ffffff; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 + button, .hub-theme-tile div[role="dialog"][data-testid$="-apps"] button[aria-label^="Close"] { width: 46px; height: 46px; display: grid; place-items: center; background-color: #262626; color: #ffffff; border-radius: 2px; }
-.hub-theme-tile div[role="dialog"][data-testid$="-apps"] .text-slate-700, .hub-theme-tile div[role="dialog"][data-testid$="-apps"] .text-slate-800 { color: #f2f2f2; }
-/* Tasks on Tile (TaskDesigns.tsx draws it on TILE_TOKENS): square corners like the rest of the theme. */
-.hub-theme-tile [data-td-tile] [class*="rounded-["], .hub-theme-tile [data-td-tile] .rounded-full, .hub-theme-tile [data-td-tile] .rounded-md, .hub-theme-tile [data-td-tile] .rounded-lg { border-radius: 2px !important; }
-.hub-theme-tile [data-td-tile] li.border-b { border-color: #1c1c1c !important; }
-/* Tasks' page on Tile is the page's own black (night Tasks paint their card #1a1a1a with !important). */
-html body .hub-theme-tile [data-td-tile] [data-testid="design-quietList"].bg-white { background-color: #0a0a0a !important; }
+   the top bar and the page are the same #0a0a0a (by day, the same #ffffff). */
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#f6f7fc\], .hub-theme-tile:where(.todo-night, .hub-night) header.bg-\[\#f6f7fc\] { background-color: #0a0a0a; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#f6f7fc\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) header.bg-\[\#f6f7fc\] { background-color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) input::placeholder, .hub-theme-tile:where(.todo-night, .hub-night) textarea::placeholder { color: #9a9a9a; opacity: 1; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) input::placeholder, .hub-theme-tile:not(:where(.todo-night, .hub-night)) textarea::placeholder { color: #5f5f5f; opacity: 1; }
+/* The plugin drawer's colors: a filled search field and close button a step off the drawer. */
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] { background-color: #111111; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] > .bg-slate-300 { background-color: #3a3a3a; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 { background-color: #262626; color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 svg { color: #d4d4d4; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 input { color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 + button, .hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] button[aria-label^="Close"] { background-color: #262626; color: #ffffff; }
+.hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] .text-slate-700, .hub-theme-tile:where(.todo-night, .hub-night) div[role="dialog"][data-testid$="-apps"] .text-slate-800 { color: #f2f2f2; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] { background-color: #ffffff; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] > .bg-slate-300 { background-color: #c4c4c4; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 { background-color: #ebebeb; color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 svg { color: #3d3d3d; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 input { color: #111111; background-color: transparent; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 + button, .hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] button[aria-label^="Close"] { background-color: #ebebeb; color: #111111; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] .text-slate-700, .hub-theme-tile:not(:where(.todo-night, .hub-night)) div[role="dialog"][data-testid$="-apps"] .text-slate-800 { color: #111111; }
+/* Tasks' lines and page on Tile: the page's own color (night Tasks paint their card #1a1a1a with !important). */
+.hub-theme-tile:where(.todo-night, .hub-night) [data-td-tile] li.border-b { border-color: #1c1c1c !important; }
+html body .hub-theme-tile:where(.todo-night, .hub-night) [data-td-tile] [data-testid="design-quietList"].bg-white { background-color: #0a0a0a !important; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) [data-td-tile] li.border-b { border-color: #e6e6e6 !important; }
+html body .hub-theme-tile:not(:where(.todo-night, .hub-night)) [data-td-tile] [data-testid="design-quietList"].bg-white { background-color: #ffffff !important; }
 /* The Calendar on Tile: the theme's orange for its main button, its blue for today and the chosen day, flat and square. */
-.hub-theme-tile .bg-\[\#6e5ae0\], .hub-theme-tile .hover\:bg-\[\#5948c8\]:hover { background-color: #f2600c; }
-.hub-theme-tile .bg-violet-600, .hub-theme-tile .bg-violet-500 { background-color: #00a2e8; }
-.hub-theme-tile .text-violet-500 { color: #4cc3f5; }
-.hub-theme-tile .bg-violet-400 { background-color: #4cc3f5; }
-.hub-theme-tile .rounded-md, .hub-theme-tile .rounded-lg { border-radius: 2px; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-\[\#6e5ae0\], .hub-theme-tile:where(.todo-night, .hub-night) .hover\:bg-\[\#5948c8\]:hover { background-color: #f2600c; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-violet-600, .hub-theme-tile:where(.todo-night, .hub-night) .bg-violet-500 { background-color: #00a2e8; }
+.hub-theme-tile:where(.todo-night, .hub-night) .text-violet-500 { color: #4cc3f5; }
+.hub-theme-tile:where(.todo-night, .hub-night) .bg-violet-400 { background-color: #4cc3f5; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-\[\#6e5ae0\], .hub-theme-tile:not(:where(.todo-night, .hub-night)) .hover\:bg-\[\#5948c8\]:hover { background-color: #c84f0a; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-600, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-500 { background-color: #0072ac; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-violet-500 { color: #005f8f; }
+.hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-400 { background-color: #00a2e8; }
