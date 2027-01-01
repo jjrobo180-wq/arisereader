@@ -10,9 +10,12 @@ import { BANK_UPDATED } from "@/lib/bankBridge";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Wallet, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download,
-  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock, Repeat } from "lucide-react";
+  CopyPlus, HandCoins, Pencil, PiggyBank, Plus, Receipt, Repeat2, RotateCcw, Settings2, Target, Trash2, Undo2, Clock, Repeat,
+  Car, CreditCard, Droplets, Flame, Home, Play, Shield, Smartphone, Wifi, Zap, type LucideIcon } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import { BillCalendar, DebtsTab } from "./MoneyDebts";
+import { monthAfter, payoffPlan } from "@shared/debtPlan";
+import { IosBars, IosButton, IosCard, IosCheck, IosCircle, IosEmpty, IosGroup, IosHeader, IosLarge, IosMeter, IosPage, IosPill, IosRing, IosRow, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
 import {
   billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, clearBillInMonth, PENDING_KINDS, PENDING_LABEL, PENDING_SHORT, type PendingKind, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
   paydays, paydaysToConfirm, receivedIn, editRecurringBills, countIncomeIn, moveMoneyIn, incomeIn, incomeMonth, isMoved, lastDayOf, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
@@ -42,6 +45,26 @@ const Figure = ({ label, value, sub, tone = "text-[#232139]", i }: { label: stri
   </div>;
 /** The tabs: one segmented control, like the ones in the budget's own dialogs. */
 const tabClass = (on: boolean) => `inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
+
+const CAT_COLORS = ["#34C759", "#FF9500", "#0A84FF", "#FF375F", "#AF52DE", "#30B0C7", "#FFCC00", "#5856D6"];
+export const BUDGET_ACCENT = { day: "#1E7F3C", night: "#30D158", onNight: "#000000" };
+/** A bill's icon and color, from its name, like Apple's own lists: rent is a house, power a bolt. */
+export function billLook(name: string): { Icon: LucideIcon; color: string } {
+  const n = name.toLowerCase();
+  if (/rent|mortgage|hoa|housing/.test(n)) return { Icon: Home, color: "#8E8E93" };
+  if (/electric|power|energy/.test(n)) return { Icon: Zap, color: "#FF9500" };
+  if (/gas|heat/.test(n) && !/gasoline/.test(n)) return { Icon: Flame, color: "#FF9500" };
+  if (/water|sewer|trash/.test(n)) return { Icon: Droplets, color: "#0A84FF" };
+  if (/internet|wifi|wi-fi|cable|comcast|xfinity|spectrum/.test(n)) return { Icon: Wifi, color: "#30B0C7" };
+  if (/phone|mobile|verizon|t-mobile|at&t|cell/.test(n)) return { Icon: Smartphone, color: "#34C759" };
+  if (/netflix|spotify|hulu|disney|youtube|hbo|max|apple tv|prime|music|stream/.test(n)) return { Icon: Play, color: "#FF3B30" };
+  if (/insurance|geico|progressive|allstate|state farm/.test(n)) return { Icon: Shield, color: "#5856D6" };
+  if (/car|auto|loan|vehicle/.test(n)) return { Icon: Car, color: "#0A84FF" };
+  if (/card|visa|amex|mastercard|discover|credit/.test(n)) return { Icon: CreditCard, color: "#AF52DE" };
+  return { Icon: Receipt, color: "#8E8E93" };
+}
+/** "August 2028" → "Aug 2028". */
+const shortMonthYear = (s: string) => s.replace(/^(\w{3})\w*/, "$1");
 
 /** Set when someone closes the first-time setup without finishing it, so it isn't asked again on every open. */
 const SETUP_LATER = "arise-budget-setup-later";
@@ -102,6 +125,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const [moving, setMoving] = useState<{ goal: Goal; out: boolean } | null>(null);
   const [expense, setExpense] = useState({ amount: "", categoryId: family.budget[0]?.id || "", note: "", date: today });
   const [newCat, setNewCat] = useState({ name: "", limit: "" });
+  const [logging, setLogging] = useState(false);
 
   const label = fromDay(`${month}-01`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const isNow = month === today.slice(0, 7);
@@ -173,40 +197,6 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover, note: isNow ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left · about ${money(Math.max(0, Math.floor(pic.leftover / Math.max(1, daysLeft))))} a day` : "" };
   // How much of the month's spending plan is used, for the thin bar under the headline.
   const usedPct = pic.budgeted > 0 ? Math.min(100, Math.round((pic.spent / pic.budgeted) * 100)) : 0;
-  const summary = <section className="min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-5 shadow-[0_8px_28px_#17152b08] sm:p-6" data-testid="budget-summary">
-    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-slate-500">{headline.label}</p>
-        <p className={`mt-1.5 text-[2.5rem] font-bold leading-none tracking-tight tabular-nums sm:text-5xl ${headline.value < 0 ? "text-rose-600" : "text-[#232139]"}`} data-testid="budget-headline">{money(headline.value)}</p>
-        {headline.note && <p className="mt-2 text-sm text-slate-500">{headline.note}</p>}
-      </div>
-      <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5" role="group" aria-label="Month">
-        <button type="button" onClick={() => shift(-1)} aria-label="Previous month" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-50"><ChevronLeft size={18} /></button>
-        <button type="button" onClick={() => setMonth(today.slice(0, 7))} title={isNow ? undefined : "Back to this month"} className="min-w-[8.5rem] rounded-lg px-2 text-center text-sm font-semibold tabular-nums text-slate-900">{label}</button>
-        <button type="button" onClick={() => shift(1)} aria-label="Next month" className="grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-slate-50"><ChevronRight size={18} /></button>
-        <span className="mx-0.5 h-6 w-px bg-slate-200" aria-hidden />
-        <button type="button" onClick={() => setCopying(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold text-violet-700 hover:bg-violet-50" data-testid="budget-copy-months"><CopyPlus size={16} />Copy</button>
-      </div>
-    </div>
-    <div className="mt-5 grid grid-cols-2 border-t border-slate-100 lg:grid-cols-4">
-      {live ? <Figure i={0} label="In your bank" value={money(pic.onHand)} sub={pic.coming > 0 ? `+ ${money(pic.coming)} pay still coming` : "updates from your bank"} tone={pic.onHand < 0 ? "text-rose-600" : "text-emerald-700"} /> : onlyHand ? <Figure i={0} label="On hand" value={money(pic.onHand)} sub={pic.onHand ? "expected pay not counted" : "Add it under Income → Money in"} tone="text-emerald-700" /> : <Figure i={0} label="Coming in" value={money(pic.income)} sub={pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid"} tone="text-emerald-700" />}
-      <Figure i={1} label="Bills left" value={money(pic.billsLeft)} sub={`of ${money(pic.billsOwed)} this month`} />
-      <Figure i={2} label="Spent" value={money(pic.spent)} sub={pic.budgeted ? <><span className="mb-1.5 mt-1 block max-w-[10rem]" role="img" aria-label={`${usedPct}% of planned spending used`}><Bar value={pic.spent} max={pic.budgeted} warn={pic.spent > pic.budgeted} /></span>{`of ${money(pic.budgeted)} planned`}</> : "this month"} tone={pic.budgeted && pic.spent > pic.budgeted ? "text-rose-600" : "text-[#232139]"} />
-      <Figure i={3} label={pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned"} value={money(Math.abs(pic.unplanned))} sub={pic.goals ? `after ${money(pic.goals)} to goals` : "after bills and spending"} tone={pic.unplanned < 0 ? "text-rose-600" : "text-[#232139]"} />
-    </div>
-    <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="budget-count-expected">
-      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-violet-600" checked={!onlyHand} onChange={(e) => setOnlyHand(!e.target.checked)} />
-      <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{live ? (onlyHand ? "Off: only what's in your bank counts, less the bills still due." : "On: pay that hasn't reached your bank yet counts too. Pay already in your bank is counted once.") : onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
-    </label>
-    {movedIn?.from === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="budget-money-in-away">
-      <span className="min-w-0 flex-1 text-slate-600">{label}'s money in counts in {monthWord(movedIn.to)}.</span>
-      <button type="button" onClick={() => moveIn(movedIn.to, month)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Count in {monthWord(month)}</button>
-    </div> : movedIn?.to === month ? <div className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-50 p-3 text-sm" data-testid="budget-money-in-here">
-      <span className="min-w-0 flex-1 text-violet-900">Money in from {monthWord(movedIn.from)} counts here.</span>
-      <button type="button" onClick={() => moveIn(month, movedIn.from)} className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-violet-700 ring-1 ring-violet-200 hover:bg-violet-100">Count in {monthWord(movedIn.from)}</button>
-    </div> : isNow && (live || pic.onHand !== 0) && <button type="button" onClick={() => moveIn(month, nextMonth)} className="mt-3 text-sm font-bold text-violet-700 hover:underline" data-testid="budget-money-in-next">Paid early? Count {live ? "your bank balance" : "money on hand"} in {monthWord(nextMonth)}</button>}
-  </section>;
-
   const alerts = [
     ...((onlyHand || live) && pic.leftover < 0 ? [<span key="short">You're {money(-pic.leftover)} short: {money(pic.onHand)} {live ? "in your bank" : "on hand"}, {money(pic.billsLeft)} in bills still due{pic.late ? " (some are past due)" : ""}.</span>] : []),
     ...(pic.late ? [<span key="late">{pic.late === 1 ? "1 bill is" : `${pic.late} bills are`} past due. <button type="button" className="underline" onClick={() => go("bills")}>See bills</button></span>] : []),
@@ -219,138 +209,215 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     setMoney((m) => ({ ...m, incomeLog: [...m.incomeLog, { id: makeId(), sourceId: s.id, date, amount: cents(amount), kind: "pay" as const, note: "" }].slice(-4000) }));
     say(`${money(amount)} from ${s.name} logged`);
   };
-  const checkIn = confirm.length > 0 && <section className="space-y-2" data-testid="budget-checkin">{confirm.slice(0, 3).map((c) => <div key={c.source.id + c.date} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#e7e8f0] bg-white p-3.5">
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700"><Wallet size={18} /></span>
-    <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold text-slate-900">Did {c.source.name} pay you {money(c.source.amount)}?</span><span className="text-slate-500">Payday was {day(c.date)}</span></span>
-    <span className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={() => logPay(c.source, c.date, c.source.amount)} className={primary + " !min-h-9"} data-testid="budget-checkin-yes"><Check size={15} /> Yes</button>
-      <button type="button" onClick={() => setIncome({ kind: "pay", sourceId: c.source.id, amount: c.source.amount, date: c.date })} className={plain + " !min-h-9"}>Different amount</button>
-      <button type="button" onClick={() => setNotYet((n) => [...n, `${c.source.id}|${c.date}`])} className="min-h-9 px-2 text-sm font-medium text-slate-500 hover:text-slate-700">Not yet</button>
-    </span>
-  </div>)}</section>;
+  const checkIn = confirm.length > 0 && <div className="ios-stack" data-testid="budget-checkin">{confirm.slice(0, 3).map((c) => <IosCard key={c.source.id + c.date}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }}><IosTile color="#34C759" size={40} radius={12}><Wallet size={19} /></IosTile>
+      <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 17, fontWeight: 600 }}>Did {c.source.name} pay you {money(c.source.amount)}?</div><div style={{ fontSize: 13, color: "var(--sec)" }}>Payday was {day(c.date)}</div></div></div>
+    <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+      <IosPill kind="fill" onClick={() => logPay(c.source, c.date, c.source.amount)} testId="budget-checkin-yes">Yes</IosPill>
+      <IosPill onClick={() => setIncome({ kind: "pay", sourceId: c.source.id, amount: c.source.amount, date: c.date })}>Different amount</IosPill>
+      <IosPill onClick={() => setNotYet((n) => [...n, `${c.source.id}|${c.date}`])}>Not yet</IosPill>
+    </div>
+  </IosCard>)}</div>;
 
   // ───────── Tabs ─────────
-  const TABS: [Tab, string][] = [["overview", "Overview"], ...(plan.style === "paycheck" ? [["paychecks", "Paychecks"] as [Tab, string]] : []),
-    ["bills", "Bills"], ["spending", "Spending"], ["income", "Income"], ["goals", "Goals"], ["debts", "Debts"], ["insights", "Insights"]];
+  // Layout B (the owner's pick, Dec 31, 2026): Budget, Bills, Debts and Spending under the title; paychecks, income,
+  // goals and insights open from the Budget page.
+  const TABS: [Tab, string][] = [["overview", "Budget"], ["bills", "Bills"], ["debts", "Debts"], ["spending", "Spending"]];
   const shown: Tab = tab === "paychecks" && plan.style !== "paycheck" ? "overview" : tab;
+  const inMore = shown === "paychecks" || shown === "income" || shown === "goals" || shown === "insights";
 
   /** A bill only in this month (a one-off cost), not one of the bills every month has. */
   const oneOff = (b: PlanBill) => !(family.bills as PlanBill[]).some((x) => x.id === b.id);
-  const billRow = ({ b, st }: (typeof billRows)[number], compact = false) => <li key={b.id} className="flex items-center gap-3 py-3" data-testid="budget-bill" data-focus={compact ? undefined : `bill:${b.id}`}>
-    <button type="button" onClick={() => (st.state === "paid" ? unpay(b) : pay(b, st.nextAmount || st.left))} aria-label={st.state === "paid" ? `Mark ${b.name} unpaid` : `Pay ${money(st.nextAmount || st.left)} toward ${b.name}`} aria-pressed={st.state === "paid"}
-      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${st.state === "paid" ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 text-transparent hover:border-[#6e5ae0] hover:text-[#6e5ae0]"}`}><Check size={15} strokeWidth={3} /></button>
-    <button type="button" onClick={() => setEditBill({ ...b })} className="min-w-0 flex-1 text-left">
-      <span className={`block truncate text-[15px] font-semibold ${st.state === "paid" ? "text-slate-400 line-through" : "text-slate-900"}`}>{b.name}</span>
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
-        {!(st.state === "paid" && st.pending > 0) && <span className={`rounded-md px-1.5 py-px text-xs font-semibold ${STATE_STYLE[st.state]}`}>{STATE_WORD[st.state]}{st.state !== "paid" && st.nextDue ? ` ${day(st.nextDue)}` : ""}</span>}
-        {st.pending > 0 && <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-px text-xs font-semibold text-amber-800" data-testid="budget-bill-pending" title={st.pendingKind ? PENDING_LABEL[st.pendingKind] : "Pending"}><Clock size={11} /> Pending{st.pendingKind ? ` · ${PENDING_SHORT[st.pendingKind]}` : ""}{st.state !== "paid" ? ` · ${money(st.pending)}` : ""}</span>}
-        {b.parts && <span>{b.parts.map((p) => `${money(p.amount)} on the ${p.day}${["st", "nd", "rd"][((p.day + 90) % 100 - 10) % 10 - 1] || "th"}`).join(" + ")}</span>}
-        {st.carried > 0 && <span className="rounded-md bg-rose-50 px-1.5 py-px text-xs font-semibold text-rose-600">+{money(st.carried)} from last month</span>}
-        {oneOff(b) && <span className="rounded-md bg-slate-100 px-1.5 py-px text-xs font-semibold text-slate-600" data-testid="budget-bill-oneoff">Just {label}</span>}
-        {b.autopay && <span className="inline-flex items-center gap-1"><Repeat2 size={12} /> Autopay</span>}
-        {plan.payments.some((p) => p.billId === b.id && p.month === month && p.id.startsWith("bank-")) && <span className="rounded-md bg-emerald-50 px-1.5 py-px text-xs font-semibold text-emerald-700" data-testid="budget-bill-bank">{st.state === "paid" ? "Paid from your bank" : `${money(st.paid)} from your bank`}</span>}
+  /** "Today", "Tomorrow", "Mon, Jan 4". */
+  const when = (d: string) => { const n = Math.round((fromDay(d).getTime() - fromDay(today).getTime()) / 86_400_000); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n < 0 ? `${day(d)}, past due` : n < 7 ? shortDate(d, { weekday: "short", month: "short", day: "numeric" }) : day(d); };
+  const billRow = ({ b, st }: (typeof billRows)[number]) => {
+    const look = billLook(b.name);
+    const notes = [
+      st.state === "paid" ? (st.pending > 0 ? "" : "Paid") : st.nextDue ? (st.state === "late" ? `Past due ${day(st.nextDue)}` : `Due ${when(st.nextDue)}`) : STATE_WORD[st.state],
+      st.state === "partial" || (st.paid > 0 && st.left > 0) ? `${money(st.paid)} paid` : "",
+      b.parts ? b.parts.map((p) => `${money(p.amount)} on the ${p.day}${["st", "nd", "rd"][((p.day + 90) % 100 - 10) % 10 - 1] || "th"}`).join(" + ") : "",
+      st.carried > 0 ? `+${money(st.carried)} from last month` : "",
+      oneOff(b) ? `Just ${label}` : "",
+      b.autopay ? "Autopay" : "",
+    ].filter(Boolean).join(" · ");
+    const fromBank = plan.payments.some((p) => p.billId === b.id && p.month === month && p.id.startsWith("bank-"));
+    return <div key={b.id} className="ios-row has-sub" data-testid="budget-bill" data-focus={`bill:${b.id}`}>
+      <IosCheck on={st.state === "paid"} label={st.state === "paid" ? `Mark ${b.name} unpaid` : `Pay ${money(st.nextAmount || st.left)} toward ${b.name}`} onClick={() => (st.state === "paid" ? unpay(b) : pay(b, st.nextAmount || st.left))} />
+      <span style={{ display: "flex", flex: "none" }}><IosTile color={look.color} size={32} radius={8}><look.Icon size={16} /></IosTile></span>
+      <span className="ios-row-body">
+        <button type="button" className="ios-row-text" style={{ textAlign: "left" }} onClick={() => setEditBill({ ...b })}>
+          <span className="ios-row-title" style={{ display: "block", ...(st.state === "paid" ? { color: "var(--sec)", textDecoration: "line-through" } : {}) }}>{b.name}</span>
+          <span className="ios-row-sub" style={{ display: "block", color: st.state === "late" ? "var(--red)" : undefined }}>
+            {notes}
+            {st.pending > 0 && <span data-testid="budget-bill-pending" style={{ color: "var(--orange)" }} title={st.pendingKind ? PENDING_LABEL[st.pendingKind] : "Pending"}>{notes ? " · " : ""}Pending{st.pendingKind ? ` · ${PENDING_SHORT[st.pendingKind]}` : ""}{st.state !== "paid" ? ` · ${money(st.pending)}` : ""}</span>}
+            {fromBank && <span data-testid="budget-bill-bank" style={{ color: "var(--green)" }}> · {st.state === "paid" ? "Paid from your bank" : `${money(st.paid)} from your bank`}</span>}
+          </span>
+        </button>
+        <span className="ios-row-end" style={{ color: "var(--label)", fontVariantNumeric: "tabular-nums" }}>{money(st.state === "paid" ? st.owed : st.left)}</span>
+        {st.pending > 0 ? <button type="button" onClick={() => clear(b)} className="ios-pill" data-testid="budget-bill-clear" aria-label={`${b.name} cleared (the money came out)`}>Cleared</button>
+          : st.state !== "paid" && <button type="button" onClick={() => setPaying({ bill: b, amount: st.nextAmount || st.left })} className="ios-pill is-tint">Pay</button>}
       </span>
-      {st.state === "partial" || (st.paid > 0 && st.left > 0) ? <span className="mt-2 block max-w-xs"><Bar value={st.paid} max={st.owed} /></span> : null}
-    </button>
-    <span className="shrink-0 text-right">
-      <span className="block text-[15px] font-semibold tabular-nums text-slate-900">{money(st.state === "paid" ? st.owed : st.left)}</span>
-      {st.paid > 0 && st.left > 0 && <span className="block text-xs text-slate-500">{money(st.paid)} paid</span>}
-    </span>
-    {!compact && st.pending > 0 && <button type="button" onClick={() => clear(b)} className={soft + " !min-h-9 shrink-0 !px-3"} data-testid="budget-bill-clear" aria-label={`${b.name} cleared (the money came out)`}>Cleared</button>}
-    {!compact && st.state !== "paid" && st.pending <= 0 && <button type="button" onClick={() => setPaying({ bill: b, amount: st.nextAmount || st.left })} className={soft + " !min-h-9 shrink-0 !px-3"}>Pay</button>}
-  </li>;
+    </div>;
+  };
 
   // Spending
-  function catList(limit?: number) {
-    const list = cats.filter((c) => c.limit > 0 || c.spent > 0).slice(0, limit ?? 99);
-    if (!list.length) return <p className="text-sm text-slate-500">No limits set yet. <button type="button" className="font-semibold text-violet-700 hover:underline" onClick={() => go("spending")}>Set them</button></p>;
-    return <ul className="space-y-4">{list.map((c) => {
-      const pct = c.limit ? c.spent / c.limit : 0;
-      return <li key={c.id || "other"}>
-        <div className="mb-1.5 flex items-baseline gap-2 text-sm"><span className="min-w-0 flex-1 truncate font-medium text-slate-900">{c.name}</span>
-          <span className={`font-semibold tabular-nums ${pct > 1 ? "text-rose-600" : "text-slate-900"}`}>{money(c.spent)}</span>{c.limit > 0 && <span className="text-[13px] tabular-nums text-slate-500">of {money(c.limit)}</span>}</div>
-        <Bar value={c.spent} max={c.limit || Math.max(c.spent, 1)} warn={pct > 1} color={pct > 0.9 ? "#d97706" : "#6e5ae0"} />
-        {c.limit > 0 && <p className={`mt-1 text-xs ${pct > 1 ? "font-medium text-rose-600" : "text-slate-500"}`}>{pct > 1 ? `${money(c.spent - c.limit)} over` : `${money(c.limit - c.spent)} left`}</p>}
-      </li>;
-    })}</ul>;
-  }
-  // One row when the panel has the room (a tablet, or a computer before the tab splits into two columns);
-  // otherwise two to a row, so the category and note never squeeze down to nothing.
-  const spendFormEl = (wide: boolean) => <form onSubmit={addExpense} className={`grid grid-cols-2 gap-2 ${wide ? "sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,1.2fr)_150px_auto] xl:grid-cols-2" : ""}`}>
-    <input type="number" inputMode="decimal" min={0} step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} placeholder="$ 0.00" aria-label="Amount" className={inputClass} />
-    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className={inputClass}>
+  const spendForm = <form onSubmit={addExpense} className="bud-form">
+    <input type="number" inputMode="decimal" min={0} step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} placeholder="$0.00" aria-label="Amount" className="bud-field" />
+    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className="bud-field">
       {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{billsFor(expense.date).map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}</option>)}</optgroup>}
       <optgroup label="Categories">{budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></optgroup>
     </select>
-    <input value={expense.note} maxLength={120} onChange={(e) => setExpense({ ...expense, note: e.target.value })} placeholder="What for?" aria-label="Note" className={inputClass + ` col-span-2 ${wide ? "sm:col-span-1 xl:col-span-2" : ""}`} />
-    <input type="date" value={expense.date} onChange={(e) => setExpense({ ...expense, date: e.target.value })} aria-label="Date" className={inputClass} />
-    <button type="submit" className={primary}><Plus size={17} /> Add</button>
+    <input value={expense.note} maxLength={120} onChange={(e) => setExpense({ ...expense, note: e.target.value })} placeholder="What for?" aria-label="Note" className="bud-field" style={{ gridColumn: "1 / -1" }} />
+    <input type="date" value={expense.date} onChange={(e) => setExpense({ ...expense, date: e.target.value })} aria-label="Date" className="bud-field" />
+    <button type="submit" className="ios-btn" style={{ height: 44 }}><Plus size={17} />Add</button>
   </form>;
   const monthExpenses = family.expenses.filter((x) => x.date.startsWith(month)).sort((a, z) => z.date.localeCompare(a.date));
-  const spending = <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-    <Panel title="Limits" right={<span className="text-sm font-semibold tabular-nums">{money(pic.spent)}<span className="font-semibold text-slate-500"> / {money(pic.budgeted)}</span></span>}>
-      <ul className="space-y-4">{budget.map((c) => {
-        const spent = cats.find((x) => x.id === c.id)?.spent || 0;
-        return <li key={c.id}>
-          <div className="mb-1.5 flex items-center gap-2 text-sm"><input value={c.name} maxLength={40} onChange={(e) => editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)) }))} onBlur={(e) => { if (!e.target.value.trim()) editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, name: "Untitled" } : x)) })); }} aria-label={`Rename ${c.name}`} className="min-w-0 flex-1 truncate rounded-lg bg-transparent px-1 py-1 font-bold outline-none hover:bg-slate-50 focus:bg-white focus:ring-2 focus:ring-violet-200" />
-            <span className={`text-xs font-bold tabular-nums ${c.limit && spent > c.limit ? "text-rose-600" : "text-slate-600"}`}>{money(spent)} of</span>
-            <span className="relative w-24"><span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
-              <input type="number" min={0} value={c.limit || ""} placeholder="limit" onChange={(e) => editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, limit: Math.max(0, Number(e.target.value) || 0) } : x)) }))} aria-label={`${c.name} monthly limit`} className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-5 pr-2 text-right text-xs font-bold text-slate-700 focus:border-violet-400 focus:outline-none" /></span>
-            {!family.expenses.some((x) => x.categoryId === c.id) && <button type="button" onClick={() => editThisMonth((v) => ({ ...v, budget: v.budget.filter((x) => x.id !== c.id) }))} className="text-slate-400 hover:text-rose-500" aria-label={`Remove ${c.name}`}><Trash2 size={14} /></button>}
-          </div>
-          <Bar value={spent} max={c.limit || Math.max(spent, 1)} warn={!!c.limit && spent > c.limit} color={c.limit ? "#6e5ae0" : "#cbd5e1"} />
-        </li>;
-      })}</ul>
-      <form onSubmit={(e) => { e.preventDefault(); const name = newCat.name.trim(); if (!name) return; editThisMonth((v) => ({ ...v, budget: [...v.budget, { id: makeId(), name: name.slice(0, 40), limit: Math.max(0, Number(newCat.limit) || 0) }] })); setNewCat({ name: "", limit: "" }); }} className="mt-5 flex gap-2 border-t border-slate-100 pt-4">
-        <input value={newCat.name} maxLength={40} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} placeholder="New category" aria-label="New category" className={inputClass + " min-w-0"} />
-        <input type="number" min={0} value={newCat.limit} onChange={(e) => setNewCat({ ...newCat, limit: e.target.value })} placeholder="$ / mo" aria-label="Monthly limit" className={inputClass + " w-24"} />
-        <button type="submit" className={primary} aria-label="Add category"><Plus size={17} /></button>
+  const catOf = (id: string) => budget.find((c) => c.id === id)?.name || family.budget.find((c) => c.id === id)?.name || "Other";
+  const spending = <div data-testid="budget-spending">
+    <IosHeader>Log spending</IosHeader>
+    <div style={{ padding: "0 16px" }}>{spendForm}</div>
+    <IosHeader>{`Limits · ${money(pic.spent)} of ${money(pic.budgeted)}`}</IosHeader>
+    <IosGroup>{budget.map((c, i) => {
+      const spent = cats.find((x) => x.id === c.id)?.spent || 0;
+      const overBy = c.limit && spent > c.limit;
+      return <div key={c.id} className="ios-row" style={{ alignItems: "stretch" }}>
+        <span style={{ display: "flex", flex: "none", alignItems: "center" }}><IosTile color={CAT_COLORS[i % CAT_COLORS.length]} size={32} radius={8}><Receipt size={15} /></IosTile></span>
+        <span className="ios-row-body" style={{ flexDirection: "column", alignItems: "stretch", justifyContent: "center", gap: 6, padding: "10px 16px 10px 0" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input value={c.name} maxLength={40} onChange={(e) => editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)) }))} onBlur={(e) => { if (!e.target.value.trim()) editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, name: "Untitled" } : x)) })); }} aria-label={`Rename ${c.name}`} className="bud-inline" />
+            <span style={{ fontSize: 15, color: overBy ? "var(--red)" : "var(--sec)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{c.limit ? (overBy ? `${money(spent - c.limit)} over` : `${money(c.limit - spent)} left`) : money(spent)}</span>
+          </span>
+          <IosMeter value={c.limit ? spent / c.limit : 0} color={overBy ? "var(--red)" : CAT_COLORS[i % CAT_COLORS.length]} />
+          <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--sec)" }}>{money(spent)} of
+            <input type="number" min={0} value={c.limit || ""} placeholder="no limit" onChange={(e) => editThisMonth((v) => ({ ...v, budget: v.budget.map((x) => (x.id === c.id ? { ...x, limit: Math.max(0, Number(e.target.value) || 0) } : x)) }))} aria-label={`${c.name} monthly limit`} className="bud-inline" style={{ width: 90, fontSize: 13 }} />
+            {!family.expenses.some((x) => x.categoryId === c.id) && <button type="button" onClick={() => editThisMonth((v) => ({ ...v, budget: v.budget.filter((x) => x.id !== c.id) }))} aria-label={`Remove ${c.name}`} style={{ marginLeft: "auto", color: "var(--ter)" }}><Trash2 size={15} /></button>}
+          </span>
+        </span>
+      </div>;
+    })}
+      <form onSubmit={(e) => { e.preventDefault(); const name = newCat.name.trim(); if (!name) return; editThisMonth((v) => ({ ...v, budget: [...v.budget, { id: makeId(), name: name.slice(0, 40), limit: Math.max(0, Number(newCat.limit) || 0) }] })); setNewCat({ name: "", limit: "" }); }} className="ios-row">
+        <span className="ios-row-body" style={{ gap: 8 }}>
+          <Plus size={20} color="var(--a)" />
+          <input value={newCat.name} maxLength={40} onChange={(e) => setNewCat({ ...newCat, name: e.target.value })} placeholder="New category" aria-label="New category" className="bud-inline" />
+          <input type="number" min={0} value={newCat.limit} onChange={(e) => setNewCat({ ...newCat, limit: e.target.value })} placeholder="$ / month" aria-label="Monthly limit" className="bud-inline" style={{ width: 96 }} />
+          <button type="submit" style={{ color: "var(--a)", fontWeight: 600 }} aria-label="Add category">Add</button>
+        </span>
       </form>
-    </Panel>
-    <Panel title={`Spending in ${label}`}>
-      {spendFormEl(true)}
-      {monthExpenses.length ? <ul className="mt-4 divide-y divide-slate-100">{monthExpenses.slice(0, 80).map((x) => <li key={x.id} className="flex items-center gap-3 py-2.5 text-sm">
-        <button type="button" onClick={() => setEditExpense({ ...x })} aria-label={`Edit ${x.note || "spending"}`} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="w-14 shrink-0 text-xs font-bold text-slate-500">{day(x.date)}</span>
-        <span className="min-w-0 flex-1 truncate"><span className="font-semibold">{x.note || budget.find((c) => c.id === x.categoryId)?.name || "Other"}</span>{x.note && <span className="text-xs text-slate-500"> · {family.budget.find((c) => c.id === x.categoryId)?.name || "Other"}</span>}</span>
-        <span className="font-semibold tabular-nums">{money(x.amount)}</span></button>
-        <button type="button" onClick={() => setFamily((f) => ({ ...f, expenses: f.expenses.filter((e) => e.id !== x.id) }))} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500" aria-label="Remove"><Trash2 size={14} /></button>
-      </li>)}</ul> : <p className="mt-4 text-sm text-slate-500">Nothing logged for {label} yet.</p>}
-    </Panel>
+    </IosGroup>
+    <IosHeader>{`Spending in ${label}`}</IosHeader>
+    {monthExpenses.length ? <IosGroup>{monthExpenses.slice(0, 80).map((x) => <IosRow key={x.id} chev={false} onClick={() => setEditExpense({ ...x })} testId="budget-expense"
+      title={x.note || catOf(x.categoryId)} sub={`${x.note ? `${catOf(x.categoryId)} · ` : ""}${day(x.date)}`} end={<span style={{ color: "var(--label)", fontVariantNumeric: "tabular-nums" }}>{money(x.amount)}</span>} />)}</IosGroup>
+      : <IosEmpty title="Nothing logged yet">Spending you log for {label} shows here{family.money.setUp ? ", and a connected bank fills it in by itself" : ""}.</IosEmpty>}
   </div>;
 
-  const nextBills = billRows.filter((r) => r.st.state !== "paid").slice(0, 5);
-  const overview = <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-    <div className="space-y-5">
-      {checkIn}
-      <Panel title="Bills to pay" right={<button type="button" onClick={() => go("bills")} className={plain}>All bills</button>}>
-        {nextBills.length ? <ul className="divide-y divide-slate-100">{nextBills.map((r) => billRow(r))}</ul> : <p className="text-sm text-slate-500">{bills.length ? `Every bill is paid for ${label}.` : "No bills yet."}</p>}
-      </Panel>
-      {plan.style === "paycheck" && periods.periods.length > 0 && <Panel title="Paychecks this month" right={<button type="button" onClick={() => go("paychecks")} className={plain}>Plan</button>}>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{periods.periods.map((p) => <li key={p.start} className="rounded-2xl bg-slate-50 p-3.5">
-          <p className="text-[13px] text-slate-500">{day(p.start)}{p.sources.every((s) => s.received) ? " · received" : ""}</p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-900">{money(p.amount)}</p>
-          <p className="text-xs text-slate-500">{money(p.billTotal)} bills · <span className={`font-medium ${p.left < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(p.left)} left</span></p>
-        </li>)}</ul>
-      </Panel>}
+  // Budget (layout B): left to spend, the debt-free date, the bills coming up and six months of spending.
+  const debts = family.money.debts ?? [];
+  const debtMethod = family.money.debtMethod ?? "avalanche";
+  const payoff = useMemo(() => (debts.length ? { fast: payoffPlan(debts, family.money.debtExtra ?? 0, debtMethod), slow: payoffPlan(debts, 0, debtMethod) } : null), [debts, family.money.debtExtra, debtMethod]);
+  const owed = debts.reduce((t, d) => t + d.balance, 0);
+  const nextView = useMemo(() => (isNow ? budgetScreen({ money: family.money, bills: family.bills as PlanBill[], budget: family.budget, expenses: family.expenses, income: family.income }, nextMonth, today) : null),
+    [isNow, family.money, family.bills, family.budget, family.expenses, family.income, nextMonth, today]);
+  const upcoming = [...billRows.filter((r) => r.st.state !== "paid").map((r) => ({ ...r, m: month })),
+    ...(nextView ? nextView.bills.map((b) => ({ b, st: billStatus(nextView.plan, b, nextMonth, nextView.ref), m: nextMonth })).filter((r) => r.st.state !== "paid").sort((a, z) => (a.st.nextDue || "9").localeCompare(z.st.nextDue || "9")) : [])].slice(0, 3);
+  const history = useMemo(() => monthsBack(plan, family.bills as PlanBill[], family.expenses, month), [plan, family.bills, family.expenses, month]);
+  const lastSpent = history[history.length - 2]?.spent ?? 0, thisSpent = history[history.length - 1]?.spent ?? 0;
+  const ringOf = pic.budgeted > 0 ? 1 - pic.spent / pic.budgeted : pic.income > 0 ? Math.max(0, headline.value) / pic.income : 0;
+  const shortMonth = (m: string) => fromDay(`${m}-01`).toLocaleDateString(undefined, { month: "short" });
+  const more = (t: Tab, Icon: typeof Wallet, color: string, title: string, sub: string, testId?: string) => <IosRow key={t} onClick={() => go(t)} lead={<IosTile color={color}><Icon size={16} /></IosTile>} title={title} sub={sub} testId={testId} />;
+  const overview = <div data-testid="budget-overview">
+    {checkIn}
+    {alerts.length > 0 && <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard><div role="alert" style={{ display: "flex", gap: 10, color: "var(--red)", fontSize: 15 }}><AlertCircle size={18} style={{ flex: "none", marginTop: 2 }} /><div>{alerts.map((a, i) => <p key={i}>{a}</p>)}</div></div></IosCard></div>}
+    <div className="ios-stack" style={{ paddingTop: 12 }}>
+      <div className="ios-grid2">
+        <IosCard testId="budget-summary">
+          <div style={{ display: "grid", placeItems: "center" }}>
+            <IosRing value={ringOf} size={112} stroke={11} color={headline.value < 0 ? "var(--red)" : "var(--a)"} label={`${headline.label}: ${money(headline.value)}`}>
+              <div><div style={{ fontSize: headline.value >= 10_000 || headline.value <= -1_000 ? 17 : 20, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: headline.value < 0 ? "var(--red)" : undefined }} data-testid="budget-headline">{money(Math.round(headline.value))}</div><div style={{ fontSize: 12, color: "var(--sec)" }}>{headline.value < 0 ? "short" : "left"}</div></div>
+            </IosRing>
+          </div>
+          <div style={{ fontSize: 12, color: "var(--sec)", textAlign: "center", marginTop: 8, lineHeight: 1.3 }}>{headline.label}</div>
+        </IosCard>
+        <IosCard testId="budget-debt-free" onClick={() => go("debts")}>
+          {payoff ? <>
+            <div style={{ fontSize: 13, color: "var(--sec)" }}>Debt-free date</div>
+            <div style={{ fontSize: 22, fontWeight: 700, margin: "2px 0" }}>{payoff.fast.stuck ? "Never" : shortMonthYear(monthAfter(today, payoff.fast.months))}</div>
+            {!payoff.fast.stuck && <div style={{ fontSize: 13, fontWeight: 600, color: "var(--a)", marginBottom: 8 }}>{payoff.slow.stuck ? "The extra ends it" : payoff.slow.months > payoff.fast.months ? `${payoff.slow.months - payoff.fast.months} months sooner` : "Minimums only"}</div>}
+            {payoff.fast.stuck && <div style={{ fontSize: 13, color: "var(--red)", marginBottom: 8 }}>Payments don't cover the interest</div>}
+            <IosMeter value={payoff.fast.stuck ? 0 : 1 - Math.min(1, payoff.fast.months / Math.max(payoff.fast.months, payoff.slow.stuck ? payoff.fast.months * 2 : payoff.slow.months, 1))} />
+            <div style={{ fontSize: 12, color: "var(--sec)", marginTop: 6 }}>{money(owed)} owed · {money(payoff.fast.interest)} interest</div>
+          </> : <>
+            <div style={{ fontSize: 13, color: "var(--sec)" }}>Debt-free date</div>
+            <div style={{ fontSize: 22, fontWeight: 700, margin: "2px 0 6px" }}>No debts</div>
+            <div style={{ fontSize: 13, color: "var(--a)", fontWeight: 600 }}>Add a card or loan</div>
+            <div style={{ fontSize: 12, color: "var(--sec)", marginTop: 6 }}>See the month you'll be free of it</div>
+          </>}
+        </IosCard>
+      </div>
+      <IosCard testId="budget-upcoming">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}><span style={{ fontSize: 17, fontWeight: 600 }}>Upcoming bills</span>
+          <button type="button" onClick={() => { setBillView("calendar"); go("bills"); }} style={{ color: "var(--a)", fontSize: 15 }}>Calendar</button></div>
+        {upcoming.length ? upcoming.map(({ b, st, m }) => { const look = billLook(b.name);
+          return <button key={`${m}${b.id}`} type="button" onClick={() => (m === month ? setPaying({ bill: b, amount: st.nextAmount || st.left }) : (setMonth(m), go("bills")))} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "8px 0", textAlign: "left" }} data-testid="budget-upcoming-bill">
+            <IosTile color={look.color} size={32} radius={8}><look.Icon size={16} /></IosTile>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15 }}>{b.name}</span><span style={{ display: "block", fontSize: 13, color: st.state === "late" ? "var(--red)" : "var(--sec)" }}>{st.nextDue ? when(st.nextDue) : "This month"}{b.autopay ? " · autopay" : ""}</span></span>
+            <span style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{money(st.nextAmount || st.left)}</span>
+          </button>; }) : <p style={{ fontSize: 15, color: "var(--sec)", padding: "6px 0" }}>{bills.length ? `Every bill is paid for ${label}.` : "No bills yet. Add rent, power and the phone under Bills."}</p>}
+      </IosCard>
+      <IosCard testId="budget-history">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}><span style={{ fontSize: 17, fontWeight: 600 }}>Spending</span>
+          <span style={{ fontSize: 13, color: "var(--sec)" }}>{lastSpent || thisSpent ? `${money(Math.abs(lastSpent - thisSpent))} ${thisSpent <= lastSpent ? "less" : "more"} than ${monthWord(shiftMonth(month, -1))}` : "Nothing logged yet"}</span></div>
+        <IosBars values={history.map((h) => Math.round(h.spent))} labels={history.map((h) => shortMonth(h.month))} hi={history.length - 1} height={90} label="Spending, last 6 months" />
+      </IosCard>
     </div>
-    <div className="space-y-5">
-      <Panel title="Log spending">{spendFormEl(false)}</Panel>
-      <Panel title="Spending limits" right={<button type="button" onClick={() => go("spending")} className={plain}>All</button>}>{catList(4)}</Panel>
-    </div>
+    <IosHeader>{label}</IosHeader>
+    <div className="ios-stack"><div className="ios-grid2">
+      {([[live ? "In your bank" : onlyHand ? "On hand" : "Coming in", live || onlyHand ? pic.onHand : pic.income, live ? (pic.coming > 0 ? `+ ${money(pic.coming)} pay still coming` : "updates from your bank") : onlyHand ? "expected pay not counted" : pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid", "var(--green)"],
+        ["Bills left", pic.billsLeft, `of ${money(pic.billsOwed)} this month`, undefined],
+        ["Spent", pic.spent, pic.budgeted ? `of ${money(pic.budgeted)} planned` : "this month", pic.budgeted && pic.spent > pic.budgeted ? "var(--red)" : undefined],
+        [pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned", Math.abs(pic.unplanned), pic.goals ? `after ${money(pic.goals)} to goals` : "after bills and spending", pic.unplanned < 0 ? "var(--red)" : undefined]] as const)
+        .map(([l, v, sub, color]) => <IosCard key={l} tight testId="budget-figure"><div style={{ fontSize: 13, color: "var(--sec)" }}>{l}</div><div style={{ fontSize: 20, fontWeight: 700, fontVariantNumeric: "tabular-nums", color, margin: "2px 0" }}>{money(v)}</div><div style={{ fontSize: 12, color: "var(--sec)", lineHeight: 1.3 }}>{sub}</div></IosCard>)}
+    </div></div>
+    <IosGroup style={{ marginTop: 12 }}>
+      <label className="ios-row has-sub" data-testid="budget-count-expected">
+        <span className="ios-row-body"><span className="ios-row-text"><span className="ios-row-title" style={{ display: "block" }}>Count expected pay</span>
+          <span className="ios-row-sub" style={{ display: "block", whiteSpace: "normal" }}>{live ? (onlyHand ? "Off: only what's in your bank counts, less the bills still due." : "On: pay that hasn't reached your bank yet counts too.") : onlyHand ? "Off: only the money you have on hand counts, less the bills still due." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
+          <IosSwitch on={!onlyHand} onChange={(v) => setOnlyHand(!v)} label="Count expected pay" /></span>
+      </label>
+      {movedIn?.from === month ? <div className="ios-row" data-testid="budget-money-in-away"><span className="ios-row-body"><span className="ios-row-title" style={{ flex: 1, minWidth: 0 }}>{label}'s money in counts in {monthWord(movedIn.to)}</span><button type="button" className="ios-pill" onClick={() => moveIn(movedIn.to, month)}>Count in {monthWord(month)}</button></span></div>
+        : movedIn?.to === month ? <div className="ios-row" data-testid="budget-money-in-here"><span className="ios-row-body"><span className="ios-row-title" style={{ flex: 1, minWidth: 0 }}>Money in from {monthWord(movedIn.from)} counts here</span><button type="button" className="ios-pill" onClick={() => moveIn(month, movedIn.from)}>Count in {monthWord(movedIn.from)}</button></span></div>
+        : isNow && (live || pic.onHand !== 0) && <button type="button" className="ios-row" onClick={() => moveIn(month, nextMonth)} data-testid="budget-money-in-next"><span className="ios-row-body"><span className="ios-row-title" style={{ color: "var(--a)" }}>Paid early? Count {live ? "your bank balance" : "money on hand"} in {monthWord(nextMonth)}</span></span></button>}
+    </IosGroup>
+    <IosHeader>More</IosHeader>
+    <IosGroup>
+      {plan.style === "paycheck" && more("paychecks", CircleDollarSign, "#34C759", "Paychecks", periods.periods.length ? `${periods.periods.length} this month · each covers the bills before the next` : "Plan each check", "budget-tab-paychecks")}
+      {more("income", HandCoins, "#30B0C7", "Income", `${money(pic.received)} received in ${monthWord(month)}`, "budget-tab-income")}
+      {more("goals", Target, "#FF9500", "Goals", plan.goals.length ? `${plan.goals.length} goal${plan.goals.length === 1 ? "" : "s"}` : "Save for something", "budget-tab-goals")}
+      {more("insights", ArrowUpRight, "#5856D6", "Insights", "Money in and out, where it went", "budget-tab-insights")}
+      <button type="button" className="ios-row" onClick={() => setCopying(true)} data-testid="budget-copy-months"><span style={{ display: "flex" }}><IosTile color="#8E8E93"><CopyPlus size={16} /></IosTile></span><span className="ios-row-body"><span className="ios-row-title" style={{ flex: 1 }}>Copy to Other Months</span><ChevronRight size={15} strokeWidth={2.6} className="ios-chev" /></span></button>
+      <IosRow onClick={exportCsv} lead={<IosTile color="#8E8E93"><Download size={16} /></IosTile>} title={`Download ${label} (CSV)`} />
+      {plan.setUp ? <button type="button" className="ios-row" onClick={() => setSettings(true)} data-testid="budget-settings"><span style={{ display: "flex" }}><IosTile color="#8E8E93"><Settings2 size={16} /></IosTile></span><span className="ios-row-body"><span className="ios-row-title" style={{ flex: 1 }}>Settings</span><ChevronRight size={15} strokeWidth={2.6} className="ios-chev" /></span></button>
+        : <button type="button" className="ios-row" onClick={() => setSetup(true)} data-testid="budget-redo"><span style={{ display: "flex" }}><IosTile color="var(--a)"><Settings2 size={16} /></IosTile></span><span className="ios-row-body"><span className="ios-row-title" style={{ flex: 1 }}>Set Up My Budget</span><ChevronRight size={15} strokeWidth={2.6} className="ios-chev" /></span></button>}
+    </IosGroup>
   </div>;
 
   // Bills
-  const billsTab = <Panel title={`Bills for ${label}`} right={<div className="flex flex-wrap items-center gap-1.5"><ShareButton target="bills" title="Our bills" say={say} compact />{plan.setUp && <button type="button" onClick={() => setRecurring(true)} className={plain} data-testid="budget-edit-recurring"><Repeat size={15} /> Edit recurring bills</button>}<button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add bill</button></div>}>
+  const billsTab = <div data-testid="budget-bills">
     {bills.length ? <>
-      <div className="mb-3 inline-flex rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="Show bills as">{(["list", "calendar"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={billView === v} onClick={() => setBillView(v)} data-testid={`bills-${v}`}
-        className={`min-h-9 rounded-lg px-3.5 text-sm font-semibold ${billView === v ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{v === "list" ? "List" : "Calendar"}</button>)}</div>
-      {billView === "calendar" ? <BillCalendar month={month} bills={billRows.map(({ b, st }) => ({ id: b.id, name: b.name, dueDay: b.dueDay, amount: b.amount, paid: st.state === "paid" }))} />
-      : <ul className="divide-y divide-slate-100">{billRows.map((r) => billRow(r))}</ul>}
-      <div className="mt-3 border-t border-slate-100 pt-3"><div className="mb-1.5 flex justify-between text-xs font-bold text-slate-600"><span>{money(pic.billsPaid)} paid</span><span>{money(pic.billsOwed)} this month</span></div><Bar value={pic.billsPaid} max={pic.billsOwed || 1} color="#22c55e" /></div>
-      <p className="mt-3 text-xs leading-5 text-slate-500">Tap the box to pay the next amount due. Use <b>Pay</b> to pay part of a bill; what's left stays due, and anything still owed at the end of the month carries into the next.</p>
-    </> : <Empty icon={<Receipt size={24} />} title="No bills yet" action={<button type="button" onClick={() => setEditBill(blankBill(makeId()))} className={soft}><Plus size={16} /> Add a bill</button>}>Rent, utilities, phone, insurance. They repeat every month, and can be split into payments.</Empty>}
-  </Panel>;
+      <div style={{ padding: "12px 16px 0" }}><div role="radiogroup" aria-label="Show bills as" className="ios-seg">{(["list", "calendar"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={billView === v} aria-pressed={billView === v} onClick={() => setBillView(v)} data-testid={`bills-${v}`}>{v === "list" ? "List" : "Calendar"}</button>)}</div></div>
+      <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard tight>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--sec)", marginBottom: 8 }}><span>{money(pic.billsPaid)} paid</span><span>{money(pic.billsOwed)} in {monthWord(month)}</span></div>
+        <IosMeter value={pic.billsOwed ? pic.billsPaid / pic.billsOwed : 0} color="#34C759" />
+      </IosCard></div>
+      {billView === "calendar" ? <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard><BillCalendar month={month} bills={billRows.map(({ b, st }) => ({ id: b.id, name: b.name, dueDay: b.dueDay, amount: b.amount, paid: st.state === "paid" }))} /></IosCard></div>
+        : <><IosHeader>{`Bills for ${label}`}</IosHeader><IosGroup>{billRows.map((r) => billRow(r))}</IosGroup></>}
+    </> : <IosEmpty title="No bills yet">Rent, utilities, phone, insurance. They repeat every month, and can be split into payments.</IosEmpty>}
+    <IosGroup style={{ marginTop: 16 }}>
+      <IosRow onClick={() => setEditBill(blankBill(makeId()))} chev={false} testId="budget-add-bill" title={<span style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", gap: 10 }}><Plus size={20} />Add a Bill</span>} />
+      {plan.setUp && <button type="button" className="ios-row" onClick={() => setRecurring(true)} data-testid="budget-edit-recurring"><span className="ios-row-body"><span className="ios-row-title" style={{ display: "inline-flex", alignItems: "center", gap: 10, color: "var(--a)" }}><Repeat size={19} />Edit Recurring Bills</span></span></button>}
+      <div className="ios-row"><span className="ios-row-body"><ShareButton target="bills" title="Our bills" say={say} compact /></span></div>
+    </IosGroup>
+    {bills.length > 0 && <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>Tap the circle to pay the next amount due. Pay takes part of a bill; what's left stays due, and anything still owed at the end of the month carries into the next.</p>}
+  </div>;
 
   // Paychecks
   const periodCard = (p: (typeof periods.periods)[number], before = false) => <section key={p.start} className="min-w-0 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-4 shadow-[0_8px_28px_#17152b08] sm:p-5" data-testid="budget-period">
@@ -515,50 +582,50 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     </Panel>
   </div>;
 
-  return <div className="space-y-5" data-testid="budget-app">
+  return <IosPage accent={BUDGET_ACCENT} testId="budget-app">
+    <style>{`.ios .bud-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ios .bud-field{height:44px;border-radius:10px;background:var(--card);border:0;padding:0 12px;font-size:17px;width:100%;min-width:0;color:var(--label)}.ios .bud-inline{flex:1;min-width:0;border:0;background:transparent;font-size:17px;color:var(--label);padding:2px 0;outline:none}.ios .bud-inline:focus{background:var(--fill);border-radius:6px}.ios [data-testid=budget-debts]{padding:12px 16px 0}`}</style>
     {copying && <MonthCopy family={family} setFamily={setFamily} month={month} now={today.slice(0, 7)} makeId={makeId} say={say} onClose={() => setCopying(false)} onDone={(to) => { setCopying(false); setMonth(to); }} />}
-    <PageHead eyebrow="Budget & bills" title="Your money" blurb={plan.setUp ? (plan.style === "paycheck" ? "Planned paycheck by paycheck: each check covers the bills due before the next one." : "Planned month by month: what's left after bills, spending limits and goals.") : "Bills, spending, income and goals in one place."}
-      action={<div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setIncome({ kind: plan.sources.some((s) => s.kind === "tips") ? "tips" : "pay", date: inMonth })} className={soft}><HandCoins size={16} /> Log income</button>
-        {plan.setUp ? <button type="button" onClick={() => setSettings(true)} className={plain} data-testid="budget-settings"><Settings2 size={16} /> Settings</button>
-          : <button type="button" onClick={() => setSetup(true)} className={plain} data-testid="budget-redo"><Settings2 size={16} /> Set up</button>}
-      </div>} />
+    <IosLarge title="Budget & bills" sub={<span style={{ display: "inline-flex", alignItems: "center", gap: 4 }} role="group" aria-label="Month">
+      <button type="button" onClick={() => shift(-1)} aria-label="Previous month" style={{ color: "var(--sec)", display: "flex" }}><ChevronLeft size={17} /></button>
+      <button type="button" onClick={() => setMonth(today.slice(0, 7))} title={isNow ? undefined : "Back to this month"} style={{ color: isNow ? "var(--sec)" : "var(--a)" }} data-testid="budget-month">{label}</button>
+      <button type="button" onClick={() => shift(1)} aria-label="Next month" style={{ color: "var(--sec)", display: "flex" }}><ChevronRight size={17} /></button></span>}
+      actions={<IosCircle label="Log spending or income" onClick={() => setLogging(true)} testId="budget-log"><Plus size={20} /></IosCircle>} />
+    <IosTabs value={inMore ? ("" as Tab) : shown} onChange={go} label="Budget" tabs={TABS.map(([id, name]) => ({ id, label: name, testId: `budget-tab-${id}` }))} />
 
     {/* New bank purchases to confirm or deny, where a purchase notification opens (Dec 11, 2026). */}
-    <BankReview family={family} setFamily={setFamily} billsFor={billsFor} say={say} />
+    <div style={{ padding: "0 16px" }}><BankReview family={family} setFamily={setFamily} billsFor={billsFor} say={say} /></div>
 
-    {!plan.setUp && <section className="flex flex-wrap items-center gap-4 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-5 shadow-[0_8px_28px_#17152b08] sm:p-6" data-testid="budget-start">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-50 text-violet-700"><Wallet size={20} /></span>
-      <div className="min-w-0 flex-1"><p className="text-base font-semibold text-slate-900">Set up a budget around how you get paid</p><p className="mt-0.5 text-sm text-slate-500">Paychecks, the 1st and 15th, tips, gigs, bonuses and rent paid in parts. A few questions, about two minutes.</p></div>
-      <button type="button" onClick={() => setSetup(true)} className={primary + " px-5"} data-testid="budget-start-button">Start <ChevronRight size={16} /></button>
-    </section>}
+    {!plan.setUp && <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard testId="budget-start">
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}><IosTile color="var(--a)" size={40} radius={12}><Wallet size={19} /></IosTile>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 17, fontWeight: 600 }}>Set up a budget around how you get paid</div><div style={{ fontSize: 13, color: "var(--sec)" }}>Paychecks, the 1st and 15th, tips, gigs and rent paid in parts. About two minutes.</div></div></div>
+      <div style={{ marginTop: 12 }}><IosButton onClick={() => setSetup(true)} testId="budget-start-button">Start</IosButton></div>
+    </IosCard></div>}
 
-    {undo && <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-50 p-3.5 text-sm font-medium text-emerald-900" data-testid="budget-undo">
-      <Check size={18} /><span className="min-w-0 flex-1">Your budget is set up.{undo.bills.length > bills.length ? ` ${undo.bills.length - bills.length} bill${undo.bills.length - bills.length === 1 ? " was" : "s were"} turned off.` : ""}</span>
-      <button type="button" onClick={() => { setFamily((f) => ({ ...f, ...undo })); setUndo(null); say("Put back the way it was"); }} className={plain}><Undo2 size={15} /> Undo setup</button>
-      <button type="button" onClick={() => setUndo(null)} className="min-h-9 px-2 text-sm font-semibold text-emerald-800 hover:underline">OK</button>
-    </div>}
-    {summary}
-    {alerts.length > 0 && <div className="flex items-start gap-2.5 rounded-2xl bg-rose-50 p-3.5 text-sm font-medium text-rose-800" role="alert"><AlertCircle size={18} className="mt-0.5 shrink-0" /><div className="space-y-0.5">{alerts.map((a, i) => <p key={i}>{a}</p>)}</div></div>}
-
-    {/* One segmented control; on a phone it scrolls sideways inside itself, never the page. */}
-    <nav className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Budget">
-      <div className="inline-flex min-w-full gap-0.5 rounded-xl bg-slate-100 p-1 sm:min-w-0">
-        {TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={shown === id} onClick={() => go(id)} data-testid={`budget-tab-${id}`} className={`${tabClass(shown === id)} flex-1 sm:flex-none`}>{name}</button>)}
-      </div>
-    </nav>
+    {undo && <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard testId="budget-undo">
+      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15 }}><Check size={18} color="var(--green)" /><span style={{ flex: 1 }}>Your budget is set up.{undo.bills.length > bills.length ? ` ${undo.bills.length - bills.length} bill${undo.bills.length - bills.length === 1 ? " was" : "s were"} turned off.` : ""}</span></div>
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}><IosPill onClick={() => { setFamily((f) => ({ ...f, ...undo })); setUndo(null); say("Put back the way it was"); }}><Undo2 size={14} /> Undo setup</IosPill><IosPill onClick={() => setUndo(null)}>OK</IosPill></div>
+    </IosCard></div>}
 
     <div role="tabpanel">
       {shown === "overview" && overview}
-      {shown === "paychecks" && paychecks}
       {shown === "bills" && billsTab}
       {shown === "spending" && spending}
-      {shown === "income" && incomeTab}
-      {shown === "goals" && goalsTab}
       {shown === "debts" && <DebtsTab plan={family.money} setPlan={(fn) => setFamily((f) => ({ ...f, money: fn(f.money) }))} today={today} makeId={makeId} />}
-      {shown === "insights" && insights}
+      {inMore && <>
+        <div style={{ padding: "10px 16px 0" }}><button type="button" onClick={() => go("overview")} style={{ color: "var(--a)", fontSize: 17, display: "inline-flex", alignItems: "center" }}><ChevronLeft size={22} strokeWidth={2.4} />Budget</button></div>
+        <div className="bud-legacy" style={{ padding: "8px 16px 0" }}>
+          {shown === "paychecks" && paychecks}
+          {shown === "income" && incomeTab}
+          {shown === "goals" && goalsTab}
+          {shown === "insights" && insights}
+        </div>
+      </>}
     </div>
 
+    {logging && <Modal title={`Log for ${label}`} eyebrow="Budget & bills" onClose={() => setLogging(false)}>
+      <div className="ios" style={{ margin: 0, padding: 0, background: "transparent" }}>{spendForm}</div>
+      <button type="button" onClick={() => { setLogging(false); setIncome({ kind: plan.sources.some((s) => s.kind === "tips") ? "tips" : "pay", date: inMonth }); }} className={plain + " mt-4 w-full"}><HandCoins size={16} /> Log income instead</button>
+    </Modal>}
     {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={closeSetup} />}
     {recurring && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={() => setRecurring(false)} onBills={saveRecurring} />}
     {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} oneOff={oneOff(editBill)} monthLabel={label} onClose={() => setEditBill(null)}
@@ -598,7 +665,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     {moving && <AmountDialog title={moving.out ? `${moving.goal.kind === "debt" ? "Undo a payment on" : "Take money out of"} ${moving.goal.name}` : `${moving.goal.kind === "debt" ? "Pay toward" : "Add to"} ${moving.goal.name}`}
       start={moving.out ? 0 : moving.goal.monthly} onClose={() => setMoving(null)}
       onSave={(amount) => { setMoney((m) => ({ ...m, goalMoves: [...m.goalMoves, { id: makeId(), goalId: moving.goal.id, amount: cents(moving.out ? -amount : amount), date: inMonth }] })); setMoving(null); say("Goal updated"); }} />}
-  </div>;
+  </IosPage>;
 }
 
 // ───────── Dialogs ─────────

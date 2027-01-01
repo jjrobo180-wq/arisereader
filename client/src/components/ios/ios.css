@@ -19,8 +19,9 @@
   --a: var(--ios-a-night, #0a84ff); --ona: var(--ios-ona-night, #ffffff); --atint: color-mix(in srgb, var(--a) 20%, transparent);
 }
 .ios *, .ios *::before, .ios *::after { box-sizing: border-box; }
-.ios button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.ios button:active { opacity: .6; }
+/* :where() keeps this reset below any class, so a page's own styled buttons keep their padding. */
+:where(.ios) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:where(.ios) button:active { opacity: .6; }
 .ios input, .ios textarea, .ios select { font: inherit; color: var(--label); }
 
 /* Titles and bars */
