@@ -178,3 +178,18 @@ test("8 Arise Document Sign, layout E: a document's full record, with who it's w
   assert.match(src, /\[\.\.\.env\.audit\]\.reverse\(\)/, "newest first, from the document's own history");
   for (const id of ["sign-history", "sign-detail-person", "sign-detail-new", "sign-download"]) assert.ok(src.includes(id), id);
 });
+
+test("9 Photo & File Storage, E and B: Recents is the dashboard, Activity is day by day, Browse is every file", async () => {
+  const { driveActivity, driveSpaceByKind } = await import("../shared/driveApp");
+  const f = (id: string, type: string, size: number, at: string, extra = {}) => ({ id, path: id, name: `${id}.x`, size, contentType: type, uploadedAt: at, ...extra });
+  const files = [f("a", "image/jpeg", 100, "2026-12-31T09:00:00"), f("b", "image/jpeg", 100, "2026-12-31T09:05:00"), f("c", "application/pdf", 50, "2026-12-30T12:00:00", { folder: "Taxes" }),
+    f("d", "video/mp4", 900, "2026-11-01T12:00:00"), f("e", "application/pdf", 20, "2026-10-01T12:00:00", { deletedAt: "2026-12-31T08:00:00" })];
+  assert.deepEqual(driveSpaceByKind(files as any), { photos: 200, videos: 900, files: 70, other: 0 });
+  const week = driveActivity(files as any, "week", new Date("2026-12-31T18:00:00"));
+  assert.deepEqual(week.map((d) => d.label), ["Today", "Yesterday"]);
+  assert.deepEqual(week[0].events.map((e) => e.title), ["You added 2 photos", "You deleted 1 item"]);
+  assert.equal(week[1].events[0].sub, "Taxes");
+  assert.equal(driveActivity(files as any, "day", new Date("2026-12-31T18:00:00")).length, 1);
+  const src = readFileSync("client/src/components/family-hub/DriveApp.tsx", "utf8");
+  for (const id of ["drive-space", "drive-status", "drive-recent", "drive-open-trash", "drive-activity", "drive-tab-recents", "drive-tab-activity", "drive-tab-browse"]) assert.ok(src.includes(id), id);
+});

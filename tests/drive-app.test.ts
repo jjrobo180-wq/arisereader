@@ -47,5 +47,5 @@ test("Drive is compact (Dec 2, 2026): small tiles in a white panel, coloured by 
   assert.match(s, /grid grid-cols-3 gap-2 rounded-2xl border border-slate-200\/80 bg-white p-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7/);
   assert.match(s, /aspect-\[4\/3\]/);
   assert.match(s, /style=\{\{ background: look\.tint, color: look\.ink \}\}/);
-  assert.match(s, /<h1 className="text-xl font-bold/);
+  assert.match(s, /<IosLarge title="Photo & File Storage"/);
 });
