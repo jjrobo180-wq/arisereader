@@ -667,7 +667,9 @@ type Kid = { id: number; displayName: string; points: number; passed: number; mo
 /** A parent's Overview, in the same format as a teacher's: greeting, four counts, a list of what
  *  to look at, and the Advisory Challenge. The full child view is under "My children". */
 function ParentOverview({ name, token, challenge, go, prizes }: { name: string; token: string | null; challenge: ReturnType<typeof useAdvisoryChallenge>; go: (v: View) => void; prizes: boolean }) {
-  const userId = useAuth().user?.id;
+  const me = useAuth().user;
+  const userId = me?.id;
+  const pending = me?.accountApproved === false;
   const [kids, setKids] = useState<Kid[] | null>(null);
   useEffect(() => {
     if (!token) return;
@@ -694,6 +696,11 @@ function ParentOverview({ name, token, challenge, go, prizes }: { name: string; 
   const mine = challenge?.mine;
   return <>
     <h1 className="text-[30px] font-black tracking-[-0.02em]">{greeting()}, {name}</h1>
+    {/* A parent account waiting for approval signs in and uses Arise To Do meanwhile; children come once it's approved. */}
+    {pending && <section role="status" data-testid="parent-pending" className="rounded-[18px] border px-4 py-3.5" style={{ background: "#fff6e0", borderColor: "#f5d48a", color: "#3d2a00" }}>
+      <p className="text-[15px] font-extrabold">Your parent account is waiting for approval</p>
+      <p className="mt-1 text-[13.5px] leading-snug">Once it's approved you can add your child here. Until then, Arise To Do is yours to use with this same sign-in.</p>
+    </section>}
     {/* Our other app, Arise To Do: the banner, and a sheet once (components/GetTodoFromReader.tsx). */}
     <TodoBanner />
     {userId && <TodoSheet userId={userId} />}

@@ -55,3 +55,17 @@ test("a parent's Home shows Arise To Do: the slim banner always, and the sheet o
   assert.match(links, /const same = isNativeApp\(\) && nativeFlavor\(\) === key;/);
   assert.match(JSON.parse(readFileSync("client/public/app-links.json", "utf8")).todo, /^https:\/\/apps\.apple\.com\//);
 });
+
+test("a parent waiting for approval signs in and uses their hub; adding a child waits for approval (Dec 31, 2026)", () => {
+  const routes = readFileSync("server/routes.ts", "utf8");
+  const login = routes.slice(routes.indexOf('app.post("/api/login"'), routes.indexOf("const session = await storage.createSession(user.id);", routes.indexOf('app.post("/api/login"')));
+  assert.doesNotMatch(login, /user\.role === 'parent'\) && !user\.accountApproved/, "no sign-in block for a pending parent");
+  assert.match(login, /if \(user\.role === 'teacher' && !user\.accountApproved\) \{\n\s*return res\.status\(403\)/, "teachers still wait");
+  // Adding or connecting a child still needs approval, and says so plainly.
+  assert.equal((routes.match(/Your parent account is waiting for approval\. You can (add|connect) your child as soon as it's approved\./g) || []).length, 2);
+  assert.match(routes, /const route = |app\.post\("\/api\/parent\/switch-to-child"[\s\S]{0,400}req\.user\?\.accountApproved === false/);
+  // The Reader tells them, and points them to Arise To Do meanwhile.
+  const reader = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
+  assert.match(reader, /const pending = me\?\.accountApproved === false;/);
+  assert.match(reader, /Your parent account is waiting for approval/);
+});

@@ -3773,7 +3773,10 @@ export async function registerRoutes(
   // Child credentials stay separate; the parent-child link is established server-side.
   app.post("/api/parent/create-independent-student", authMiddleware, async (req: any, res) => {
     try {
-      if (req.user?.role !== "parent" || req.user?.accountApproved === false || isDemoStudent(req.user)) {
+      if (req.user?.role === "parent" && req.user?.accountApproved === false) {
+        return res.status(403).json({ message: "Your parent account is waiting for approval. You can add your child as soon as it's approved." });
+      }
+      if (req.user?.role !== "parent" || isDemoStudent(req.user)) {
         return res.status(403).json({ message: "Sign into your own parent account to add a child." });
       }
       const { displayName, username, password, gradeLevel, isEyeGazeUser } = req.body || {};
@@ -3909,9 +3912,12 @@ export async function registerRoutes(
         });
       }
 
-      // Teachers from before school emails were required, and parents, must be approved by admin
-      if ((user.role === 'teacher' || user.role === 'parent') && !user.accountApproved) {
-        return res.status(403).json({ message: `Your ${user.role} account is pending approval. The administrator will review it shortly.` });
+      // Teachers from before school emails were required must be approved by admin. A parent waiting for approval
+      // signs in all the same and uses their hub on arisetodo.com (the owner, Dec 31, 2026: "even if parent isn't
+      // approved allow them to use arisetodo while its pending"); what needs approval (adding or opening a child)
+      // still checks accountApproved, and the Reader tells them it's on its way.
+      if (user.role === 'teacher' && !user.accountApproved) {
+        return res.status(403).json({ message: "Your teacher account is pending approval. The administrator will review it shortly." });
       }
 
       const session = await storage.createSession(user.id);
@@ -12525,7 +12531,8 @@ Important:
   // An existing parent account without a student may redeem a code after signing in.
   app.post('/api/parent/link-code', authMiddleware, async (req: any, res) => {
     try {
-      if (req.user.role !== 'parent' || req.user.accountApproved === false) return res.status(403).json({ message: 'Approved parent account required.' });
+      if (req.user.role === 'parent' && req.user.accountApproved === false) return res.status(403).json({ message: "Your parent account is waiting for approval. You can connect your child as soon as it's approved." });
+      if (req.user.role !== 'parent') return res.status(403).json({ message: 'Approved parent account required.' });
       // The sample parent is open to everyone, so it must never follow a real child.
       if (isDemoStudent(req.user)) return res.status(403).json({ message: 'The sample parent account can\'t link students. Create your own parent account.' });
       const code = typeof req.body?.parentCode === 'string' ? req.body.parentCode.replace(/[-\s]/g, '').toUpperCase() : '';
