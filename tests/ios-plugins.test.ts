@@ -316,4 +316,19 @@ test("HIIT & Intervals C and Running & Trails B (Jan 1, 2027)", async () => {
   assert.match(hiit, /<IosLarge title="HIIT & Intervals"/); assert.ok(hiit.includes("hiit-grid"));
   assert.match(run, /<IosLarge title="Running & Trails"/);
   for (const id of ["run-week", "run-c25k-today", "run-start", "run-tab-trails", "run-tab-c25k"]) assert.ok(run.includes(id), id);
+
+test("18 Team, layout D: the important note big with Open the sheet, Mark read and read by N of M; the rest in a sheet", async () => {
+  const { markBulletinRead, bulletinReads, cleanItemData } = await import("../shared/paraTeam");
+  const b = { title: "Tracker", body: "", from: "2026-10-01", until: "", color: "orange" as const, important: true, links: [], files: [] };
+  const once = markBulletinRead(markBulletinRead(b, 7), 7);
+  assert.deepEqual(once.readBy, [7], "once each");
+  assert.deepEqual(bulletinReads({ ...once, readBy: [7, 9] }, [{ userId: 7 }, { userId: 8 }, { userId: 9, left: true }]), { read: 1, of: 2 }, "people who left don't count");
+  const clean = cleanItemData("bulletin", { ...b, readBy: [7, "x", 7, -1] });
+  assert.ok(clean.ok && (clean.data as any).readBy.join() === "7", "kept when saved");
+  const server = read("server/paraTeam.ts");
+  assert.match(server, /item\.kind === "bulletin" && req\.body\?\.data\?\.read === true && Object\.keys\(req\.body\.data\)\.length === 1/, "anyone on the team can mark it read, and only that");
+  const src = read("client/src/components/para-team/TeamFocus.tsx");
+  for (const id of ["team-focus-note", "team-open-link", "team-mark-read", "team-sheet", "team-board", "testId: `team-tab-${id}`", "team-invite", "team-post"]) assert.ok(src.includes(id), id);
+  assert.match(src, /read by \{reads\.read\} of \{reads\.of\}/);
+  assert.match(read("client/src/pages/ParaTeam.tsx"), /<TeamFocus teams=\{teams\}/);
 });

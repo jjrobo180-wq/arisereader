@@ -60,7 +60,8 @@ export type FileData = { name: string; path: string; size: number; contentType: 
 export type NoteData = { title: string; body: string; pinned: boolean };
 /** A bulletin on the team's board: anyone posts one for a day, a week or any dates. It shows on the
  *  board and on everyone's Today page from `from` through `until` ("" = until it's taken down). */
-export type BulletinData = { title: string; body: string; from: string; until: string; color: (typeof BULLETIN_COLORS)[number]; important: boolean; links?: BulletinLink[]; files?: BulletinFile[] };
+export type BulletinData = { title: string; body: string; from: string; until: string; color: (typeof BULLETIN_COLORS)[number]; important: boolean; links?: BulletinLink[]; files?: BulletinFile[];
+  /** Who on the team has marked it read (user ids), for "read by 2 of 3" (Jan 1, 2027). */ readBy?: number[] };
 /** A clickable link on a bulletin. */
 export type BulletinLink = { title: string; url: string };
 /** A photo or document on a bulletin: the team's uploaded file (a "file" item, kept in Documents ›
@@ -250,7 +251,8 @@ export function cleanItemData<K extends ParaKind>(kind: K, raw: unknown): CleanR
       if (!from) return no("Pick the day it starts.");
       let until = day(r.until);
       if (until && until < from) return no("The last day can't be before the first day.");
-      return ok({ title, body, from, until, color: oneOf(r.color, BULLETIN_COLORS, "yellow"), important: r.important === true, links, files });
+      const readBy = [...new Set((Array.isArray(r.readBy) ? r.readBy : []).map((x: unknown) => Number(x)).filter((x: number) => Number.isInteger(x) && x > 0))].slice(0, 200) as number[];
+      return ok({ title, body, from, until, color: oneOf(r.color, BULLETIN_COLORS, "yellow"), important: r.important === true, links, files, ...(readBy.length ? { readBy } : {}) });
     }
     case "hub":
       return ok(cleanFamily(r));
@@ -325,6 +327,17 @@ export function scheduleOn(items: readonly ParaItem[], key: string, staffId?: nu
   return ofKind(items, "schedule")
     .filter((i) => i.data.days.includes(wd) && (staffId === undefined || i.data.staffId === 0 || i.data.staffId === staffId))
     .sort((a, b) => a.data.start.localeCompare(b.data.start) || a.data.activity.localeCompare(b.data.activity));
+}
+
+/** Anyone on the team marks a bulletin read (it adds them to readBy, once). */
+export function markBulletinRead(b: BulletinData, userId: number): BulletinData {
+  const readBy = b.readBy ?? [];
+  return readBy.includes(userId) ? b : { ...b, readBy: [...readBy, userId] };
+}
+/** "read by 2 of 3": who's read it, out of everyone on the team now. */
+export function bulletinReads(b: BulletinData, members: readonly { userId: number; left?: boolean }[]): { read: number; of: number } {
+  const here = members.filter((m) => !m.left).map((m) => m.userId);
+  return { read: (b.readBy ?? []).filter((id) => here.includes(id)).length, of: here.length };
 }
 
 /** Is the bulletin up on this day? */

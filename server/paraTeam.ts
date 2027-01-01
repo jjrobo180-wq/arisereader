@@ -10,8 +10,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
   KIND_LIMIT, KIND_LOAD, PARA_KINDS, SYSTEM_KINDS, canAdd, canCheckOff, canEdit, checkOff, cleanItemData, cleanMemberTitle, cleanTeamName,
-  finalData, isInviteCode, isParaKind, makeInviteCode,
-  type FileData, type ParaItem, type ParaKind, type ParaMember, type ParaRole, type ParaTeamSummary, type ParaTeamView, type TaskData,
+  finalData, isInviteCode, isParaKind, makeInviteCode, markBulletinRead,
+  type BulletinData, type FileData, type ParaItem, type ParaKind, type ParaMember, type ParaRole, type ParaTeamSummary, type ParaTeamView, type TaskData,
 } from "@shared/paraTeam";
 import { cleanFamily } from "@shared/familyHub";
 import {
@@ -381,7 +381,10 @@ export function registerParaTeamRoutes(app: Express, deps: ParaDeps) {
       if (SYSTEM_KINDS.includes(item.kind)) return fail(res, 400, "Change the team's apps from their own pages.");
       const at = now().toISOString();
       let data: any;
-      if (canEdit(t.member.role, me(req), item, t.team.settings.perms)) {
+      // Anyone on the team can mark a bulletin read ("read by 2 of 3"), and only that.
+      if (item.kind === "bulletin" && req.body?.data?.read === true && Object.keys(req.body.data).length === 1) {
+        data = markBulletinRead(item.data as BulletinData, me(req));
+      } else if (canEdit(t.member.role, me(req), item, t.team.settings.perms)) {
         const clean = cleanItemData(item.kind, { ...item.data, ...(req.body?.data || {}) });
         if (!clean.ok) return fail(res, 400, clean.message);
         data = finalData(item.kind, t.member.role, clean.data, item.data);

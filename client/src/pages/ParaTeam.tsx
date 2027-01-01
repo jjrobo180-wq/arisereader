@@ -19,6 +19,7 @@ import { CalendarSection, MessagesSection, ScheduleSection, TasksSection, TodayS
 import { DataSection, DocsSection, LessonsSection, StudentsSection, TeamSection } from "@/components/para-team/WorkSections";
 import { TeamAppPage, TeamAppsNav, TeamStore } from "@/components/para-team/TeamApps";
 import { PageHead, plain, primary } from "@/components/family-hub/ui";
+import { TeamFocus } from "@/components/para-team/TeamFocus";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: "today", label: "Today", icon: Home },
@@ -230,6 +231,27 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
   const appNav = section === "store" ? "" : section === "app" ? focus || null : null;
   const openApp = (key: string | null) => (key ? go("app", key) : go("store"));
   const badge = (s: Section) => (s === "messages" ? unread : s === "tasks" ? myOpen : s === "bulletin" ? boardUp : 0);
+
+  const sectionPage = <>
+    {section === "today" && <TodaySection />}
+    {section === "bulletin" && <BulletinSection focus={focus} />}
+    {section === "messages" && <MessagesSection />}
+    {section === "calendar" && <CalendarSection focus={focus} />}
+    {section === "tasks" && <TasksSection />}
+    {section === "schedule" && <ScheduleSection />}
+    {section === "students" && <StudentsSection focus={focus} />}
+    {section === "data" && <DataSection focus={focus} />}
+    {section === "lessons" && <LessonsSection />}
+    {section === "docs" && <DocsSection focus={focus} />}
+    {section === "team" && <TeamSection onLeft={onGone} />}
+    {section === "store" && <TeamStore />}
+    {section === "app" && <TeamAppPage appKey={focus || ""} />}
+  </>;
+  // Inside a hub on a phone-sized screen: layout D "Focus" (the owner's pick, Jan 1, 2027). The team's sections are in
+  // its sheet; a computer keeps the wide page with tabs.
+  if (embedded && typeof window !== "undefined" && window.innerWidth < 900) return <ParaProvider value={para}>
+    <TeamFocus teams={teams} teamId={teamId} onPick={onPick} onNew={onNew} section={section} go={go} badge={badge} page={<div key={`${section}:${focus || ""}`}>{sectionPage}</div>} />
+  </ParaProvider>;
 
   return (
     <ParaProvider value={para}>
