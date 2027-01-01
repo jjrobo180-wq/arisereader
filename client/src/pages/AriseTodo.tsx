@@ -1856,7 +1856,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   useEffect(() => { if (nowPlayingState) rememberPlayed(nowPlayingState.section, nowPlayingState.title, nowPlayingState.sub); }, [nowPlayingState?.section, nowPlayingState?.title, nowPlayingState?.sub]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
   usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family, forecast: weatherFeed.data ?? null,
-    keys: PREMIUM_LIFE.filter((p) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)).map((p) => premiumKeyOf(p.id)),
+    // The Shopping list's widget is built in: every LifeHub and FamilyHub has it (Jan 1, 2027).
+    keys: [...PREMIUM_LIFE.filter((p) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)).map((p) => premiumKeyOf(p.id)), "shopping"],
     board: (family.widgetBoard ?? []).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
   const audioSection: FamilySection | null = playsAudio(shown) ? shown : nowPlayingState && playsAudio(nowPlayingState.section) ? nowPlayingState.section as FamilySection : null;
   const audioPage = (s: FamilySection): ReactNode => s === "podster"
@@ -1920,7 +1921,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     setStore(false);
     if (p.target.kind === "assistant") setMessage("Tap the ✦ button at the bottom right to chat.");
   };
-  openPluginNow.current = (key) => { const p = PREMIUM_LIFE.find((x) => premiumKeyOf(x.id) === key); if (p && isInstalledHere(p)) openPlugin(p); else { setStoreSharedBy(""); setStoreOpenApp(`life-${key}`); setStore(true); } };
+  openPluginNow.current = (key) => { if (key === "shopping") { closeApps(); setStore(false); setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); return; } const p = PREMIUM_LIFE.find((x) => premiumKeyOf(x.id) === key); if (p && isInstalledHere(p)) openPlugin(p); else { setStoreSharedBy(""); setStoreOpenApp(`life-${key}`); setStore(true); } };
   // One "added" message (Dec 23, 2026: the owner saw two): in the Plugin Store, the store says it (and only once the
   // plugin really is in); from anywhere else (Ari, a pack, a link), the hub does.
   const sayAdded = (msg: string) => { if (!store) setMessage(msg); };

@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { SHOPPING_LIST_ID, addGrocery, applyShoppingTasks, groceryTasks } from "../shared/shoppingTasks";
 import { LIFE_PARTS, cleanLifeLayout } from "../shared/lifeLayout";
 import type { GroceryItem } from "../shared/familyHub";
+import { BUILT_IN_WIDGETS, premiumCard, premiumWidget } from "../shared/premiumWidgets";
+import { emptyFamily } from "../shared/familyHub";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const G = (id: string, name: string, checked = false, qty = ""): GroceryItem => ({ id, name, qty, aisle: "", checked });
@@ -59,4 +61,17 @@ test("the Kindle calls it Shopping too", () => {
   const k = read("server/kindle.ts");
   assert.match(k, /tab\("grocery", "\/kindle\/grocery", "Shopping"\)/);
   assert.match(k, /addForm\(c, "grocery", "Add to shopping"\)/);
+});
+
+test("an iPhone Home Screen widget for the Shopping list, built in to LifeHub and FamilyHub, that opens the list", () => {
+  const w = premiumWidget("shopping")!;
+  assert.ok(w && BUILT_IN_WIDGETS.includes("shopping"));
+  assert.equal(w.sizes, "smlk");
+  const x = { hub: "family" as const, today: "2027-01-01", now: Date.parse("2027-01-01T17:00:00Z"), feeds: {}, family: { ...emptyFamily(), groceries: [G("a", "Milk", false, "2"), G("b", "Eggs"), G("c", "Bread", true)] } };
+  const c = premiumCard("shopping", x as any);
+  assert.deepEqual([c.value, c.unit, c.title, c.rows?.map((r) => r.t)], ["2", "to buy", "Milk", ["Milk", "Eggs"]]);
+  assert.ok(premiumCard("shopping", { ...x, family: { ...emptyFamily(), groceries: [] } } as any).empty, "says how to start when there's nothing to buy");
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.match(life, /map\(\(p\) => premiumKeyOf\(p\.id\)\), "shopping"\],/);
+  assert.match(life, /openPluginNow\.current = \(key\) => \{ if \(key === "shopping"\) \{ closeApps\(\); setStore\(false\); setSelectedList\(SHOPPING_LIST_ID\); goSection\("tasks"\); return; \}/);
 });

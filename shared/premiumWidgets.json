@@ -70,5 +70,6 @@
  {"key": "weather", "name": "Weather", "symbol": "cloud.sun", "tint": "#0284c7", "blurb": "Now, today's high and low, and the days ahead.", "sizes": "smlk", "empty": "Set your town", "action": "Set my town"},
  {"key": "accountability", "name": "Accountability", "symbol": "checkmark.seal", "tint": "#0d9488", "blurb": "Today's to-dos, your partner and your goals.", "sizes": "smlk", "empty": "Find a partner", "action": "Invite a partner", "own": "accountability"},
  {"key": "para-team", "name": "Paraprofessional Team", "symbol": "person.2", "tint": "#0f766e", "blurb": "Your teams, one tap away.", "sizes": "sm", "empty": "Make or join a team", "action": "Open"},
- {"key": "kit-video-editor", "name": "Video Editor", "symbol": "scissors", "tint": "#18181b", "blurb": "One tap to start a video.", "sizes": "sm", "empty": "Trim, caption and share a video", "action": "New video", "kind": "launch"}
+ {"key": "kit-video-editor", "name": "Video Editor", "symbol": "scissors", "tint": "#18181b", "blurb": "One tap to start a video.", "sizes": "sm", "empty": "Trim, caption and share a video", "action": "New video", "kind": "launch"},
+ {"key": "shopping", "name": "Shopping List", "symbol": "cart", "tint": "#16a34a", "blurb": "What is left to buy, the same list as Tasks, Home and your Kindle.", "sizes": "smlk", "empty": "Nothing to buy right now", "action": "Add an item"}
 ]

@@ -180,7 +180,15 @@ const played = (key: string) => (x: PremiumInput): PremiumCard | null => { const
 
 // ── One card per plugin ──────────────────────────────────────────────────────
 /** What each widget shows, or null when there's nothing yet (it then says how to start: premiumCard). */
+/** Widgets that aren't a plugin's: built into LifeHub and FamilyHub, so they're there for everyone (the Shopping list,
+ *  the owner, Jan 1, 2027: "Yes create widget for iPhone Home Screen"; shared/shoppingTasks.ts). */
+export const BUILT_IN_WIDGETS: readonly string[] = ["shopping"];
+
 export const CARDS: Readonly<Record<string, (x: PremiumInput) => PremiumCard | null>> = {
+  shopping: (x) => {
+    const g = arr(x.family?.groceries).filter((i) => i && !i.checked && i.name); if (!g.length) return null;
+    return { style: "list", value: String(g.length), unit: "to buy", title: cut(g[0].name, 40), detail: g.length > 1 ? `and ${many(g.length - 1, "more thing", "more things")}` : undefined, rows: g.map((i) => ({ t: cut(i.name, 40), d: cut(i.qty, 12) })) };
+  },
   ...Object.fromEntries((["yearly", "savings", "habits", "reading", "fitness", "okrs", "milestones", "bucket", "deadlines", "wheel"] as GoalKind[]).map((k) => [`goals-${k}`, (x: PremiumInput) => goalCard(k, x)])),
   sign: (x) => {
     const f = x.feeds.sign; if (!f) return null;

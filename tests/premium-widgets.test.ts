@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { PLUGINS, RETIRED_IDS } from "../shared/pluginStore";
-import { CARDS, FEEDS, PREMIUM_WIDGETS, feedUrl, premiumCard, premiumKey, premiumSlot, premiumWidget, type PremiumInput } from "../shared/premiumWidgets";
+import { BUILT_IN_WIDGETS, CARDS, FEEDS, PREMIUM_WIDGETS, feedUrl, premiumCard, premiumKey, premiumSlot, premiumWidget, type PremiumInput } from "../shared/premiumWidgets";
 import { WIDGET_DEFS, WIDGET_GROUPS, WIDGET_REPLACED, cleanWidgets, isPremiumWidget, widgetDef } from "../shared/widgets";
 import { RETIRED_SECTIONS } from "../shared/familyHub";
 import { premiumLinkHash } from "../client/src/lib/duoLinks";
@@ -18,7 +18,7 @@ test("every premium plugin, in every hub, has a widget", () => {
   const missing = premium.filter((p) => !premiumWidget(premiumKey(p.id))).map((p) => p.id);
   assert.deepEqual(missing, [], "add a line to shared/premiumWidgets.json and a card to shared/premiumWidgets.ts");
   const keys = new Set(premium.map((p) => premiumKey(p.id)));
-  assert.deepEqual(PREMIUM_WIDGETS.filter((w) => !keys.has(w.key)).map((w) => w.key), [], "a widget whose plugin is gone");
+  assert.deepEqual(PREMIUM_WIDGETS.filter((w) => !keys.has(w.key) && !BUILT_IN_WIDGETS.includes(w.key)).map((w) => w.key), [], "a widget whose plugin is gone");
 });
 
 test("each one is complete: its own key, words, sizes, and a card unless it only starts something", () => {
