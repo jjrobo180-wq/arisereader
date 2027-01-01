@@ -41,7 +41,12 @@ test("the note's buttons: a round Options chip and a Done chip the same shape, a
 
 test("the folded tab can be dragged, and the whole top bar moves the note", () => {
   const ui = readFileSync("client/src/components/PageStickies.tsx", "utf8");
-  assert.match(ui, /if \(n\.min\) return <button type="button" onPointerDown=\{\(e\) => down\(e, "move"\)\}/);
+  assert.match(ui, /if \(n\.min\) return <div[^]*?<button type="button" onPointerDown=\{\(e\) => down\(e, "move"\)\}/);
+  // The pill is a button itself, so a press on it must not be skipped as a press on a chip (Jan 1, 2027: "I can't
+  // move this note thing and or remove it").
+  assert.match(ui, /if \(mode === "move" && hit && hit !== e\.currentTarget\) return;/);
+  assert.doesNotMatch(ui, /if \(mode === "move" && \(e\.target as HTMLElement\)\.closest\("button"\)\) return;/);
+  assert.match(ui, /data-testid="page-sticky-folded-off"/, "× on the folded note takes it off the screen");
   assert.match(ui, /data-testid="page-sticky-bar"/);
 });
 

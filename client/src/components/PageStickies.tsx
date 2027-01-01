@@ -170,7 +170,10 @@ function Note({ n, page, screen, focus, onChange, onRemove, onPlace, onOff }: { 
   const save = (patch: Partial<Omit<PageSticky, "id">> = {}) => { if (typing.current) { window.clearTimeout(typing.current); typing.current = null; onChange({ text, ...patch }); } else if (Object.keys(patch).length) onChange(patch); };
 
   const down = (e: ReactPointerEvent, mode: "move" | "size") => {
-    if (mode === "move" && (e.target as HTMLElement).closest("button")) return;
+    // A press on the Options or Done chip isn't a drag; a press on the folded note's own pill is (the owner, Jan 1,
+    // 2027: "I can't move this note thing and or remove it": the pill is itself a button, so it was skipped too).
+    const hit = (e.target as HTMLElement).closest("button");
+    if (mode === "move" && hit && hit !== e.currentTarget) return;
     e.preventDefault();
     start.current = { px: e.clientX, py: e.clientY, box: live ?? at, mode, moved: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -194,12 +197,17 @@ function Note({ n, page, screen, focus, onChange, onRemove, onPlace, onOff }: { 
   const where = placeWords(n, page);
   const dragging = !!live && start.current?.mode === "move";
 
-  // Folded: a small tab. Drag it anywhere; tap it to open.
-  if (n.min) return <button type="button" onPointerDown={(e) => down(e, "move")} onPointerMove={move} onPointerUp={() => { if (up()) onChange({ min: false }); }} onPointerCancel={() => { start.current = null; setLive(null); }}
-    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onChange({ min: false }); } }}
-    className={`fixed z-[630] flex touch-none select-none items-center gap-1.5 truncate rounded-full px-3.5 text-left text-[14px] font-semibold text-black/75 shadow-[0_6px_18px_#0002] ring-1 ring-black/5 ${dragging ? "scale-105 cursor-grabbing" : ""}`}
-    style={{ left: box.left, top: box.top, maxWidth: box.width, height: box.height, background: n.color }} data-testid="page-sticky-folded" aria-label={`Open sticky note: ${text.split("\n")[0] || "empty"}. Drag to move it.`}>
-    <StickyNote size={15} className="shrink-0" aria-hidden="true" /><span className="truncate">{text.split("\n")[0] || "Note"}</span></button>;
+  // Folded: a small tab. Drag it anywhere; tap it to open; × takes it off the screen (it stays in the Notes plugin).
+  if (n.min) return <div className={`fixed z-[630] flex items-center rounded-full shadow-[0_6px_18px_#0002] ring-1 ring-black/5 ${dragging ? "scale-105" : ""}`}
+    style={{ left: box.left, top: box.top, maxWidth: box.width + 34, height: box.height, background: n.color }} data-testid="page-sticky-folded-box">
+    <button type="button" onPointerDown={(e) => down(e, "move")} onPointerMove={move} onPointerUp={() => { if (up()) onChange({ min: false }); }} onPointerCancel={() => { start.current = null; setLive(null); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onChange({ min: false }); } }}
+      className={`flex h-full min-w-0 touch-none select-none items-center gap-1.5 truncate pl-3.5 pr-1 text-left text-[14px] font-semibold text-black/75 ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+      data-testid="page-sticky-folded" aria-label={`Open sticky note: ${text.split("\n")[0] || "empty"}. Drag to move it.`}>
+      <StickyNote size={15} className="shrink-0" aria-hidden="true" /><span className="truncate">{text.split("\n")[0] || "Note"}</span></button>
+    <button type="button" onClick={() => { save(); onOff(); }} className="mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-black/55 hover:bg-black/[.08]"
+      aria-label="Take this note off the screen (it stays in Notes)" title="Take off the screen" data-testid="page-sticky-folded-off"><X size={14} aria-hidden="true" /></button>
+  </div>;
 
   const chip = "inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-black/[.07] text-[14px] font-semibold text-black/75 hover:bg-black/[.12] active:bg-black/[.16]";
   return <div className="fixed z-[630] flex flex-col overflow-hidden rounded-2xl shadow-[0_14px_34px_#17152b38] ring-1 ring-black/5" data-testid="page-sticky"
