@@ -64,7 +64,7 @@ test("Day or Dark is picked in the store's menu, in every hub, and kept on the d
   for (const id of ["store-mode-${m ?? \"hub\"}", "store-modes"]) assert.ok(store.includes(id), id);
   assert.match(store, /\[\[null, "Same as the hub", SunMoon\], \["day", "Day", Sun\], \["dark", "Dark", MoonMode\]\]/);
   assert.match(store, /onClick=\{\(\) => setHubsOn\(\(o\) => !o\)\} aria-haspopup="menu"/, "the menu opens even where there's no other hub to pick");
-  assert.match(store, /localStorage\.setItem\(STORE_MODE_KEY, m\)/);
+  assert.match(store, /localStorage\.setItem\(STORE_MODE_KEY, storeModeValue\(m, night\)\)/);
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
     assert.match(src.slice(src.indexOf("<PluginStore\n") >= 0 ? src.indexOf("<PluginStore\n") : src.indexOf("&& <PluginStore")), /night=\{night\}/, page);

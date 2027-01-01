@@ -49,6 +49,13 @@ export function readNight(hub: Hub, oldKey: string = OLD_NIGHT[hub]): boolean {
   if (v !== null) return v === "1";
   return get(oldKey) === "1";
 }
+/** Light/dark as it is on this device now (the one setting every hub shares). */
+export function currentNight(): boolean {
+  const v = get(NIGHT_KEY);
+  return v !== null ? v === "1" : get(OLD_NIGHT.life) === "1" || get(OLD_NIGHT.work) === "1";
+}
+const withoutNight = (l: object) => { const { night: _n, ...rest } = l as any; return rest; };
+
 /** Day or Night, picked by the person (turns Automatic off). */
 export function writeNight(hub: Hub, on: boolean, oldKey: string = OLD_NIGHT[hub]) {
   set(AUTO_KEY, "0");
@@ -92,7 +99,11 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
 export function stampLook<T extends object>(prev: T, next: T): T {
   const a: any = prev, b: any = next;
   const changed = LOOK_PARTS.some((k) => a[k] !== b[k]);
-  const out: any = changed ? { ...next, lookAt: new Date().toISOString() } : next;
+  // The stamp makes this layout the newest look everywhere, and withSharedLook then takes its `night` too. So it
+  // carries light/dark as it is NOW, not as this hub last saved it: a theme picked in WorkHub after switching to
+  // Night in LifeHub (or in FamilyHub, or from another device) put the old Day back on every hub, and switching
+  // "refused" to stick (the owner, Jan 1, 2027). With Automatic on, no Day or Night is stamped at all.
+  const out: any = changed ? { ...withoutNight(next), lookAt: new Date().toISOString(), ...(nightAuto() ? {} : { night: currentNight() }) } : next;
   rememberLook(out);
   return out;
 }

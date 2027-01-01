@@ -7,6 +7,9 @@ export function hubNightOn(): boolean {
   try {
     // Automatic (lib/sharedLook.ts): the device's own light or dark.
     if (localStorage.getItem("arise-night-auto") === "1") return window.matchMedia("(prefers-color-scheme: dark)").matches;
+    // The one light/dark setting first (lib/sharedLook.ts); the old per-hub keys only when it was never saved.
+    const v = localStorage.getItem("arise-night");
+    if (v !== null) return v === "1";
     return localStorage.getItem("arise-todo-night") === "1" || localStorage.getItem("arise-hub-night") === "1";
   } catch { return false; }
 }

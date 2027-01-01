@@ -18,7 +18,7 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
 import { liveLayout, storeFront } from "@shared/storeDiscover";
-import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, STORE_MODE_KEY, StoreTabs, grayBtn, readStoreMode, storeModeFor, type StoreMode, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
+import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, STORE_MODE_KEY, StoreTabs, grayBtn, readStoreMode, storeModeFor, storeModeValue, type StoreMode, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
 import { MINI_OPEN_EVENT, takePendingMini, useMiniApps } from "@/lib/miniApps";
@@ -211,9 +211,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
   /** Day (white) or Dark (black), the owner, Dec 31, 2026. Picked in the store's menu and kept on this device; with
    *  nothing picked it follows the hub's night mode. */
-  const [modePick, setModePick] = useState<StoreMode | null>(readStoreMode);
+  const [modeTick, setModeTick] = useState(0);
+  // Read again whenever the hub's light/dark changes: a pick made in the other light/dark no longer holds.
+  const modePick = useMemo(() => readStoreMode(night), [night, modeTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const storeMode = storeModeFor(modePick, night);
-  const pickMode = (m: StoreMode | null) => { setModePick(m); try { if (m) localStorage.setItem(STORE_MODE_KEY, m); else localStorage.removeItem(STORE_MODE_KEY); } catch { /* private mode: this visit only */ } };
+  const pickMode = (m: StoreMode | null) => { try { if (m) localStorage.setItem(STORE_MODE_KEY, storeModeValue(m, night)); else localStorage.removeItem(STORE_MODE_KEY); } catch { /* private mode: this visit only */ } setModeTick((x) => x + 1); };
   /** The hub's own colors, for a plugin being used from the store. */
   const vars = {
     "--s-bg": pal.bg, "--s-surface": pal.surface, "--s-raised": pal.raised, "--s-line": pal.line, "--s-text": pal.text, "--s-sub": pal.sub, "--s-faint": pal.faint,

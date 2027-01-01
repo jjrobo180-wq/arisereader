@@ -39,7 +39,7 @@ export const posterType = (name: string, max: number): string => {
   return `min(${name.length > 24 ? Math.round(max * 0.8) : max}px, ${(82 / (longest * 0.43)).toFixed(1)}cqw)`;
 };
 
-export { STORE_MODE_KEY, readStoreMode, storeModeFor, type StoreMode } from "./storeMode";
+export { STORE_MODE_KEY, readStoreMode, storeModeFor, storeModeValue, type StoreMode } from "./storeMode";
 
 export const storeRing = "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--st-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--st-page)]";
 /** The store's buttons: the main color for the one thing to do (white in Dark, black in Day), gray for the rest. */
