@@ -178,3 +178,12 @@ test("a stretch of the war is looked up by its Wikipedia article", async () => {
   assert.ok(a && a.key.startsWith("ph:"));
   assert.equal(a!.ask.pick?.article, "Phoney War");
 });
+
+// Jan 1, 2027: opening World War I crashed ("undefined is not an object (evaluating 'R.war[0]')"): the page read the
+// day's life from the loader itself instead of from its .life, and lists can be missing.
+test("the page reads the day's life from the loader's .life, and guards every list", () => {
+  const ui = readFileSync(new URL("../client/src/components/Wartime.tsx", import.meta.url), "utf8");
+  assert.match(ui, /const dayLife = life\.life;/);
+  assert.doesNotMatch(ui, /life\.war\[0\]/, "no unguarded read of the war list");
+  assert.match(ui, /\(dayLife\.war \?\? \[\]\)\[0\]/);
+});

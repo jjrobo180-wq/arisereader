@@ -220,7 +220,9 @@ function WarPage({ say, token, userId, today, daily, setDaily, war = "ww2" }: Pr
   const fronts = useMemo(() => E.frontsOn(real ? realDate : view, level), [E, real, realDate, view, level]);
   const life = useDayLife(war, story?.span === "war" ? story.date : undefined, level, token);
   const lead = story ? story.events[0] ?? story.near?.ev : undefined;
-  const lifeWants = story && life ? [life.war[0] ?? life.headline, ...LIFE_PARTS.map(([k]) => (life[k] as string[])[0])].map((t) => wantText(t, story.date)) : [];
+  // The day's life (the loader's .life once it has arrived); any list may be missing, so each is read with care.
+  const dayLife = life.life;
+  const lifeWants = story && dayLife ? [(dayLife.war ?? [])[0] ?? dayLife.headline, ...LIFE_PARTS.map(([k]) => ((dayLife[k] as string[] | undefined) ?? [])[0])].map((t) => wantText(t, story.date)) : [];
   const photos = usePhotos(war, token, [wantEvent(lead), wantPhase(story), ...lifeWants, ...(story?.events ?? []).map(wantEvent), ...stories.map((x) => wantEvent(x.events[0] ?? x.near?.ev)),
     ...(tab === "fronts" ? fronts.flatMap((g) => g.events.map(wantEvent)) : []), ...(tab === "timeline" ? E.milestones(level).map(wantEvent) : [])]);
 
@@ -374,8 +376,8 @@ function Reader({ c, token, story, level, life, onClose, onDone, onSaveNote }: {
   const coming = tomorrow?.events[0] ?? story.next?.ev;
   const slides: Slide[] = useMemo(() => {
     const lifeSlides: Slide[] = life ? [
-      ...(life.scene ? [{ kind: "scene" as const, photo: wantText(life.war[0] ?? life.headline, story.date) ?? wantEvent(lead) }] : []),
-      ...LIFE_PARTS.filter(([k]) => k !== "war" && (life[k] as string[]).length).map(([k, label]) => { const items = (life[k] as string[]).slice(0, 4); return { kind: "life" as const, label, items, photo: wantText(items[0], story.date) }; }),
+      ...(life.scene ? [{ kind: "scene" as const, photo: wantText((life.war ?? [])[0] ?? life.headline, story.date) ?? wantEvent(lead) }] : []),
+      ...LIFE_PARTS.filter(([k]) => k !== "war" && ((life[k] as string[] | undefined) ?? []).length).map(([k, label]) => { const items = ((life[k] as string[] | undefined) ?? []).slice(0, 4); return { kind: "life" as const, label, items, photo: wantText(items[0], story.date) }; }),
     ] : [];
     return [{ kind: "intro", photo: wantEvent(lead) }, ...lifeSlides.slice(0, 1),
       ...(story.events.length ? story.events.map((ev) => ({ kind: "event" as const, ev, photo: wantEvent(ev) })) : story.near ? [{ kind: "event" as const, ev: story.near.ev, near: story.near.days, photo: wantEvent(story.near.ev) }] : []),
