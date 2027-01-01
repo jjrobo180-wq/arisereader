@@ -105,3 +105,9 @@
 @media (min-width: 768px) { .ios { margin: 0; border-radius: 20px; } .ios-float, .ios-fab { bottom: 28px; } }
 .ios-empty { padding: 40px 24px; text-align: center; color: var(--sec); font-size: 15px; }
 .ios-empty b { display: block; color: var(--label); font-size: 17px; margin-bottom: 4px; }
+.ios .ios-switch { position: relative; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); flex: none; transition: background .2s; }
+.ios .ios-switch.is-on { background: #34c759; }
+.ios .ios-switch:disabled { opacity: .5; }
+.ios .ios-switch > span { position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .16); transition: left .2s; }
+.ios .ios-switch.is-on > span { left: 22px; }
+.ios .ios-row.is-wrap .ios-row-sub { white-space: normal; }

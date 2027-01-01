@@ -83,8 +83,9 @@ export function IosGroup({ children, style }: { children: ReactNode; style?: CSS
   return <div className="ios-group" style={style}>{children}</div>;
 }
 
-export function IosRow({ title, sub, end, lead, onClick, chev = !!onClick, testId, height }: {
+export function IosRow({ title, sub, end, lead, onClick, chev = !!onClick, testId, height, wrap }: {
   title: ReactNode; sub?: ReactNode; end?: ReactNode; lead?: ReactNode; onClick?: () => void; chev?: boolean; testId?: string; height?: number;
+  /** The second line may run to more lines instead of being cut off. */ wrap?: boolean;
 }) {
   const body = <>
     {lead && <span style={{ display: "flex", flex: "none" }}>{lead}</span>}
@@ -95,8 +96,8 @@ export function IosRow({ title, sub, end, lead, onClick, chev = !!onClick, testI
     </span>
   </>;
   return onClick
-    ? <button type="button" className={`ios-row ${sub ? "has-sub" : ""}`} onClick={onClick} data-testid={testId}>{body}</button>
-    : <div className={`ios-row ${sub ? "has-sub" : ""}`} data-testid={testId}>{body}</div>;
+    ? <button type="button" className={`ios-row ${sub ? "has-sub" : ""} ${wrap ? "is-wrap" : ""}`} onClick={onClick} data-testid={testId}>{body}</button>
+    : <div className={`ios-row ${sub ? "has-sub" : ""} ${wrap ? "is-wrap" : ""}`} data-testid={testId}>{body}</div>;
 }
 
 export function IosTile({ color, size = 29, radius, children }: { color: string; size?: number; radius?: number; children: ReactNode }) {
@@ -172,6 +173,11 @@ export function IosCheck({ on, onClick, label, size = 24 }: { on: boolean; onCli
   return <button type="button" className={`ios-check ${on ? "is-on" : ""}`} style={{ width: size, height: size }} onClick={onClick} aria-pressed={on} aria-label={label}>
     {on && <svg width={size * .6} height={size * .6} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>}
   </button>;
+}
+
+/** The iOS switch, green when on. */
+export function IosSwitch({ on, onChange, label, disabled, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean; testId?: string }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} className={`ios-switch ${on ? "is-on" : ""}`} onClick={() => onChange(!on)} data-testid={testId}><span /></button>;
 }
 
 /** A hero with a sheet pulled up over its foot (Find My's layout). */

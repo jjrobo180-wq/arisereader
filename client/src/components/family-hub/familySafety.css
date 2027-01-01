@@ -79,3 +79,14 @@
 .fsafe .fs-map-zoom { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--fs-card); color: var(--fs-text); box-shadow: 0 1px 5px #0004; }
 .fsafe .fs-map-credit { position: absolute; right: 6px; bottom: 4px; font-size: 10px; padding: 1px 5px; border-radius: 6px; background: #ffffffcc; color: #333; z-index: 3; }
 .fsafe .fs-tile { display: flex; min-height: 76px; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 800; }
+
+/* Layout D (Dec 31, 2026): Find My's map buttons, and alerts at the top of the sheet. */
+.ios.fsafe .fls-mapbtns { position: absolute; right: 16px; top: 14px; z-index: 4; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden;
+  background: color-mix(in srgb, var(--sheet) 86%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 4px 14px rgba(0, 0, 0, .14); }
+.ios.fsafe .fls-mapbtns button { width: 44px; height: 44px; display: grid; place-items: center; color: var(--label); }
+.ios.fsafe .fls-mapbtns button + button { border-top: .5px solid var(--sep); color: var(--a); }
+.ios.fsafe .fls-alert { margin: 8px 16px; padding: 14px; border-radius: 16px; background: #d70015; color: #fff; display: flex; gap: 12px; align-items: flex-start; }
+.ios.fsafe .fls-alert-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(255, 255, 255, .22); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.ios.fsafe .fls-alert-btn.is-white { background: #fff; color: #a51b12; }
+.ios.fsafe .fls-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; }
+.ios.fsafe .fls-tag.is-red { background: #ff3b30; color: #fff; }

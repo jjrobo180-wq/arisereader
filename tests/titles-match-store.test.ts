@@ -8,7 +8,7 @@ test("page titles use the store names", () => {
   has("client/src/components/family-hub/WikiFeed.tsx", ">Wikipedia Feed</p>");
   has("client/src/components/family-hub/ScreenFeed.tsx", ">Movie & Show Trailers<");
   has("client/src/pages/buddy/TtsBuddy.tsx", ">Read-Aloud Worksheets<");
-  has("client/src/components/family-hub/FamilySafety.tsx", ">Family Location Sharing</h1>");
+  has("client/src/components/family-hub/FamilySafety.tsx", ">Family Location Sharing</h2>");
   has("client/src/components/family-hub/DriveApp.tsx", ">Photo & File Storage</h1>");
   has("client/src/components/family-hub/DropApp.tsx", ">Send Files to Your Devices</h2>");
   has("client/src/components/teacher-hub/HubCoach.tsx", ">Teaching Coach</h1>");

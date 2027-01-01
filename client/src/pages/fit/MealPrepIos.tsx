@@ -11,7 +11,7 @@ import { dayGoals } from "@shared/fitVacation";
 import { RECIPES } from "@shared/fitRecipes";
 import { groceryForPlan, groceryText, prepStart, prepSummary, sumFoods, weekDays } from "@shared/fitMealPrep";
 import { MEAL_PREP_NAME, PREP_REMINDER_DEFAULT, addPrepMinutes, checkPrepStep, groceryFromPlan, nextPrep, nextPrepReminder, planRecipe, prepClock, prepDishes, prepLength, prepSteps, startPrep, togglePrep, type PrepReminder, type PrepRun } from "@shared/mealPrepPlus";
-import { IosBars, IosButton, IosCard, IosCheck, IosCircle, IosEmpty, IosGroup, IosHeader, IosHero, IosMeter, IosNav, IosPage, IosPill, IosRing, IosRow, IosSeg, IosSheet, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { IosBars, IosButton, IosCard, IosCheck, IosCircle, IosEmpty, IosGroup, IosHeader, IosHero, IosMeter, IosNav, IosPage, IosPill, IosRing, IosRow, IosSeg, IosSheet, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
 import { AddFood, latestKg } from "./FitFood";
 import { schedulePrepReminder, schedulePrepTimer, sendToDuo } from "./FitMealPrep";
 import { haptic } from "./fitUi";
@@ -311,9 +311,7 @@ function PrepDayTab({ update, say, run, steps, dayLabel, onStart, onCheck, onPla
     <IosGroup>
       <IosRow title="Prep day reminder" sub={reminder.on ? `Every ${WEEKDAYS[reminder.day]} at ${new Date(`2000-01-01T${reminder.time}`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "A nudge each week to plan, shop and cook"}
         lead={<IosTile color="#FF9500"><Bell size={16} /></IosTile>}
-        end={<button type="button" role="switch" aria-checked={reminder.on} aria-label="Prep day reminder" onClick={() => setRem({ on: !reminder.on })} data-testid="mp-reminder"
-          style={{ width: 51, height: 31, borderRadius: 16, background: reminder.on ? "#34C759" : "var(--fill)", position: "relative", transition: "background .2s" }}>
-          <span style={{ position: "absolute", top: 2, left: reminder.on ? 22 : 2, width: 27, height: 27, borderRadius: 14, background: "#fff", boxShadow: "0 2px 4px rgba(0,0,0,.2)", transition: "left .2s" }} /></button>} />
+        end={<IosSwitch on={reminder.on} onChange={(v) => setRem({ on: v })} label="Prep day reminder" testId="mp-reminder" />} />
       {reminder.on && <div className="ios-row"><span className="ios-row-body" style={{ gap: 8 }}>
         <select value={reminder.day} onChange={(e) => setRem({ day: Number(e.target.value) })} aria-label="Day" style={selectStyle}>{WEEKDAYS.map((w, i) => <option key={w} value={i}>{w}</option>)}</select>
         <input type="time" value={reminder.time} onChange={(e) => e.target.value && setRem({ time: e.target.value })} aria-label="Time" style={selectStyle} />
