@@ -15,7 +15,7 @@ const html = readFileSync("client/index.html", "utf8");
 const part = html.split("<!-- reader-boot:start -->")[1]?.split("<!-- reader-boot:end -->")[0];
 if (!part) throw new Error("No reader-boot part in client/index.html");
 const page = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0}</style></head><body>
-<div id="root"></div>${part}</body></html>`;
+<div id="root"></div><script>window.__readerBootSplash = true;</script>${part}</body></html>`;
 
 const out = "reader/ios-app/splash";
 mkdirSync(out, { recursive: true });

@@ -10,16 +10,30 @@ const strip = (app: string) => (readerBootOnlyInReader(app).transformIndexHtml a
 
 test("the start screen is in the page, between its two markers", () => {
   const part = html.split("<!-- reader-boot:start -->")[1]?.split("<!-- reader-boot:end -->")[0] || "";
-  assert.ok(part.includes('id="reader-boot"'));
+  assert.ok(part.includes('el.id = "reader-boot"'));
   assert.ok(part.includes("Earn points."));
   assert.ok(part.includes("Your library is loading"));
   assert.ok(part.includes("A.R.I.S.E."));
-  // It fills in #root only while it is empty, so React's first screen replaces it.
-  assert.ok(part.includes('!document.getElementById("root").firstChild'));
+  // It sits over the app (outside #root) and leaves once the app has drawn, after 3.4 seconds at least, with a fade
+  // (the owner, Dec 31, 2026: "make the start screen last longer with better animation").
+  assert.ok(part.includes("document.body.appendChild(el);"));
+  assert.ok(part.includes("var MIN = still ? 1200 : 3400, MAX = 12000"));
+  assert.ok(part.includes("if (root.firstChild) { watch.disconnect(); whenReady(); }"));
+  assert.ok(part.includes('el.classList.add("rb-out");'));
+  // The books drop onto the shelf one by one, the last one leans, and a line fills; none of it with Reduce Motion.
+  assert.match(part, /@keyframes rb-drop\{/);
+  assert.match(part, /@keyframes rb-lean\{/);
+  assert.match(part, /\+10 points/);
+  assert.match(part, /@media \(prefers-reduced-motion:reduce\)\{#reader-boot \*\{animation:none!important\}/);
+  // The launch picture is its first frame (no books yet), so the hand-over has no jump; and it shows only briefly.
+  assert.ok(readFileSync("script/readerSplash.mjs", "utf8").includes("window.__readerBootSplash = true;"));
+  assert.equal(JSON.parse(readFileSync("reader/ios-app/capacitor.config.json", "utf8")).plugins.SplashScreen.launchShowDuration, 400);
+  // The clock: dark on this white screen, and the page's own afterwards (parents' white pages set it themselves).
+  assert.ok(part.includes("if (!window.__readerBarSet) bar(\"DEFAULT\");"));
 });
 
 test("only the Reader iPhone app keeps it: the website and the To Do app leave it out", () => {
-  assert.ok(strip("reader").includes('id="reader-boot"'));
+  assert.ok(strip("reader").includes('el.id = "reader-boot"'));
   for (const app of ["", "todo"]) {
     const out = strip(app);
     assert.ok(!out.includes("reader-boot"), `build "${app}" still has the Reader start screen`);

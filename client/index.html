@@ -80,35 +80,79 @@
     <!-- reader-boot:start -->
     <script>
       // Arise Reader's start screen, the Bookshelf (the owner, Dec 31, 2026), in the Reader iPhone app only (other
-      // builds leave this part out: readerBootOnlyInReader in vite.config.ts). The same
-      // picture is the app's launch screen (reader/ios-app/splash/, made from this markup by
-      // script/readerSplash.mjs), so the launch screen hands over to this with no jump; React replaces it when the
-      // app is ready. Sizes are in u, 1/844 of the screen's height, as the launch picture fills the screen by height.
-      if (document.getElementById("root") && !document.getElementById("root").firstChild) {
-        var bootSvgR = '<svg width="44" height="44" viewBox="0 0 1024 1024" aria-hidden="true" style="width:calc(44*var(--u));height:calc(44*var(--u));border-radius:calc(11*var(--u))"><rect width="1024" height="1024" fill="#6D3DF5"/><path d="M270.8 776.5H418.9V596.1H470.3L566.3 776.5H727.7L616.2 572.7C674.5 544.8 709.3 491.6 709.3 415.7C709.3 299.9 627.9 230.2 506.2 230.2H270.8ZM418.9 481V349H471C523.4 349 554.6 369.2 554.6 415.7C554.6 462.7 523.4 481 471 481Z" fill="#fff"/><path d="M751 0 H887.5 V256 L819.2 200.5 L751 256 Z" fill="#15131F"/></svg>';
-        var bootSpines = [[44,162,"#6D3DF5"],[36,130,"#FF8A3D"],[52,180,"#15131F"],[40,144,"#1FB6A6"],[30,116,"#FFC83D"],[46,156,"#CDBEFF"],[38,138,"#FF5C8A"]].map(function (s, i) {
+      // builds leave this part out: readerBootOnlyInReader in vite.config.ts). The launch screen is its first frame
+      // (reader/ios-app/splash/, made from this markup by script/readerSplash.mjs: the name, the words and an empty
+      // shelf), so it hands over with no jump. Then the books drop onto the shelf one by one, the last one leans, a
+      // "+10 points" pops up over the shelf, and a line fills while the Library loads underneath. It stays a while
+      // (the owner, Dec 31, 2026: "make the start screen last longer with better animation"): 3.4 seconds, then it
+      // fades away once the app is ready. The launch screen itself shows 0.4 seconds (reader/ios-app/capacitor.config.json).
+      // Sizes are in u, 1/844 of the screen's height, as the launch picture fills the screen by height.
+      (function () {
+        var splash = !!window.__readerBootSplash;
+        var still = !splash && window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var MIN = still ? 1200 : 3400, MAX = 12000, t0 = Date.now();
+        var R = '<svg viewBox="0 0 1024 1024" aria-hidden="true" style="width:calc(44*var(--u));height:calc(44*var(--u));border-radius:calc(11*var(--u))"><rect width="1024" height="1024" fill="#6D3DF5"/><path d="M270.8 776.5H418.9V596.1H470.3L566.3 776.5H727.7L616.2 572.7C674.5 544.8 709.3 491.6 709.3 415.7C709.3 299.9 627.9 230.2 506.2 230.2H270.8ZM418.9 481V349H471C523.4 349 554.6 369.2 554.6 415.7C554.6 462.7 523.4 481 471 481Z" fill="#fff"/><path d="M751 0 H887.5 V256 L819.2 200.5 L751 256 Z" fill="#15131F"/></svg>';
+        var books = [[44,162,"#6D3DF5"],[36,130,"#FF8A3D"],[52,180,"#15131F"],[40,144,"#1FB6A6"],[30,116,"#FFC83D"],[46,156,"#CDBEFF"],[38,138,"#FF5C8A"]].map(function (s, i) {
           var inner = i === 0 ? '<span style="writing-mode:vertical-rl;transform:rotate(180deg);font-size:calc(13*var(--u));font-weight:800;letter-spacing:.2em;color:#fff">A.R.I.S.E.</span>'
             : i === 2 ? '<span style="display:flex;flex-direction:column;gap:calc(8*var(--u));width:100%;padding:0 calc(10*var(--u));box-sizing:border-box"><i style="height:calc(4*var(--u));border-radius:2px;background:#FFC83D"></i><i style="height:calc(4*var(--u));border-radius:2px;background:#FFC83D"></i></span>' : "";
-          var extra = i === 1 ? "border-top:calc(14*var(--u)) solid #15131F;" : i === 4 ? "border-bottom:calc(18*var(--u)) solid #6D3DF5;" : i === 6 ? "transform:rotate(9deg);transform-origin:bottom left;margin-left:calc(4*var(--u));" : "";
-          return '<div style="width:calc(' + s[0] + '*var(--u));height:calc(' + s[1] + '*var(--u));border-radius:calc(6*var(--u));background:' + s[2] + ';box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + extra + '">' + inner + "</div>";
+          var extra = i === 1 ? "border-top:calc(14*var(--u)) solid #15131F;" : i === 4 ? "border-bottom:calc(18*var(--u)) solid #6D3DF5;" : i === 6 ? "margin-left:calc(4*var(--u));transform-origin:bottom left;" : "";
+          return '<div class="rb-book' + (i === 6 ? " rb-lean" : "") + '" style="--d:' + (0.55 + i * 0.12).toFixed(2) + 's;width:calc(' + s[0] + '*var(--u));height:calc(' + s[1] + '*var(--u));border-radius:calc(6*var(--u));background:' + s[2] + ';box-sizing:border-box;display:flex;align-items:center;justify-content:center;' + extra + '">' + inner + "</div>";
         }).join("");
-        document.getElementById("root").innerHTML =
-          '<div id="reader-boot" role="status" aria-label="Arise Reader is loading" style="--u:calc(100vh / 844);position:fixed;inset:0;background:#fff;font-family:Inter,-apple-system,system-ui,sans-serif;overflow:hidden">' +
+        var css = "#reader-boot{--u:calc(100vh / 844);position:fixed;inset:0;z-index:2147483000;background:#fff;font-family:Inter,-apple-system,system-ui,sans-serif;overflow:hidden;transition:opacity .45s ease,transform .45s ease}" +
+          "#reader-boot.rb-out{opacity:0;transform:scale(1.03)}" +
+          "#reader-boot .rb-book{transform:translateY(0);opacity:1}" +
+          "#reader-boot.rb-splash .rb-book,#reader-boot.rb-splash .rb-pop,#reader-boot.rb-splash .rb-load{visibility:hidden}" +
+          "#reader-boot.rb-go .rb-book{animation:rb-drop .62s cubic-bezier(.22,1.3,.36,1) var(--d) both}" +
+          "#reader-boot.rb-go .rb-lean{animation:rb-drop .62s cubic-bezier(.22,1.3,.36,1) var(--d) both,rb-lean .5s cubic-bezier(.4,1.6,.5,1) calc(var(--d) + .7s) forwards}" +
+          "#reader-boot .rb-lean{transform:rotate(9deg)}" +
+          "#reader-boot.rb-go .rb-pop{animation:rb-pop 1.2s ease-out 1.9s both}" +
+          "#reader-boot.rb-go .rb-under{animation:rb-under .5s cubic-bezier(.6,0,.2,1) 1.6s both}" +
+          "#reader-boot.rb-go .rb-load{animation:rb-fade .4s ease .7s both}" +
+          "#reader-boot.rb-go .rb-fill{animation:rb-fill 2.9s cubic-bezier(.3,.2,.2,1) .5s both}" +
+          "@keyframes rb-drop{0%{transform:translateY(calc(-260*var(--u))) rotate(-4deg);opacity:0}60%{opacity:1}100%{transform:translateY(0) rotate(0)}}" +
+          "@keyframes rb-lean{from{transform:rotate(0)}to{transform:rotate(9deg)}}" +
+          "@keyframes rb-pop{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:1;transform:translateY(calc(-10*var(--u))) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translateY(calc(-34*var(--u))) scale(1)}}" +
+          "@keyframes rb-under{from{transform:scaleX(0)}to{transform:scaleX(1)}}" +
+          "@keyframes rb-fade{from{opacity:0}to{opacity:1}}" +
+          "@keyframes rb-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}" +
+          "@media (prefers-reduced-motion:reduce){#reader-boot *{animation:none!important}#reader-boot .rb-pop{visibility:hidden}}";
+        var el = document.createElement("div");
+        el.id = "reader-boot";
+        // Until it starts, the first frame: the launch screen's (no books yet).
+        el.className = still ? "" : "rb-splash";
+        el.setAttribute("role", "status");
+        el.setAttribute("aria-label", "Arise Reader is loading");
+        el.innerHTML = "<style>" + css + "</style>" +
           '<div style="position:absolute;top:0;bottom:0;left:50%;width:calc(390*var(--u));margin-left:calc(-195*var(--u))">' +
-          '<div style="position:absolute;left:calc(32*var(--u));top:calc(104*var(--u));display:flex;align-items:center;gap:calc(12*var(--u))">' + bootSvgR +
+          '<div style="position:absolute;left:calc(32*var(--u));top:calc(104*var(--u));display:flex;align-items:center;gap:calc(12*var(--u))">' + R +
           '<span style="font-size:calc(19*var(--u));font-weight:800;letter-spacing:-.02em;color:#15131F">Arise Reader</span></div>' +
-          '<div style="position:absolute;left:calc(32*var(--u));right:calc(32*var(--u));top:calc(196*var(--u));font-size:calc(64*var(--u));line-height:1;font-weight:900;letter-spacing:-.045em;color:#15131F">Read.<br>Quiz.<br><span style="color:#6D3DF5">Earn points.</span></div>' +
-          '<div style="position:absolute;left:calc(30*var(--u));right:calc(30*var(--u));bottom:calc(158*var(--u));display:flex;align-items:flex-end;gap:calc(6*var(--u))">' + bootSpines + "</div>" +
+          '<div style="position:absolute;left:calc(32*var(--u));right:calc(32*var(--u));top:calc(196*var(--u));font-size:calc(64*var(--u));line-height:1;font-weight:900;letter-spacing:-.045em;color:#15131F">Read.<br>Quiz.<br><span style="position:relative;color:#6D3DF5">Earn points.<i class="rb-under" style="position:absolute;left:0;right:0;bottom:calc(-8*var(--u));height:calc(8*var(--u));border-radius:calc(4*var(--u));background:#FFC83D;transform-origin:left;transform:scaleX(' + (still ? 1 : 0) + ')"></i></span></div>' +
+          '<div style="position:absolute;left:calc(30*var(--u));right:calc(30*var(--u));bottom:calc(158*var(--u));display:flex;align-items:flex-end;gap:calc(6*var(--u))">' + books + "</div>" +
+          '<div class="rb-pop" style="position:absolute;left:calc(176*var(--u));bottom:calc(306*var(--u));padding:calc(5*var(--u)) calc(11*var(--u));border-radius:99px;background:#FFC83D;color:#15131F;font-size:calc(15*var(--u));font-weight:900;white-space:nowrap;opacity:0">+10 points</div>' +
           '<div style="position:absolute;left:calc(20*var(--u));right:calc(20*var(--u));bottom:calc(144*var(--u));height:calc(14*var(--u));border-radius:calc(7*var(--u));background:#15131F"></div>' +
-          '<div style="position:absolute;left:calc(32*var(--u));right:calc(32*var(--u));bottom:calc(78*var(--u));font-size:calc(15*var(--u));font-weight:600;color:#4A4560">Your library is loading…</div>' +
-          "</div></div>";
-        // The clock is dark on this white screen, and the phone's own again when the app replaces it.
-        var bootBar = function (style) { try { var sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar; if (sb) sb.setStyle({ style: style }); } catch (e) { /* not in the app */ } };
-        bootBar("LIGHT");
-        if (window.MutationObserver) new MutationObserver(function (_, watch) {
-          if (!document.getElementById("reader-boot")) { watch.disconnect(); bootBar("DEFAULT"); }
-        }).observe(document.getElementById("root"), { childList: true });
-      }
+          '<div class="rb-load" style="position:absolute;left:calc(32*var(--u));right:calc(32*var(--u));bottom:calc(64*var(--u))">' +
+          '<div style="font-size:calc(15*var(--u));font-weight:600;color:#4A4560">Your library is loading…</div>' +
+          '<div style="margin-top:calc(12*var(--u));height:calc(6*var(--u));border-radius:99px;background:#EFE9FF;overflow:hidden"><div class="rb-fill" style="height:100%;border-radius:99px;background:#6D3DF5;transform-origin:left"></div></div></div>' +
+          "</div>";
+        document.body.appendChild(el);
+        window.__readerBoot = el;
+        if (splash) return;
+        requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.remove("rb-splash"); el.classList.add("rb-go"); }); });
+        // The clock is dark on this white screen; afterwards the phone's own, unless the app set it meanwhile
+        // (TeacherReader does for parents' white pages, window.__readerBarSet).
+        var bar = function (style) { try { var sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar; if (sb) sb.setStyle({ style: style }); } catch (e) { /* not in the app */ } };
+        bar("LIGHT");
+        var root = document.getElementById("root"), gone = false;
+        var leave = function () {
+          if (gone) return; gone = true;
+          el.classList.add("rb-out");
+          setTimeout(function () { el.remove(); window.__readerBoot = null; if (!window.__readerBarSet) bar("DEFAULT"); }, 470);
+        };
+        var whenReady = function () { setTimeout(leave, Math.max(0, MIN - (Date.now() - t0))); };
+        if (root && root.firstChild) whenReady();
+        else if (root && window.MutationObserver) new MutationObserver(function (_, watch) { if (root.firstChild) { watch.disconnect(); whenReady(); } }).observe(root, { childList: true });
+        setTimeout(leave, MAX);
+      })();
     </script>
     <!-- reader-boot:end -->
     <noscript>

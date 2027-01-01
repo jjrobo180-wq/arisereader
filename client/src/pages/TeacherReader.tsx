@@ -246,8 +246,10 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
   // ("DARK" is Capacitor's name for the style made for dark backgrounds, with white text).
   useEffect(() => {
     if (!isReaderApp()) return;
+    // The start screen leaves the clock to this page once it fades (client/index.html, reader-boot).
+    (window as { __readerBarSet?: boolean }).__readerBarSet = true;
     void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: isParent ? "LIGHT" : "DARK" }).catch(() => {});
-    return () => { void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: "DEFAULT" }).catch(() => {}); };
+    return () => { (window as { __readerBarSet?: boolean }).__readerBarSet = false; void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: "DEFAULT" }).catch(() => {}); };
   }, [isParent]);
   const setRail = (open: boolean) => { setRailState(open); try { localStorage.setItem(RAIL_KEY, open ? "open" : "closed"); } catch { /* not remembered */ } };
 
