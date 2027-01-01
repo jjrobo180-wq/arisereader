@@ -9,6 +9,9 @@ html.reader-app {
   -webkit-text-size-adjust: 100%;
   background: hsl(var(--background));
 }
+/* The Back button's own strip under the clock (components/NativeBack.tsx), on a screen with no Back of its own:
+   everything that keeps clear of the clock keeps clear of the strip too, so the Back never lies over the page. */
+html.reader-app.native-back-on { --sat: calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 0px)) + 50px); }
 /* A little smaller on a phone (main.tsx adds reader-compact in the Reader app). */
 html.reader-app.reader-compact { font-size: 90%; }
 html.reader-app body {
