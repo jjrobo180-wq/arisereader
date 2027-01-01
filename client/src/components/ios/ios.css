@@ -9,7 +9,11 @@
   --a: var(--ios-a-day, #0064d2); --ona: var(--ios-ona-day, #ffffff); --atint: color-mix(in srgb, var(--a) 12%, transparent);
   color: var(--label); background: var(--bg);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-  margin: 0 -16px; padding: 0 0 132px; min-height: 100%; box-sizing: border-box;
+  margin: 0; padding: 0 0 148px; min-height: 100%; box-sizing: border-box;
+}
+@media (max-width: 639px) {
+  [data-tour="life-content"] .ios { margin: 0 -12px; }
+  [data-tour="life-content"] .ios .ios { margin: 0; }
 }
 .ios.is-night {
   --bg: #000000; --card: #1c1c1e; --sheet: #1c1c1e; --fill: rgba(118, 118, 128, .24); --segon: #636366;

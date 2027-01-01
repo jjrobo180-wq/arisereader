@@ -27,12 +27,55 @@ type Props = {
 export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({ pages, onIndex, onClose, top, label, onNearEnd, inline, corner }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const last = useRef(-1);
+  const settleTimer = useRef<number | null>(null);
+  const touching = useRef(false);
+  const correcting = useRef(false);
+  const cbRef = useRef({ onIndex, onNearEnd, len: pages.length });
+  cbRef.current = { onIndex, onNearEnd, len: pages.length };
+
+  const current = () => {
+    const el = box.current;
+    if (!el || el.clientHeight <= 0) return 0;
+    return Math.max(0, Math.min(Math.max(0, cbRef.current.len - 1), Math.round(el.scrollTop / el.clientHeight)));
+  };
+
   const goTo = useCallback((i: number, instant?: boolean) => {
     const el = box.current;
-    if (el) el.scrollTo({ top: Math.max(0, i) * el.clientHeight, behavior: instant ? "auto" : "smooth" });
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(Math.max(0, cbRef.current.len - 1), i));
+    el.scrollTo({ top: clamped * el.clientHeight, behavior: instant ? "auto" : "smooth" });
   }, []);
-  const current = () => { const el = box.current; return el ? Math.round(el.scrollTop / Math.max(1, el.clientHeight)) : 0; };
+
   useImperativeHandle(ref, () => ({ next: () => goTo(current() + 1), goTo }), [goTo]);
+
+  const commit = useCallback((forceSnap = false) => {
+    const el = box.current;
+    if (!el || el.clientHeight <= 0 || cbRef.current.len === 0) return;
+    const h = el.clientHeight;
+    const i = Math.max(0, Math.min(cbRef.current.len - 1, Math.round(el.scrollTop / h)));
+    // iOS WKWebView can pause scroll-snap midway when heavy media mounts; finish the snap once the finger is off.
+    if (forceSnap && !touching.current && !correcting.current) {
+      const target = i * h;
+      if (Math.abs(el.scrollTop - target) > 2) {
+        correcting.current = true;
+        el.scrollTo({ top: target, behavior: "smooth" });
+        window.setTimeout(() => { correcting.current = false; }, 280);
+      }
+    }
+    if (i !== last.current) {
+      last.current = i;
+      cbRef.current.onIndex?.(i);
+      if (i >= cbRef.current.len - 3) cbRef.current.onNearEnd?.();
+    }
+  }, []);
+
+  const scheduleSettle = useCallback((delay = 140) => {
+    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
+      settleTimer.current = null;
+      if (!touching.current) commit(true);
+    }, delay);
+  }, [commit]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -52,21 +95,41 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
     return () => { window.removeEventListener("keydown", key); release(); };
   }, [goTo, onClose, inline]);
 
-  const scrolled = () => {
-    const i = current();
-    if (i !== last.current) {
-      last.current = i;
-      onIndex?.(i);
-      if (i >= pages.length - 3) onNearEnd?.();
-    }
-  };
-  useEffect(() => { scrolled(); }); // the first card, and after cards are added
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onEnd = () => { if (!touching.current) commit(true); };
+    const onTouchStart = () => { touching.current = true; correcting.current = false; if (settleTimer.current !== null) { window.clearTimeout(settleTimer.current); settleTimer.current = null; } };
+    const onTouchEnd = () => { touching.current = false; scheduleSettle(160); };
+    el.addEventListener("scrollend", onEnd);
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchend", onTouchEnd, { passive: true });
+    el.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      el.removeEventListener("scrollend", onEnd);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchend", onTouchEnd);
+      el.removeEventListener("touchcancel", onTouchEnd);
+      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
+    };
+  }, [commit, scheduleSettle]);
+
+  // Report the first card once when pages arrive (never on every render mid-swipe).
+  useEffect(() => {
+    if (pages.length > 0 && last.current === -1) commit(false);
+    else if (pages.length > 0 && last.current >= pages.length - 3) cbRef.current.onNearEnd?.();
+  }, [pages.length, commit]);
+
+  const scrollerStyle = { WebkitOverflowScrolling: "touch" as const, touchAction: "pan-y" as const };
+  const slideStyle = { scrollSnapAlign: "start" as const, scrollSnapStop: "always" as const };
+  const scrollerClass = "flex h-full w-full flex-col snap-y snap-mandatory overflow-y-scroll overscroll-y-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  const slideClass = "relative h-full min-h-full max-h-full w-full shrink-0 snap-start snap-always overflow-hidden";
 
   if (inline) return <div className="relative h-full w-full overflow-hidden bg-[#0d0b1a] text-white" role="region" aria-label={label} data-testid="swipe-feed-inline">
-    <div ref={box} onScroll={scrolled} className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {pages.map((p, i) => <section key={i} className="relative h-full w-full snap-start snap-always overflow-hidden">{p}</section>)}
+    <div ref={box} onScroll={() => scheduleSettle(140)} className={scrollerClass} style={scrollerStyle}>
+      {pages.map((p, i) => <section key={i} className={slideClass} style={slideStyle}>{p}</section>)}
     </div>
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-4">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 px-4 pt-4">
       <div className="pointer-events-auto min-w-0 flex-1">{top}</div>
       {corner && <div className="pointer-events-auto shrink-0">{corner}</div>}
     </div>
@@ -76,10 +139,10 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
   // (100dvh) came out a little shorter than the feed in the iPhone app, so the next card showed under this one and
   // the feed drifted as you swiped (the owner, Jan 1, 2027: "shows multiple things on one page").
   const full = <div className="fixed inset-0 z-[450] bg-[#0d0b1a] text-white" role="dialog" aria-modal="true" aria-label={label} data-testid="swipe-feed">
-    <div ref={box} onScroll={scrolled} className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {pages.map((p, i) => <section key={i} className="relative h-full w-full snap-start snap-always overflow-hidden">{p}</section>)}
+    <div ref={box} onScroll={() => scheduleSettle(140)} className={scrollerClass} style={scrollerStyle}>
+      {pages.map((p, i) => <section key={i} className={slideClass} style={slideStyle}>{p}</section>)}
     </div>
-    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
       <button type="button" onClick={() => onClose?.()} aria-label="Close" className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur"><X size={22} /></button>
       <div className="pointer-events-auto min-w-0">{top}</div>
     </div>

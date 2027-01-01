@@ -9,7 +9,8 @@ import { healthyAsLibrary, healthyRecipes, macrosOf } from "../shared/healthyRec
 
 test("the merged and removed trackers are out of the store; Workouts has their parts", () => {
   const ids = new Set(PLUGINS.map((p) => p.id));
-  for (const id of ["life-fit-stats", "life-fit-steps", "life-fit-friends", "life-fit-form", "life-fit-coach", "life-fit-recipes"]) assert.ok(!ids.has(id), id);
+  for (const id of ["life-fit-stats", "life-fit-steps", "life-fit-friends", "life-fit-form", "life-fit-coach", "life-fit-recipes", "life-fit-meal-prep"]) assert.ok(!ids.has(id), id);
+  assert.ok(!PLUGINS.some((p) => p.name === "Meal Prep & Grocery List"));
   assert.deepEqual(FIT_PLUGIN_BY_ID.get("life-fit-workouts")!.parts, ["train", "templates", "maxes", "form", "scan", "progress", "steps", "friends"]);
   assert.equal(PLUGINS.find((p) => p.id === "life-cookedpt")?.name, "Personal Trainer Hub");
 });
@@ -18,6 +19,8 @@ test("anyone who had them gets Workouts, once", () => {
   assert.deepEqual(mergeFitTrackers(["life-fit-water", "life-fit-stats", "life-fit-coach"]), ["life-fit-water", "life-fit-workouts"]);
   assert.deepEqual(mergeFitTrackers(["life-fit-workouts", "life-fit-steps"]), ["life-fit-workouts"]);
   assert.deepEqual(mergeFitTrackers(["life-fit-recipes"]), []);
+  assert.deepEqual(mergeFitTrackers(["life-fit-meal-prep"]), []);
+  assert.deepEqual(mergeFitTrackers(["life-fit-water", "life-fit-meal-prep"]), ["life-fit-water"]);
   assert.equal(mergeFitTrackers(["life-fit-water"]), null);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /const fitMerge = mergeFitTrackers\(family\.fitInstalled\);/);
 });

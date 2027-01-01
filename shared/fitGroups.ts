@@ -23,10 +23,8 @@ export const FIT_GROUPS: FitGroup[] = [
     { id: "pillow", label: "Pillow tracking", icon: "Bed", detail: "Smart alarm from your sleep", plus: true },
     { id: "counter", label: "Counter", icon: "CircleDot", detail: "Count breaths or rounds, or a quiet timer" },
   ] },
-  { id: "g-food", label: "Food", icon: "Apple", detail: "Food diary, meal prep, grocery list and eating out", parts: [
+  { id: "g-food", label: "Food", icon: "Apple", detail: "Food diary and eating out", parts: [
     { id: "food", label: "Diary", icon: "Apple", detail: "What you've eaten today" },
-    { id: "prep", label: "Meal prep", icon: "CalendarRange", detail: "Plan the week's meals" },
-    { id: "grocery", label: "Grocery list", icon: "ShoppingCart", detail: "What to buy for your plan" },
     { id: "eat", label: "Eat out", icon: "Utensils", detail: "What to order to stay on plan", plus: true },
   ] },
   { id: "g-train", label: "Training", icon: "Dumbbell", detail: "Workouts, templates, maxes, intervals, 5K and runs", parts: [
@@ -121,7 +119,6 @@ export const FIT_PLUGINS: FitPlugin[] = [
   fp("period", "Period Tracker", "g-daily", ["period"], "CalendarHeart", "#e11d48", "Your cycle, symptoms and what's next", "Log your period and symptoms, and see when the next one and your fertile days are likely. Private to you.", ["Period and symptom log", "Next period and fertile days", "Private to you"]),
   fp("breathe", "Breathing & Meditation", "g-daily", ["mind", "counter"], "Wind", "#14b8a6", "Guided breathing, meditation and a quiet counter", "Box breathing, 4-7-8 and calm-down breaths with a guide to follow, short meditations, and a counter for breaths or rounds.", ["Guided breathing patterns", "Short meditations", "A breath and round counter"]),
   fp("food", "Food Diary", "g-food", ["food"], "Apple", "#16a34a", "Calories and macros for everything you eat", "Log what you eat with calories, protein, carbs and fat. Scan a barcode, snap a photo of your plate or just type it, and see what's left today.", ["Calories and macros", "Barcode and photo logging", "What's left today", "Your goal, worked out for you"]),
-  fp("meal-prep", "Meal Prep & Grocery List", "g-food", ["prep", "grocery"], "CalendarRange", "#65a30d", "Plan the week's meals and shop for them", "Plan breakfast, lunch and dinner for the week, then turn the plan into a grocery list sorted by aisle.", ["Plan the week's meals", "A grocery list from your plan", "Sorted by aisle"]),
   fp("eat-out", "Eat Out", "g-food", ["eat"], "Utensils", "#b45309", "What to order to stay on plan", "At a restaurant, see what to order from the menu to stay on plan. Part of Health & Fitness Premium.", ["Picks from the menu", "Stays within your day", "Premium"]),
   fp("workouts", "Workouts", "g-train", ["train", "templates", "maxes", "form", "scan", "progress", "steps", "friends"], "Dumbbell", "#ea580c", "Programs, form checks, stats, steps and a workout buddy", "Lifting programs with every set, rep and rest timer, the exercise library, your own saved workouts, your best on every lift, camera form checks and gym machine guides, your stats and steps, and a workout buddy.", ["Programs and live workouts", "Exercise library and your saved workouts", "Form check and gym machines", "Stats, records and steps", "A workout buddy"]),
   fp("hiit", "HIIT & Intervals", "g-train", ["hiit"], "Zap", "#f97316", "Interval workouts and a timer", "Ready-made HIIT workouts and an interval timer you can set for any work and rest.", ["HIIT workouts", "Custom interval timer"]),
@@ -133,11 +130,12 @@ export const FIT_PLUGINS: FitPlugin[] = [
 ];
 export const FIT_PLUGIN_BY_ID = new Map(FIT_PLUGINS.map((p) => [p.id, p]));
 
-/** Trackers folded into Workouts, and ones taken out (the owner, Dec 31, 2026): Fitness Stats, Steps, Workout Friends
- *  (the workout buddy) and Form Check & Gym Machines are inside Workouts now; Personal Trainer is gone (Personal Training is
- *  the trainer plugin, Personal Trainer Hub) and Healthy Recipes is a section of the Recipe Box. */
+/** Trackers folded into Workouts, and ones taken out (the owner, Dec 31, 2026 & Jan 1, 2027): Fitness Stats, Steps,
+ *  Workout Friends (the workout buddy) and Form Check & Gym Machines are inside Workouts now; Personal Trainer is gone
+ *  (Personal Training is the trainer plugin, Personal Trainer Hub), Healthy Recipes is a section of the Recipe Box,
+ *  and Meal Prep & Grocery List is removed. */
 export const FIT_INTO_WORKOUTS = ["life-fit-stats", "life-fit-steps", "life-fit-friends", "life-fit-form"] as const;
-export const FIT_REMOVED = ["life-fit-coach", "life-fit-recipes"] as const;
+export const FIT_REMOVED = ["life-fit-coach", "life-fit-recipes", "life-fit-meal-prep"] as const;
 /** Someone who had any of them: Workouts in their place, the old ids dropped. Null when there's nothing to change. */
 export function mergeFitTrackers(installed: readonly string[] | undefined): string[] | null {
   const now = installed ?? [];

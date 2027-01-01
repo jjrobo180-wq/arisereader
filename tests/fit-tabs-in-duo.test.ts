@@ -63,7 +63,7 @@ test("inside To Do, Health & Fitness is a few tabs of grouped parts (Nov 25, 202
   const g = await import("../shared/fitGroups");
   const ids = (id: string) => g.FIT_GROUP_BY_ID.get(id as never)!.parts.map((p) => p.id);
   for (const x of ["water", "meds", "period", "mind", "sleep", "fast"]) assert.ok(ids("g-daily").includes(x as never), x);
-  for (const x of ["food", "prep", "grocery", "eat"]) assert.ok(ids("g-food").includes(x as never), x);
+  for (const x of ["food", "eat"]) assert.ok(ids("g-food").includes(x as never), x);
   assert.ok(ids("g-train").includes("train" as never) && ids("g-yoga").includes("yoga" as never));
   // Every part of Cooked has a home.
   const { FIT_APPS } = await import("../shared/fitApps");

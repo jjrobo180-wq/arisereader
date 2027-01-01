@@ -4,7 +4,6 @@
 import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { ArrowUpRight, CalendarRange, ShoppingCart, type LucideIcon } from "lucide-react";
 import { INLINE_PARTS, type FitGroup, type FitPart, type FitPartId } from "@shared/fitGroups";
-import { MEAL_PREP_NAME } from "@shared/mealPrepPlus";
 import { APP_ICONS } from "./FitApps";
 import { C, FitPlainCtx, InDuoCtx } from "./fitUi";
 
@@ -26,8 +25,7 @@ export function FitGroupPage({ group, parts, current, onPick, onTool, render, wa
   // Sleep Score inside Todo Super App has its own tabs in the To Do look, with Sounds and Pillow tracking under Tonight
   // (QuietSleep.tsx), so the old chip row above it goes (the owner, Dec 13, 2026).
   const duo = useContext(InDuoCtx);
-  // Meal Prep & Grocery List has Plan, Recipes, Grocery and Prep Day in its own sheet (MealPrepIos.tsx, Dec 31, 2026).
-  const ownTabs = duo && (open === "sleep" || group.label === MEAL_PREP_NAME || group.label === "Breathing & Meditation" || group.label === "Running & Trails" || group.label === "HIIT & Intervals");
+  const ownTabs = duo && (open === "sleep" || group.label === "Breathing & Meditation" || group.label === "Running & Trails" || group.label === "HIIT & Intervals");
   const chip = (p: FitPart, tool: boolean) => {
     const I = iconOf(p.icon), on = !tool && p.id === open;
     if (plain) return <button key={p.id} type="button" role={tool ? undefined : "tab"} aria-selected={tool ? undefined : on} title={p.detail}

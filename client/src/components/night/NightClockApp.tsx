@@ -4,28 +4,61 @@
 // what's playing and Done. The scenic Standby (4K scenes and live weather, pages/AmbientStandby.tsx) is one tap away
 // and shares the alarm.
 import { useEffect, useRef, useState } from "react";
-import { AlarmClock, AudioLines, CloudRain, Droplet, Fan, Leaf, Moon, Mountain, Pause, Play, Volume2, Waves, Zap } from "lucide-react";
+import { AlarmClock, AudioLines, Check, CloudSun, Droplet, Fan, Leaf, Moon, Mountain, Pause, Play, Volume2, Waves, Zap } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ALARM_DEFAULT, SNOOZE_MIN, cleanAlarm, nextAlarm, ringingNow, untilText, type NightAlarm } from "@shared/nightAlarm";
 import { SLEEP_SOUNDS, SLEEP_TIMERS, cleanMix, mixName, stopsIn, toggleSound, type SleepMix, type SleepSound } from "@shared/sleepMix";
 import { chime, scheduleAlarm } from "@/lib/nightAlarmPhone";
 import { playMix, stopMix } from "@/lib/sleepMixer";
 import { IosButton, IosCard, IosChips, IosGroup, IosHeader, IosPage, IosRow, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { KITE_THEMES, KITE_THEME_ORDER, type KiteThemeId } from "@/pages/atmosphere/kiteScene";
+import { NIGHT_SCENES, NIGHT_SCENE_ORDER, isNightScene, photoUrl, type NightSceneId } from "@/pages/atmosphere/nightScenery";
+import { PLAYLISTS, PLAYLIST_ORDER, VIDEO_SCENES, VIDEO_SCENE_ORDER, isPlaylist, isVideoScene } from "@/pages/atmosphere/videoScenery";
 
 const NC_ACCENT = { day: "#4F46E5", night: "#7D7AFF" };
 const ICON: Record<SleepSound, typeof Droplet> = { rain: Droplet, ocean: Waves, fan: Fan, forest: Leaf, brown: Volume2, thunder: Zap };
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
-type Tab = "clock" | "sounds" | "alarm";
-type Saved = { mix: SleepMix; timer: number; alarm: NightAlarm };
+type Tab = "clock" | "sounds" | "standby" | "alarm";
+type Saved = { mix: SleepMix; timer: number; alarm: NightAlarm; theme: string };
 
-/** The Standby page's settings hold the alarm, so both show the same one. */
+const STANDBY_GROUPS: { label: string; ids: string[] }[] = [
+  { label: "Live", ids: ["live"] },
+  { label: "Long scenes", ids: PLAYLIST_ORDER },
+  { label: "Short video loops", ids: VIDEO_SCENE_ORDER },
+  { label: "Night scenery", ids: NIGHT_SCENE_ORDER },
+  { label: "Kite scenes", ids: KITE_THEME_ORDER },
+];
+const knownTheme = (id: unknown): id is string => id === "live" || (typeof id === "string" && (id in KITE_THEMES || isNightScene(id) || isVideoScene(id) || isPlaylist(id)));
+function standbyInfo(id: string): { name: string; sub: string; bg: string; img?: string; focus?: string; badge?: string } {
+  if (id === "live") return { name: "Live Weather", sub: "Matches the sky outside and turns scenic after dark", bg: "linear-gradient(155deg,#3b6b80,#132b34 65%,#0a1622)" };
+  if (isPlaylist(id)) {
+    const p = PLAYLISTS[id], n = NIGHT_SCENES[p.still];
+    return { name: p.name, sub: p.blurb, bg: `linear-gradient(180deg,${n.tint[0]},${n.tint[1]})`, img: photoUrl(n.photo, 120, 65), focus: n.focus, badge: "10m+" };
+  }
+  if (isVideoScene(id)) {
+    const v = VIDEO_SCENES[id], n = NIGHT_SCENES[v.still];
+    return { name: v.name, sub: v.blurb, bg: `linear-gradient(180deg,${n.tint[0]},${n.tint[1]})`, img: photoUrl(n.photo, 120, 65), focus: n.focus, badge: "4K" };
+  }
+  if (isNightScene(id)) {
+    const n = NIGHT_SCENES[id as NightSceneId];
+    return { name: n.name, sub: n.blurb, bg: `linear-gradient(180deg,${n.tint[0]},${n.tint[1]})`, img: photoUrl(n.photo, 120, 65), focus: n.focus };
+  }
+  const k = KITE_THEMES[id as KiteThemeId];
+  return { name: k.name, sub: k.blurb, bg: `linear-gradient(180deg,${k.sky[0]},${k.sky[k.sky.length - 1]} 62%,${k.layers[1]} 63%,${k.layers[k.layers.length - 1]})` };
+}
+
+/** The Standby page's settings hold the alarm and selected theme, so both show the same ones. */
 const prefsKey = (id: unknown) => `arise-atmosphere-prefs:${id ?? "guest"}`;
 const mixKey = (id: unknown) => `arise-nightclock:${id ?? "guest"}`;
 function read(id: unknown): Saved {
-  let mix: SleepMix = {}, timer = 45, alarm = ALARM_DEFAULT;
+  let mix: SleepMix = {}, timer = 45, alarm = ALARM_DEFAULT, theme = "festival";
   try { const m = JSON.parse(localStorage.getItem(mixKey(id)) || "{}"); mix = cleanMix(m.mix); if (SLEEP_TIMERS.includes(m.timer)) timer = m.timer; } catch { /* first time */ }
-  try { alarm = cleanAlarm(JSON.parse(localStorage.getItem(prefsKey(id)) || "{}").alarm ?? ALARM_DEFAULT); } catch { /* first time */ }
-  return { mix, timer, alarm };
+  try {
+    const p = JSON.parse(localStorage.getItem(prefsKey(id)) || "{}");
+    alarm = cleanAlarm(p.alarm ?? ALARM_DEFAULT);
+    if (knownTheme(p.theme)) theme = p.theme;
+  } catch { /* first time */ }
+  return { mix, timer, alarm, theme };
 }
 const clock = (d: Date) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
 const ampm = (d: Date) => (d.getHours() < 12 ? "AM" : "PM");
@@ -67,10 +100,15 @@ export default function NightClockApp() {
     try { const k = prefsKey(user?.id); const cur = JSON.parse(localStorage.getItem(k) || "{}"); localStorage.setItem(k, JSON.stringify({ ...cur, alarm: next })); } catch { /* not kept */ }
     void scheduleAlarm(next);
   };
+  const setTheme = (id: string) => {
+    setSaved((s) => ({ ...s, theme: id }));
+    try { const k = prefsKey(user?.id); const cur = JSON.parse(localStorage.getItem(k) || "{}"); localStorage.setItem(k, JSON.stringify({ ...cur, theme: id })); } catch { /* not kept */ }
+  };
   const play = () => { if (!count) { setNote("Pick a sound first."); setTab("sounds"); return; } void playMix(mix); setPlaying(true); setEndsAt(timer ? Date.now() + timer * 60_000 : null); };
   const pause = () => { stopMix(); setPlaying(false); setEndsAt(null); };
   const stopAlarm = () => { const d = new Date().toLocaleDateString("en-CA"); setStoppedDay(d); try { localStorage.setItem("arise-night-alarm-stopped", d); } catch { /* not kept */ } setRinging(false); };
   const next = nextAlarm(alarm, now);
+  const pickedStandby = standbyInfo(saved.theme);
   const standby = `#/ambient?mode=standby${/^#\/(workhub|teacher-hub)/.test(window.location.hash) ? "&hub=work" : "&hub=life"}`;
 
   if (night || ringing) return <div className="nc-night" data-testid="nightclock-face" role="region" aria-label="Night clock">
@@ -93,10 +131,15 @@ export default function NightClockApp() {
   </div>;
 
   return <IosPage accent={NC_ACCENT} testId="nightclock">
-    <IosTabs value={tab} onChange={setTab} label="Night Clock pages" tabs={[{ id: "clock", label: "Clock", testId: "nightclock-tab-clock" }, { id: "sounds", label: "Sounds", testId: "nightclock-tab-sounds" }, { id: "alarm", label: "Alarm", testId: "nightclock-tab-alarm" }]} />
+    <IosTabs value={tab} onChange={setTab} label="Night Clock pages" tabs={[
+      { id: "clock", label: "Clock", testId: "nightclock-tab-clock" },
+      { id: "sounds", label: "Sounds", testId: "nightclock-tab-sounds" },
+      { id: "standby", label: "Standby", testId: "nightclock-tab-standby" },
+      { id: "alarm", label: "Alarm", testId: "nightclock-tab-alarm" },
+    ]} />
     <div style={{ padding: "14px 16px 0" }}>
       <h1 style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15 }}>Night Clock &amp; Sleep Sounds</h1>
-      <p style={{ fontSize: 15, color: "var(--sec)" }}>{tab === "sounds" ? `Mix up to 3 sounds${timer ? ` · stops in ${timer} min` : ""}` : tab === "alarm" ? (alarm.on && next ? `Alarm ${untilText(next, now)}` : "No alarm set") : playing ? `${mixName(mix)} · ${stopsIn(endsAt, now.getTime()) || "playing"}` : "Tonight"}</p>
+      <p style={{ fontSize: 15, color: "var(--sec)" }}>{tab === "sounds" ? `Mix up to 3 sounds${timer ? ` · stops in ${timer} min` : ""}` : tab === "standby" ? `Current scene · ${pickedStandby.name}` : tab === "alarm" ? (alarm.on && next ? `Alarm ${untilText(next, now)}` : "No alarm set") : playing ? `${mixName(mix)} · ${stopsIn(endsAt, now.getTime()) || "playing"}` : "Tonight"}</p>
     </div>
     {note && <p style={{ margin: "10px 16px 0", fontSize: 15, color: "var(--red)" }} role="status">{note}</p>}
 
@@ -117,7 +160,34 @@ export default function NightClockApp() {
       <IosHeader>Sleep timer</IosHeader>
       <IosChips value={String(timer)} onChange={(v) => setSaved((s) => ({ ...s, timer: Number(v) }))} label="Stop sounds after" options={SLEEP_TIMERS.map((m) => [String(m), m ? `${m} min` : "Off"] as [string, string])} />
       <div style={{ padding: "16px 16px 0" }}><IosButton onClick={() => { if (!playing && count) play(); setNight(true); }} testId="nightclock-start"><Moon size={18} />Start Night Clock</IosButton></div>
-      <IosGroup style={{ marginTop: 16 }}><a className="ios-row has-sub" href={standby} data-testid="nightclock-scenic"><span style={{ display: "flex" }}><IosTile color="#8a6d3b"><Mountain size={16} /></IosTile></span><span className="ios-row-body"><span className="ios-row-text"><span className="ios-row-title" style={{ display: "block" }}>Scenic Standby</span><span className="ios-row-sub" style={{ display: "block" }}>4K night scenes, live weather and your Daily Brief</span></span></span></a></IosGroup>
+    </div>}
+
+    {tab === "standby" && <div data-testid="nightclock-standby">
+      <div style={{ padding: "14px 16px 0" }}>
+        <a href={standby} className="ios-btn" style={{ textDecoration: "none" }} data-testid="nightclock-scenic"><Mountain size={18} />Open Scenic Standby</a>
+      </div>
+      {STANDBY_GROUPS.map((g) => <div key={g.label}>
+        <IosHeader>{g.label}</IosHeader>
+        <IosGroup>
+          {g.ids.map((id) => {
+            const info = standbyInfo(id);
+            const active = saved.theme === id;
+            return <IosRow
+              key={id}
+              onClick={() => setTheme(id)}
+              chev={false}
+              testId={`nightclock-theme-${id}`}
+              lead={<span className="nc-swatch" style={{ background: info.bg }}>
+                {info.img ? <img src={info.img} alt="" loading="lazy" decoding="async" draggable={false} style={{ objectPosition: info.focus }} onError={(e) => { e.currentTarget.style.display = "none"; }} /> : id === "live" ? <CloudSun size={18} strokeWidth={1.6} /> : null}
+                {info.badge && <em className="nc-swatch-badge">{info.badge}</em>}
+              </span>}
+              title={info.name}
+              sub={info.sub}
+              end={active ? <Check size={18} strokeWidth={2.5} style={{ color: "var(--a)" }} aria-label="Selected" /> : undefined}
+            />;
+          })}
+        </IosGroup>
+      </div>)}
     </div>}
 
     {tab === "alarm" && <div data-testid="nightclock-alarm">
@@ -133,7 +203,7 @@ export default function NightClockApp() {
     </div>}
 
     <button type="button" className="ios-fab" onClick={() => { if (!playing && count) play(); setNight(true); }} aria-label="Start the night clock" data-testid="nightclock-moon"><Moon size={24} /></button>
-    <style>{`.ios .nc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 16px 0}.ios .nc-tile{border-radius:18px;padding:16px;min-height:120px;background:var(--card);color:var(--a);display:flex;flex-direction:column;justify-content:space-between}.ios .nc-tile.is-on{background:var(--a);color:#fff}.ios .nc-tile-name{display:block;font-size:17px;font-weight:600;margin-top:18px;color:inherit}.ios .nc-tile:not(.is-on) .nc-tile-name{color:var(--label)}.ios .nc-tile-sub{display:block;font-size:13px;color:var(--sec)}.ios .nc-vol{width:100%;margin-top:10px;accent-color:#fff;height:4px}`}</style>
+    <style>{`.ios .nc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px 16px 0}.ios .nc-tile{border-radius:18px;padding:16px;min-height:120px;background:var(--card);color:var(--a);display:flex;flex-direction:column;justify-content:space-between}.ios .nc-tile.is-on{background:var(--a);color:#fff}.ios .nc-tile-name{display:block;font-size:17px;font-weight:600;margin-top:18px;color:inherit}.ios .nc-tile:not(.is-on) .nc-tile-name{color:var(--label)}.ios .nc-tile-sub{display:block;font-size:13px;color:var(--sec)}.ios .nc-vol{width:100%;margin-top:10px;accent-color:#fff;height:4px}.ios .nc-swatch{position:relative;width:52px;height:36px;border-radius:8px;overflow:hidden;flex:none;display:grid;place-items:center;color:#fff;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}.ios .nc-swatch img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ios .nc-swatch-badge{position:absolute;right:3px;bottom:3px;padding:1px 4px;border-radius:4px;background:rgba(0,0,0,.62);color:#fff;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.02em;line-height:1.2}`}</style>
   </IosPage>;
 
   function play2(m: SleepMix) { void playMix(m); setPlaying(true); setEndsAt(timer ? Date.now() + timer * 60_000 : null); }

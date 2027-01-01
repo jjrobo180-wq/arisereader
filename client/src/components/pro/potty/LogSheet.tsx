@@ -123,7 +123,7 @@ export function PottyFormStyles() {
 .pt-row input[type="date"], .pt-row input[type="time"] { -webkit-appearance: none; appearance: none; width: auto; max-width: 60%; flex: 0 1 auto; border: 0; background: var(--fill); border-radius: 8px; padding: 5px 10px; font-size: 17px; color: var(--label); min-width: 0; text-align: right; }
 .pt-sub { display: block; font-size: 13px; color: var(--sec); }
 .pt-num { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
-.pt-foot { padding: 7px 32px 0; font-size: 13px; color: var(--sec); }
+.pt-foot { margin: 0; padding: 8px 20px 0; font-size: 13px; line-height: 1.45; color: var(--sec); overflow-wrap: break-word; }
 .pt-mini { width: 86px; height: 34px; border: 0; border-radius: 17px; padding: 0 12px; background: var(--fill); color: var(--label); font-size: 15px; outline: none; }
 .pt-note { display: block; width: 100%; border: 0; background: none; padding: 11px 16px; font-size: 17px; color: var(--label); outline: none; resize: vertical; }
 .pt-switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); position: relative; transition: background .2s; flex: none; cursor: pointer; }

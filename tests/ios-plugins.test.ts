@@ -127,16 +127,10 @@ test("3 Meal Prep & Grocery List, layout D: prep day is a guided timer built fro
   const saved = cleanFit({ v: 1, prepRun: { ...m.startPrep(timed, "2026-12-31", t0), endsAt: t0 + 5000, steps: [...timed, { text: "" }, { id: "x", text: "Wash up", mins: 9999 }] } });
   assert.equal(saved.prepRun?.steps.length, 4); assert.equal(saved.prepRun?.steps[3].mins, 600); assert.equal(saved.prepRun?.endsAt, t0 + 5000);
   assert.equal(cleanFit({ v: 1, prepRun: { day: "nope", steps: timed } }).prepRun, undefined);
-  // The screen: layout D's parts, under the store's name, in every hub's tracker.
-  const src = readFileSync("client/src/pages/fit/MealPrepIos.tsx", "utf8");
-  assert.equal(m.MEAL_PREP_NAME, "Meal Prep & Grocery List");
-  assert.match(src, /<IosNav title=\{MEAL_PREP_NAME\}/);
-  assert.match(src, /<IosHero height=\{372\}>/);
-  assert.match(src, /PREP DAY · STEP \{run\.at \+ 1\} OF \{run\.steps\.length\}/);
-  for (const id of ["mp-sheet", "mp-tab-plan", "mp-tab-recipes", "mp-tab-grocery", "mp-tab-prepday", "mp-plus", "mp-pause", "mp-next", "mp-start"]) assert.ok(src.includes(`"${id}"`), id);
+  // Standalone Meal Prep & Grocery List plugin was removed from all hubs, accounts, and stores (Jan 1, 2027).
   assert.match(readFileSync("client/src/pages/fit/FitMealPrep.tsx", "utf8"), /schedule: \{ at: new Date\(run\.endsAt\)/, "a phone notification when a step's timer ends");
-  assert.match(readFileSync("client/src/pages/fit/FitGroupPage.tsx", "utf8"), /group\.label === MEAL_PREP_NAME/);
-  assert.match(readFileSync("client/src/components/super-apps/CookedInDuo.tsx", "utf8"), /"life-fit-meal-prep"/);
+  assert.ok(!readFileSync("client/src/components/super-apps/CookedInDuo.tsx", "utf8").includes('"life-fit-meal-prep"'));
+  assert.ok(!readFileSync("shared/fitGroups.ts", "utf8").includes('fp("meal-prep"'));
 });
 
 test("6 Arise Notetaker, layout D: recording takes the whole screen with the time, live sound and the transcript", () => {
@@ -265,7 +259,7 @@ test("15 Night Clock & Sleep Sounds, D and C: sounds you mix, up to three at the
   const src = readFileSync("client/src/components/night/NightClockApp.tsx", "utf8");
   assert.match(src, /<h1[^>]*>Night Clock &amp; Sleep Sounds<\/h1>/);
   assert.match(src, /color:#ff453a/, "dim red on black");
-  for (const id of ["nightclock-tab-clock", "nightclock-tab-sounds", "nightclock-tab-alarm", "nightclock-moon", "nightclock-done", "nightclock-scenic", "nightclock-alarm-on"]) assert.ok(src.includes(id), id);
+  for (const id of ["nightclock-tab-clock", "nightclock-tab-sounds", "nightclock-tab-standby", "nightclock-tab-alarm", "nightclock-standby", "nightclock-moon", "nightclock-done", "nightclock-scenic", "nightclock-alarm-on"]) assert.ok(src.includes(id), id);
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "nightclock"\) return/);
   assert.match(readFileSync("client/src/lib/nightAlarmPhone.ts", "utf8"), /export async function scheduleAlarm/);
 });

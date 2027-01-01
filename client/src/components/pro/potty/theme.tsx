@@ -49,6 +49,7 @@ export const PottyStyles = () => <style>{`
 .ios .potty-app [class*="divide-[#E3E8F1]"] > * + * { border-color: var(--sep) !important; }
 .ios .potty-app [style*="inset 0 0 0 1.5px"] { box-shadow: none !important; }
 .ios .potty-app .shadow-sm, .ios .potty-app .shadow, .ios .potty-app .shadow-md, .ios .potty-app .shadow-lg { box-shadow: none !important; }
+.pt-foot { margin: 0; padding: 8px 20px 0; font-size: 13px; line-height: 1.45; color: var(--sec); overflow-wrap: break-word; }
 /* The old dark blocks, now kit cards: their see-through white words and fills become the kit's. */
 .pt-night { color: var(--label, #1c1c1e); }
 .pt-night [class*="text-white/"], .pt-night .text-white { color: var(--sec, #6e6e73) !important; }

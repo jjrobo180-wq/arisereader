@@ -228,8 +228,8 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const life = pluginsFor("life", { teacher: false, arise: false });
   const fit = life.filter((p) => p.target.kind === "fitPart");
   assert.equal(fit.length, FIT_PLUGINS.length);
-  // Stats, Steps, the buddy and Form Check went into Workouts, and Personal Trainer and Healthy Recipes left (Dec 31, 2026).
-  assert.ok(fit.length >= 15);
+  // Stats, Steps, the buddy and Form Check went into Workouts; Personal Trainer, Healthy Recipes and Meal Prep & Grocery List left.
+  assert.ok(fit.length >= 14);
   for (const name of ["Water Tracker", "Sleep Score", "Medicine Tracker", "Food Diary", "Workouts", "Yoga", "Fasting Timer"]) assert.ok(fit.some((p) => p.name === name), name);
   // Every part of every tab belongs to exactly one plugin.
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);

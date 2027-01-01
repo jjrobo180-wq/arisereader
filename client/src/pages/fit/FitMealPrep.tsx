@@ -2,9 +2,9 @@
 // scan, AI photo, all the usual ways), and its calories and macros add up against your goals as you go.
 // "Week view" shows every day side by side once it's done. A planned day goes into the diary in one tap.
 // Grocery list: from the meal prep, or from your nutrition plan, checked off as you shop.
-import { useContext, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Bell, CalendarRange, ChefHat, Check, ClipboardCopy, Copy, ListChecks, Plus, RefreshCw, Share2, Trash2, X } from "lucide-react";
-import { MEAL_PREP_NAME, PREP_REMINDER_DEFAULT, groceryFromPlan, nextPrepReminder, planRecipe, prepBatches, prepClock, type PrepReminder, type PrepRun } from "@shared/mealPrepPlus";
+import { PREP_REMINDER_DEFAULT, groceryFromPlan, nextPrepReminder, planRecipe, prepBatches, prepClock, type PrepReminder, type PrepRun } from "@shared/mealPrepPlus";
 import { RECIPES } from "@shared/fitRecipes";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { dayKey, uid, type FitData, type FoodEntry, type Meal } from "@shared/fit";
@@ -13,8 +13,7 @@ import { dayGoals } from "@shared/fitVacation";
 import { groceryForPlan, groceryText, prepStart, prepSummary, sumFoods, weekDays } from "@shared/fitMealPrep";
 import { AddFood, latestKg } from "./FitFood";
 import type { Update } from "./fitStore";
-import { Bar, Btn, C, Card, FitTitleCtx, Ring, Sheet, Title, display, fmtNum, haptic, inputCls, inputStyle } from "./fitUi";
-import { MealPrepIos } from "./MealPrepIos";
+import { Bar, Btn, C, Card, Ring, Sheet, Title, display, fmtNum, haptic, inputCls, inputStyle } from "./fitUi";
 import { API_BASE } from "@/lib/queryClient";
 
 /** Sends items to the family grocery list in Todo Super App (server/fit.ts). */
@@ -29,11 +28,9 @@ const MEALS: { id: Meal; label: string }[] = [{ id: "breakfast", label: "Breakfa
 const dayName = (d: string, opts: Intl.DateTimeFormatOptions = { weekday: "short" }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
 
 type PrepProps = { token: string | null; data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void; onGrocery: () => void };
-/** Meal Prep & Grocery List on its own (a tracker in a hub) is layout D (MealPrepIos.tsx); opened from Food Diary or
- *  Health & Fitness it's the sheet below. */
+/** Meal prep sheet (used inside Food Diary and Health & Fitness). */
 export function MealPrep(props: PrepProps) {
-  const own = useContext(FitTitleCtx) === MEAL_PREP_NAME && !!props.inline;
-  return own ? <MealPrepIos token={props.token} data={props.data} update={props.update} say={props.say} /> : <MealPrepSheet {...props} />;
+  return <MealPrepSheet {...props} />;
 }
 
 function MealPrepSheet({ token, data, update, say, onClose, onGrocery , inline}: PrepProps) {
@@ -124,8 +121,7 @@ function WeekView({ data, sum, onDay }: { data: FitData; sum: ReturnType<typeof 
 
 type GroceryProps = { token?: string | null; data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void };
 export function GroceryList(props: GroceryProps) {
-  const own = useContext(FitTitleCtx) === MEAL_PREP_NAME && !!props.inline;
-  return own ? <MealPrepIos token={props.token ?? null} data={props.data} update={props.update} say={props.say} startTab="grocery" /> : <GrocerySheet {...props} />;
+  return <GrocerySheet {...props} />;
 }
 
 function GrocerySheet({ token, data, update, say, onClose , inline}: GroceryProps) {

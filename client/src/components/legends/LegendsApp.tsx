@@ -62,8 +62,12 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
   </article>;
 
   const head = (title: string, sub?: string) => <header className="dq-head">
-    <button type="button" className="dq-round" aria-label={view.kind === "home" ? "Close Famous Quotes" : "Back"} onClick={() => (view.kind === "home" ? onClose?.() : back())} data-testid={view.kind === "home" ? "dq-close" : "dq-back"}><Back /></button>
-    <div className="dq-head-words"><p className="dq-kicker">{view.kind === "home" ? "Famous Quotes" : "Lessons"}</p><h1>{title}</h1>{sub && <p className="dq-sub">{sub}</p>}</div>
+    <div className="dq-topbar">
+      <button type="button" className="dq-round" aria-label={view.kind === "home" ? "Close Famous Quotes" : "Back"} onClick={() => (view.kind === "home" ? onClose?.() : back())} data-testid={view.kind === "home" ? "dq-close" : "dq-back"}><Back /></button>
+      <p className="dq-kicker">{view.kind === "home" ? "Famous Quotes" : "Lessons"}</p>
+      <span className="dq-topbar-spacer" aria-hidden="true" />
+    </div>
+    <div className="dq-head-words"><h1>{title}</h1>{sub && <p className="dq-sub">{sub}</p>}</div>
   </header>;
 
   let page: ReactNode;
@@ -96,21 +100,27 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
     const row = (key: string, name: string, count: number, open: () => void) => <li key={key}><button type="button" onClick={open} data-testid={`dq-row-${key}`}><span className="dq-row-name">{name}</span><span className="dq-row-count">{count}</span><Chevron /></button></li>;
     page = <>
       {head("Lessons")}
-      <label className="dq-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <label className="dq-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people, quotes, topics" aria-label="Search quotes" enterKeyHint="search" data-testid="dq-search" /></label>
       {q.trim() ? <div className="dq-list" data-testid="dq-results">
         {found.people.length > 0 && <ul className="dq-rows">{found.people.map((p) => personRow(p.id))}</ul>}
         {found.quotes.map((x) => card(x))}
         {!found.quotes.length && !found.people.length && <p className="dq-empty">Nothing matches “{q.trim()}”.</p>}
       </div> : <>
-        <button type="button" className="dq-notice" onClick={() => setSheet("notify")} data-testid="dq-today">
-          <span className="dq-notice-icon" aria-hidden>“</span>
-          <span className="dq-notice-words">
-            <span className="dq-notice-top"><span>{nameOf(todays)}</span><span>{data.notify.on ? hourLabel(data.notify.hour) : "Today"}</span></span>
-            <span className="dq-notice-body">“{todays.text}” {fromLabel(todays)}.</span>
-          </span>
-        </button>
-        <button type="button" className="dq-pill dq-notify-pill" onClick={() => setSheet("notify")} data-testid="dq-notify">{data.notify.on ? `Daily at ${hourLabel(data.notify.hour)} · ${notifyFromLabel(data.notify)} · Change` : "Turn on a daily quote"}</button>
+        <div className="dq-hero">
+          <button type="button" className="dq-notice" onClick={() => setSheet("notify")} data-testid="dq-today">
+            <span className="dq-notice-top">
+              <span className="dq-notice-who"><span className="dq-notice-icon" aria-hidden>“</span><span>{nameOf(todays)}</span></span>
+              <span className="dq-notice-time">{data.notify.on ? hourLabel(data.notify.hour) : "Today"}</span>
+            </span>
+            <span className="dq-notice-body">“{todays.text}”</span>
+            <span className="dq-notice-source">{fromLabel(todays)}</span>
+          </button>
+          <button type="button" className="dq-notice-foot" onClick={() => setSheet("notify")} data-testid="dq-notify">
+            <span className="dq-notice-foot-text">{data.notify.on ? `Daily at ${hourLabel(data.notify.hour)} · ${notifyFromLabel(data.notify)} · Change` : "Turn on a daily quote"}</span>
+            <Chevron />
+          </button>
+        </div>
         <p className="dq-section">People</p>
         <ul className="dq-rows" data-testid="dq-fields">{LEGEND_FIELDS.map((f) => row(f.id, f.name, quotesInField(f.id).length, () => go({ kind: "field", id: f.id })))}</ul>
         <p className="dq-section">Topics</p>

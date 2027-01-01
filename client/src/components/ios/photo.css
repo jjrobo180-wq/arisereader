@@ -10,6 +10,7 @@
   --label: #191919; --sec: #787774; --ter: #9b9a97; --sep: #ebebea; --raised: #f7f7f5; --text: #37352f;
   --a: #191919; --ona: #ffffff; --atint: rgba(25, 25, 25, .06); --barmute: #e3e3e0;
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: 168px;
 }
 .ios.ph.is-night, html[data-ph-look] .ios.is-night {
   --bg: #191919; --card: #202020; --sheet: #202020; --fill: #2c2c2c; --segon: #3a3a3a;
@@ -73,7 +74,7 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ph-search { display: flex; align-items: center; gap: 8px; height: 42px; margin: 14px 18px 0; padding: 0 12px; border-radius: 8px; background: var(--raised); color: var(--sec); }
 .ph-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: 15px; color: var(--text); }
 .ph-search input::placeholder { color: var(--sec); }
-.ph-chips { display: flex; gap: 6px; margin: 10px 0 0; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
+.ph-chips { display: flex; gap: 6px; margin: 10px 0 0; padding: 0 18px; overflow-x: auto; scroll-padding-left: 18px; scroll-padding-right: 18px; scroll-padding-inline: 18px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .ph-chips::-webkit-scrollbar { display: none; }
 .ios .ph-chip { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--fill); color: var(--text); white-space: nowrap; }
 .ios .ph-chip[aria-pressed="true"] { background: var(--a); color: var(--ona); }
@@ -92,9 +93,10 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ph-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 18px 0; }
 .ph-head h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--label); }
 .ios .ph-head button, .ph-head a { font-size: 13.5px; color: var(--sec); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--sep); }
-.ph-row { display: flex; gap: 14px; margin-top: 10px; padding: 0 18px 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ph-row { display: flex; gap: 14px; margin-top: 10px; padding: 0 18px 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-left: 18px; scroll-padding-right: 18px; scroll-padding-inline: 18px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ph-row::after { content: ""; flex: 0 0 4px; }
 .ph-row::-webkit-scrollbar { display: none; }
-.ios .ph-card { flex: 0 0 158px; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; scroll-snap-align: start; }
+.ios .ph-card { flex: 0 0 158px; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; scroll-snap-align: start; scroll-margin-left: 18px; scroll-margin-inline: 18px; }
 .ph-card-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--raised); }
 .ph-card-pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ph-card-pic .ph-badge { position: absolute; right: 8px; top: 8px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.92); font-size: 11.5px; font-weight: 600; color: #37352f; }

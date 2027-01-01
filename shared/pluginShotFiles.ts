@@ -54,7 +54,6 @@ export const PLUGIN_SHOT_COUNT: Record<string, number> = {
   "life-fit-friends":1,
   "life-fit-gyms":1,
   "life-fit-hiit":3,
-  "life-fit-meal-prep":2,
   "life-fit-meds":1,
   "life-fit-mobility":2,
   "life-fit-period":2,

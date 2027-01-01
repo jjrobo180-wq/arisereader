@@ -50,12 +50,12 @@ const LOOK_NAMES: Record<string, string> = { quiet: "Quiet", lilac: "Lilac", rai
 /** Everyday plugins most people want first, in this order (the owner's list, Nov 30, 2026); each has a picture of
  *  the real plugin on an iPhone (client/public/setup2). */
 const STARTER_APPS = ["life-fit-food", "life-fit-workouts", "life-fit-water", "life-fit-sleep", "life-chores", "life-office-doc", "life-moneyhub",
-  "life-fit-meal-prep", "life-wiki", "life-atmosphere", "life-goals", "life-focushub", "life-office-sheet", "life-screen", "life-trips"];
+  "life-wiki", "life-atmosphere", "life-goals", "life-focushub", "life-office-sheet", "life-screen", "life-trips"];
 /** Six cards: the ones that fit the goals first. */
 const STARTER_COUNT = 6;
 /** Which starters fit which goals. */
 const FITS: Partial<Record<PlanFocus, string[]>> = {
-  eat: ["life-fit-food", "life-fit-meal-prep"], weight: ["life-fit-food", "life-fit-workouts"], cook: ["life-fit-meal-prep"],
+  eat: ["life-fit-food"], weight: ["life-fit-food", "life-fit-workouts"],
   move: ["life-fit-workouts"], stretch: ["life-fit-workouts"], sleep: ["life-fit-sleep", "life-atmosphere"],
   money: ["life-moneyhub"], home: ["life-moneyhub", "life-chores"], kids: ["life-chores"], family: ["life-chores"], journal: ["life-office-doc"], gratitude: ["life-office-doc"],
   organized: ["life-office-doc"], career: ["life-office-doc"], goals: ["life-goals"], create: ["life-office-doc"],
