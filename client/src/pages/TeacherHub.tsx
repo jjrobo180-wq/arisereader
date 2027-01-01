@@ -140,7 +140,7 @@ import { useMiniApps } from "@/lib/miniApps";
 import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
 import { useAuth } from "@/context/AuthContext";
 import { Redirect, useLocation } from "wouter";
-import { appHref, goToReader, goToSignIn, isHubAccount, rememberHub } from "@/lib/hubs";
+import { appHref, goToReader, goToSignIn, isHubAccount, readerNotInThisApp, rememberHub } from "@/lib/hubs";
 import { usePlan } from "@/lib/plan";
 import { PLANS, usd } from "@shared/plans";
 import { addDays, dueState, friendlyDate, relativeDays, type DueState } from "@shared/hubDates";
@@ -612,9 +612,10 @@ function TeacherHubPage() {
       if (asked === "admin") setTab("admin");
     } catch { /* stays where it is */ }
   }, [location]);
-  // Anything that still asks WorkHub for the admin console (an old #/admin link) opens it in the Reader.
+  // Anything that still asks WorkHub for the admin console (an old #/admin link) opens it in the Reader. In the To Do
+  // app there's no Reader inside, so the console opens right here in WorkHub (AdminTab, below).
   useEffect(() => {
-    if (tab !== "admin") return;
+    if (tab !== "admin" || readerNotInThisApp()) return;
     setTab("overview");
     try { sessionStorage.setItem("reader_page_view", "admin:overview"); } catch { /* opens on Overview */ }
     goToReader();

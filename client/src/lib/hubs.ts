@@ -1,4 +1,4 @@
-import { isReaderApp } from "./nativeApp";
+import { isNativeApp, isReaderApp, nativeFlavor, openOutside } from "./nativeApp";
 // Where adults live: teachers, parents, LifeHub-only accounts and the administrator all sign in
 // with the same screen on either site, and their hub always opens on arisetodo.com
 // (their own free Work and Life spaces on Todo Super App).
@@ -39,9 +39,15 @@ export const isReaderPage = (): boolean =>
   typeof window !== "undefined" && (isReaderApp() ? window.location.hash.split("?")[0] === "#/reader" : /^\/reader\/?$/.test(window.location.pathname));
 
 /** Opens the Reader's own page. A real navigation, not a hash change: the To-Do app must unload. */
+/** The To Do iPhone app has no Arise Reader in it (script/todoBundle.mjs leaves the Reader's page out), so its
+ *  /reader was an empty page: the app reloaded onto a blank screen (the owner, Jan 1, 2027, opening the admin console). */
+export const readerNotInThisApp = (): boolean => isNativeApp() && nativeFlavor() === "todo";
+
 export function goToReader(): void {
   // The Reader apps are one bundled page: the Reader is a screen in it (#/reader), not another address.
   if (isReaderApp()) { window.location.hash = "#/reader"; return; }
+  // In the To Do app the Reader opens on its website, outside the app.
+  if (readerNotInThisApp()) { openOutside(READER_APP); return; }
   try { window.location.assign(READER_PAGE); } catch { window.location.href = READER_PAGE; }
 }
 

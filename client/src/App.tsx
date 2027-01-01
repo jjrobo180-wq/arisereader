@@ -183,7 +183,7 @@ const ReaderToHubHandoff = lazy(() => import("@/components/AdminDomainHandoff").
 // Read the one-use sign-in code as the app starts, before the screen above has loaded (lib/adminHandoffCode.ts).
 import "@/lib/adminHandoffCode";
 const TodoAdminHandoff = lazy(() => import("@/components/AdminDomainHandoff").then((m) => ({ default: m.TodoAdminHandoff })));
-import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
+import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage, readerNotInThisApp } from "@/lib/hubs";
 import { takeTeamReturn } from "@/lib/teamCheckout";
 import NativePlans from "@/components/NativePlans";
 import CallHost from "@/components/CallHost";
@@ -700,6 +700,8 @@ function AppRoutes() {
   // Arise Reader has its own address (/reader), so it is answered here, before the hash
   // router — a page of its own rather than a screen inside the To-Do app. Signing in is still the
   // hub's, so a signed-out visitor is sent to that screen.
+  // The To Do app has no Reader page in it (it was an empty screen): back to the hub.
+  if (isReaderPage() && readerNotInThisApp()) { window.location.replace(`/#${user ? (user.isAdmin ? "/workhub" : hubPathFor(user)) : "/signin"}`); return null; }
   if (isReaderPage()) {
     // The Arise AAC app never shows Arise Reader: an old "#/reader" address opens Arise AAC.
     if (isEyeGazerApp()) { window.location.hash = user ? (user.role === "parent" ? "#/eye-gaze-parent" : "#/eye-gaze-home") : "#/signin"; return null; }

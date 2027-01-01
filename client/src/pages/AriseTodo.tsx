@@ -30,7 +30,7 @@ import { useSavedChoice } from "@/lib/useSavedChoice";
 import { useBackToStart } from "@/lib/useBackToStart";
 import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
 
-import { goToReader, goToSignIn, rememberHub } from "@/lib/hubs";
+import { goToReader, goToSignIn, readerNotInThisApp, rememberHub } from "@/lib/hubs";
 import {
   ArrowLeft, CalendarDays, Check, CheckCircle2, CheckSquare,
   Circle, Clock3, FileUp, FolderPlus, Heart, Home, ListTodo,
@@ -2226,6 +2226,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               // The same way in as a tapped reminder ("?go=<app>", read above): whatever is open on top closes and the
               // app opens, turned on if it needs to be. Before, only the section underneath changed (Dec 12, 2026).
               if (type.startsWith("life:")) { const base = (window.location.hash.split("?")[0] || "#/lifehub").replace(/^#/, ""); window.location.hash = `${base}?go=${encodeURIComponent(type.slice(5))}`; return true; }
+              // The To Do app has no Reader inside (#/admin isn't one of its pages): the admin console in WorkHub.
+              if (user.isAdmin && readerNotInThisApp()) { try { sessionStorage.setItem("workhub_tab", "admin"); } catch { /* WorkHub opens on Home */ } navigate("/workhub"); return true; }
               if (user.isAdmin) { navigate("/admin"); return true; }
               // Nowhere in LifeHub for it: the bell shows the whole notification instead.
               return false;
