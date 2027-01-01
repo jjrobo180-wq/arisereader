@@ -67,6 +67,12 @@ jobs:
           # No live updates (App Review 2.5.2 / 2.5.19): everything the app does is in the build Apple reviews.
           npx cap add ios
           npx cap sync ios
+          # The launch screen: the Bookshelf (Dec 31, 2026), the same picture as the start screen the app shows next
+          # (client/index.html, reader-boot). Made by script/readerSplash.mjs; it replaces Capacitor's own logo.
+          SPLASH=ios/App/App/Assets.xcassets/Splash.imageset
+          rm -rf "$SPLASH" && mkdir -p "$SPLASH"
+          cp splash/splash-2732x2732.png "$SPLASH/splash-2732x2732.png"
+          printf '%s' '{"images":[{"filename":"splash-2732x2732.png","idiom":"universal"}],"info":{"author":"xcode","version":1}}' > "$SPLASH/Contents.json"
       - name: Prepare beta icon and build number
         working-directory: reader/ios-app
         run: |

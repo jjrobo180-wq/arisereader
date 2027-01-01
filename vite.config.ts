@@ -1,9 +1,10 @@
 import { defineConfig } from "vite";
+import { readerBootOnlyInReader } from "./script/readerBoot";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), readerBootOnlyInReader()],
   // True only in the Arise To Do iPhone app's own build (vite.todo.config.ts).
   define: { __TODO_APP__: "false" },
   resolve: {
