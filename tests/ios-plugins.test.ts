@@ -316,6 +316,7 @@ test("HIIT & Intervals C and Running & Trails B (Jan 1, 2027)", async () => {
   assert.match(hiit, /<IosLarge title="HIIT & Intervals"/); assert.ok(hiit.includes("hiit-grid"));
   assert.match(run, /<IosLarge title="Running & Trails"/);
   for (const id of ["run-week", "run-c25k-today", "run-start", "run-tab-trails", "run-tab-c25k"]) assert.ok(run.includes(id), id);
+});
 
 test("18 Team, layout D: the important note big with Open the sheet, Mark read and read by N of M; the rest in a sheet", async () => {
   const { markBulletinRead, bulletinReads, cleanItemData } = await import("../shared/paraTeam");
