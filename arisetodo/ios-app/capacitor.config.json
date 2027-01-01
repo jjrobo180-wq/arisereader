@@ -5,7 +5,7 @@
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 300,
-      "backgroundColor": "#211c55",
+      "backgroundColor": "#f8f8fa",
       "showSpinner": false
     },
     "Keyboard": {
@@ -28,7 +28,7 @@
   },
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#211c55"
+    "backgroundColor": "#f8f8fa"
   },
-  "backgroundColor": "#211c55"
+  "backgroundColor": "#f8f8fa"
 }

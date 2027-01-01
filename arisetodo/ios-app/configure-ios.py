@@ -109,7 +109,7 @@ if os.path.exists(DELEGATE):
             print("AppDelegate: could not add the push token hook")
 
 
-# The launch screen: navy with the Todo Super App icon (splash-2732.png), not Capacitor's placeholder "X".
+# The launch screen: clean alabaster (#f8f8fa) with the Hub Split Mark icon (splash-2732.png), not Capacitor's placeholder "X".
 # It is the first frame of the app's own loading screen (client/todo-loading.html), so the two join up.
 import glob, os, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))

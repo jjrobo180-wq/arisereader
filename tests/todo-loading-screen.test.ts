@@ -1,4 +1,4 @@
-// Todo Super App's iPhone app opens on its own loading screen, not Capacitor's gray placeholder "X" and a black screen.
+// Todo Super App's iPhone app opens on its own loading screen (01 · Hub Split Mark), not Capacitor's gray placeholder "X".
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,25 +11,27 @@ test("the To Do build adds the loading screen; the websites don't", () => {
   assert.doesNotMatch(readFileSync("client/index.html", "utf8"), /todo-boot/);
 });
 
-test("the loading screen: navy with the icon, then it opens onto the app's page, then it leaves", () => {
+test("the loading screen: Hub Split Mark with dual cards, 3-hub dots, and night mode", () => {
   const html = readFileSync("client/todo-loading.html", "utf8");
   assert.match(html, /id="todo-boot"/);
-  assert.match(html, /#211c55/, "the navy of the iPhone's launch screen");
-  assert.match(html, /class="tb-half tb-top"/);
-  assert.match(html, /class="tb-half tb-bot"/);
-  assert.match(html, /#f4f4f7/, "it opens onto the light page");
-  assert.match(html, /#191919/, "or the dark page in night mode");
+  assert.match(html, /#f8f8fa/, "alabaster light canvas matching the native launch screen");
+  assert.match(html, /#0c0c10/, "dark canvas in night mode");
+  assert.match(html, /#5b3df5/, "Arise violet squircle");
+  assert.match(html, /class="tb-icon"/);
+  assert.match(html, /class="tb-card-l"/);
+  assert.match(html, /class="tb-card-r"/);
+  assert.match(html, /#0284c7/, "Work hub dot");
+  assert.match(html, /#0e8a6e/, "Life hub dot");
+  assert.match(html, /#d97706/, "Family hub dot");
   assert.match(html, /arise-night-auto/);
-  assert.match(html, /Your hubs are ready\./);
-  assert.match(html, /data:image\/png;base64,/);
   assert.match(html, /> 12000\) hide\(\)/, "never stays more than 12 seconds");
   assert.doesNotMatch(html, /https?:\/\/(?!www\.w3\.org)/, "nothing downloaded (no live updates)");
 });
 
-test("the iPhone launch screen is navy with the icon, not the placeholder", () => {
+test("the iPhone launch screen is #f8f8fa with the icon, not the placeholder", () => {
   const cap = JSON.parse(readFileSync("arisetodo/ios-app/capacitor.config.json", "utf8"));
-  assert.equal(cap.plugins.SplashScreen.backgroundColor, "#211c55");
-  assert.equal(cap.ios.backgroundColor, "#211c55");
+  assert.equal(cap.plugins.SplashScreen.backgroundColor, "#f8f8fa");
+  assert.equal(cap.ios.backgroundColor, "#f8f8fa");
   assert.match(readFileSync("arisetodo/ios-app/configure-ios.py", "utf8"), /splash-2732\.png/);
   assert.ok(readFileSync("arisetodo/ios-app/splash-2732.png").length > 1000);
 });
