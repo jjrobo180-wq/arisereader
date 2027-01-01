@@ -12,12 +12,18 @@
 // Dec 13, 2026 ("loads forever then says places couldn't load"): Overpass is often slow or busy, so its mirrors are
 // asked one after another (not all at once), Nominatim answers if Overpass hasn't in a few seconds, places are kept
 // in the shared store (both servers, and through restarts), and a place opens from Nominatim's quick lookup.
+// Jan 1, 2027 ("it only shows 3 places I want everything Google offers and more"): many more kinds and tags per kind
+// (shared/local.ts FILTERS), the search widens from 3 km to 8, 15 and 25 km until there are 40 places (up to 150 come
+// back, one Overpass query per step, kept by area and kinds), a list from the Nominatim backup says more are coming
+// (the app asks again) and Overpass is asked again for it in the background, and search finds kinds ("pizza", "gas",
+// "pharmacy") as well as names, from Overpass and Nominatim together.
 // Reviews are in the local_reviews table (migrations/arise_local.sql), one per person per place, checked
 // for hate, threats and sexual content before they're shown.
 import type { Express, RequestHandler } from "express";
 import {
-  boxAround, cleanPlan, cleanPlanAsk, cleanReviewInput, isLocalCat, isPlaceId, authorName, kindWords, kmBetween, nearbyQuery, placeFromOsm, placeQuery,
-  placesFromOsm, planPrompt, rankPlaces, ratingSummary, LOCAL_CATS, type LocalCat, type Place, type Review,
+  answersSearch, boxAround, catsOfTags, cleanPlan, cleanPlanAsk, cleanReviewInput, dedupePlaces, isLocalCat, isPlaceId, authorName, kindWords, kmBetween,
+  nameWords, nearbyQuery, placeFromOsm, placeQuery, placesFromOsm, planPrompt, rankPlaces, rankSearch, ratingSummary, searchIntent, searchQuery, widenSearch,
+  ENOUGH_PLACES, EVERYDAY_CATS, LOCAL_CATS, MAX_PLACES, RADIUS_STEPS, type LocalCat, type Place, type Review,
 } from "../shared/local";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { AUTO_HIDE_REPORTS, cleanCouponInput, cleanDealInput, cleanReport, rankCoupons, rankDeals, type Coupon, type Deal } from "../shared/localDeals";
@@ -135,19 +141,24 @@ export async function planWithOpenAI(prompt: string): Promise<any> {
   return JSON.parse(String(payload?.choices?.[0]?.message?.content || "{}"));
 }
 
-/** Nominatim's answer as Places (it gives the OpenStreetMap id and kind of each). */
-export function placesFromNominatim(list: any, from: { lat: number; lon: number }): Place[] {
+/** Nominatim's answer as Places (it gives the OpenStreetMap id and kind of each): only real venues, the kinds we
+ *  know or any shop, office, workshop, health or tourism place. `prefer`: the kinds asked for; `keep`: a search's test. */
+export function placesFromNominatim(list: any, from: { lat: number; lon: number }, opts: { prefer?: LocalCat[]; keep?: (tags: Record<string, string>) => boolean } = {}): Place[] {
   const out: Place[] = [];
   for (const x of Array.isArray(list) ? list : []) {
     const type = x?.osm_type === "node" ? "node" : x?.osm_type === "way" ? "way" : x?.osm_type === "relation" ? "relation" : "";
     const cls = String(x?.class || x?.category || ""), kind = String(x?.type || "");
-    if (!type || !/^(amenity|tourism|leisure|shop)$/.test(cls)) continue;
+    if (!type || !/^[a-z_:]{2,30}$/.test(cls) || !kind) continue;
     const name = String(x?.namedetails?.name || x?.name || String(x?.display_name || "").split(",")[0] || "");
     const a = x?.address || {};
-    const p = placeFromOsm({ type, id: Number(x?.osm_id), lat: Number(x?.lat), lon: Number(x?.lon), tags: {
-      name, [cls]: kind, ...(x?.extratags || {}),
-      ...(a.road ? { "addr:street": a.road } : {}), ...(a.house_number ? { "addr:housenumber": a.house_number } : {}), ...(a.city || a.town ? { "addr:city": a.city || a.town } : {}),
-    } }, from);
+    const tags: Record<string, string> = {
+      ...(x?.extratags && typeof x.extratags === "object" ? x.extratags : {}), name, [cls]: kind,
+      ...(a.road ? { "addr:street": a.road } : {}), ...(a.house_number ? { "addr:housenumber": a.house_number } : {}), ...(a.city || a.town || a.village ? { "addr:city": a.city || a.town || a.village } : {}),
+      ...(a.state ? { "addr:state": a.state } : {}), ...(a.postcode ? { "addr:postcode": a.postcode } : {}),
+    };
+    if (!catsOfTags(tags).length && !/^(shop|tourism|healthcare|office|craft|leisure|historic)$/.test(cls)) continue;
+    if (opts.keep && !opts.keep(tags)) continue;
+    const p = placeFromOsm({ type, id: Number(x?.osm_id), lat: Number(x?.lat), lon: Number(x?.lon), tags }, from, opts.prefer);
     if (p && !out.some((o) => o.id === p.id)) out.push(p);
   }
   return out.sort((a, b) => (a.km ?? 0) - (b.km ?? 0));
@@ -189,10 +200,10 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     return out;
   };
   const withRatings = async (list: Place[]) => { const r = await ratingsFor(list.map((p) => p.id)); return list.map((p) => (r.has(p.id) ? { ...p, rating: r.get(p.id)! } : p)); };
-  // Places near a point (rounded to about 1 km), kept a day in memory and in the shared store; a list from the
-  // backup counts as new for an hour (Overpass's fuller list replaces it when it comes).
+  // Places near a point (rounded to about 1 km) for some kinds, kept a day in memory and in the shared store; a list
+  // from the backup counts as new for an hour (Overpass's fuller list replaces it when it comes).
   const HOUR = 3600_000, DAY = 24 * HOUR;
-  type Kept = { places: Place[]; src: "osm" | "nominatim"; at: number };
+  type Kept = { places: Place[]; src: "osm" | "nominatim"; at: number; km: number };
   const fresh = (k: Kept | null | undefined): boolean => !!k && now() - k.at < (k.src === "osm" ? DAY : HOUR);
   const near = new Map<string, Kept>(), nearAsking = new Map<string, Promise<Kept>>();
   const keep = (key: string, k: Kept) => {
@@ -200,36 +211,43 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     if (k.src === "nominatim" && had?.src === "osm" && fresh(had)) return;
     near.set(key, k);
     if (near.size > 2000) for (const x of Array.from(near.keys()).slice(0, 300)) near.delete(x);
-    void deps.kv?.set(key, { places: k.places, src: k.src, at: k.at }).catch(() => {});
+    void deps.kv?.set(key, { places: k.places, src: k.src, at: k.at, km: k.km }).catch(() => {});
   };
   const shared = async (key: string): Promise<Kept | null> => {
     const hit = await deps.kv?.get(key).catch(() => null);
     const v = hit?.value;
-    return v && Array.isArray(v.places) ? { places: v.places, src: v.src === "nominatim" ? "nominatim" : "osm", at: Number(v.at) || hit!.at } : null;
+    return v && Array.isArray(v.places) ? { places: v.places, src: v.src === "nominatim" ? "nominatim" : "osm", at: Number(v.at) || hit!.at, km: Number(v.km) || 0 } : null;
   };
-  /** The backup: Nominatim's search by kind ("[restaurant]") inside the box, a few words, one at a time. */
-  const byWords = async (cats: LocalCat[], c: { lat: number; lon: number }, km: number, over: () => boolean): Promise<Place[]> => {
-    const [s, w, n, e] = boxAround(c.lat, c.lon, km), out = new Map<string, Place>();
+  /** The backup: Nominatim's search by kind ("[restaurant]") inside an 8 km box, a few words, one at a time. */
+  const BACKUP_KM = 8;
+  const byWords = async (cats: LocalCat[], c: { lat: number; lon: number }, over: () => boolean): Promise<Place[]> => {
+    const [s, w, n, e] = boxAround(c.lat, c.lon, BACKUP_KM), out = new Map<string, Place>();
     let answered = false;
-    for (const word of kindWords(cats, 5)) {
+    for (const word of kindWords(cats, 6)) {
       if (over()) break; // Overpass answered after all
       try {
-        const list = await nominatim(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: `[${word}]`, format: "jsonv2", limit: "40", bounded: "1", viewbox: `${w},${n},${e},${s}`, addressdetails: "1", extratags: "1", namedetails: "1" })}`);
+        const list = await nominatim(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: `[${word}]`, format: "jsonv2", limit: "50", bounded: "1", viewbox: `${w},${n},${e},${s}`, addressdetails: "1", extratags: "1", namedetails: "1" })}`);
         answered = true;
-        for (const p of placesFromNominatim(list, c)) if (!out.has(p.id)) out.set(p.id, p);
+        for (const p of placesFromNominatim(list, c, { prefer: cats })) if (!out.has(p.id)) out.set(p.id, p);
       } catch { /* the next word may still answer */ }
     }
     if (!answered) throw new Error(BUSY);
-    return Array.from(out.values());
+    return dedupePlaces(Array.from(out.values()));
   };
-  /** Asks the map servers for a fresh list (one ask per place at a time); keeps it when it comes. */
-  const live = (key: string, kinds: LocalCat[], c: { lat: number; lon: number }, km: number): Promise<Kept> => {
+  /** Overpass, wider and wider from `start` km until there are enough places (shared/local.ts widenSearch). */
+  const widening = (kinds: LocalCat[], c: { lat: number; lon: number }, start: number): Promise<Kept> =>
+    widenSearch((km) => overpass(nearbyQuery(kinds, c.lat, c.lon, km, MAX_PLACES)).then((a) => placesFromOsm(a, c, MAX_PLACES * 2, { prefer: kinds })), { start, enough: ENOUGH_PLACES, max: MAX_PLACES, budgetMs: 22_000 })
+      .then((r): Kept => ({ places: r.places, src: "osm", at: now(), km: r.km }));
+  /** Asks the map servers for a fresh list (one ask per place at a time); keeps it when it comes. Without `backup`
+   *  (a refresh nobody waits for) only Overpass is asked. */
+  const live = (key: string, kinds: LocalCat[], c: { lat: number; lon: number }, start: number, backup = true): Promise<Kept> => {
     if (!nearAsking.has(key)) nearAsking.set(key, (async (): Promise<Kept> => {
-      const main = overpass(nearbyQuery(kinds, c.lat, c.lon, km, 160)).then((a): Kept => ({ places: placesFromOsm(a, c, 200), src: "osm", at: now() }));
+      const main = widening(kinds, c, start);
       main.then((k) => keep(key, k), () => {}); // even when the backup answers first, the full list is kept for next time
+      if (!backup) return await main;
       let over = false;
       try {
-        const { value } = await hedged(main, () => byWords(kinds, c, km, () => over).then((places): Kept => ({ places, src: "nominatim", at: now() })), deps.backupAfterMs ?? 4000, (k) => k.places.length > 0);
+        const { value } = await hedged(main, () => byWords(kinds, c, () => over).then((places): Kept => ({ places, src: "nominatim", at: now(), km: BACKUP_KM })), deps.backupAfterMs ?? 5000, (k) => k.places.length > 0);
         if (value.src === "nominatim") keep(key, value);
         return value;
       } catch (e) {
@@ -239,10 +257,12 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     })().finally(() => nearAsking.delete(key)));
     return nearAsking.get(key)!;
   };
-  const nearby = async (cats: LocalCat[], at: { lat: number; lon: number }, km: number): Promise<Place[]> => {
+  /** Places of some kinds around a point, nearest first (up to 150), how far the search reached, and whether a
+   *  fuller list is on its way (the quick backup answered). */
+  const nearby = async (cats: LocalCat[], at: { lat: number; lon: number }, start: number = RADIUS_STEPS[0]): Promise<{ places: Place[]; km: number; more: boolean }> => {
     const kinds = Array.from(new Set(cats)).sort() as LocalCat[];
     const c = { lat: Math.round(at.lat * 100) / 100, lon: Math.round(at.lon * 100) / 100 };
-    const key = `local:n:${kinds.join(",")}:${c.lat},${c.lon}:${km}`;
+    const key = `local:n2:${kinds.join(",")}:${c.lat},${c.lon}:${start}`;
     let kept: Kept | undefined = near.get(key);
     if (!kept || !fresh(kept)) {
       const stored = await shared(key);
@@ -250,24 +270,59 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
       if (old) near.set(key, old);
       if (old && fresh(old)) kept = old;
       // A list from the last month shows right away (places barely change) while a fresh one is fetched for next time.
-      else if (old && now() - old.at < 30 * DAY) { kept = old; live(key, kinds, c, km).catch(() => {}); }
-      else kept = await live(key, kinds, c, km);
+      else if (old && now() - old.at < 30 * DAY) { kept = old; live(key, kinds, c, start, false).catch(() => {}); }
+      else kept = await live(key, kinds, c, start);
     }
+    // The backup's short list: Overpass is asked again in the background (a minute on), for the app's next ask.
+    if (kept.src === "nominatim" && now() - kept.at > 60_000 && !nearAsking.has(key)) live(key, kinds, c, start, false).catch(() => {});
     // Distances from where this person is, nearest first.
-    return kept.places.map((p) => ({ ...p, km: Math.round(kmBetween(at, p) * 10) / 10 })).sort((a, b) => a.km - b.km).slice(0, 120);
+    const places = kept.places.map((p) => ({ ...p, km: Math.round(kmBetween(at, p) * 10) / 10 })).sort((a, b) => a.km - b.km).slice(0, MAX_PLACES);
+    return { places, km: kept.km || start, more: kept.src === "nominatim" };
   };
 
   app.get("/api/local/nearby", authMiddleware, async (req: any, res) => {
     const at = point(req.query);
     if (!at) return res.status(400).json({ message: "Pick a place to look around first." });
-    const cats = String(req.query.cats || "food,coffee,todo,outdoors").split(",").filter(isLocalCat).slice(0, LOCAL_CATS.length) as LocalCat[];
-    const km = Math.min(15, Math.max(1, Number(req.query.km) || 4));
+    const cats = String(req.query.cats || EVERYDAY_CATS.join(",")).split(",").filter(isLocalCat).slice(0, LOCAL_CATS.length) as LocalCat[];
+    // Where the search starts (km); it widens by itself. Older apps ask for 4 or 10.
+    const start = Math.min(25, Math.max(1, Number(req.query.km) || RADIUS_STEPS[0]));
     try {
-      const places = rankPlaces(await withRatings(await nearby(cats.length ? cats : ["food", "todo"], at, km)));
+      const found = await nearby(cats.length ? cats : EVERYDAY_CATS, at, start);
+      const places = rankPlaces(await withRatings(found.places));
       res.set("Cache-Control", "no-store");
-      res.json({ places, credit: OSM_CREDIT });
+      res.json({ places, km: found.km, ...(found.more ? { more: true } : {}), credit: OSM_CREDIT });
     } catch (e) { fail(res, e, "nearby"); }
   });
+
+  // Search: the kinds of places its words name ("pizza", "gas", "pharmacy") and places by name, from Overpass
+  // (widening like nearby) and Nominatim together. Kept 6 hours when Overpass answered, 10 minutes when it didn't.
+  const found = new Map<string, { at: number; places: Place[]; km: number; full: boolean }>();
+  const findAsking = new Map<string, Promise<{ places: Place[]; km: number; full: boolean }>>();
+  const findPlaces = (key: string, q: string, at: { lat: number; lon: number }) => {
+    if (!findAsking.has(key)) findAsking.set(key, (async () => {
+      const intent = searchIntent(q), words = nameWords(q);
+      const over = widenSearch((km) => overpass(searchQuery(intent, q, at.lat, at.lon, km)).then((a) => placesFromOsm(a, at, MAX_PLACES, { prefer: intent.cats, keep: (t) => answersSearch(intent, t) })), { start: RADIUS_STEPS[0], enough: 25, max: MAX_PLACES, budgetMs: 18_000 });
+      const d = 0.25;
+      const nom = nominatim(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "40", addressdetails: "1", extratags: "1", namedetails: "1", bounded: "1", viewbox: `${at.lon - d},${at.lat + d},${at.lon + d},${at.lat - d}` })}`)
+        .then((list) => placesFromNominatim(list, at, { prefer: intent.cats, keep: (t) => answersSearch(intent, t) || (words.length > 0 && words.some((w) => `${t.name || ""} ${t.brand || ""}`.toLowerCase().includes(w))) }));
+      const save = (places: Place[], km: number, full: boolean) => { found.set(key, { at: now(), places, km, full }); if (found.size > 2000) for (const k of Array.from(found.keys()).slice(0, 300)) found.delete(k); };
+      const [n] = await Promise.allSettled([nom]);
+      const fromNom = n.status === "fulfilled" ? n.value : [];
+      // Names Nominatim found show without waiting long on Overpass; Overpass's list is kept for the next ask.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<"late">((r) => { timer = setTimeout(() => r("late"), fromNom.length ? 6000 : 20_000); });
+      const o = await Promise.race([over.then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, e })), late]).finally(() => clearTimeout(timer));
+      if (o === "late") {
+        over.then((v) => save(dedupePlaces([...v.places, ...fromNom]), v.km, true), () => {});
+        if (n.status === "rejected") throw new Error(BUSY);
+        return { places: fromNom, km: 25, full: false };
+      }
+      if (!o.ok && n.status === "rejected") throw new Error(BUSY);
+      const out = { places: dedupePlaces([...(o.ok ? o.v.places : []), ...fromNom]), km: o.ok ? o.v.km : 25, full: o.ok };
+      return out;
+    })().then((r) => { found.set(key, { at: now(), ...r }); return r; }).finally(() => findAsking.delete(key)));
+    return findAsking.get(key)!;
+  };
 
   app.get("/api/local/search", authMiddleware, async (req: any, res) => {
     const u = uid(req); const at = point(req.query);
@@ -277,10 +332,11 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     if (wait) return res.status(429).json({ message: `Too many searches. Try again in ${waitWords(wait)}.` });
     searches.fail(String(u));
     try {
-      const d = 0.25;
-      const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q, format: "jsonv2", limit: "25", addressdetails: "1", extratags: "1", namedetails: "1", bounded: "1", viewbox: `${at.lon - d},${at.lat + d},${at.lon + d},${at.lat - d}` })}`;
-      const list = await cached(`s:${q.toLowerCase()}:${at.lat.toFixed(2)},${at.lon.toFixed(2)}`, 6 * 3600_000, () => nominatim(url));
-      res.json({ places: rankPlaces(await withRatings(placesFromNominatim(list, at))), credit: OSM_CREDIT });
+      const key = `s2:${q.toLowerCase()}:${at.lat.toFixed(2)},${at.lon.toFixed(2)}`, hit = found.get(key);
+      const r = hit && now() - hit.at < (hit.full ? 6 * 3600_000 : 10 * 60_000) ? hit : await findPlaces(key, q, at);
+      const places = r.places.map((p) => ({ ...p, km: Math.round(kmBetween(at, p) * 10) / 10 }));
+      res.set("Cache-Control", "no-store");
+      res.json({ places: rankSearch(await withRatings(places), q).slice(0, MAX_PLACES), km: r.km, credit: OSM_CREDIT });
     } catch (e) { fail(res, e, "search"); }
   });
 
@@ -376,7 +432,7 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     if (!ask) return res.status(400).json({ message: "Pick a day and a place to plan around." });
     if (!plan) return res.status(503).json({ message: "Ari isn't set up on this server yet." });
     try {
-      const pool = rankPlaces(await withRatings(await nearby(ask.kids ? ["food", "family", "todo", "outdoors"] : ["food", "coffee", "todo", "outdoors", "nightlife"], ask, 6))).slice(0, 45);
+      const pool = rankPlaces(await withRatings((await nearby(ask.kids ? ["food", "family", "todo", "outdoors"] : ["food", "coffee", "todo", "outdoors", "nightlife"], ask)).places)).slice(0, 45);
       if (pool.length < 3) return res.status(404).json({ message: "There aren't enough places mapped around there to plan a day. Try a bigger town nearby." });
       const out = cleanPlan(await plan(planPrompt(ask, pool)), pool);
       if (!out.stops.length) return res.status(502).json({ message: "Ari couldn't plan that. Try again with fewer wishes." });

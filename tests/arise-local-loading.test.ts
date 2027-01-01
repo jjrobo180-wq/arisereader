@@ -53,10 +53,10 @@ const down = async (): Promise<any> => { throw new Error(BUSY); };
 
 test("the nearby query is a light box query: no circle, each kind its own share, closest first", () => {
   const q = nearbyQuery(["food", "coffee"], HERE.lat, HERE.lon, 4);
-  assert.match(q, /^\[out:json\]\[timeout:12\]\[maxsize:\d+\];/);
+  assert.match(q, /^\[out:json\]\[timeout:15\]\[maxsize:\d+\];/);
   assert.doesNotMatch(q, /around/, "a circle made every search time out");
   assert.match(q, /nwr\["amenity"~"\^\(restaurant\|fast_food\|food_court\|ice_cream\)\$"\]\["name"\]\(39\.70303,-105\.03703,39\.77537,-104\.94357\);/);
-  assert.match(q, /nwr\["amenity"="cafe"\]\["name"\]\(39\.72835,-105\.00432,39\.75005,-104\.97628\);\);out center tags 45;/, "the closest first");
+  assert.match(q, /nwr\["amenity"="cafe"\]\["name"\]\(39\.72835,-105\.00432,39\.75005,-104\.97628\);nwr\["shop"~"\^\(coffee\|tea\)\$"\]\["name"\]\(39\.72835,-105\.00432,39\.75005,-104\.97628\);\);out center tags 57;/, "the closest first");
   assert.equal(q.match(/out center tags/g)!.length, 4, "each kind: the closest, then the rest");
   assert.deepEqual(boxAround(0, 0, 111.32).map((n) => Math.round(n)), [-1, -1, 1, 1]);
   assert.deepEqual(kindWords(["food", "coffee", "todo", "outdoors"]), ["restaurant", "cafe", "museum", "park", "fast food"], "every kind gets its first word");
@@ -114,10 +114,11 @@ test("Overpass down: Nominatim's search by kind fills in, and the other server r
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.places.map((p: any) => p.name), ["Corner Coffee", "Sunset Ridge Taco Bar"], "nearest first");
   assert.equal(r.body.places[1].hours, "Mo-Su 11:00-22:00");
-  assert.deepEqual(asked.map((u) => new URL(u).searchParams.get("q")), ["[cafe]", "[restaurant]", "[fast food]", "[ice cream]"]);
+  assert.deepEqual(asked.map((u) => new URL(u).searchParams.get("q")), ["[cafe]", "[restaurant]", "[fast food]", "[bakery]", "[ice cream]"]);
   for (const u of asked) { const p = new URL(u).searchParams; assert.equal(p.get("bounded"), "1"); assert.match(p.get("viewbox")!, /^-105\.\d+,39\.\d+,-104\.\d+,39\.\d+$/); }
-  const kept = store.m.get("local:n:coffee,food:39.74,-104.99:4")!.value;
+  const kept = store.m.get("local:n2:coffee,food:39.74,-104.99:4")!.value;
   assert.equal(kept.src, "nominatim");
+  assert.equal(r.body.more, true, "the app is told a fuller list is coming");
   // The other server (or this one after a restart): same list, nothing asked.
   let more = 0;
   const b = server({ overpass: async () => { more++; return OSM; }, nominatim: async () => { more++; return []; }, kv: store.kv });
@@ -130,10 +131,13 @@ test("Overpass slow: the backup answers first, and Overpass's fuller list is kep
   const a = server({ overpass: async () => { await sleep(150); return OSM; }, nominatim: async (url) => (new URL(url).searchParams.get("q") === "[cafe]" ? [COFFEE] : []), kv: store.kv, backupAfterMs: 20 });
   const r = await a.call("GET", nearbyUrl);
   assert.deepEqual(r.body.places.map((p: any) => p.name), ["Corner Coffee"]);
-  await sleep(250);
-  const kept = store.m.get("local:n:coffee,food:39.74,-104.99:4")!.value;
+  await sleep(900); // Overpass widens 4 km, 8, 15, 25 (few places here), 150 ms each
+  const kept = store.m.get("local:n2:coffee,food:39.74,-104.99:4")!.value;
   assert.equal(kept.src, "osm");
-  assert.deepEqual((await a.call("GET", nearbyUrl)).body.places.map((p: any) => p.name), ["Corner Coffee", "City Park"]);
+  const again = await a.call("GET", nearbyUrl);
+  assert.deepEqual(again.body.places.map((p: any) => p.name), ["Corner Coffee", "City Park"]);
+  assert.equal(again.body.more, undefined);
+  assert.equal(again.body.km, 25, "few places around: the search widened all the way");
 });
 
 test("a quick Overpass answer never asks Nominatim; a list from days ago shows at once while a new one is fetched", async () => {
@@ -143,15 +147,17 @@ test("a quick Overpass answer never asks Nominatim; a list from days ago shows a
   assert.equal((await a.call("GET", nearbyUrl)).body.places.length, 2);
   assert.equal(nom, 0);
   // Two days later, with Overpass down: the kept list still shows, straight away.
-  const key = "local:n:coffee,food:39.74,-104.99:4";
+  const key = "local:n2:coffee,food:39.74,-104.99:4";
   store.m.get(key)!.value.at = Date.now() - 2 * 24 * 3600_000;
-  const b = server({ overpass: async () => { over++; await sleep(1200); return OSM; }, nominatim: async () => { nom++; return []; }, kv: store.kv, backupAfterMs: 3000 });
+  const before = over;
+  const b = server({ overpass: async () => { over++; await sleep(300); return OSM; }, nominatim: async () => { nom++; return []; }, kv: store.kv, backupAfterMs: 3000 });
   const t0 = Date.now();
   const r = await b.call("GET", nearbyUrl);
   assert.equal(r.status, 200);
   assert.equal(r.body.places.length, 2);
   assert.ok(Date.now() - t0 < 1000, "no waiting on the map servers");
-  assert.equal(over, 2, "a fresh list is being fetched for next time");
+  assert.equal(over, before + 1, "a fresh list is being fetched for next time");
+  assert.equal(nom, 0, "a refresh nobody waits for never asks Nominatim");
   // Nothing kept and nothing answering: a clear message, quickly.
   const c = server({ overpass: down, nominatim: down, kv: sharedKV().kv, backupAfterMs: 10 });
   const bad = await c.call("GET", nearbyUrl);

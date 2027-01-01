@@ -3,17 +3,23 @@
 // Dec 13, 2026: Deals (deals businesses post, coupon codes, what you saved: LocalDeals.tsx) and the quiet look (QuietKit).
 // The owner picked prototypes 1, 2 and 3 in one (Dec 12, 2026), then "first 2": places from a data provider
 // (OpenStreetMap, free and open) plus our own reviews. Deals are posted by the businesses themselves (LocalDeals.tsx); nothing is made up.
+// Jan 1, 2027 ("it only shows 3 places I want everything Google offers and more"): 17 kinds of places, each with its
+// icon on its chip (Groceries, Gas & EV charging, Hotels, Health, Banks & ATMs, Services, Schools, Worship, Parking,
+// Transit...), up to 150 places that the server finds by widening its search, 50 at a time with Show more, and each
+// place's details from the map (phone, website, price hint, wheelchair access, outdoor seating, takeout, Wi-Fi...).
+// One component for every hub: LifeHub, FamilyHub and WorkHub all open it from ProApps (#/pro?app=local).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Baby, Bookmark, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone,
-  Plus, Search, Share2, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine,
+  Accessibility, Baby, BedDouble, Bookmark, Bus, CalendarDays, Check, ChevronLeft, CircleParking, Clock, Coffee, DollarSign, Fuel, Globe, GraduationCap,
+  HandHeart, Heart, HeartPulse, Info, Landmark, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone, Plus, Search, Share2, ShoppingBag, ShoppingCart,
+  Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine, Wrench,
 } from "lucide-react";
 import { openNow } from "@shared/openingHours";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { useAppData } from "@/lib/cloudDocs";
 import {
-  LOCAL_CATS, catOf, cleanLocalData, milesText, stopsOn, tripDays,
+  EVERYDAY_CATS, LOCAL_CATS, catOf, cleanLocalData, milesText, stopsOn, tripDays,
   type LocalCat, type LocalData, type Place, type Review, type Trip, type TripStop,
 } from "@shared/local";
 import "./local.css";
@@ -28,8 +34,16 @@ import { addBaseMap, loadLeaflet } from "@/lib/baseMap";
 type Tab = "explore" | "deals" | "map" | "trips" | "saved";
 type View = { kind: "place"; id: string; from?: Place } | { kind: "trip"; id: string } | { kind: "plan"; tripId?: string; day?: string } | null;
 type Where = { lat: number; lon: number; label: string };
-const CAT_ICON: Record<LocalCat, typeof Utensils> = { food: Utensils, coffee: Coffee, todo: Ticket, outdoors: Trees, nightlife: Wine, family: Baby, shopping: ShoppingBag };
-const ALL: LocalCat[] = ["food", "coffee", "todo", "outdoors"];
+const CAT_ICON: Record<LocalCat, typeof Utensils> = {
+  food: Utensils, coffee: Coffee, todo: Ticket, outdoors: Trees, nightlife: Wine, family: Baby, groceries: ShoppingCart, shopping: ShoppingBag, gas: Fuel,
+  hotels: BedDouble, health: HeartPulse, banks: Landmark, services: Wrench, schools: GraduationCap, worship: HandHeart, parking: CircleParking, transit: Bus,
+};
+const ALL: LocalCat[] = EVERYDAY_CATS;
+/** Places shown at a time; Show more adds as many again. */
+const PAGE = 50;
+type Found = { places: Place[]; km?: number; more?: boolean };
+const hostOf = (url: string) => { try { return new URL(url).host.replace(/^www\./, ""); } catch { return url; } };
+const WHEEL = { yes: "Wheelchair accessible", limited: "Partly wheelchair accessible", no: "Not wheelchair accessible" } as const;
 const makeId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dayLabel = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -86,7 +100,7 @@ function PlaceRow({ p, onOpen, saved, onSave }: { p: Place; onOpen: () => void; 
       <span className="ios-row-body" style={{ paddingRight: 4 }}><span className="ios-row-text">
         <span className="ios-row-title" style={{ display: "block", fontWeight: 600 }}>{p.name}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--sec)" }}>{p.rating?.count ? <><b style={{ color: "var(--label)", fontWeight: 600 }}>{p.rating.avg.toFixed(1)}</b><Stars value={p.rating.avg} size={11} />({p.rating.count})</> : "No reviews yet"}</span>
-        <span className="ios-row-sub" style={{ display: "block" }}>{[p.kind, milesText(p.km)].filter(Boolean).join(" · ")}{o !== null && <b style={{ fontWeight: 500, color: o ? "var(--green)" : "var(--red)" }}> · {o ? "Open now" : "Closed"}</b>}</span>
+        <span className="ios-row-sub" style={{ display: "block" }}>{[p.kind, p.price, milesText(p.km)].filter(Boolean).join(" · ")}{o !== null && <b style={{ fontWeight: 500, color: o ? "var(--green)" : "var(--red)" }}> · {o ? "Open now" : "Closed"}</b>}</span>
       </span></span>
     </button>
     <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? `Unsave ${p.name}` : `Save ${p.name}`} style={{ padding: "0 16px 0 8px", color: saved ? "var(--a)" : "var(--ter)", alignSelf: "stretch", display: "grid", placeItems: "center" }}><Bookmark size={19} fill={saved ? "currentColor" : "none"} /></button>
@@ -114,34 +128,46 @@ export default function LocalApp() {
   const [searched, setSearched] = useState("");
   const [picking, setPicking] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [reach, setReach] = useState<number | undefined>(undefined);
+  const [moreComing, setMoreComing] = useState(false);
+  const [shown, setShown] = useState(PAGE);
   const where = data.where;
 
   // Only the newest load or search shows (an older one that finishes late is dropped), and lists already loaded
   // show again at once for 10 minutes, so going between kinds of places is quick.
   const ask = useRef(0);
-  const loaded = useRef(new Map<string, { at: number; places: Place[] }>());
+  const loaded = useRef(new Map<string, { at: number } & Found>());
   const redo = useRef<(() => void) | null>(null);
-  const run = async (key: string, get: () => Promise<Place[]>, done?: () => void) => {
+  /** `quiet`: a second ask for a fuller list, with the quick list still showing (no spinner, no error). */
+  const run = async (key: string, get: () => Promise<Found>, done?: (r: Found) => void, quiet = false) => {
     const n = ++ask.current;
-    redo.current = () => void run(key, get, done);
-    setBusy(true); setSlow(false); setErr("");
-    const later = setTimeout(() => { if (ask.current === n) setSlow(true); }, 6000);
-    try { const list = await get(); if (key) loaded.current.set(key, { at: Date.now(), places: list }); if (ask.current === n) { setPlaces(list); done?.(); } }
-    catch (e: any) { if (ask.current === n) setErr(e.message); }
+    if (!quiet) { redo.current = () => void run(key, get, done); setBusy(true); setSlow(false); setErr(""); }
+    const later = setTimeout(() => { if (ask.current === n && !quiet) setSlow(true); }, 6000);
+    try {
+      const r = await get(), list = r.places;
+      if (key && !r.more) loaded.current.set(key, { at: Date.now(), ...r });
+      if (ask.current === n) { setPlaces(list); setReach(r.km); setMoreComing(!!r.more); setShown(PAGE); done?.(r); }
+    } catch (e: any) { if (ask.current === n && !quiet) setErr(e.message); if (ask.current === n) setMoreComing(false); }
     finally { clearTimeout(later); if (ask.current === n) { setBusy(false); setSlow(false); } }
   };
-  const load = (w: Where, c: LocalCat | "all", again = false) => {
+  // The server searches 3 km around first and widens (8, 15, 25 km) until it has 40 places or more. When its quick
+  // backup answered (the map was busy), it says more are coming and the app asks once more a little later.
+  const load = (w: Where, c: LocalCat | "all", again = false, followUp = false) => {
     const key = `${w.lat.toFixed(3)},${w.lon.toFixed(3)}:${c}`, had = loaded.current.get(key);
     setSearched("");
-    if (!again && had && Date.now() - had.at < 10 * 60_000) { ask.current++; setPlaces(had.places); setErr(""); setBusy(false); setSlow(false); return; }
-    void run(key, async () => (await api<{ places: Place[] }>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}&km=${c === "outdoors" ? 10 : 4}`)).places);
+    if (!again && had && Date.now() - had.at < 10 * 60_000) { ask.current++; setPlaces(had.places); setReach(had.km); setMoreComing(false); setShown(PAGE); setErr(""); setBusy(false); setSlow(false); return; }
+    void run(key, () => api<Found>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}`), (r) => {
+      if (!r.more || followUp) return;
+      const mine = ask.current;
+      setTimeout(() => { if (ask.current === mine) load(w, c, true, true); }, 8000);
+    }, followUp);
   };
   useEffect(() => { if (where) load(where, cat); }, [where?.lat, where?.lon, cat]); // eslint-disable-line react-hooks/exhaustive-deps
   const search = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = q.trim();
     if (!where || text.length < 2) return;
-    await run("", async () => (await api<{ places: Place[] }>(`/api/local/search?q=${encodeURIComponent(text)}&lat=${where.lat}&lon=${where.lon}`)).places, () => setSearched(text));
+    await run("", () => api<Found>(`/api/local/search?q=${encodeURIComponent(text)}&lat=${where.lat}&lon=${where.lon}`, { timeoutMs: 40_000 }), () => setSearched(text));
   };
   const setWhere = (w: Where) => { setData((d) => ({ ...d, where: w })); setPicking(false); };
   const saved = new Set(data.saved.map((s) => s.placeId));
@@ -177,13 +203,13 @@ export default function LocalApp() {
     // with its rating, what it is, how far and whether it's open.
     return <section data-testid="local-explore">
       <form onSubmit={search} className="ios-search" style={{ marginTop: 12 }} role="search">
-        <Search size={17} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places near you" aria-label="Search places" enterKeyHint="search" />
+        <Search size={17} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places near you" aria-label="Search places by name or kind, like pizza, gas or pharmacy" enterKeyHint="search" />
         {q.trim().length >= 2 && <button type="submit" style={{ color: "var(--a)", fontWeight: 600 }} disabled={!where}>Search</button>}
       </form>
       <div className="ios-chips" role="group" aria-label="Kinds of places">
-        <button type="button" className="ios-pill" aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)} data-testid="local-open-now">Open now</button>
+        <button type="button" className="ios-pill" aria-pressed={openOnly} onClick={() => { setOpenOnly((v) => !v); setShown(PAGE); }} data-testid="local-open-now">Open now</button>
         <button type="button" className="ios-pill" aria-pressed={cat === "all" && !searched} onClick={() => { setCat("all"); setSearched(""); if (where && cat === "all") load(where, "all", true); }}>All</button>
-        {LOCAL_CATS.map((c) => <button key={c.id} type="button" className="ios-pill" aria-pressed={cat === c.id && !searched} onClick={() => setCat(c.id)}>{c.label}</button>)}
+        {LOCAL_CATS.map((c) => { const Icon = CAT_ICON[c.id]; return <button key={c.id} type="button" className="ios-pill" aria-pressed={cat === c.id && !searched} onClick={() => { if (where && cat === c.id && searched) load(where, c.id); setCat(c.id); }} data-testid={`local-cat-${c.id}`}><Icon size={14} aria-hidden="true" />{c.label}</button>; })}
       </div>
       {upcoming && <IosGroup style={{ marginTop: 12 }}><IosRow onClick={() => setView({ kind: "trip", id: upcoming.id })} lead={<IosTile color="var(--a)"><CalendarDays size={16} /></IosTile>} title={`${upcoming.name} · ${dayLabel(upcoming.start)}`} sub={`${upcoming.stops.length} ${upcoming.stops.length === 1 ? "stop" : "stops"} planned`} /></IosGroup>}
       {!where ? <div style={{ padding: "12px 16px" }}><WhereCard onPick={() => setPicking(true)} /></div>
@@ -192,12 +218,14 @@ export default function LocalApp() {
             <button type="button" className="ios-pill is-tint" onClick={() => redo.current?.()}>Try again</button></div>
         : <>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "14px 16px 6px", fontSize: 15, color: "var(--sec)" }} data-testid="local-sort">
-            <span>{searched ? `Results for “${searched}”` : `${shownPlaces.length} place${shownPlaces.length === 1 ? "" : "s"} near ${where.label.split(",")[0]}`}</span>
+            <span>{searched ? `${shownPlaces.length} result${shownPlaces.length === 1 ? "" : "s"} for “${searched}”` : `${shownPlaces.length} place${shownPlaces.length === 1 ? "" : "s"} ${reach ? `within ${milesText(reach)} of` : "near"} ${where.label.split(",")[0]}`}</span>
             {places.length > 0 && <button type="button" onClick={() => setOrder(order === "near" ? "top" : "near")} style={{ color: "var(--a)" }}>Sort: {ORDERS.find(([k]) => k === order)![1]}</button>}
           </div>
-          {shownPlaces.length ? <IosGroup>{shownPlaces.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} saved={saved.has(p.id)} onSave={() => toggleSave(p)} onOpen={() => open(p)} />)}</IosGroup>
+          {moreComing && <p className="flex items-center gap-2" style={{ padding: "0 16px 8px", fontSize: 13, color: "var(--sec)" }} role="status"><Loader2 size={13} className="animate-spin" aria-hidden="true" />The map is busy, so these are quick results. More places are on their way…</p>}
+          {shownPlaces.length ? <IosGroup>{shownPlaces.slice(0, shown).map((p) => <PlaceRow key={p.id} p={p} saved={saved.has(p.id)} onSave={() => toggleSave(p)} onOpen={() => open(p)} />)}</IosGroup>
             : places.length ? <IosEmpty title="Nothing open right now">Places without hours on the map don't show with Open now.</IosEmpty>
             : <IosEmpty title="Nothing here yet">Try another kind of place, or a bigger town nearby.</IosEmpty>}
+          {shownPlaces.length > shown && <div style={{ padding: "10px 16px 0" }}><button type="button" className="ios-pill is-tint" style={{ width: "100%", justifyContent: "center", height: 40 }} onClick={() => setShown((n) => n + PAGE)} data-testid="local-show-more">Show more ({shownPlaces.length - shown} more)</button></div>}
           {!rated.length && places.length > 0 && <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>No reviews around here yet. Be the first: open a place you've been to and rate it.</p>}
         </>}
     </section>;
@@ -299,7 +327,7 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
       <div style={{ padding: "8px 16px 0" }}>
         <div style={{ fontSize: 13, color: "var(--sec)" }}>Local Places &amp; Reviews</div>
         <h2 style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15 }}>{place.name}</h2>
-        <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 15, color: "var(--sec)", marginTop: 2, flexWrap: "wrap" }}>{summary?.count ? <><b style={{ color: "var(--label)" }}>{summary.avg.toFixed(1)}</b><Stars value={summary.avg} size={13} />({summary.count})</> : "No reviews yet"}{[place.kind, milesText(place.km)].filter(Boolean).map((x) => <span key={x}> · {x}</span>)}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 15, color: "var(--sec)", marginTop: 2, flexWrap: "wrap" }}>{summary?.count ? <><b style={{ color: "var(--label)" }}>{summary.avg.toFixed(1)}</b><Stars value={summary.avg} size={13} />({summary.count})</> : "No reviews yet"}{[place.kind, place.price, milesText(place.km)].filter(Boolean).map((x) => <span key={x}> · {x}</span>)}</div>
         {o !== null && <div style={{ fontSize: 15, fontWeight: 600, color: o ? "var(--green)" : "var(--red)", marginTop: 4 }}>{o ? "Open now" : "Closed now"}</div>}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, padding: "14px 16px 4px" }}>
@@ -312,9 +340,16 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
       {adding && <div className="local-app" style={{ padding: "10px 16px 0" }}><AddToTrip place={place} trips={trips} onNewTrip={onNewTrip} onAdd={(tripId, stop, label) => { onAddStop(tripId, stop); setAdding(false); setAdded(`Added to ${label}.`); }} /></div>}
       <IosGroup style={{ marginTop: 12 }}>
         {place.address && <IosRow lead={<MapPin size={18} color="var(--sec)" />} title={place.address} />}
-        {place.hours && <IosRow lead={<Clock size={18} color="var(--sec)" />} title={place.hours} />}
-        {!place.address && !place.hours && <IosRow title="No address or hours on the map for this place yet." />}
+        {place.hours && <IosRow lead={<Clock size={18} color="var(--sec)" />} title={place.hours} sub={o === null ? undefined : o ? "Open now" : "Closed now"} wrap />}
+        {place.phone && <IosRow lead={<Phone size={18} color="var(--sec)" />} title={<a href={`tel:${place.phone.replace(/[^\d+]/g, "")}`} style={{ color: "var(--a)" }}>{place.phone}</a>} />}
+        {place.website && <IosRow lead={<Globe size={18} color="var(--sec)" />} title={<a href={place.website} target="_blank" rel="noreferrer" style={{ color: "var(--a)" }}>{hostOf(place.website)}</a>} />}
+        {place.cuisine && <IosRow lead={<Utensils size={18} color="var(--sec)" />} title={place.cuisine} />}
+        {place.price && <IosRow lead={<DollarSign size={18} color="var(--sec)" />} title={place.price} sub="Price hint from the map" />}
+        {place.wheelchair && <IosRow lead={<Accessibility size={18} color="var(--sec)" />} title={WHEEL[place.wheelchair]} />}
+        {place.about && <IosRow lead={<Info size={18} color="var(--sec)" />} title={place.about} wrap />}
+        {!place.address && !place.hours && !place.phone && !place.website && <IosRow title="No address or hours on the map for this place yet." />}
       </IosGroup>
+      {place.features?.length ? <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 16px 0" }} data-testid="local-features">{place.features.map((f) => <span key={f} className="ios-pill" style={{ fontSize: 13, height: 26 }}><Check size={12} aria-hidden="true" />{f}</span>)}</div> : null}
       {summary?.count ? <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard><div style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <div style={{ textAlign: "center" }}><div style={{ fontSize: 34, fontWeight: 700 }}>{summary.avg.toFixed(1)}</div><div style={{ fontSize: 12, color: "var(--sec)" }}>out of 5</div></div>
         <div style={{ flex: 1, display: "grid", gap: 3 }}>{[5, 4, 3, 2, 1].map((st, i) => { const n = summary.bars[i] || 0; const w = Math.round((n / summary.count) * 100);
