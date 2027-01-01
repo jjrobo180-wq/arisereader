@@ -2532,7 +2532,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         {!osCore && !spotHome && !spotTasks && !mqHome && !tilePhone && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
         {/* The first thing on Home in the quiet looks, as in WorkHub (the owner, Dec 3, 2026; LifeHub and FamilyHub match it Dec 13, 2026). */}
         {quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" />}
-        {(quiet || phoneLook) && !spotHome && !spotTasks && !mqHome && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+        {/* On a computer the row with Settings, Sign out and the rest (the ⋯ menu) shows in every look, Marquee and Spotlight
+            too (the owner, Dec 31, 2026: "on desktop the settings button isn't here along with the logout button … use the
+            buttons that are on the lilac theme"). Those looks keep their own Home heading; on a phone they have You. */}
+        {(quiet || (phoneLook && !spotHome && !spotTasks && !mqHome)) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
           <div className="quiet-crumbs"><span className="flex-1" />
             <PluginStoreButton quiet onClick={() => setStore(true)} testId="life-store-top" />
@@ -2543,7 +2546,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
           </div>
-          {shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
+          {!spotHome && !spotTasks && !mqHome && shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
         </div>}
         <div className="mx-auto max-w-[1250px]">
 

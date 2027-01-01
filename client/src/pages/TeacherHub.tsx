@@ -2220,7 +2220,10 @@ function TeacherHubPage() {
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
           {!osOn && !spotHome && !spotTasks && !mqHome && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
-          {(quiet || phoneLook) && !spotHome && !spotTasks && !mqHome && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
+          {/* On a computer the row with Settings, Sign out and the rest (the ⋯ menu) shows in every look, Marquee and Spotlight
+              too (the owner, Dec 31, 2026: "on desktop the settings button isn't here along with the logout button … use the
+              buttons that are on the lilac theme"). Those looks keep their own Home heading; on a phone they have You. */}
+          {(quiet || (phoneLook && !spotHome && !spotTasks && !mqHome)) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
             <div className="quiet-crumbs"><span className="flex-1" />
               <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
@@ -2231,7 +2234,7 @@ function TeacherHubPage() {
                   : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
-            {tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
+            {!spotHome && !spotTasks && !mqHome && tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home</span><span data-home-title-slot /></h2>}
           </div>}
           {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
               file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}

@@ -70,7 +70,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     const src = readFileSync(page, "utf8");
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
 
-    assert.match(src, /\{\(quiet \|\| phoneLook\) && (!spotHome && !spotTasks && (!mqHome && )?)?<div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
+    assert.match(src, /\{\(quiet \|\| \(phoneLook && !spotHome && !spotTasks && !mqHome\)\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
     assert.ok(!src.includes("<HubBanner "), page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
