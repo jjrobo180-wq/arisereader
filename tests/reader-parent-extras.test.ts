@@ -22,3 +22,22 @@ test("a child's page for parents has no Reading Club sign-up card (the owner, De
   assert.ok(!src.includes('title="A.R.I.S.E. Reading Club"'));
   assert.ok(!src.includes("for the Reading Club"));
 });
+
+test("parents get the Bright tiles look: white, a light menu, and a colored tile for each number", () => {
+  const src = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
+  assert.ok(src.includes("const P = isParent ? BRIGHT : NIGHT;"));
+  assert.ok(src.includes('${isParent ? " reader-bright" : " hub-night"}'), "parents' pages leave the night theme off");
+  assert.match(src, /const BRIGHT: typeof NIGHT = \{ page: "#ffffff"/);
+  assert.ok(src.includes("background: PARENT_TILES[i].bg"));
+  // On the white page the iPhone's clock is dark; the Reader app has the status bar plugin for it.
+  assert.ok(src.includes('style: isParent ? "LIGHT" : "DARK"'));
+  const pkg = JSON.parse(readFileSync("reader/ios-app/package.json", "utf8"));
+  assert.ok(pkg.dependencies["@capacitor/status-bar"]);
+});
+
+test("on a phone the top bar is pinned like the menu rail, so they never come apart when scrolling", () => {
+  const src = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
+  assert.ok(src.includes('className="sticky top-0 z-50 flex h-[calc(4rem+var(--sat,0px))] max-lg:fixed max-lg:inset-x-0'));
+  assert.ok(src.includes('<div aria-hidden="true" className="h-[calc(4rem+var(--sat,0px))] lg:hidden" />'), "a spacer keeps the page below the bar");
+  assert.ok(src.includes("top-[calc(4rem+var(--sat,0px))] z-40"), "the rail starts right where the bar ends");
+});

@@ -10,7 +10,7 @@ import { AlertTriangle, BellRing, HelpCircle, ChevronLeft, Palette, HeartHandsha
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { READER_APP, TODO_APP, appHref, goToSignIn, isReaderHost } from "@/lib/hubs";
-import { isNativeApp, isReaderApp } from "@/lib/nativeApp";
+import { isNativeApp, isReaderApp, nativeCall } from "@/lib/nativeApp";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import GetReaderApp from "@/components/GetReaderApp";
 import ReaderTools, { isReaderTab, type ReaderTab } from "@/components/teacher-hub/HubReaderTools";
@@ -200,6 +200,14 @@ const PARENT_MENU: Array<{ id: View; label: string; icon: LucideIcon }> = [
 
 type Counts = { students: number; joining: number; gradeChanges: number; books: number; toGrade: number };
 
+/** The shell's colors: the night look for teachers and admins, and Bright tiles for parents (the owner, Dec 31, 2026,
+ *  picked it from five lighter looks: white, a light menu and top bar, and a colored tile for each number). */
+const NIGHT = { page: "#0d0b1a", text: "#ece9f7", bar: "#0f0d1f", line: "rgba(255,255,255,0.1)", button: "rgba(255,255,255,0.14)", accent: "#c4b5fd", pill: "#c4b5fd", pillText: "#0d0b1a", soft: "#c9c5dc", muted: "#a29fb8", rail: "#151326", railLine: "rgba(255,255,255,0.08)", on: "rgba(124,58,237,0.22)", onText: "#ffffff", off: "#c9c5dc" };
+const BRIGHT: typeof NIGHT = { page: "#ffffff", text: "#15131f", bar: "#ffffff", line: "#ece9f3", button: "#e3dfee", accent: "#6d3df5", pill: "#efe9ff", pillText: "#5a2fd9", soft: "#4a4560", muted: "#5b5670", rail: "#f7f5fc", railLine: "#ece9f3", on: "#6d3df5", onText: "#ffffff", off: "#4a4560" };
+/** Bright tiles: each of a parent's four numbers on its own color, the number in a darker shade of it. */
+export const PARENT_TILES = [{ bg: "#efe9ff", ink: "#5a2fd9" }, { bg: "#ddf6ef", ink: "#0f7a62" }, { bg: "#ffe9dc", ink: "#b4501c" }, { bg: "#e3eeff", ink: "#2350b8" }];
+const BRIGHT_CARD = { background: "#f7f5fc", borderColor: "#e8e4f2" };
+
 export default function TeacherReader({ tab, setTab, workhubHref }: { tab: ReaderTab; setTab: (t: ReaderTab) => void; workhubHref: string }) {
   const { user, token, logout } = useAuth();
   const isParent = user?.role === "parent";
@@ -231,6 +239,15 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
   // was picked on this device before.
   const theme: ReaderTheme = isParent ? "classic" : savedTheme;
   const coast = theme === "coast";
+  // Parents' Reader is the Bright tiles look (the owner, Dec 31, 2026): white, with a light menu and top bar.
+  const P = isParent ? BRIGHT : NIGHT;
+  // The iPhone's clock: dark on the Bright page, white on the night one; back to the phone's own when leaving
+  // ("DARK" is Capacitor's name for the style made for dark backgrounds, with white text).
+  useEffect(() => {
+    if (!isReaderApp()) return;
+    void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: isParent ? "LIGHT" : "DARK" }).catch(() => {});
+    return () => { void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: "DEFAULT" }).catch(() => {}); };
+  }, [isParent]);
   const setRail = (open: boolean) => { setRailState(open); try { localStorage.setItem(RAIL_KEY, open ? "open" : "closed"); } catch { /* not remembered */ } };
 
   // Opening the hub: on arisereader.com the sign-in has to be carried over to arisetodo.com. Doing
@@ -334,35 +351,38 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
   const dim = "rgba(255,255,255,0.08)";
 
   return (
-    <div className={`teacher-reader hub-paper hub-night min-h-screen w-full max-w-[100vw] overflow-x-clip${coast ? " reader-coast" : ""}`} data-testid="arise-reader-page" data-reader-theme={theme}
-      style={{ background: "#0d0b1a", color: "#ece9f7", fontFamily: "'Figtree', system-ui, sans-serif" }}>
+    <div className={`teacher-reader hub-paper${isParent ? " reader-bright" : " hub-night"} min-h-screen w-full max-w-[100vw] overflow-x-clip${coast ? " reader-coast" : ""}`} data-testid="arise-reader-page" data-reader-theme={theme}
+      style={{ background: P.page, color: P.text, fontFamily: "'Figtree', system-ui, sans-serif" }}>
       {coast && <CoastScene />}
 
-      <header data-own-sat="" className="sticky top-0 z-50 flex h-[calc(4rem+var(--sat,0px))] items-center pt-[var(--sat,0px)] justify-between gap-2 border-b px-3 sm:gap-3 sm:px-6" style={{ borderColor: "rgba(255,255,255,0.1)", background: "#0f0d1f" }}>
+      <header data-own-sat="" className="sticky top-0 z-50 flex h-[calc(4rem+var(--sat,0px))] max-lg:fixed max-lg:inset-x-0 items-center pt-[var(--sat,0px)] justify-between gap-2 border-b px-3 sm:gap-3 sm:px-6" style={{ borderColor: P.line, background: P.bar }}>
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           {inApp && <a href={workhubHref} onClick={goBack} aria-label="Back to your hub" data-testid="reader-back-to-hub"
-            className="flex h-10 shrink-0 items-center gap-1 rounded-[10px] border px-2 text-[12px] font-bold" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}><ChevronLeft className="h-4 w-4" />Back</a>}
+            className="flex h-10 shrink-0 items-center gap-1 rounded-[10px] border px-2 text-[12px] font-bold" style={{ borderColor: P.button, color: P.text }}><ChevronLeft className="h-4 w-4" />Back</a>}
           {/* Phones: the menu's Hide / Menu button, up top where it is easy to find. */}
           <button type="button" onClick={() => setRail(!rail)} aria-expanded={rail} aria-controls="reader-phone-rail" data-testid="reader-rail-toggle"
-            className="flex h-10 shrink-0 items-center gap-1 rounded-[10px] border px-2 text-[12px] font-bold lg:hidden" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}>
+            className="flex h-10 shrink-0 items-center gap-1 rounded-[10px] border px-2 text-[12px] font-bold lg:hidden" style={{ borderColor: P.button, color: P.text }}>
             {rail ? <PanelLeftClose className="h-4 w-4" /> : <MenuIcon className="h-4 w-4" />}{rail ? "Hide" : "Menu"}
           </button>
           <span data-r="mark" className="hidden h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] sm:flex" style={{ background: "#7c3aed" }}><BookOpen className="h-[18px] w-[18px] text-white" /></span>
-          <span data-r="wordmark" className="whitespace-nowrap text-[16px] font-black tracking-[-0.02em] sm:text-[19px]">Arise <span style={{ color: "#c4b5fd" }}>Reader</span></span>
-          <span data-r="pill" className="hidden shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold min-[430px]:inline" style={{ background: "#c4b5fd", color: "#0d0b1a" }}>{user.isAdmin ? "Admin" : isParent ? "Parent" : "Teacher"}</span>
+          <span data-r="wordmark" className="whitespace-nowrap text-[16px] font-black tracking-[-0.02em] sm:text-[19px]">Arise <span style={{ color: P.accent }}>Reader</span></span>
+          <span data-r="pill" className="hidden shrink-0 rounded-full px-2.5 py-0.5 text-xs font-extrabold min-[430px]:inline" style={{ background: P.pill, color: P.pillText }}>{user.isAdmin ? "Admin" : isParent ? "Parent" : "Teacher"}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {(isParent || user.isAdmin) && <SupportButton isAdmin={!!user.isAdmin} />}
           {!isParent && <button type="button" onClick={() => go("help")} aria-label="Help & FAQ" data-testid="reader-help-button"
-            className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}>
+            className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: P.button, color: P.text }}>
             <HelpCircle className="h-4 w-4" /><span className="hidden sm:inline">Help</span>
           </button>}
           {!isParent && <ThemeButton theme={theme} setTheme={setTheme} />}
-          <span className="hidden text-sm sm:inline" style={{ color: "#c9c5dc" }}>{user.displayName}{school ? ` · ${school}` : ""}</span>
-          {isReaderApp() && <button type="button" onClick={() => setPrivacy(true)} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }} data-testid="reader-account">Account</button>}
-          <button type="button" onClick={() => { logout(); if (isReaderApp()) goToSignIn(); else window.location.assign(READER_SIGN_IN); }} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}>Sign out</button>
+          <span className="hidden text-sm sm:inline" style={{ color: P.soft }}>{user.displayName}{school ? ` · ${school}` : ""}</span>
+          {isReaderApp() && <button type="button" onClick={() => setPrivacy(true)} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: P.button, color: P.text }} data-testid="reader-account">Account</button>}
+          <button type="button" onClick={() => { logout(); if (isReaderApp()) goToSignIn(); else window.location.assign(READER_SIGN_IN); }} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: P.button, color: P.text }}>Sign out</button>
         </div>
       </header>
+      {/* Phones: the top bar is pinned (fixed), like the menu rail under it, so the two never come apart while the page
+          scrolls (the owner, Dec 31, 2026: the bar scrolled away and left the rail behind). This keeps its place. */}
+      <div aria-hidden="true" className="h-[calc(4rem+var(--sat,0px))] lg:hidden" />
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
 
       {/* The hub banner and the donation line. Both always show (neither can be hidden), kept slim. */}
@@ -385,22 +405,22 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
           </div>
         </section>}
         {/* The iPhone app's download link, for parents, teachers and admins (hidden inside the app itself). */}
-        <GetReaderApp tone="dark" who={user?.role === "parent" ? "your child" : "your class"} />
-        <SupportBanner dark />
+        <GetReaderApp tone={isParent ? "light" : "dark"} who={user?.role === "parent" ? "your child" : "your class"} />
+        <SupportBanner dark={!isParent} />
       </div>
 
       {/* Phone: the menu is a rail down the left with a Hide button (computers get the sidebar below). */}
       {rail ? (
-        <nav id="reader-phone-rail" aria-label="Reader menu" className="fixed bottom-0 left-0 top-[calc(64px+var(--sat,0px))] z-40 flex w-[76px] flex-col gap-1 overflow-y-auto border-r px-1.5 py-2 lg:hidden" style={{ background: "#151326", borderColor: dim }} data-testid="reader-phone-rail">
+        <nav id="reader-phone-rail" aria-label="Reader menu" className="fixed bottom-0 left-0 top-[calc(4rem+var(--sat,0px))] z-40 flex w-[76px] flex-col gap-1 overflow-y-auto border-r px-1.5 py-2 lg:hidden" style={{ background: P.rail, borderColor: P.railLine }} data-testid="reader-phone-rail">
           {[...(isParent ? parentMenu : MENU), ...(user.isAdmin ? [null, ...ADMIN_MENU] : [])].map((m) => {
-            if (!m) return <p key="admin-label" className="mt-2 border-t px-1 pb-0.5 pt-2 text-center text-[9px] font-extrabold uppercase tracking-wider" style={{ borderColor: dim, color: "#a29fb8" }}>Admin</p>;
+            if (!m) return <p key="admin-label" className="mt-2 border-t px-1 pb-0.5 pt-2 text-center text-[9px] font-extrabold uppercase tracking-wider" style={{ borderColor: P.railLine, color: P.muted }}>Admin</p>;
             const on = view === m.id;
             const n = badge(m.id);
             const Icon = m.icon;
             return (
               <button key={m.id} type="button" onClick={() => go(m.id)} aria-current={on ? "page" : undefined} aria-label={m.label}
                 className="relative flex min-h-[56px] w-full flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] leading-tight"
-                style={{ fontWeight: on ? 800 : 600, background: on ? "rgba(124,58,237,0.22)" : "transparent", color: on ? "#ffffff" : "#c9c5dc" }}>
+                style={{ fontWeight: on ? 800 : 600, background: on ? P.on : "transparent", color: on ? P.onText : P.off }}>
                 <Icon className="h-5 w-5" />
                 <span className="line-clamp-2">{m.label}</span>
                 {n > 0 && <span data-r="badge" className="absolute right-1 top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold text-white" style={{ background: "#7c3aed" }}>{n}</span>}
@@ -418,28 +438,28 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
       {!isParent && <GamesBeginStaffPopup enabled={hubIntroDone} onChallenge={() => go("challenge")} />}
 
       <div className={`flex flex-wrap items-start gap-5 px-6 pb-8 pt-5 ${rail ? "max-lg:pl-[92px]" : "max-lg:pl-10"}`}>
-        <nav aria-label="Reader menu" className="hidden max-w-[260px] flex-[1_1_220px] flex-col gap-1 rounded-[18px] border p-2.5 lg:flex" style={{ background: "#151326", borderColor: dim }}>
+        <nav aria-label="Reader menu" className="hidden max-w-[260px] flex-[1_1_220px] flex-col gap-1 rounded-[18px] border p-2.5 lg:flex" style={{ background: P.rail, borderColor: P.railLine }}>
           {(isParent ? parentMenu : MENU).map((m) => {
             const on = view === m.id;
             const n = badge(m.id);
             return (
               <button key={m.id} type="button" onClick={() => go(m.id)} aria-current={on ? "page" : undefined} data-testid={`reader-tab-${m.id}`}
                 className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 text-left text-[15px]"
-                style={{ fontWeight: on ? 800 : 600, background: on ? "rgba(124,58,237,0.22)" : "transparent", color: on ? "#ffffff" : "#c9c5dc" }}>
+                style={{ fontWeight: on ? 800 : 600, background: on ? P.on : "transparent", color: on ? P.onText : P.off }}>
                 <span>{m.label}</span>
                 {n > 0 && <span data-r="badge" className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-1.5 text-xs font-extrabold text-white" style={{ background: "#7c3aed" }}>{n}</span>}
               </button>
             );
           })}
           {user.isAdmin && <>
-            <p className="mt-2 border-t px-3 pb-1 pt-3 text-[11px] font-extrabold uppercase tracking-wider" style={{ borderColor: dim, color: "#a29fb8" }}>Admin</p>
+            <p className="mt-2 border-t px-3 pb-1 pt-3 text-[11px] font-extrabold uppercase tracking-wider" style={{ borderColor: P.railLine, color: P.muted }}>Admin</p>
             {ADMIN_MENU.map((m) => {
               const on = view === m.id;
               const Icon = m.icon;
               return (
                 <button key={m.id} type="button" onClick={() => go(m.id)} aria-current={on ? "page" : undefined} data-testid={`reader-tab-${m.id}`}
                   className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px]"
-                  style={{ fontWeight: on ? 800 : 600, background: on ? "rgba(124,58,237,0.22)" : "transparent", color: on ? "#ffffff" : "#c9c5dc" }}>
+                  style={{ fontWeight: on ? 800 : 600, background: on ? P.on : "transparent", color: on ? P.onText : P.off }}>
                   <Icon className="h-4 w-4 shrink-0" /><span>{m.label}</span>
                 </button>
               );
@@ -455,7 +475,7 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
 
           {isParent && view === "children" && <>
             <h1 className="text-[30px] font-black tracking-[-0.02em]">My children</h1>
-            <ParentReader say={() => { /* the parent view shows its own notices */ }} night />
+            <ParentReader say={() => { /* the parent view shows its own notices */ }} />
           </>}
 
           {!isParent && view === "reader" && <>
@@ -528,7 +548,7 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
 
           {view === "whatsnew" && (
             <div className="overflow-hidden rounded-[18px]" data-testid="reader-whatsnew">
-              <Suspense fallback={<p className="p-6 text-[15px]" style={{ color: "#a29fb8" }}>Loading…</p>}><WhatsNew embedded /></Suspense>
+              <Suspense fallback={<p className="p-6 text-[15px]" style={{ color: P.muted }}>Loading…</p>}><WhatsNew embedded /></Suspense>
             </div>
           )}
 
@@ -561,16 +581,16 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
 
 function PrizesCard({ onStandings }: { onStandings?: () => void }) {
   return (
-    <section className="rounded-[18px] border px-5 py-4" style={{ background: "#1f1418", borderColor: "#5a2a20" }} data-testid="parent-prizes">
+    <section className="rounded-[18px] border px-5 py-4" style={{ background: "#fff6e0", borderColor: "#f5d48a" }} data-testid="parent-prizes">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-extrabold" style={{ color: "#ffc93c" }}>What your reader can win</h2>
-        {onStandings && <button type="button" onClick={onStandings} className="text-sm font-bold underline underline-offset-4" style={{ color: "#ffe2a8" }}>See the leaderboards</button>}
+        <h2 className="text-lg font-extrabold" style={{ color: "#8a5a00" }}>What your reader can win</h2>
+        {onStandings && <button type="button" onClick={onStandings} className="text-sm font-bold underline underline-offset-4" style={{ color: "#8a5a00" }}>See the leaderboards</button>}
       </div>
       <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
         {PRIZES.map((p) => (
-          <li key={p.title} className="rounded-xl px-3.5 py-3" style={{ background: "rgba(255,201,60,0.08)" }}>
-            <p className="text-[15px] font-extrabold text-white">{p.title} <span className="text-xs font-bold" style={{ color: "#ffc93c" }}>· {p.when}</span></p>
-            <p className="mt-1 text-[13px] leading-snug" style={{ color: "#e9d9c4" }}>{p.detail}</p>
+          <li key={p.title} className="rounded-xl px-3.5 py-3" style={{ background: "#ffffff" }}>
+            <p className="text-[15px] font-extrabold" style={{ color: "#15131f" }}>{p.title} <span className="text-xs font-bold" style={{ color: "#8a5a00" }}>· {p.when}</span></p>
+            <p className="mt-1 text-[13px] leading-snug" style={{ color: "#4a4560" }}>{p.detail}</p>
           </li>
         ))}
       </ul>
@@ -595,8 +615,8 @@ function ParentLeaderboards({ token, challenge, topReader, prizes }: { token: st
   }, [token]);
   const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "long" }).format(new Date());
   const list = (rows: Board | null, empty: string) => {
-    if (!rows) return <p className="text-sm" style={{ color: "#a29fb8" }}>Loading…</p>;
-    if (!rows.length) return <p className="text-sm" style={{ color: "#a29fb8" }}>{empty}</p>;
+    if (!rows) return <p className="text-sm" style={{ color: "#5b5670" }}>Loading…</p>;
+    if (!rows.length) return <p className="text-sm" style={{ color: "#5b5670" }}>{empty}</p>;
     const top = rows.slice(0, 10);
     const extra = rows.filter((r, i) => i >= 10 && kids.includes(Number(r.userId ?? r.id)));
     return (
@@ -605,10 +625,10 @@ function ParentLeaderboards({ token, challenge, topReader, prizes }: { token: st
           const i = rows.indexOf(r);
           const mine = kids.includes(Number(r.userId ?? r.id));
           return (
-            <li key={`${r.userId ?? r.id}-${i}`} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: mine ? "rgba(255,201,60,0.14)" : "rgba(255,255,255,0.04)" }}>
-              <span className="w-7 text-center font-black" style={{ color: i < 3 ? "#ffc93c" : "#a29fb8" }}>{i + 1}</span>
+            <li key={`${r.userId ?? r.id}-${i}`} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: mine ? "#fff1c7" : "#ffffff" }}>
+              <span className="w-7 text-center font-black" style={{ color: i < 3 ? "#b4501c" : "#5b5670" }}>{i + 1}</span>
               <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{r.displayName}{mine ? " · your child" : ""}</span>
-              <span className="font-black">{Number(r.totalPoints || 0).toLocaleString()} <span className="text-xs font-semibold" style={{ color: "#a29fb8" }}>pts</span></span>
+              <span className="font-black">{Number(r.totalPoints || 0).toLocaleString()} <span className="text-xs font-semibold" style={{ color: "#5b5670" }}>pts</span></span>
             </li>
           );
         })}
@@ -618,23 +638,24 @@ function ParentLeaderboards({ token, challenge, topReader, prizes }: { token: st
   const card = "rounded-[18px] border p-4 sm:p-5";
   return <>
     <h1 className="text-[30px] font-black tracking-[-0.02em]">Leaderboards</h1>
-    <p className="-mt-2 text-[15px]" style={{ color: "#c9c5dc" }}>Readers at your child’s school. Points come from passing reading quizzes. Other children show by initials.</p>
+    <p className="-mt-2 text-[15px]" style={{ color: "#4a4560" }}>Readers at your child’s school. Points come from passing reading quizzes. Other children show by initials.</p>
     {topReader?.challenge && <TopReaderCard view={topReader} child={topReader.mine?.name} />}
     {challenge?.challenge && (
-      <section className={card} style={{ background: "#1a1020", borderColor: "#5a2a20" }}>
+      <section className={card} style={{ background: "#1a1020", borderColor: "#5a2a20", color: "#ece9f7" }}>
         <h2 className="text-lg font-extrabold">Advisory Challenge · {challengeEnded(challenge.challenge.phase) ? "over" : "prize: pizza party"}</h2>
+        {/* The standings are drawn light on dark, so this card stays dark on the Bright page. */}
         <div className="mb-3 mt-1" style={{ color: "#c9c5dc" }}><ChallengeStatus view={challenge} mineName={challenge.mine?.advisory} className="text-sm" extra={challenge.mine?.advisory ? ` Your child’s advisory is ${challenge.mine.advisory}.` : ""} /></div>
         <AdvisoryStandings view={challenge} mineName={challenge.mine?.advisory} />
       </section>
     )}
-    <section className={card} style={{ background: "#151326", borderColor: "rgba(255,255,255,0.08)" }}>
+    <section className={card} style={BRIGHT_CARD}>
       <h2 className="text-lg font-extrabold">{monthName}’s top readers{prizes ? " · prize: DoorDash food" : ""}</h2>
-      <p className="mb-3 mt-1 text-sm" style={{ color: "#c9c5dc" }}>Points from this month only. It starts over on the 1st.</p>
+      <p className="mb-3 mt-1 text-sm" style={{ color: "#4a4560" }}>Points from this month only. It starts over on the 1st.</p>
       {list(month, "No points yet this month.")}
     </section>
-    <section className={card} style={{ background: "#151326", borderColor: "rgba(255,255,255,0.08)" }}>
+    <section className={card} style={BRIGHT_CARD}>
       <h2 className="text-lg font-extrabold">School year top readers{prizes ? " · prize: AirPods" : ""}</h2>
-      <p className="mb-3 mt-1 text-sm" style={{ color: "#c9c5dc" }}>{prizes ? "All points this school year. The top reader at the end of the year wins." : "All points this school year."}</p>
+      <p className="mb-3 mt-1 text-sm" style={{ color: "#4a4560" }}>{prizes ? "All points this school year. The top reader at the end of the year wins." : "All points this school year."}</p>
       {list(year, "No points yet.")}
     </section>
   </>;
@@ -668,41 +689,40 @@ function ParentOverview({ name, token, challenge, go, prizes }: { name: string; 
   }, [token]);
   const openChild = (id: number) => { try { sessionStorage.setItem("arise_parent_child_id", String(id)); } catch { /* opens the first child */ } go("children"); };
   const sum = (k: keyof Kid) => (kids || []).reduce((n, c) => n + Number(c[k] || 0), 0);
-  const dim = "rgba(255,255,255,0.08)";
   const mine = challenge?.mine;
   return <>
     <h1 className="text-[30px] font-black tracking-[-0.02em]">{greeting()}, {name}</h1>
     <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-      {([["Readers", kids?.length, "children"], ["Total points", sum("points"), "children"], ["Quizzes passed", sum("passed"), "children"], ["Points this month", sum("month"), "leaderboard"]] as const).map(([label, value, to]) => (
-        <button key={label} type="button" onClick={() => go(to)} data-r="stat" className="flex flex-col gap-1 rounded-2xl border p-4 text-left" style={{ background: "#151326", borderColor: dim, color: "#ece9f7" }}>
-          <span className="text-[30px] font-black">{kids ? Number(value ?? 0).toLocaleString() : "…"}</span>
-          <span className="text-sm font-bold" style={{ color: "#a29fb8" }}>{label}</span>
+      {([["Readers", kids?.length, "children"], ["Total points", sum("points"), "children"], ["Quizzes passed", sum("passed"), "children"], ["Points this month", sum("month"), "leaderboard"]] as const).map(([label, value, to], i) => (
+        <button key={label} type="button" onClick={() => go(to)} data-r="stat" className="flex flex-col gap-1 rounded-2xl p-4 text-left" style={{ background: PARENT_TILES[i].bg, color: "#15131f" }}>
+          <span className="text-[30px] font-black" style={{ color: PARENT_TILES[i].ink }}>{kids ? Number(value ?? 0).toLocaleString() : "…"}</span>
+          <span className="text-sm font-bold" style={{ color: "#3f3a52" }}>{label}</span>
         </button>
       ))}
     </div>
-    <section className="flex flex-col gap-2.5 rounded-[18px] border px-5 py-[18px]" style={{ background: "#151326", borderColor: dim }}>
+    <section className="flex flex-col gap-2.5 rounded-[18px] border px-5 py-[18px]" style={BRIGHT_CARD}>
       <h2 className="text-lg font-extrabold">Your readers</h2>
       {kids && !kids.length && (
-        <div className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+        <div className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "#e3dfee" }}>
           <span className="text-[15px]">Add your child to see their reading here</span>
-          <button type="button" onClick={() => go("children")} className="min-h-[38px] rounded-[10px] border px-3 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ddd6fe" }}>Add child</button>
+          <button type="button" onClick={() => go("children")} className="min-h-11 whitespace-nowrap rounded-xl px-3.5 text-sm font-extrabold" style={{ background: "#6d3df5", color: "#ffffff" }}>Add child</button>
         </div>
       )}
       {(kids || []).map((k) => (
-        <div key={k.id} className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+        <div key={k.id} className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "#e3dfee" }}>
           <span className="text-[15px]"><b>{k.displayName}</b> · {k.points.toLocaleString()} points · {k.passed} {k.passed === 1 ? "quiz" : "quizzes"} passed</span>
-          <button type="button" onClick={() => openChild(k.id)} className="min-h-[38px] rounded-[10px] border px-3 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ddd6fe" }}>Open</button>
+          <button type="button" onClick={() => openChild(k.id)} className="min-h-11 rounded-xl border px-3.5 text-sm font-bold" style={{ borderColor: "#e3dfee", background: "#ffffff", color: "#5a2fd9" }}>Open</button>
         </div>
       ))}
-      {prizes && <div className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+      {prizes && <div className="flex items-center justify-between gap-3 border-t py-2.5" style={{ borderColor: "#e3dfee" }}>
         <span className="text-[15px]">See what your reader can win</span>
-        <button type="button" onClick={() => go("prizes")} className="min-h-[38px] rounded-[10px] border px-3 text-sm font-bold" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ddd6fe" }}>Open</button>
+        <button type="button" onClick={() => go("prizes")} className="min-h-11 rounded-xl border px-3.5 text-sm font-bold" style={{ borderColor: "#e3dfee", background: "#ffffff", color: "#5a2fd9" }}>Open</button>
       </div>}
     </section>
     {challenge?.challenge && (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border px-5 py-[18px]" style={{ background: "#1f1418", borderColor: "#5a2a20" }} data-testid="parent-challenge-card">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border px-5 py-[18px]" style={{ background: "#fff6e0", borderColor: "#f5d48a" }} data-testid="parent-challenge-card">
         <div className="flex flex-col gap-1">
-          <span className="text-sm font-extrabold" style={{ color: "#ffc93c" }}>Advisory Challenge · Oct 20 – Nov 19</span>
+          <span className="text-sm font-extrabold" style={{ color: "#8a5a00" }}>Advisory Challenge · Oct 20 – Nov 19</span>
           <span className="text-[17px] font-extrabold">{mine?.advisory && mine.rank
             ? (challenge.standings.some((s) => s.points > 0) ? `Your child’s advisory is in ${ordinal(mine.rank)} place of ${challenge.standings.length}` : `Your child’s advisory, ${mine.advisory}, starts at 0`)
             : `${challenge.standings.length} advisories are racing for a pizza party`}</span>
