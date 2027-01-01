@@ -16,3 +16,9 @@ test("What's new asks nobody who is signed in to sign in as an administrator", (
   assert.ok(!src.includes("Own this website?"));
   assert.ok(!src.includes("Switch to admin"));
 });
+
+test("a child's page for parents has no Reading Club sign-up card (the owner, Dec 31, 2026)", () => {
+  const src = readFileSync("client/src/components/family-hub/Reader.tsx", "utf8");
+  assert.ok(!src.includes('title="A.R.I.S.E. Reading Club"'));
+  assert.ok(!src.includes("for the Reading Club"));
+});

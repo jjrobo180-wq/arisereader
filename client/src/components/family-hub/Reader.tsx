@@ -16,7 +16,7 @@ import { ParentBehaviorCard } from "@/components/ClassBehaviorCards";
 import HubPlayTime from "@/components/hub-pieces/HubPlayTime";
 import HubCameraQuizzes from "@/components/hub-pieces/HubCameraQuizzes";
 import { HubPrizeBoard, HubPrizeManager } from "@/components/hub-pieces/HubPrizes";
-import { Empty, Label, Modal, PageHead, Panel, Toggle, inputClass, plain, primary, soft } from "./ui";
+import { Empty, Label, Modal, PageHead, Panel, Toggle, inputClass, plain, primary } from "./ui";
 
 type Child = { id: number; displayName: string; username: string; isEyeGazeUser: boolean; teacherId: number | null };
 type QuizResult = { bookId: number; title: string; author: string; coverUrl: string | null; score: number; total: number; pointsEarned: number; passed: boolean; completedAt: string };
@@ -172,10 +172,6 @@ export default function Reader({ say, night = false }: { say: (message: string) 
                   {Array.isArray(growth.skillSummary) && growth.skillSummary.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{growth.skillSummary.map((s: any, i: number) => <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-600">{s.skillName}: {s.correct}/{s.total}</span>)}</div>}
                   <p className="mt-3 text-xs text-slate-500">A snapshot of reading skills, not a grade.</p>
                 </Panel>}
-                <Panel eyebrow="Club" title="A.R.I.S.E. Reading Club" right={<Users size={18} className="text-amber-500" />}>
-                  <p className="text-sm text-slate-600">Sign up {child!.displayName} for the Reading Club.</p>
-                  <button type="button" onClick={() => { window.location.hash = "#/reading-club"; }} className={soft + " mt-3"}>Sign up</button>
-                </Panel>
               </aside>
             </div>
             <CameraPanel childId={child!.id} name={child!.displayName} />
