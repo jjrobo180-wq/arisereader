@@ -906,6 +906,9 @@ footer .bot p{max-width:820px}footer .bot a{text-decoration:none;white-space:now
  // from the address, and let in-page links scroll without adding one.
  const sectionId=h=>/^#[A-Za-z][\w-]*$/.test(h||'')?h.slice(1):'';
  const plainAddress=()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}};
+ // Every visit starts at the top, so the tour looks the same each time (the owner, Jan 1, 2027: "different results
+ // each time I load the page"); an address with a section (#pricing) still opens there.
+ try{ if('scrollRestoration' in history) history.scrollRestoration='manual'; }catch(e){}
  const startAt=sectionId(location.hash);
  if(startAt&&document.getElementById(startAt)){ const go=()=>{const t=document.getElementById(startAt);if(t)t.scrollIntoView({block:'start'})}; go();plainAddress(); if(document.readyState!=='complete')window.addEventListener('load',go,{once:true}); setTimeout(go,300); }
  document.addEventListener('click',e=>{ const a=e.target&&e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a||e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return; const id=sectionId(a.getAttribute('href'));const t=id&&document.getElementById(id); if(!t)return; e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});plainAddress(); });
@@ -1142,85 +1145,79 @@ const placeStops = () => { const on = snapOn(); document.documentElement.classLi
   const R = range(), pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   stops.forEach((m, i) => { m.style.top = (R * (HOLDS[i] - P0) / (1 - P0) - pinTop() + pad).toFixed(0) + 'px'; }); };
 placeStops(); addEventListener('load', placeStops);
-// Trackpads and mouse wheels: one swipe, one device, however big or small (the owner, Jan 1, 2027: swipes skipped
-// devices or did nothing). While the tour is on screen, a swipe moves the page to the next device's stop in about
-// half a second. The swipe's own coasting after the finger lifts is part of the same swipe, so it never carries on
-// to another device; a new swipe, even during the move, goes on to the one after. Before the first device and after
-// the last one the page scrolls as usual, so the tour is never a trap and the page never freezes.
+// The tour is a slideshow (the owner, Jan 1, 2027: "each device should be seen, it should be the same result every
+// time"). It keeps its own count of which device is showing, instead of guessing from where the page happens to be,
+// so the same swipes always give the same devices in the same order: the lineup, MacBook, iPhone, iPad, iPhone Duo,
+// Apple Watch, TV, Vision Pro, the fridge, then the lineup again.
+// One swipe (wheel, trackpad or finger) or one key press (arrows, Page Up/Down, space) moves exactly one device. A
+// trackpad keeps sending scroll events for a second or more after the fingers lift; those are the same swipe, so a
+// new step only starts after a short pause with no scrolling. Nothing is ever skipped.
+// Up from the lineup or down from the last stop, the page moves on by most of a screen, so the tour is never a trap.
 {
   const holdY = i => startY() + range() * (HOLDS[i] - P0) / (1 - P0);
-  let goal = -1, anim = null, gLast = 0, gAbs = 0, gDir = 0, gStart = 0, gMode = '', gIn = false;
-  const last = HOLDS.length - 1;
-  const near = () => { const y = scrollY; let b = 0; HOLDS.forEach((_, i) => { if (Math.abs(holdY(i) - y) < Math.abs(holdY(b) - y)) b = i; }); return b; };
-  // each move takes a little over a second and eases in and out (the owner, Jan 1, 2027: "slow down the transitions")
-  const MOVE_MS = 1250;
-  const moveTo = (i, y) => { goal = i; const from = scrollY, to = Math.round(y ?? holdY(i)), t0 = performance.now(), d = reduce ? 0 : MOVE_MS;
-    cancelAnimationFrame(anim); const run = t => { const k = d ? Math.min(1, (t - t0) / d) : 1, e = eio(k);
+  const last = HOLDS.length - 1, MOVE_MS = 1250, QUIET = 350;
+  let cur = -1, anim = null, gLast = 0;
+  const moveTo = (i, y) => { const from = scrollY, to = Math.round(y ?? holdY(i)), t0 = performance.now(), d = MOVE_MS;
+    cancelAnimationFrame(anim);
+    const run = t => { const k = Math.min(1, (t - t0) / d), e = eio(k);
       scrollTo({ top: from + (to - from) * e, behavior: 'instant' }); /* the page's smooth scrolling would lag behind and stop short */
       anim = k < 1 ? requestAnimationFrame(run) : null; }; anim = requestAnimationFrame(run); };
-  // within a few dozen pixels of a stop counts as on it, so no swipe is spent just settling onto one
-  const NEAR = 60;
-  const inTour = () => { const y = scrollY; return y >= holdY(0) - NEAR && y <= holdY(last) + NEAR; };
-  // the device the page is on, or on its way to
-  const here = () => (anim ? goal : near());
-  const onStop = () => !!anim || Math.abs(scrollY - holdY(near())) < NEAR;
+  // the tour's stretch of the page: from half a screen above the lineup to just past the last stop
+  const inTour = () => { const y = scrollY; return y >= holdY(0) - innerHeight * .5 && y <= holdY(last) + 40; };
+  // Which device is showing, when the count doesn't know yet (the page was scrolled some other way, a link, a reload):
+  // above the first stop counts as the lineup; otherwise the last stop the page has reached.
+  const where = () => { const y = scrollY; if (y < holdY(0) + 4) return 0; let i = 0; HOLDS.forEach((_, k) => { if (holdY(k) <= y + 4) i = k; }); return i; };
+  const step = dir => {
+    const at = anim ? cur : (cur >= 0 && Math.abs(scrollY - holdY(cur)) < 8 ? cur : where());
+    touched = true;
+    if (dir < 0 && at === 0) { cur = -1; moveTo(0, Math.max(0, holdY(0) - innerHeight * .85)); return; }
+    if (dir > 0 && at === last) { cur = -1; moveTo(last, holdY(last) + innerHeight * .85); return; }
+    cur = Math.max(0, Math.min(last, at + dir)); moveTo(cur);
+  };
+  // a swipe is "in the tour" if it starts there, or while a move is going on
+  const takes = () => !auto && (inTour() || !!anim);
   addEventListener('wheel', ev => {
-    if (snapOn() || auto || ev.ctrlKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
-    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * innerHeight : ev.deltaY;
-    if (!dy) return;
-    const now = performance.now(), dir = Math.sign(dy), abs = Math.abs(dy);
-    // a new swipe: a pause, the other way, or a fresh push while the last one was still coasting down
-    const fresh = now - gLast > 200 || dir !== gDir || (now - gStart > 180 && abs > gAbs * 1.6 + 6);
-    gLast = now; gAbs = fresh ? abs : Math.min(gAbs, abs) * .6 + abs * .4;
-    if (fresh) {
-      gDir = dir; gStart = now; gIn = inTour() || !!anim;
-      const at = here();
-      // outside the tour, or leaving it (up from the first device, down from the last): the page scrolls as usual
-      if (!gIn || (onStop() && ((dir < 0 && at === 0) || (dir > 0 && at === last)))) { gMode = 'page'; return; }
-      gMode = 'step';
-      let next;
-      if (onStop()) next = at + dir;
-      else if (dir > 0) next = HOLDS.findIndex((_, i) => holdY(i) > scrollY + 3);
-      else { next = 0; HOLDS.forEach((_, i) => { if (holdY(i) < scrollY - 3) next = i; }); }
-      moveTo(Math.max(0, Math.min(last, next < 0 ? last : next)));
-      ev.preventDefault(); touched = true; return;
-    }
-    if (gMode === 'page') {
-      // a swipe that started outside and coasts into the tour stops on the first device it reaches
-      if (!gIn && inTour() && scrollY > holdY(0) - 2 && scrollY < holdY(last) + 2) { gMode = 'step'; gIn = true; moveTo(near()); ev.preventDefault(); touched = true; }
+    if (ev.ctrlKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
+    const now = performance.now(), fresh = now - gLast > QUIET; gLast = now;
+    if (!takes()) return;               // outside the tour the page scrolls as usual
+    ev.preventDefault();                // inside it the page only moves a device at a time
+    if (anim) return;                   // a move is going on: it finishes before the next one starts
+    if (!fresh) {                       // the same swipe still coasting: already used
+      // a swipe that started above or below the tour and coasts into it stops on the nearest stop, not half way
+      if (!anim && cur < 0) { cur = where(); moveTo(cur); }
       return;
     }
-    // the same swipe, still coasting: it already moved one device, so the rest of it is used up here
-    ev.preventDefault();
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * innerHeight : ev.deltaY;
+    if (dy) step(Math.sign(dy));
   }, { passive: false });
-  // Touch screens: one swipe, one device. While the tour is on screen the page doesn't scroll under the finger; a swipe
-  // up or down moves to the next or previous device. Up from the first device or down from the last, the page moves on
-  // by most of a screen, so the tour is never a trap. A flick that starts above or below the tour and coasts into it
-  // stops on the first (or last) device instead of racing through them.
+  // keys: one press, one device (typing in a box is left alone)
+  addEventListener('keydown', ev => {
+    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || !takes()) return;
+    const t = ev.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(t.tagName))) return;
+    const dir = { ArrowDown: 1, PageDown: 1, ' ': ev.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[ev.key];
+    if (!dir) return; ev.preventDefault(); if (!ev.repeat && !anim) step(dir);
+  });
+  // touch screens: one swipe, one device; the page doesn't scroll under the finger while the tour is on screen
   let tY = 0, tX = 0, tMode = '', finger = false, lastY = scrollY;
   const coarse = () => matchMedia('(pointer: coarse)').matches;
-  addEventListener('touchstart', ev => { finger = true; tMode = auto || ev.touches.length !== 1 || !(inTour() || anim) ? 'page' : 'wait';
+  addEventListener('touchstart', ev => { finger = true; tMode = ev.touches.length !== 1 || !takes() ? 'page' : 'wait';
     if (ev.touches.length) { tY = ev.touches[0].clientY; tX = ev.touches[0].clientX; } }, { passive: true });
   addEventListener('touchmove', ev => {
-    if (tMode === 'page' || tMode === 'done') { if (tMode === 'done' && ev.cancelable) ev.preventDefault(); return; }
+    if (tMode === 'page') return;
     if (ev.cancelable) ev.preventDefault(); // decide from the very first move, or the page starts scrolling and can't be stopped
+    if (tMode === 'done') return;
     const dy = tY - ev.touches[0].clientY, dx = tX - ev.touches[0].clientX;
     if (Math.abs(dy) < 14 || Math.abs(dx) > Math.abs(dy) * 1.2) return;
-    const dir = Math.sign(dy), at = here(); tMode = 'done'; touched = true;
-    if (onStop() && dir < 0 && at === 0) { goal = -1; moveTo(0, Math.max(0, holdY(0) - innerHeight * .85)); return; }
-    if (onStop() && dir > 0 && at === last) { goal = -1; moveTo(last, holdY(last) + innerHeight * .85); return; }
-    let next;
-    if (onStop()) next = at + dir;
-    else if (dir > 0) next = HOLDS.findIndex((_, i) => holdY(i) > scrollY + 3);
-    else { next = 0; HOLDS.forEach((_, i) => { if (holdY(i) < scrollY - 3) next = i; }); }
-    moveTo(Math.max(0, Math.min(last, next < 0 ? last : next)));
+    tMode = 'done'; if (!anim) step(Math.sign(dy));
   }, { passive: false });
-  ['touchend', 'touchcancel'].forEach(t => addEventListener(t, ev => { if (!ev.touches || !ev.touches.length) { finger = false; if (tMode !== 'done') tMode = ''; } }, { passive: true }));
+  ['touchend', 'touchcancel'].forEach(t => addEventListener(t, ev => { if (!ev.touches || !ev.touches.length) { finger = false; tMode = ''; } }, { passive: true }));
+  // a phone flick that starts above or below the tour and coasts into it stops on the first (or last) stop
   addEventListener('scroll', () => { const y = scrollY, a = holdY(0), b = holdY(last);
     if (coarse() && !finger && !anim && !auto) {
-      if (lastY < a - 2 && y > a + 2) moveTo(0, a);          // coasting down into the tour: stop on the first device
-      else if (lastY > b + 2 && y < b - 2) moveTo(last, b);  // coasting up into it: stop on the last one
+      if (lastY < a - 2 && y > a + 2) { cur = 0; moveTo(0, a); }
+      else if (lastY > b + 2 && y < b - 2) { cur = last; moveTo(last, b); }
     }
+    if (!anim && cur >= 0 && Math.abs(y - holdY(cur)) > 8) cur = -1; // moved some other way: work it out again next time
     lastY = scrollY; }, { passive: true });
 }
 addEventListener('resize', () => { pinT = null; layout(); paint(curP); placeStops(); });
