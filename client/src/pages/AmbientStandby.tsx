@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ALARM_DEFAULT, SNOOZE_MIN, cleanAlarm, nextAlarm, ringingNow, untilText, type NightAlarm } from "@shared/nightAlarm";
+import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { BriefcaseBusiness, CalendarDays, Check, ChevronDown, Cloud, CloudDrizzle, CloudRain, CloudSnow, CloudSun, CloudLightning, Droplets, Home, LayoutGrid, MapPin, Maximize2, Minimize2, Moon, Pause, Play, RefreshCw, Settings2, Sun, Volume2, VolumeX, Waves, Wind, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
@@ -24,11 +26,32 @@ type Prefs = {
   minutes: number; showClock: boolean; keepAwake: boolean;
   theme: ThemeId | NightSceneId | (string & {}); motion: boolean; videoUrl: string; kites: number; breeze: number; strings: boolean; layout: Layout; hour24: boolean; seconds: boolean;
   font: "modern" | "elegant"; soundscape: Soundscape; sleepScene: SleepScene; nightDim: boolean; autoHide: boolean;
+  /** The wake-up alarm (shared/nightAlarm.ts, Dec 31, 2026). */
+  alarm?: NightAlarm;
 };
 const DEFAULT: Prefs = {
   city: "", coords: "", unit: "F", mode: "standby", source: "life", quality: "cinematic", rain: 80, sound: 55, thunder: false, wind: false, minutes: 60, showClock: true, keepAwake: true,
   theme: "festival", motion: true, videoUrl: "", kites: 7, breeze: 50, strings: true, layout: "full", hour24: false, seconds: false, font: "modern", soundscape: "rain", sleepScene: "rain", nightDim: true, autoHide: true,
 };
+/** One soft chime; louder each time while the alarm rings. */
+function chime(volume: number) {
+  try {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext; const ctx = new Ctx();
+    [523.25, 659.25, 783.99].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
+      const t0 = ctx.currentTime + i * 0.18; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(volume, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+      o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 1.7); });
+    window.setTimeout(() => void ctx.close(), 2600);
+  } catch { /* no sound here */ }
+}
+/** The alarm on the phone: one repeating notification for each day it rings (ids 980000 to 980006). */
+async function scheduleAlarm(a: NightAlarm) {
+  if (!isNativeApp()) return;
+  const call = (m: string, o?: unknown) => nativeCall(/localnotif/i, "LocalNotifications", m, o).catch(() => {});
+  await call("cancel", { notifications: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ id: 980_000 + d })) });
+  if (!a.on) return;
+  const [hour, minute] = a.time.split(":").map(Number);
+  await call("schedule", { notifications: a.days.map((d) => ({ id: 980_000 + d, title: "Good morning", body: "Your Night Clock alarm.", schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, extra: { url: "/#/ambient?mode=standby" } })) });
+}
 const ICON = { clear: Sun, clouds: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning, fog: CloudDrizzle };
 const SOUNDS: { id: Soundscape; label: string; line: string }[] = [
   { id: "rain", label: "Rain", line: "Rain against the window. A quiet moment that belongs entirely to you." },
@@ -317,6 +340,24 @@ export default function AmbientStandby() {
   const sound = useSoundscape();
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   const update = (p: Partial<Prefs>) => setPrefs(s => ({ ...s, ...p }));
+  // ── The wake-up alarm ──
+  const alarm = cleanAlarm(prefs.alarm);
+  const [ringing, setRinging] = useState(false);
+  const [snoozeUntil, setSnoozeUntil] = useState(0);
+  const [stoppedDay, setStoppedDay] = useState(() => { try { return localStorage.getItem("arise-night-alarm-stopped") || ""; } catch { return ""; } });
+  const setAlarm = (p: Partial<NightAlarm>) => { const next = cleanAlarm({ ...alarm, ...p }); update({ alarm: next }); void scheduleAlarm(next); };
+  useEffect(() => {
+    const check = () => setRinging(ringingNow(alarm, new Date(), stoppedDay, snoozeUntil));
+    check(); const t = window.setInterval(check, 10_000); return () => window.clearInterval(t);
+  }, [alarm.on, alarm.time, alarm.days.join(), stoppedDay, snoozeUntil]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ringing) return;
+    let n = 0; const ring = () => { n++; chime(Math.min(0.5, 0.06 + n * 0.03)); };
+    ring(); const t = window.setInterval(ring, 2600); return () => window.clearInterval(t);
+  }, [ringing]);
+  const stopAlarm = () => { const d = new Date().toLocaleDateString("en-CA"); setStoppedDay(d); try { localStorage.setItem("arise-night-alarm-stopped", d); } catch { /* not kept */ } setRinging(false); };
+  const snooze = () => { setSnoozeUntil(Date.now() + SNOOZE_MIN * 60_000); setRinging(false); };
+  const nextRing = nextAlarm(alarm);
   const city = prefs.city.trim();
   const immersive = full || focus;
   const sleeping = prefs.mode === "sleep";
@@ -519,6 +560,11 @@ export default function AmbientStandby() {
   ].join(" ");
 
   return <main className={rootClass} data-testid="arise-standby">
+    {ringing && <div className="ambient-alarm" role="alertdialog" aria-label="Alarm" data-testid="standby-alarm">
+      <p className="ambient-alarm-time">{new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
+      <p className="ambient-alarm-words">Good morning</p>
+      <div className="ambient-alarm-btns"><button type="button" onClick={snooze} data-testid="standby-snooze">Snooze {SNOOZE_MIN} min</button><button type="button" className="is-stop" onClick={stopAlarm} data-testid="standby-stop">Stop</button></div>
+    </div>}
     {!kiteTheme && !nightId && <div className="ambient-photo" aria-hidden="true" />}
     <div className="ambient-wash" aria-hidden="true" />
     {nightId
@@ -612,6 +658,14 @@ export default function AmbientStandby() {
     {tip && <div className="ambient-tip" role="status" onClick={() => setTip("")}>{tip}</div>}
     {settingsOpen && <div className="ambient-settings-overlay" onClick={() => setSettingsOpen(false)}><aside className="ambient-settings" onClick={e => e.stopPropagation()} aria-label="Standby settings"><div className="ambient-settings-head"><div><small>MAKE IT YOURS</small><h2>Standby settings</h2></div><button className="ambient-icon-action" aria-label="Close settings" onClick={() => setSettingsOpen(false)}><X size={19} /></button></div>
       <div className="ambient-settings-scroll">
+        <h3 className="ambient-settings-section">Wake-up alarm</h3>
+        <div className="ambient-alarm-set" data-testid="standby-alarm-settings">
+          <label className="ambient-alarm-row"><span>Alarm</span><input type="checkbox" checked={alarm.on} onChange={(e) => setAlarm({ on: e.target.checked })} data-testid="standby-alarm-on" /></label>
+          <label className="ambient-alarm-row"><span>Time</span><input type="time" value={alarm.time} onChange={(e) => e.target.value && setAlarm({ time: e.target.value, on: true })} data-testid="standby-alarm-time" /></label>
+          <div className="ambient-alarm-days" role="group" aria-label="Days">{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <button key={i} type="button" aria-pressed={alarm.days.includes(i)} aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][i]}
+            onClick={() => setAlarm({ days: alarm.days.includes(i) ? alarm.days.filter((x) => x !== i) : [...alarm.days, i] })}>{d}</button>)}</div>
+          <p className="ambient-alarm-note">{nextRing ? `Rings ${nextRing.toLocaleDateString([], { weekday: "long" })} at ${nextRing.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${untilText(nextRing)}. On the phone it rings even with the app closed; here the screen brightens like a sunrise.` : "Off. Pick a time and the days it rings."}</p>
+        </div>
         <h3 className="ambient-settings-section">Scene</h3>
         {SCENE_GROUPS.map(group => <div key={group.label} role="group" aria-label={group.label}>
           <h4 className="ambient-scene-group">{group.label}{group.label === "Night scenery" && <small>Real photographs</small>}{group.label === "Long scenes" && <small>10+ minutes, never the same twice in a row</small>}{group.label === "Short video loops" && <small>Single 4K clips on repeat</small>}</h4>
