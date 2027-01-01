@@ -16,7 +16,8 @@ export function keepNativeSession(value: string | null): void {
 }
 
 /** Before the app draws: when the web view lost its saved sign-in, put back the keychain's. At most `waitMs`. */
-export async function restoreNativeSession(waitMs = 800): Promise<void> {
+// The first start after an update can take a moment to reach the keychain, so it gets up to 2.5 seconds (was 0.8).
+export async function restoreNativeSession(waitMs = 2500): Promise<void> {
   if (!native() || readSessionBackup()) return;
   try {
     const got = await Promise.race([

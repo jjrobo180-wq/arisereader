@@ -425,7 +425,9 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
         {/* Its own row above Home's first card (Dec 13, 2026: it was pulled up under the banner and hidden behind it).
             Where Home has its big "Home" title (the quiet and phone looks), it sits on the title's row instead, so there's
             no empty row of space between the title and the first card (Dec 23, 2026: "fix this plain gap extra space"). */}
-        {titleSlot ? createPortal(editTop, titleSlot) : <div className="relative z-10 flex justify-end">{editTop}</div>}
+        {/* The Tile look has no Edit button: hold any tile to move, add or remove things (the owner, Jan 1, 2027: "get
+            rid of that edit button and just allow users to hold down to edit"). */}
+        {isTiles ? null : titleSlot ? createPortal(editTop, titleSlot) : <div className="relative z-10 flex justify-end">{editTop}</div>}
         {frame(<div className={gridClass} data-testid="home-grid">
           {isTiles ? orderTiles(naturalKeys(shown), layout.tileOrder).map((key) => {
             const at = isTileKey(key) ? tileAt(key, shown.length) : null;
@@ -628,7 +630,9 @@ function TileFace({ label, icon, color, size, sub, badge, faces, photos, body }:
   // The facts, then the plain picture once, like a live tile flipping back to its icon.
   const at = useCycle(facts.length ? facts.length + 1 : 0, label), face = facts[at];
   const shot = useCycle(photos?.length ?? 0, `${label}-photo`, 6500);
-  const sheen = <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/10" />;
+  // Drawn with an inline gradient, not Tailwind's from-white: night mode turns every [class*="from-white"] into a solid
+  // dark surface (todoNight.css), which laid a grey sheet over each colored tile and dimmed its words (Jan 1, 2027).
+  const sheen = <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: "linear-gradient(to bottom right, rgba(255,255,255,.15), transparent, rgba(0,0,0,.1))" }} />;
   const badgeEl = badge ? <span className="absolute right-1.5 top-1.5 z-10 min-w-[18px] rounded-full bg-white px-1 text-center text-[10px] font-bold leading-[18px] text-slate-900">{badge > 99 ? "99+" : badge}</span> : null;
   const name = <span className={`block font-semibold leading-tight ${size === "small" ? "truncate text-[10px] sm:text-xs" : "line-clamp-2 text-sm sm:text-base"}`}>{label}</span>;
 
@@ -654,7 +658,7 @@ function TileFace({ label, icon, color, size, sub, badge, faces, photos, body }:
             {face.big && <span className="block truncate font-light leading-none tracking-tight tabular-nums" style={{ fontSize: bigSize(face.big, size) }}>{face.big}</span>}
             {size !== "small" && <span className="mt-1.5 line-clamp-2 block text-sm leading-snug text-white/90 sm:text-base">{face.text}</span>}
           </span>
-        : <span key="icon" className={`${facts.length ? "tile-in " : ""}relative inline-flex ${px} [&_svg]:text-white`}>{icon}</span>}
+        : <span key="icon" className={`${facts.length ? "tile-in " : ""}relative inline-flex ${px} [&_svg]:text-white [&_*]:!bg-transparent [&_*]:!bg-none [&_*]:!shadow-none [&_*]:!ring-0`} data-tile-icon="">{icon}</span>}
       <span className="relative block w-full min-w-0">
         {name}
         {sub && size === "large" && <span className="mt-0.5 line-clamp-2 block text-xs text-white/85 sm:text-sm">{sub}</span>}

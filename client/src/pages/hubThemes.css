@@ -247,3 +247,13 @@ html body .hub-theme-tile:not(:where(.todo-night, .hub-night)) [data-td-tile] [d
 .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-600, .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-500 { background-color: #0072ac; }
 .hub-theme-tile:not(:where(.todo-night, .hub-night)) .text-violet-500 { color: #005f8f; }
 .hub-theme-tile:not(:where(.todo-night, .hub-night)) .bg-violet-400 { background-color: #00a2e8; }
+
+/* ── Tile: one black from the top of the screen to the bottom at night (the owner, Jan 1, 2027: "in dark mode it shows
+   two tones of black/grey ... look at the very top"). The hub's night stylesheet (todoNight.css) paints .todo-night
+   #191919 and can load after this file, so Tile's page color is set with more weight here, and on the page behind the
+   hub (html and body, seen above and below the hub and behind pop-ups), which lib/nightChrome.ts colors inline. ── */
+html body .hub-theme-tile:where(.todo-night, .hub-night) { background-color: #0a0a0a; }
+html body .hub-theme-tile:where(.todo-night, .hub-night) main[data-tour] { background-color: transparent; }
+html:has(.hub-theme-tile:where(.todo-night, .hub-night)), html:has(.hub-theme-tile:where(.todo-night, .hub-night)) body { background-color: #0a0a0a !important; }
+html body .hub-theme-tile:not(:where(.todo-night, .hub-night)) { background-color: #ffffff; }
+html:has(.hub-theme-tile:not(:where(.todo-night, .hub-night))), html:has(.hub-theme-tile:not(:where(.todo-night, .hub-night))) body { background-color: #ffffff !important; }

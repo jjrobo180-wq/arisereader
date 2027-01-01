@@ -56,3 +56,15 @@ test("the strip behind the clock looks again right before the next frame after a
   assert.match(s, /const pending = timer; \/\/ a look already booked stays booked\n\s*run\(\);\n\s*if \(pending\) timer = pending;/);
   assert.match(s, /if \(now - lastChange > 120\) confirmFrom = now;/);
 });
+
+// Jan 1, 2027, the owner: grey tiles with words that can barely be seen, two icons in one tile, two tones of black at
+// the top, and "get rid of that edit button and just allow users to hold down to edit".
+test("Tile fixes: colored tiles at night, one icon per tile, one black page, hold to edit", () => {
+  const home = readFileSync("client/src/components/teacher-hub/HubHomeEdit.tsx", "utf8");
+  assert.doesNotMatch(home, /from-white\/15 via-transparent to-black\/10/, "the sheen isn't a Tailwind from-white gradient (night mode turns those grey)");
+  assert.match(home, /backgroundImage: "linear-gradient\(to bottom right, rgba\(255,255,255,\.15\), transparent, rgba\(0,0,0,\.1\)\)"/);
+  assert.match(home, /\[&_\*\]:!bg-transparent \[&_\*\]:!bg-none/, "a plugin's mark shows as one plain picture");
+  assert.match(home, /\{isTiles \? null : titleSlot \? createPortal\(editTop, titleSlot\)/, "no Edit button on Tile; hold a tile");
+  const css = readFileSync("client/src/pages/hubThemes.css", "utf8");
+  assert.match(css, /html body \.hub-theme-tile:where\(\.todo-night, \.hub-night\) \{ background-color: #0a0a0a; \}/);
+});

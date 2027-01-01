@@ -100,3 +100,40 @@
 .plm-sg-drag .plm-sg-tile { transform: scale(1.12); opacity: .85; animation: none; }
 .plm-sg-drag { z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .plm-sg-drag .plm-sg-tile { transform: none; } }
+
+/* ─── Night (the owner, Jan 1, 2027): Simple keeps its own More sheet and plugin grid at night, in black and white,
+   instead of switching to the Night menu (shared/hubLayout.ts phoneLookOf). ───────────────────────────────────── */
+[data-phone-look="simple"][data-phone-night] { background: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]), html:has([data-phone-look="simple"][data-phone-night]) body { background: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .simple-bar { background: #000000; border-top-color: #262626; }
+html:has([data-phone-look="simple"][data-phone-night]) .simple-bar > button { color: #9a9a9a; }
+html:has([data-phone-look="simple"][data-phone-night]) .simple-bar > button[aria-current="page"] { color: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) .simple-add { background: #ffffff; color: #000000; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+html:has([data-phone-look="simple"][data-phone-night]) :is(.simple-bar > button, .simple-add):focus-visible { outline-color: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) [data-simple-more] button span[class*="text-slate-500"] { color: #f2f2f2 !important; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple .plm-panel { background: #1c1c1e !important; color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple .plm-panel .plm-more { background: #ffffff !important; color: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple .plm-panel .plm-more-icon { background: rgba(0, 0, 0, .1); }
+html:has([data-phone-look="simple"][data-phone-night]) :is([data-phone-look="simple"], [data-quiet-look="simple"]) .apc { background: #1c1c1e; border-color: #2c2c2e; color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) :is([data-phone-look="simple"], [data-quiet-look="simple"]) .apc .apc-open { background: #ffffff !important; color: #000000 !important; }
+html:has([data-phone-look="simple"][data-phone-night]) :is([data-phone-look="simple"], [data-quiet-look="simple"]) .apc-mark { background: #2c2c2e; }
+html:has([data-phone-look="simple"][data-phone-night]) :is([data-phone-look="simple"], [data-quiet-look="simple"]) .apc-mark svg { stroke: #f2f2f2; }
+/* the plugin grid */
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple-grid .plm-sg-panel { background: #1c1c1e; color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-title { color: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) :is(.plm-sg-edit, .plm-sg-close) { background: #2c2c2e; color: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-edit[aria-pressed="true"] { background: #ffffff; color: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple-grid .plm-sg-hub { color: #a1a1a6; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple-grid .plm-sg-hub .quiet-ws-mark { background: #ffffff; color: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple-grid .plm-hub-drop { background: #2c2c2e; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-search { background: #2c2c2e; color: #a1a1a6; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-simple-grid .plm-sg-inbox { background: #2c2c2e !important; color: #ffffff !important; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-hint { color: #a1a1a6; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-tile { color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-icon { background: #2c2c2e; color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-icon svg { color: #f2f2f2; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-tile[aria-current="page"] .plm-sg-icon { background: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-tile[aria-current="page"] .plm-sg-icon svg { color: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-badge { background: #ffffff; color: #000000; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-add { background: #1c1c1e; border-color: #3a3a3c; color: #ffffff; }
+html:has([data-phone-look="simple"][data-phone-night]) .plm-sg-panel :is(button):focus-visible { outline-color: #ffffff; }

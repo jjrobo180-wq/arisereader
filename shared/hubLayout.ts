@@ -395,7 +395,9 @@ export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): Pho
   // Spotlight keeps its own menu at night too, in its night colors.
   // Launcher is dark already: it keeps its own look at night.
   // Marquee has its own night colors (they are the prototype; day is its light twin).
-  if (night) return menuLook === "lilac" || menuLook === "spotlight" || menuLook === "launcher" || menuLook === "marquee" ? menuLook : "night";
+  // Simple keeps its own menu and plugin grid at night too, in black (the owner, Jan 1, 2027: "in dark mode it switches
+  // the menu look and the plugin drawer"; simple.css has its night colors).
+  if (night) return menuLook === "lilac" || menuLook === "spotlight" || menuLook === "launcher" || menuLook === "marquee" || menuLook === "simple" ? menuLook : "night";
   if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail" || menuLook === "spotlight" || menuLook === "simple" || menuLook === "launcher" || menuLook === "marquee") return menuLook;
   return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }

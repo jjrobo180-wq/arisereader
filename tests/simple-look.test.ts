@@ -13,7 +13,7 @@ test("White is a look people can pick, in Customize and in setup, and is kept wh
   assert.ok(SETUP_LOOKS.some((l) => l.id === "simple" && l.kind === "menu"), "setup's Choose your look");
   assert.equal(cleanLayout({ menuLook: "simple" }).menuLook, "simple");
   assert.equal(phoneLookOf("simple", false), "simple");
-  assert.equal(phoneLookOf("simple", true), "night", "night mode keeps the Night look");
+  assert.equal(phoneLookOf("simple", true), "simple", "night mode keeps Simple's own menu and plugin grid, in black");
   assert.equal(PHONE_ACCENT.simple, "#111111");
   assert.ok(existsSync(new URL("../client/public/setup2/look-simple.webp", import.meta.url)), "setup's picture");
   assert.ok(existsSync(new URL("../client/public/setup-looks/simple.jpg", import.meta.url)), "the real screenshot");
@@ -54,4 +54,10 @@ test("White's plugins menu is an app grid: big square buttons with names, Edit t
   const simple = menu.slice(menu.indexOf('if (look === "simple") {'));
   assert.ok(simple.indexOf(">Add more plugins</button>") < simple.indexOf('className={`plm-sg-grid'), "Add more plugins is at the top, above the plugins");
   assert.match(read("client/src/simple.css"), /\.plm-sg-grid \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/);
+});
+
+// Jan 1, 2027, the owner: "in dark mode it switches the menu look and the plugin drawer etc??! Fix that".
+test("Simple at night: the same More sheet and plugin grid, in black", () => {
+  const css = readFileSync("client/src/simple.css", "utf8");
+  for (const sel of ['[data-phone-look="simple"][data-phone-night] { background: #000000; }', ".plm-simple-grid .plm-sg-panel { background: #1c1c1e;", ".plm-sg-icon { background: #2c2c2e;", "[data-simple-more] button span[class*=\"text-slate-500\"] { color: #f2f2f2 !important; }"]) assert.ok(css.includes(sel), sel);
 });

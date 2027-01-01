@@ -160,6 +160,10 @@ function loadSessionCookie(): { user: AuthUser | null; token: string | null } {
       return { user: null, token: null };
     }
     if (!data.token || !data.user) { if (fromBackup) clearSessionBackup(); return { user: null, token: null }; }
+    // The iPhone's keychain copy is refreshed on every start, so a sign-in from before the keychain copy existed (or
+    // one it missed) is still there after an update that loses the web view's storage (Jan 1, 2027: "when I update
+    // it logs me out").
+    if (!pane) keepNativeSession(raw);
     if (fromBackup) setCookie(COOKIE_NAME, raw, SESSION_DAYS);
     // Signed in before the storage copy existed (or opened offline, before the server check below
     // could write it): keep the copy now, so a Home Screen app that loses its cookie stays signed in.
