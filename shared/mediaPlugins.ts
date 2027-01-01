@@ -7,7 +7,9 @@ import { SUPER_APPS, type SuperApp } from "./superApps";
  *  podcast to an actual social sharing platform"). Each opens as its own LifeHub section with only its own screen
  *  (client/src/components/super-apps/PodsterInDuo.tsx `only`); Social is Arise Social, for everyone's posts, photos,
  *  videos, polls, stories and messages, not podcast talk. They share the Podcasts account and what's saved in it. */
-export type MediaPluginId = "audiobooks" | "music" | "radio" | "studypod" | "arisesocial";
+// Arise Social was removed for good (the owner, Jan 1, 2027: "delete arise social on all hubs and accounts as well as
+// plugin store"); tests/arise-social-gone.test.ts.
+export type MediaPluginId = "audiobooks" | "music" | "radio" | "studypod";
 export type MediaPlugin = { id: MediaPluginId; page: "books" | "music" | "radio" | "study" | "social"; name: string; icon: string; color: string; tagline: string; description: string; features: string[] };
 export const MEDIA_PLUGINS: readonly MediaPlugin[] = [
   { id: "audiobooks", page: "books", name: "Arise Audiobooks", icon: "BookOpen", color: "#b45309", tagline: "Free classic audiobooks",
@@ -23,9 +25,6 @@ export const MEDIA_PLUGINS: readonly MediaPlugin[] = [
   { id: "studypod", page: "study", name: "Study Podster", icon: "GraduationCap", color: "#4f46e5", tagline: "Your notes, turned into an episode",
     description: "Paste or pick your notes and Study Podster turns them into a podcast episode you can listen to on the go: a quick way to review for a test or a meeting.",
     features: ["Your notes, read as an episode", "Review on a walk or a drive", "Pick the length", "Keep your study episodes"] },
-  { id: "arisesocial", page: "social", name: "Arise Social", icon: "MessageCircle", color: "#e11d48", tagline: "Share posts, photos and stories with your people",
-    description: "A social network for the Arise family: post what's going on with photos, videos and polls, share 24-hour stories, follow friends and family, comment and like, and message each other.",
-    features: ["Posts with photos, videos and polls", "Stories that last 24 hours", "Follow, like, comment and repost", "Private messages"] },
 ];
 export const MEDIA_PLUGIN_BY_ID = new Map<string, MediaPlugin>(MEDIA_PLUGINS.map((m) => [m.id, m]));
 /** A media plugin as a SuperApp, for its header (its own name, no page strip). */

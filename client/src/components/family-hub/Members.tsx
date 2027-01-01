@@ -9,7 +9,7 @@ import { Avatar, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, input
 import { KIT_DEFS, type KitLifeId } from "@shared/pluginKit";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3, ShieldCheck as SafetyShield, Trophy as SportsTrophy } from "lucide-react";
-import { BookOpen as BookOpenIcon5, GraduationCap as GradIcon5, MessageCircle as SocialIcon5, Music as MusicIcon5, Radio as RadioIcon5 } from "lucide-react";
+import { BookOpen as BookOpenIcon5, GraduationCap as GradIcon5, Music as MusicIcon5, Radio as RadioIcon5 } from "lucide-react";
 import { Coins as CoinsIcon2, CreditCard as CreditCardIcon2, Dumbbell as DumbbellIcon2, Gauge as GaugeIcon2, Globe as GlobeIcon2, GraduationCap as GraduationCapIcon2, Hammer as HammerIcon2, HandCoins as HandCoinsIcon2, Handshake as HandshakeIcon2, Heart as HeartIcon2, HeartPulse as HeartPulseIcon2, Landmark as LandmarkIcon2, ListChecks as ListChecksIcon2, Moon as MoonIcon2, ShieldCheck as ShieldCheckIcon2, Sparkles as SparklesIcon2, Star as StarIcon2, Stethoscope as StethoscopeIcon2, Timer as TimerIcon2, Utensils as UtensilsIcon2 } from "lucide-react";
 import { ArrowLeftRight as ArrowLeftRightIcon, BookOpen as BookOpenIcon, Cake as CakeIcon, Calculator as CalculatorIcon, Car as CarIcon, ChefHat as ChefHatIcon, CloudSun as CloudSunIcon, CreditCard as CreditCardIcon, Flower2 as Flower2Icon, Gift as GiftIcon, Heart as HeartIcon, Mountain as MountainIcon, PawPrint as PawPrintIcon, Phone as PhoneIcon, PiggyBank as PiggyBankIcon, Repeat as RepeatIcon, Timer as TimerIcon, Tv as TvIcon, UtensilsCrossed as UtensilsCrossedIcon, Wrench as WrenchIcon } from "lucide-react";
 
@@ -123,7 +123,6 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   music: { label: "Arise Classical Music", detail: "Free classical music to play any time", icon: <MusicIcon5 size={17} /> },
   radio: { label: "Arise Radio", detail: "Live radio stations", icon: <RadioIcon5 size={17} /> },
   studypod: { label: "Study Podster", detail: "Your notes, turned into an episode", icon: <GradIcon5 size={17} /> },
-  arisesocial: { label: "Arise Social", detail: "Posts, photos and stories with your people", icon: <SocialIcon5 size={17} /> },
   // The Plugin Kit's LifeHub plugins (shared/pluginKit.ts).
   ...(Object.fromEntries(KIT_DEFS.filter((d) => d.hub === "life").map((d) => { const Icon = kitIcon(d.icon); return [d.id, { label: d.name, detail: d.tagline, icon: <Icon size={17} /> }]; })) as Record<KitLifeId, { label: string; detail: string; icon: ReactNode }>),
 });

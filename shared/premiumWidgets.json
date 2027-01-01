@@ -40,7 +40,6 @@
  {"key": "music", "name": "Music", "symbol": "music.note", "tint": "#7c3aed", "blurb": "The last thing you played.", "sizes": "sm", "empty": "Classical, jazz and blues, free", "action": "Play something"},
  {"key": "radio", "name": "Radio", "symbol": "radio", "tint": "#0891b2", "blurb": "The last station you played.", "sizes": "sm", "empty": "Live stations from around the world", "action": "Tune in"},
  {"key": "studypod", "name": "Study Podster", "symbol": "graduationcap", "tint": "#4f46e5", "blurb": "The study episode you played last.", "sizes": "sm", "empty": "Turn your notes into an episode", "action": "Make one"},
- {"key": "arisesocial", "name": "Arise Social", "symbol": "bubble.left", "tint": "#e11d48", "blurb": "One tap to your people's posts and stories.", "sizes": "sm", "empty": "See what your people are up to", "action": "Open", "kind": "launch"},
  {"key": "moneyhub", "name": "Budget & Money", "symbol": "wallet.pass", "tint": "#059669", "blurb": "What's left to spend and the next bill due.", "sizes": "smlk", "empty": "Set a budget to see what's left", "action": "Set up", "private": true},
  {"key": "drive", "name": "Photo & File Storage", "symbol": "folder", "tint": "#2563eb", "blurb": "Your newest files.", "sizes": "sml", "empty": "Upload photos and files", "action": "Upload"},
  {"key": "drop", "name": "Send Files", "symbol": "qrcode", "tint": "#db2777", "blurb": "Files you've sent that are still waiting.", "sizes": "sm", "empty": "Send a file to another device", "action": "Send a file"},

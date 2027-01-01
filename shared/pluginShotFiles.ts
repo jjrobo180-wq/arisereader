@@ -22,7 +22,6 @@ export const PLUGIN_SHOT_COUNT: Record<string, number> = {
   "life-ai-thought-reframe":1,
   "life-ai-vocab":2,
   "life-arcade":3,
-  "life-arisesocial":2,
   "life-assistant":2,
   "life-atmosphere":1,
   "life-kindle":3,
