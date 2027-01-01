@@ -452,7 +452,7 @@ html.tour-snap{scroll-snap-type:y proximity}html.tour-snap .snapstop{display:blo
 .tc{display:flex;align-items:center;gap:10px;transition:opacity .35s,transform .45s var(--ease)}.tc.out{opacity:0;transform:translateY(-12px)}.tc.pre{opacity:0;transform:translateY(12px);transition:none}
 .capz{position:absolute;left:0;right:0;bottom:0;padding:0 20px calc(16px + env(safe-area-inset-bottom));display:grid;justify-items:center;gap:10px;pointer-events:none}
 .capz .box{position:relative;width:min(760px,100%);height:150px}
-.cap{position:absolute;inset:0;display:grid;gap:6px;align-content:end;justify-items:center;text-align:center;opacity:0;transform:translateY(18px);transition:opacity .55s var(--ease),transform .8s var(--ease)}
+.cap{position:absolute;inset:0;display:grid;gap:6px;align-content:end;justify-items:center;text-align:center;opacity:0;transform:translateY(18px);transition:opacity .9s var(--ease),transform 1.15s var(--ease)}
 .cap.on{opacity:1;transform:none;pointer-events:auto}
 /* wide screens: captions rise out of a blur, line by line */
 .combo .cap{transform:none;transition:opacity .5s var(--ease)}
@@ -951,7 +951,7 @@ const wall = [["Nurses","Students","Founders","Stylists","Pastors","Cleaners","T
 // rotating words in the headline
 const rotate = (el, words, ms) => { let i = 0; setInterval(() => { el.classList.add('out'); setTimeout(() => { i = (i + 1) % words.length; el.textContent = words[i]; el.classList.remove('out'); el.classList.add('pre'); void el.offsetWidth; el.classList.remove('pre'); }, 450); }, ms); };
 {
-  rotate($('r1'), ["Meals.","Workouts.","Banking.","Docs.","Sheets.","Slides.","Email.","Messages.","Everything."], 2600);
+  rotate($('r1'), ["Meals.","Workouts.","Banking.","Docs.","Sheets.","Slides.","Email.","Messages.","Everything."], 3200);
   setTimeout(() => rotate($('r2'), ["nurses.","teachers.","barbers.","realtors.","contractors.","students.","parents.","coaches.","chefs.","designers.","founders.","freelancers.","drivers.","retirees.","nonprofits.","stylists.","photographers.","small shops.","everyone."], 2600), 1300);
 }
 
@@ -1134,7 +1134,9 @@ layout(); measure(); curP = target; paint(curP); requestAnimationFrame(loop);
 // Touch screens: one swipe, one device (the owner, Jan 1, 2027: a flick raced on through several devices by itself).
 // Each device's stop is a snap point the page comes to rest on; between stops the page never moves on its own.
 const HOLDS = [.26, .315, .385, .475, .565, .65, .73, .81, .89, .98];
-const snapOn = () => !combo && matchMedia('(pointer: coarse)').matches;
+// Jan 1, 2027: CSS snap points let a quick flick on a phone fly past devices, or past the whole tour ("it skips the
+// tour"), so touch screens now step one device per swipe in the script below, the same way trackpads do.
+const snapOn = () => false;
 const stops = HOLDS.map(() => { const m = document.createElement('i'); m.className = 'snapstop'; m.setAttribute('aria-hidden', 'true'); story.appendChild(m); return m; });
 const placeStops = () => { const on = snapOn(); document.documentElement.classList.toggle('tour-snap', on); if (!on) return;
   const R = range(), pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
@@ -1150,8 +1152,10 @@ placeStops(); addEventListener('load', placeStops);
   let goal = -1, anim = null, gLast = 0, gAbs = 0, gDir = 0, gStart = 0, gMode = '', gIn = false;
   const last = HOLDS.length - 1;
   const near = () => { const y = scrollY; let b = 0; HOLDS.forEach((_, i) => { if (Math.abs(holdY(i) - y) < Math.abs(holdY(b) - y)) b = i; }); return b; };
-  const moveTo = i => { goal = i; const from = scrollY, to = Math.round(holdY(i)), t0 = performance.now(), d = 520;
-    cancelAnimationFrame(anim); const run = t => { const k = Math.min(1, (t - t0) / d), e = 1 - (1 - k) ** 3;
+  // each move takes a little over a second and eases in and out (the owner, Jan 1, 2027: "slow down the transitions")
+  const MOVE_MS = 1250;
+  const moveTo = (i, y) => { goal = i; const from = scrollY, to = Math.round(y ?? holdY(i)), t0 = performance.now(), d = reduce ? 0 : MOVE_MS;
+    cancelAnimationFrame(anim); const run = t => { const k = d ? Math.min(1, (t - t0) / d) : 1, e = eio(k);
       scrollTo({ top: from + (to - from) * e, behavior: 'instant' }); /* the page's smooth scrolling would lag behind and stop short */
       anim = k < 1 ? requestAnimationFrame(run) : null; }; anim = requestAnimationFrame(run); };
   // within a few dozen pixels of a stop counts as on it, so no swipe is spent just settling onto one
@@ -1189,6 +1193,35 @@ placeStops(); addEventListener('load', placeStops);
     // the same swipe, still coasting: it already moved one device, so the rest of it is used up here
     ev.preventDefault();
   }, { passive: false });
+  // Touch screens: one swipe, one device. While the tour is on screen the page doesn't scroll under the finger; a swipe
+  // up or down moves to the next or previous device. Up from the first device or down from the last, the page moves on
+  // by most of a screen, so the tour is never a trap. A flick that starts above or below the tour and coasts into it
+  // stops on the first (or last) device instead of racing through them.
+  let tY = 0, tX = 0, tMode = '', finger = false, lastY = scrollY;
+  const coarse = () => matchMedia('(pointer: coarse)').matches;
+  addEventListener('touchstart', ev => { finger = true; tMode = auto || ev.touches.length !== 1 || !(inTour() || anim) ? 'page' : 'wait';
+    if (ev.touches.length) { tY = ev.touches[0].clientY; tX = ev.touches[0].clientX; } }, { passive: true });
+  addEventListener('touchmove', ev => {
+    if (tMode === 'page' || tMode === 'done') { if (tMode === 'done' && ev.cancelable) ev.preventDefault(); return; }
+    if (ev.cancelable) ev.preventDefault(); // decide from the very first move, or the page starts scrolling and can't be stopped
+    const dy = tY - ev.touches[0].clientY, dx = tX - ev.touches[0].clientX;
+    if (Math.abs(dy) < 14 || Math.abs(dx) > Math.abs(dy) * 1.2) return;
+    const dir = Math.sign(dy), at = here(); tMode = 'done'; touched = true;
+    if (onStop() && dir < 0 && at === 0) { goal = -1; moveTo(0, Math.max(0, holdY(0) - innerHeight * .85)); return; }
+    if (onStop() && dir > 0 && at === last) { goal = -1; moveTo(last, holdY(last) + innerHeight * .85); return; }
+    let next;
+    if (onStop()) next = at + dir;
+    else if (dir > 0) next = HOLDS.findIndex((_, i) => holdY(i) > scrollY + 3);
+    else { next = 0; HOLDS.forEach((_, i) => { if (holdY(i) < scrollY - 3) next = i; }); }
+    moveTo(Math.max(0, Math.min(last, next < 0 ? last : next)));
+  }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(t => addEventListener(t, ev => { if (!ev.touches || !ev.touches.length) { finger = false; if (tMode !== 'done') tMode = ''; } }, { passive: true }));
+  addEventListener('scroll', () => { const y = scrollY, a = holdY(0), b = holdY(last);
+    if (coarse() && !finger && !anim && !auto) {
+      if (lastY < a - 2 && y > a + 2) moveTo(0, a);          // coasting down into the tour: stop on the first device
+      else if (lastY > b + 2 && y < b - 2) moveTo(last, b);  // coasting up into it: stop on the last one
+    }
+    lastY = scrollY; }, { passive: true });
 }
 addEventListener('resize', () => { pinT = null; layout(); paint(curP); placeStops(); });
 // the hero hand-off on wide screens (window.__hf): the tour measures again as the laptop grows

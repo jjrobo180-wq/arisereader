@@ -100,3 +100,20 @@ test("the tour zooms in on the laptop, then the iPhone, each flipping between tw
   assert.match(html, /const zm = pt >= \.28 && pt < \.35 \? 'mac' : pt >= \.35 && pt < \.42 \? 'ph' : '';/);
   assert.match(html, /zT = setInterval\(\(\) => scr\(el, k = k === 3 \? 4 : 3\), 2400\)/);
 });
+
+// Jan 1, 2027, the owner: "it skips the watch tour, slow down the transitions". On phones a flick flew past devices
+// (or the whole tour) because CSS snap points only suggest a stop; now every swipe moves exactly one device, a flick
+// coasting in from above or below stops on the first or last device, and each move is slower and eases in and out.
+test("touch screens: one swipe, one device, a flick never skips the tour, and the moves are slower", () => {
+  assert.match(html, /const snapOn = \(\) => false;/, "no CSS snap points to fly past");
+  const js = html.slice(html.indexOf("Touch screens: one swipe, one device. While the tour is on screen"));
+  assert.match(js, /addEventListener\('touchmove', ev => \{/);
+  assert.match(js, /if \(ev\.cancelable\) ev\.preventDefault\(\); \/\/ decide from the very first move/);
+  assert.match(js, /if \(onStop\(\)\) next = at \+ dir;/, "exactly one device on");
+  assert.match(js, /dir < 0 && at === 0\) \{ goal = -1; moveTo\(0, Math\.max\(0, holdY\(0\) - innerHeight \* \.85\)\); return; \}/, "up from the first device leaves the tour");
+  assert.match(js, /dir > 0 && at === last\) \{ goal = -1; moveTo\(last, holdY\(last\) \+ innerHeight \* \.85\); return; \}/, "down from the last device leaves the tour");
+  assert.match(js, /if \(lastY < a - 2 && y > a \+ 2\) moveTo\(0, a\);/, "a flick from above stops on the first device");
+  assert.match(html, /const MOVE_MS = 1250;/);
+  assert.match(html, /e = eio\(k\);/, "each move eases in and out");
+  assert.match(html, /\.cap\{[^}]*transition:opacity \.9s var\(--ease\),transform 1\.15s var\(--ease\)\}/);
+});
