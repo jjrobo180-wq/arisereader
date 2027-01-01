@@ -4,18 +4,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos, WIKI_PICTURE, photoFor, photoKeys } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos, WIKI_PICTURE, photoFor, photoKeys, showable } from "../shared/recipeLibrary";
 import { PHOTO_FILES } from "../shared/recipeLibrary/photos";
 import { scaleIngredient, stepsOf } from "../shared/recipes";
 import { lookupPhotos, recipeLibraryService } from "../server/recipes";
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const TAGS = new Set(["Vegetarian", "Vegan", "Gluten-free", "Dairy-free", "Kid-friendly", "Meal prep", "Make-ahead", "One-pot", "Holiday", "Slow cooker", "30 minutes"]);
 
-test("500 recipes across every category, each complete", () => {
+test("1,500 recipes across every category, each complete", () => {
   const all = libraryRecipes();
-  assert.equal(all.length, 500);
-  assert.equal(new Set(all.map((r) => r.id)).size, 500, "ids are unique");
-  assert.equal(new Set(all.map((r) => r.title.toLowerCase())).size, 500, "titles are unique");
+  assert.equal(all.length, 1500);
+  assert.equal(new Set(all.map((r) => r.id)).size, 1500, "ids are unique");
+  assert.equal(new Set(all.map((r) => r.title.toLowerCase())).size, 1500, "titles are unique");
+  for (const c of LIBRARY_CATEGORIES) assert.ok(all.filter((r) => r.category === c).length >= 80, `${c} has at least 80`);
   for (const c of LIBRARY_CATEGORIES) assert.ok(all.filter((r) => r.category === c).length >= 10, `${c} has at least 10`);
   for (const r of all) {
     assert.match(r.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, r.id);
@@ -33,7 +34,7 @@ test("500 recipes across every category, each complete", () => {
   }
   assert.ok(libraryCuisines(all).length >= 40, "many cuisines");
   const photos = new Set(all.map((r) => r.file ?? r.wiki)); // a picked Commons photo, else the article's
-  assert.ok(photos.size >= 470, `${photos.size} different dish photos`);
+  assert.ok(photos.size >= 1470, `${photos.size} different dish photos`);
 });
 
 test("videos from well-known cooks: real-looking ids, each on its recipe", () => {
@@ -108,7 +109,7 @@ test("the library service: photos looked up once, sent gzipped, and recipes stil
   const svc = recipeLibraryService(async () => { n++; throw new Error("down"); });
   const b = await svc.body();
   const parsed = JSON.parse(gunzipSync(b.gz).toString());
-  assert.equal(parsed.recipes.length, 500);
+  assert.equal(parsed.recipes.length, 1500, "with no photos found, every recipe still goes out");
   assert.equal(parsed.recipes.filter((r: any) => r.photo).length, 0);
   assert.ok(parsed.cuisines.length > 0 && parsed.categories.length === LIBRARY_CATEGORIES.length);
   const before = n; await svc.body(); assert.equal(n, before, "not looked up again right away");
@@ -211,4 +212,12 @@ test("picked Commons photos: asked for as files, used first, the article's photo
 
 test("every recipe points at a Wikipedia article that exists or a picked photo (veggie egg muffins: Frittata)", () => {
   assert.equal(libraryRecipes().find((r) => r.id === "egg-muffins")?.wiki, "Frittata");
+});
+
+test("once photos are in, only recipes with a real photo are shown, and no photo twice", () => {
+  const p = (src: string) => ({ src, by: "x", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:X.jpg" });
+  const list = [{ id: "a", photo: p("1") }, { id: "b", photo: p("2") }, { id: "c" }, { id: "d", photo: p("1") }, { id: "e", video: { id: "x", by: "y" } }];
+  assert.deepEqual(showable(list).map((r) => r.id), ["a", "b", "e"]);
+  assert.equal(showable([{ id: "a" }, { id: "b" }, { id: "c", photo: p("1") }]).length, 3, "Wikipedia down: everything still shows");
+  assert.match(read("server/recipes.ts"), /showable\(b\.recipes\)/);
 });

@@ -1,4 +1,4 @@
-// The Recipes library (Dec 14, 2026): 500 recipes in every category, written for Arise, each with a real photo of
+// The Recipes library (Dec 14, 2026; 1,500 since Jan 1, 2027): recipes in every category, written for Arise, each with a real photo of
 // the dish and some with a video from a well-known cook. Browse, search, open one, cook it, or save it to your own
 // recipes (then it scales, shops and plans like any recipe you wrote).
 //
@@ -20,6 +20,18 @@ import { PART7 } from "./recipeLibrary/part7";
 import { PART8 } from "./recipeLibrary/part8";
 import { PART9 } from "./recipeLibrary/part9";
 import { PART10 } from "./recipeLibrary/part10";
+import { PART11 } from "./recipeLibrary/part11";
+import { PART12 } from "./recipeLibrary/part12";
+import { PART13 } from "./recipeLibrary/part13";
+import { PART14 } from "./recipeLibrary/part14";
+import { PART15 } from "./recipeLibrary/part15";
+import { PART16 } from "./recipeLibrary/part16";
+import { PART17 } from "./recipeLibrary/part17";
+import { PART18 } from "./recipeLibrary/part18";
+import { PART19 } from "./recipeLibrary/part19";
+import { PART20 } from "./recipeLibrary/part20";
+import { PART21 } from "./recipeLibrary/part21";
+import { PART22 } from "./recipeLibrary/part22";
 
 export const LIBRARY_CATEGORIES = [
   "Breakfast", "Lunch", "Chicken", "Beef", "Pork & lamb", "Seafood", "Vegetarian", "Pasta & noodles", "Rice & grains",
@@ -91,7 +103,7 @@ export function fromRow(r: RecipeRow): LibraryRecipe {
 let all: LibraryRecipe[] | null = null;
 /** Every recipe in the library. */
 export function libraryRecipes(): LibraryRecipe[] {
-  if (!all) all = [...PART1, ...PART2, ...PART3, ...PART4, ...PART5, ...PART6, ...PART7, ...PART8, ...PART9, ...PART10].map(fromRow);
+  if (!all) all = [...PART1, ...PART2, ...PART3, ...PART4, ...PART5, ...PART6, ...PART7, ...PART8, ...PART9, ...PART10, ...PART11, ...PART12, ...PART13, ...PART14, ...PART15, ...PART16, ...PART17, ...PART18, ...PART19, ...PART20, ...PART21, ...PART22].map(fromRow);
   return all;
 }
 
@@ -234,6 +246,21 @@ export function photoFor(r: LibraryRecipe, photos: Map<string, PhotoCredit> | Re
   const get = (k: string) => (photos instanceof Map ? photos.get(k) : photos[k]);
   for (const k of photoKeys(r)) { const p = get(k); if (p) return p; }
   return undefined;
+}
+
+/** What the library shows (the owner, Jan 1, 2027: every recipe with a real picture of it): once the photos have been
+ *  looked up (most were found), only recipes with a photo of their own (or a video) are shown, and a photo already
+ *  shown for an earlier recipe isn't shown again for another dish. If the lookup found few or none (Wikipedia down),
+ *  everything is shown, so the library still works, and the photos fill in later. */
+export function showable<T extends { photo?: { src: string }; video?: unknown }>(list: T[]): T[] {
+  const withPhoto = list.filter((r) => r.photo?.src).length;
+  if (withPhoto < list.length * 0.6) return list;
+  const used = new Set<string>();
+  return list.filter((r) => {
+    if (!r.photo?.src) return !!r.video;
+    if (used.has(r.photo.src)) return false;
+    used.add(r.photo.src); return true;
+  });
 }
 
 /** The recipes with the photos found for them (ones that already have a photo keep it). */

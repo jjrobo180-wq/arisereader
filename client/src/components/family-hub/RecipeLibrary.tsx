@@ -1,4 +1,4 @@
-// The Recipes library in the Recipes plugin (Dec 14, 2026): 500 recipes in every category, each with a photo of the
+// The Recipes library in the Recipes plugin (Dec 14, 2026): 1,500 recipes in every category, each with a photo of the
 // dish (from Wikimedia Commons, credited under it) and 30 with a video from a well-known cook. Browse by category,
 // cuisine or diet, search by name or ingredient, open one to scale it, shop it, cook it, watch its video, or save it to
 // your own recipes. The recipes and photos come from GET /api/recipes/library (shared/recipeLibrary.ts, server/recipes.ts).
@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChefHat, ChevronLeft, Clock, Globe, Play, Plus, Search, ShoppingCart, Users, Utensils, Video, Check } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { minutesText, scaleIngredient, stepMinutes } from "@shared/recipes";
-import { LIBRARY_CATEGORIES, lookupPhotos, photoKeys, recipeOfTheDay, searchLibrary, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, lookupPhotos, photoKeys, recipeOfTheDay, searchLibrary, showable, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
 import { QpButton, QpCheck, QpChips, QpEmpty, QpRow, QpSection, QpTag } from "../quiet-plugin/QuietKit";
 
 type Loaded = { recipes: LibraryRecipe[]; cuisines: { name: string; count: number }[] };
@@ -49,7 +49,7 @@ export function useRecipeLibrary(token?: string | null) {
     if (missing.length < 25) return; // the server has them; the few left have no free photo anywhere
     void photosFromApp(missing).then((photos) => {
       if (!Object.keys(photos).length) return;
-      cache = { ...d, recipes: withPhotos(d.recipes, photos) };
+      cache = { ...d, recipes: showable(withPhotos(d.recipes, photos)) };
       setData(cache);
     });
   };
@@ -104,7 +104,7 @@ export function LibraryTab({ token, today, savedTitles, onOpen }: { token?: stri
   const isSaved = (r: LibraryRecipe) => savedTitles.has(r.title.toLowerCase());
 
   if (error && !data) return <QpEmpty title="The recipes couldn't load" action={<QpButton onClick={retry}>Try again</QpButton>}>{error}</QpEmpty>;
-  if (!data) return <p className="qp-muted rlib-loading" role="status" data-testid="lib-loading">Loading 500 recipes…</p>;
+  if (!data) return <p className="qp-muted rlib-loading" role="status" data-testid="lib-loading">Loading recipes…</p>;
   const day = recipeOfTheDay(all, today);
   const videos = all.filter((r) => r.video);
   return <div data-testid="recipes-library">

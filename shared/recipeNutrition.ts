@@ -16,6 +16,14 @@ const FOODS: Food[] = [
   // Names that would otherwise match something else first
   [/\bbroth\b|\bstock\b|\bdashi\b|\bbouillon\b/, 5, 0.6, 0.4, 0.2, { cup: 240 }],
   [/\begg noodles\b/, 384, 14, 71, 4.4, { cup: 45 }],
+  // Added with the 1,000 new library recipes (Jan 1, 2027)
+  [/\bveal\b/, 172, 24, 0, 8, { each: 170 }],
+  [/\btapioca pearls\b|\bboba\b|\bsago\b/, 358, 0.2, 89, 0, { cup: 152 }],
+  [/\bcassava\b|\byuca\b/, 160, 1.4, 38, 0.3, { cup: 206, each: 400 }],
+  [/\bhummus\b/, 166, 8, 14, 10, { cup: 246 }],
+  [/\bred bean paste\b|\banko\b/, 240, 5, 50, 0.5, { cup: 300 }],
+  [/\burad dal\b|\bmoong dal\b|\bsplit urad\b|\bmung beans?\b/, 341, 25, 59, 1.6, { cup: 200 }],
+  [/\bpopped popcorn\b|\bpopcorn\b/, 387, 13, 78, 4.5, { cup: 8 }],
   [/\bpeanut butter\b|\btahini\b|\balmond butter\b/, 590, 24, 20, 50, { cup: 256 }],
   [/\bice cream\b|\bgelato\b/, 207, 3.5, 24, 11, { cup: 132 }],
   [/\bcorn tortillas?\b/, 218, 5.7, 45, 2.8, { each: 26 }],

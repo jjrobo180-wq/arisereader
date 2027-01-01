@@ -3,7 +3,7 @@
 //                                         its photo included
 //   POST /api/recipes/photo  { data }  -> { photo } a picture of the dish (a small webp or jpeg the phone made), stored
 //                                         under an unguessable name, so the whole family sees it in their Recipes
-//   GET  /api/recipes/library          -> { recipes } the 500-recipe library (shared/recipeLibrary.ts), each with its
+//   GET  /api/recipes/library          -> { recipes } the recipe library (1,500 recipes) (shared/recipeLibrary.ts), each with its
 //                                         dish's free photo from Wikimedia Commons and the photo's credit (Dec 14, 2026)
 //   GET  /api/recipes/library/status   -> how many recipes have a photo yet, and which don't (public: no personal data)
 import http from "node:http";
@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { gzipSync } from "node:zlib";
 import { recipeFromPage } from "../shared/recipes";
-import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, lookupPhotos, photoFor, photoKeys, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, lookupPhotos, photoFor, photoKeys, showable, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
 export { lookupPhotos };
 import { downloadUrlAllowed, safeLookup } from "./podDownload";
 
@@ -167,7 +167,8 @@ export function recipeLibraryService(getJson: (url: string) => Promise<any>, ref
     async body() {
       const b = await ready();
       if (!body || body.at !== b.at) {
-        const json = JSON.stringify({ recipes: b.recipes, categories: LIBRARY_CATEGORIES, cuisines: libraryCuisines(b.recipes) });
+        const shown = showable(b.recipes); // only recipes with a real photo, once the photos are in
+        const json = JSON.stringify({ recipes: shown, categories: LIBRARY_CATEGORIES, cuisines: libraryCuisines(shown) });
         body = { json, gz: gzipSync(json), at: b.at };
       }
       return body;
