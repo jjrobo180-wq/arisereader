@@ -1,21 +1,18 @@
 // The full log sheet: anything, at any time, with the details that make predictions and doctor
 // visits useful — who started a trip, the stool type, drink size, meal or snack, where, pain, notes.
 import { useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { Check, Trash2 } from "lucide-react";
 import { NativeSheet } from "@/components/NativeSheet";
 import { IosGroup, IosHeader, IosPage } from "@/components/ios/IosKit";
 import { POTTY_ACCENT, kindLook } from "./PottyIos";
-import { BRISTOL, DRINK_TYPES, KINDS, dayOf, drinkTypeOf, hm, isPoopEvent, isSuccess, isAccident, mlToOz, ozToMl, type DrinkType, type Entry, type Kind } from "@shared/pro/potty";
+import { BRISTOL, DRINK_TYPES, KINDS, clockOf, dayOf, drinkTypeOf, hm, isPoopEvent, isSuccess, isAccident, mlToOz, ozToMl, timerAfter, tripInterval, type DrinkType, type Entry, type Kind } from "@shared/pro/potty";
 import { usePotty, type LogPrefill } from "./ctx";
 
-const GROUPS: { label: string; kinds: Kind[] }[] = [
-  { label: "Potty", kinds: ["pee", "poop", "both", "try", "dry"] },
-  { label: "Accident", kinds: ["acc-pee", "acc-poop"] },
-  { label: "Diaper or pull-up", kinds: ["diaper-wet", "diaper-dirty"] },
-  { label: "Sleep", kinds: ["nap-dry", "nap-wet", "night-dry", "night-wet"] },
-  { label: "Food & drink", kinds: ["food", "drink"] },
-  { label: "Other", kinds: ["note"] },
-];
+// The owner, Jan 1, 2027: simpler, and the same look as the rest of the plugin. The eight things logged most, as
+// the plugin's symbols in a grid; the rest behind More. Only the details that matter for what was picked show.
+const MAIN: Kind[] = ["pee", "poop", "both", "try", "acc-pee", "food", "drink", "dry"];
+const MORE: Kind[] = ["acc-poop", "diaper-wet", "diaper-dirty", "nap-dry", "nap-wet", "night-dry", "night-wet", "note"];
 const DRINKS_OZ = [1, 2, 3, 4, 6, 8, 10, 12]; const DRINKS_ML = [30, 60, 90, 120, 180, 240, 300, 360];
 const FOOD_TAGS = ["Fruit", "Vegetables", "Whole grains", "Beans", "Dairy", "Meat/fish", "Snack food"];
 
@@ -34,6 +31,7 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
   const [pain, setPain] = useState(!!start.pain);
   const [note, setNote] = useState(start.note || "");
   const [drink, setDrink] = useState<DrinkType | undefined>(drinkTypeOf({ kind: start.kind || "", drink: start.drink, note: start.note }));
+  const [more, setMore] = useState(MORE.includes(start.kind as Kind));
   const at = (() => { const [y, m, d] = day.split("-").map(Number); const [h, mi] = time.split(":").map(Number); return new Date(y, m - 1, d, h || 0, mi || 0).getTime(); })();
   const units = data.units;
   const save = () => {
@@ -48,15 +46,25 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
     else log(kind, extra);
     onClose();
   };
+  // What this will do to the timer, said before saving ("The next potty try moves to 3:20 PM, after eating").
+  const next = (() => {
+    if (!data.autoTimer) return "";
+    const t = timerAfter(kind, { kid: kid.id, at, now: Date.now(), interval: tripInterval(data.logs, kid), current: data.timer });
+    return t && t !== data.timer ? `The next potty try moves to ${clockOf(t.endAt)}${t.why && t.why !== "since the last trip" ? `, ${t.why}` : ""}.` : "";
+  })();
   const addTag = (t: string) => setNote((n) => (n.toLowerCase().includes(t.toLowerCase()) ? n : n ? `${n}, ${t}` : t));
   const pills = (items: readonly (readonly [string, ReactNode, boolean, () => void])[]) => <div className="pt-pills">{items.map(([id, l, on, pick]) => <button key={id} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={pick}>{l}</button>)}</div>;
   // The owner, Jan 1, 2027: every area of the plugin in its new look. The iOS sheet: Cancel and Save at the top,
   // grouped sections, pills with symbols in place of emoji, and the day and time as rows.
-  return <NativeSheet title={editing ? "Edit Entry" : `Log for ${kid.name}`} onClose={onClose} onDone={save} doneLabel={editing ? "Save" : "Add"} testId="potty-log-sheet" zClass="z-[900]">
+  return <NativeSheet title={editing ? "Edit Entry" : `Log for ${kid.name}`} onClose={onClose} onDone={save} doneLabel={editing ? "Save" : "Add"} testId="potty-log-sheet" zClass="z-[900]" rootClass="pt-sheet">
     <IosPage accent={POTTY_ACCENT} className="pt-form" style={{ paddingBottom: 28, minHeight: "100%" }}>
-      {GROUPS.map((g) => <div key={g.label}><IosHeader>{g.label}</IosHeader>
-        <div className="pt-pills">{g.kinds.map((k) => { const { Icon, color } = kindLook(k); const on = kind === k;
-          return <button key={k} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={() => setKind(k)} data-testid={`potty-kind-${k}`}><Icon size={15} style={on ? undefined : { color }} />{KINDS[k].short}</button>; })}</div></div>)}
+      <IosHeader>What Happened</IosHeader>
+      <div className="pt-kinds">{(more ? [...MAIN, ...MORE] : MAIN).map((k) => { const { Icon, color } = kindLook(k); const on = kind === k;
+        return <button key={k} type="button" className="pt-kind" aria-pressed={on} onClick={() => setKind(k)} data-testid={`potty-kind-${k}`}>
+          <span className="pt-kind-dot" style={on ? { background: color, color: "#fff" } : { background: `color-mix(in srgb, ${color} 15%, transparent)`, color }}><Icon size={22} /></span>
+          <span className="pt-kind-name">{KINDS[k].short}</span></button>; })}</div>
+      {!more && <button type="button" className="pt-more" onClick={() => setMore(true)} data-testid="potty-kind-more">More: diapers, naps, nights, a note<ChevronDown size={16} /></button>}
+      {!editing && next && <p className="pt-foot" data-testid="potty-log-next">{next}</p>}
       <IosHeader>When</IosHeader>
       <IosGroup>
         <label className="pt-row"><span>Day</span><input type="date" value={day} max={dayOf(Date.now())} onChange={(e) => setDay(e.target.value)} /></label>
@@ -79,7 +87,7 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
           <input type="number" min={0} inputMode="decimal" placeholder="Other" value={ml === undefined ? "" : units === "oz" ? mlToOz(ml) : ml} onChange={(e) => setMl(e.target.value === "" ? undefined : units === "oz" ? ozToMl(Number(e.target.value)) : Number(e.target.value))} className="pt-mini" aria-label="Amount" /></div></>}
       {kind === "food" && <><IosHeader>Meal or snack</IosHeader>{pills([["meal", "Meal", size === "meal", () => setSize("meal")], ["snack", "Snack", size === "snack", () => setSize("snack")]] as const)}
         <div style={{ height: 8 }} />{pills(FOOD_TAGS.map((t) => [t, t, note.includes(t), () => addTag(t)] as const))}</>}
-      {kind !== "note" && kind !== "night-dry" && kind !== "night-wet" && <><IosHeader>Where</IosHeader>
+      {(isSuccess(kind) || isAccident(kind) || kind === "try" || kind === "food") && <><IosHeader>Where</IosHeader>
         {pills(([["home", "Home"], ["daycare", "Daycare or school"], ["out", "Out"], ["", "Not set"]] as const).map(([v, l]) => [v || "x", l, where === v, () => setWhere(v)] as const))}</>}
       <IosHeader>Note</IosHeader>
       <IosGroup><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "note" ? "A change, a worry, what worked" : "What they ate, their mood, a new place"} className="pt-note" aria-label="Note" /></IosGroup>
@@ -93,6 +101,17 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
 export function PottyFormStyles() {
   return <style>{`
 .pt-form .ios-header:first-child { padding-top: 8px; }
+/* The sheet is the plugin's own plain page, edge to edge: no grey frame around it (the owner, Jan 1, 2027). */
+.pt-sheet .arise-sheet { background: #ffffff; }
+.pt-sheet .arise-sheet:has(.ios.is-night) { background: #000000; color: #fff; }
+.pt-sheet .arise-sheet > .overflow-y-auto { padding-left: 0; padding-right: 0; }
+.pt-sheet .pt-form { background: transparent; }
+.pt-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; padding: 4px 12px 0; }
+.pt-kind { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; background: none; }
+.pt-kind-dot { width: 52px; height: 52px; border-radius: 26px; display: grid; place-items: center; transition: background .15s, color .15s; }
+.pt-kind-name { font-size: 13px; line-height: 16px; color: var(--label); text-align: center; }
+.pt-kind[aria-pressed="true"] .pt-kind-name { font-weight: 600; }
+.pt-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; margin-top: 12px; padding: 8px 16px; font-size: 15px; color: var(--a); background: none; }
 .pt-form { overflow-x: hidden; overflow-x: clip; touch-action: pan-y; }
 .pt-form * { min-width: 0; max-width: 100%; }
 .pt-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }

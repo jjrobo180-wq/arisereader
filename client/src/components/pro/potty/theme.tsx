@@ -3,7 +3,6 @@
 // accident coral, sleep indigo). Headings in Plus Jakarta Sans, text in DM Sans (both already
 // loaded by the site).
 import { useMemo, type ReactNode } from "react";
-import { speakCharacterAI, stopSpeaking } from "@/lib/tts";
 import { randInt } from "../kit";
 
 // Inside the plugin's iOS page (PottyApp's IosPage, the owner's pick of Dec 31, 2026, and Jan 1, 2027: "I need all
@@ -57,8 +56,19 @@ export const PottyStyles = () => <style>{`
 .pt-night [class*="bg-white/"] { background: var(--fill, rgba(120,120,128,.12)) !important; }
 .pt-night .h-px[class*="bg-white/"] { background: var(--sep, rgba(60,60,67,.29)) !important; }
 /* The child's full-screen pages: big and bright for a child, in the new look, day or night as the plugin is. */
-.pt-kidscreen { --ptk-bg: radial-gradient(120% 70% at 50% 18%, #FFF1D6 0%, #F2F2F7 62%); --ptk-ink: #1c1c1e; --ptk-sub: #6e6e73; --ptk-tile: #ffffff; --ptk-soft: rgba(120,120,128,.14); --ptk-a: #A85A00; --ptk-ona: #ffffff; }
-.pt-kidscreen.pt-kidnight { --ptk-bg: radial-gradient(120% 70% at 50% 18%, #3A2A0E 0%, #000000 62%); --ptk-ink: #ffffff; --ptk-sub: #98989d; --ptk-tile: #1c1c1e; --ptk-soft: rgba(120,120,128,.3); --ptk-a: #FFB340; --ptk-ona: #000000; }
+/* Jan 1, 2027: the plugin's plain page (white by day, black by night), its accent and its pills; no glow, no emoji. */
+.pt-kidscreen { --ptk-bg: #ffffff; --ptk-ink: #1c1c1e; --ptk-sub: #6e6e73; --ptk-tile: #ffffff; --ptk-soft: rgba(120,120,128,.12); --ptk-a: #A15C00; --ptk-ona: #ffffff; }
+.pt-kidscreen.pt-kidnight { --ptk-bg: #000000; --ptk-ink: #ffffff; --ptk-sub: #98989d; --ptk-tile: #1c1c1e; --ptk-soft: rgba(120,120,128,.24); --ptk-a: #FF9F0A; --ptk-ona: #000000; }
+.pt-toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 950; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 22px; background: rgba(28,28,30,.92); color: #fff; font: 600 15px -apple-system, system-ui, sans-serif; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.pt-kidpage { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 520px; padding: 0 20px; text-align: center; }
+.pt-title { margin: 22px 0 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -.02em; }
+.pt-line { margin: 6px 0 0; font-size: 17px; }
+.pt-mark { width: 88px; height: 88px; border-radius: 44px; display: grid; place-items: center; background: color-mix(in srgb, var(--ptk-a) 14%, transparent); color: var(--ptk-a); }
+.pt-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; margin-top: 28px; }
+.pt-choice { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 25px; font-size: 17px; font-weight: 600; flex: 1 1 40%; }
+.pt-choice.pt-wide { flex-basis: 100%; }
+.pt-video { width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden; background: #000; margin-bottom: 20px; }
+.pt-video iframe { width: 100%; height: 100%; border: 0; }
 .pt-kidscreen { color: var(--ptk-ink) !important; font-family: -apple-system, system-ui, sans-serif; }
 .pt-kidscreen > button[aria-label="Close"] { background: var(--ptk-soft) !important; color: var(--ptk-ink); }
 .pt-kidscreen .potty-kid { font-family: -apple-system, system-ui, sans-serif !important; color: var(--ptk-ink); }
@@ -129,13 +139,10 @@ export function Confetti({ n = 70 }: { n?: number }) {
   return <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">{bits.map((b) => <span key={b.i} className="absolute top-0" style={{ left: `${b.left}%`, width: b.size, height: b.round ? b.size : b.size * 0.55, borderRadius: b.round ? 999 : 2, background: b.color, animation: `pt-fall ${b.dur}s linear ${b.delay}s infinite` }} />)}</div>;
 }
 
-/** Speaks to the child: the site's natural voice when available, the device's voice otherwise. */
-export function say(text: string, on: boolean) {
-  if (!on || !text.trim()) return;
-  // AI voices only (lib/tts.ts falls back to the general AI voice by itself).
-  try { void speakCharacterAI(text, { calmMode: true }).catch(() => {}); } catch { /* no voice */ }
-}
-export function hush() { try { stopSpeaking(); } catch { /* none */ } }
+/** The plugin no longer speaks (the owner, Jan 1, 2027: "get rid of the ai voice"). Kept so the guides' buttons
+ *  that used to read aloud still work as plain buttons. */
+export function say(_text: string, _on?: boolean) { /* no voice */ }
+export function hush() { /* no voice */ }
 export function notify(title: string, body: string) {
   try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification(title, { body }); } catch { /* none */ }
 }

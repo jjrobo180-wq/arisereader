@@ -1,9 +1,9 @@
 // Potty Training in the owner's pick, "D and A" (Dec 31, 2026): D's focus on top, the potty timer huge with one-tap
 // logging; A's list of today's trips and accidents in the sheet under it. Rewards and Charts are the app's own
-// screens; Settings has the profile, the voice and every other page (Simple, Agenda, Plan, AI coach…).
-import { Armchair, Baby, CupSoda, Droplet, Leaf, Moon, Plus, Settings, StickyNote, Sun, Utensils, X } from "lucide-react";
+// screens; Settings has the profile, the timer and every other page (Simple, Agenda, Plan, AI coach…).
+import { Armchair, Baby, CupSoda, Droplet, Leaf, Moon, Plus, RotateCcw, Settings, Square, StickyNote, Sun, Utensils, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { KINDS, ageMonths, ageText, clockOf, dayOf, isAccident, isSuccess, type Entry, type Kind } from "@shared/pro/potty";
+import { KINDS, ageMonths, ageText, clockOf, dayOf, isAccident, isSuccess, timerWhy, type Entry, type Kind } from "@shared/pro/potty";
 import { IosCircle, IosEmpty, IosGroup, IosHeader, IosPill, IosRing, IosRow, IosTile } from "@/components/ios/IosKit";
 import { fmtDuration, useTick } from "../kit";
 import { usePotty } from "./ctx";
@@ -51,7 +51,7 @@ export function PottyFocus() {
         <div style={{ lineHeight: 1.25, maxWidth: 176, textAlign: "center" }}>
           {t ? <><div style={{ fontSize: 15, color: "var(--sec)" }}>{left > 0 ? "Potty time in" : "Potty time"}</div>
             <div style={{ fontSize: 52, fontWeight: 300, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }} data-testid="potty-clock">{left > 0 ? fmtDuration(left) : "Now"}</div>
-            <div style={{ fontSize: 13, color: "var(--sec)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{kid.name} · every {t.minutes} min</div></>
+            <div style={{ fontSize: 13, color: "var(--sec)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} data-testid="potty-why">{kid.name} · {timerWhy(t)}</div></>
             // Sized to sit inside the ring at any width (the owner, Jan 1, 2027: "the words are not all the way in the
             // circle timer area"): a small line, the minutes big, a small line, then the button.
             : <><div style={{ fontSize: 15, color: "var(--sec)" }}>Next potty try</div>
@@ -61,9 +61,14 @@ export function PottyFocus() {
         </div>
       </IosRing>
     </div>
+    {/* The timer's own controls, right under it (the owner, Jan 1, 2027: "there's no stop button"). */}
+    {t && <div style={{ display: "flex", justifyContent: "center", gap: 8, padding: "0 16px 12px" }}>
+      <IosPill onClick={() => startTimer(interval)} label="Restart the timer" testId="potty-restart"><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><RotateCcw size={14} />Restart</span></IosPill>
+      <IosPill onClick={() => set((d) => ({ ...d, timer: null }))} label="Stop the timer" testId="potty-stop"><span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "var(--red)" }}><Square size={13} />Stop</span></IosPill>
+    </div>}
+    {/* One tap to log. Eating and drinking are here too, because they start the timer (autoTimer.ts). */}
     <div style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", padding: "0 16px" }}>
-      {([["pee", "Went pee", Droplet], ["poop", "Went poo", Leaf], ["acc-pee", "Accident", X]] as const).map(([k, l, I], i) => <IosPill key={k} kind={i === 0 ? "tint" : "gray"} onClick={() => log(k)} testId={`potty-log-${k}`}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><I size={15} />{l}</span></IosPill>)}
-      {t && <IosPill onClick={() => startTimer(t.minutes)} label="Restart the timer">Restart</IosPill>}
+      {([["pee", "Pee", Droplet, "#0A84FF"], ["poop", "Poop", Leaf, "#A2845E"], ["acc-pee", "Accident", X, "#FF9500"], ["food", "Ate", Utensils, "#43A047"], ["drink", "Drank", CupSoda, "#17A2B8"]] as const).map(([k, l, I, c]) => <IosPill key={k} onClick={() => log(k)} testId={`potty-log-${k}`}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><I size={15} style={{ color: c }} />{l}</span></IosPill>)}
     </div>
   </>;
 }
@@ -80,6 +85,6 @@ export function PottyTodayList() {
     {mine.length ? <IosGroup>{mine.map((e) => { const { Icon, color } = kindLook(e.kind);
       return <IosRow key={e.id} onClick={() => openLog({ edit: e })} chev={false} testId="potty-entry" lead={<IosTile color={color} size={36} radius={18}><Icon size={18} /></IosTile>} title={KINDS[e.kind].short} sub={sub(e)} />; })}
       <IosRow onClick={() => openLog({})} chev={false} testId="potty-log-more" title={<span style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", gap: 10 }}><Plus size={20} />Log Something Else</span>} />
-    </IosGroup> : <IosEmpty title="Nothing yet today" action={<button type="button" className="ios-pill is-tint" onClick={() => openLog({})} data-testid="potty-log-first">Log Something</button>}>Tap Went pee, Went poo or Accident above, or log a dry check, a nap or a drink.</IosEmpty>}
+    </IosGroup> : <IosEmpty title="Nothing yet today" action={<button type="button" className="ios-pill is-tint" onClick={() => openLog({})} data-testid="potty-log-first">Log Something</button>}>Tap Pee, Poop, Accident, Ate or Drank above. Eating and drinks start the timer by themselves.</IosEmpty>}
   </div>;
 }

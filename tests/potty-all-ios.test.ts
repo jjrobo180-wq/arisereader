@@ -46,7 +46,8 @@ test("round two: no dark blocks, the child's screens in the new look, and the lo
   assert.doesNotMatch(theme, /tone === "night" \? "#1C1C1E"/, "the old dark block is a kit card");
   assert.match(theme, /\.pt-night \[class\*="text-white\/"\]/);
   const kid = readFileSync("client/src/components/pro/potty/KidMode.tsx", "utf8");
-  assert.equal((kid.match(/bg="var\(--ptk-bg\)" className=\{kidClass\(\)\}/g) || []).length, 3, "sit timer, celebration and potty-time alert");
+  // Jan 1, 2027: the sticker celebration is gone; the sit timer and the potty-time alert are left.
+  assert.equal((kid.match(/bg="var\(--ptk-bg\)" className=\{kidClass\(\)\}/g) || []).length, 2, "sit timer and potty-time alert");
   assert.doesNotMatch(kid, /C\.night|#3B4A9A|#2E6FD8/);
   const log = readFileSync("client/src/components/pro/potty/LogSheet.tsx", "utf8");
   assert.match(log, /\.pt-form \{ overflow-x: hidden; overflow-x: clip; touch-action: pan-y; \}/);

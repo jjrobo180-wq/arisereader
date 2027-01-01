@@ -148,16 +148,20 @@ export type PottyData = {
   story: Record<string, { title: string; pages: { text: string; emoji: string }[] }>;
   sensory: Record<string, string[]>;
   read: string[];
-  timer: { kid: string; endAt: number; minutes: number } | null;
+  /** The potty timer: when the next try is, and why (autoTimer.ts). */
+  timer: { kid: string; endAt: number; minutes: number; why?: string } | null;
   /** Today's schedule running as reminders, for one child. */
   schedRun: { kid: string; day: string } | null;
+  /** Kept for old saved data; the plugin no longer speaks (the owner, Jan 1, 2027). */
   voice: boolean; units: "oz" | "ml";
+  /** What's logged starts and moves the timer by itself (autoTimer.ts). On unless turned off. */
+  autoTimer: boolean;
   /** Send the reminder timer to the parent's phone as a notification (see timerPush.ts). */
   notify: boolean;
 };
 export const DEFAULT_DATA: PottyData = {
   v: 2, kids: [], cur: "", logs: [], stickers: [], prizes: [], ready: {}, done: {}, experiments: [], chats: {}, schedules: {},
-  myVideos: [], favVideos: [], sitVideo: "", visual: {}, story: {}, sensory: {}, read: [], timer: null, schedRun: null, voice: true, units: "oz", notify: false,
+  myVideos: [], favVideos: [], sitVideo: "", visual: {}, story: {}, sensory: {}, read: [], timer: null, schedRun: null, voice: false, units: "oz", notify: false, autoTimer: true,
 };
 
 const STAGES: StageId[] = ["ready", "sits", "launch", "habit", "self", "poop", "outings", "naps", "nights", "independent"];
@@ -226,9 +230,10 @@ export function cleanData(raw: unknown): PottyData {
     story: recordOf(r.story, (x) => { const o = obj(x); return { title: str(o.title, "", 80), pages: arr<any>(o.pages).map((p) => ({ text: str(p.text, "", 300), emoji: str(p.emoji, "🙂", 8) })) }; }),
     sensory: recordOf(r.sensory, (x) => arr<string>(x).filter((s) => typeof s === "string")),
     read: arr<string>(r.read).filter((x) => typeof x === "string"),
-    timer: r.timer && typeof r.timer.endAt === "number" ? { kid: str(r.timer.kid), endAt: r.timer.endAt, minutes: num(r.timer.minutes, 60) } : null,
+    timer: r.timer && typeof r.timer.endAt === "number" ? { kid: str(r.timer.kid), endAt: r.timer.endAt, minutes: num(r.timer.minutes, 60), ...(typeof r.timer.why === "string" && r.timer.why ? { why: str(r.timer.why, "", 40) } : {}) } : null,
     schedRun: r.schedRun && typeof r.schedRun.kid === "string" && typeof r.schedRun.day === "string" ? { kid: r.schedRun.kid, day: r.schedRun.day } : null,
-    voice: typeof r.voice === "boolean" ? r.voice : true,
+    voice: false,
+    autoTimer: r.autoTimer !== false,
     units: r.units === "ml" ? "ml" : "oz",
     notify: r.notify === true,
   };

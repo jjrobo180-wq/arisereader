@@ -1,47 +1,50 @@
-// Rewards: the sticker chart toward a prize the child chose, prize history, the whole sticker
-// collection, a printable chart for the fridge, and how to fade rewards out (ERIC).
-import { Printer } from "lucide-react";
-import { esc, printPage, uid } from "../kit";
-import { PRIZE_IDEAS, dayOf } from "@shared/pro/potty";
+// Rewards, without stickers (the owner, Jan 1, 2027: "get rid of the stickers"). Every potty win counts by itself
+// (autoTimer.ts isWin: pee or poop in the potty, dry checks, dry naps and nights, and tries when the parent counts
+// them) toward a prize the family picks. Claiming the prize starts the count again. The plugin's iOS look.
+import { Check, Gift } from "lucide-react";
+import { uid } from "../kit";
+import { KINDS, PRIZE_IDEAS, dayOf, isWin, winsSincePrize } from "@shared/pro/potty";
+import { IosGroup, IosHeader, IosMeter, IosRow, IosSwitch } from "@/components/ios/IosKit";
 import { usePotty } from "./ctx";
-import { Btn2, C, Chip, Label, Meter, Note, Panel, Section, field, fieldStyle } from "./theme";
+import { KindIcon } from "./PottyIos";
 
 export default function Rewards() {
   const { data, set, kid, putKid, celebrate } = usePotty();
-  const lastPrize = data.prizes.filter((p) => p.kid === kid.id).reduce((m, p) => Math.max(m, p.at), 0);
-  const board = data.stickers.filter((s) => s.kid === kid.id && s.at > lastPrize);
-  const all = data.stickers.filter((s) => s.kid === kid.id);
+  const wins = winsSincePrize(data.logs, data.prizes, kid);
+  const full = wins >= kid.goal;
+  const last = data.prizes.filter((p) => p.kid === kid.id).reduce((m, p) => Math.max(m, p.at), 0);
+  const recent = data.logs.filter((e) => e.kid === kid.id && e.at > last && isWin(e.kind, kid)).sort((a, b) => b.at - a.at).slice(0, 6);
   const prizes = data.prizes.filter((p) => p.kid === kid.id).sort((a, b) => b.at - a.at);
-  const full = board.length >= kid.goal;
-  const print = () => printPage(`${kid.name}'s potty chart`, `<div style="text-align:center"><div style="font-size:60px">${esc(kid.avatar)} 🚽 ⭐</div><h1 style="font-size:34px">${esc(kid.name)}'s Potty Chart</h1><p style="font-size:18px">Every time I use the ${esc(kid.words.potty)}, I get a sticker!</p></div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0">${Array.from({ length: kid.goal }, (_, i) => `<div style="border:3px dashed #B7860B;border-radius:22px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font:900 22px Arial;color:#E8C977">${i + 1}</div>`).join("")}</div><div style="text-align:center;font-size:24px;border:3px solid #1F2544;border-radius:22px;padding:14px">🏆 When my chart is full: <b>${esc(kid.prize)}</b></div>`);
-  return <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-    <div className="space-y-6">
-      <Panel tone="night" className="overflow-hidden">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-white/60">{kid.name}'s sticker chart</p><h2 className="mt-1 text-2xl font-extrabold">{full ? `${kid.name} earned: ${kid.prize}!` : `${kid.goal - board.length} more to ${kid.prize}`}</h2></div><Btn2 kind="plain" onClick={print}><Printer size={15} />Print a chart</Btn2></div>
-        <div className="mx-auto mt-5 grid max-w-lg grid-cols-5 gap-2">{Array.from({ length: kid.goal }, (_, i) => <div key={i} className="flex aspect-square items-center justify-center rounded-2xl text-3xl sm:text-4xl" style={board[i] ? { background: "var(--fill, #f2f2f7)" } : { border: "2px dashed var(--sep)", color: "var(--ter)", fontSize: 14, fontWeight: 600 }}>{board[i] ? <span className="pt-pop">{board[i].s}</span> : i + 1}</div>)}</div>
-        <Meter value={board.length} max={kid.goal} color={C.duck} className="mx-auto mt-4 max-w-lg" />
-        <div className="mt-5 flex flex-wrap justify-center gap-2">{full && <Btn2 big kind="duck" onClick={() => { set((d) => ({ ...d, prizes: [...d.prizes, { id: uid(), kid: kid.id, at: Date.now(), prize: kid.prize }] })); celebrate(`You earned ${kid.prize}`); }}>🏆 Claim the prize</Btn2>}<Btn2 kind="plain" onClick={() => celebrate("A bonus sticker")}>+ Bonus sticker</Btn2></div>
-      </Panel>
-      <Section title={`Sticker collection (${all.length})`}>{all.length ? <div className="flex flex-wrap gap-1 rounded-[14px] p-4 text-3xl" style={{ background: C.card }}>{all.map((s) => <span key={s.id} title={dayOf(s.at)}>{s.s}</span>)}</div> : <Note tone="info">Every potty win opens a celebration where {kid.name} picks a sticker. They collect here.</Note>}</Section>
+  const claim = () => { set((d) => ({ ...d, prizes: [...d.prizes, { id: uid(), kid: kid.id, at: Date.now(), prize: kid.prize }] })); celebrate(`${kid.name} earned ${kid.prize}`); };
+  return <div data-testid="potty-rewards">
+    <div style={{ textAlign: "center", padding: "12px 16px 4px" }}>
+      <div style={{ fontSize: 15, color: "var(--sec)" }}>{kid.name}'s prize</div>
+      <div style={{ fontSize: 28, lineHeight: "34px", fontWeight: 700, marginTop: 2 }} data-testid="potty-prize-line">{full ? `${kid.prize} earned!` : kid.prize}</div>
+      <div style={{ fontSize: 48, fontWeight: 300, fontVariantNumeric: "tabular-nums", lineHeight: 1.1, marginTop: 10 }} data-testid="potty-wins">{Math.min(wins, kid.goal)}<span style={{ fontSize: 24, color: "var(--sec)" }}> of {kid.goal}</span></div>
+      <div style={{ fontSize: 15, color: "var(--sec)" }}>potty wins</div>
+      <div style={{ maxWidth: 320, margin: "14px auto 0" }}><IosMeter value={Math.min(1, wins / kid.goal)} height={8} /></div>
+      {full && <button type="button" className="ios-pill is-fill" style={{ marginTop: 16 }} onClick={claim} data-testid="potty-claim"><Gift size={15} />Give the Prize</button>}
     </div>
-    <div className="space-y-6">
-      <Section title="The prize">
-        <Panel className="space-y-4">
-          <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3"><Label text="Prize"><input value={kid.prize} onChange={(e) => putKid({ ...kid, prize: e.target.value.slice(0, 60) })} className={field} style={fieldStyle} /></Label><Label text="Stickers"><input type="number" min={3} max={40} value={kid.goal} onChange={(e) => putKid({ ...kid, goal: Math.max(3, Math.min(40, Number(e.target.value) || 10)) })} className={field} style={fieldStyle} /></Label></div>
-          <div className="flex flex-wrap gap-1.5">{PRIZE_IDEAS.map((p) => <Chip key={p} on={kid.prize === p} onClick={() => putKid({ ...kid, prize: p })}>{p}</Chip>)}</div>
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={kid.tryStickers} onChange={(e) => putKid({ ...kid, tryStickers: e.target.checked })} className="mt-0.5 h-4 w-4" />Stickers for sitting and trying too (great at the start; turn off once they go regularly)</label>
-        </Panel>
-      </Section>
-      <Section title="Using rewards well">
-        <Panel tone="duck"><ul className="space-y-2 text-sm">
-          <li><b>Start small.</b> 5–10 stickers so the first prize comes within a day or two.</li>
-          <li><b>Reward right away</b> — within seconds of success.</li>
-          <li><b>Praise effort</b>, not just results: "You sat and tried!" (ERIC).</li>
-          <li><b>Make poop special.</b> A bigger reward for poop in the potty is fine for a while.</li>
-          <li><b>Then fade.</b> Sticker for every pee → for a dry morning → for a dry day → praise and pride. Rewards that never change stop working (ERIC).</li>
-        </ul></Panel>
-      </Section>
-      {prizes.length > 0 && <Section title="Prizes earned"><ul className="space-y-1.5">{prizes.map((p) => <li key={p.id} className="flex items-center gap-2 text-sm"><b>{p.prize}</b><span style={{ color: C.muted }}>{dayOf(p.at)}</span></li>)}</ul></Section>}
-    </div>
+    <p className="pt-foot" style={{ textAlign: "center" }}>Wins count by themselves when you log them.</p>
+
+    {recent.length > 0 && <><IosHeader>Since the last prize</IosHeader>
+      <IosGroup>{recent.map((e) => <IosRow key={e.id} lead={<KindIcon kind={e.kind} size={30} />} title={KINDS[e.kind].short} sub={`${dayOf(e.at) === dayOf(Date.now()) ? "Today" : dayOf(e.at)}`} />)}</IosGroup></>}
+
+    <IosHeader>The Prize</IosHeader>
+    <IosGroup>
+      <label className="ios-row"><span className="ios-row-body"><span className="ios-row-text"><span className="ios-row-title">Prize</span></span>
+        <input value={kid.prize} onChange={(e) => putKid({ ...kid, prize: e.target.value.slice(0, 60) })} aria-label="Prize" style={{ border: 0, background: "none", fontSize: 17, color: "var(--sec)", textAlign: "right", outline: "none", minWidth: 0, flex: 1 }} /></span></label>
+      <IosRow title="Wins Needed" end={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <button type="button" className="ios-pill" aria-label="Fewer" onClick={() => putKid({ ...kid, goal: Math.max(3, kid.goal - 1) })}>−</button>
+        <span style={{ minWidth: 24, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{kid.goal}</span>
+        <button type="button" className="ios-pill" aria-label="More" onClick={() => putKid({ ...kid, goal: Math.min(40, kid.goal + 1) })}>+</button></span>} />
+      <IosRow title="Count Tries Too" sub="Good at the start; turn off once they go on their own" end={<IosSwitch on={!!kid.tryStickers} onChange={(v) => putKid({ ...kid, tryStickers: v })} label="Count tries too" />} />
+    </IosGroup>
+    <IosHeader>Prize Ideas</IosHeader>
+    <IosGroup>{PRIZE_IDEAS.slice(0, 6).map((p) => <IosRow key={p} onClick={() => putKid({ ...kid, prize: p })} chev={false} title={p} end={kid.prize === p ? <Check size={18} style={{ color: "var(--a)" }} /> : undefined} />)}</IosGroup>
+    <p className="pt-foot">Start small, so the first prize comes in a day or two. Praise every try. Once going is routine, make the goal bigger, then let praise do the work.</p>
+
+    {prizes.length > 0 && <><IosHeader>Prizes Given</IosHeader>
+      <IosGroup>{prizes.map((p) => <IosRow key={p.id} title={p.prize} sub={dayOf(p.at)} />)}</IosGroup></>}
   </div>;
 }

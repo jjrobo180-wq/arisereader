@@ -9,12 +9,12 @@ import { LIVE_TAG, clearPottyNotifications, showRunningTimer, syncPottySchedule,
 import { isNativeApp } from "@/lib/nativeApp";
 import { publishWidgets } from "@/lib/widgets";
 import { uid, useTick } from "../kit";
-import { DEFAULT_DATA, isPeeEvent, isPoopEvent, tripInterval, METHOD_LIST, NEEDS, STAGES, ageMonths, ageText, blankChild, buildSchedule, cleanData, clockOf, dayOf, earnsSticker, hm, isAccident, isSuccess, minsOf, sitMinutes, stageById, type Child, type Comms, type Entry, type Kind, type NeedId } from "@shared/pro/potty";
+import { DEFAULT_DATA, KINDS, isPeeEvent, isPoopEvent, isWin, timerAfter, tripInterval, winsSincePrize, METHOD_LIST, NEEDS, STAGES, ageMonths, ageText, blankChild, buildSchedule, cleanData, clockOf, dayOf, hm, isAccident, isSuccess, minsOf, sitMinutes, stageById, type Child, type Comms, type Entry, type Kind, type NeedId } from "@shared/pro/potty";
 import { Ctx, type LogPrefill, type PottyCtx, type Tab } from "./ctx";
-import { Alert, Celebrate, SitTimer } from "./KidMode";
+import { Alert, SitTimer } from "./KidMode";
 import { LogSheet, PottyFormStyles } from "./LogSheet";
 import { NativeSheet } from "@/components/NativeSheet";
-import { PottyStyles, say } from "./theme";
+import { PottyStyles } from "./theme";
 import { POTTY_ACCENT, PottyFocus, PottyTodayList } from "./PottyIos";
 import { IosGroup, IosHeader, IosHero, IosPage, IosRow, IosSeg, IosSheet, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
 import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
@@ -48,7 +48,9 @@ export default function PottyApp() {
   const set = useCallback((fn: (d: typeof DEFAULT_DATA) => typeof DEFAULT_DATA) => setData((d) => fn(d)), [setData]);
   const [tab, setTab] = useState<Tab>("simple"); const [sub, setSub] = useState("");
   const [logPre, setLogPre] = useState<LogPrefill | null>(null);
-  const [party, setParty] = useState<string | null>(null);
+  // A short line on the page after logging (in place of the old full-screen sticker celebration, Jan 1, 2027).
+  const [toast, setToast] = useState("");
+  useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 3500); return () => window.clearTimeout(t); }, [toast]);
   const [sit, setSit] = useState(false);
   const [alertOn, setAlertOn] = useState(false);
   const [editing, setEditing] = useState<Child | null>(null);
@@ -58,18 +60,24 @@ export default function PottyApp() {
   const top = useRef<HTMLDivElement>(null);
 
   const putKid = useCallback((k: Child) => set((d) => ({ ...d, kids: d.kids.some((x) => x.id === k.id) ? d.kids.map((x) => (x.id === k.id ? k : x)) : [...d.kids, k], cur: k.id })), [set]);
-  const startTimer = useCallback((minutes: number, kidId: string) => set((d) => ({ ...d, timer: { kid: kidId, endAt: Date.now() + minutes * 60_000, minutes } })), [set]);
+  const startTimer = useCallback((minutes: number, kidId: string, why = "") => set((d) => ({ ...d, timer: { kid: kidId, endAt: Date.now() + minutes * 60_000, minutes, ...(why ? { why } : {}) } })), [set]);
   const intervalOf = (k: Child) => tripInterval(data.logs, k);
 
   const log = useCallback((kind: Kind, extra: Partial<Entry> = {}) => {
     if (!kid) return;
     const e: Entry = { id: uid(), kid: kid.id, at: extra.at ?? Date.now(), kind, ...(me ? { by: me } : {}), ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined && v !== "")) } as Entry;
-    set((d) => ({ ...d, logs: [...d.logs, e] }));
-    if (earnsSticker(kind) || (kind === "try" && kid.tryStickers)) setParty(kind === "poop" ? `${kid.words.poop[0].toUpperCase()}${kid.words.poop.slice(1)} in the ${kid.words.potty}` : kind === "both" ? `${kid.words.pee} and ${kid.words.poop} in the ${kid.words.potty}` : kind === "pee" ? `${kid.words.pee[0].toUpperCase()}${kid.words.pee.slice(1)} in the ${kid.words.potty}` : kind === "try" ? "Great sitting" : kind === "dry" ? "Dry pants" : kind === "night-dry" ? "A dry night" : "A dry nap");
-    else if (isAccident(kind)) say(`That's okay. ${kid.words.pee[0].toUpperCase()}${kid.words.pee.slice(1)} goes in the ${kid.words.potty}. Next time!`, data.voice);
-    // A potty trip resets the running reminder.
-    if ((isSuccess(kind) || isAccident(kind) || kind === "try") && data.timer?.kid === kid.id) startTimer(intervalOf(kid), kid.id);
-  }, [kid, set, data.voice, data.timer, startTimer, me]);
+    // What was logged moves the timer (autoTimer.ts): a trip starts the usual gap, eating or a drink brings the next
+    // try to 20 minutes after, waking up to 10. With that turned off, a trip still restarts a timer that's running.
+    const interval = intervalOf(kid), now = Date.now();
+    const next = data.autoTimer ? timerAfter(kind, { kid: kid.id, at: e.at, now, interval, current: data.timer })
+      : (isSuccess(kind) || isAccident(kind) || kind === "try") && data.timer?.kid === kid.id ? { kid: kid.id, endAt: now + interval * 60_000, minutes: interval } : data.timer;
+    set((d) => ({ ...d, logs: [...d.logs, e], timer: next }));
+    const moved = next && next !== data.timer ? ` · next try at ${clockOf(next.endAt)}` : "";
+    if (isWin(kind, kid)) {
+      const wins = winsSincePrize([...data.logs, e], data.prizes, kid);
+      setToast(`Nice, ${kid.name}! ${wins >= kid.goal ? `${kid.prize} earned` : `${wins} of ${kid.goal} to ${kid.prize}`}${moved}`);
+    } else setToast(`${KINDS[kind].short} logged${moved}`);
+  }, [kid, set, data.autoTimer, data.timer, data.logs, data.prizes, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reminder timer.
   useTick(!!data.timer || !!data.schedRun, 1000);
@@ -144,7 +152,7 @@ export default function PottyApp() {
   // Keep the current tab visible in the scrolling menu on a phone.
   useEffect(() => { document.querySelector<HTMLElement>(`[data-potty-tab="${tab}"]`)?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" }); }, [tab]);
   const go = useCallback((t: Tab, s = "") => { if (s === "add-child") { setAdding(true); return; } setTab(t); setSub(s); setFace(t === "today" ? "today" : t === "rewards" ? "rewards" : t === "log" ? "charts" : "more"); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
-  const ctx: PottyCtx | null = useMemo(() => kid ? ({ data, set, kid, months, log, openLog: (p = {}) => setLogPre(p), celebrate: setParty, startSit: () => setSit(true), startTimer: (m: number) => startTimer(m, kid.id), interval: intervalOf(kid), go, sub, putKid, editKid: () => setEditing(kid), token }) : null, [data, set, kid, months, log, go, sub, putKid, token, startTimer]);
+  const ctx: PottyCtx | null = useMemo(() => kid ? ({ data, set, kid, months, log, openLog: (p = {}) => setLogPre(p), celebrate: setToast, startSit: () => setSit(true), startTimer: (m: number) => startTimer(m, kid.id), interval: intervalOf(kid), go, sub, putKid, editKid: () => setEditing(kid), token }) : null, [data, set, kid, months, log, go, sub, putKid, token, startTimer]);
 
   if (!kid || adding) return <Setup first={!kid} onCancel={kid ? () => setAdding(false) : undefined} onDone={(k) => { putKid(k); setAdding(false); setTab("today"); setFace("today"); }} n={data.kids.length} />;
 
@@ -153,7 +161,7 @@ export default function PottyApp() {
   return <Ctx.Provider value={ctx}>
     <div ref={top}><IosPage accent={POTTY_ACCENT} testId="potty-app">
       <PottyStyles />
-      <IosHero height={468}><PottyFocus /></IosHero>
+      <IosHero height={520}><PottyFocus /></IosHero>
       <IosSheet testId="potty-sheet">
         <IosTabs value={face} onChange={(f) => { setFace(f); if (f === "rewards") setTab("rewards"); if (f === "charts") setTab("log"); }} label="Potty Training pages"
           tabs={[{ id: "today", label: "Today", testId: "potty-tab-today" }, { id: "rewards", label: "Rewards", testId: "potty-tab-rewards" }, { id: "charts", label: "Charts", testId: "potty-tab-charts" }, { id: "settings", label: "Settings", testId: "potty-tab-settings" }]} />
@@ -164,28 +172,31 @@ export default function PottyApp() {
           <IosGroup>
             <IosRow onClick={() => setEditing(kid)} title="Profile and Routine" sub={[ageText(ageMonths(kid.birth)), stage.title].filter(Boolean).join(" · ")} />
             <IosRow onClick={() => setAdding(true)} title="Add a Child" />
-            <IosRow title="Voice" sub="Says it out loud for your child" end={<IosSwitch on={data.voice} onChange={(v) => set((d) => ({ ...d, voice: v }))} label="Voice" />} />
+            <IosRow title="Timer Starts by Itself" sub="After a trip, eating, a drink or waking up" end={<IosSwitch on={data.autoTimer} onChange={(v) => set((d) => ({ ...d, autoTimer: v }))} label="Timer starts by itself" testId="potty-auto-timer" />} />
             {data.timer && <IosRow onClick={() => set((d) => ({ ...d, timer: null }))} chev={false} title={<span style={{ color: "var(--red)" }}>Stop the Potty Timer</span>} />}
           </IosGroup>
           <IosHeader>More</IosHeader>
           <IosGroup>{TABS.filter((x) => x.id !== "today" && x.id !== "rewards" && x.id !== "log").map((x) => <IosRow key={x.id} onClick={() => { setTab(x.id); setFace("more"); }} lead={<IosTile color="var(--a)"><x.icon size={16} /></IosTile>} title={x.label} testId={`potty-more-${x.id}`} />)}</IosGroup>
           <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>{state === "saving" ? "Saving…" : state === "offline" ? "Offline: saved on this device" : state === "error" ? "Couldn't save" : "Saved to your account."}</p>
         </div>}
-        {(face === "rewards" || face === "charts" || face === "more") && <div style={{ padding: "12px 16px 0" }} className="potty-app potty-legacy">
+        {face === "rewards" && <Suspense fallback={null}><Rewards key={`rewards:${kid.id}`} /></Suspense>}
+        {(face === "charts" || face === "more") && <div style={{ padding: "12px 16px 0" }} className="potty-app potty-legacy">
           {face === "more" && <button type="button" data-testid="potty-more-back" onClick={() => setFace("settings")} style={{ color: "var(--a)", fontSize: 17, display: "inline-flex", alignItems: "center", marginBottom: 8 }}><ChevronLeft size={22} />Settings</button>}
           <Suspense fallback={<p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "var(--sec)" }}>Opening…</p>}><Screen key={`${tab}:${kid.id}`} /></Suspense>
         </div>}
       </IosSheet>
     </IosPage></div>
     {logPre && <LogSheet pre={logPre} onClose={() => setLogPre(null)} />}
-    {party && <Celebrate kid={kid} voice={data.voice} title={party} onPick={(s) => set((d) => ({ ...d, stickers: [...d.stickers, { id: uid(), kid: kid.id, s, at: Date.now() }] }))} onClose={() => setParty(null)} />}
-    {sit && <SitTimer kid={kid} seconds={sitMinutes(months) * 60} voice={data.voice} videoYt={data.sitVideo} onClose={() => setSit(false)} onEnd={(r) => { setSit(false); log(r, { init: "schedule" }); }} />}
-    {alertOn && (() => { const ak = (data.timer && data.kids.find((k) => k.id === data.timer!.kid)) || kid; return <Alert kid={ak} voice={data.voice} onClose={() => { setAlertOn(false); if (data.timer) startTimer(intervalOf(ak), ak.id); }} onAnswer={(a) => {
+    {toast && <div role="status" data-testid="potty-toast" className="pt-toast">{toast}</div>}
+    {sit && <SitTimer kid={kid} seconds={sitMinutes(months) * 60} videoYt={data.sitVideo} onClose={() => setSit(false)} onEnd={(r) => { setSit(false); log(r, { init: "schedule" }); }} />}
+    {alertOn && (() => { const ak = (data.timer && data.kids.find((k) => k.id === data.timer!.kid)) || kid; return <Alert kid={ak} why={data.timer && data.timer.kid === ak.id ? data.timer.why : undefined} onClose={() => { setAlertOn(false); if (data.timer && data.timer.endAt <= Date.now()) startTimer(intervalOf(ak), ak.id); }} onAnswer={(a) => {
       setAlertOn(false);
-      if (a === "snooze") { startTimer(5, ak.id); return; }
-      if (data.timer) startTimer(intervalOf(ak), ak.id);
+      if (a === "stop") { set((d) => ({ ...d, timer: null })); setToast("Timer stopped"); return; }
+      if (a === "snooze") { startTimer(5, ak.id, "5 more minutes"); return; }
+      // Sitting down restarts the usual gap now; a logged answer moves the timer by itself (log, above).
+      if (a === "sit" || !data.autoTimer) startTimer(intervalOf(ak), ak.id);
       if (ak.id !== kid.id) set((d) => ({ ...d, cur: ak.id }));
-      if (a === "sit") setSit(true); else if (a === "went") log("pee", { init: "schedule" }); else if (a === "pooped") log("poop", { init: "schedule" }); else if (a === "tried") log("try", { init: "schedule" }); else log("acc-pee");
+      if (a === "sit") setSit(true); else if (a === "went") log("pee", { init: "schedule" }); else if (a === "pooped") log("poop", { init: "schedule" }); else if (a === "tried") log("try", { init: "schedule" }); else log("acc-pee", { init: "schedule" });
     }} />; })()}
     {editing && <KidEditor k={editing} units={data.units} onUnits={(u) => set((d) => ({ ...d, units: u }))} onSave={(k) => { putKid(k); setEditing(null); }} onClose={() => setEditing(null)}
       onDelete={data.kids.length ? () => { if (window.confirm(`Remove ${editing.name} and everything logged for them? This can't be undone.`)) { set((d) => ({ ...d, kids: d.kids.filter((x) => x.id !== editing.id), logs: d.logs.filter((x) => x.kid !== editing.id), stickers: d.stickers.filter((x) => x.kid !== editing.id), cur: d.kids.find((x) => x.id !== editing.id)?.id || "", timer: d.timer?.kid === editing.id ? null : d.timer })); setEditing(null); } } : undefined} />}
@@ -291,7 +302,7 @@ function RoutineEditor({ k, onChange }: { k: Child; onChange: (k: Child) => void
 function KidEditor({ k, units, onUnits, onSave, onClose, onDelete }: { k: Child; units: "oz" | "ml"; onUnits: (u: "oz" | "ml") => void; onSave: (k: Child) => void; onClose: () => void; onDelete?: () => void }) {
   const [v, setV] = useState(k); const [tab, setTab] = useState<"about" | "routine" | "plan">("about");
   const pill = (on: boolean, l: string, pick: () => void) => <button key={l} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={pick}>{l}</button>;
-  return <NativeSheet title={`${k.name}'s Profile`} onClose={onClose} onDone={() => { if (v.name.trim()) onSave({ ...v, name: v.name.trim() }); }} doneLabel="Save" doneDisabled={!v.name.trim()} testId="potty-kid-editor" zClass="z-[900]">
+  return <NativeSheet title={`${k.name}'s Profile`} onClose={onClose} onDone={() => { if (v.name.trim()) onSave({ ...v, name: v.name.trim() }); }} doneLabel="Save" doneDisabled={!v.name.trim()} testId="potty-kid-editor" zClass="z-[900]" rootClass="pt-sheet">
     <IosPage accent={POTTY_ACCENT} className="pt-form" style={{ paddingBottom: 28, minHeight: "100%" }}>
       <div style={{ paddingTop: 8 }}><IosSeg value={tab} onChange={setTab} label="Profile pages" options={[["about", "About"], ["routine", "Routine"], ["plan", "Plan"]]} /></div>
       {tab === "about" && <>
