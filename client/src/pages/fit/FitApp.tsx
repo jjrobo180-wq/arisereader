@@ -635,7 +635,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
             setTrainGoto(id);
           };
           return <div data-testid="fit-app-train">
-            <WorkoutsWeek data={data} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} onPlan={setPlanOpen} />
+            <WorkoutsWeek data={data} update={update} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} onPlan={setPlanOpen} />
             {planOpen && PROGRAM_BY_ID.get(planOpen) && <ProgramDetail p={PROGRAM_BY_ID.get(planOpen)!} data={data} update={update} list={list} onClose={() => setPlanOpen(null)}
               onStartDay={() => { const prog = PROGRAM_BY_ID.get(planOpen)!; const next = nextProgramDay(prog, data.program?.id === prog.id ? data.program.done : []); setPlanOpen(null); setActive(startWorkout({ name: `${prog.name}: ${next.day.name}`, programId: prog.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) })); }} />}
             {todayOpen && <Sheet title="Today's workout" onClose={() => setTodayOpen(false)} testId="fit-today-page"><SmartWorkoutCard data={data} list={list} onStart={(a) => { setTodayOpen(false); setActive(a); }} testId="fit-week-smart" /></Sheet>}

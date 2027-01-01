@@ -5,6 +5,7 @@ import { ChevronRight, Pause, Play, Repeat, Square } from "lucide-react";
 import { PROGRAM_BY_ID, PROGRAM_GOALS, nextProgramDay, pauseProgram, type FitData, type Program, type ProgramFor, type ProgramGoal } from "@shared/fit";
 import { PROGRAM_LENGTHS, filterPrograms, programTag, type ProgramLength } from "@shared/fitPrograms";
 import { ProgramPhoto } from "./fitArt";
+import { DaysSheet, daysLine } from "./FitProgramDays";
 import { Btn, C, Card, Chips, Title } from "./fitUi";
 
 type Who = ProgramFor | "Anyone" | "all";
@@ -73,6 +74,7 @@ export function ProgramNow({ data, update, onOpen, onStartDay }: { data: FitData
   const paused = !!data.program.paused;
   const next = nextProgramDay(p, data.program.done);
   const total = p.weeks * p.days.length, done = Math.min(total, data.program.done.length);
+  const [pickDays, setPickDays] = useState(false);
   const btn = "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[12px] text-[15px] font-semibold";
   return <div data-testid="fit-program-now">
     <Title>Your program</Title>
@@ -86,6 +88,7 @@ export function ProgramNow({ data, update, onOpen, onStartDay }: { data: FitData
         </span>
         <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.dim }} />
       </button>
+      <button type="button" onClick={() => setPickDays(true)} className="mt-2 flex w-full items-center justify-between px-1 py-1 text-left text-[13.5px]" data-testid="fit-program-now-days"><span style={{ color: C.dim }}>Training days: <b style={{ color: C.text }}>{daysLine(data.program.days)}</b></span><span className="font-semibold" style={{ color: C.lime }}>Change</span></button>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: C.card2 }}><div className="h-full rounded-full" style={{ width: `${total ? (done / total) * 100 : 0}%`, background: paused ? C.dim : C.lime }} /></div>
       {!paused && <Btn className="mt-3 w-full" onClick={onStartDay} testId="fit-program-now-start"><Play className="h-5 w-5" />Start {next.day.name}</Btn>}
       <div className="mt-2 flex gap-2">
@@ -93,6 +96,7 @@ export function ProgramNow({ data, update, onOpen, onStartDay }: { data: FitData
         <button type="button" className={btn} style={{ background: C.card2 }} onClick={() => document.getElementById("fit-program-list")?.scrollIntoView({ behavior: "smooth", block: "start" })} data-testid="fit-program-now-switch"><Repeat className="h-4 w-4" />Switch</button>
         <button type="button" className={btn} style={{ background: C.card2, color: C.red }} onClick={() => { if (window.confirm(`End ${p.name}? Your workouts stay in your history.`)) update((d) => ({ ...d, program: undefined })); }} data-testid="fit-program-now-end"><Square className="h-4 w-4" />End</button>
       </div>
+      {pickDays && <DaysSheet title="Training days" per={p.daysPerWeek} start={data.program.days} saveLabel="Save" onClose={() => setPickDays(false)} onSave={(days) => { update((d) => (d.program ? { ...d, program: { ...d.program, days, moves: undefined } } : d)); setPickDays(false); }} />}
       {paused && <p className="mt-2 px-1 text-[12.5px]" style={{ color: C.dim }}>While it's paused, no program workouts are due. Resume picks up where you left off.</p>}
     </Card>
   </div>;

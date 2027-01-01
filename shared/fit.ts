@@ -40,7 +40,10 @@ export type FitData = {
   profile: Profile;
   workouts: Workout[];
   routines: Routine[];
-  program?: { id: string; started: string; done: string[]; /** Paused since then: no program days are due until it's resumed. */ paused?: string };
+  program?: { id: string; started: string; done: string[]; /** Paused since then: no program days are due until it's resumed. */ paused?: string;
+    /** The weekdays they train on (0 Sunday … 6 Saturday); none means spread over the week as before (Jan 1, 2027). */ days?: number[];
+    /** A training day moved: date → the date it moved to, or "" when skipped. */ moves?: Record<string, string>;
+    /** A day's workout changed before doing it: date → its exercises. */ custom?: Record<string, ProgramItem[]> };
   foods: FoodEntry[];
   recentFoods: Omit<FoodEntry, "id" | "date" | "meal">[];
   water: Record<string, number>;
@@ -160,6 +163,11 @@ export function cleanFit(raw: any): FitData {
       ...(Number(e?.weight) > 0 ? { weight: num(e.weight, 0, 2000) } : {}), ...(e?.note ? { note: str(e.note, 120) } : {}) })),
     ...(r?.note ? { note: str(r.note, 300) } : {}), ...(r?.used && day(String(r.used).slice(0, 10)) ? { used: String(r.used).slice(0, 10) } : {}), ...(Number(r?.uses) > 0 ? { uses: num(r.uses, 0, 100000) } : {}) }; });
   if (raw.program?.id) d.program = { id: str(raw.program.id, 40), started: str(raw.program.started, 30), done: (Array.isArray(raw.program.done) ? raw.program.done : []).slice(-500).map((x: unknown) => str(x, 60)), ...(raw.program.paused ? { paused: str(raw.program.paused, 30) } : {}) };
+  if (d.program) {
+    const days = cleanProgramDays(raw.program.days); if (days) d.program.days = days;
+    const moves = cleanProgramMoves(raw.program.moves); if (moves) d.program.moves = moves;
+    const custom = cleanProgramCustom(raw.program.custom); if (custom) d.program.custom = custom;
+  }
   const food = (f: any) => ({ name: str(f?.name, 120) || "Food", kcal: num(f?.kcal, 0, 10000), p: num(f?.p, 0, 1000), c: num(f?.c, 0, 1500), f: num(f?.f, 0, 1000), servings: num(f?.servings, 0.05, 50, 1), ...(f?.serving ? { serving: str(f.serving, 60) } : {}), ...(f?.note ? { note: str(f.note, 300) } : {}), ...foodNutrients(f?.n) });
   d.foods = (Array.isArray(raw.foods) ? raw.foods : []).slice(-LIMITS.foods).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) }));
   d.recentFoods = (Array.isArray(raw.recentFoods) ? raw.recentFoods : []).slice(0, LIMITS.recent).map(food);
@@ -599,8 +607,36 @@ export function pauseProgram<T extends Pick<FitData, "program">>(d: T, on: boole
   return { ...d, program: on ? { ...rest, paused: now.toISOString() } : rest };
 }
 /** Start a program, or switch to another (the one you were on ends; its workouts stay in your history). */
-export function startProgram<T extends Pick<FitData, "program">>(d: T, id: string, now = new Date()): T {
-  return { ...d, program: { id, started: now.toISOString(), done: [] } };
+export function startProgram<T extends Pick<FitData, "program">>(d: T, id: string, now = new Date(), days?: number[]): T {
+  const clean = cleanProgramDays(days);
+  return { ...d, program: { id, started: now.toISOString(), done: [], ...(clean ? { days: clean } : {}) } };
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Training weekdays, 0–6, each once, in order; none if empty. */
+export function cleanProgramDays(v: unknown): number[] | undefined {
+  const days = [...new Set((Array.isArray(v) ? v : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b);
+  return days.length ? days : undefined;
+}
+function cleanProgramMoves(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, t] of Object.entries(v as Record<string, unknown>).slice(-120)) if (DATE_RE.test(k) && typeof t === "string" && (t === "" || DATE_RE.test(t)) && t !== k) out[k] = t;
+  return Object.keys(out).length ? out : undefined;
+}
+function cleanProgramCustom(v: unknown): Record<string, ProgramItem[]> | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const out: Record<string, ProgramItem[]> = {};
+  for (const [k, list] of Object.entries(v as Record<string, unknown>).slice(-60)) {
+    if (!DATE_RE.test(k) || !Array.isArray(list)) continue;
+    const items = list.slice(0, 30).filter((x: any) => x && typeof x.exId === "string").map((x: any): ProgramItem => ({ exId: String(x.exId).slice(0, 80), sets: Math.max(1, Math.min(20, Math.round(Number(x.sets) || 3))), reps: String(x.reps ?? "8-12").slice(0, 12), rest: Math.max(0, Math.min(900, Math.round(Number(x.rest) || 90))), ...(x.note ? { note: String(x.note).slice(0, 80) } : {}) }));
+    if (items.length) out[k] = items;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/** The usual training days for a program that trains `n` days a week. */
+export function defaultProgramDays(n: number): number[] {
+  return ({ 1: [3], 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] } as Record<number, number[]>)[Math.max(1, Math.min(7, n))];
 }
 
 /** The next day to do in a program: the one after the last finished day, round and round. */

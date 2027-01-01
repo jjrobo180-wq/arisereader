@@ -68,7 +68,7 @@ test("spread puts the workouts apart, the last on the last day", () => {
 
 test("in a hub, Workouts is the week with today's Start, Build a workout, and every part listed under it", () => {
   const app = readFileSync(new URL("../client/src/pages/fit/FitApp.tsx", import.meta.url), "utf8");
-  assert.match(app, /return <div data-testid="fit-app-train">\s*<WorkoutsWeek data=\{data\} list=\{list\} onStart=\{\(a\) => setActive\(a\)\} onToday=/);
+  assert.match(app, /return <div data-testid="fit-app-train">\s*<WorkoutsWeek data=\{data\} (?:update=\{update\} )?list=\{list\} onStart=\{\(a\) => setActive\(a\)\} onToday=/);
   assert.match(app, /\{building && <TemplateEditor routine=\{building\} [^\n]*building onClose/);
   const ui = readFileSync(new URL("../client/src/pages/fit/FitWeek.tsx", import.meta.url), "utf8");
   for (const id of ["fit-week-today", "fit-week-start", "fit-week-programs", "fit-week-see"]) assert.ok(ui.includes(`"${id}"`), id);

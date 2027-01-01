@@ -27,6 +27,7 @@ import { saveMindful, saveToHealth } from "./fitNative";
 import type { LibraryExercise, Update } from "./fitStore";
 import { CoverCard, VideoPlayer, VideoThumb } from "./FitVideo";
 import { ProgramBrowser, ProgramNow } from "./FitProgramList";
+import { DaysSheet, daysLine } from "./FitProgramDays";
 import { fmtReps, programTag } from "@shared/fitPrograms";
 import { PlusTag, usePlus } from "./FitPlus";
 import { Btn, C, Card, Chips, FitPlainCtx, Sheet, Spark, Title, fmtDur, fmtNum, glowBg, inputCls, inputStyle, display, stagger, Layer, font, haptic} from "./fitUi";
@@ -411,6 +412,7 @@ export const programCover = (p: Program) => p.days[0]?.items.find((i) => videoFo
 export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { p: Program; data: FitData; update: Update; onClose: () => void; onStartDay: () => void; list: LibraryExercise[] }) {
   const on = data.program?.id === p.id;
   const [watch, setWatch] = useState<LibraryExercise | null>(null);
+  const [pickDays, setPickDays] = useState(false);
   const find = (id: string) => list.find((e) => e.id === id) ?? libraryFallback().find((e) => e.id === id);
   const name = (id: string) => find(id)?.name ?? CATALOG_BY_ID.get(id)?.name ?? id;
   const videos = new Set(p.days.flatMap((d) => d.items.map((i) => i.exId)).filter((id) => videoFor(id))).size;
@@ -446,15 +448,19 @@ export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { 
           {!data.program?.paused && <Btn kind="soft" className="w-full" onClick={() => update((x) => pauseProgram(x, true))} testId="fit-program-pause">Pause</Btn>}
           <Btn kind="danger" className={`w-full ${data.program?.paused ? "col-span-2" : ""}`} onClick={() => { if (window.confirm(`End ${p.name}? Your workouts stay in your history.`)) update((x) => ({ ...x, program: undefined })); }} testId="fit-program-end">End program</Btn>
         </div></>
-        : <Btn onClick={() => { if (data.program && !window.confirm(`Switch to ${p.name}? ${PROGRAM_BY_ID.get(data.program.id)?.name ?? "Your current program"} ends; its workouts stay in your history.`)) return; update((x) => startProgram(x, p.id)); }} className="w-full" testId="fit-program-start">{data.program ? "Switch to this program" : "Start this program"}</Btn>}
+        : <Btn onClick={() => { if (data.program && !window.confirm(`Switch to ${p.name}? ${PROGRAM_BY_ID.get(data.program.id)?.name ?? "Your current program"} ends; its workouts stay in your history.`)) return; setPickDays(true); }} className="w-full" testId="fit-program-start">{data.program ? "Switch to this program" : "Start this program"}</Btn>}
     </div>
+    {on && data.program && <button type="button" onClick={() => setPickDays(true)} className="mt-3 flex w-full items-center justify-between rounded-[12px] px-4 py-3 text-left" style={{ background: C.card2 }} data-testid="fit-program-days">
+      <span><span className="block text-[15px] font-semibold">Training days</span><span className="block text-[13px]" style={{ color: C.dim }}>{daysLine(data.program.days)}</span></span><span className="text-[14px] font-semibold" style={{ color: C.lime }}>Change</span></button>}
+    {pickDays && <DaysSheet title={on ? "Training days" : `Start ${p.name}`} per={p.daysPerWeek} start={on ? data.program?.days : undefined} saveLabel={on ? "Save" : "Start this program"} onClose={() => setPickDays(false)}
+      onSave={(days) => { update((x) => (on && x.program ? { ...x, program: { ...x.program, days, moves: undefined } } : startProgram(x, p.id, new Date(), days))); setPickDays(false); }} />}
   </Sheet>;
 }
 
-export function RoutineEditor({ routine, list, data, onSave, onClose, onDelete }: { routine: Routine; list: LibraryExercise[]; data: FitData; onSave: (r: Routine) => void; onClose: () => void; onDelete?: () => void }) {
+export function RoutineEditor({ routine, list, data, onSave, onClose, onDelete, title }: { routine: Routine; list: LibraryExercise[]; data: FitData; onSave: (r: Routine) => void; onClose: () => void; onDelete?: () => void; title?: string }) {
   const [r, setR] = useState(routine);
   const [adding, setAdding] = useState(false);
-  return <Sheet title={routine.exercises.length ? "Edit routine" : "New routine"} onClose={onClose} right={<Btn className="!min-h-10" disabled={!r.exercises.length || !r.name.trim()} onClick={() => onSave(r)}>Save</Btn>}>
+  return <Sheet title={title ?? (routine.exercises.length ? "Edit routine" : "New routine")} onClose={onClose} right={<Btn className="!min-h-10" disabled={!r.exercises.length || !r.name.trim()} onClick={() => onSave(r)}>Save</Btn>}>
     <input value={r.name} onChange={(e) => setR({ ...r, name: e.target.value.slice(0, 60) })} placeholder="Routine name" aria-label="Routine name" className={`${inputCls} mt-2`} style={inputStyle} />
     <div className="mt-4 space-y-2">{r.exercises.map((e, i) => <Card key={i} className="!p-3"><div className="flex items-center gap-2"><p className="min-w-0 flex-1 truncate font-semibold">{e.name}</p>
       <button type="button" aria-label="Remove" onClick={() => setR({ ...r, exercises: r.exercises.filter((_, k) => k !== i) })} className="grid h-9 w-9 place-items-center" style={{ color: C.dim }}><Trash2 className="h-4 w-4" /></button></div>

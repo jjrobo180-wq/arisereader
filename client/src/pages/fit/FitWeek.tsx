@@ -5,7 +5,10 @@
 import { BarChart3, Check, ChevronRight, ClipboardList, Dumbbell, Footprints, History, LayoutGrid, MapPin, Play, Plus, ScanFace, ScanLine, Search, Sparkles, SquarePen, Trophy, UserRound, Users, Video, CalendarRange, type LucideIcon } from "lucide-react";
 import { PROGRAMS, PROGRAM_BY_ID, dayKey, nextProgramDay, runningProgram, type FitData } from "@shared/fit";
 import { useState } from "react";
-import { programDayMins, weekAgenda, weekRange } from "@shared/fitWeek";
+import { moveProgramDay, programDayMins, trainingDates, weekAgenda, weekRange } from "@shared/fitWeek";
+import type { ProgramDay, Workout } from "@shared/fit";
+import { LoggedWorkoutEditor, PlannedDaySheet } from "./FitProgramDays";
+import type { Update } from "./fitStore";
 import type { LibraryExercise } from "./fitStore";
 import { planned, startWorkout, type Active } from "./FitTrain";
 import { smartPlanNow } from "./FitSmart";
@@ -53,7 +56,7 @@ const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }
 ];
 
 const PLAN_LATER = "arise-fit-plan-later";
-export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPlan, now = new Date() }: { data: FitData; list: LibraryExercise[]; onStart: (a: Active) => void; onToday: () => void; onBuild: () => void; onGo: (id: WeekGo) => void;
+export function WorkoutsWeek({ data, update, list, onStart, onToday, onBuild, onGo, onPlan, now = new Date() }: { data: FitData; update?: Update; list: LibraryExercise[]; onStart: (a: Active) => void; onToday: () => void; onBuild: () => void; onGo: (id: WeekGo) => void;
   /** No plan yet (the owner, Dec 7, 2026: "the user needs to be prompted to pick a workout plan"): open one to start it. */ onPlan: (id: string) => void; now?: Date }) {
   const days = weekAgenda(data, now);
   // Asked until a plan is picked; "Not now" quiets it on this device for a week.
@@ -63,11 +66,19 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPl
   const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const progDoneToday = !!data.program?.done.some((x) => x.split("@")[1] === dayKey(now));
   // Today's workout: the program's next day while one is on (none once today's is done), else the built-for-you one.
+  const startDay = (day: ProgramDay) => startWorkout({ name: `${prog!.name}: ${day.name}`, programId: prog!.id, dayId: day.id, exercises: planned(data, day.items, list) });
+  const picked = !!data.program?.days?.length;
+  const todayPlan = days.find((d) => d.today)?.plan;
+  // With training days picked, today has a workout only on a training day (or one moved here).
   const todo = prog && data.program
-    ? (progDoneToday ? null : (() => { const n = nextProgramDay(prog, data.program.done); return { title: n.day.name, count: n.day.items.length, mins: programDayMins(n.day),
-      start: () => startWorkout({ name: `${prog.name}: ${n.day.name}`, programId: prog.id, dayId: n.day.id, exercises: planned(data, n.day.items, list) }) }; })())
+    ? (progDoneToday ? null : picked ? (todayPlan?.kind === "program" ? (() => { const day = todayPlan.day; return { title: day.name, count: day.items.length, mins: programDayMins(day), start: () => startDay(day) }; })() : null)
+      : (() => { const n = nextProgramDay(prog, data.program.done); return { title: n.day.name, count: n.day.items.length, mins: programDayMins(n.day), start: () => startDay(n.day) }; })())
     : (() => { const p = smartPlanNow(data); return { title: p.title, count: p.items.length, mins: p.mins,
       start: () => startWorkout({ name: p.title, programId: "smart", dayId: dayKey(now), exercises: planned(data, p.items, list) }) }; })();
+  const [planOpen, setPlanOpen] = useState<{ date: string; day: ProgramDay } | null>(null);
+  const [logged, setLogged] = useState<Workout | null>(null);
+  // A rest day today: bring the next training day this week to today.
+  const nextSlot = picked && data.program ? [...trainingDates(data.program, days.map((d) => d.key))].sort().find((k) => k > dayKey(now)) : undefined;
   const dayCol = (d: (typeof days)[number]) => <span className="w-10 shrink-0 text-center">
     <span className="block text-[12px]" style={{ color: d.today ? C.lime : C.dim, fontWeight: d.today ? 600 : 400 }}>{d.dow}</span>
     <span className="block font-semibold" style={{ color: d.today ? C.lime : C.text, fontSize: d.today ? 22 : 17, fontWeight: d.today ? 700 : 600 }}>{d.date}</span>
@@ -100,16 +111,19 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPl
           <div className="min-w-0 flex-1">
             {todo && <><button type="button" onClick={onToday} className="block max-w-full truncate text-left text-[17px] font-bold hover:underline" style={{ color: C.text }} data-testid="fit-week-today-title">{todo.title}</button>
               <p className="mt-0.5 text-[13px]" style={{ color: C.dim }}>Today · {todo.count} exercises · {todo.mins} min</p></>}
-            {!todo && <p className="text-[13px]" style={{ color: C.dim }}>Today</p>}
-            {d.done.map((w) => <p key={w.id} className="mt-1 flex items-center gap-1.5 truncate text-[14px] font-medium" style={{ color: C.text }}><Check className="h-4 w-4 shrink-0" style={{ color: C.lime }} />{w.name} · {mins(w.secs)}</p>)}
+            {!todo && <p className="text-[13px]" style={{ color: C.dim }}>{prog && picked && !progDoneToday ? "Today · rest day" : "Today"}</p>}
+            {!todo && prog && picked && !progDoneToday && nextSlot && update && <button type="button" onClick={() => { haptic("medium"); update((x) => (x.program ? { ...x, program: moveProgramDay(x.program, nextSlot, dayKey(now)) } : x)); }} className="mt-2 inline-flex h-10 items-center rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.card, color: C.text, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-week-train-today">Train today instead</button>}
+            {d.done.map((w) => <button type="button" key={w.id} onClick={() => { const full = data.workouts.find((x) => x.id === w.id); if (full && update) setLogged(full); }} className="mt-1 flex max-w-full items-center gap-1.5 truncate text-left text-[14px] font-medium" style={{ color: C.text }} data-testid="fit-week-done"><Check className="h-4 w-4 shrink-0" style={{ color: C.lime }} />{w.name} · {mins(w.secs)}</button>)}
             {todo && <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => { haptic("medium"); onStart(todo.start()); }} className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-4 text-[14px] font-semibold"
                 style={{ background: C.lime, color: "var(--fit-on-accent)" }} data-testid="fit-week-start"><Play className="h-4 w-4" fill="currentColor" />Start</button>
+              {prog && picked && todayPlan?.kind === "program" && update && <button type="button" onClick={() => setPlanOpen({ date: dayKey(now), day: todayPlan.day })} className="inline-flex h-10 items-center rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.card, color: C.text, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-week-today-move">Move or change</button>}
               {!prog && <button type="button" onClick={onToday} className="inline-flex h-10 items-center rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.card, color: C.text, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-week-see">See exercises</button>}
             </div>}
           </div>
         </li>
-        : <li key={d.key} className="flex min-h-[60px] items-center gap-4" style={{ borderBottom: `1px solid ${C.line}` }} data-testid={`fit-week-${d.key}`}>
+        : <li key={d.key} className="flex min-h-[60px] items-center gap-4" style={{ borderBottom: `1px solid ${C.line}`, cursor: (d.plan?.kind === "program" && picked) || d.done.length ? "pointer" : undefined }} data-testid={`fit-week-${d.key}`}
+          onClick={() => { if (!update) return; if (d.done.length) { const full = data.workouts.find((x) => x.id === d.done[0].id); if (full) setLogged(full); } else if (d.plan?.kind === "program" && picked) setPlanOpen({ date: d.key, day: d.plan.day }); }}>
           {dayCol(d)}
           <span className="min-w-0 flex-1 truncate text-[15px]" style={{ color: d.plan?.kind === "rest" ? C.dim : C.text }}>
             {d.done.length ? d.done.map((w) => w.name).join(", ") : d.plan?.kind === "program" ? d.plan.day.name : d.plan?.kind === "rest" ? "Rest day" : ""}
@@ -119,6 +133,8 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPl
           </span>
         </li>)}
     </ul>
+    {planOpen && update && <PlannedDaySheet date={planOpen.date} day={planOpen.day} week={days} data={data} update={update} list={list} onClose={() => setPlanOpen(null)} onStart={(day) => { haptic("medium"); onStart(startDay(day)); }} />}
+    {logged && update && <LoggedWorkoutEditor w={logged} data={data} update={update} list={list} onClose={() => setLogged(null)} />}
     {SECTIONS.map((g) => <div key={g.title} className="mt-8" data-testid={`fit-week-section-${g.title.split(" ")[0].toLowerCase()}`}>
       <p className="mb-1 px-1 text-[12px] font-semibold uppercase tracking-[.06em]" style={{ color: C.dim }}>{g.title}</p>
       <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">{g.items.map(([id, label, sub, Icon]) => <li key={id}>
