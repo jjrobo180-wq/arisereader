@@ -70,3 +70,71 @@ test("2 Food Diary, layout B: label nutrients are read, saved and added up; calo
   for (const id of ["fd-summary", "fd-scan", "fd-log", "fd-progress", "fd-nutrients", "fd-me"]) assert.ok(src.includes(id), id);
   assert.match(readFileSync("client/src/pages/fit/FitFood.tsx", "utf8"), /FitTitleCtx\) === "Food Diary"/);
 });
+
+test("3 Meal Prep & Grocery List, layout D: prep day is a guided timer built from the week's recipes, saved as it goes", async () => {
+  const m = await import("../shared/mealPrepPlus");
+  const { cleanFit } = await import("../shared/fit");
+  const { RECIPES } = await import("../shared/fitRecipes");
+  assert.equal(m.stepMinutes("Steam the broccoli 4–5 minutes"), 5);
+  assert.equal(m.stepMinutes("Simmer 20 to 25 min, stirring"), 25);
+  assert.equal(m.stepMinutes("Bake for 1 hour"), 60);
+  assert.equal(m.stepMinutes("Cover and refrigerate overnight (or at least 4 hours)."), 0);
+  assert.equal(m.stepMinutes("Top with berries."), 0);
+  const chili = RECIPES.find((r) => r.name === "White chicken chili")!;
+  const oats = RECIPES.find((r) => r.name === "Protein overnight oats")!;
+  const prep = { start: "2026-12-28", foods: [
+    { id: "a", date: "2026-12-28", meal: "dinner", name: chili.name, kcal: 480, p: 40, c: 40, f: 12, servings: 1 },
+    { id: "b", date: "2026-12-29", meal: "lunch", name: chili.name, kcal: 480, p: 40, c: 40, f: 12, servings: 1 },
+    { id: "c", date: "2026-12-30", meal: "breakfast", name: oats.name, kcal: 420, p: 33, c: 52, f: 9, servings: 1 },
+    { id: "d", date: "2026-12-28", meal: "snack", name: "Hard-boiled eggs", kcal: 140, p: 12, c: 1, f: 10, servings: 1 },
+    { id: "e", date: "2026-12-29", meal: "snack", name: "Hard-boiled eggs", kcal: 140, p: 12, c: 1, f: 10, servings: 1 },
+    { id: "f", date: "2026-12-30", meal: "snack", name: "Apple", kcal: 95, p: 0, c: 25, f: 0, servings: 1 },
+  ] } as any;
+  const steps = m.prepSteps(prep, RECIPES);
+  assert.equal(steps.length, chili.steps.length + oats.steps.length + 2, "each recipe's steps once, the eggs as one batch, then portioning");
+  assert.match(steps[0].text, /\(2 servings\)$/, "the chili is planned twice, so make 2 servings");
+  assert.equal(steps[0].dish, chili.name);
+  assert.equal(steps[steps.length - 2].text, "Make Hard-boiled eggs, 2 servings");
+  assert.equal(steps[steps.length - 1].text, "Portion into 5 containers");
+  assert.ok(!steps.some((s) => s.dish === "Apple"), "a food planned once is not prepped");
+  assert.deepEqual(m.prepDishes(steps), [chili.name, oats.name, "Hard-boiled eggs"]);
+  assert.equal(m.prepSteps({ start: "2026-12-28", foods: [] }, RECIPES).length, 0);
+  assert.equal(m.prepLength([{ id: "1", text: "", dish: "", mins: 45 }]), "about 45 min");
+  assert.equal(m.prepLength([{ id: "1", text: "", dish: "", mins: 100 }]), "about 1.5 hours");
+  // The timer: a timed step waits to be started; an untimed one counts up; +1 min; pause; next; done.
+  const t0 = 1_800_000_000_000;
+  const timed = [{ id: "1", text: "Roast", dish: "Potatoes", mins: 10 }, { id: "2", text: "Chop", dish: "Peppers", mins: 0 }, { id: "3", text: "Portion", dish: "", mins: 0 }];
+  let run = m.startPrep(timed, "2026-12-31", t0);
+  assert.deepEqual(m.prepClock(run, t0), { step: { ...timed[0], done: false }, timed: true, secs: 600, running: false, over: false, total: 600 });
+  run = m.togglePrep(run, t0);
+  assert.equal(run.endsAt, t0 + 600_000);
+  assert.equal(m.prepClock(run, t0 + 60_000).secs, 540);
+  run = m.addPrepMinutes(run, 1, t0 + 60_000);
+  assert.equal(m.prepClock(run, t0 + 60_000).secs, 600);
+  run = m.togglePrep(run, t0 + 120_000);
+  assert.equal(run.endsAt, undefined); assert.equal(run.left, 540, "paused with 9 minutes left");
+  assert.equal(m.prepClock(m.togglePrep(run, t0 + 200_000), t0 + 200_000 + 540_000).over, true, "rings when it runs out");
+  run = m.nextPrep(run, t0 + 130_000);
+  assert.equal(run.at, 1); assert.equal(run.steps[0].done, true); assert.equal(run.since, t0 + 130_000);
+  assert.deepEqual([m.prepClock(run, t0 + 190_000).timed, m.prepClock(run, t0 + 190_000).secs], [false, 60], "an untimed step counts up");
+  const withTimer = m.addPrepMinutes(run, 5, t0 + 190_000);
+  assert.equal(withTimer.endsAt, t0 + 190_000 + 300_000); assert.equal(withTimer.since, undefined);
+  run = m.checkPrepStep(run, 0, t0);
+  assert.equal(run.steps[0].done, false, "tapping a done step undoes it");
+  run = m.nextPrep(m.nextPrep(m.nextPrep(run, t0), t0), t0);
+  assert.equal(run.at, 3, "every step done");
+  // Saved with the rest, and cleaned.
+  const saved = cleanFit({ v: 1, prepRun: { ...m.startPrep(timed, "2026-12-31", t0), endsAt: t0 + 5000, steps: [...timed, { text: "" }, { id: "x", text: "Wash up", mins: 9999 }] } });
+  assert.equal(saved.prepRun?.steps.length, 4); assert.equal(saved.prepRun?.steps[3].mins, 600); assert.equal(saved.prepRun?.endsAt, t0 + 5000);
+  assert.equal(cleanFit({ v: 1, prepRun: { day: "nope", steps: timed } }).prepRun, undefined);
+  // The screen: layout D's parts, under the store's name, in every hub's tracker.
+  const src = readFileSync("client/src/pages/fit/MealPrepIos.tsx", "utf8");
+  assert.equal(m.MEAL_PREP_NAME, "Meal Prep & Grocery List");
+  assert.match(src, /<IosNav title=\{MEAL_PREP_NAME\}/);
+  assert.match(src, /<IosHero height=\{372\}>/);
+  assert.match(src, /PREP DAY · STEP \{run\.at \+ 1\} OF \{run\.steps\.length\}/);
+  for (const id of ["mp-sheet", "mp-tab-plan", "mp-tab-recipes", "mp-tab-grocery", "mp-tab-prepday", "mp-plus", "mp-pause", "mp-next", "mp-start"]) assert.ok(src.includes(`"${id}"`), id);
+  assert.match(readFileSync("client/src/pages/fit/FitMealPrep.tsx", "utf8"), /schedule: \{ at: new Date\(run\.endsAt\)/, "a phone notification when a step's timer ends");
+  assert.match(readFileSync("client/src/pages/fit/FitGroupPage.tsx", "utf8"), /group\.label === MEAL_PREP_NAME/);
+  assert.match(readFileSync("client/src/components/super-apps/CookedInDuo.tsx", "utf8"), /"life-fit-meal-prep"/);
+});

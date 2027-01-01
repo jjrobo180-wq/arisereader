@@ -92,8 +92,8 @@
 .ios-pill.is-fill, .ios-pill[aria-pressed="true"] { background: var(--a) !important; color: var(--ona) !important; }
 .ios-chips { padding: 0 16px 12px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .ios-chips::-webkit-scrollbar { display: none; }
-.ios-check { display: grid; place-items: center; border-radius: 50%; flex: none; border: 1.5px solid var(--ter); }
-.ios-check.is-on { background: var(--a); border-color: var(--a); color: var(--ona); }
+.ios .ios-check { display: grid; place-items: center; border-radius: 50%; flex: none; border: 1.5px solid var(--ter); }
+.ios .ios-check.is-on { background: var(--a); border-color: var(--a); color: var(--ona); }
 
 /* The pull-up sheet over a hero, and the floating main action above the hub's menu */
 .ios-hero { position: relative; overflow: hidden; }

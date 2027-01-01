@@ -3,7 +3,7 @@
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
 import { cleanDailyMeals } from "./foodDiary";
-import { cleanPrepIngredients, cleanPrepReminder } from "./mealPrepPlus";
+import { cleanPrepIngredients, cleanPrepReminder, cleanPrepRun } from "./mealPrepPlus";
 import { cleanYogaPlan } from "./yogaPlus";
 import { cleanMindPlan } from "./meditatePlus";
 import { MORE_PROGRAMS } from "./fitPrograms";
@@ -77,6 +77,8 @@ export type FitData = {
   /** Meal prep: the week planned ahead (shared/fitMealPrep.ts). Same shape as the diary. */
   prep?: { start: string; foods: FoodEntry[]; /** A planned recipe's ingredients, by its entry (shared/mealPrepPlus.ts). */ ingredients?: import("./mealPrepPlus").PrepIngredients };
   prepReminder?: import("./mealPrepPlus").PrepReminder;
+  /** Prep day under way (shared/mealPrepPlus.ts). */
+  prepRun?: import("./mealPrepPlus").PrepRun;
   /** Yoga's favorites, 30-day challenge and daily reminder (shared/yogaPlus.ts). */
   yoga?: import("./yogaPlus").YogaPlan;
   /** Breathing & Meditation's courses and daily reminder (shared/meditatePlus.ts). */
@@ -169,6 +171,8 @@ export function cleanFit(raw: any): FitData {
   if (yoga) d.yoga = yoga;
   const prepReminder = cleanPrepReminder(raw.prepReminder);
   if (prepReminder) d.prepReminder = prepReminder;
+  const prepRun = cleanPrepRun(raw.prepRun);
+  if (prepRun) d.prepRun = prepRun;
   if (raw.grocery && typeof raw.grocery === "object" && Array.isArray(raw.grocery.items)) d.grocery = { made: str(raw.grocery.made, 30), from: str(raw.grocery.from, 40), items: raw.grocery.items.slice(0, 200).filter((x: any) => x?.id && x?.name).map((x: any) => ({ id: str(x.id, 40), name: str(x.name, 80), qty: str(x.qty, 40), aisle: str(x.aisle, 30) || "Other", done: !!x.done })) };
   for (const [k, v] of Object.entries(raw.water && typeof raw.water === "object" ? raw.water : {})) if (day(k)) d.water[k] = num(v, 0, 20000);
   d.weights = (Array.isArray(raw.weights) ? raw.weights : []).slice(-LIMITS.weights).filter((w: any) => day(w?.date)).map((w: any) => ({ date: day(w.date), kg: num(w.kg, 20, 400) }));
