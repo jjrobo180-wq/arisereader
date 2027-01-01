@@ -106,15 +106,7 @@
 [data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] :is([role="menuitem"]:hover, [role="menuitem"]:focus-visible) { background: var(--mq-card) !important; }
 [data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] :is(.text-slate-500, .text-xs) { color: var(--mq-sub) !important; }
 [data-phone-look="marquee"] [role="menu"][data-testid$="add-menu"] .border-t { border-color: var(--mq-line) !important; }
-/* You: the full sheet, by day and at night, in Marquee's colors with its headings in poster type. */
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] { background: var(--mq-bg) !important; color: var(--mq-ink); font-family: 'Barlow', Arial, sans-serif; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] :is(.text-slate-900, .text-slate-800) { color: var(--mq-ink) !important; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] .text-slate-500 { color: var(--mq-sub) !important; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] p.uppercase { font: 400 22px/.94 var(--mq-type); letter-spacing: .01em; color: var(--mq-ink) !important; padding-top: 14px; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] button:hover { background: var(--mq-card) !important; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] .border-slate-100 { border-color: var(--mq-line) !important; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] .bg-slate-300 { background: var(--mq-line) !important; }
-[data-phone-look="marquee"] [data-testid$="you-sheet"] [role="dialog"] .bg-\[\#2c2c2e\] { background: var(--mq-on) !important; color: var(--mq-on-ink) !important; }
+/* You: the settings sheet is the grouped cards in every look now (settingsSheet.css, Dec 31, 2026), dark at night. */
 /* Tasks: Fill with AI as a round green button, like the prototype, not the purple gradient. */
 [data-task-design="marquee"] [data-testid="task-fill-ai"] { width: 40px; min-width: 40px; padding: 0 !important; justify-content: center; background: #1c3a20 !important; color: #c1f7d4 !important; }
 [data-task-design="marquee"] [data-testid="task-fill-ai"] > span { display: none; }
