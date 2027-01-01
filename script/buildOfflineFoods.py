@@ -66,7 +66,10 @@ def per100(food):
 
 
 def serving(food):
-    for p in food.get("foodPortions", []) or []:
+    ports = [p for p in (food.get("foodPortions", []) or []) if num(p.get("gramWeight"))]
+    # A portion with words ("1 cheeseburger") first; one with only USDA's code for it ("1 90000") never.
+    ports.sort(key=lambda p: 0 if (p.get("portionDescription") or "").strip() and not re.search(r"not specified", p.get("portionDescription") or "", re.I) else 1)
+    for p in ports:
         g = num(p.get("gramWeight"))
         if not g or g <= 0:
             continue
@@ -77,7 +80,8 @@ def serving(food):
             mod = (p.get("modifier") or "").strip()
             unit = "" if unit.lower() == "undetermined" else unit
             d = " ".join(x for x in ["%g" % amt, unit, mod] if x)
-        if re.search(r"not specified", d, re.I):
+        d = re.sub(r"\bRACC\b", "serving", d)
+        if re.search(r"not specified", d, re.I) or re.fullmatch(r"[\d.]+( [\d.]+)?", d.strip()):
             continue
         return re.sub(r"\s+", " ", d)[:40], g
     return "100 g", 100.0
