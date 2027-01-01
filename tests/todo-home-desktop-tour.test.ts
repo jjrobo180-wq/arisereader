@@ -57,7 +57,21 @@ test("wide-screen tour: devices rise out of depth and blur, the focused one lift
 test("a swipe starts its step at once: ease-out, and focus and caption follow the step's target", () => {
   assert.match(html, /curP = tw\.from \+ \(tw\.to - tw\.from\) \* \(1 - \(1 - t\) \*\* 3\)/);
   assert.match(html, /const pt = combo && tw \? P0 \+ tw\.to \* \(1 - P0\) : p;/);
-  assert.match(html, /const t = seg\(p, \.4 \+ i \* \.015, \.45 \+ i \* \.015\), u = 1 - t;/, "the other devices come in after the zoomed-in steps");
+  // Jan 1, 2027, the owner: before the tour it only showed the computer and phone. Every device flies in as the page opens.
+  assert.match(html, /const ent = \(el, i, x, y, r, sc\) => \{ const t = e3\(cl\(\(performance\.now\(\) - born - 250 - i \* 140\) \/ 900\)\), u = 1 - t;/);
+  assert.match(html, /const SHOTS = \[\[0,'all',\.98\],\[\.26,'all',\.98\],/, "the first shot frames every device");
+});
+
+// Jan 1, 2027, the owner: "each swipe, no matter how big or small needs to register a switch to the next product".
+test("trackpads and mouse wheels: one swipe, one device, never a skip, never nothing, and the page is never trapped", () => {
+  const js = html.slice(html.indexOf("Trackpads and mouse wheels: one swipe, one device"));
+  assert.match(js, /addEventListener\('wheel', ev => \{/);
+  assert.match(js, /\}, \{ passive: false \}\);/);
+  assert.match(js, /const fresh = now - gLast > 200 \|\| dir !== gDir \|\| \(now - gStart > 180 && abs > gAbs \* 1\.6 \+ 6\);/, "a new swipe: a pause, the other way, or a fresh push while coasting");
+  assert.match(js, /if \(onStop\(\)\) next = at \+ dir;/, "exactly one device on from where it is");
+  assert.match(js, /\(dir < 0 && at === 0\) \|\| \(dir > 0 && at === last\)\)\)\) \{ gMode = 'page'; return; \}/, "up from the first and down from the last scroll the page");
+  assert.match(js, /behavior: 'instant'/, "the move isn't slowed by the page's smooth scrolling");
+  assert.match(js, /if \(snapOn\(\) \|\| auto/, "touch screens keep their own one-swipe stops");
 });
 
 // Dec 23, 2026, the owner: as the tour shows each device, talk about the features, and show that plugin on the screen.

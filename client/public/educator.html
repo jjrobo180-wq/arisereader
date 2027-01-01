@@ -1034,7 +1034,8 @@ const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), e3 = x => 1 - (1 - 
 const seg = (p, a, b) => e3(cl((p - a) / (b - a)));
 const box = (...els) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; els.forEach(el => { x0 = Math.min(x0, el.offsetLeft); y0 = Math.min(y0, el.offsetTop); x1 = Math.max(x1, el.offsetLeft + el.offsetWidth); y1 = Math.max(y1, el.offsetTop + el.offsetHeight); }); return [x0, y0, x1, y1]; };
 // camera shots: progress, then what to frame and how much of the screen it may fill
-const SHOTS = [[0,'intro',.94],[.26,'intro',.94],[.3,'mac',.92],[.33,'mac',.92],[.37,'phA',.84],[.4,'phA',.84],[.45,'ipad',.86],[.5,'ipad',.86],[.54,'duo',.86],[.59,'duo',.86],[.63,'wch',.8],[.67,'wch',.8],[.71,'tv',.86],[.75,'tv',.86],[.79,'vis',.86],[.83,'vis',.86],[.87,'kin',.8],[.91,'kin',.8],[.96,'all',.98],[1,'all',.98]];
+// The first shot frames every device (the owner, Jan 1, 2027: before the tour it only showed the computer and phone).
+const SHOTS = [[0,'all',.98],[.26,'all',.98],[.3,'mac',.92],[.33,'mac',.92],[.37,'phA',.84],[.4,'phA',.84],[.45,'ipad',.86],[.5,'ipad',.86],[.54,'duo',.86],[.59,'duo',.86],[.63,'wch',.8],[.67,'wch',.8],[.71,'tv',.86],[.75,'tv',.86],[.79,'vis',.86],[.83,'vis',.86],[.87,'kin',.8],[.91,'kin',.8],[.96,'all',.98],[1,'all',.98]];
 let K = [], W = 0, H = 0, top = 0, room = 0;
 let X0 = 0, combo = false;
 const layout = () => { combo = document.documentElement.classList.contains('combo'); const cp = combo && stick.querySelector('.copy');
@@ -1072,15 +1073,16 @@ const paint = q => { const p = P0 + q * (1 - P0);
   const m = combo ? 1 : seg(p, 0, .1);
   mac.style.transform = `perspective(2000px) translateY(${((1 - m) * 220).toFixed(1)}px) rotateX(${((1 - m) * 30).toFixed(2)}deg) scale(${(.84 + .16 * m).toFixed(4)})`; mac.style.opacity = (.2 + .8 * m).toFixed(3);
   // two iPhones swing in at its corners; the right one steps aside when the iPhone Duo arrives
-  const k = combo ? 1 : seg(p, .07, .17), out = seg(p, .4, .45);
+  const k = combo ? 1 : seg(p, .07, .17), out = 1; // the second iPhone makes room for the iPhone Duo from the start
   phA.style.transform = `translate(${((1 - k) * -620).toFixed(1)}px, ${((1 - k) * 200).toFixed(1)}px) rotate(${((1 - k) * -14).toFixed(2)}deg)`; phA.style.opacity = k.toFixed(3);
   phB.style.transform = `translate(${((1 - k) * 620 + out * 560).toFixed(1)}px, ${((1 - k) * 240 + out * 120).toFixed(1)}px) rotate(${((1 - k) * 14 + out * 12).toFixed(2)}deg)`; phB.style.opacity = (k * (1 - out)).toFixed(3);
   // on the first step the laptop and phones flip through their screens by themselves, so it never looks frozen
   // notes pop on and off while the Mac is in view
-  const nIn = seg(p, .11, .15), nOut = seg(p, .262, .3), n = nIn * (1 - nOut);
+  const nIn = seg(p, .29, .305), nOut = seg(p, .33, .345), n = nIn * (1 - nOut); // over the laptop's step
   ['noteA', 'noteB'].forEach(id => { const el = $(id); el.style.opacity = n.toFixed(3); el.style.transform = `translateY(${((1 - nIn) * 40 - nOut * 30).toFixed(1)}px) scale(${(.8 + .2 * nIn).toFixed(3)})`; });
   // the other devices arrive one after another, each from its own side
-  const ent = (el, i, x, y, r, sc) => { const t = seg(p, .4 + i * .015, .45 + i * .015), u = 1 - t;
+  // the other devices fly in as the page opens, one after another, so the first screen already shows them all
+  const ent = (el, i, x, y, r, sc) => { const t = e3(cl((performance.now() - born - 250 - i * 140) / 900)), u = 1 - t;
     const deep = combo ? ` perspective(1600px) rotateX(${(u * 28).toFixed(2)}deg) rotateY(${(u * (x < 0 ? -18 : 18)).toFixed(2)}deg)` : '';
     el.style.transform = `translate(${(u * x).toFixed(1)}px, ${(u * y).toFixed(1)}px)${deep} rotate(${(u * r).toFixed(2)}deg) scale(${((combo ? sc * .75 : sc) + (1 - (combo ? sc * .75 : sc)) * t).toFixed(4)})`;
     el.style.opacity = t.toFixed(3); el.style.filter = combo && t < 1 ? `blur(${(u * 16).toFixed(1)}px)` : ''; return t; };
@@ -1095,7 +1097,7 @@ const paint = q => { const p = P0 + q * (1 - P0);
   if (f !== focus) { if (focus) { focus.classList.remove('act'); swap(focus, false); } focus = f; all.forEach(el => el.classList.toggle('dim', !!f && el !== f)); phB.classList.toggle('dim', f === mac || f === phA); if (f) { f.classList.add('act'); if (f !== mac && f !== phA) swap(f, true); }
     const h = $('halo'); h.classList.toggle('on', !!f && combo); if (f) { const pad = Math.max(f.offsetWidth, f.offsetHeight) * .22; h.style.left = (f.offsetLeft - pad) + 'px'; h.style.top = (f.offsetTop - pad) + 'px'; h.style.width = (f.offsetWidth + 2 * pad) + 'px'; h.style.height = (f.offsetHeight + 2 * pad) + 'px'; } }
   if (combo) { const wl = stick.querySelector('.wall'); if (wl) wl.style.translate = `0 ${(-(p - P0) / (1 - P0) * 140).toFixed(1)}px`; }
-  world.classList.toggle('labels', pt > .95);
+  world.classList.toggle('labels', pt > .95 || pt < .275);
   caps.forEach(c => c.classList.toggle('on', pt >= +c.dataset.a && pt < +c.dataset.b));
   $('trk').style.width = (q * 100).toFixed(2) + '%';
   $('hint').classList.toggle('gone', q > .03);
@@ -1115,7 +1117,9 @@ let tw = null, step = -1;
 ['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(t => addEventListener(t, () => touched = true, { passive: true }));
 // the tour follows the page closely, easing over a few frames, so it never trails behind and looks stuck
 const VMAX = .04;
-const loop = () => { if (live || auto || tw) {
+const intro = () => performance.now() - born < 2600;
+const loop = () => { if (intro()) last = -1;
+  if (live || auto || tw) {
     if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (1 - (1 - t) ** 3); /* starts moving the moment you scroll, then settles gently */ if (t >= 1) tw = null; }
     else if (!auto) { measure(); const d = target - curP;
       // a page that opens part way down (a reload) starts there, without racing through the steps it skipped
@@ -1136,6 +1140,56 @@ const placeStops = () => { const on = snapOn(); document.documentElement.classLi
   const R = range(), pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   stops.forEach((m, i) => { m.style.top = (R * (HOLDS[i] - P0) / (1 - P0) - pinTop() + pad).toFixed(0) + 'px'; }); };
 placeStops(); addEventListener('load', placeStops);
+// Trackpads and mouse wheels: one swipe, one device, however big or small (the owner, Jan 1, 2027: swipes skipped
+// devices or did nothing). While the tour is on screen, a swipe moves the page to the next device's stop in about
+// half a second. The swipe's own coasting after the finger lifts is part of the same swipe, so it never carries on
+// to another device; a new swipe, even during the move, goes on to the one after. Before the first device and after
+// the last one the page scrolls as usual, so the tour is never a trap and the page never freezes.
+{
+  const holdY = i => startY() + range() * (HOLDS[i] - P0) / (1 - P0);
+  let goal = -1, anim = null, gLast = 0, gAbs = 0, gDir = 0, gStart = 0, gMode = '', gIn = false;
+  const last = HOLDS.length - 1;
+  const near = () => { const y = scrollY; let b = 0; HOLDS.forEach((_, i) => { if (Math.abs(holdY(i) - y) < Math.abs(holdY(b) - y)) b = i; }); return b; };
+  const moveTo = i => { goal = i; const from = scrollY, to = Math.round(holdY(i)), t0 = performance.now(), d = 520;
+    cancelAnimationFrame(anim); const run = t => { const k = Math.min(1, (t - t0) / d), e = 1 - (1 - k) ** 3;
+      scrollTo({ top: from + (to - from) * e, behavior: 'instant' }); /* the page's smooth scrolling would lag behind and stop short */
+      anim = k < 1 ? requestAnimationFrame(run) : null; }; anim = requestAnimationFrame(run); };
+  // within a few dozen pixels of a stop counts as on it, so no swipe is spent just settling onto one
+  const NEAR = 60;
+  const inTour = () => { const y = scrollY; return y >= holdY(0) - NEAR && y <= holdY(last) + NEAR; };
+  // the device the page is on, or on its way to
+  const here = () => (anim ? goal : near());
+  const onStop = () => !!anim || Math.abs(scrollY - holdY(near())) < NEAR;
+  addEventListener('wheel', ev => {
+    if (snapOn() || auto || ev.ctrlKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * innerHeight : ev.deltaY;
+    if (!dy) return;
+    const now = performance.now(), dir = Math.sign(dy), abs = Math.abs(dy);
+    // a new swipe: a pause, the other way, or a fresh push while the last one was still coasting down
+    const fresh = now - gLast > 200 || dir !== gDir || (now - gStart > 180 && abs > gAbs * 1.6 + 6);
+    gLast = now; gAbs = fresh ? abs : Math.min(gAbs, abs) * .6 + abs * .4;
+    if (fresh) {
+      gDir = dir; gStart = now; gIn = inTour() || !!anim;
+      const at = here();
+      // outside the tour, or leaving it (up from the first device, down from the last): the page scrolls as usual
+      if (!gIn || (onStop() && ((dir < 0 && at === 0) || (dir > 0 && at === last)))) { gMode = 'page'; return; }
+      gMode = 'step';
+      let next;
+      if (onStop()) next = at + dir;
+      else if (dir > 0) next = HOLDS.findIndex((_, i) => holdY(i) > scrollY + 3);
+      else { next = 0; HOLDS.forEach((_, i) => { if (holdY(i) < scrollY - 3) next = i; }); }
+      moveTo(Math.max(0, Math.min(last, next < 0 ? last : next)));
+      ev.preventDefault(); touched = true; return;
+    }
+    if (gMode === 'page') {
+      // a swipe that started outside and coasts into the tour stops on the first device it reaches
+      if (!gIn && inTour() && scrollY > holdY(0) - 2 && scrollY < holdY(last) + 2) { gMode = 'step'; gIn = true; moveTo(near()); ev.preventDefault(); touched = true; }
+      return;
+    }
+    // the same swipe, still coasting: it already moved one device, so the rest of it is used up here
+    ev.preventDefault();
+  }, { passive: false });
+}
 addEventListener('resize', () => { pinT = null; layout(); paint(curP); placeStops(); });
 // the hero hand-off on wide screens (window.__hf): the tour measures again as the laptop grows
 addEventListener('arise:handoff', () => { pinT = null; layout(); paint(curP); });
