@@ -2,7 +2,7 @@
 // a photo or description estimated by AI, recent foods and quick add. Uses the same food lookup as the
 // Calorie counter in Todo Super App (server/foodLookup.ts).
 import HealthSources from "@/components/HealthSources";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { dayGoals } from "@shared/fitVacation";
 import { Repeat, Star, StickyNote, ListChecks, CalendarRange, BarChart3, Bookmark, Camera, Check, ChefHat, ChevronLeft, ChevronRight, Copy, Droplets, Loader2, MapPin, MoreHorizontal, Plus, ScanLine, Search, Sparkles, Timer, Trash2, Utensils, Zap } from "lucide-react";
 import { dayKey, goals, uid, type FitData, type FoodEntry, type Meal, type SavedMeal } from "@shared/fit";
@@ -15,14 +15,15 @@ import { PlusTag } from "./FitPlus";
 import { DIET_BY_ID, DIET_PLANS, amountText, pointsBudget, pointsOf } from "@shared/fitNutrition";
 import type { Update } from "./fitStore";
 import { FastingCard, FastingSheet } from "./FitFasting";
-import { Bar, Btn, C, Card, Chips, Ring, Sheet, Title, display, fmtNum, inputCls, inputStyle, stagger } from "./fitUi";
+import { Bar, Btn, C, Card, Chips, FitTitleCtx, Ring, Sheet, Title, display, fmtNum, inputCls, inputStyle, stagger } from "./fitUi";
+import { FoodDiaryIos } from "./FoodDiaryIos";
 import { aiOffNow } from "@/lib/aiOff";
 import { DailyMealsSheet, EditEntry } from "./FitFoodPlus";
 import { removeEntry, withDailyMeals } from "@shared/foodDiary";
 
 const MEALS: { id: Meal; label: string }[] = [{ id: "breakfast", label: "Breakfast" }, { id: "lunch", label: "Lunch" }, { id: "dinner", label: "Dinner" }, { id: "snack", label: "Snacks" }];
-type Picked = { name: string; kcal: number; p: number; c: number; f: number; serving?: string };
-const fromFound = (f: FoundFood): Picked => ({ name: f.brand ? `${f.name} (${f.brand})` : f.name, kcal: f.calories, p: f.protein, c: f.carbs, f: f.fat, serving: f.serving });
+type Picked = { name: string; kcal: number; p: number; c: number; f: number; serving?: string; n?: FoodEntry["n"] };
+const fromFound = (f: FoundFood): Picked => ({ name: f.brand ? `${f.name} (${f.brand})` : f.name, kcal: f.calories, p: f.protein, c: f.carbs, f: f.fat, serving: f.serving, ...(f.n ? { n: f.n } : {}) });
 export const totals = (foods: FoodEntry[]) => foods.reduce((t, f) => ({ kcal: t.kcal + f.kcal * f.servings, p: t.p + f.p * f.servings, c: t.c + f.c * f.servings, f: t.f + f.f * f.servings }), { kcal: 0, p: 0, c: 0, f: 0 });
 export const latestKg = (d: FitData) => d.weights.length ? d.weights[d.weights.length - 1].kg : undefined;
 
@@ -65,7 +66,7 @@ export function AddFood({ token, meal, date, data, update, onClose, say, start, 
   }, [camera]); // eslint-disable-line react-hooks/exhaustive-deps
   const barcode = async (value: string) => { setBusy(true); setErr(""); try { setPicked(fromFound(await lookupBarcode(token, value))); setServings("1"); } catch (e: any) { setErr(e?.message || "That product wasn't found."); } finally { setBusy(false); } };
   const add = (p: Picked, n: number) => {
-    const entry: FoodEntry = { id: uid(), date, meal, name: p.name, kcal: p.kcal, p: p.p, c: p.c, f: p.f, servings: n, ...(p.serving ? { serving: p.serving } : {}), ...(note.trim() ? { note: note.trim().slice(0, 300) } : {}) };
+    const entry: FoodEntry = { id: uid(), date, meal, name: p.name, kcal: p.kcal, p: p.p, c: p.c, f: p.f, servings: n, ...(p.serving ? { serving: p.serving } : {}), ...(p.n ? { n: p.n } : {}), ...(note.trim() ? { note: note.trim().slice(0, 300) } : {}) };
     put([entry]);
     say(`Added ${p.name}.`); onClose();
   };
@@ -134,7 +135,7 @@ export function AddFood({ token, meal, date, data, update, onClose, say, start, 
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{busy ? "Analyzing" : "Estimate calories"}</Btn>
       {ai.foods.length > 0 && <p className="fit-in text-[12px] tracking-[.14em]" style={{ ...display, color: C.lime }}>AI found {ai.foods.length} {ai.foods.length === 1 ? "food" : "foods"}</p>}
       <div className="space-y-2">{ai.foods.map((f, k) => <div key={`${k}-${f.name}`} className="fit-slide" style={stagger(k, 0.12)}>{row(fromFound(f), k)}</div>)}</div>
-      {ai.foods.length > 1 && <Btn className="w-full" onClick={() => { const items = ai.foods.map((f) => ({ ...fromFound(f), servings: 1 })); put(items.map((i) => ({ id: uid(), date, meal, name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, servings: 1, ...(i.serving ? { serving: i.serving } : {}) }))); say(`Added ${items.length} foods.`); onClose(); }} testId="fit-ai-add-each">Add each food ({ai.foods.length})</Btn>}
+      {ai.foods.length > 1 && <Btn className="w-full" onClick={() => { const items = ai.foods.map((f) => ({ ...fromFound(f), servings: 1 })); put(items.map((i) => ({ id: uid(), date, meal, name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, servings: 1, ...(i.serving ? { serving: i.serving } : {}), ...(i.n ? { n: i.n } : {}) }))); say(`Added ${items.length} foods.`); onClose(); }} testId="fit-ai-add-each">Add each food ({ai.foods.length})</Btn>}
       {ai.foods.length > 1 && <Btn kind="soft" className="w-full" onClick={() => { const t = ai.foods.reduce((a, f) => ({ kcal: a.kcal + f.calories, p: a.p + f.protein, c: a.c + f.carbs, f: a.f + f.fat }), { kcal: 0, p: 0, c: 0, f: 0 }); add({ name: ai.text.trim().slice(0, 60) || "Meal", ...t }, 1); }}>Add all as one meal</Btn>}
       {ai.foods.length > 0 && <button type="button" onClick={() => { const names = ai.foods.map((f) => f.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).filter(Boolean); update((d) => { const cur = d.grocery ?? { made: new Date().toISOString(), from: "Meal photos", items: [] }; const have = new Set(cur.items.map((i) => i.name.toLowerCase())); return { ...d, grocery: { ...cur, items: [...cur.items, ...names.filter((n) => !have.has(n.toLowerCase())).map((n) => ({ id: uid(), name: n.slice(0, 80), qty: "", aisle: "From meal photos", done: false }))] } }; }); say(`Added to your grocery list. Food → Grocery list sends it to Todo Super App.`); }} className="w-full py-2 text-center text-[14px] font-semibold" style={{ color: C.lime }} data-testid="fit-ai-grocery"><ListChecks className="mr-1.5 inline h-4 w-4" />Put these on my grocery list</button>}
       <p className="text-[12px]" style={{ color: C.dim }}>AI estimates can be off. Check the numbers before you add them.</p>
@@ -159,7 +160,7 @@ export function weekStats(data: FitData, end = new Date()) {
   return { g, days, logged: logged.length, kcal: avg((x) => x.kcal), p: avg((x) => x.p), c: avg((x) => x.c), f: avg((x) => x.f), onTarget, proteinHit };
 }
 
-function WeekReport({ data, onClose }: { data: FitData; onClose: () => void }) {
+export function WeekReport({ data, onClose }: { data: FitData; onClose: () => void }) {
   const w = weekStats(data);
   const max = Math.max(w.g.kcal * 1.2, ...w.days.map((d) => d.kcal));
   return <Sheet title="This week" onClose={onClose} testId="fit-report">
@@ -207,6 +208,12 @@ const OZ = 29.5735;
 
 export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, onEatOut }: { token: string | null; data: FitData; update: Update; say: (m: string) => void; snap?: boolean;
   /** Open on adding to this meal (a reminder's "log dinner"). */ startMeal?: Meal | null; onRecipes?: () => void; onEatOut?: () => void }) {
+  // Food Diary as its own plugin is layout B, the owner's pick (Dec 31, 2026): pages/fit/FoodDiaryIos.tsx.
+  if (useContext(FitTitleCtx) === "Food Diary") return <FoodDiaryIos token={token} data={data} update={update} say={say} startMeal={startMeal} />;
+  return <FoodTabCooked token={token} data={data} update={update} say={say} snap={snap} startMeal={startMeal} onRecipes={onRecipes} onEatOut={onEatOut} />;
+}
+function FoodTabCooked({ token, data, update, say, snap, startMeal, onRecipes, onEatOut }: { token: string | null; data: FitData; update: Update; say: (m: string) => void; snap?: boolean;
+  startMeal?: Meal | null; onRecipes?: () => void; onEatOut?: () => void }) {
   const [date, setDate] = useState(dayKey());
   // snap: opened by Siri ("Log my meal"), straight to the camera.
   const [grading, setGrading] = useState(false);

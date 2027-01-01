@@ -32,3 +32,41 @@ test("1 Family Photos, layout D: the memory on top is today's date in years past
   assert.match(app, />Family Photos<\/h1>/, "the store's name in the sheet");
   for (const t of ["Memories", "Library", "Albums", "Feed"]) assert.match(app, new RegExp(`label: "${t}"`));
 });
+
+test("2 Food Diary, layout B: label nutrients are read, saved and added up; calories left counts exercise", async () => {
+  const { parseOffProduct, parseFdcFood, cleanAiFoods } = await import("../shared/foodLookup");
+  const { cleanFit } = await import("../shared/fit");
+  const { dayNutrients, nutrientText, exerciseKcal, caloriesLeft, weekCalories, logStreak, NUTRIENTS } = await import("../shared/foodDiary");
+  // Open Food Facts gives grams per serving; sodium and vitamins are turned into mg and µg.
+  const off = parseOffProduct({ product_name: "Oat bar", serving_size: "40 g", nutriments: { "energy-kcal_serving": 180, proteins_serving: 4, carbohydrates_serving: 28, fat_serving: 6, fiber_serving: 3, sugars_serving: 11, sodium_serving: 0.12, "vitamin-d_serving": 0.000002 } });
+  assert.ok(off?.n, "the bar's label nutrients were read");
+  assert.equal(off!.n!.fiber, 3); assert.equal(off!.n!.sodium, 120); assert.equal(off!.n!.vitD, 2);
+  const fdc = parseFdcFood({ description: "Banana", foodNutrients: [{ nutrientNumber: "208", value: 89 }, { nutrientNumber: "203", value: 1.1 }, { nutrientNumber: "205", value: 23 }, { nutrientNumber: "204", value: 0.3 }, { nutrientNumber: "291", value: 2.6 }, { nutrientNumber: "306", value: 358 }] });
+  assert.ok(fdc?.n?.fiber && fdc.n.potassium, "USDA fiber and potassium were read");
+  assert.equal(cleanAiFoods({ items: [{ name: "Apple", serving: "1 medium", calories: 95, protein: 0.5, carbs: 25, fat: 0.3, fiber: 4.4, sodium: 2 }] })[0]?.n?.fiber, 4.4);
+  // Saving keeps them, and drops what isn't a number.
+  const saved = cleanFit({ v: 1, foods: [{ id: "a", date: "2026-12-31", meal: "lunch", name: "Bowl", kcal: 800, p: 40, c: 80, f: 20, servings: 1, n: { fiber: 14, sodium: 1400, iron: "x", bogus: 5 } }] });
+  assert.deepEqual(saved.foods[0].n, { fiber: 14, sodium: 1400 });
+  const foods = [
+    { id: "1", date: "2026-12-31", meal: "breakfast", name: "Yogurt", kcal: 260, p: 20, c: 32, f: 6, servings: 2, n: { calcium: 250, sodium: 80 } },
+    { id: "2", date: "2026-12-31", meal: "lunch", name: "Quick add", kcal: 500, p: 0, c: 0, f: 0, servings: 1 },
+    { id: "3", date: "2026-12-30", meal: "dinner", name: "Salmon", kcal: 640, p: 42, c: 70, f: 18, servings: 1 },
+    { id: "4", date: "2026-12-28", meal: "dinner", name: "Pasta", kcal: 700, p: 20, c: 90, f: 20, servings: 1 },
+  ] as any[];
+  const day = dayNutrients(foods, "2026-12-31");
+  assert.deepEqual(day, { total: { calcium: 500, sodium: 160 }, known: 1, of: 2 });
+  assert.equal(nutrientText("calcium", 650), "50%"); assert.equal(nutrientText("sodium", 1640), "1,640 mg"); assert.equal(nutrientText("fiber", undefined), "—");
+  assert.equal(NUTRIENTS.length, 9);
+  // A 45-minute workout and a 30-minute walk at 80 kg: 5 × 80 × .75 + 3.5 × 80 × .5 = 440.
+  assert.equal(exerciseKcal({ workouts: [{ date: "2026-12-31", secs: 2700 }] as any, runs: [{ date: "2026-12-31T08:00", kind: "walk", secs: 1800 }] }, "2026-12-31", 80), 440);
+  assert.equal(caloriesLeft(2100, 1020, 440), 1520);
+  const week = weekCalories(foods, "2026-12-31");
+  assert.equal(week.length, 7); assert.equal(week[6].kcal, 1020); assert.equal(week[5].kcal, 640); assert.equal(week[4].kcal, 0);
+  assert.equal(logStreak(foods, "2026-12-31"), 2);
+  assert.equal(logStreak(foods.filter((f) => f.date !== "2026-12-31"), "2026-12-31"), 1, "today with nothing yet still counts yesterday's run");
+  // The screen: layout B's parts, under the store's name.
+  const src = readFileSync("client/src/pages/fit/FoodDiaryIos.tsx", "utf8");
+  assert.match(src, /title="Food Diary"/);
+  for (const id of ["fd-summary", "fd-scan", "fd-log", "fd-progress", "fd-nutrients", "fd-me"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/fit/FitFood.tsx", "utf8"), /FitTitleCtx\) === "Food Diary"/);
+});

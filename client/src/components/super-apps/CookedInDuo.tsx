@@ -31,7 +31,8 @@ export function FitTrackerInDuo({ id, say, night }: { id: string; say: (m: strin
   const t = FIT_PLUGIN_BY_ID.get(id);
   const embed = useMemo<FitEmbed | null>(() => (t ? {
     night, only: fitPluginGroup(t),
-    top: ({ openSettings }) => <SuperHead app={{ ...base, id: `fit-${t.id.slice(9)}` as any, name: t.name, tagline: t.tagline, color: t.color }} onSettings={openSettings} settingsLabel={`${t.name} settings`} />,
+    // Food Diary draws its own title, in its picked layout (pages/fit/FoodDiaryIos.tsx).
+    top: t.id === "life-fit-food" ? () => null : ({ openSettings }) => <SuperHead app={{ ...base, id: `fit-${t.id.slice(9)}` as any, name: t.name, tagline: t.tagline, color: t.color }} onSettings={openSettings} settingsLabel={`${t.name} settings`} />,
   } : null), [night, id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!t || !embed) return null;
   return <InDuoCtx.Provider value><FitTitleCtx.Provider value={t.name}><div className="super-cooked" data-testid={`fit-tracker-${t.id}`}><FitInDuo say={say} embed={embed} /></div></FitTitleCtx.Provider></InDuoCtx.Provider>;
