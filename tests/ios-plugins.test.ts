@@ -217,3 +217,15 @@ test("11 Period Tracker, layout D: the cycle as a ring with today on it; log, ca
   for (const id of ["period-today-dot", "period-days", "period-tab-today", "period-tab-calendar", "period-tab-insights", "period-tab-settings", "period-remind", "period-start"]) assert.ok(src.includes(id), id);
   assert.match(readFileSync("client/src/pages/fit/FitTrackers.tsx", "utf8"), /useContext\(FitTitleCtx\) === "Period Tracker"/);
 });
+
+test("12 Potty Training, D and A: the timer huge with one-tap logging, today's list in the sheet", () => {
+  const ios = readFileSync("client/src/components/pro/potty/PottyIos.tsx", "utf8");
+  const app = readFileSync("client/src/components/pro/potty/PottyApp.tsx", "utf8");
+  assert.match(ios, /"Potty time in"/);
+  for (const k of ["pee", "poop", "acc-pee"]) assert.ok(ios.includes(`["${k}",`), k);
+  assert.match(ios, /`Today · \$\{wins\} on the potty, \$\{oops\} accident/);
+  assert.doesNotMatch(ios, /KINDS\[e\.kind\]\.emoji/, "symbols, not emoji, in the list");
+  assert.match(app, /<IosHero height=\{468\}><PottyFocus \/><\/IosHero>/);
+  for (const id of ["potty-tab-today", "potty-tab-rewards", "potty-tab-charts", "potty-tab-settings"]) assert.ok(app.includes(id), id);
+  assert.match(app, /className="potty-app potty-legacy"/, "the app's older pages keep their own look inside the sheet");
+});
