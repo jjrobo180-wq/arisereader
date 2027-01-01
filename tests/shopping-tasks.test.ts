@@ -44,7 +44,7 @@ test("adding from Home: a repeat still to buy is left alone, one already bought 
 test("Tasks shows it as a Shopping list in LifeHub and FamilyHub, with no plugin to add", () => {
   const s = read("client/src/components/family-hub/LifeTasksScreen.tsx");
   assert.match(s, /taskLists: \[\.\.\.\(w\.taskLists \?\? \[\]\), \{ \.\.\.SHOPPING_LIST \}\]/);
-  assert.match(s, /tasks: open \? \[\.\.\.w\.tasks, \.\.\.groceryTasks\(d\.family\.groceries\)\] : w\.tasks/);
+  assert.match(s, /tasks: open \? \[\.\.\.w\.tasks, \.\.\.groceryTasks\(shared \? shared\.groceries : d\.family\.groceries\)\] : w\.tasks/);
   assert.match(s, /applyShoppingTasks\(previous\.family\.groceries, was\.tasks, next\.tasks, makeId, open\)/);
 });
 
@@ -53,7 +53,7 @@ test("Home has the Shopping card from the start, and it opens the Shopping list"
   const old = cleanLifeLayout({ home: ["greeting", "agenda", "chores"], homeHidden: [] });
   assert.ok(old.home.includes("shopping") && !old.homeHidden.includes("shopping"), "added to a layout saved before it existed, and shown");
   assert.equal(old.home.indexOf("shopping"), old.home.indexOf("agenda") + 1);
-  assert.match(read("client/src/components/family-hub/FamilyHome.tsx"), /shopping: <ShoppingCard groceries=\{family\.groceries\}/);
+  assert.match(read("client/src/components/family-hub/FamilyHome.tsx"), /shopping: <ShoppingCard groceries=\{shopping\?\.owner \? shopping\.groceries : family\.groceries\}/);
   assert.match(read("client/src/pages/AriseTodo.tsx"), /openShopping=\{\(\) => \{ setSelectedList\(SHOPPING_LIST_ID\); goSection\("tasks"\); \}\}/);
 });
 
@@ -74,4 +74,18 @@ test("an iPhone Home Screen widget for the Shopping list, built in to LifeHub an
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /map\(\(p\) => premiumKeyOf\(p\.id\)\), "shopping"\],/);
   assert.match(life, /openPluginNow\.current = \(key\) => \{ if \(key === "shopping"\) \{ closeApps\(\); setStore\(false\); setSelectedList\(SHOPPING_LIST_ID\); goSection\("tasks"\); return; \}/);
+});
+
+test("using someone's shared Kitchen, the Shopping list everywhere is theirs (the owner, Jan 1, 2027)", () => {
+  const lib = read("client/src/lib/sharedShopping.ts");
+  assert.match(lib, /linksApi\(token\)\.appGet\(ownerId, SECTION\)/);
+  assert.match(lib, /linksApi\(token\)\.appPut\(ownerId, SECTION, \{ \.\.\.host\.slice, groceries: next \}, host\.slice\)/); // only what changed, against their copy
+  assert.match(lib, /window\.setInterval\(\(\) => \{ if \(document\.visibilityState === "visible"\) void load\(\); \}, 20_000\)/);
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.match(life, /const sharedShopping = useSharedShopping\(token, family\.groceries, [^\n]*!familySpace && !custom, setMessage\);/);
+  assert.match(life, /family: sharedShopping\.owner \? \{ \.\.\.family, groceries: sharedShopping\.groceries \} : family/); // the widget
+  assert.match(life, /<LifeTasksScreen onBack=\{\(\) => goSection\("home"\)\} shared=\{sharedShopping\.owner \? sharedShopping : null\}/);
+  assert.match(life, /shopping=\{sharedShopping\} /);
+  assert.ok(life.indexOf("useSharedShopping(token") < life.indexOf('if (!user) return <Redirect to="/signin" replace />;'), "above the early returns");
+  assert.match(read("client/src/components/family-hub/LifeTasksScreen.tsx"), /if \(shared\) \{ const g = shared\.groceries; const out = applyShoppingTasks\(g, was\.tasks, next\.tasks, makeId, open\); if \(out !== g\) shared\.setGroceries\(\(\) => out\); return after; \}/);
 });

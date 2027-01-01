@@ -224,6 +224,7 @@ import MarqueeHome from "@/components/marquee/MarqueeHome";
 import { useNightChrome } from "@/lib/nightChrome";
 import QuietHubTitle from "@/components/QuietHubTitle";
 import { SHOPPING_LIST_ID } from "@shared/shoppingTasks";
+import { useSharedShopping } from "@/lib/sharedShopping";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -1814,7 +1815,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
     below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
     grid={layout.homeGrid ?? null} onGrid={(g) => setLayout({ ...layout, homeGrid: g })} /> : null;
-  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} openShopping={() => { setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); }} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} openShopping={() => { setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); }} shopping={sharedShopping} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
@@ -1855,7 +1856,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const nowPlayingState = useNowPlaying();
   useEffect(() => { if (nowPlayingState) rememberPlayed(nowPlayingState.section, nowPlayingState.title, nowPlayingState.sub); }, [nowPlayingState?.section, nowPlayingState?.title, nowPlayingState?.sub]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
-  usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family, forecast: weatherFeed.data ?? null,
+  // Someone's shared Kitchen in use: Tasks › Shopping, Home's card and the widget show their list (lib/sharedShopping.ts).
+  // LifeHub only: FamilyHub's list is already the whole family's.
+  const sharedShopping = useSharedShopping(token, family.groceries, (u) => setFamily((f) => ({ ...f, groceries: u(f.groceries) })), !!user && sync.loaded && !familySpace && !custom, setMessage);
+  usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family: sharedShopping.owner ? { ...family, groceries: sharedShopping.groceries } : family, forecast: weatherFeed.data ?? null,
     // The Shopping list's widget is built in: every LifeHub and FamilyHub has it (Jan 1, 2027).
     keys: [...PREMIUM_LIFE.filter((p) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)).map((p) => premiumKeyOf(p.id)), "shopping"],
     board: (family.widgetBoard ?? []).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
@@ -2647,7 +2651,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             on={{ cooked: fitTrackersOn(family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family), accountability: false }} /></Suspense>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown === "tasks" && <>
             <Suspense fallback={<div className="grid min-h-[40vh] grid-cols-1 place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}>
-              <LifeTasksScreen onBack={() => goSection("home")} data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
+              <LifeTasksScreen onBack={() => goSection("home")} shared={sharedShopping.owner ? sharedShopping : null} data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
             </Suspense>
           </>}
           </LockedApp>

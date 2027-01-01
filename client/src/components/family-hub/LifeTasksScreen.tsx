@@ -13,7 +13,9 @@ import type { GroceryItem } from "@shared/familyHub";
 
 type Life = { tasks: LifeTaskShape[]; lists: LifeListShape[]; family?: { groceries: GroceryItem[] } };
 
-export default function LifeTasksScreen<T extends Life>({ data, setData, makeId, say, view, setView, list, setList, arise, extra, daily, riseCard = false, onBack }: {
+export default function LifeTasksScreen<T extends Life>({ data, setData, makeId, say, view, setView, list, setList, arise, extra, daily, riseCard = false, onBack, shared }: {
+  /** Someone's shared Kitchen in use (lib/sharedShopping.ts): the Shopping list is theirs. */
+  shared?: { groceries: GroceryItem[]; setGroceries: (update: (g: GroceryItem[]) => GroceryItem[]) => void } | null;
   /** Spotlight's Back button (to Home). */
   onBack?: () => void;
   /** The Daily Check-in plugin is added: its card shows at the top of Today. */
@@ -37,9 +39,9 @@ export default function LifeTasksScreen<T extends Life>({ data, setData, makeId,
   const build = (d: T): Workspace => {
     const w = workspaceFromLifeTasks(d);
     if (!d.family) return w;
-    return { ...w, taskLists: [...(w.taskLists ?? []), { ...SHOPPING_LIST }], tasks: open ? [...w.tasks, ...groceryTasks(d.family.groceries)] : w.tasks };
+    return { ...w, taskLists: [...(w.taskLists ?? []), { ...SHOPPING_LIST }], tasks: open ? [...w.tasks, ...groceryTasks(shared ? shared.groceries : d.family.groceries)] : w.tasks };
   };
-  const workspace = useMemo(() => build(data), [data.tasks, data.lists, data.family?.groceries, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const workspace = useMemo(() => build(data), [data.tasks, data.lists, data.family?.groceries, open, shared?.groceries]); // eslint-disable-line react-hooks/exhaustive-deps
   const setWorkspace = (update: Workspace | ((p: Workspace) => Workspace)) =>
     setData((previous) => {
       const was = build(previous);
@@ -51,12 +53,14 @@ export default function LifeTasksScreen<T extends Life>({ data, setData, makeId,
       if (next.taskLists === was.taskLists) nextOwn.taskLists = wasOwn.taskLists; // untouched stays untouched
       if (next.tasks === was.tasks) nextOwn.tasks = wasOwn.tasks;
       let after = applyWorkTasksToLife(previous, wasOwn, nextOwn, new Date().toISOString());
+      if (shared) { const g = shared.groceries; const out = applyShoppingTasks(g, was.tasks, next.tasks, makeId, open); if (out !== g) shared.setGroceries(() => out); return after; }
       const groceries = applyShoppingTasks(previous.family.groceries, was.tasks, next.tasks, makeId, open);
       if (groceries !== previous.family.groceries) after = { ...after, family: { ...previous.family, ...(after.family ?? {}), groceries } };
       return after;
     });
   const remove = (key: keyof Workspace, rowId: string) => {
     if (key !== "tasks") return;
+    if (rowId.startsWith("g:") && shared) { shared.setGroceries((g) => g.filter((x) => `g:${x.id}` !== rowId)); return; }
     if (rowId.startsWith("g:")) { setData((previous) => (previous.family ? { ...previous, family: { ...previous.family, groceries: previous.family.groceries.filter((g) => `g:${g.id}` !== rowId) } } : previous)); return; }
     setData((previous) => ({ ...previous, tasks: previous.tasks.filter((t) => t.id !== rowId) }));
   };
