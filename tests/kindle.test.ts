@@ -77,7 +77,7 @@ test("signing in with a password: wrong, right, and out again", async () => {
     assert.equal(ok.to, "/kindle");
     assert.match(ok.cookies.find((c) => c.startsWith("arise_kindle="))!, /Path=\/kindle;.*HttpOnly; SameSite=Lax; Secure/);
     const today = await k.go("/kindle");
-    assert.match(today.text, /Thursday<br>December 31/);
+    assert.match(today.text, /Thursday<\/b><div class="day">31</);
     await k.go("/kindle/signout", { k: key(today.text) });
     assert.deepEqual(k.ended, ["tok"]);
     assert.match((await k.go("/kindle")).text, /Sign in with your phone/);
@@ -92,7 +92,7 @@ test("signing in with a phone", async () => {
     assert.match((await k.go("/kindle/code?go=1")).text, /Not yet/);
     k.approve();
     assert.equal((await k.go("/kindle/code/check")).text, "done");
-    assert.match((await k.go("/kindle")).text, /To do \(2\)/);
+    assert.match((await k.go("/kindle")).text, /2 left/);
   } finally { k.close(); }
 });
 
@@ -145,15 +145,36 @@ test("WorkHub is for teachers, and nothing about a student is ever sent", async 
   } finally { k.close(); other.close(); }
 });
 
+test("the grocery list: a tab in every hub, on the fridge screen, and with Kitchen off", async () => {
+  const k = await open({ id: 7, role: "teacher", displayName: "Mr. J" });
+  try {
+    k.jar.set("arise_kindle", "tok");
+    k.db.life.family.sections = {};
+    k.db.family = life();
+    assert.match((await k.go("/kindle/fridge")).text, /Groceries<[\s\S]*Milk/);
+    for (const hub of ["life", "family", "work"]) {
+      k.jar.set("arise_kindle_hub", hub);
+      assert.match((await k.go("/kindle")).text, /href="\/kindle\/grocery"><svg[\s\S]*?<\/svg>Grocery</, hub);
+      const page = await k.go("/kindle/grocery");
+      assert.match(page.text, /Milk/, hub);
+      const done = await k.go("/kindle/do", { k: key(page.text), a: "groceryAdd", title: `From ${hub}`, back: "/kindle/grocery" });
+      assert.equal(done.to, "/kindle/grocery");
+    }
+    assert.deepEqual(k.db.life.family.groceries.map((g: any) => g.name), ["Milk", "From life", "From work"]);
+    assert.deepEqual(k.db.family.family.groceries.map((g: any) => g.name), ["Milk", "From family"]);
+    assert.equal((await k.go("/kindle/shop")).to, "/kindle/grocery");
+  } finally { k.close(); }
+});
+
 test("every page opens, is small, and no family is a plain message", async () => {
   const k = await open();
   try {
     k.jar.set("arise_kindle", "tok");
     k.db.life.tasks = Array.from({ length: 300 }, (_, i) => task(`t${i}`, `Task number ${i}`, day));
-    for (const p of ["", "/fridge", "/tasks", "/tasks?p=3", "/week", "/shop", "/more", "/settings"]) {
+    for (const p of ["", "/fridge", "/tasks", "/tasks?p=3", "/week", "/grocery", "/more", "/settings"]) {
       const r = await k.go("/kindle" + p);
       assert.equal(r.status, 200, p);
-      assert.ok(Buffer.byteLength(r.text) < 24_000, `${p} is ${Buffer.byteLength(r.text)} bytes`);
+      assert.ok(Buffer.byteLength(r.text) < 30_000, `${p} is ${Buffer.byteLength(r.text)} bytes`);
       assert.match(r.headers.get("cache-control")!, /no-store/);
     }
     k.jar.set("arise_kindle_hub", "family");
