@@ -193,3 +193,13 @@ test("9 Photo & File Storage, E and B: Recents is the dashboard, Activity is day
   const src = readFileSync("client/src/components/family-hub/DriveApp.tsx", "utf8");
   for (const id of ["drive-space", "drive-status", "drive-recent", "drive-open-trash", "drive-activity", "drive-tab-recents", "drive-tab-activity", "drive-tab-browse"]) assert.ok(src.includes(id), id);
 });
+
+test("10 Send Files to Your Devices, layout C: photos edge to edge, tick several, Send from the floating button", () => {
+  const src = readFileSync("client/src/components/family-hub/DropApp.tsx", "utf8");
+  assert.match(src, /<h2[^>]*>Send Files to Your Devices<\/h2>/);
+  assert.match(src, /tabs=\{\[\{ id: "send", label: "Send"/);
+  assert.match(src, /options=\{\[\["photos", "Photos"\], \["files", "Files"\], \["recent", "Recent"\]\]\}/);
+  assert.match(src, /`Send \$\{selected\.length\}`/);
+  assert.match(src, /await upload\(selected\.map\(\(p\) => p\.file\)\)/, "the ticked ones go through the same upload, each its own drop");
+  for (const id of ["drop-grid", "drop-picked", "drop-send-float", "drop-code-input", "drop-notify"]) assert.ok(src.includes(id), id);
+});

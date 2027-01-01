@@ -4,7 +4,10 @@
 // own drops from the last hour ("Waiting for you") as a tap-to-grab shortcut between two of your
 // own devices, without retyping a code. A drop lasts an hour and downloading leaves it in place.
 import { useEffect, useRef, useState } from "react";
-import { Upload, Copy, Check, QrCode, Download, Clock, Link2, ExternalLink } from "lucide-react";
+import { Check, Download, Film, Plus, Send } from "lucide-react";
+import { IosButton, IosCard, IosCheck, IosEmpty, IosGroup, IosHeader, IosNav, IosPage, IosPill, IosRow, IosSeg, IosTabs } from "@/components/ios/IosKit";
+
+const DROP_ACCENT = { day: "#0E7490", night: "#64D2FF", onNight: "#000000" };
 import { DROP_KEEP, DROP_MAX_BYTES, isDropCode } from "@shared/dropApp";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { API_BASE } from "@/lib/queryClient";
@@ -47,6 +50,10 @@ export default function DropApp({ say, token }: Props) {
   /** The code currently being pulled down ("" when none), so the row that was tapped is the one
    *  that shows "Opening…" rather than every row at once. */
   const [claiming, setClaiming] = useState("");
+  const [tab, setTab] = useState<"send" | "received" | "devices">(() => (/\/drop\/|[?&]drop=/.test(window.location.href) ? "received" : "send"));
+  const [seg, setSeg] = useState<"photos" | "files" | "recent">("photos");
+  const [picked, setPicked] = useState<{ file: File; url: string }[]>([]);
+  const [chosen, setChosen] = useState<Set<number>>(new Set());
 
   // How long a new drop stays up (1 hour, 1 day or 7 days), remembered for next time.
   const [keep, setKeep] = useSavedChoice<string>("drop-keep", "1h", Object.keys(DROP_KEEP));
@@ -86,7 +93,7 @@ export default function DropApp({ say, token }: Props) {
 
   // Several at once (Dec 31, 2026): each file is its own drop, one after another; the last one shows its code, and
   // all of them wait under "Yours" on your other devices.
-  const upload = async (fileList: FileList | null) => {
+  const upload = async (fileList: FileList | File[] | null) => {
     const list = [...(fileList ?? [])];
     if (list.length > 1) { for (const f of list.slice(0, 10)) await uploadOne(f); if (list.length > 10) say("Sent the first 10. Send the rest in another go."); else say(`${list.length} files sent.`); return; }
     if (list[0]) await uploadOne(list[0]);
@@ -160,90 +167,85 @@ export default function DropApp({ say, token }: Props) {
     }
   };
 
-  return <div className="space-y-6" data-testid="drop-app">
-    <div>
-      <h2 className="text-lg font-black text-slate-900">Send Files to Your Devices</h2>
-      <p className="mt-1 text-sm text-slate-500">Send a file to anyone with a code, a QR code, or a link. They don't need an Arise account: the link opens the picture or document right in their browser, ready to view or download, as many times as they need until it expires.</p>
-    </div>
+  // Layout C (the owner's pick, Dec 31, 2026): pick several photos or files, they show edge to edge, tick the ones to
+  // send, and Send from the floating button. Received has a code to type and what's waiting from your own devices;
+  // Devices has how long a file stays and whether your other devices are told.
+  const selected = picked.filter((_, i) => chosen.has(i));
+  const sendSelected = async () => { if (!selected.length) return; await upload(selected.map((p) => p.file)); setPicked((all) => { all.filter((_, i) => chosen.has(i)).forEach((p) => p.url && URL.revokeObjectURL(p.url)); return all.filter((_, i) => !chosen.has(i)); }); setChosen(new Set()); };
+  const addPicked = (list: FileList | null) => { const files = [...(list ?? [])]; if (!files.length) return; const start = picked.length;
+    setPicked((all) => [...all, ...files.map((file) => ({ file, url: file.type.startsWith("image/") ? URL.createObjectURL(file) : "" }))]);
+    setChosen((c) => new Set([...c, ...files.map((_, i) => start + i)])); };
+  const toggle = (i: number) => setChosen((c) => { const n = new Set(c); if (n.has(i)) n.delete(i); else n.add(i); return n; });
+  const shownPicked = picked.map((p, i) => ({ p, i })).filter(({ p }) => (seg === "photos" ? /^(image|video)\//.test(p.file.type) : !/^(image|video)\//.test(p.file.type)));
 
-    {/* ---- Send ---- */}
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-black uppercase tracking-wide text-slate-400">Send a file</h3>
-      {!sent ? <>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600" role="group" aria-label="Keep it for">
-          <span className="font-semibold">Keep it for</span>
-          {Object.entries(DROP_KEEP).map(([k, v]) => <button key={k} type="button" aria-pressed={keep === k} onClick={() => setKeep(k)} className={`min-h-9 rounded-lg border px-3 text-xs font-bold ${keep === k ? "border-[#292446] bg-[#292446] text-white" : "border-slate-200 text-slate-600"}`}>{v.label}</button>)}
-        </div>
-        <label className="mt-3 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={tellDevices} onChange={(e) => setNotifyPick(e.target.checked ? "on" : "off")} className="h-4 w-4 accent-[#292446]" data-testid="drop-notify" />Tell my other devices it's waiting</label>
-        <button type="button" onClick={pick} disabled={busy} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#292446] px-4 text-sm font-bold text-white disabled:opacity-60" data-testid="drop-upload">
-          <Upload size={16} /> {busy ? "Preparing…" : "Choose files"}
-        </button>
-        {sendError && <p className="mt-2 text-sm font-semibold text-rose-600" data-testid="drop-send-error">{sendError}</p>}
-      </> : <div className="mt-3 space-y-4">
-        <div className="flex flex-wrap items-center gap-4">
-          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=176x176&data=${encodeURIComponent(link(sent.code))}`} alt="QR code for this drop" width={132} height={132} className="rounded-xl border border-slate-200" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Code</p>
-            <p className="text-3xl font-black tracking-[.2em] text-[#292446]" data-testid="drop-code">{sent.code}</p>
-            <p className="truncate text-sm text-slate-500">{sent.name} · {fmtBytes(sent.size)}</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => copyLink(sent.code)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50">
-                {copied ? <Check size={15} /> : <Link2 size={15} />} {copied ? "Copied" : "Copy link"}
-              </button>
-              <a href={link(sent.code)} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50"><ExternalLink size={15} /> Open page</a>
-              <button type="button" onClick={() => { setSent(null); }} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-slate-500 hover:bg-slate-50">Send another</button>
-            </div>
+  return <IosPage accent={DROP_ACCENT} testId="drop-app">
+    <IosNav title={<h2 style={{ fontSize: 17, fontWeight: 600 }}>Send Files to Your Devices</h2>}
+      left={picked.length ? "Cancel" : undefined} onLeft={() => { picked.forEach((p) => p.url && URL.revokeObjectURL(p.url)); setPicked([]); setChosen(new Set()); }}
+      right={picked.length ? <button type="button" onClick={() => setChosen(chosen.size === picked.length ? new Set() : new Set(picked.map((_, i) => i)))} style={{ color: "var(--a)", fontWeight: 600 }}>{chosen.size === picked.length ? "None" : "All"}</button> : undefined} />
+    <IosTabs value={tab} onChange={setTab} label="Send Files pages" tabs={[{ id: "send", label: "Send", testId: "drop-tab-send" }, { id: "received", label: "Received", testId: "drop-tab-received" }, { id: "devices", label: "Devices", testId: "drop-tab-devices" }]} />
+    <input ref={inputRef} type="file" multiple className="hidden" accept={seg === "photos" ? "image/*,video/*" : undefined} onChange={(e) => { addPicked(e.target.files); e.target.value = ""; }} />
+
+    {tab === "send" && <div data-testid="drop-send">
+      <div style={{ padding: "12px 16px" }}><IosSeg value={seg} onChange={setSeg} label="What to send" options={[["photos", "Photos"], ["files", "Files"], ["recent", "Recent"]]} /></div>
+      {sent && <div className="ios-stack" style={{ paddingBottom: 12 }}><IosCard testId="drop-sent">
+        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=176x176&data=${encodeURIComponent(link(sent.code))}`} alt="QR code for this file" width={96} height={96} style={{ borderRadius: 12, background: "#fff" }} />
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 13, color: "var(--sec)" }}>Code</div>
+            <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: ".18em", color: "var(--a)" }} data-testid="drop-code">{sent.code}</div>
+            <div style={{ fontSize: 13, color: "var(--sec)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{sent.name} · {fmtBytes(sent.size)} · {fmtLeft(sent.expiresAt)}</div>
           </div>
         </div>
-        <p className="flex items-center gap-1.5 text-xs text-slate-400"><QrCode size={13} /> Scan the QR, type the code, or send the link. No account needed to view or download. {fmtLeft(sent.expiresAt)}.</p>
-      </div>}
-    </div>
-
-    {/* ---- Receive ---- */}
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-black uppercase tracking-wide text-slate-400">Receive a file</h3>
-      <div className="mt-3 flex gap-2">
-        <input value={codeInput} onChange={(e) => setCodeInput(e.target.value.toUpperCase().slice(0, 6))} placeholder="Enter code" maxLength={6}
-          className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-lg font-black tracking-[.15em] text-slate-900 placeholder:font-semibold placeholder:tracking-normal placeholder:text-slate-300" data-testid="drop-code-input" />
-        <button type="button" onClick={() => lookup(codeInput)} disabled={lookupBusy} className="min-h-11 rounded-xl bg-[#292446] px-4 text-sm font-bold text-white disabled:opacity-60">{lookupBusy ? "Looking…" : "Find"}</button>
-      </div>
-      {receivedError && <p className="mt-2 text-sm font-semibold text-rose-600">{receivedError}</p>}
-      {received && <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold text-slate-800">{received.name}</p>
-          <p className="text-xs text-slate-500">{fmtBytes(received.size)} · {fmtLeft(received.expiresAt)}{received.claimed ? " · already picked up once, still here" : ""}</p>
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <IosPill kind="tint" onClick={() => void copyLink(sent.code)}>{copied ? "Copied" : "Copy Link"}</IosPill>
+          <a href={link(sent.code)} target="_blank" rel="noopener" className="ios-pill">Open Page</a>
+          <IosPill onClick={() => setSent(null)}>Done</IosPill>
         </div>
-        <button type="button" onClick={() => grab(received.code, received.name)} disabled={!!claiming} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#292446] px-3 text-sm font-bold text-white disabled:opacity-60" data-testid="drop-download">
-          <Download size={15} /> {claiming === received.code ? "Opening…" : "Download"}
-        </button>
-      </div>}
-    </div>
-
-    {/* ---- Sent from this account ---- */}
-    {/* Waiting for you — the point of this list is to skip the code entirely when both devices
-        are your own. Each row is a button that pulls the file straight down; the code stays
-        visible beside it for when the other device belongs to someone else. */}
-    {mine.length > 0 && <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <h3 className="text-sm font-black uppercase tracking-wide text-slate-400">Waiting for you</h3>
-      <p className="mt-1 text-xs text-slate-400">Sent from your account. Tap one to pick it up on this device — no code needed.</p>
-      <div className="mt-3 space-y-2">
-        {mine.map((d) => <button key={d.code} type="button" onClick={() => grab(d.code, d.name)} disabled={!!claiming}
-          className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
-          data-testid={`drop-mine-${d.code}`}>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-slate-700">{d.name}</p>
-            <p className="text-xs text-slate-400">{fmtBytes(d.size)} · <Clock size={10} className="-mt-0.5 inline" /> {fmtLeft(d.expiresAt)}</p>
-          </div>
-          <span className="flex shrink-0 items-center gap-2">
-            <span className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-black tracking-wide text-slate-500">{d.code}</span>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#292446] text-white">
-              <Download size={14} />
-            </span>
-          </span>
-        </button>)}
-      </div>
-      {claiming && <p className="mt-2 text-xs font-semibold text-slate-500">Opening…</p>}
+      </IosCard></div>}
+      {sendError && <p style={{ padding: "0 16px 10px", fontSize: 15, color: "var(--red)" }} data-testid="drop-send-error">{sendError}</p>}
+      {seg === "recent" ? (mine.length ? <IosGroup>{mine.map((d) => <IosRow key={d.code} chev={false} title={d.name} sub={`${fmtBytes(d.size)} · ${fmtLeft(d.expiresAt)}`} end={<button type="button" className="ios-pill" onClick={() => void copyLink(d.code)}>{d.code}</button>} />)}</IosGroup>
+        : <IosEmpty title="Nothing sent lately">Files you send stay here until they expire.</IosEmpty>)
+      : seg === "photos" ? <div className="drop-grid" data-testid="drop-grid">
+          <button type="button" className="drop-add" onClick={pick} disabled={busy} data-testid="drop-upload"><Plus size={28} /><span>{busy ? "Sending…" : "Choose Photos"}</span></button>
+          {shownPicked.map(({ p, i }) => <button key={i} type="button" className="drop-cell" onClick={() => toggle(i)} aria-pressed={chosen.has(i)} aria-label={p.file.name} data-testid="drop-picked">
+            {p.url ? <img src={p.url} alt="" /> : <span className="drop-vid"><Film size={26} /></span>}
+            {chosen.has(i) && <span className="drop-tick"><Check size={14} strokeWidth={3} /></span>}
+          </button>)}
+        </div>
+      : <IosGroup>
+          <IosRow onClick={pick} chev={false} testId="drop-upload-files" title={<span style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", gap: 10 }}><Plus size={20} />{busy ? "Sending…" : "Choose Files"}</span>} />
+          {shownPicked.map(({ p, i }) => <IosRow key={i} onClick={() => toggle(i)} chev={false} lead={<IosCheck on={chosen.has(i)} label={p.file.name} />} title={p.file.name} sub={fmtBytes(p.file.size)} />)}
+        </IosGroup>}
+      {!picked.length && seg !== "recent" && <p style={{ padding: "12px 32px 0", fontSize: 13, color: "var(--sec)" }}>Send to anyone with a code, a QR code or a link. They don't need an Arise account: the link opens the picture or document in their browser, ready to view or download until it expires.</p>}
+      {selected.length > 0 && <div className="ios-float"><button type="button" onClick={() => void sendSelected()} disabled={busy} data-testid="drop-send-float"><Send size={18} />{busy ? "Sending…" : `Send ${selected.length}`}</button></div>}
     </div>}
-  </div>;
+
+    {tab === "received" && <div data-testid="drop-received">
+      <IosHeader>Enter a code</IosHeader>
+      <div style={{ display: "flex", gap: 8, padding: "0 16px" }}>
+        <input value={codeInput} onChange={(e) => setCodeInput(e.target.value.toUpperCase().slice(0, 6))} placeholder="ABC123" maxLength={6} aria-label="Code"
+          style={{ flex: 1, minWidth: 0, height: 48, borderRadius: 12, background: "var(--card)", border: 0, padding: "0 14px", fontSize: 22, fontWeight: 700, letterSpacing: ".18em", color: "var(--label)" }} data-testid="drop-code-input" />
+        <IosButton onClick={() => lookup(codeInput)} disabled={lookupBusy} style={{ width: 96, height: 48 }}>{lookupBusy ? "…" : "Find"}</IosButton>
+      </div>
+      {receivedError && <p style={{ padding: "8px 16px 0", fontSize: 15, color: "var(--red)" }}>{receivedError}</p>}
+      {received && <IosGroup style={{ marginTop: 12 }}><IosRow title={received.name} sub={`${fmtBytes(received.size)} · ${fmtLeft(received.expiresAt)}${received.claimed ? " · picked up once, still here" : ""}`}
+        end={<button type="button" className="ios-pill is-fill" onClick={() => grab(received.code, received.name)} disabled={!!claiming} data-testid="drop-download">{claiming === received.code ? "Opening…" : "Download"}</button>} /></IosGroup>}
+      <IosHeader>Waiting for you</IosHeader>
+      {mine.length ? <IosGroup>{mine.map((d) => <button key={d.code} type="button" className="ios-row has-sub" onClick={() => grab(d.code, d.name)} disabled={!!claiming} data-testid={`drop-mine-${d.code}`}>
+        <span className="ios-row-body"><span className="ios-row-text"><span className="ios-row-title" style={{ display: "block" }}>{d.name}</span><span className="ios-row-sub" style={{ display: "block" }}>{fmtBytes(d.size)} · {fmtLeft(d.expiresAt)} · {d.code}</span></span>
+          <span className="ios-row-end" style={{ color: "var(--a)" }}>{claiming === d.code ? "Opening…" : <Download size={18} />}</span></span></button>)}</IosGroup>
+        : <IosEmpty title="Nothing waiting">Files sent from your other devices show up here by themselves. Tap one to download it, no code needed.</IosEmpty>}
+    </div>}
+
+    {tab === "devices" && <div data-testid="drop-devices">
+      <IosHeader>Keep each file for</IosHeader>
+      <div style={{ padding: "0 16px" }}><IosSeg value={keep} onChange={setKeep} label="Keep it for" options={Object.entries(DROP_KEEP).map(([k, v]) => [k, v.label] as [string, string])} /></div>
+      <IosGroup style={{ marginTop: 16 }}>
+        <label className="ios-row has-sub"><span className="ios-row-body"><span className="ios-row-text"><span className="ios-row-title" style={{ display: "block" }}>Tell my other devices</span><span className="ios-row-sub" style={{ display: "block", whiteSpace: "normal" }}>A notification on your other phones and computers when a file is waiting</span></span>
+          <input type="checkbox" checked={tellDevices} onChange={(e) => setNotifyPick(e.target.checked ? "on" : "off")} className="drop-switch" data-testid="drop-notify" aria-label="Tell my other devices it's waiting" /></span></label>
+      </IosGroup>
+      <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>Sign in to Arise on your other devices with the same account and files you send show up under Received there. Up to 200 MB a file.</p>
+    </div>}
+    <style>{`.ios .drop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.ios .drop-cell,.ios .drop-add{position:relative;aspect-ratio:1;overflow:hidden;background:var(--card)}.ios .drop-cell img{width:100%;height:100%;object-fit:cover;display:block}.ios .drop-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--a);font-size:13px;font-weight:600}.ios .drop-vid{display:grid;place-items:center;width:100%;height:100%;color:var(--sec)}.ios .drop-tick{position:absolute;right:6px;bottom:6px;width:24px;height:24px;border-radius:50%;background:var(--a);color:var(--ona);display:grid;place-items:center;box-shadow:0 0 0 2px #fff}.ios .drop-cell[aria-pressed=false]{opacity:.92}.ios .drop-switch{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill);position:relative;flex:none;transition:background .2s;cursor:pointer}.ios .drop-switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:left .2s}.ios .drop-switch:checked{background:#34c759}.ios .drop-switch:checked::after{left:22px}`}</style>
+  </IosPage>;
 }
