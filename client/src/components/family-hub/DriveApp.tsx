@@ -8,7 +8,7 @@ import {
   ChevronLeft, ChevronRight, Film, Music, FileText, Presentation, Image as ImageIcon, File as FileIcon, Check, Camera, Loader2,
 } from "lucide-react";
 import {
-  addDriveFile, removeDriveFile, updateDriveFile, driveBytesUsed, driveMeter, driveKind, driveFolders, formatBytes,
+  addDriveFile, removeDriveFile, updateDriveFile, driveBytesUsed, driveMeter, driveKind, driveFolders, formatBytes, daysLeft, dueForPurge, restoreDriveFiles, trashDriveFiles,
   FREE_STORAGE_BYTES, type DriveFile, type DriveKind,
 } from "@shared/driveApp";
 import { API_BASE } from "@/lib/queryClient";
@@ -23,13 +23,13 @@ type Props = {
   token: string | null;
 };
 
-type Filter = "all" | "starred" | "photos" | "videos" | "docs" | "audio";
+type Filter = "all" | "starred" | "photos" | "videos" | "docs" | "audio" | "trash";
 type Sort = "new" | "old" | "name" | "size";
 type Job = { key: string; name: string; size: number; sent: number; state: "up" | "done" | "error"; note?: string; abort?: () => void };
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" }, { id: "starred", label: "Starred" }, { id: "photos", label: "Photos" },
-  { id: "videos", label: "Videos" }, { id: "docs", label: "Documents" }, { id: "audio", label: "Audio" },
+  { id: "videos", label: "Videos" }, { id: "docs", label: "Documents" }, { id: "audio", label: "Audio" }, { id: "trash", label: "Recently deleted" },
 ];
 const inFilter = (k: DriveKind, f: Filter) =>
   f === "photos" ? k === "photo" : f === "videos" ? k === "video" : f === "audio" ? k === "audio" : f === "docs" ? ["pdf", "doc", "sheet", "slides", "zip", "other"].includes(k) : true;
@@ -93,11 +93,11 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
 
   const used = driveBytesUsed(files);
   const meter = driveMeter(used, limit);
-  const folders = driveFolders(files);
+  const folders = driveFolders(files.filter((f) => !f.deletedAt));
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = files.filter((f) => (filter !== "starred" || f.starred) && inFilter(driveKind(f), filter)
+    const list = files.filter((f) => (filter === "trash" ? !!f.deletedAt : !f.deletedAt) && (filter !== "starred" || f.starred) && inFilter(driveKind(f), filter)
       && (!folder || (f.folder || "") === folder) && (!q || f.name.toLowerCase().includes(q) || (f.folder || "").toLowerCase().includes(q)));
     const by: Record<Sort, (a: DriveFile, b: DriveFile) => number> = {
       new: (a, b) => (b.uploadedAt || "").localeCompare(a.uploadedAt || ""),
@@ -176,7 +176,16 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
     if (token) for (const f of gone) await fetch(`${API_BASE}/api/lifehub/drive/delete`, { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body: JSON.stringify({ path: f.path }) }).catch(() => {});
     say(gone.length > 1 ? `${gone.length} files deleted.` : "Deleted.");
   };
-  const del = (ids: string[]) => { if (ids.length) setAsk({ kind: "delete", ids, value: "" }); };
+  // Deleting moves files to Recently deleted for 30 days; deleting from there is for good (and asks first).
+  const del = (ids: string[]) => {
+    if (!ids.length) return;
+    if (filter === "trash") { setAsk({ kind: "delete", ids, value: "" }); return; }
+    setFiles((all) => trashDriveFiles(all, ids)); setPicked(new Set()); setOpen(null);
+    say(ids.length > 1 ? `${ids.length} files moved to Recently deleted. They stay 30 days.` : "Moved to Recently deleted. It stays 30 days.");
+  };
+  const restore = (ids: string[]) => { setFiles((all) => restoreDriveFiles(all, ids)); say(ids.length > 1 ? `${ids.length} files put back.` : "Put back."); };
+  // Files past their 30 days go for good when Drive opens.
+  useEffect(() => { const due = dueForPurge(files); if (due.length) void reallyDelete(due.map((f) => f.id)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const star = (f: DriveFile) => setFiles((all) => updateDriveFile(all, f.id, { starred: !f.starred }));
   const rename = (f: DriveFile) => setAsk({ kind: "rename", ids: [f.id], value: f.name });
   const move = (ids: string[]) => setAsk({ kind: "move", ids, value: "" });
@@ -306,6 +315,18 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
           <span className="text-sm font-semibold text-slate-800">Drop files here, or tap to upload</span>
           <span className="text-xs text-slate-500">Photos, videos, PDFs, documents. Up to 5 GB a file.</span>
         </button>
+      : filter === "trash"
+        ? <div data-testid="drive-trash">
+            <p className="mb-2 text-sm text-slate-500">Deleted files stay here for 30 days, then they're gone for good. They still count toward your storage until then.</p>
+            {shown.length ? <>
+              <div className="mb-2 flex flex-wrap gap-2"><button type="button" onClick={() => restore(shown.map((f) => f.id))} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-testid="drive-restore-all">Put all back</button>
+                <button type="button" onClick={() => setAsk({ kind: "delete", ids: shown.map((f) => f.id), value: "" })} className="min-h-10 rounded-xl px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50" data-testid="drive-empty">Delete all now</button></div>
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">{shown.map((f) => <li key={f.id} className="flex items-center gap-3 px-3 py-2.5" data-testid="drive-trashed">
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{f.name}</span><span className="block text-xs text-slate-500">{formatBytes(f.size)} · {daysLeft(f)} day{daysLeft(f) === 1 ? "" : "s"} left</span></span>
+                <button type="button" onClick={() => restore([f.id])} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100" data-testid="drive-restore">Put back</button>
+                <button type="button" onClick={() => setAsk({ kind: "delete", ids: [f.id], value: "" })} aria-label={`Delete ${f.name} for good`} className="grid h-9 w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+              </li>)}</ul></> : <p className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">Nothing deleted lately.</p>}
+          </div>
       : shown.length === 0
         ? <p className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">{folder ? "Nothing in this folder yet. Upload here, or move files in." : filter === "starred" ? "Star a file to keep it here." : "No files match."}</p>
         : view === "grid"
@@ -344,7 +365,7 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
     {ask && <div className="fixed inset-0 kb-sheet z-[90] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" data-testid="drive-ask" onClick={() => setAsk(null)}>
       <form className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); answer(); }}>
         <h2 className="text-base font-bold text-slate-900">{ask.kind === "rename" ? "Rename" : ask.kind === "folder" ? "New folder" : ask.kind === "move" ? (ask.ids.length > 1 ? `Move ${ask.ids.length} files` : "Move to") : ask.ids.length > 1 ? `Delete ${ask.ids.length} files?` : `Delete "${files.find((f) => f.id === ask.ids[0])?.name ?? "this file"}"?`}</h2>
-        {ask.kind === "delete" ? <p className="mt-1.5 text-sm text-slate-600">This can't be undone.</p>
+        {ask.kind === "delete" ? <p className="mt-1.5 text-sm text-slate-600">They're deleted for good. This can't be undone.</p>
           : ask.kind === "move" ? <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
               {["", ...allFolders].map((g) => <button key={g || "none"} type="button" onClick={() => moveTo(ask.ids, g)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-slate-50"><Folder className="h-4 w-4 text-slate-400" />{g || "No folder"}</button>)}
               <div className="flex gap-1.5 pt-1"><input value={ask.value} onChange={(e) => setAsk({ ...ask, value: e.target.value })} placeholder="Or a new folder" maxLength={60} aria-label="New folder name" className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400" /><button type="submit" disabled={!ask.value.trim()} className="min-h-11 rounded-xl bg-slate-900 px-3 text-sm font-semibold text-white disabled:opacity-40">Move</button></div>
