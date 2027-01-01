@@ -765,15 +765,32 @@ export function installClockStrip(): void {
     window.clearTimeout(settle);
     settle = window.setTimeout(schedule, 180); // once more after it stops, with the full look if the screen needs it
   };
+  // Looked at again just before the next frame is drawn, after all of this moment's changes are in (the owner, Jan 1,
+  // 2027: "see the flash of white on the top when I switch between pages?"). Switching pages, the page is put together
+  // in more than one step within the same moment; the look taken at the first step saw the old page gone and the new
+  // one not there yet (the page's light gray under the clock), painted that, and the next look was held back 90ms, so
+  // a light strip showed for five frames over a dark band. The look before the frame sees the page as it's drawn.
+  let confirmRaf = 0, confirmFrom = 0;
+  const confirm = () => {
+    confirmRaf = 0;
+    if (document.hidden || scrolling()) return;
+    const pending = timer; // a look already booked stays booked
+    run();
+    if (pending) timer = pending;
+  };
   const change = () => {
     const now = Date.now();
     if (now - lastChange > 1000) burstStart = now;
+    // Only in the first moments after something starts changing, so a screen that changes all the time (a game) isn't
+    // measured every frame.
+    if (now - lastChange > 120) confirmFrom = now;
     lastChange = now;
     changed = true;
     // Right away, before the page's next work: a plugin that opens and then gets busy starting up (Haven City) keeps
     // the main thread for a moment, and the strip kept the screen before's color until it was done.
     if (now - last > 90 && !busy && !scrolling()) run();
     else schedule();
+    if (!confirmRaf && now - confirmFrom < 400) confirmRaf = requestAnimationFrame(confirm);
   };
   new MutationObserver(change).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style", "hidden", "open", "src", "data-phone-look", "data-spot-top", "data-quiet-look", "data-screen"] });
   new MutationObserver(change).observe(html, { attributes: true, attributeFilter: ["class"] });
