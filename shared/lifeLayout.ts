@@ -16,6 +16,8 @@ export const LIFE_PARTS = [
   { id: "stat-events", label: "Events today" },
   { id: "stat-bills", label: "Bills due this week" },
   { id: "agenda", label: "Today's agenda" },
+  // The shopping list, on everyone's Home from the start (the owner, Jan 1, 2027; components/family-hub/ShoppingCard.tsx).
+  { id: "shopping", label: "Shopping list" },
   { id: "chores", label: "Chores" },
   { id: "polls", label: "Open polls" },
   { id: "trip", label: "Next trip" },

@@ -302,7 +302,7 @@ type Data = ReturnType<typeof kindleData>;
 
 const top = (c: Ctx, on: string) => {
   const tab = (id: string, href: string, words: string) => `<a href="${href}"${on === id ? ' class="on"' : ""}>${ICONS[id][on === id ? 1 : 0]}${words}</a>`;
-  return `<div class="bar"><div class="nav">${tab("today", "/kindle", "Today")}${tab("tasks", "/kindle/tasks", "Tasks")}${tab("week", "/kindle/week", "Week")}${tab("grocery", "/kindle/grocery", "Grocery")}${tab("more", "/kindle/more", "More")}</div></div>${said(c)}`;
+  return `<div class="bar"><div class="nav">${tab("today", "/kindle", "Today")}${tab("tasks", "/kindle/tasks", "Tasks")}${tab("week", "/kindle/week", "Week")}${tab("grocery", "/kindle/grocery", "Shopping")}${tab("more", "/kindle/more", "More")}</div></div>${said(c)}`;
 };
 function said(c: Ctx): string {
   let m: any = null;
@@ -346,7 +346,7 @@ function todayPage(c: Ctx, d: Data, fridge: boolean): string {
       ? `<div class="big">${esc(clock(up.now.time) || on(up.now) || "All day")}</div><div class="nm">${esc(up.now.title)}</div><div class="sm mut">${esc([clock(up.now.time) ? on(up.now) : "", up.now.location, (up.now.who || []).join(", ")].filter(Boolean).join(DOT))}</div>${up.then ? `<div class="sm" style="margin-top:.5em">Then ${esc(up.then.title)}, ${esc(at(up.then))}</div>` : ""}`
       : `<p>Nothing planned this week.</p>`)),
     todo: () => card(head(`To do`, `${due.length} left &nbsp; <a href="/kindle/tasks">Add</a>`) + (due.slice(0, most).map((t) => taskRow(c, t, true)).join("") || "<p>Nothing due today.</p>") + (due.length > most ? `<p class="sm"><a href="/kindle/tasks">${due.length - most} more</a></p>` : "")),
-    grocery: () => d.grocery ? card(head("Groceries", `<a href="/kindle/grocery">${g.length}</a>`) + (g.length
+    grocery: () => d.grocery ? card(head("Shopping", `<a href="/kindle/grocery">${g.length}</a>`) + (g.length
       ? g.slice(0, layout === "list" ? 8 : 4).map((x) => `<div class="row">${tick(c, "grocery", x.id, false, x.name)}<div class="t">${esc(x.name)}</div></div>`).join("") : "<p>Nothing to buy.</p>") + (g.length > (layout === "list" ? 8 : 4) || !g.length ? `<p class="sm"><a href="/kindle/grocery">${g.length ? `${g.length - (layout === "list" ? 8 : 4)} more` : "Open the list"}</a></p>` : "")) : "",
     // Dinner tonight, or (with no meal planned) what's on tomorrow.
     dinner: () => {
@@ -399,10 +399,10 @@ function weekPage(c: Ctx, d: Data): string {
 }
 function groceryPage(c: Ctx, d: Data): string {
   const g = d.grocery;
-  if (!g) return `${top(c, "grocery")}${card(`<h1>Groceries</h1><p>Open Todo Super App once on your phone or computer to set up your grocery list, then refresh.</p><a class="btn" href="/kindle/grocery">Refresh</a>`)}`;
+  if (!g) return `${top(c, "grocery")}${card(`<h1>Shopping</h1><p>Open Todo Super App once on your phone or computer to set up your shopping list, then refresh.</p><a class="btn" href="/kindle/grocery">Refresh</a>`)}`;
   const sorted = [...g].sort((a, b) => a.aisle.localeCompare(b.aisle) || a.name.localeCompare(b.name));
   const page = pageOf(c.page, sorted.length);
-  return `${top(c, "grocery")}${addForm(c, "grocery", "Add a grocery")}${card(head("Groceries", `${g.length} to buy`) + (sorted.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((x) => `<div class="row">${tick(c, "grocery", x.id, false, x.name)}<div class="t">${esc(x.name)}${x.qty ? ` <span class="sm mut">(${esc(x.qty)})</span>` : ""}</div><div class="r">${esc(x.aisle)}</div></div>`).join("") || "<p>Nothing to buy.</p>"))}${pager("/kindle/grocery", page, g.length)}`;
+  return `${top(c, "grocery")}${addForm(c, "grocery", "Add to shopping")}${card(head("Shopping", `${g.length} to buy`) + (sorted.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((x) => `<div class="row">${tick(c, "grocery", x.id, false, x.name)}<div class="t">${esc(x.name)}${x.qty ? ` <span class="sm mut">(${esc(x.qty)})</span>` : ""}</div><div class="r">${esc(x.aisle)}</div></div>`).join("") || "<p>Nothing to buy.</p>"))}${pager("/kindle/grocery", page, g.length)}`;
 }
 function morePage(c: Ctx, d: Data): string {
   const a = d.apps, when = (n: number) => n === 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days`;
@@ -545,7 +545,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
   page("/tasks", "Tasks", tasksPage);
   page("/week", "Week", weekPage);
   // WorkHub has no grocery list of its own, so its Grocery tab is LifeHub's.
-  page("/grocery", "Groceries", groceryPage, {}, (hub) => (hub === "work" ? "life" : hub));
+  page("/grocery", "Shopping", groceryPage, {}, (hub) => (hub === "work" ? "life" : hub));
   r.get("/shop", (_req, res) => res.redirect(303, "/kindle/grocery"));
   page("/more", "More", morePage);
 

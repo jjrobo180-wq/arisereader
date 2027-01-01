@@ -6,13 +6,13 @@
 
 export type KindleLayout = "widgets" | "list" | "calendar";
 export const KINDLE_LAYOUTS: { id: KindleLayout; name: string; about: string }[] = [
-  { id: "widgets", name: "Widgets", about: "Boxes side by side: the date, what's next, groceries and dinner" },
+  { id: "widgets", name: "Widgets", about: "Boxes side by side: the date, what's next, shopping and dinner" },
   { id: "list", name: "Big list", about: "Everything one under the other, in bigger type" },
   { id: "calendar", name: "Calendar first", about: "Today and the next days on top, then everything else" },
 ];
 export type KindleCard = "date" | "next" | "todo" | "grocery" | "dinner" | "chores" | "countdowns" | "birthdays";
 export const KINDLE_CARDS: { id: KindleCard; name: string }[] = [
-  { id: "date", name: "Date" }, { id: "next", name: "Up next" }, { id: "todo", name: "To do" }, { id: "grocery", name: "Groceries" },
+  { id: "date", name: "Date" }, { id: "next", name: "Up next" }, { id: "todo", name: "To do" }, { id: "grocery", name: "Shopping list" },
   { id: "dinner", name: "Dinner tonight" }, { id: "chores", name: "Chores" }, { id: "countdowns", name: "Countdowns" }, { id: "birthdays", name: "Birthdays" },
 ];
 /** What WorkHub's Kindle may show: to-dos and the calendar, never anything about a student (server/kindle.ts). */

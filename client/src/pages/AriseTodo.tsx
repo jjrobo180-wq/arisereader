@@ -223,6 +223,7 @@ import LauncherHome from "@/components/launcher/LauncherHome";
 import MarqueeHome from "@/components/marquee/MarqueeHome";
 import { useNightChrome } from "@/lib/nightChrome";
 import QuietHubTitle from "@/components/QuietHubTitle";
+import { SHOPPING_LIST_ID } from "@shared/shoppingTasks";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -1813,7 +1814,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
     below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
     grid={layout.homeGrid ?? null} onGrid={(g) => setLayout({ ...layout, homeGrid: g })} /> : null;
-  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} openShopping={() => { setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); }} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />

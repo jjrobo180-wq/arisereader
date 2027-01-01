@@ -151,10 +151,10 @@ test("the grocery list: a tab in every hub, on the fridge screen, and with Kitch
     k.jar.set("arise_kindle", "tok");
     k.db.life.family.sections = {};
     k.db.family = life();
-    assert.match((await k.go("/kindle/fridge")).text, /Groceries<[\s\S]*Milk/);
+    assert.match((await k.go("/kindle/fridge")).text, /Shopping<[\s\S]*Milk/);
     for (const hub of ["life", "family", "work"]) {
       k.jar.set("arise_kindle_hub", hub);
-      assert.match((await k.go("/kindle")).text, /href="\/kindle\/grocery"><svg[\s\S]*?<\/svg>Grocery</, hub);
+      assert.match((await k.go("/kindle")).text, /href="\/kindle\/grocery"><svg[\s\S]*?<\/svg>Shopping</, hub);
       const page = await k.go("/kindle/grocery");
       assert.match(page.text, /Milk/, hub);
       const done = await k.go("/kindle/do", { k: key(page.text), a: "groceryAdd", title: `From ${hub}`, back: "/kindle/grocery" });

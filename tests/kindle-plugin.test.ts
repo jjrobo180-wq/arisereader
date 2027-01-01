@@ -72,7 +72,7 @@ test("the Kindle shows the layout, boxes and notes set on the phone, and a quiet
     const t = (await k.get("/kindle")).text;
     assert.match(t, /class="kn pin"><div class="tx">Dentist at 3, don&#39;t forget/, "the note, big");
     assert.match(t, /<div class="L">/, "Big list");
-    assert.ok(t.indexOf("Groceries") < t.indexOf("To do"), "in the order picked");
+    assert.ok(t.indexOf("Shopping") < t.indexOf("To do"), "in the order picked");
     assert.doesNotMatch(t, /class="day"/, "the date box is off");
     assert.match(t, /data-every="1800"/, "refreshes every 30 minutes");
     assert.match(t, /<div class="s2">/, "Large text");

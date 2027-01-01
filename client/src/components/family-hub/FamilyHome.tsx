@@ -2,7 +2,8 @@
 // Its parts can be arranged right here, like WorkHub's Home: press and hold (or Edit Home) to drag, resize or remove them.
 import { AlarmClock, Apple, CalendarDays, Check, History, Megaphone, ChevronRight, Clock, CloudSun, LayoutGrid, Link2, ListTodo, Plane, Receipt, Smile, Sparkles, Star, StickyNote, Sun, Target, UserPlus, Vote } from "lucide-react";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
-import { Flame } from "lucide-react";
+import { Flame, ShoppingCart } from "lucide-react";
+import ShoppingCard from "./ShoppingCard";
 const FitHomeCard = lazy(() => import("@/components/super-apps/FitHomeCard"));
 const FitTileBody = lazy(() => import("@/components/super-apps/FitHomeCard").then((m) => ({ default: m.FitTileBody })));
 import { HomeParts, type HomePart, type StartTile } from "@/components/teacher-hub/HubHomeEdit";
@@ -32,7 +33,7 @@ import SpotlightHome from "@/components/spotlight/SpotlightHome";
 import type { HubSwitchCurrent } from "@/components/HubSwitch";
 import { familyCards, spotHello, spotSummary, spotWhen, tasksLeft, type SpotTaskLike } from "@shared/spotlight";
 
-const PART_ICONS: Record<LifePart, HomePart["icon"]> = { bulletins: Megaphone, recap: History, fitness: Flame, greeting: Sun, widgets: AlarmClock, "stat-tasks": ListTodo, "stat-chores": Sparkles, "stat-events": CalendarDays, "stat-bills": Receipt, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
+const PART_ICONS: Record<LifePart, HomePart["icon"]> = { bulletins: Megaphone, recap: History, fitness: Flame, greeting: Sun, widgets: AlarmClock, "stat-tasks": ListTodo, "stat-chores": Sparkles, "stat-events": CalendarDays, "stat-bills": Receipt, shopping: ShoppingCart, agenda: CalendarDays, chores: Sparkles, polls: Vote, trip: Plane, mood: Smile, goals: Target, health: Apple, stars: Star, bills: Receipt, notes: StickyNote, links: Link2 };
 const CATALOG: HomePart[] = LIFE_PARTS.map((p) => ({ id: p.id, label: p.label, icon: PART_ICONS[p.id] }));
 
 /** Spotlight on a phone (components/spotlight/SpotlightHome.tsx): what the hub hands Home for its top. */
@@ -45,7 +46,9 @@ export type FamilySpot = {
   below?: () => ReactNode;
 };
 
-export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null, first = null }: SectionProps & {
+export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null, first = null, openShopping }: SectionProps & {
+  /** Opens Tasks on the Shopping list (shared/shoppingTasks.ts). */
+  openShopping?: () => void;
   /** Shown right under the hello (the "Add plugins" card of a new person's first days, components/AddPluginsCard.tsx). */
   first?: ReactNode;
   /** Spotlight's Home top in place of the hello, the counts and the agenda (the rest of Home stays below it). */
@@ -188,6 +191,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
           </li>)}</ul> : <p className="text-xs text-slate-500">No bills due in the next week.</p>}
           {family.bills.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-1.5 text-[11px] font-bold text-slate-500">Paid this month</p><Bar value={family.bills.filter((b) => b.paid.includes(month)).length} max={family.bills.length} color="#22c55e" /></div>}
         </Panel>) || null,
+    shopping: <ShoppingCard groceries={family.groceries} setGroceries={(u) => setFamily((f) => ({ ...f, groceries: u(f.groceries) }))} makeId={makeId} onOpen={openShopping ?? (() => go("tasks"))} />,
     notes: (pinned.length > 0 && <Panel eyebrow="Pinned" title="Notes" right={<StickyNote size={17} className="text-violet-500" />} collapseKey="home-notes">
           <div className="space-y-2">{pinned.map((n) => <button key={n.id} onClick={() => go("notes")} className="note-card block w-full rounded-xl p-3 text-left" style={{ background: n.color }}>
             {n.title && <p className="truncate text-sm font-black">{n.title}</p>}{n.body && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-xs text-slate-600">{n.body}</p>}
