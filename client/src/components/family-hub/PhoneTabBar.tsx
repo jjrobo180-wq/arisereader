@@ -110,7 +110,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   // The bar's spots (the owner, Jan 1, 2027, canvas "Tab bar with app switcher", the pick "Recents tab, smaller
   // buttons"): seven even spots, the + in the middle one, small icons and words so nothing is squished.
-  const tab = (active: boolean) => `relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-[10.5px] font-semibold leading-none transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
+  const tab = (active: boolean) => `relative flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-[10px] font-semibold leading-none transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   // Spotlight (the canvas "Spotlight theme", Dec 25, 2026): a flat bar across the bottom, white by day and near-black
   // at night, six even spots with a round black + in the middle and no word under it, and you as initials.
   // Marquee (Dec 29, 2026) has the same flat bar, in its own colors and poster type (marquee.css).
@@ -179,23 +179,22 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     <div style={{ display: "contents" }} {...switchGesture} data-testid={id("tab-gesture")}>
     {/* Spotlight, Simple and Arise OS use the floating black bar too, like Marquee (the owner, Dec 31, 2026: "Add to
         spotlight theme, simple theme, arise os theme, tile theme"). Their own bars are kept below for the record. */}
-    {/* Home · Tasks · Plugins · + · Recents · AI · You (Jan 1, 2027). The Plugin Store is pinned at the top of Plugins;
-        Marquee has no Plugins (below), so its Store keeps that spot. A spot whose button a hub or look hasn't (AI off)
-        stays empty, so the + is always in the middle. */}
+    {/* Home · Tasks · Plugins · Store · + · Recents · AI · You (the owner, Jan 1, 2027: the even bar, then "Who told you
+        to get rid of store ?! … I can have them all on there"). Every spot the same width, the small buttons; a button
+        a look or hub hasn't (Marquee's Plugins, AI off) takes no spot. */}
     {FLOATING_BAR || !(launcher || simple || spot) ? <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined} data-bar-layout="even"
-      className={`fixed inset-x-[18px] ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto grid h-16 max-w-md grid-cols-7 items-center rounded-full ${liftBar ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto grid h-16 max-w-md grid-flow-col auto-cols-fr items-center rounded-full ${liftBar ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[21px] w-[21px]" />Home</button>
       <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[21px] w-[21px]" />Tasks</button>
       {/* Marquee has no plugin drawer: its Home already lists every plugin (the owner, Dec 30, 2026: "take away the
           app drawer since the Home Screen for this theme already lists the plugins"). Hold Plugins for the switcher. */}
-      {look !== "marquee" ? <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
-        className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[21px] w-[21px]" />Plugins</button>
-        : onStore ? <button type="button" onClick={() => { shut(); onStore(); }} aria-current={store ? "page" : undefined} className={tab(store)} data-testid={id("tab-store")}><ShoppingBag className="h-[21px] w-[21px]" />Store</button>
-        : <span aria-hidden />}
+      {look !== "marquee" && <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
+        className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[21px] w-[21px]" />Plugins</button>}
+      {onStore && <button type="button" onClick={() => { shut(); onStore(); }} aria-current={store ? "page" : undefined} className={tab(store)} data-testid={id("tab-store")}><ShoppingBag className="h-[21px] w-[21px]" />Store</button>}
       <div className="flex justify-center">
         <button type="button" onClick={onAdd} aria-label="Quick add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
-          className={`inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
           style={look ? (addOpen ? { background: "#ffffff", color: "#1c1c1e" } : { background: barAccent(look), color: "#ffffff" }) : undefined}>
           <Plus className={`h-[21px] w-[21px] transition-transform ${addOpen ? "rotate-45" : ""}`} strokeWidth={2.6} />
         </button>
@@ -204,8 +203,8 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       {onSwitcher ? <button type="button" onClick={() => { shut(); haptic("light"); onSwitcher(); }} aria-label={recentCount ? `Recents, ${recentCount} open` : "Recents"} className={tab(false)} data-testid={id("tab-recents")}>
         <span className="relative inline-flex"><Layers className="h-[21px] w-[21px]" />
           {recentCount > 0 && <span className="absolute -top-1 left-1/2 ml-1 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-white px-1 text-[9.5px] font-bold text-[#111111]" aria-hidden data-testid={id("tab-recents-count")}>{recentCount > 9 ? "9+" : recentCount}</span>}</span>Recents</button>
-        : <span aria-hidden />}
-      {ai && !aiOff ? <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[21px] w-[21px]" />AI</button> : <span aria-hidden />}
+        : null}
+      {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[21px] w-[21px]" />AI</button>}
       <button type="button" onClick={() => { if (!youOpen) closeStore(); setYouOpen(look ? !youOpen : true); /* the Plugin Store closes first: You opened under it (Dec 20, 2026) */ }} aria-haspopup="dialog" aria-expanded={youOpen} className={tab(youOpen)} data-testid={id("tab-you")}>
         <span className={`inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e] ${look && youOpen ? "ring-2 ring-white/40" : ""}`}>{initial}</span>You
       </button>
