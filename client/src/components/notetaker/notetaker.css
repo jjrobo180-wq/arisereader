@@ -55,3 +55,23 @@
 .nt-root .nt-dot { display: inline-block; height: .6rem; width: .6rem; border-radius: 999px; background: var(--nt-rec); animation: ntBlink 1.2s ease-in-out infinite; }
 @keyframes ntBlink { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .nt-root .nt-dot { animation: none; } .nt-root .nt-mic { transition: none; } }
+
+/* Layout D (Dec 31, 2026): recording takes the whole screen, over the hub's banner and menu. */
+.nt-live { position: fixed; inset: 0; z-index: 95; overflow: hidden; }
+.nt-live > .ios { background: var(--bg); height: 100%; }
+.nt-live-top { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(env(safe-area-inset-top) + 28px) 20px 18px; }
+.nt-live-state { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--red); }
+.nt-live-state .nt-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+.nt-live-state .nt-dot.is-paused { background: var(--ter); animation: none; }
+.nt-live-clock { font-size: 76px; font-weight: 300; line-height: 1.05; margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.nt-live-sub { font-size: 15px; color: var(--sec); margin-top: 6px; }
+.nt-wave { height: 100px; margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.nt-wave span { width: 4px; border-radius: 2px; background: var(--red); transition: height .09s linear; }
+.nt-live-problem { margin-top: 12px; font-size: 14px; color: var(--red); }
+.nt-live-sheet { flex: 1; min-height: 0; margin-top: 0 !important; display: flex; flex-direction: column; }
+.nt-live-feed { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px 12px; }
+.nt-live-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 34px calc(env(safe-area-inset-bottom) + 18px); border-top: .5px solid var(--sep); background: var(--sheet); }
+.nt-live .nt-live-side { width: 56px; height: 56px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; color: var(--label); }
+.nt-live .nt-live-side:disabled { opacity: .4; }
+.nt-live .nt-live-stop { width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--label); display: grid; place-items: center; }
+.nt-live .nt-live-stop span { width: 32px; height: 32px; border-radius: 7px; background: #ff3b30; }

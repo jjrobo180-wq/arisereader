@@ -138,3 +138,14 @@ test("3 Meal Prep & Grocery List, layout D: prep day is a guided timer built fro
   assert.match(readFileSync("client/src/pages/fit/FitGroupPage.tsx", "utf8"), /group\.label === MEAL_PREP_NAME/);
   assert.match(readFileSync("client/src/components/super-apps/CookedInDuo.tsx", "utf8"), /"life-fit-meal-prep"/);
 });
+
+test("6 Arise Notetaker, layout D: recording takes the whole screen with the time, live sound and the transcript", () => {
+  const src = readFileSync("client/src/components/notetaker/NotetakerApp.tsx", "utf8");
+  const css = readFileSync("client/src/components/notetaker/notetaker.css", "utf8");
+  assert.match(src, /if \(recording \|\| phase === "saving"\) return <div className="nt-live"/);
+  assert.match(css, /\.nt-live \{ position: fixed; inset: 0; z-index: 95;/, "over the hub's banner and menu");
+  assert.match(src, /<h2[^>]*>Live transcript<\/h2>/);
+  for (const id of ["notetaker-mark", "notetaker-stop", "notetaker-pause", "notetaker-clock"]) assert.ok(src.includes(`data-testid="${id}"`), id);
+  assert.match(src, /setWave\(\(w\) => \[\.\.\.w\.slice\(1\), level\]\)/, "the waveform is the microphone's real level");
+  assert.match(src, /for \(const x of r\.segments!\) by\.set\(x\.idx, x\)/, "a line sent twice shows once");
+});
