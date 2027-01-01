@@ -226,7 +226,10 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
   const [adminSettings, setAdminSettings] = useState<SettingsSection>("programs");
   const [hubIntroDone, setHubIntroDone] = useState(() => (user ? hubIntroSeen(user.id) : true));
   const [rail, setRailState] = useState(() => { try { return localStorage.getItem(RAIL_KEY) !== "closed"; } catch { return true; } });
-  const [theme, setTheme] = useReaderTheme();
+  const [savedTheme, setTheme] = useReaderTheme();
+  // Parents have no Theme button (the owner, Dec 31, 2026): their Reader is always the Classic look, even if a look
+  // was picked on this device before.
+  const theme: ReaderTheme = isParent ? "classic" : savedTheme;
   const coast = theme === "coast";
   const setRail = (open: boolean) => { setRailState(open); try { localStorage.setItem(RAIL_KEY, open ? "open" : "closed"); } catch { /* not remembered */ } };
 
@@ -354,7 +357,7 @@ export default function TeacherReader({ tab, setTab, workhubHref }: { tab: Reade
             className="flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}>
             <HelpCircle className="h-4 w-4" /><span className="hidden sm:inline">Help</span>
           </button>}
-          <ThemeButton theme={theme} setTheme={setTheme} />
+          {!isParent && <ThemeButton theme={theme} setTheme={setTheme} />}
           <span className="hidden text-sm sm:inline" style={{ color: "#c9c5dc" }}>{user.displayName}{school ? ` · ${school}` : ""}</span>
           {isReaderApp() && <button type="button" onClick={() => setPrivacy(true)} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }} data-testid="reader-account">Account</button>}
           <button type="button" onClick={() => { logout(); if (isReaderApp()) goToSignIn(); else window.location.assign(READER_SIGN_IN); }} className="min-h-10 whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] font-bold sm:px-3.5 sm:text-sm" style={{ borderColor: "rgba(255,255,255,0.14)", color: "#ece9f7" }}>Sign out</button>
