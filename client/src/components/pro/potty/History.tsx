@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Download, Printer } from "lucide-react";
 import { Chart, downloadCsv, esc, printPage } from "../kit";
 import { BRISTOL, KINDS, labelOf, addDay, ageText, clockOf, dayOf, dayStats, daysBack, healthFlags, isAccident, isPoopEvent, isSuccess, rhythm, sumStats, type Entry, type Kind } from "@shared/pro/potty";
 import { usePotty } from "./ctx";
+import { KindIcon, kindLook } from "./PottyIos";
 import { Btn2, C, Chip, Empty2, Note, Panel, Section, pct } from "./theme";
 
 type View = "day" | "week" | "month" | "charts" | "list" | "report";
@@ -39,8 +40,8 @@ export default function History() {
         const gap = last && (isSuccess(e.kind) || isAccident(e.kind) || e.kind === "diaper-wet") ? Math.round((e.at - last) / 60_000) : null;
         if (isSuccess(e.kind) || isAccident(e.kind) || e.kind === "diaper-wet") last = e.at;
         return <li key={e.id} className="relative mb-3 ml-5 last:mb-0">
-          <span className="absolute -left-[31px] top-1 flex h-6 w-6 items-center justify-center rounded-full text-sm" style={{ background: `${KINDS[e.kind].color}26` }}>{KINDS[e.kind].emoji}</span>
-          <button type="button" onClick={() => openLog({ edit: e })} className="w-full rounded-xl px-2 py-1 text-left hover:bg-slate-50"><p className="text-sm"><b className="tabular-nums">{clockOf(e.at)}</b> <span className="font-bold">{labelOf(e, KINDS[e.kind].label)}</span>{e.ml ? ` · ${vol(e.ml)}` : ""}{e.bristol ? ` · type ${e.bristol}` : ""}{e.init === "self" ? " · started by child" : e.init === "prompted" ? " · you asked" : e.init === "schedule" ? " · timer" : ""}{e.where ? ` · ${e.where}` : ""}</p>
+          <span className="absolute -left-[31px] top-1"><KindIcon kind={e.kind} size={24} /></span>
+          <button type="button" onClick={() => openLog({ edit: e })} className="w-full rounded-xl px-2 py-1 text-left"><p className="text-sm"><b className="tabular-nums">{clockOf(e.at)}</b> <span className="font-bold">{labelOf(e, KINDS[e.kind].label)}</span>{e.ml ? ` · ${vol(e.ml)}` : ""}{e.bristol ? ` · type ${e.bristol}` : ""}{e.init === "self" ? " · started by child" : e.init === "prompted" ? " · you asked" : e.init === "schedule" ? " · timer" : ""}{e.where ? ` · ${e.where}` : ""}</p>
             {(e.note || gap) && <p className="text-xs" style={{ color: C.muted }}>{gap && gap < 400 ? `${gap} min since the last pee. ` : ""}{e.note}</p>}</button>
         </li>; })}</ol></Panel> : <Empty2 icon="🗓️" title="Nothing on this day" text="Pick another day or add an entry." />}
     </div>;
@@ -55,7 +56,7 @@ function WeekView({ entries, end, setEnd }: { entries: Entry[]; end: string; set
       <tbody>{days.map((d) => <tr key={d}><th className="whitespace-nowrap pr-2 text-left text-[12px] font-bold">{fmt(d, { weekday: "short", month: "numeric", day: "numeric" })}</th>{hours.map((h) => {
         const cell = entries.filter((e) => dayOf(e.at) === d && new Date(e.at).getHours() === h && e.kind !== "note");
         const bad = cell.some((e) => isAccident(e.kind)); const good = cell.some((e) => isSuccess(e.kind));
-        return <td key={h} className="h-10 rounded-lg align-middle" title={cell.map((e) => `${clockOf(e.at)} ${KINDS[e.kind].label}`).join("\n")} style={{ background: bad ? "#FDECEA" : good ? "#E6F6EE" : cell.length ? "#F1F4F9" : "#FAFBFD" }}><span className="text-[13px] leading-none">{cell.slice(0, 3).map((e) => KINDS[e.kind].emoji).join("")}</span></td>;
+        return <td key={h} className="h-10 rounded-lg align-middle" title={cell.map((e) => `${clockOf(e.at)} ${KINDS[e.kind].label}`).join("\n")} style={{ background: bad ? "rgba(255,59,48,.18)" : good ? "rgba(52,199,89,.2)" : cell.length ? "var(--fill)" : "var(--card)" }}><span className="inline-flex gap-0.5">{cell.slice(0, 3).map((e, n) => <span key={n} className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: kindLook(e.kind).color }} />)}</span></td>;
       })}</tr>)}</tbody></table>
       <p className="mt-2 text-xs" style={{ color: C.muted }}>Green: potty success that hour. Red: an accident. Hover or long-press a cell for times.</p></Panel>
   </Section>;
@@ -69,11 +70,11 @@ function MonthView({ entries, kidId, onPick }: { entries: Entry[]; kidId: string
   return <Section title={first.toLocaleDateString(undefined, { month: "long", year: "numeric" })} sub="Each day coloured by potty success. Tap a day to see it." action={<div className="flex gap-1.5"><Btn2 kind="plain" title="Previous month" onClick={() => shift(-1)}><ChevronLeft size={16} /></Btn2><Btn2 kind="plain" title="Next month" onClick={() => shift(1)}><ChevronRight size={16} /></Btn2></div>}>
     <Panel><div className="grid grid-cols-7 gap-1.5 text-center">{["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="text-xs font-bold" style={{ color: C.muted }}>{d}</span>)}
       {cells.map((d, i) => { if (!d) return <span key={i} />; const s = dayStats(entries, kidId, d); const has = s.successes + s.accidents + s.diapers > 0; const night = entries.find((e) => dayOf(e.at) === d && (e.kind === "night-dry" || e.kind === "night-wet"));
-        const bg = !has ? "#F4F6FA" : s.rate === null ? "#EEF2F8" : s.rate >= 0.8 ? "#BFE9D3" : s.rate >= 0.5 ? "#FFE7A8" : "#F8C9C0";
-        return <button key={d} type="button" onClick={() => onPick(d)} className="flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-bold transition hover:ring-2" style={{ background: bg, outline: d === dayOf(Date.now()) ? `2px solid ${C.ink}` : undefined }}>
-          <span>{Number(d.slice(8))}</span><span className="text-[10px] leading-none">{s.poops ? "💩" : ""}{night ? (night.kind === "night-dry" ? "🌙" : "🛏️") : ""}</span></button>; })}
+        const bg = !has ? "var(--fill)" : s.rate === null ? "var(--fill)" : s.rate >= 0.8 ? "rgba(52,199,89,.35)" : s.rate >= 0.5 ? "rgba(255,204,0,.35)" : "rgba(255,59,48,.3)";
+        return <button key={d} type="button" onClick={() => onPick(d)} className="flex aspect-square flex-col items-center justify-center rounded-xl text-sm font-bold transition hover:ring-2" style={{ background: bg, outline: d === dayOf(Date.now()) ? "2px solid var(--a)" : undefined }}>
+          <span>{Number(d.slice(8))}</span><span className="flex h-2 gap-0.5">{s.poops ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#A2845E" }} /> : null}{night ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: night.kind === "night-dry" ? "#5856D6" : "#9496D9" }} /> : null}</span></button>; })}
     </div>
-    <div className="mt-3 flex flex-wrap gap-3 text-xs" style={{ color: C.muted }}><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "#BFE9D3" }} />8 in 10 or better</span><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "#FFE7A8" }} />Half or more</span><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "#F8C9C0" }} />Mostly accidents</span><span>💩 poop · 🌙 dry night · 🛏️ wet night</span></div></Panel>
+    <div className="mt-3 flex flex-wrap gap-3 text-xs" style={{ color: C.muted }}><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "rgba(52,199,89,.35)" }} />8 in 10 or better</span><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "rgba(255,204,0,.35)" }} />Half or more</span><span><span className="mr-1 inline-block h-3 w-3 rounded" style={{ background: "rgba(255,59,48,.3)" }} />Mostly accidents</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "#A2845E" }} />poop</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "#5856D6" }} />dry night</span><span><span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: "#9496D9" }} />wet night</span></div></Panel>
   </Section>;
 }
 
@@ -98,8 +99,8 @@ function ListView({ entries, vol }: { entries: Entry[]; vol: (ml: number) => str
   const shown = [...entries].reverse().filter((e) => f === "all" || KINDS[e.kind].group === f);
   return <Section title="Everything logged" sub="Tap any entry to change or delete it.">
     <div className="mb-3 flex flex-wrap gap-1.5">{([["all", "All"], ["potty", "Potty"], ["accident", "Accidents"], ["diaper", "Diapers"], ["sleep", "Naps & nights"], ["intake", "Food & drink"]] as const).map(([v, l]) => <Chip key={v} on={f === v} onClick={() => setF(v)}>{l}</Chip>)}</div>
-    <Panel pad={false}><ul className="divide-y divide-[#E3E8F1]">{shown.slice(0, n).map((e) => <li key={e.id}><button type="button" onClick={() => openLog({ edit: e })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
-      <span className="w-28 text-xs font-bold" style={{ color: C.muted }}>{fmt(dayOf(e.at), { month: "short", day: "numeric" })}, {clockOf(e.at)}</span><span className="text-lg">{KINDS[e.kind].emoji}</span>
+    <Panel pad={false}><ul className="divide-y divide-[#E3E8F1]">{shown.slice(0, n).map((e) => <li key={e.id}><button type="button" onClick={() => openLog({ edit: e })} className="flex w-full items-center gap-3 px-4 py-2.5 text-left">
+      <span className="w-28 text-xs font-bold" style={{ color: C.muted }}>{fmt(dayOf(e.at), { month: "short", day: "numeric" })}, {clockOf(e.at)}</span><KindIcon kind={e.kind} size={24} />
       <span className="min-w-0 flex-1 text-sm leading-snug"><b>{labelOf(e, KINDS[e.kind].label)}</b>{e.ml ? ` · ${vol(e.ml)}` : ""}{e.bristol ? ` · type ${e.bristol}` : ""}{e.note ? ` — ${e.note}` : ""}</span></button></li>)}</ul></Panel>
     {shown.length > n && <Btn2 className="mt-3" onClick={() => setN(n + 100)}>Show more</Btn2>}
   </Section>;

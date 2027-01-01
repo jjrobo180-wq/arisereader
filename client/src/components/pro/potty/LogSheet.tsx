@@ -1,10 +1,12 @@
 // The full log sheet: anything, at any time, with the details that make predictions and doctor
 // visits useful — who started a trip, the stool type, drink size, meal or snack, where, pain, notes.
-import { useState } from "react";
-import { Modal } from "../kit";
+import { useState, type ReactNode } from "react";
+import { Check, Trash2 } from "lucide-react";
+import { NativeSheet } from "@/components/NativeSheet";
+import { IosGroup, IosHeader, IosPage } from "@/components/ios/IosKit";
+import { POTTY_ACCENT, kindLook } from "./PottyIos";
 import { BRISTOL, DRINK_TYPES, KINDS, dayOf, drinkTypeOf, hm, isPoopEvent, isSuccess, isAccident, mlToOz, ozToMl, type DrinkType, type Entry, type Kind } from "@shared/pro/potty";
 import { usePotty, type LogPrefill } from "./ctx";
-import { Btn2, C, Chip, Label, field, fieldStyle } from "./theme";
 
 const GROUPS: { label: string; kinds: Kind[] }[] = [
   { label: "Potty", kinds: ["pee", "poop", "both", "try", "dry"] },
@@ -47,30 +49,71 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
     onClose();
   };
   const addTag = (t: string) => setNote((n) => (n.toLowerCase().includes(t.toLowerCase()) ? n : n ? `${n}, ${t}` : t));
-  return <Modal wide title={editing ? "Edit entry" : `Log for ${kid.name}`} onClose={onClose} footer={<>
-    {editing && <Btn2 kind="danger" onClick={() => { set((d) => ({ ...d, logs: d.logs.filter((x) => x.id !== editing.id) })); onClose(); }}>Delete</Btn2>}
-    <Btn2 kind="ink" onClick={save}>{editing ? "Save changes" : "Save"}</Btn2>
-  </>}>
-    <div className="potty-app space-y-5">
-      <div className="space-y-3">{GROUPS.map((g) => <div key={g.label}><p className="mb-1.5 text-[12px] font-bold" style={{ color: C.muted }}>{g.label}</p><div className="flex flex-wrap gap-1.5">{g.kinds.map((k) => <Chip key={k} on={kind === k} color={KINDS[k].color} onClick={() => setKind(k)}><span>{KINDS[k].emoji}</span>{KINDS[k].short}</Chip>)}</div></div>)}</div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Label text="Day"><input type="date" value={day} max={dayOf(Date.now())} onChange={(e) => setDay(e.target.value)} className={field} style={fieldStyle} /></Label><Label text="Time"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} style={fieldStyle} /></Label></div>
-      {(isSuccess(kind) || isAccident(kind) || kind === "try") && <Label text="Who started it?" hint="Self-started trips are the real sign of progress — the app tracks them.">
-        <div className="flex flex-wrap gap-1.5">{([["self", "🙋 Your child (told you or went alone)"], ["prompted", "🗣️ You asked"], ["schedule", "⏰ Timer or schedule"], ["", "Not sure"]] as const).map(([v, l]) => <Chip key={v || "none"} on={init === v} onClick={() => setInit(v)}>{l}</Chip>)}</div></Label>}
-      {isPoopEvent(kind) && <Label text="What did it look like? (stool chart)" hint="Types 3–4 are ideal. 1–2 mean constipation; 6–7 are loose.">
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{BRISTOL.map((b) => <button key={b.type} type="button" onClick={() => setBristol(bristol === b.type ? undefined : b.type)} aria-pressed={bristol === b.type} className="flex items-center gap-3 rounded-2xl px-3 py-2 text-left text-sm" style={bristol === b.type ? { background: C.ink, color: "#fff" } : { background: "#F4F6FA" }}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold" style={{ background: b.tone === "ideal" ? "#DDF5E8" : b.tone === "hard" ? "#F9E1DC" : "#FFF0CC", color: C.ink }}>{b.type}</span>
-          <span className="min-w-0"><span className="block font-bold">{b.means}</span><span className="block text-xs opacity-80">{b.look}</span></span></button>)}</div>
-        <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={pain} onChange={(e) => setPain(e.target.checked)} className="h-4 w-4" />It seemed to hurt, or they strained a lot</label></Label>}
-      {kind === "drink" && <Label text="What did they drink?"><div className="flex flex-wrap gap-1.5">{DRINK_TYPES.map((t) => <Chip key={t.id} on={drink === t.id} onClick={() => setDrink(drink === t.id ? undefined : t.id)}><span>{t.emoji}</span>{t.label}</Chip>)}</div></Label>}
-      {kind === "drink" && <Label text={`How much? (${units})`}>
-        <div className="flex flex-wrap gap-1.5">{(units === "oz" ? DRINKS_OZ : DRINKS_ML).map((v) => { const m = units === "oz" ? ozToMl(v) : v; return <Chip key={v} on={ml === m} onClick={() => setMl(m)}>{v} {units}</Chip>; })}
-          <input type="number" min={0} inputMode="decimal" placeholder="Other" value={ml === undefined ? "" : units === "oz" ? mlToOz(ml) : ml} onChange={(e) => setMl(e.target.value === "" ? undefined : units === "oz" ? ozToMl(Number(e.target.value)) : Number(e.target.value))} className={`${field} !h-9 !w-24`} style={fieldStyle} aria-label="Amount" /></div>
-        </Label>}
-      {kind === "food" && <Label text="Meal or snack?">
-        <div className="flex flex-wrap gap-1.5"><Chip on={size === "meal"} onClick={() => setSize("meal")}>🍽️ Meal</Chip><Chip on={size === "snack"} onClick={() => setSize("snack")}>🍎 Snack</Chip></div>
-        <div className="mt-2 flex flex-wrap gap-1.5">{FOOD_TAGS.map((t) => <Chip key={t} on={note.includes(t)} onClick={() => addTag(t)}>{t}</Chip>)}</div></Label>}
-      {kind !== "note" && kind !== "night-dry" && kind !== "night-wet" && <Label text="Where?"><div className="flex flex-wrap gap-1.5">{([["home", "🏠 Home"], ["daycare", "🏫 Daycare/school"], ["out", "🚗 Out"], ["", "—"]] as const).map(([v, l]) => <Chip key={v || "x"} on={where === v} onClick={() => setWhere(v)}>{l}</Chip>)}</div></Label>}
-      <Label text="Note (optional)"><textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "note" ? "Anything worth remembering — a change, a worry, what worked" : "Anything that might matter: what they ate, mood, a new place…"} className={`${field} h-auto py-2`} style={fieldStyle} /></Label>
-    </div>
-  </Modal>;
+  const pills = (items: readonly (readonly [string, ReactNode, boolean, () => void])[]) => <div className="pt-pills">{items.map(([id, l, on, pick]) => <button key={id} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={pick}>{l}</button>)}</div>;
+  // The owner, Jan 1, 2027: every area of the plugin in its new look. The iOS sheet: Cancel and Save at the top,
+  // grouped sections, pills with symbols in place of emoji, and the day and time as rows.
+  return <NativeSheet title={editing ? "Edit Entry" : `Log for ${kid.name}`} onClose={onClose} onDone={save} doneLabel={editing ? "Save" : "Add"} testId="potty-log-sheet" zClass="z-[900]">
+    <IosPage accent={POTTY_ACCENT} className="pt-form" style={{ paddingBottom: 28, minHeight: "100%" }}>
+      {GROUPS.map((g) => <div key={g.label}><IosHeader>{g.label}</IosHeader>
+        <div className="pt-pills">{g.kinds.map((k) => { const { Icon, color } = kindLook(k); const on = kind === k;
+          return <button key={k} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={() => setKind(k)} data-testid={`potty-kind-${k}`}><Icon size={15} style={on ? undefined : { color }} />{KINDS[k].short}</button>; })}</div></div>)}
+      <IosHeader>When</IosHeader>
+      <IosGroup>
+        <label className="pt-row"><span>Day</span><input type="date" value={day} max={dayOf(Date.now())} onChange={(e) => setDay(e.target.value)} /></label>
+        <label className="pt-row"><span>Time</span><input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      </IosGroup>
+      {(isSuccess(kind) || isAccident(kind) || kind === "try") && <><IosHeader>Who started it</IosHeader>
+        {pills(([["self", "Your child"], ["prompted", "You asked"], ["schedule", "Timer"], ["", "Not sure"]] as const).map(([v, l]) => [v || "none", l, init === v, () => setInit(v)] as const))}
+        <p className="pt-foot">Trips your child starts are the real sign of progress.</p></>}
+      {isPoopEvent(kind) && <><IosHeader>What it looked like</IosHeader>
+        <IosGroup>{BRISTOL.map((b) => <button key={b.type} type="button" className="pt-row pt-pick" aria-pressed={bristol === b.type} onClick={() => setBristol(bristol === b.type ? undefined : b.type)}>
+          <span className="pt-num" style={{ background: b.tone === "ideal" ? "rgba(52,199,89,.18)" : b.tone === "hard" ? "rgba(255,59,48,.15)" : "rgba(255,159,10,.18)" }}>{b.type}</span>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block" }}>{b.means}</span><span className="pt-sub">{b.look}</span></span>
+          {bristol === b.type && <Check size={18} style={{ color: "var(--a)" }} />}</button>)}
+          <label className="pt-row"><span style={{ flex: 1 }}>It seemed to hurt</span><input type="checkbox" className="pt-switch" checked={pain} onChange={(e) => setPain(e.target.checked)} /></label>
+        </IosGroup>
+        <p className="pt-foot">Types 3 and 4 are ideal. 1 and 2 mean constipation; 6 and 7 are loose.</p></>}
+      {kind === "drink" && <><IosHeader>What they drank</IosHeader>{pills(DRINK_TYPES.map((t) => [t.id, t.label, drink === t.id, () => setDrink(drink === t.id ? undefined : t.id)] as const))}
+        <IosHeader>{`How much (${units})`}</IosHeader>
+        <div className="pt-pills">{(units === "oz" ? DRINKS_OZ : DRINKS_ML).map((v) => { const m = units === "oz" ? ozToMl(v) : v; return <button key={v} type="button" className={`ios-pill ${ml === m ? "is-fill" : ""}`} aria-pressed={ml === m} onClick={() => setMl(m)}>{v} {units}</button>; })}
+          <input type="number" min={0} inputMode="decimal" placeholder="Other" value={ml === undefined ? "" : units === "oz" ? mlToOz(ml) : ml} onChange={(e) => setMl(e.target.value === "" ? undefined : units === "oz" ? ozToMl(Number(e.target.value)) : Number(e.target.value))} className="pt-mini" aria-label="Amount" /></div></>}
+      {kind === "food" && <><IosHeader>Meal or snack</IosHeader>{pills([["meal", "Meal", size === "meal", () => setSize("meal")], ["snack", "Snack", size === "snack", () => setSize("snack")]] as const)}
+        <div style={{ height: 8 }} />{pills(FOOD_TAGS.map((t) => [t, t, note.includes(t), () => addTag(t)] as const))}</>}
+      {kind !== "note" && kind !== "night-dry" && kind !== "night-wet" && <><IosHeader>Where</IosHeader>
+        {pills(([["home", "Home"], ["daycare", "Daycare or school"], ["out", "Out"], ["", "Not set"]] as const).map(([v, l]) => [v || "x", l, where === v, () => setWhere(v)] as const))}</>}
+      <IosHeader>Note</IosHeader>
+      <IosGroup><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={kind === "note" ? "A change, a worry, what worked" : "What they ate, their mood, a new place"} className="pt-note" aria-label="Note" /></IosGroup>
+      {editing && <div style={{ marginTop: 24 }}><IosGroup><button type="button" className="pt-row" style={{ color: "var(--red)", justifyContent: "center", gap: 8 }} onClick={() => { set((d) => ({ ...d, logs: d.logs.filter((x) => x.id !== editing.id) })); onClose(); }} data-testid="potty-log-delete"><Trash2 size={17} />Delete Entry</button></IosGroup></div>}
+      <PottyFormStyles />
+    </IosPage>
+  </NativeSheet>;
+}
+
+/** The iOS form parts the plugin's sheets share: pills in a wrap, rows with a value on the right, a note box. */
+export function PottyFormStyles() {
+  return <style>{`
+.pt-form .ios-header:first-child { padding-top: 8px; }
+.pt-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.pt-pills .ios-pill { height: 34px; }
+.pt-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 16px; font-size: 17px; text-align: left; border-bottom: .5px solid var(--sep); background: none; color: var(--label); }
+.pt-row:last-child { border-bottom: 0; }
+.pt-row > span:first-child { flex: 1; white-space: nowrap; }
+.pt-row input[type="date"], .pt-row input[type="time"] { border: 0; background: var(--fill); border-radius: 8px; padding: 5px 10px; font-size: 17px; color: var(--label); min-width: 0; text-align: right; }
+.pt-sub { display: block; font-size: 13px; color: var(--sec); }
+.pt-num { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
+.pt-foot { padding: 7px 32px 0; font-size: 13px; color: var(--sec); }
+.pt-mini { width: 86px; height: 34px; border: 0; border-radius: 17px; padding: 0 12px; background: var(--fill); color: var(--label); font-size: 15px; outline: none; }
+.pt-note { display: block; width: 100%; border: 0; background: none; padding: 11px 16px; font-size: 17px; color: var(--label); outline: none; resize: vertical; }
+.pt-switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); position: relative; transition: background .2s; flex: none; cursor: pointer; }
+.pt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .2s; }
+.pt-switch:checked { background: var(--green); }
+.pt-switch:checked::after { transform: translateX(20px); }
+.pt-field { width: 100%; border: 0; background: none; font-size: 17px; color: var(--label); outline: none; text-align: right; min-width: 0; }
+.pt-field::placeholder, .pt-note::placeholder { color: var(--ter); }
+.pt-avatar { width: 46px; height: 46px; border-radius: 23px; font-size: 24px; background: var(--fill); display: grid; place-items: center; }
+.pt-avatar[aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--a); background: var(--atint); }
+.pt-minus { width: 22px; height: 22px; border-radius: 11px; background: var(--red); color: #fff; display: grid; place-items: center; flex: none; }
+.pt-row[aria-pressed] { cursor: pointer; }
+.pt-select { border: 0; background: none; font-size: 17px; color: var(--sec); outline: none; text-align: right; max-width: 60%; }
+`}</style>;
 }

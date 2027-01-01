@@ -49,7 +49,7 @@ export default function Schedule() {
     <Section title={title} sub={showing === "saved" && saved ? `${saved.source === "ai" ? "Made with AI" : "Saved"} ${saved.made}.` : `Built from ${kid.name}'s routine and stage. Change the routine in the profile.`} action={<div className="flex flex-wrap gap-1.5">{saved?.items?.length ? <><Chip on={showing === "saved"} onClick={() => setShowing("saved")}>Saved</Chip><Chip on={showing === "builder"} onClick={() => setShowing("builder")}>Fresh from routine</Chip></> : null}</div>}>
       <Panel pad={false}><ol>{items.map((i) => { const past = dow === new Date().getDay() && minsOf(i.time) < nowM; return <li key={i.id} className="flex gap-3 border-b px-4 py-3 last:border-0" style={{ borderColor: C.line, opacity: past ? 0.55 : 1 }}>
         <span className="w-[70px] shrink-0 pt-0.5 text-[13px] font-extrabold tabular-nums">{clock12(i.time)}</span>
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base" style={{ background: `${COLOR[i.kind]}1f` }}>{ICON[i.kind]}</span>
+        <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLOR[i.kind] }} />
         <span className="min-w-0"><span className="block text-[15px] font-bold">{i.label}</span>{i.why && <span className="block text-[13px]" style={{ color: C.muted }}>{i.why}</span>}</span></li>; })}</ol></Panel>
       {showing === "saved" && saved?.tips?.length ? <Panel tone="duck" className="mt-4"><p className="mb-2 font-extrabold">Tips for this schedule</p><ul className="space-y-1">{saved.tips.map((t) => <li key={t} className="text-sm">• {t}</li>)}</ul></Panel> : null}
     </Section>

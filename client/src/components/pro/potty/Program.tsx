@@ -1,7 +1,7 @@
 // Plan: where the child is on the ten-stage map, exactly what to do at this stage, whether the log
 // says it's time to move on, what to try when it's stuck — plus the readiness check and methods.
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, BookOpen } from "lucide-react";
 import { METHOD_LIST, READINESS, STAGES, articleById, dayOf, readinessVerdict, stageById, stageChecks, stageIndex, strategyById, videoById, ytThumb, type StageId } from "@shared/pro/potty";
 import { usePotty } from "./ctx";
 import { Btn2, C, Chip, Note, Panel, Section } from "./theme";
@@ -23,13 +23,13 @@ export default function Program() {
 
     {view === "stage" && <>
       {/* The map */}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1"><ol className="flex w-max gap-2">{STAGES.map((s, i) => { const on = s.id === look, mine = s.id === kid.stage, past = i < cur; return <li key={s.id}><button type="button" onClick={() => setLook(s.id)} aria-current={mine ? "step" : undefined} className="flex w-[118px] flex-col items-start rounded-2xl p-3 text-left transition" style={on ? { background: C.ink, color: "#fff" } : { background: "#fff", boxShadow: `inset 0 0 0 1.5px ${mine ? C.duck : C.line}` }}>
-        <span className="flex w-full items-center justify-between"><span className="text-xl">{s.emoji}</span>{past ? <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]" style={{ background: C.good, color: "#fff" }}>✓</span> : mine ? <span className="rounded-full px-1.5 text-[10px] font-extrabold" style={{ background: C.duck, color: C.ink }}>Now</span> : null}</span>
+      <div className="-mx-1 overflow-x-auto px-1 pb-1"><ol className="flex w-max gap-2">{STAGES.map((s, i) => { const on = s.id === look, mine = s.id === kid.stage, past = i < cur; return <li key={s.id}><button type="button" onClick={() => setLook(s.id)} aria-current={mine ? "step" : undefined} className="flex w-[118px] flex-col items-start rounded-2xl p-3 text-left transition" style={on ? { background: "var(--a)", color: "var(--ona)" } : { background: "var(--card, #fff)", boxShadow: `inset 0 0 0 1.5px ${mine ? C.duck : C.line}` }}>
+        <span className="flex w-full items-center justify-between"><span className="text-[13px] font-semibold" style={{ color: "var(--sec)" }}>{STAGES.indexOf(s) + 1}</span>{past ? <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]" style={{ background: C.good, color: "#fff" }}>✓</span> : mine ? <span className="rounded-full px-1.5 text-[10px] font-extrabold" style={{ background: C.duck, color: C.ink }}>Now</span> : null}</span>
         <span className="ph mt-1.5 text-[13px] font-extrabold leading-tight">{s.title}</span><span className="mt-0.5 text-[11px] opacity-60">Stage {i + 1}</span></button></li>; })}</ol></div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          <Section title={<span className="text-2xl">{stage.emoji} {stage.title}</span>} sub={stage.summary}>
+          <Section title={<span className="text-[22px]">{stage.title}</span>} sub={stage.summary}>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><Note tone="info"><b>When:</b> {stage.when}</Note><Note tone="tip"><b>Goal:</b> {stage.goal}</Note></div>
           </Section>
           <Section title="Do this" sub="Tick steps off as you go. The why is under each one.">
@@ -44,8 +44,8 @@ export default function Program() {
         </div>
         <div className="space-y-6">
           {look === kid.stage ? <Section title="Ready to move on?" sub="Worked out from your log.">
-            <Panel>{checks.map((c) => <div key={c.id} className="mb-2 flex items-center gap-3 last:mb-0"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm" style={{ background: c.met ? C.good : "#E8ECF4", color: c.met ? "#fff" : C.muted }}>{c.met ? "✓" : "…"}</span><span className="flex-1 text-sm font-bold">{c.text}</span><span className="text-xs" style={{ color: C.muted }}>{c.detail}</span></div>)}
-              {next && <div className="mt-4 border-t pt-4" style={{ borderColor: C.line }}>{checks.every((c) => c.met) ? <Note tone="tip">Your log says {kid.name} is ready for <b>{next.title}</b>.</Note> : <p className="text-sm" style={{ color: C.muted }}>You can move on whenever you feel ready — the checks are a guide, not a rule.</p>}<Btn2 kind={checks.every((c) => c.met) ? "duck" : "plain"} className="mt-3" onClick={() => moveTo(next.id)}>Move to {next.emoji} {next.title}</Btn2></div>}
+            <Panel>{checks.map((c) => <div key={c.id} className="mb-2 flex items-center gap-3 last:mb-0"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm" style={{ background: c.met ? C.good : "var(--fill)", color: c.met ? "#fff" : C.muted }}>{c.met ? "✓" : "…"}</span><span className="flex-1 text-sm font-bold">{c.text}</span><span className="text-xs" style={{ color: C.muted }}>{c.detail}</span></div>)}
+              {next && <div className="mt-4 border-t pt-4" style={{ borderColor: C.line }}>{checks.every((c) => c.met) ? <Note tone="tip">Your log says {kid.name} is ready for <b>{next.title}</b>.</Note> : <p className="text-sm" style={{ color: C.muted }}>You can move on whenever you feel ready — the checks are a guide, not a rule.</p>}<Btn2 kind={checks.every((c) => c.met) ? "duck" : "plain"} className="mt-3" onClick={() => moveTo(next.id)}>Move to {next.title}</Btn2></div>}
               {stageIndex(look) > 0 && <button type="button" onClick={() => moveTo(STAGES[stageIndex(look) - 1].id)} className="mt-3 block text-xs font-bold underline" style={{ color: C.muted }}>Go back a stage (it's fine — setbacks happen)</button>}
             </Panel></Section>
             : <Panel tone="soft"><p className="text-sm">{kid.name} is at <b>{stageById(kid.stage).title}</b>. You're previewing a {stageIndex(look) < cur ? "past" : "later"} stage.</p><Btn2 className="mt-3" onClick={() => moveTo(look)}>Make this {kid.name}'s stage</Btn2></Panel>}
@@ -54,7 +54,7 @@ export default function Program() {
           </Section>
           <Section title="Avoid"><ul className="space-y-1.5">{stage.avoid.map((a) => <li key={a} className="flex gap-2 text-sm"><span style={{ color: C.accident }}>✕</span>{a}</li>)}</ul></Section>
           <Section title="Read and watch">
-            <div className="space-y-2">{stage.articles.map((id) => { const a = articleById(id); return a ? <button key={id} type="button" onClick={() => go("learn", `a:${id}`)} className="flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}><span className="text-lg">📖</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-snug">{a.title}</span><span className="text-xs" style={{ color: C.muted }}>{a.minutes} min read</span></span><ChevronRight size={16} /></button> : null; })}</div>
+            <div className="space-y-2">{stage.articles.map((id) => { const a = articleById(id); return a ? <button key={id} type="button" onClick={() => go("learn", `a:${id}`)} className="flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}><BookOpen size={18} style={{ color: "var(--a)", flex: "none" }} /><span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-snug">{a.title}</span><span className="text-xs" style={{ color: C.muted }}>{a.minutes} min read</span></span><ChevronRight size={16} /></button> : null; })}</div>
             <div className="mt-3 grid grid-cols-2 gap-2">{stage.videos.slice(0, 4).map((id) => { const v = videoById(id); return v ? <button key={id} type="button" onClick={() => go("videos", `v:${id}`)} className="overflow-hidden rounded-2xl bg-white text-left" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}><img src={ytThumb(v.playlist ? "QeDuo3ZjVl4" : v.yt)} alt="" loading="lazy" className="aspect-video w-full object-cover" /><span className="block p-2 text-xs font-bold leading-tight">{v.title}</span></button> : null; })}</div>
             <div className="mt-3 flex flex-wrap gap-1.5">{stage.strategies.slice(0, 6).map((id) => { const s = strategyById(id); return s ? <Chip key={id} onClick={() => go("try", `s:${id}`)}>💡 {s.title}</Chip> : null; })}</div>
           </Section>
@@ -64,7 +64,7 @@ export default function Program() {
 
     {view === "ready" && (() => { const v = readinessVerdict(ready.length, months); return <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Section title={`Is ${kid.name} ready?`} sub="Tick what's true most days. Readiness depends on skills, not age (Mayo Clinic).">
-        <div className="space-y-2">{READINESS.map((r) => { const on = ready.includes(r.id); return <label key={r.id} className="flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 transition" style={on ? { background: "#E6F6EE" } : { background: "#fff", boxShadow: `inset 0 0 0 1.5px ${C.line}` }}><input type="checkbox" checked={on} onChange={() => set((d) => ({ ...d, ready: { ...d.ready, [kid.id]: on ? ready.filter((x) => x !== r.id) : [...ready, r.id] } }))} className="mt-0.5 h-5 w-5" style={{ accentColor: C.good }} /><span><span className="block text-[15px] font-bold">{r.sign}</span><span className="text-[13px]" style={{ color: C.muted }}>{r.why}</span></span></label>; })}</div>
+        <div className="space-y-2">{READINESS.map((r) => { const on = ready.includes(r.id); return <label key={r.id} className="flex cursor-pointer items-start gap-3 rounded-2xl p-3.5 transition" style={on ? { background: "rgba(52,199,89,.2)" } : { background: "var(--card, #fff)", boxShadow: `inset 0 0 0 1.5px ${C.line}` }}><input type="checkbox" checked={on} onChange={() => set((d) => ({ ...d, ready: { ...d.ready, [kid.id]: on ? ready.filter((x) => x !== r.id) : [...ready, r.id] } }))} className="mt-0.5 h-5 w-5" style={{ accentColor: C.good }} /><span><span className="block text-[15px] font-bold">{r.sign}</span><span className="text-[13px]" style={{ color: C.muted }}>{r.why}</span></span></label>; })}</div>
       </Section>
       <div className="space-y-4"><Panel tone={v.tone === "go" ? undefined : "soft"}><p className="ph text-4xl font-extrabold" style={{ color: v.tone === "go" ? C.good : C.ink }}>{ready.length}<span className="text-xl" style={{ color: C.muted }}> / 10</span></p><p className="ph mt-1 text-xl font-extrabold">{v.title}</p><p className="mt-1 text-sm" style={{ color: C.inkSoft }}>{v.text}</p>
         {v.tone === "go" && kid.stage === "ready" && <Btn2 kind="duck" className="mt-3" onClick={() => { moveTo("sits"); setView("stage"); }}>Start practice sits</Btn2>}</Panel>
@@ -74,7 +74,7 @@ export default function Program() {
 
     {view === "methods" && <Section title="Methods" sub="Pick the one that fits your child and your week. Consistency matters more than which you choose.">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">{METHOD_LIST.map((m) => { const mine = m.id === kid.method; return <Panel key={m.id} tone={mine ? "duck" : undefined}>
-        <div className="flex items-start justify-between gap-2"><div><h3 className="text-lg font-extrabold">{m.name}</h3><p className="text-xs font-bold" style={{ color: C.muted }}>{m.also}</p></div>{mine ? <span className="rounded-full px-2.5 py-1 text-xs font-extrabold" style={{ background: C.ink, color: "#fff" }}>{kid.name}'s method</span> : <Btn2 onClick={() => putKid({ ...kid, method: m.id })}>Use this</Btn2>}</div>
+        <div className="flex items-start justify-between gap-2"><div><h3 className="text-lg font-extrabold">{m.name}</h3><p className="text-xs font-bold" style={{ color: C.muted }}>{m.also}</p></div>{mine ? <span className="rounded-full px-2.5 py-1 text-xs font-extrabold" style={{ background: "var(--a)", color: "var(--ona)" }}>{kid.name}'s method</span> : <Btn2 onClick={() => putKid({ ...kid, method: m.id })}>Use this</Btn2>}</div>
         <p className="mt-2 text-sm">{m.summary}</p>
         <p className="mt-2 text-[13px]"><b>Best for:</b> {m.bestFor}</p>
         <p className="mt-1 text-[13px]" style={{ color: C.inkSoft }}><b>Evidence:</b> {m.evidence}</p>

@@ -2,7 +2,7 @@
 // routine and a summary of the log (never other children's data), and answers with steps, things
 // to try next, and a clear note when it's time to call the doctor.
 import { useEffect, useRef, useState } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { Send, Trash2, Sparkles } from "lucide-react";
 import { askAppAi } from "@/lib/cloudDocs";
 import { uid } from "../kit";
 import { NEEDS, STRATEGIES, contextFor, healthFlags, methodById, stageById, type ChatMsg } from "@shared/pro/potty";
@@ -55,17 +55,17 @@ export default function Coach() {
       <button type="button" onClick={() => setShowCtx(!showCtx)} className="text-[13px] font-bold underline" style={{ color: C.duck }}>{showCtx ? "Hide" : "See"} what the coach knows</button></div>
       {showCtx && <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded-2xl bg-white/[.07] p-3 text-[12px] leading-relaxed text-white/80">{context}</pre>}
     </Panel>
-    {!msgs.length && <div><p className="mb-2 text-[13px] font-bold" style={{ color: C.muted }}>Try asking</p><div className="flex flex-wrap gap-2">{suggestions(kid.stage, kid.needs, flags, kid.name).map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="rounded-2xl bg-white px-3.5 py-2.5 text-left text-sm font-bold transition hover:-translate-y-0.5" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>{s}</button>)}</div></div>}
+    {!msgs.length && <div><p className="mb-2 text-[13px] font-bold" style={{ color: C.muted }}>Try asking</p><div className="flex flex-wrap gap-2">{suggestions(kid.stage, kid.needs, flags, kid.name).map((s) => <button key={s} type="button" onClick={() => void ask(s)} className="rounded-2xl bg-white px-3.5 py-2.5 text-left text-sm font-bold transition " style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>{s}</button>)}</div></div>}
     <div className="space-y-4">{msgs.map((m) => m.role === "me"
-      ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] rounded-[22px] rounded-br-md px-4 py-2.5 text-[15px]" style={{ background: C.ink, color: "#fff" }}>{m.text}</p></div>
-      : <div key={m.id} className="flex gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg" style={{ background: C.duck }}>🦆</span>
+      ? <div key={m.id} className="flex justify-end"><p className="max-w-[85%] rounded-[22px] rounded-br-md px-4 py-2.5 text-[15px]" style={{ background: "var(--a)", color: "var(--ona)" }}>{m.text}</p></div>
+      : <div key={m.id} className="flex gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg" style={{ background: "var(--a)", color: "var(--ona)" }}><Sparkles size={17} /></span>
         <div className="min-w-0 flex-1 space-y-3 rounded-[22px] rounded-tl-md bg-white px-4 py-3.5" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>
           {m.text.split(/\n{2,}/).map((p, i) => <p key={i} className="whitespace-pre-wrap text-[15px] leading-relaxed">{p}</p>)}
           {!!m.steps?.length && <div><p className="mb-1 text-[13px] font-bold" style={{ color: C.muted }}>Steps</p><ol className="space-y-1.5">{m.steps.map((s, i) => <li key={i} className="flex gap-2 text-[14px]"><span className="font-extrabold tabular-nums" style={{ color: C.duckDeep }}>{i + 1}.</span>{s}</li>)}</ol></div>}
           {!!m.tryNext?.length && <div className="flex flex-wrap gap-1.5">{m.tryNext.map((t) => { const s = findStrategy(t); return <Chip key={t} onClick={() => go("try", s ? `s:${s.id}` : "")}>💡 {t}</Chip>; })}</div>}
           {m.doctor && <Note tone="doctor"><b>Talk to the doctor:</b> {m.doctor}</Note>}
         </div></div>)}
-      {busy && <div className="flex gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg" style={{ background: C.duck }}>🦆</span><p className="pt-pulse rounded-[22px] bg-white px-4 py-3 text-sm" style={{ color: C.muted, boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>Looking at {kid.name}'s log and thinking…</p></div>}
+      {busy && <div className="flex gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg" style={{ background: "var(--a)", color: "var(--ona)" }}><Sparkles size={17} /></span><p className="pt-pulse rounded-[22px] bg-white px-4 py-3 text-sm" style={{ color: C.muted, boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>Looking at {kid.name}'s log and thinking…</p></div>}
       <div ref={end} />
     </div>
     {err && <Note tone="warn">{err}</Note>}
