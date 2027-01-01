@@ -297,4 +297,21 @@ test("19 Today in History, C and A: one story at a time as a full Wikipedia pict
   assert.match(src, /useReadView\("history", family, setFamily, "swipe"\)/, "Swipe (C) is the main page");
   for (const id of ["history-swipe", "history-story", "history-save", "history-list", "history-day", "history-surprise"]) assert.ok(src.includes(id), id);
   assert.match(src, /scroll-snap-type:y mandatory/, "swipe up for the next");
+test("HIIT & Intervals C and Running & Trails B (Jan 1, 2027)", async () => {
+  const { hiitLine, timerLine, weekDistance, nextC25k, c25kPattern } = await import("../shared/hiitRun");
+  const { SESSION_BY_ID, sessionsIn } = await import("../shared/fitSessions");
+  const { TIMER_PRESETS } = await import("../shared/fitTimers");
+  assert.equal(hiitLine(SESSION_BY_ID.get("hiit-30-30")!), "9.0 / 3.5 mph");
+  assert.match(hiitLine(SESSION_BY_ID.get("hiit-12-3-30")!), /^Incline to \d+%$/);
+  assert.equal(timerLine(TIMER_PRESETS[0]), "8 × 20s / 10s");
+  assert.equal(timerLine(TIMER_PRESETS.find((t) => t.id === "preset-emom")!), "Every minute, 12");
+  const now = Date.parse("2027-01-01T12:00:00Z");
+  assert.equal(weekDistance([{ date: "2026-12-31T07:00:00Z", meters: 1609.344 * 3 }, { date: "2026-12-01T07:00:00Z", meters: 9999 }], "mi", now), 3);
+  const c = sessionsIn("c25k");
+  assert.equal(nextC25k(c, new Set(["c25k-w1d1"]))!.id, "c25k-w1d2");
+  assert.equal(c25kPattern(c.find((s) => s.id === "c25k-w1d1")!), "Run 1 min, walk 1 min 30 s × 8");
+  const hiit = read("client/src/pages/fit/HiitIos.tsx"), run = read("client/src/pages/fit/RunningIos.tsx");
+  assert.match(hiit, /<IosLarge title="HIIT & Intervals"/); assert.ok(hiit.includes("hiit-grid"));
+  assert.match(run, /<IosLarge title="Running & Trails"/);
+  for (const id of ["run-week", "run-c25k-today", "run-start", "run-tab-trails", "run-tab-c25k"]) assert.ok(run.includes(id), id);
 });

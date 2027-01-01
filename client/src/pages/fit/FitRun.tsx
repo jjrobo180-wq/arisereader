@@ -1,7 +1,7 @@
 // Cooked outdoors: GPS run, walk and hike tracking on a live dark map, splits and pace, your route
 // history, and a trail finder covering every trail mapped in OpenStreetMap (all over the US), by your
 // location or any place you search. Maps: Leaflet with CARTO's dark tiles (© OpenStreetMap contributors).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Crosshair, Flag, Footprints, LocateFixed, MapPin, Mountain, Pause, Play, Route, Search, Square, Trophy } from "lucide-react";
 import type { FitData } from "@shared/fit";
 import { uid } from "@shared/fit";
@@ -12,7 +12,8 @@ import { sayAI } from "@/lib/aiVoice";
 import { saveToHealth } from "./fitNative";
 import type { Update } from "./fitStore";
 import { latestKg } from "./FitFood";
-import { Btn, C, Card, Chips, Layer, Sheet, Title, display, fmtDur, font, inputCls, inputStyle, resolvedTheme, accentNow } from "./fitUi";
+import { Btn, C, Card, Chips, FitTitleCtx, Layer, Sheet, Title, display, fmtDur, font, inputCls, inputStyle, resolvedTheme, accentNow } from "./fitUi";
+import { RunningIos } from "./RunningIos";
 import { addBaseMap, loadLeaflet as loadAppLeaflet } from "@/lib/baseMap";
 
 // ——— Leaflet, loaded once from cdnjs ————————————————————————————————————————————————————————————
@@ -25,7 +26,7 @@ function loadLeaflet(): Promise<any> {
 }
 
 /** A dark map with an optional live route, trail lines and a "you are here" dot. */
-function MapView({ path = [], lines = [], here, follow = false, className = "h-64", fit }: { path?: LatLng[]; lines?: LatLng[][]; here?: LatLng; follow?: boolean; className?: string; fit?: boolean }) {
+export function MapView({ path = [], lines = [], here, follow = false, className = "h-64", fit }: { path?: LatLng[]; lines?: LatLng[][]; here?: LatLng; follow?: boolean; className?: string; fit?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const layers = useRef<{ route?: any; trail?: any; dot?: any }>({});
@@ -57,8 +58,8 @@ function MapView({ path = [], lines = [], here, follow = false, className = "h-6
   </div>;
 }
 
-const unitOf = (d: FitData): "mi" | "km" => (d.profile.units === "kg" ? "km" : "mi");
-const KIND_LABEL: Record<RunKind, string> = { run: "Run", walk: "Walk", hike: "Hike" };
+export const unitOf = (d: FitData): "mi" | "km" => (d.profile.units === "kg" ? "km" : "mi");
+export const KIND_LABEL: Record<RunKind, string> = { run: "Run", walk: "Walk", hike: "Hike" };
 
 // ——— The tracker ——————————————————————————————————————————————————————————————————————————————————
 export function RunTracker({ data, update, onClose, say, trail }: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void; trail?: { name: string; lines: LatLng[][] } }) {
@@ -193,7 +194,7 @@ export function trailsNear(token: string | null, ll: LatLng): { cached: any | nu
 /** Started by the Run tab so Trails opens with its list already there. */
 export function prewarmTrails(token: string | null) { const p = lastPlace(); if (p) trailsNear(token, p.ll).fresh.catch(() => {}); }
 
-export function TrailFinder({ data, onClose, onGo }: { data: FitData; onClose: () => void; onGo: (t: { name: string; lines: LatLng[][] }) => void }) {
+export function TrailFinder({ data, onClose, onGo, inline }: { data: FitData; onClose: () => void; onGo: (t: { name: string; lines: LatLng[][] }) => void; inline?: boolean }) {
   const unit = unitOf(data);
   const { token } = useAuth();
   const [from, setFrom] = useState<Place | null>(lastPlace);
@@ -263,7 +264,7 @@ export function TrailFinder({ data, onClose, onGo }: { data: FitData; onClose: (
       <p className="mt-4 text-[11px] leading-relaxed" style={{ color: C.dim }}>Trail data © OpenStreetMap contributors (ODbL). Check conditions, closures and the weather before you go.</p>
     </Sheet>;
   }
-  return <Sheet title="Trails" onClose={onClose} testId="fit-trails">
+  return <Sheet title="Trails" onClose={onClose} testId="fit-trails" inline={inline}>
     <form onSubmit={(e) => { e.preventDefault(); void search(); }} className="mt-1 flex gap-2">
       <div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2" style={{ color: C.dim }} />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Town, park or zip code" className={`${inputCls} pl-10`} style={inputStyle} data-testid="fit-trail-search" /></div>
@@ -288,7 +289,14 @@ export function TrailFinder({ data, onClose, onGo }: { data: FitData; onClose: (
 }
 
 // ——— Outdoor hub: start a run, your totals and route history ——————————————————————————————————————
-export function OutdoorHub({ data, update, onClose, say, inline }: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void; inline?: boolean }) {
+export function OutdoorHub(props: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void; inline?: boolean }) {
+  // Running & Trails on its own in a hub is layout B (RunningIos.tsx, the owner's pick, Jan 1, 2027).
+  const title = useContext(FitTitleCtx);
+  if (props.inline && title === "Running & Trails") return <RunningIos data={props.data} update={props.update} say={props.say} />;
+  return <OutdoorSheet {...props} />;
+}
+
+function OutdoorSheet({ data, update, onClose, say, inline }: { data: FitData; update: Update; onClose: () => void; say: (m: string) => void; inline?: boolean }) {
   const unit = unitOf(data);
   const { token } = useAuth();
   // Start loading trails near the last place now, so Trails opens with its list already there.

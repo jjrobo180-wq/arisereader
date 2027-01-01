@@ -64,6 +64,8 @@ export type FitData = {
   apps?: FitApps;
   /** Interval timers they've made (shared/fitTimers.ts). */
   timers?: IntervalTimer[];
+  /** Running & Trails: the weekly distance goal, in miles or km as their units (Jan 1, 2027). */
+  runGoal?: number;
   /** Medicines and vitamins, their doses and the log (shared/fitMeds.ts). */
   meds?: Meds;
   /** Period tracker: logged days (shared/fitCycle.ts). */
@@ -197,7 +199,9 @@ export function cleanFit(raw: any): FitData {
   const apps = cleanApps(raw.apps);
   if (apps) d.apps = apps;
   const timers = cleanTimers(raw.timers);
+  const runGoal = Number(raw.runGoal) > 0 && Number(raw.runGoal) <= 300 ? Math.round(Number(raw.runGoal) * 10) / 10 : undefined;
   if (timers.length) d.timers = timers;
+  if (runGoal) d.runGoal = runGoal;
   const meds = cleanMeds(raw.meds);
   if (meds) d.meds = meds;
   const cycle = cleanCycle(raw.cycle);

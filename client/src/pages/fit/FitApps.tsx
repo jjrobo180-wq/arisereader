@@ -7,6 +7,8 @@ import { ClipboardList as ClipboardListApp, Star, Trophy as TrophyApp } from "lu
 import { useContext, useMemo, useRef, useState } from "react";
 import { YogaIos } from "./YogaIos";
 import { MindIos } from "./MindIos";
+import { HiitIos } from "./HiitIos";
+import { RunningIos } from "./RunningIos";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -192,6 +194,9 @@ export function GuidedApp(props: GuidedProps) {
   if (props.kind === "yoga" && props.inline && title === "Yoga") return <YogaIos data={props.data} update={props.update} say={props.say} />;
   // Breathing & Meditation on its own is layout C (MindIos.tsx, Dec 31, 2026).
   if (props.kind === "mind" && props.inline && title === "Breathing & Meditation") return <MindIos data={props.data} update={props.update} say={props.say} />;
+  // HIIT & Intervals is layout C, Running & Trails layout B (the owner's picks, Jan 1, 2027).
+  if (props.kind === "hiit" && props.inline && title === "HIIT & Intervals") return <HiitIos data={props.data} update={props.update} say={props.say} />;
+  if (props.kind === "c25k" && props.inline && title === "Running & Trails") return <RunningIos data={props.data} update={props.update} say={props.say} start="c25k" />;
   return <GuidedSheet {...props} />;
 }
 
@@ -293,7 +298,7 @@ function IntervalTimers({ data, update, onPlay, onEdit }: { data: FitData; updat
     <div className="space-y-2">{mine.map((t) => row(t, true))}{TIMER_PRESETS.map((t) => row(t, false))}</div></>;
 }
 
-function TimerEditor({ timer, update, onClose, onPlay }: { timer: IntervalTimer; update: Update; onClose: () => void; onPlay: (t: IntervalTimer) => void }) {
+export function TimerEditor({ timer, update, onClose, onPlay }: { timer: IntervalTimer; update: Update; onClose: () => void; onPlay: (t: IntervalTimer) => void }) {
   const [t, setT] = useState(timer);
   const exists = !!timer.id && !timer.id.startsWith("preset-");
   const num = (k: keyof IntervalTimer, label: string, step: number, min: number, max: number, unit = "s") => <div className="flex items-center justify-between gap-2 py-2">
