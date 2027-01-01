@@ -4,6 +4,7 @@ import { Bell, Flower2, Sparkles, Trophy } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { SESSION_BY_ID, type Session } from "@shared/fitSessions";
 import { YOGA_FOCUS, YOGA_LENGTHS, buildFlow, builtMinutes, challengeDay, type YogaFocus } from "@shared/yogaPlus";
+import { COURSES, mindCourseNext } from "@shared/meditatePlus";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 import type { Update } from "./fitStore";
 import { Btn, C, Card, Chips, Sheet } from "./fitUi";
@@ -69,4 +70,47 @@ function BuildFlow({ onClose, onPlay }: { onClose: () => void; onPlay: (s: Sessi
       <Btn className="w-full" onClick={() => onPlay(flow)} testId="fit-yoga-build-start">Start this flow</Btn>
     </div>
   </Sheet>;
+}
+
+// ─── Breathing & Meditation: courses, progress and a daily reminder (shared/meditatePlus.ts, Dec 31, 2026) ───
+const MIND_NOTIFY_ID = 970_101;
+export async function scheduleMindReminder(r: { on: boolean; time: string } | undefined) {
+  if (!isNativeApp()) return;
+  const call = (m: string, o?: unknown) => nativeCall(/localnotif/i, "LocalNotifications", m, o).catch(() => {});
+  await call("cancel", { notifications: [{ id: MIND_NOTIFY_ID }] });
+  if (!r?.on) return;
+  const [hour, minute] = r.time.split(":").map(Number);
+  await call("schedule", { notifications: [{ id: MIND_NOTIFY_ID, title: "A few minutes of calm", body: "Your meditation is ready when you are.", schedule: { on: { hour, minute }, allowWhileIdle: true }, extra: { url: "/#/lifehub?go=cooked&page=mind" } }] });
+}
+
+export function MindExtras({ data, update, say, onPlay }: { data: FitData; update: Update; say: (m: string) => void; onPlay: (s: Session, course?: { id: string; day: number }) => void }) {
+  const plan = data.mind;
+  const remind = plan?.remind ?? { on: false, time: "21:00" };
+  const setPlan = (patch: Partial<NonNullable<FitData["mind"]>>) => update((d) => ({ ...d, mind: { courses: d.mind?.courses ?? {}, ...(d.mind ?? {}), ...patch } }));
+  // Minutes a day for two weeks, from the sessions saved.
+  const mine = data.workouts.filter((w) => w.programId === "session-meditation");
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); const k = dayKey(d); return { k, label: d.toLocaleDateString(undefined, { weekday: "narrow" }), min: Math.round(mine.filter((w) => dayKey(new Date(w.date)) === k).reduce((n, w) => n + w.secs, 0) / 60) }; });
+  const top = Math.max(10, ...days.map((d) => d.min));
+  return <div className="mt-3 space-y-2">
+    <p className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-[.08em]" style={{ color: C.dim }}>Courses</p>
+    {COURSES.map((c) => { const pr = mindCourseNext(plan, c); const s = SESSION_BY_ID.get(c.days[pr.next - 1]);
+      return <Card key={c.id} onClick={() => s && onPlay(s, { id: c.id, day: pr.next })} className="!p-4" testId={`fit-mind-course-${c.id}`}>
+        <div className="flex items-center gap-3"><span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold">{c.name}</span>
+          <span className="block text-[13px]" style={{ color: C.dim }}>{pr.finished ? "Finished. Tap to go again." : `Day ${pr.next} of ${c.days.length}${s ? `: ${s.name}` : ""}`}</span></span>
+          <span className="text-[13px] font-semibold tabular-nums" style={{ color: C.dim }}>{pr.done}/{c.days.length}</span></div>
+        <div className="mt-2 flex gap-1">{c.days.map((_, i) => <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: (plan?.courses[c.id] ?? []).includes(i + 1) ? C.lime : C.track }} />)}</div>
+      </Card>; })}
+    <Card className="!p-4" testId="fit-mind-progress"><p className="text-[13px] font-semibold" style={{ color: C.dim }}>Minutes a day, two weeks</p>
+      {days.every((d) => !d.min) ? <p className="mt-1 text-[14px]" style={{ color: C.dim }}>Finish a session and your minutes show here, day by day.</p> : <>
+      <div className="mt-2 flex h-20 items-end gap-1" role="img" aria-label={`Minutes a day: ${days.map((d) => d.min).join(", ")}`}>{days.map((d) => <span key={d.k} className="flex-1 rounded-t-[3px]" style={{ height: `${Math.max(4, (d.min / top) * 100)}%`, background: d.min ? C.lime : C.track }} />)}</div>
+      <div className="mt-1 flex gap-1">{days.map((d) => <span key={d.k} className="flex-1 text-center text-[10px]" style={{ color: C.dim }}>{d.label}</span>)}</div></>}
+    </Card>
+    <Card className="!p-3" testId="fit-mind-remind">
+      <div className="flex items-center gap-3"><Bell className="h-5 w-5 shrink-0" style={{ color: remind.on ? C.lime : C.dim }} />
+        <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">Daily reminder</span><span className="block text-[12.5px]" style={{ color: C.dim }}>{remind.on ? `Every day at ${new Date(`2026-01-01T${remind.time}:00`).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "A nudge at the time you pick"}</span></span>
+        {remind.on && <input type="time" value={remind.time} onChange={(e) => { if (!e.target.value) return; const r = { on: true, time: e.target.value }; setPlan({ remind: r }); void scheduleMindReminder(r); }} aria-label="Reminder time" className="h-9 rounded-[10px] px-2 text-[14px]" style={{ background: C.card2, color: C.text }} />}
+        <Btn kind="soft" className="!min-h-9 !px-3 !text-[13px]" onClick={() => { const r = { on: !remind.on, time: remind.time }; setPlan({ remind: r }); void scheduleMindReminder(r); if (r.on) say("You'll get a reminder each day."); }} testId="fit-mind-remind-on">{remind.on ? "Off" : "Turn on"}</Btn>
+      </div>
+    </Card>
+  </div>;
 }

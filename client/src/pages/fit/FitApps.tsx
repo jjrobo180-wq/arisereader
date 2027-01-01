@@ -2,9 +2,9 @@
 // Fit app library, and the apps that are new screens: Yoga, Breathe, Mobility, Intervals (with your own
 // interval timers), Couch to 5K, Water, Steps, Recovery and Friends. Strength, Food, Fasting, Run,
 // Sleep and the rest are the screens they always were (FitApp.tsx opens them).
-import { YogaExtras } from "./FitYogaPlus";
+import { MindExtras, YogaExtras } from "./FitYogaPlus";
 import { ClipboardList as ClipboardListApp, Star, Trophy as TrophyApp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -206,7 +206,11 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
   const filtered = list.filter((x) => { const m = sessionMins(x); return len === "all" || (len === "short" ? m < 10 : len === "mid" ? m >= 10 && m <= 20 : m > 20); })
     .sort((a, b) => Number(favs.has(b.id)) - Number(favs.has(a.id)));
   const toggleFav = (id: string) => update((d) => { const f = new Set(d.yoga?.favs ?? []); if (f.has(id)) f.delete(id); else f.add(id); return { ...d, yoga: { ...(d.yoga ?? { favs: [] }), favs: [...f] } }; });
+  // A course's session marks its day done when it's finished (Breathing & Meditation courses, Dec 31, 2026).
+  const courseRef = useRef<{ id: string; day: number; session: string } | null>(null);
   const finish = (x: Session, secs: number) => {
+    const c = courseRef.current; courseRef.current = null;
+    if (c && c.session === x.id && secs >= 60) update((d) => ({ ...d, mind: { ...(d.mind ?? { courses: {} }), courses: { ...(d.mind?.courses ?? {}), [c.id]: [...new Set([...(d.mind?.courses?.[c.id] ?? []), c.day])] } } }));
     if (x.id.startsWith("timer-")) update((d) => ({ ...d, workouts: [...d.workouts, { id: uid(), date: new Date().toISOString(), name: x.name, programId: "session-timer", dayId: x.id, secs, exercises: [] }] }));
     else logSession(update, x, secs);
     setPlaying(null); haptic("success"); say("Saved to your history.");
@@ -222,6 +226,7 @@ export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: 
     </CoverCard>}
     {kind === "c25k" && !today && <Card className="!p-5 text-center"><Medal className="mx-auto h-10 w-10" style={{ color: k.color }} /><p className="mt-2 text-[28px] leading-none" style={display}>You ran a 5K.</p><p className="mt-1 text-[14px]" style={{ color: C.dim }}>Keep going: three 30-minute runs a week.</p></Card>}
 
+    {kind === "mind" && <MindExtras data={data} update={update} say={say} onPlay={(x, course) => { courseRef.current = course ? { ...course, session: x.id } : null; haptic("medium"); setPlaying(x); }} />}
     {kind === "yoga" && <YogaExtras data={data} update={update} say={say} doneDays={days} onPlay={(x) => { haptic("medium"); setPlaying(x); }} />}
     <div className="mt-3 grid grid-cols-3 gap-2">
       {([[String(week), "this week"], [fmtNum(minutes), "minutes, 30 days"], [String(streak), streak === 1 ? "day streak" : "day streak"]] as const).map(([v, l], i) => <Card key={l} className="!px-2 !py-3 text-center" style={stagger(i, 0.05)}><p className="text-[26px] leading-none tabular-nums" style={display}>{v}</p><p className="mt-1 text-[11px]" style={{ color: C.dim }}>{l}</p></Card>)}

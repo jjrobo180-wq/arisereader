@@ -5,6 +5,7 @@
 import { cleanDailyMeals } from "./foodDiary";
 import { cleanPrepIngredients, cleanPrepReminder } from "./mealPrepPlus";
 import { cleanYogaPlan } from "./yogaPlus";
+import { cleanMindPlan } from "./meditatePlus";
 import { MORE_PROGRAMS } from "./fitPrograms";
 import { cleanBottles, type BottlePrefs } from "./waterBottles";
 
@@ -75,6 +76,8 @@ export type FitData = {
   prepReminder?: import("./mealPrepPlus").PrepReminder;
   /** Yoga's favorites, 30-day challenge and daily reminder (shared/yogaPlus.ts). */
   yoga?: import("./yogaPlus").YogaPlan;
+  /** Breathing & Meditation's courses and daily reminder (shared/meditatePlus.ts). */
+  mind?: import("./meditatePlus").MindPlan;
   /** Items on the "Finish your day" checklist ticked by hand, by date (shared/fitChecklist.ts). */
   checks?: Record<string, string[]>;
   /** Maxes they've entered, as a history (shared/fitMaxes.ts). */
@@ -149,6 +152,8 @@ export function cleanFit(raw: any): FitData {
   if (raw.foodNotes && typeof raw.foodNotes === "object") { const n: Record<string, string> = {}; for (const [k, v] of Object.entries(raw.foodNotes).slice(-400)) if (day(k) && typeof v === "string" && v.trim()) n[k] = str(v, 600); if (Object.keys(n).length) d.foodNotes = n; }
   if (raw.prep && typeof raw.prep === "object" && day(raw.prep.start)) d.prep = { start: day(raw.prep.start), foods: (Array.isArray(raw.prep.foods) ? raw.prep.foods : []).slice(0, 400).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) })) };
   if (d.prep) { const ing = cleanPrepIngredients(raw.prep.ingredients, new Set(d.prep.foods.map((f) => f.id))); if (ing) d.prep.ingredients = ing; }
+  const mind = cleanMindPlan(raw.mind);
+  if (mind) d.mind = mind;
   const yoga = cleanYogaPlan(raw.yoga);
   if (yoga) d.yoga = yoga;
   const prepReminder = cleanPrepReminder(raw.prepReminder);
