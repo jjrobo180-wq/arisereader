@@ -51,3 +51,18 @@ test("the App Store's version comes from Apple, and the routes and screens are w
   assert.match(prompt, /openOutside\(shown\.info\.url\)/, "to the App Store; the app never downloads code");
   assert.match(readFileSync(new URL("../client/src/pages/TodoAdmin.tsx", import.meta.url), "utf8"), /<AdminMessages api=\{api\} \/>/);
 });
+
+// Jan 1, 2027: the admin can send a notification to Arise Reader parents only, and it opens their Reader page.
+test("a notification can go to Arise Reader parents only", async () => {
+  const { readFileSync } = await import("node:fs");
+  const d = cleanNotifyDraft({ title: "A big Arise Reader update is almost here", body: "Arriving soon.", path: "/#/reader", to: "parents" });
+  assert.ok(!("error" in d) && d.to === "parents" && d.path === "/#/reader");
+  const other = cleanNotifyDraft({ title: "t", body: "b", to: "nope" });
+  assert.ok(!("error" in other) && other.to === "iphone");
+  const push = readFileSync("server/pushNotifications.ts", "utf8");
+  assert.match(push, /if \(parents && !parents\.has\(Number\(row\.user_id\)\)\) continue;/);
+  assert.match(push, /\.eq\("role", "parent"\)\.is\("archived_at", null\)/);
+  const ui = readFileSync("client/src/components/admin/AdminMessages.tsx", "utf8");
+  assert.match(ui, /<option value="parents">Arise Reader parents<\/option>/);
+  assert.match(ui, /data-testid="admin-notify-parents"/);
+});

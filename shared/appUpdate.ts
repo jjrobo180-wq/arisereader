@@ -46,13 +46,15 @@ export function updateDecision(info: UpdateInfo | null, mine: string, later: { v
 }
 
 // The admin's notifications.
-export type NotifyTo = "iphone" | "all";
+// "parents": only Arise Reader parents (role parent), on any device (Jan 1, 2027).
+export type NotifyTo = "iphone" | "all" | "parents";
 export type NotifyDraft = { title: string; body: string; path: string; to: NotifyTo };
 /** Where a notification can open (a tap on it). */
 export const NOTIFY_PLACES: { path: string; label: string }[] = [
   { path: "/#/lifehub", label: "LifeHub" },
   { path: "/#/workhub", label: "WorkHub" },
   { path: "/#/familyhub", label: "FamilyHub" },
+  { path: "/#/reader", label: "Arise Reader (parents)" },
 ];
 
 export function cleanNotifyDraft(raw: unknown): NotifyDraft | { error: string } {
@@ -64,5 +66,6 @@ export function cleanNotifyDraft(raw: unknown): NotifyDraft | { error: string } 
   if (title.length > 60) return { error: "Keep the title to 60 characters." };
   if (body.length > 200) return { error: "Keep the message to 200 characters." };
   const path = NOTIFY_PLACES.some((p) => p.path === o.path) ? String(o.path) : "/#/lifehub";
-  return { title, body, path, to: o.to === "all" ? "all" : "iphone" };
+  const to: NotifyTo = o.to === "all" ? "all" : o.to === "parents" ? "parents" : "iphone";
+  return { title, body, path, to };
 }

@@ -113,11 +113,12 @@ export async function notifyUser(userId: number, message: PushMessage, only?: Pu
 
 /** The admin's own notification (server/appMessages.ts): every device that turned notifications on, or only the
  *  iPhone app's; `onlyUser` sends it to one person's devices (the admin's test). Gone devices are dropped as usual. */
-export async function broadcast(message: PushMessage, which: "iphone" | "all", onlyUser?: number): Promise<{ devices: number; delivered: number; people: number }> {
+export async function broadcast(message: PushMessage, which: "iphone" | "all" | "parents", onlyUser?: number): Promise<{ devices: number; delivered: number; people: number }> {
   const keys = await pushKeys();
   await appleKey();
   let devices = 0, delivered = 0;
   const people = new Set<number>();
+  const parents = which === "parents" ? await parentIds() : null;
   for (let from = 0; ; from += PAGE) {
     let q = supabase.from("push_subscriptions").select(SUBSCRIPTION_COLUMNS).order("id", { ascending: true }).range(from, from + PAGE - 1);
     if (onlyUser) q = q.eq("user_id", onlyUser);
@@ -125,6 +126,7 @@ export async function broadcast(message: PushMessage, which: "iphone" | "all", o
     if (error) { console.error("[push] could not list devices", error.message); break; }
     for (const row of (data || []) as Row[]) {
       if (which === "iphone" && !isAppleDevice(row.endpoint)) continue;
+      if (parents && !parents.has(Number(row.user_id))) continue;
       devices++;
       if (await deliver(row, message, keys)) { delivered++; people.add(row.user_id); }
     }
@@ -133,17 +135,33 @@ export async function broadcast(message: PushMessage, which: "iphone" | "all", o
   return { devices, delivered, people: people.size };
 }
 
+/** Arise Reader parents (role parent, not archived): the admin's "Arise Reader parents" notifications. */
+export async function parentIds(): Promise<Set<number>> {
+  const ids = new Set<number>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from("users").select("id").eq("role", "parent").is("archived_at", null).order("id", { ascending: true }).range(from, from + PAGE - 1);
+    if (error) { console.error("[push] could not list parents", error.message); break; }
+    for (const r of (data || []) as { id: number }[]) ids.add(Number(r.id));
+    if (!data || data.length < PAGE) break;
+  }
+  return ids;
+}
+
 /** How many devices and people a notification from the admin would reach. */
-export async function deviceCounts(): Promise<{ iphone: number; web: number; people: number }> {
-  let iphone = 0, web = 0;
-  const people = new Set<number>();
+export async function deviceCounts(): Promise<{ iphone: number; web: number; people: number; parents: number; parentPeople: number; parentsTotal: number }> {
+  let iphone = 0, web = 0, parents = 0;
+  const people = new Set<number>(), parentPeople = new Set<number>();
+  const isParent = await parentIds();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase.from("push_subscriptions").select("id, user_id, endpoint").order("id", { ascending: true }).range(from, from + PAGE - 1);
     if (error) break;
-    for (const r of (data || []) as { user_id: number; endpoint: string }[]) { if (isAppleDevice(r.endpoint)) iphone++; else web++; people.add(r.user_id); }
+    for (const r of (data || []) as { user_id: number; endpoint: string }[]) {
+      if (isAppleDevice(r.endpoint)) iphone++; else web++; people.add(r.user_id);
+      if (isParent.has(Number(r.user_id))) { parents++; parentPeople.add(Number(r.user_id)); }
+    }
     if (!data || data.length < PAGE) break;
   }
-  return { iphone, web, people: people.size };
+  return { iphone, web, people: people.size, parents, parentPeople: parentPeople.size, parentsTotal: isParent.size };
 }
 
 /** Devices saved before LifeHub reminders existed were all Arise WorkHub devices. */

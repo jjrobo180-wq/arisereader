@@ -7,7 +7,7 @@ type Api = <T>(path: string, init?: { method?: string; body?: unknown }) => Prom
 type Data = {
   update: UpdateSettings;
   appStore: { version: string; url: string } | null;
-  devices: { iphone: number; web: number; people: number };
+  devices: { iphone: number; web: number; people: number; parents?: number; parentPeople?: number; parentsTotal?: number };
   sent: { at: string; title: string; body: string; to: string; delivered: number; people: number }[];
 };
 
@@ -25,7 +25,7 @@ export default function AdminMessages({ api }: { api: Api }) {
   const [title, setTitle] = useState(""); const [body, setBody] = useState("");
   const [path, setPath] = useState(NOTIFY_PLACES[0].path); const [to, setTo] = useState<NotifyTo>("iphone");
   const [busy, setBusy] = useState(false); const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const reach = data ? (to === "iphone" ? data.devices.iphone : data.devices.iphone + data.devices.web) : 0;
+  const reach = data ? (to === "iphone" ? data.devices.iphone : to === "parents" ? data.devices.parents ?? 0 : data.devices.iphone + data.devices.web) : 0;
   async function send(test: boolean) {
     if (!test && !window.confirm(`Send this to ${reach} device${reach === 1 ? "" : "s"}?\n\n${title}\n${body}`)) return;
     setBusy(true); setNote(null);
@@ -58,11 +58,12 @@ export default function AdminMessages({ api }: { api: Api }) {
         <textarea className={`${field} min-h-[88px]`} value={body} maxLength={200} onChange={(e) => setBody(e.target.value)} placeholder="Message (up to 200 characters)" aria-label="Message" />
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs font-bold text-slate-500">Opens<select className={`${field} mt-1`} value={path} onChange={(e) => setPath(e.target.value)}>{NOTIFY_PLACES.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}</select></label>
-          <label className="text-xs font-bold text-slate-500">Send to<select className={`${field} mt-1`} value={to} onChange={(e) => setTo(e.target.value as NotifyTo)}><option value="iphone">The iPhone app</option><option value="all">The iPhone app and the web</option></select></label>
+          <label className="text-xs font-bold text-slate-500">Send to<select className={`${field} mt-1`} value={to} onChange={(e) => { const v = e.target.value as NotifyTo; setTo(v); if (v === "parents") setPath("/#/reader"); }} data-testid="admin-notify-to"><option value="iphone">The iPhone app</option><option value="all">The iPhone app and the web</option><option value="parents">Arise Reader parents</option></select></label>
         </div>
+        {to === "parents" && data && <p className="text-sm text-slate-500" data-testid="admin-notify-parents">Only Arise Reader parents: {data.devices.parentPeople ?? 0} of {data.devices.parentsTotal ?? 0} parents have notifications on ({data.devices.parents ?? 0} device{data.devices.parents === 1 ? "" : "s"}). To reach the rest, send an email to Parents in Emails.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className={`${btn} border border-slate-300 text-slate-700`} disabled={busy || !title.trim() || !body.trim()} onClick={() => void send(true)}>Send to me first</button>
-          <button type="button" className={`${btn} bg-violet-600 text-white`} disabled={busy || !title.trim() || !body.trim() || !reach} onClick={() => void send(false)}><Send className="h-4 w-4" />Send to everyone</button>
+          <button type="button" className={`${btn} bg-violet-600 text-white`} disabled={busy || !title.trim() || !body.trim() || !reach} onClick={() => void send(false)}><Send className="h-4 w-4" />{to === "parents" ? "Send to parents" : "Send to everyone"}</button>
         </div>
         {note && <p className={`text-sm ${note.ok ? "text-emerald-700" : "text-rose-700"}`} role="status">{note.text}</p>}
         {!!data?.sent.length && <div className="space-y-1 border-t border-slate-100 pt-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-400">Sent</p>
