@@ -254,7 +254,7 @@ import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMe
 import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, mergeFitTrackers, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
-import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
 import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import { foldMenu } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
@@ -2349,7 +2349,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
               </div>}
           </CustomizeGroup>
           <DeskSidePicker layout={layout} setLayout={setLayout} />
-          <MenuSortPicker layout={layout} setLayout={setLayout} />
           <FolderEditor layout={layout} setLayout={setLayout} makeId={makeId} items={sections.filter((x) => x !== "home").map((x) => ({ id: x, label: SECTION_INFO[x].label }))} />
         </> },
         { id: "more", label: "Plan & more", icon: <Sparkles />, content: <>

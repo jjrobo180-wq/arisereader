@@ -187,11 +187,12 @@ export type AnyLayout = {
 
 export type MenuSort = "set" | "recent" | "used";
 /** Where every hub's menu order starts (the owner, Dec 6, 2026). */
-export const DEFAULT_MENU_SORT: MenuSort = "used";
+// Plugins stay where they are (the owner, Jan 1, 2027: "Right now plugins are moved based off of last use and most
+// used- get rid of that rule on all accounts all hubs and all themes"): every layout is on "set" (A–Z, or the order
+// you set) and the menu never reorders itself by what you open. "recent" and "used" are still read, as "set".
+export const DEFAULT_MENU_SORT: MenuSort = "set";
 export const MENU_SORTS: { id: MenuSort; label: string; detail: string }[] = [
   { id: "set", label: "A to Z", detail: "The usual order: A–Z, or the order you set in the Classic menu." },
-  { id: "recent", label: "Most recent", detail: "The plugins you opened last come first." },
-  { id: "used", label: "Most used", detail: "The plugins you open most come first. Every hub starts on this." },
 ];
 /** How often and when each plugin was last opened from this hub's menu, kept on the device (by the plugin's name). */
 export type MenuUse = Record<string, { n: number; at: number }>;
@@ -204,16 +205,9 @@ export function noteUse(use: MenuUse, key: string, now: number): MenuUse {
   if (keys.length <= 150) return next;
   return Object.fromEntries(keys.sort((a, b) => next[b].at - next[a].at).slice(0, 150).map((x) => [x, next[x]]));
 }
-/** Items in the menu's order: under "recent" or "used", the opened ones first (last opened, or most opened, first),
- *  then the never-opened ones in their usual order. `items` come in their usual order; the sort keeps it for ties. */
-export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, use: MenuUse, sort: MenuSort | undefined): T[] {
-  if (!sort || sort === "set") return [...items];
-  const of = (t: T) => use[nameOf(t).trim().toLowerCase()];
-  return items.map((item, i) => ({ item, i, u: of(item) })).sort((a, b) => {
-    if (!a.u || !b.u) return a.u ? -1 : b.u ? 1 : a.i - b.i;
-    if (sort === "used" && a.u.n !== b.u.n) return b.u.n - a.u.n;
-    return b.u.at - a.u.at || a.i - b.i;
-  }).map((x) => x.item);
+/** Items in the menu's order: always their usual order now (Jan 1, 2027), whatever was opened last or most. */
+export function sortByUse<T>(items: readonly T[], _nameOf: (item: T) => string, _use: MenuUse, _sort: MenuSort | undefined): T[] {
+  return [...items];
 }
 
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
@@ -326,7 +320,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const menuLook: MenuLook = menuLookRaw ?? "classic";
   // Every hub, current and new, starts on Most used for everyone (the owner, Dec 6, 2026); A to Z or Most recent, once
   // picked, is kept. Each hub keeps its own (it isn't one of the looks shared between hubs, client/src/lib/sharedLook.ts).
-  const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
+  const menuSort: MenuSort = "set"; // every account, every hub, every theme (Jan 1, 2027)
   const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
   return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(cleanHomeGrid(r.homeGrid) ? { homeGrid: cleanHomeGrid(r.homeGrid)! } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(tileOrder.length ? { tileOrder } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),

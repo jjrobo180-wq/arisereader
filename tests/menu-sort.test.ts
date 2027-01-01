@@ -1,4 +1,4 @@
-// The menu's plugins by use (the owner, Dec 4, 2026): A–Z as usual, most recent first, or most used first.
+// The menu's plugins by use (the owner, Dec 4, 2026), taken out on Jan 1, 2027: plugins stay in their usual order.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,18 +13,10 @@ test("as usual: nothing moves", () => {
   assert.deepEqual(sortByUse(items, name, use, "set").map(name), ["Calendar", "Goals", "Para Team", "Tasks"]);
 });
 
-test("most recent: the last opened first, then the never-opened in their usual order", () => {
+test("plugins never move by use (the owner, Jan 1, 2027: \"get rid of that rule on all accounts all hubs and all themes\")", () => {
   let use: MenuUse = {};
-  use = noteUse(use, "Tasks", 100);
-  use = noteUse(use, "Goals", 200);
-  use = noteUse(use, "Tasks", 300);
-  assert.deepEqual(sortByUse(items, name, use, "recent").map(name), ["Tasks", "Goals", "Calendar", "Para Team"]);
-});
-
-test("most used: the most opened first; a tie goes to the more recent", () => {
-  let use: MenuUse = {};
-  for (const [n, at] of [["Para Team", 1], ["Para Team", 2], ["Para Team", 3], ["Goals", 4], ["Goals", 5], ["Calendar", 6], ["Tasks", 7], ["Tasks", 8]] as const) use = noteUse(use, n, at);
-  assert.deepEqual(sortByUse(items, name, use, "used").map(name), ["Para Team", "Tasks", "Goals", "Calendar"]);
+  for (const [n, at] of [["Para Team", 1], ["Para Team", 2], ["Tasks", 3]] as const) use = noteUse(use, n, at);
+  for (const sort of ["recent", "used", "set", undefined] as const) assert.deepEqual(sortByUse(items, name, use, sort).map(name), ["Calendar", "Goals", "Para Team", "Tasks"], String(sort));
 });
 
 test("opening counts by name, any case, and keeps the 150 most recent", () => {
@@ -37,28 +29,12 @@ test("opening counts by name, any case, and keeps the 150 most recent", () => {
   assert.equal(noteUse(use, "  ", 1), use);
 });
 
-test("the choice is kept with the layout; a hub never set starts on Most used (the owner, Dec 6, 2026)", async () => {
-  assert.equal(cleanLayout({ menuSort: "recent" }).menuSort, "recent");
-  assert.equal(cleanLayout({ menuSort: "used" }).menuSort, "used");
-  assert.equal(cleanLayout({ menuSort: "set" }).menuSort, "set", "A to Z, once picked, is kept");
-  assert.equal(cleanLayout({ menuSort: "random" }).menuSort, "used");
-  assert.equal(cleanLayout({}).menuSort, "used", "every current and new hub");
+test("every layout is on the usual order, the ones that were on Most recent or Most used too", async () => {
+  for (const menuSort of ["recent", "used", "set", "random", undefined]) assert.equal(cleanLayout({ menuSort } as any).menuSort, "set", String(menuSort));
   const { cleanLifeLayout } = await import("../shared/lifeLayout");
-  assert.equal((cleanLifeLayout({} as any) as any).menuSort, "used", "LifeHub, FamilyHub and every hub of your own too");
-  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /onClick=\{\(\) => setLayout\(\{ \.\.\.layout, menuSort: o\.id \}\)\}/, "A to Z is saved as a choice");
-});
-
-test("every hub: picked in Customize, applied to the computer's menu and the phone menu, counted on open", () => {
-  for (const page of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) {
-    const src = readFileSync(page, "utf8");
-    assert.match(src, /<MenuSortPicker layout=\{layout\} setLayout=\{setLayout\}/, page);
-    assert.match(src, /const menuUse = useMenuUse\(useHub, byUse\);/, page);
-    assert.match(src, /sortByUse\(/, page);
-    assert.match(src, /onPick=\{\(item\) => noteMenuOpen\(useHub, item\.label\)\}/, page);
-  }
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /onClickCapture=\{\(\) => noteMenuOpen\(useHub, r\.label\)\}/);
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /if \(shown !== "home"\) noteMenuOpen\(useHub, groupLabel\(shown/);
-  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /const pick = \(item: PhoneMenuItem\) => \{ (?:closeAllMenuGroups\(\); )?onPick\?\.\(item\);/);
+  assert.equal((cleanLifeLayout({ menuSort: "used" } as any) as any).menuSort, "set", "LifeHub, FamilyHub and every hub of your own too");
+  for (const page of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) assert.doesNotMatch(readFileSync(page, "utf8"), /<MenuSortPicker/, `no order-by-use choice in Customize: ${page}`);
+  assert.doesNotMatch(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /Most used|Most recent/);
 });
 
 // Most recent and Most used are kept with the account (the owner, Dec 5, 2026): opening Tasks on the computer and in the

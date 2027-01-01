@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
 import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
@@ -2420,7 +2420,6 @@ function TeacherHubPage() {
                   </div>}
                 </CustomizeGroup>
                 <DeskSidePicker layout={layout} setLayout={setLayout} dark="#020617" />
-                <MenuSortPicker layout={layout} setLayout={setLayout} dark="#020617" />
                 <FolderEditor layout={layout} setLayout={setLayout} makeId={id} items={menu.filter((m) => m.id !== "home").map((m) => ({ id: m.id, label: groupLabel(m.id, visible) }))} />
               </> },
               { id: "more", label: "Plan & data", icon: <Sparkles />, content: <>
