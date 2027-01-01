@@ -7,9 +7,7 @@ import type { GroceryItem } from "@shared/familyHub";
 import { addGrocery } from "@shared/shoppingTasks";
 import { Panel } from "./ui";
 
-export default function ShoppingCard({ groceries, setGroceries, makeId, onOpen, kindle = false, owner = null }: {
-  /** Whose shared list this is, when it's someone else's Kitchen. */
-  owner?: string | null;
+export default function ShoppingCard({ groceries, setGroceries, makeId, onOpen, kindle = false }: {
   groceries: GroceryItem[];
   setGroceries: (update: (g: GroceryItem[]) => GroceryItem[]) => void;
   makeId: () => string;
@@ -38,7 +36,6 @@ export default function ShoppingCard({ groceries, setGroceries, makeId, onOpen, 
           className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-violet-400" data-testid="home-shopping-input" />
         <button type="submit" disabled={!text.trim()} aria-label="Add" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-900 text-white transition active:scale-95 disabled:opacity-40"><Plus size={18} /></button>
       </form>
-      {owner && <p className="mt-2 text-[11px] text-slate-500" data-testid="home-shopping-shared">Shared with {owner}: you both see the same list.</p>}
       {kindle && <p className="mt-2 text-[11px] text-slate-500">Shows on your Kindle too.</p>}
     </div>
   </Panel>;

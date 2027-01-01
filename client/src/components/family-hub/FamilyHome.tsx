@@ -11,7 +11,7 @@ import { LinkPageCard } from "./LinkPageCard";
 import { LIFE_PARTS, LIFE_STATS, cleanLifeLayout, hidePart, keepPart, type LifePart } from "@shared/lifeLayout";
 import { withSharedLook } from "@/lib/sharedLook";
 import { pinId, type HomeSize } from "@shared/hubLayout";
-import { addDays, billDue, billState, choreDoneOn, choreDueOn, choreOwner, daysBetween, eventsOn, isOn, money, starBalance, tally, toggleChore, type Family, type FamilySection } from "@shared/familyHub";
+import { addDays, billDue, billState, choreDoneOn, choreDueOn, choreOwner, daysBetween, eventsOn, isOn, money, starBalance, tally, toggleChore, type FamilySection } from "@shared/familyHub";
 import { notesAppPlugin, type Plugin } from "@shared/pluginStore";
 import { hubThemeOf } from "@shared/appThemes";
 import { HubLookHero, useActiveLook } from "@/components/HubLook";
@@ -46,11 +46,11 @@ export type FamilySpot = {
   below?: () => ReactNode;
 };
 
-export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null, first = null, openShopping, shopping = null }: SectionProps & {
+export default function FamilyHome({ family, setFamily, today, makeId, say, tasks, go, onToggleTask, name, openNotesApp, appTiles, openFitness, setupFamily = false, recap = null, spot = null, first = null, openShopping, invite = null }: SectionProps & {
+  /** FamilyHub's invite card with the family code (components/family-hub/FamilyInvite.tsx), in place of "Set up your family". */
+  invite?: ReactNode;
   /** Opens Tasks on the Shopping list (shared/shoppingTasks.ts). */
   openShopping?: () => void;
-  /** Someone's shared Kitchen in use (lib/sharedShopping.ts): the card shows and changes their list. */
-  shopping?: { owner: string | null; groceries: Family["groceries"]; setGroceries: (update: (g: Family["groceries"]) => Family["groceries"]) => void } | null;
   /** Shown right under the hello (the "Add plugins" card of a new person's first days, components/AddPluginsCard.tsx). */
   first?: ReactNode;
   /** Spotlight's Home top in place of the hello, the counts and the agenda (the rest of Home stays below it). */
@@ -193,7 +193,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
           </li>)}</ul> : <p className="text-xs text-slate-500">No bills due in the next week.</p>}
           {family.bills.length > 0 && <div className="mt-4 border-t border-slate-100 pt-3"><p className="mb-1.5 text-[11px] font-bold text-slate-500">Paid this month</p><Bar value={family.bills.filter((b) => b.paid.includes(month)).length} max={family.bills.length} color="#22c55e" /></div>}
         </Panel>) || null,
-    shopping: <ShoppingCard groceries={shopping?.owner ? shopping.groceries : family.groceries} setGroceries={shopping?.owner ? shopping.setGroceries : (u) => setFamily((f) => ({ ...f, groceries: u(f.groceries) }))} makeId={makeId} onOpen={openShopping ?? (() => go("tasks"))} owner={shopping?.owner ?? null} />,
+    shopping: <ShoppingCard groceries={family.groceries} setGroceries={(u) => setFamily((f) => ({ ...f, groceries: u(f.groceries) }))} makeId={makeId} onOpen={openShopping ?? (() => go("tasks"))} />,
     notes: (pinned.length > 0 && <Panel eyebrow="Pinned" title="Notes" right={<StickyNote size={17} className="text-violet-500" />} collapseKey="home-notes">
           <div className="space-y-2">{pinned.map((n) => <button key={n.id} onClick={() => go("notes")} className="note-card block w-full rounded-xl p-3 text-left" style={{ background: n.color }}>
             {n.title && <p className="truncate text-sm font-black">{n.title}</p>}{n.body && <p className="mt-0.5 line-clamp-3 whitespace-pre-wrap text-xs text-slate-600">{n.body}</p>}
@@ -227,7 +227,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
   const weatherTile: StartTile = { id: "live-weather", label: "Weather", icon: <CloudSun />, size: "medium", color: "#0e8a8a", onClick: openWeather,
     body: (size) => <WeatherBody size={size} w={weatherOn ? { data: feed.data, busy: feed.busy, error: feed.error, place } : { data: null, busy: false, error: "", place: "" }} /> };
   const startLeads: StartTile[] = [
-    ...(setupFamily && !family.members.length ? [{ id: "setup-family", label: "Set up your family", sub: "Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.", icon: <UserPlus />, size: "large" as const, color: "#f2600c", onClick: () => go("family") }] : []),
+    ...(setupFamily && !invite && !family.members.length ? [{ id: "setup-family", label: "Set up your family", sub: "Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.", icon: <UserPlus />, size: "large" as const, color: "#f2600c", onClick: () => go("family") }] : []),
     clockTile, weatherTile,
     ...(openFitness ? [{ id: "live-fitness", label: "Health & Fitness", icon: <Flame />, size: "medium" as const, color: "#ff5a1f", onClick: openFitness, body: (size: HomeSize) => <Suspense fallback={null}><FitTileBody size={size} /></Suspense> }] : []),
   ];
@@ -266,7 +266,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
       upNext={spotTop.left.slice(0, 3).map((t) => ({ id: t.id, title: t.title, when: spotWhen(t, today).replace(/^Overdue · /, ""), late: t.dueDate < today, onToggle: () => onToggleTask(t.id), onOpen: () => spot.onOpenTask(t.id) }))}
       onSeeAll={() => go("tasks")} below={spot.below?.()} />}
     {firstOnTop && first}
-    {setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
+    {invite ? invite : setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
       <span className="self-start rounded-2xl bg-white/10 p-3 text-[#bcb2ff] sm:self-auto"><UserPlus size={26} /></span>
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>
       <button onClick={() => go("family")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#a38cfa] px-5 text-sm font-bold text-[#1d1838] hover:bg-[#b6a4ff]">Add your family <ChevronRight size={16} /></button>

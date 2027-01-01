@@ -14,18 +14,16 @@ import { sharedAppById } from "@shared/sharedApps";
 import { sendLink } from "@/lib/todoShares";
 import { SharedViewBody } from "@/pages/TodoShare";
 import { healthPeople } from "@shared/familyHealth";
-import { ACCOUNTABILITY_SHARE, partnerGrants, isJoinLinkEmail, shareCatalog, type Access, type Grants, type ShareItem } from "@shared/profileLinks";
+import { ACCOUNTABILITY_SHARE, partnerGrants, isJoinLinkEmail, noLifeCatalog, noLifeGrants, shareCatalog, type Access, type Grants, type ShareItem } from "@shared/profileLinks";
 import type { Family } from "@shared/familyHub";
 import { Empty, Modal, PageHead, Panel, danger, inputClass, plain, primary, stickyFoot, type SectionProps } from "./ui";
 
-/** The LifeHub apps families share most, shown first. */
-const LIFE_POPULAR = ["life:calendar", "life:bills", "life:meals", "life:grocery", "life:tasks", "life:chores", "life:moneyhub", "life:trips", "life:goals", "life:pets", "life:birthdays", "life:contacts"];
 const POPULAR = [ACCOUNTABILITY_SHARE, "app:potty", "app:water", "app:sleep", "app:meds", "app:food", "app:appointments", "app:weight", "app:steps", "app:mood", "app:workouts"];
 const PRESETS: { label: string; blurb: string; grants: (people: { id: string }[]) => Grants }[] = [
-  { label: "Partner or spouse", blurb: "Everything together: Accountability, bills, kitchen, calendar and every app", grants: (people) => partnerGrants(people) },
-  { label: "Co-parent", blurb: "Logs potty trips, sees the family calendar and to-dos", grants: () => ({ [ACCOUNTABILITY_SHARE]: "edit", "app:potty": "edit", "app:meds": "edit", "app:appointments": "edit", "life:calendar": "view", "life:tasks": "view", "life:chores": "view" }) },
-  { label: "Grandparent", blurb: "Sees how potty training and the week are going", grants: () => ({ "app:potty": "view", "life:calendar": "view", "life:goals": "view" }) },
-  { label: "Sitter or daycare", blurb: "Logs potty trips while the child is with them", grants: () => ({ "app:potty": "edit", "life:calendar": "view" }) },
+  { label: "Partner or spouse", blurb: "Accountability and every premium plugin, together", grants: (people) => noLifeGrants(partnerGrants(people)) },
+  { label: "Co-parent", blurb: "Logs potty trips, medicine and appointments", grants: () => noLifeGrants(({ [ACCOUNTABILITY_SHARE]: "edit", "app:potty": "edit", "app:meds": "edit", "app:appointments": "edit", "life:calendar": "view", "life:tasks": "view", "life:chores": "view" })) },
+  { label: "Grandparent", blurb: "Sees how potty training is going", grants: () => ({ "app:potty": "view" }) },
+  { label: "Sitter or daycare", blurb: "Logs potty trips while the child is with them", grants: () => ({ "app:potty": "edit" }) },
 ];
 const count = (g: Grants) => Object.keys(g).length;
 
@@ -63,7 +61,7 @@ export default function LinkedProfiles({ family, say }: SectionProps) {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ owner: SharedLink; item: ShareItem } | null>(null);
   const people = useMemo(() => healthPeople(family, user?.displayName?.split(" ")[0] || "Me").map((m) => ({ id: m.id, name: m.name })), [family, user?.displayName]);
-  const catalog = useMemo(() => shareCatalog(people), [people]);
+  const catalog = useMemo(() => noLifeCatalog(shareCatalog(people)), [people]);
   const load = useCallback(async () => {
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
     const [links, spaces] = await Promise.all([
@@ -84,6 +82,11 @@ export default function LinkedProfiles({ family, say }: SectionProps) {
   return <div className="space-y-6" data-testid="sharing-page">
     <PageHead eyebrow="Settings" title="Sharing" blurb="Everyone you share with, in one place. Pick what each person can see and change, do Accountability together, or stop sharing any time."
       action={<button type="button" onClick={() => setAdding({})} className={primary + " min-h-11 px-5"} data-testid="link-invite-open"><UserPlus size={17} /> Add someone</button>} />
+    <a href="#/familyhub" className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-4 hover:bg-violet-100" data-testid="sharing-familyhub">
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white"><Users size={18} /></span>
+      <span className="min-w-0 flex-1"><span className="block font-black text-slate-900">Sharing with your family? Use FamilyHub</span><span className="block text-sm text-slate-600">Everyone who joins with your family code shares the calendar, shopping list, chores, bills and everything else in it.</span></span>
+      <ChevronDown size={18} className="-rotate-90 shrink-0 text-violet-600" />
+    </a>
     {error && <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">{error} <button type="button" onClick={() => void load()} className="font-bold underline">Try again</button></p>}
     {!state && !error && <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>}
 
@@ -196,9 +199,6 @@ function GrantPicker({ grants, setGrants, catalog }: { grants: Grants; setGrants
   const [all, setAll] = useState(false);
   const q = query.trim().toLowerCase();
   const apps = catalog.filter((c) => c.kind === "app" || c.kind === "together");
-  const [allLife, setAllLife] = useState(false);
-  const lifeAll = catalog.filter((c) => c.kind === "life" && (!q || c.label.toLowerCase().includes(q)));
-  const life = q || allLife ? lifeAll : lifeAll.filter((c) => LIFE_POPULAR.includes(c.id) || grants[c.id]).sort((a, b) => LIFE_POPULAR.indexOf(a.id) - LIFE_POPULAR.indexOf(b.id));
   const shownApps = q ? apps.filter((a) => a.label.toLowerCase().includes(q)) : all ? apps : apps.filter((a) => POPULAR.includes(a.id) || grants[a.id]).sort((a, b) => POPULAR.indexOf(a.id) - POPULAR.indexOf(b.id));
   const set = (id: string, v: Access | null) => { const next = { ...grants }; if (v) next[id] = v; else delete next[id]; setGrants(next); };
   const row = (item: ShareItem) => {
@@ -219,11 +219,6 @@ function GrantPicker({ grants, setGrants, catalog }: { grants: Grants; setGrants
       {!q && apps.length > shownApps.length && <button type="button" onClick={() => setAll(true)} className="mt-1 w-full rounded-xl py-2 text-sm font-bold text-violet-700 hover:bg-violet-50" data-testid="grant-show-all">Show all {apps.length} apps</button>}
       {q && !shownApps.length && <p className="py-3 text-sm text-slate-500">No app matches “{query}”.</p>}
     </section>
-    <section>
-      <h4 className="text-xs font-extrabold uppercase tracking-[.14em] text-slate-400">LifeHub apps <span className="font-semibold normal-case tracking-normal text-slate-400">(Edit: one copy you both use)</span></h4>
-      <ul className="divide-y divide-slate-100" data-testid="grant-life">{life.map(row)}</ul>
-      {!q && !allLife && lifeAll.length > life.length && <button type="button" onClick={() => setAllLife(true)} className="mt-1 w-full rounded-xl py-2 text-sm font-bold text-violet-700 hover:bg-violet-50" data-testid="grant-show-all-life">Show all {lifeAll.length} LifeHub apps</button>}
-    </section>
   </div>;
 }
 
@@ -233,7 +228,7 @@ export function LinkSomeoneModal({ family, onClose, onDone, say, initialGrants, 
   const { token, user } = useAuth();
   const api = useMemo(() => linksApi(token), [token]);
   const people = useMemo(() => healthPeople(family, user?.displayName?.split(" ")[0] || "Me").map((m) => ({ id: m.id, name: m.name })), [family, user?.displayName]);
-  const catalog = useMemo(() => shareCatalog(people), [people]);
+  const catalog = useMemo(() => noLifeCatalog(shareCatalog(people)), [people]);
   const [how, setHow] = useState<"email" | "link" | "ask">(initialHow);
   const [email, setEmail] = useState("");
   const [nickname, setNickname] = useState(initialName);

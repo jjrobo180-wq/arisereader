@@ -39,3 +39,7 @@ export type FamilyInfo = {
 export function canLeave(info: { owner: boolean; memberCount: number }): boolean {
   return !info.owner || info.memberCount <= 1;
 }
+
+/** The message "Send the code" puts in the share sheet (client/src/components/family-hub/FamilyInvite.tsx). */
+export const inviteText = (name: string, code: string) =>
+  `Join ${name.trim() || "our family"} in Todo Super App: open Family and type the code ${code}. Then we share the calendar, shopping list, chores and more. https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417`;

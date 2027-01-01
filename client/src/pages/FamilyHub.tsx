@@ -43,6 +43,8 @@ export default function FamilyHub() {
     return true;
   }, [token, setFamily]);
 
+  // "Invite with your family code" on the family page (components/family-hub/Members.tsx) opens the code and the people.
+  useEffect(() => { const f = () => setPeople(true); window.addEventListener("arise-family-people", f); return () => window.removeEventListener("arise-family-people", f); }, []);
   useEffect(() => { if (token) void call("").then((ok) => { if (!ok) setFamily((f) => f === undefined ? null : f); }); }, [token, call]);
 
   if (!user) return null;
@@ -50,7 +52,7 @@ export default function FamilyHub() {
   if (!family) return <FamilyStart call={call} error={error} showSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin} />;
   return <>
     {/* A new family (or one rejoined) is its own hub: the key starts it fresh. */}
-    <AriseTodo key={`family-${family.code}`} space="family" onFamilyPeople={() => setPeople(true)} />
+    <AriseTodo key={`family-${family.code}`} space="family" onFamilyPeople={() => setPeople(true)} familyInvite={{ name: family.name, code: family.code, others: family.members.filter((m) => m.id !== Number(user.id)).length }} />
     {people && <FamilyPeople family={family} meId={Number(user.id)} call={call} error={error} onClose={() => setPeople(false)} />}
   </>;
 }

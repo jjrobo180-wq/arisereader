@@ -57,6 +57,7 @@ import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import LifePlanApp, { PLAN_FOCUS_KEY } from "@/components/family-hub/LifePlanApp";
 import LinkedProfiles from "@/components/family-hub/LinkedProfiles";
 import FamilyShared from "@/components/family-hub/FamilyShared";
+import FamilyInvite, { type FamilyInviteInfo } from "@/components/family-hub/FamilyInvite";
 import MoveBetweenHubs, { MoveAppButton } from "@/components/family-hub/MoveBetweenHubs";
 import Recaps from "@/components/family-hub/Recaps";
 import { useFamilyTransfer, useFamilyCopies } from "@/lib/useFamilyTransfer";
@@ -67,7 +68,6 @@ import StickyBoard, { ADD_STICKY_EVENT } from "@/components/family-hub/StickyBoa
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LIFE_VIEWS } from "@/components/family-hub/lifeApps";
-import { useSharedApp } from "@/components/family-hub/SharedApp";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { useMiniApps } from "@/lib/miniApps";
 import { KIT_DEFS, isKitLifeId, kitDef, type KitLifeId } from "@shared/pluginKit";
@@ -224,7 +224,6 @@ import MarqueeHome from "@/components/marquee/MarqueeHome";
 import { useNightChrome } from "@/lib/nightChrome";
 import QuietHubTitle from "@/components/QuietHubTitle";
 import { SHOPPING_LIST_ID } from "@shared/shoppingTasks";
-import { useSharedShopping } from "@/lib/sharedShopping";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -483,7 +482,9 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
 const PREMIUM_LIFE = PLUGINS.filter((p) => p.hub === "life" && p.tier === "premium" && !RETIRED_IDS.has(p.id));
 const premiumKeyOf = (id: string) => id.replace(/^(life|work)-/, "");
 
-export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family" | `custom:${string}`; onFamilyPeople?: () => void } = {}) {
+export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite }: { space?: "life" | "family" | `custom:${string}`; onFamilyPeople?: () => void;
+  /** FamilyHub's code and how many others are in it, for the invite card on Home (components/family-hub/FamilyInvite.tsx). */
+  familyInvite?: FamilyInviteInfo } = {}) {
   const familySpace = space === "family";
   /** Which hub's plugins this is, for Free's 3 (shared/todoPlan.ts): FamilyHub's count too since Dec 22, 2026. */
   const planHub = familySpace ? "family" as const : "life" as const;
@@ -1634,8 +1635,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const common = { family, setFamily, today: currentDay, makeId, say: setMessage };
   // Shared apps (components/family-hub/SharedApp.tsx): a Share button on each app, and when someone shares
   // this app with you, their copy (to use together, or look at) in place of yours if you choose it.
-  const sharedApp = useSharedApp(shown, common);
-  const appProps = sharedApp.props ?? common;
+  // Sharing a LifeHub plugin with one person (the "… shares Kitchen with you" banner and each plugin's Share button)
+  // is gone: sharing with family is FamilyHub, and only FamilyHub (the owner, Jan 1, 2027: "anything shared should be
+  // in family hub"). Everyone who joins with the family code shares everything in it.
+  const appProps = common;
   // Widgets (Home Screen and Lock Screen): agenda, to-dos, bills, goals, notes, countdowns, email and weather.
   const weatherFeed = useLifeFeed<Forecast>(family.weather.place ? `/api/lifehub/weather?place=${encodeURIComponent(family.weather.place)}&unit=${family.weather.unit}` : null, 0);
   // Worked out once typing or tapping pauses (not on every keystroke), so the page never waits on it.
@@ -1791,6 +1794,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     below: () => <>{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>,
   } : null;
   // "Add plugins" on Home for a new person's first 3 days (the owner, Dec 28, 2026); a pick opens the Store at it.
+  // FamilyHub's code on Home until someone else has joined (the owner, Jan 1, 2027), in every look.
+  const inviteCard = familySpace && familyInvite ? <FamilyInvite info={familyInvite} noPeople={!family.members.length} onAddPeople={() => goSection("family")} onWho={onFamilyPeople} /> : null;
   const addPlugins = <AddPluginsCard userId={user?.id} hub="life" onStore={(id) => { dismissOverlays(); setStoreSharedBy(""); setStoreOpenApp(id ?? null); setStore(true); }} />;
   // Launcher (Dec 29, 2026): on a phone, Home is a Home Screen of the plugins (components/launcher/LauncherHome.tsx).
   const launcherOn = phoneLook === "launcher" && shown === "home" && noAppOver && layout.theme !== "feed";
@@ -1801,7 +1806,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     next={launcherNext(family.events.map((e) => ({ title: e.title, date: e.date, time: e.time })), currentDay, nowHmL)}
     tasks={launcherLeft.slice(0, 3).map((t) => ({ id: t.id, title: t.title, onToggle: () => { const task = data.tasks.find((row) => row.id === t.id); if (task) toggleDone(task); } }))}
     left={launcherLeft.length} onTasks={() => goSection("tasks")}
-    below={<>{addPlugins}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
+    below={<>{inviteCard}{addPlugins}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
   // Marquee (Dec 29, 2026): Home is a big poster hello, today's banner, the next to-dos and every plugin as a poster,
   // on a phone and a computer (components/marquee/MarqueeHome.tsx).
   const mqHome = (phoneLook === "marquee" || (quiet && layout.menuLook === "marquee")) && shown === "home" && noAppOver && layout.theme !== "feed";
@@ -1813,9 +1818,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onToggle={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }} onTasks={() => goSection("tasks")}
     apps={withRemove(sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort))}
     onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
-    below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
+    below={() => <>{inviteCard}{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
     grid={layout.homeGrid ?? null} onGrid={(g) => setLayout({ ...layout, homeGrid: g })} /> : null;
-  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} openShopping={() => { setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); }} shopping={sharedShopping} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} invite={inviteCard} spot={familySpot} first={addPlugins} openShopping={() => { setSelectedList(SHOPPING_LIST_ID); goSection("tasks"); }} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
@@ -1856,10 +1861,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const nowPlayingState = useNowPlaying();
   useEffect(() => { if (nowPlayingState) rememberPlayed(nowPlayingState.section, nowPlayingState.title, nowPlayingState.sub); }, [nowPlayingState?.section, nowPlayingState?.title, nowPlayingState?.sub]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every premium plugin's own widget, on the iPhone's Home Screen and on Home here (shared/premiumWidgets.ts).
-  // Someone's shared Kitchen in use: Tasks › Shopping, Home's card and the widget show their list (lib/sharedShopping.ts).
-  // LifeHub only: FamilyHub's list is already the whole family's.
-  const sharedShopping = useSharedShopping(token, family.groceries, (u) => setFamily((f) => ({ ...f, groceries: u(f.groceries) })), !!user && sync.loaded && !familySpace && !custom, setMessage);
-  usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family: sharedShopping.owner ? { ...family, groceries: sharedShopping.groceries } : family, forecast: weatherFeed.data ?? null,
+  usePremiumWidgets({ on: !!user && sync.loaded && !custom, hub: familySpace ? "family" : "life", token, role: user?.role, today: currentDay, family, forecast: weatherFeed.data ?? null,
     // The Shopping list's widget is built in: every LifeHub and FamilyHub has it (Jan 1, 2027).
     keys: [...PREMIUM_LIFE.filter((p) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)).map((p) => premiumKeyOf(p.id)), "shopping"],
     board: (family.widgetBoard ?? []).filter((w) => isPremiumWidget(w.type)).map((w) => w.type.slice(8)) });
@@ -2179,7 +2181,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     googleApple: () => setLinksOpen(true),
     extra: [
       // The phone looks have no top row for Share (SharedApp.tsx), so it's here, for the plugin on screen.
-      ...(sharedApp.openShare && shown !== "home" && shown !== "linked" && shown !== "family" ? [{ id: "share-this", label: `Share ${sharedApp.label}`, detail: "With people or a team, to view or to edit together", icon: <Users />, onClick: sharedApp.openShare }] : []),
       { id: "sharing", label: "Sharing", detail: "Everyone you share with, and what", icon: <Users />, onClick: () => { closeApps(); goSection("linked"); } },
       { id: "family", label: "Family & settings", detail: "People, linked children and sections", icon: <Users />, onClick: () => { closeApps(); goSection("family"); } },
       ...(familySpace && onFamilyPeople ? [{ id: "family-people", label: "Who's in FamilyHub", detail: "Your family code, and who's in it", icon: <Users />, onClick: onFamilyPeople }] : []),
@@ -2241,7 +2242,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             triggerClassName={triggerClassName} />;
   const lifeBell = bellFor(`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`);
   // What sits above Home (the app groups, the App Store card, FamilyHub's shared things, invites): under Spotlight's band instead.
-  const homeExtras = () => <>{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>;
+  const homeExtras = () => <>{appGroupStrip}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>;
   return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-spot-top={phoneLook && (spotHome || spotTasks || (spotOn && store)) ? "" : undefined} data-phone-hub={phoneLook ? "life" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} data-life-accent={layout.accent ? "" : undefined} style={layout.accent ? { ...hubLook.style, "--hub-accent": layout.accent, "--hub-accent-deep": deepenAccent(layout.accent) } as React.CSSProperties : hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
@@ -2378,7 +2379,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <LockButton className="hidden sm:inline-flex duo:hidden" />
           <FocusButton className="hidden lg:inline-flex duo:hidden" />
           <PluginStoreButton onClick={() => setStore(true)} testId="life-store-top" className="hidden sm:inline-flex" />
-          {shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.share}
           {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
           <div className={tabBar && !osOn ? "hidden lg:contents" : "contents"}>
           <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
@@ -2555,7 +2555,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <PluginStoreButton quiet onClick={() => setStore(true)} testId="life-store-top" />
             <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
             <LockButton /><FocusButton />
-            {shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.share}
             <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
               buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
@@ -2635,7 +2634,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
-          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className={spotHome ? "" : "mt-2"}>{!spotHome && <>{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{pageContent}</StickyBoard> : pageContent}</div>}
+          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className={spotHome ? "" : "mt-2"}>{!spotHome && <>{appGroupStrip}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026); in the quiet looks it sits above the buttons and "Home", as in WorkHub. */}{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}{/* The recap is one of Home's movable cards now (FamilyHome); the Feed look has no cards to move, so it keeps it here. */}{shown === "home" && layout.theme === "feed" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}</>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{pageContent}</StickyBoard> : pageContent}</div>}
           {/* The audio plugin's own spot: on screen when it's the one open, kept open and hidden while it plays behind another (Now Playing). */}
           {audioSection && (() => { const on = audioSection === shown && !osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen;
             return <div className={on ? "mt-2" : ""} hidden={!on} aria-hidden={!on || undefined} data-testid="audio-plugin-spot" data-section={audioSection}>{audioPage(audioSection)}</div>; })()}
@@ -2651,7 +2650,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             on={{ cooked: fitTrackersOn(family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family), accountability: false }} /></Suspense>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown === "tasks" && <>
             <Suspense fallback={<div className="grid min-h-[40vh] grid-cols-1 place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}>
-              <LifeTasksScreen onBack={() => goSection("home")} shared={sharedShopping.owner ? sharedShopping : null} data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
+              <LifeTasksScreen onBack={() => goSection("home")} data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
             </Suspense>
           </>}
           </LockedApp>

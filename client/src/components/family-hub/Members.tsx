@@ -159,12 +159,21 @@ export default function Members({ family, setFamily, makeId, say, personal }: Se
 
   return <div className="space-y-6">
     <PageHead eyebrow={personal ? "People & settings" : "Family & settings"} title={personal ? "Your people" : "Your family"} blurb={personal ? "Add the people in your life once, then share tasks, events and plans with them. Turn off any part of the hub you don't need." : "Add everyone once, then assign tasks, chores, events and votes to them. Turn off any part of the hub you don't need."} />
-    {/* Sharing with other people (their own accounts) is all on one page, the Sharing page. */}
-    <a href="#/lifehub?go=linked" className="flex items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm hover:border-violet-300" data-testid="settings-sharing">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white"><Users size={20} /></span>
-      <span className="min-w-0 flex-1"><span className="block font-black text-slate-900">Sharing</span><span className="block text-sm text-slate-500">Your partner, a co-parent, a sitter: who sees and changes what, Accountability together, and links</span></span>
-      <span className="text-slate-400">›</span>
-    </a>
+    {/* Sharing with family is FamilyHub and only FamilyHub (the owner, Jan 1, 2027: "I think there are two different
+        family/share routes on the app I only want the one that I'm showing"). Here in FamilyHub: the code to invite them.
+        In LifeHub: the way there. The Sharing page keeps only Accountability and premium plugins. */}
+    {personal
+      ? <a href="#/familyhub" className="flex items-center gap-3 rounded-3xl border border-violet-200 bg-violet-50 p-4 shadow-sm hover:border-violet-300" data-testid="settings-familyhub">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white"><Users size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block font-black text-slate-900">Share with your family</span><span className="block text-sm text-slate-500">In FamilyHub: everyone who joins with your family code shares the calendar, shopping list, chores, bills and more</span></span>
+          <span className="text-slate-400">›</span>
+        </a>
+      : <button type="button" onClick={() => window.dispatchEvent(new Event("arise-family-people"))} className="flex w-full items-center gap-3 rounded-3xl border border-violet-200 bg-violet-50 p-4 text-left shadow-sm hover:border-violet-300" data-testid="settings-family-code">
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white"><Users size={20} /></span>
+          <span className="min-w-0 flex-1"><span className="block font-black text-slate-900">Invite with your family code</span><span className="block text-sm text-slate-500">Whoever types it in Family shares everything here with you. See who's in it.</span></span>
+          <span className="text-slate-400">›</span>
+        </button>}
+    <a href="#/lifehub?go=linked" className="block px-1 text-sm font-bold text-violet-700 hover:underline" data-testid="settings-sharing">Accountability partners and premium plugins: Sharing ›</a>
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <Panel eyebrow="People" title={`${family.members.length} in the family`} right={<button onClick={() => setEditing(blank(makeId(), family.members.length))} className={primary}><UserPlus size={16} /> Add person</button>}>
         {family.members.length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{family.members.map((m) => <li key={m.id}>

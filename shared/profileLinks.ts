@@ -150,3 +150,9 @@ export function fullGrants(healthPeople: { id: string }[] = []): Grants {
   for (const p of healthPeople) out[healthShareId(p.id)] = "view";
   return out;
 }
+
+/** LifeHub's own apps (calendar, shopping, bills…) aren't shared from here any more: sharing with family is FamilyHub,
+ *  and only FamilyHub (the owner, Jan 1, 2027: "anything shared should be in family hub"). Here stay Accountability and
+ *  the premium plugins, which FamilyHub doesn't hold. */
+export const noLifeCatalog = (items: ShareItem[]): ShareItem[] => items.filter((c) => c.kind !== "life");
+export const noLifeGrants = (g: Grants): Grants => Object.fromEntries(Object.entries(g).filter(([id]) => !id.startsWith("life:") && !id.startsWith("health:")));
