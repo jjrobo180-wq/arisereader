@@ -44,5 +44,6 @@ test("every look has the hub line, and no hub has the All / sub-hub tabs or the 
   assert.match(read("client/src/pages/AriseTodo.tsx"), /\{!osCore && !spotHome && !spotTasks && (!mqHome && )?(!tilePhone && )?<div className="flex items-start gap-2"><PhoneRailStrip/);
   // Tile on a phone has the same hub line, in its header (Dec 31, 2026).
   assert.match(read("client/src/pages/AriseTodo.tsx"), /\{tilePhone \? <PhoneRailStrip className="tile-hubline min-w-0 flex-1"/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!osOn && !spotHome && !spotTasks && (!mqHome && )?<PhoneRailStrip current=/);
+  // With Home's Edit button at the end of the line in the Original look (Jan 1, 2027).
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!osOn && !spotHome && !spotTasks && (!mqHome && )?(\(!quiet && !phoneLook && tab === "overview"\n\s*\? <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current=|<PhoneRailStrip current=)/);
 });

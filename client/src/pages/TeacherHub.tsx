@@ -2218,7 +2218,10 @@ function TeacherHubPage() {
         <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
           {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
-          {!osOn && !spotHome && !spotTasks && !mqHome && <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />}
+          {/* In the Original look Home's Edit button sits at the end of this line, not on a row of its own (Jan 1, 2027). */}
+          {!osOn && !spotHome && !spotTasks && !mqHome && (!quiet && !phoneLook && tab === "overview"
+            ? <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={space ? `space:${space.id}` : "hub"} /><span data-home-title-slot className="flex shrink-0 items-center pt-0.5" /></div>
+            : <PhoneRailStrip current={space ? `space:${space.id}` : "hub"} />)}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {/* On a computer the row with Settings, Sign out and the rest (the ⋯ menu) shows in every look, Marquee and Spotlight
               too (the owner, Dec 31, 2026: "on desktop the settings button isn't here along with the logout button … use the

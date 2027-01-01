@@ -1278,3 +1278,7 @@ html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after 
 /* A theme switch is instant (the owner, Dec 31, 2026: "switches to dark with no lag"): lib/nightChrome.ts sets this for
    the two frames the switch takes, so no card fades its colors in one after another. */
 html[data-theme-switching], html[data-theme-switching] *, html[data-theme-switching] *::before, html[data-theme-switching] *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+
+/* Editing Home with the top bar slid away (scrolled down): the Edit bar moves up under the clock, instead of leaving the
+   bar's height of empty black above it (the owner, Jan 1, 2027, the Tile look: "There is a black gap on the top"). */
+html:has(header[data-header-hidden="true"]) [data-testid="home-edit-bar"] { top: calc(var(--sat, 0px) + 8px); }

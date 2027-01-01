@@ -20,7 +20,7 @@ import { cleanStoreLayout, STORE_LAYOUT_KEY } from "../shared/storeLayout";
 import { registerMiniAppRoutes } from "./miniApps";
 import { cleanServerThemes, MAX_SERVER_THEMES } from "../shared/serverThemes";
 import { setServerThemes } from "../shared/appThemes";
-import { THEMES_BY_ARISE } from "./themesByArise";
+import { RETIRED_BY_ARISE, THEMES_BY_ARISE } from "./themesByArise";
 
 /** Themes made on the server (shared/serverThemes.ts): GET /api/themes for everyone, PUT /api/themes for the admin. */
 export const THEMES_KEY = "hub_themes";
@@ -97,7 +97,7 @@ export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, de
     catch { return { themes: [], removed: [] }; }
   };
   const readThemes = async () => {
-    const st = await readThemeStore(), mine = cleanServerThemes(st.themes);
+    const st = await readThemeStore(), mine = cleanServerThemes(st.themes).filter((t) => !RETIRED_BY_ARISE.includes(t.id));
     return cleanServerThemes([...mine, ...THEMES_BY_ARISE.filter((t) => !mine.some((m) => m.id === t.id) && !st.removed.includes(t.id))]);
   };
   void readThemes().then(setServerThemes).catch(() => {});

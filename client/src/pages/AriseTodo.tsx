@@ -2361,6 +2361,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {/* Not in the iPhone app: the app is the real thing, no Shortcut. */}{!isNativeApp() && <HeaderShortcut shortcut={layout.shortcut} choices={phoneItems} say={setMessage}
             onChange={(next) => setFamily((f) => { const { shortcut: _old, ...rest } = f.layout ?? layout; return { ...f, layout: next ? { ...rest, shortcut: next } : rest }; })} />}
           </div>
+          {/* Tile on a phone: Home's Edit button sits in this bar, not on a row of its own (the owner, Jan 1, 2027: "There is
+              a black gap on the top- I want it gone"). */}
+          {tilePhone && shown === "home" && <span data-home-title-slot className="flex items-center" />}
           <HubSearchButton onOpen={() => setSearching(true)} />
           <span role="status" className={`hidden items-center gap-2 rounded-full px-3 py-2 text-xs font-bold sm:inline-flex ${sync.view.kind === "saved" ? "bg-emerald-50 text-emerald-700" : sync.view.kind === "blocked" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"} duo:hidden`}>{sync.view.kind === "saved" ? <Cloud size={14} /> : sync.view.kind === "blocked" ? <AlertCircle size={14} /> : <RefreshCw size={14} />}{saveStatus}</span>
           {!osCore && lifeBell}
@@ -2530,7 +2533,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
         {tilePhone && !isPluginApp(shown) && moveButton && <div className="flex justify-end">{moveButton}</div>}
-        {!osCore && !spotHome && !spotTasks && !mqHome && !tilePhone && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}</div>}
+        {/* In the Original look Home's Edit button sits at the end of this line, not on a row of its own under it (the
+            owner, Jan 1, 2027: "In original theme get rid of this gap"). */}
+        {!osCore && !spotHome && !spotTasks && !mqHome && !tilePhone && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isPluginApp(shown) && moveButton}{!quiet && !phoneLook && shown === "home" && <span data-home-title-slot className="flex shrink-0 items-center pt-0.5" />}</div>}
         {/* The first thing on Home in the quiet looks, as in WorkHub (the owner, Dec 3, 2026; LifeHub and FamilyHub match it Dec 13, 2026). */}
         {quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" />}
         {/* On a computer the row with Settings, Sign out and the rest (the ⋯ menu) shows in every look, Marquee and Spotlight

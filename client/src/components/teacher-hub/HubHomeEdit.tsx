@@ -10,6 +10,7 @@ import type { HomeLayoutId } from "@shared/serverThemes";
 import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { motion } from "framer-motion";
+import { appKey, isTileKey, leadKey, orderTiles, partsIn } from "@shared/tileOrder";
 import { AlarmClock, Bell, CalendarDays, Check, CheckSquare, ChevronRight, Image as ImageIcon, LayoutGrid, ListChecks, Pencil, Plus, Puzzle, School, Sun, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { HubModal } from "./HubModal";
 import { HOME_SECTIONS, HOME_SIZES, homeShown, isWidgetHomeId, resizeSection, sizeOf, widgetHomeId, widgetIdOf, type AnyLayout, type HomeSection, type HomeSize } from "@shared/hubLayout";
@@ -213,6 +214,11 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const [order, setOrder] = useState<string[]>(() => expand(homeShown(layout)));
   const orderRef = useRef(order);
   orderRef.current = order;
+  /** The Tile look: every tile's key in one order (shared/tileOrder.ts), so the clock, the weather and the plugin tiles
+   *  move like Home's parts (the owner, Jan 1, 2027: "In tile I can't move some of the tiles"). While editing. */
+  const [seq, setSeq] = useState<string[]>([]);
+  const seqRef = useRef(seq);
+  seqRef.current = seq;
   const [dragId, setDragId] = useState<string | null>(null);
   const drag = useRef<Drag | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -241,7 +247,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     const w = widgetOf(id); if (w) return W_TO_HOME[w.size];
     const own = layout.homeSize[id]; if (own) return own;
     if (!isTiles) return counts.includes(id) ? "medium" : sizeOf(layout, id);
-    return startSize(Math.max(0, (editing ? order : shownIds()).indexOf(id)));
+    return startSize(Math.max(0, (editing ? order : shownIds()).indexOf(id))); // among Home's parts only (shared/tileOrder.ts)
   };
   /** Where a part sits in the grid. Widgets get their own widths in the usual (cards) layout. */
   const spanHere = (id: string) => { const w = widgetOf(id); return w && homeLayout === "cards" ? W_SPAN[w.size] : homeLayout === "cards" && counts.includes(id) && sizeHere(id) === "medium" ? HALF : spanOf[sizeHere(id)]; };
@@ -264,6 +270,25 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     <button type="button" onClick={() => { setEditing(false); t.onClick(); }} aria-label={`${t.label}: leave customize and open`} className="block h-full w-full transition active:scale-95" data-testid={`home-tile-${t.id}`}><TileFace {...tileProps(t, size)} /></button></div>;
   /** The app tiles: the ones with something to say are given the bigger squares. */
   const arranged = (start: number): StartTile[] => arrangeLive(apps.map((t) => ({ t, live: isLive(t) })), (i) => startSize(start + i)).map((x) => x.t);
+  /** Every tile's key in the usual order: the ones up front, Home's parts, then the plugins. */
+  const naturalKeys = (partIds: readonly string[]) => [...leads.map((t) => leadKey(t.id)), ...partIds, ...arranged(partIds.length).map((t) => appKey(t.id))];
+  /** A lead or plugin tile by its key, with the size it has in the usual order. */
+  const tileAt = (key: string, partCount: number): { t: StartTile; size: HomeSize } | null => {
+    if (key.startsWith("lead:")) { const t = leads.find((x) => leadKey(x.id) === key); return t ? { t, size: t.size ?? "large" } : null; }
+    const list = arranged(partCount), i = list.findIndex((x) => appKey(x.id) === key);
+    return i < 0 ? null : { t: list[i], size: list[i].size ?? startSize(partCount + i) };
+  };
+  const tilesKey = [...leads.map((t) => t.id), ...apps.map((t) => t.id)].join(",");
+  // While editing, the order starts from the saved one, then follows the drags (so a drop doesn't jump back before the
+  // layout is saved). Leaving editing forgets it.
+  useEffect(() => {
+    if (!isTiles) return;
+    if (!editing) { if (seqRef.current.length) setSeq([]); return; }
+    if (drag.current) return;
+    const saved = seqRef.current.length ? seqRef.current : layout.tileOrder;
+    const next = orderTiles(naturalKeys(order), saved);
+    if (next.join(",") !== seqRef.current.join(",")) setSeq(next);
+  }, [isTiles, editing, order.join(","), tilesKey, (layout.tileOrder ?? []).join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   /** When the last drag ended, so the tap that ends a drag is not taken for a tap on the tile. */
   const lastDrag = useRef(0);
 
@@ -290,14 +315,15 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     const px = d.x - box.left, py = d.y - box.top;
     const inside = (id: string) => { const el = els.current.get(id); return !!el && px >= el.offsetLeft && px <= el.offsetLeft + el.offsetWidth && py >= el.offsetTop && py <= el.offsetTop + el.offsetHeight; };
     if (d.last && !inside(d.last)) d.last = null;
-    const target = orderRef.current.find((id) => id !== d.id && id !== d.last && inside(id));
+    const list = isTiles ? seqRef : orderRef;
+    const target = list.current.find((id) => id !== d.id && id !== d.last && inside(id));
     if (!target) return;
-    const now = orderRef.current, to = now.indexOf(target);
+    const now = list.current, to = now.indexOf(target);
     const next = now.filter((x) => x !== d.id);
     next.splice(to, 0, d.id);
     d.last = target;
-    orderRef.current = next;
-    setOrder(next);
+    list.current = next;
+    if (isTiles) setSeq(next); else setOrder(next);
     requestAnimationFrame(place);
   }
 
@@ -329,6 +355,14 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     const el = els.current.get(d.id);
     if (el) { el.style.transition = "transform 220ms cubic-bezier(.2,.8,.2,1)"; el.style.transform = ""; setTimeout(() => { el.style.transition = ""; }, 240); }
     setDragId(null);
+    if (isTiles) {
+      // Every tile's place is kept, and Home's parts keep their own order among them.
+      const keys = seqRef.current, partIds = partsIn(keys);
+      orderRef.current = partIds;
+      setOrder(partIds);
+      onChange({ ...layout, home: full(partIds), tileOrder: keys } as L);
+      return;
+    }
     onChange({ ...layout, home: full(orderRef.current) } as L);
   }
 
@@ -393,6 +427,13 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
             no empty row of space between the title and the first card (Dec 23, 2026: "fix this plain gap extra space"). */}
         {titleSlot ? createPortal(editTop, titleSlot) : <div className="relative z-10 flex justify-end">{editTop}</div>}
         {frame(<div className={gridClass} data-testid="home-grid">
+          {isTiles ? orderTiles(naturalKeys(shown), layout.tileOrder).map((key) => {
+            const at = isTileKey(key) ? tileAt(key, shown.length) : null;
+            if (at) return tileBtn(at.t, at.size);
+            return isTileKey(key) ? null : <div key={key} {...holdProps} className={`${spanHere(key)} min-w-0${fill}`} data-home-part={key} data-home-widget={widgetOf(key) ? "" : undefined}>
+              <button type="button" onClick={() => setOpened(key)} className={`w-full transition active:scale-95${fill}`} aria-label={`Open ${label(key)}`} data-testid={`home-tile-${key}`}>{tileOf(key)}</button>
+            </div>;
+          }) : <>
           {leads.map((t) => tileBtn(t, t.size ?? "large"))}
           {shown.map((id) => (
             <div key={id} {...holdProps} className={`${spanHere(id)} min-w-0${fill}`} data-home-part={id} data-home-widget={widgetOf(id) ? "" : undefined}>
@@ -402,6 +443,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
             </div>
           ))}
           {arranged(shown.length).map((t, i) => tileBtn(t, t.size ?? startSize(shown.length + i)))}
+          </>}
           {!shown.length && !leads.length && !apps.length && <p className="col-span-full py-4 text-sm text-slate-500">Everything on Home is hidden.</p>}
         </div>)}
         <div className="mt-5 flex flex-wrap justify-center gap-3 pb-2">
@@ -420,7 +462,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     <div className={`space-y-5${isTiles ? " hub-start" : ""}`} data-testid="home-editing">
       {isTiles && <style>{START_CSS}</style>}
       <style>{`@keyframes hub-jiggle{0%{transform:rotate(-.4deg)}50%{transform:rotate(.4deg)}100%{transform:rotate(-.4deg)}}@media (prefers-reduced-motion:reduce){.hub-jiggle{animation:none!important}}`}</style>
-      <div className="sticky top-[calc(72px+var(--sat,0px))] z-30 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur">
+      <div className="sticky top-[calc(72px+var(--sat,0px))] z-30 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-2 shadow-lg backdrop-blur" data-testid="home-edit-bar">
         <p className="min-w-0 text-sm text-slate-600">{isTiles ? "Hold a tile and drag it · tap an app to open it" : "Hold a part and drag it"} · <X className="inline h-3.5 w-3.5" /> removes · S M L resizes</p>
         <span className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => setEditing(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white transition active:scale-95" data-testid="home-edit-done"><Check className="h-4 w-4" /> Done</button>
@@ -429,8 +471,21 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
       </div>
 
       <div ref={grid} className={`relative ${gridClass}`}>
-        {leads.map((t) => tileEdit(t, t.size ?? "large"))}
-        {order.map((id, i) => {
+        {!isTiles && leads.map((t) => tileEdit(t, t.size ?? "large"))}
+        {(isTiles && seq.length ? seq : order).map((id, i) => {
+          const lead = isTiles && isTileKey(id) ? tileAt(id, order.length) : null;
+          if (isTiles && isTileKey(id)) return !lead ? null : (
+            // A tile up front or a plugin's tile: held and dragged like the rest; tapped, it opens.
+            <motion.div key={id} ref={ref(id)} layout={dragId === id ? false : "position"} transition={GLIDE} data-home-edit={id}
+              {...partHandlers(id)}
+              onClick={(e) => { if (isControl(e.target) || drag.current || Date.now() - lastDrag.current < 400) return; setEditing(false); lead.t.onClick(); }}
+              className={`${spanOf[lead.size]} relative h-full min-w-0 select-none [-webkit-touch-callout:none] ${dragId === id ? "z-40 cursor-grabbing" : "z-0 cursor-grab"}`}
+              style={dragId === id ? { willChange: "transform" } : undefined} data-testid={`home-tile-${id.slice(id.indexOf(":") + 1)}`}>
+              <div className={`hub-jiggle relative h-full transition-shadow duration-150 ${dragId === id ? "shadow-2xl ring-2 ring-slate-900" : "shadow-sm ring-1 ring-slate-300"}`}
+                style={{ animation: dragId === id ? "none" : `hub-jiggle .3s ease-in-out ${i % 2 ? "-.15s" : "0s"} infinite` }}>
+                <div className="pointer-events-none h-full" aria-hidden><TileFace {...tileProps(lead.t, lead.size)} /></div>
+              </div>
+            </motion.div>);
           const w = widgetOf(id), sz = sizeHere(id), held = dragId === id, tileHere = alwaysTile || (sz === "small" && !w), content = contentOf(id, false);
           return (
             <motion.div key={id} ref={ref(id)} layout={held ? false : "position"} transition={GLIDE} data-home-edit={id}
@@ -456,7 +511,7 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
             </motion.div>
           );
         })}
-        {arranged(order.length).map((t, i) => tileEdit(t, t.size ?? startSize(order.length + i)))}
+        {!isTiles && arranged(order.length).map((t, i) => tileEdit(t, t.size ?? startSize(order.length + i)))}
         {!order.length && <p className="col-span-full rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Home is empty. Add parts back below.</p>}
       </div>
 

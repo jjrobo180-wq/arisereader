@@ -7,7 +7,13 @@ import { HOME_LAYOUTS, cleanServerTheme, cleanServerThemes, lookOf } from "../sh
 import { hubThemeOf, isHubThemeId, serverThemes, setServerThemes } from "../shared/appThemes";
 import { cleanLayout, setTheme } from "../shared/hubLayout";
 import { registerHubTemplateRoutes } from "../server/hubTemplates";
-import { THEMES_BY_ARISE } from "../server/themesByArise";
+import { RETIRED_BY_ARISE, THEMES_BY_ARISE } from "../server/themesByArise";
+
+// Two themes for these checks only (the ready-made ones were taken away, Jan 1, 2027).
+const SAMPLE = cleanServerThemes([
+  { id: "s-night-test", name: "Night Test", dark: true, colors: { bg: "#140f24", card: "#1f1836", accent: "#f2c14e" }, homeLayout: "cards" },
+  { id: "s-sea-test", name: "Sea Test", colors: { bg: "#eef6f5", accent: "#0f766e" }, homeLayout: "bento" },
+]);
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -27,14 +33,14 @@ test("a server theme is only data: colors, names and choices from fixed lists", 
 
 test("a hub keeps a server theme, and finds it once the list arrives", () => {
   setServerThemes([]);
-  const picked = setTheme(cleanLayout({}), "s-midnight-gold");
-  assert.equal(cleanLayout(picked).theme, "s-midnight-gold", "kept even before the list is here");
-  assert.ok(isHubThemeId("s-midnight-gold")); assert.ok(!isHubThemeId("s-"));
-  assert.equal(hubThemeOf("s-midnight-gold").id, "classic", "the standard look until it arrives");
-  setServerThemes(THEMES_BY_ARISE);
-  assert.equal(hubThemeOf("s-midnight-gold").name, "Midnight Gold"); assert.equal(hubThemeOf("s-midnight-gold").look!.bg, "#140f24");
-  setServerThemes([{ ...THEMES_BY_ARISE[0], hidden: true }]);
-  assert.equal(serverThemes().length, 0, "hidden ones aren't offered"); assert.equal(hubThemeOf("s-midnight-gold").name, "Midnight Gold", "but whoever has it keeps it");
+  const picked = setTheme(cleanLayout({}), "s-night-test");
+  assert.equal(cleanLayout(picked).theme, "s-night-test", "kept even before the list is here");
+  assert.ok(isHubThemeId("s-night-test")); assert.ok(!isHubThemeId("s-"));
+  assert.equal(hubThemeOf("s-night-test").id, "classic", "the standard look until it arrives");
+  setServerThemes(SAMPLE);
+  assert.equal(hubThemeOf("s-night-test").name, "Night Test"); assert.equal(hubThemeOf("s-night-test").look!.bg, "#140f24");
+  setServerThemes([{ ...SAMPLE[0], hidden: true }]);
+  assert.equal(serverThemes().length, 0, "hidden ones aren't offered"); assert.equal(hubThemeOf("s-night-test").name, "Night Test", "but whoever has it keeps it");
   setServerThemes([]);
 });
 
@@ -48,14 +54,16 @@ test("server: everyone reads the themes, only the admin saves them, and Claude's
   assert.deepEqual(await ids(), THEMES_BY_ARISE.map((t) => t.id));
   assert.equal((await call("PUT /api/themes", { user: { admin: false }, body: { themes: [] } })).code, 403);
   const mine = { name: "Sunset", colors: { bg: "#fff4e6", accent: "#ea580c" } };
-  const saved = await call("PUT /api/themes", { user: { admin: true }, body: { themes: [...THEMES_BY_ARISE, mine] } });
+  const saved = await call("PUT /api/themes", { user: { admin: true }, body: { themes: [...SAMPLE, mine] } });
   assert.equal(saved.code, 200); assert.ok(saved.out.themes.some((t: any) => t.id === "s-sunset"));
-  // Removing one of Claude's keeps it removed.
-  await call("PUT /api/themes", { user: { admin: true }, body: { themes: [THEMES_BY_ARISE[1], mine] } });
-  assert.deepEqual(await ids(), ["s-ocean-mist", "s-sunset"]);
+  await call("PUT /api/themes", { user: { admin: true }, body: { themes: [SAMPLE[1], mine] } });
+  assert.deepEqual(await ids(), ["s-sea-test", "s-sunset"]);
   // Changing one keeps the admin's version.
-  await call("PUT /api/themes", { user: { admin: true }, body: { themes: [{ ...THEMES_BY_ARISE[1], name: "Sea Glass" }, mine] } });
+  await call("PUT /api/themes", { user: { admin: true }, body: { themes: [{ ...SAMPLE[1], name: "Sea Glass" }, mine] } });
   assert.equal((await call("GET /api/themes", {})).out.themes[0].name, "Sea Glass");
+  // The five taken away stay away, even a copy the admin had saved (Jan 1, 2027).
+  await call("PUT /api/themes", { user: { admin: true }, body: { themes: [{ id: "s-midnight-gold", name: "Midnight Gold", colors: { bg: "#140f24" } }, mine] } });
+  assert.deepEqual(await ids(), ["s-sunset"]);
   setServerThemes([]);
 });
 
@@ -81,5 +89,12 @@ test("nine Home layouts, every one drawn on Home and offered in the theme maker"
   assert.equal(cleanServerTheme({ name: "Box", homeLayout: "bento" })!.homeLayout, "bento");
   assert.equal(cleanServerTheme({ name: "Box", homeLayout: "spiral" })!.homeLayout, "cards");
   assert.match(read("client/src/components/ThemeMaker.tsx"), /HOME_LAYOUTS\.map\(\(l\) => <option/);
-  for (const l of ["magazine", "bento", "list"]) assert.ok(THEMES_BY_ARISE.some((t) => t.homeLayout === l), `a ready theme uses ${l}`);
+  for (const l of ["magazine", "bento", "list"]) assert.ok(HOME_LAYOUTS.some((x) => x.id === l), `${l} can still be picked for a theme`);
+});
+
+test("Midnight Gold, Ocean Mist, Paper Magazine, Candy Bento and Graphite List are gone (the owner, Jan 1, 2027)", () => {
+  assert.equal(THEMES_BY_ARISE.length, 0);
+  assert.deepEqual([...RETIRED_BY_ARISE], ["s-midnight-gold", "s-ocean-mist", "s-paper-magazine", "s-candy-bento", "s-graphite-list"]);
+  setServerThemes([]);
+  assert.equal(hubThemeOf("s-midnight-gold").id, "classic", "a hub still on one shows the standard look");
 });
