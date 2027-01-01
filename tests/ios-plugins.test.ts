@@ -225,7 +225,8 @@ test("12 Potty Training, D and A: the timer huge with one-tap logging, today's l
   for (const k of ["pee", "poop", "acc-pee"]) assert.ok(ios.includes(`["${k}",`), k);
   assert.match(ios, /`Today · \$\{wins\} on the potty, \$\{oops\} accident/);
   assert.doesNotMatch(ios, /KINDS\[e\.kind\]\.emoji/, "symbols, not emoji, in the list");
-  assert.match(app, /<IosHero height=\{468\}><PottyFocus \/><\/IosHero>/);
+  // Jan 1, 2027: taller, for the Stop and Restart row under the timer and the Ate and Drank pills.
+  assert.match(app, /<IosHero height=\{520\}><PottyFocus \/><\/IosHero>/);
   for (const id of ["potty-tab-today", "potty-tab-rewards", "potty-tab-charts", "potty-tab-settings"]) assert.ok(app.includes(id), id);
   assert.match(app, /className="potty-app potty-legacy"/, "the app's older pages keep their own look inside the sheet");
 });
