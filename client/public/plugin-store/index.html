@@ -24,164 +24,206 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap">
-<!-- The Plugin Store for visitors (Dec 8, 2026, the owner's picks: designs 1 and 4). Anyone can look at every
-     plugin without signing in; Add asks them to make a free account, and the plugin opens in their hub after.
-     The list comes live from /api/store/public (server/publicStore.ts), so new plugins show up by themselves. -->
+<link rel="preload" href="/site-kit/bebas-neue-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site-kit/site.css?v=20261231">
+
 <style>
-/* The Plugin Store in the homepage's look (Dec 22, 2026, the owner: "make the background color and colors match the
-   new homepage"): white, Inter and Inter Tight, the purple accent, and the homepage's header. */
-:root{--bg:#ffffff;--alt:#f5f5f7;--card:#ffffff;--ink:#1d1d1f;--soft:#424245;--dim:#6e6e73;--line:#e5e5ea;--acc:#5b3df5;--acc-bg:#efebff;--ease:cubic-bezier(.16,.84,.24,1);--shadow:0 1px 2px rgb(20 20 30/.05),0 12px 32px -12px rgb(20 20 30/.14);--lift:0 40px 80px -40px rgb(20 20 40/.3),0 14px 32px -18px rgb(20 20 40/.16)}
-*{box-sizing:border-box}
-html{color-scheme:light;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:3px solid var(--acc);outline-offset:3px;border-radius:8px}
-.wrap{max-width:1328px;margin:0 auto;padding:0 clamp(18px,4vw,56px)}
-/* Header: the homepage's */
-.top{position:sticky;top:0;z-index:30;background:rgb(255 255 255/.82);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;height:64px}
-.logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
-.logo img{width:32px;height:32px;border-radius:8px}.logo .sa{font-weight:500;font-size:13px;color:var(--dim)}
-.nav{display:flex;gap:26px;margin-right:auto;margin-left:12px}
-.nav a{position:relative;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap}.nav a:hover{color:var(--ink)}
-.nav a[aria-current]{color:var(--ink);font-weight:600}
-.nav a[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:2px;border-radius:2px;background:var(--acc)}
-.auth{display:flex;align-items:center;gap:20px}.auth .in{font-size:15px;font-weight:600}.auth .in:hover{color:var(--acc)}
-.go{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;font-size:15px;font-weight:600;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .25s}
-.go:hover{transform:translateY(-1px);box-shadow:0 10px 24px -10px rgb(20 20 30/.45)}
-@media(max-width:980px){.nav{display:none}}
-@media(max-width:520px){.auth .in,.logo .sa{display:none}}
-/* Head */
-.head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-top:48px;flex-wrap:wrap}
-.kick{font-size:15px;font-weight:600;color:var(--acc)}
-h1{margin:10px 0 0;font:700 clamp(36px,5vw,58px)/1.04 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em}
-.search{display:flex;align-items:center;gap:10px;width:min(440px,100%);height:50px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--alt);transition:border-color .2s,background .2s,box-shadow .2s}
-.search:focus-within{background:#fff;border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-bg)}
-.search svg{flex-shrink:0;color:var(--dim)}
-.search input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:var(--ink);font:500 15px Inter,sans-serif;outline:none}
-.search input::placeholder{color:var(--dim)}
-.chips{display:flex;gap:8px;margin-top:26px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
-.chip{flex-shrink:0;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--soft);font-size:14px;font-weight:600;white-space:nowrap;transition:border-color .2s,background .2s,color .2s}
-.chip:hover{border-color:var(--acc);color:var(--ink)}.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
-/* Today */
-.today{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:24px}
-@media(max-width:900px){.today{grid-template-columns:minmax(0,1fr)}}
-.potd{position:relative;min-height:250px;padding:28px;border-radius:24px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;overflow:hidden;color:#fff;box-shadow:var(--lift)}
-.potd small{font-size:13px;font-weight:600;opacity:.85}
-.potd b{font:700 clamp(28px,6vw,40px)/1.08 "Inter Tight",Inter,sans-serif;letter-spacing:-.035em}
-.potd span{font-size:16px;opacity:.9;max-width:34ch}
-.potd .view{position:absolute;right:24px;top:24px;height:42px;padding:0 20px;background:#fff;color:var(--ink);font-size:15px}
-.panel{padding:20px;border:1px solid var(--line);border-radius:24px;background:var(--alt);display:flex;flex-direction:column;gap:12px}
-.panel h2{margin:0;font:700 17px "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
-.row{display:flex;align-items:center;gap:12px}.row .t{flex:1;min-width:0}.row .t b{display:block;font-size:14.5px}.row .t span{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.panel .view{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
-h2.shelf{display:flex;justify-content:space-between;align-items:baseline;margin:40px 0 16px;font:700 24px "Inter Tight",Inter,sans-serif;letter-spacing:-.025em}
-h2.shelf button{border:0;background:none;color:var(--acc);font-size:14px;font-weight:600;letter-spacing:0}
-.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-@media(max-width:1200px){.grid5{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:720px){.grid5{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:460px){.grid5{grid-template-columns:minmax(0,1fr)}}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-@media(max-width:1000px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.grid3{grid-template-columns:minmax(0,1fr)}}
-/* Cards */
-.big{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid var(--line);border-radius:22px;text-align:left;background:#fff;cursor:pointer;transition:border-color .25s,transform .35s var(--ease),box-shadow .35s}
-.big:hover,.small:hover{border-color:#d2d2d8;transform:translateY(-4px);box-shadow:var(--lift)}
-.big .top2{display:flex;justify-content:space-between;align-items:flex-start}
-.big b{font-size:16px}.big p{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}
-.small{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left;width:100%;cursor:pointer;transition:border-color .25s,transform .35s var(--ease),box-shadow .35s}
-.small .t{flex:1;min-width:0}.small b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.small span.d{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tile{display:grid;place-items:center;flex-shrink:0;color:#fff;font:700 17px "Inter Tight",Inter,sans-serif;border-radius:12px;width:44px;height:44px;box-shadow:inset 0 0 0 1px rgb(0 0 0/.06)}
-.tile.l{width:52px;height:52px;border-radius:14px;font-size:22px}.tile.xl{width:72px;height:72px;border-radius:20px;font-size:30px}.tile.s{width:38px;height:38px;border-radius:10px;font-size:15px}
-.view{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 15px;border:0;border-radius:999px;background:var(--alt);color:var(--ink);font-size:13.5px;font-weight:600;flex-shrink:0;transition:background .2s,color .2s}
-.view:hover{background:var(--acc);color:#fff}
-.badge{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;background:var(--acc-bg);color:var(--acc);font-size:10px;font-weight:700;letter-spacing:.05em;vertical-align:2px}
-.badge.tpl{background:#e8f1ff;color:#1d4ed8}
-.badge.cost{background:#e8f8f0;color:#0f7b55}
-.badge.game{background:#fdeefa;color:#a21caf}
-.arcade-intro{margin:-6px 0 18px;max-width:640px;color:var(--soft);font-size:15px;line-height:1.55}
-/* The Marketplace (Dec 10, 2026): plugins and templates people sell, and the banner to start selling. */
-.mkt{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:0 0 16px;padding:24px 26px;border-radius:22px;border:1px solid var(--line);background:linear-gradient(135deg,var(--acc-bg),#fff 70%)}
-#view>.mkt:first-child{margin-top:24px}
-.mkt-t{display:flex;flex-direction:column;gap:5px;max-width:640px}
-.mkt-t small{font-size:14px;font-weight:600;color:var(--acc)}
-.mkt-t b{font:700 26px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.03em}
-.mkt-t span{font-size:15px;line-height:1.55;color:var(--soft)}
-.mkt-a{display:flex;gap:10px;flex-wrap:wrap}
-@media(max-width:600px){.mkt{padding:18px}.mkt-a,.mkt-a a{width:100%}}
-.empty,.wait{padding:60px 0;text-align:center;color:var(--dim)}
-.results-head{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 16px}.results-head h2{margin:0;font:700 24px "Inter Tight",Inter,sans-serif;letter-spacing:-.025em}.results-head span{color:var(--dim);font-size:14px}
-.more{display:block;margin:20px auto 0;height:46px;padding:0 24px;border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink);font-weight:600}
-.more:hover{box-shadow:inset 0 0 0 1.5px var(--acc)}
-main{padding-bottom:130px}
-/* The list the server puts in the page (server/publicStore.ts renderStorePage), until the script draws the store. */
-ul.grid3{margin:0;padding:0;list-style:none}
-/* The bar along the bottom */
-.guest{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 22px;border:1px solid var(--line);border-radius:999px;background:rgb(255 255 255/.9);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px);box-shadow:var(--lift);font-size:14.5px;color:var(--soft);white-space:nowrap;max-width:calc(100vw - 24px)}
-.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 22px;border:0;border-radius:999px;background:var(--acc);color:#fff;font-size:15px;font-weight:600;white-space:nowrap;transition:transform .25s var(--ease),box-shadow .25s}
-.cta:hover{transform:translateY(-1px);box-shadow:0 10px 24px -10px rgb(91 61 245/.6)}
-.ghost{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 22px;border:0;border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink);font-size:15px;font-weight:600}
-@media(max-width:640px){.guest{left:12px;right:12px;transform:none;flex-direction:column;gap:8px;padding:12px;border-radius:22px;white-space:normal;text-align:center}.guest .cta{width:100%}}
-/* Sheets */
-.scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgb(20 20 30/.32);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+/* The Plugin Store for visitors, in the app's new Plugin Store look: "Movie posters" (design 22, Dec 29, 2026), in its
+   Day mode (white, black type; client/src/components/plugin-store/StorePosters.tsx and pluginStore.css). Every plugin,
+   game and template is a poster: its own color, very dark, with its picture huge behind tall white letters. The
+   page around it is the home page's (site-kit). Anyone can look without signing in; Add asks for a free account.
+   The list comes live from /api/store/public (server/publicStore.ts), so new plugins show up by themselves. */
+@font-face{font-family:"Bebas Neue";src:url(/site-kit/bebas-neue-latin.woff2) format("woff2");font-weight:400;font-display:swap}
+html{color-scheme:light;--bg:#ffffff;--page:#ffffff;--raised:#ececf0;--field:#f2f2f4;--divider:#e6e6ea;--text:#111111;--sub:#55555f;--muted:#66666e;--acc:#5b3df5}
+.pt{font-family:"Bebas Neue","Arial Narrow",Impact,sans-serif;font-weight:400;line-height:.94;letter-spacing:.01em;text-transform:uppercase}
+.store-top{padding-block:clamp(36px,5vw,64px) 8px}
+.store-top .row1{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 32px}
+.store-top h1{font-size:clamp(64px,9vw,132px);letter-spacing:.005em;color:var(--text)}
+.store-top .sub{font-size:clamp(17px,1.5vw,20px);color:var(--sub);margin-top:10px;max-width:560px}
+.search{display:flex;align-items:center;gap:10px;flex:0 1 420px;min-height:52px;padding:0 20px;border-radius:999px;background:var(--field);color:var(--muted)}
+.search input{flex:1;border:0;background:transparent;font:16px Inter,sans-serif;color:var(--text);min-height:50px;outline:0}
+.search:focus-within{outline:3px solid var(--text);outline-offset:2px}
+.search input::placeholder{color:var(--muted);opacity:1}
+/* The store's sections, in the posters' letters */
+.tabs{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:saturate(1.8) blur(18px);-webkit-backdrop-filter:saturate(1.8) blur(18px);border-bottom:1px solid var(--divider);margin-top:28px}
+.chips{display:flex;gap:30px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{position:relative;flex:none;height:60px;border:0;background:none;padding:0;cursor:pointer;color:var(--muted);font:400 28px/1 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap}
+.chip:hover{color:var(--text)}
+.chip[aria-pressed=true]{color:var(--text)}.chip[aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 0;height:5px;background:var(--text)}
+.chip:focus-visible{outline:3px solid var(--text);outline-offset:-3px;border-radius:4px}
+#view{padding-block:32px 96px;min-height:60vh}
+/* A poster */
+.poster{position:relative;display:block;width:100%;aspect-ratio:2/3;overflow:hidden;border:0;padding:0;cursor:pointer;text-align:left;color:#fff;container-type:inline-size;transition:transform .35s var(--ease)}
+.poster:hover{transform:translateY(-4px)}
+.poster:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.poster .art{position:absolute;right:-30%;top:-7%;width:130%;height:auto;pointer-events:none}
+.poster .art.letter{display:grid;place-items:center;aspect-ratio:1;font:400 120cqw/1 "Bebas Neue",Impact,sans-serif;right:-18%;top:-12%}
+.poster .fade{position:absolute;inset:auto 0 0;height:60%;pointer-events:none}
+.poster .nm{position:absolute;inset:auto 0 0;padding:8.5%}
+.poster .nm small{display:block;margin-bottom:4px;font:600 13px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0}
+.poster .nm b{display:block;font-weight:400}
+.pwrap{position:relative;min-width:0}
+.pwrap .add{position:absolute;left:8px;top:8px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;cursor:pointer;transition:transform .2s}
+.pwrap .add:active{transform:scale(.9)}
+.pwrap .add:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pwrap .line{display:block;margin-top:9px;font-size:14px;line-height:1.35;color:var(--sub);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.badge{display:inline-block;margin-left:6px;font:800 10.5px Inter,sans-serif;letter-spacing:.06em;padding:2px 7px;border-radius:6px;background:var(--raised);color:var(--text);vertical-align:2px;text-transform:uppercase}
+.poster .badge{position:absolute;right:8px;top:8px;margin:0;background:rgb(0 0 0/.55);color:#fff}
+.grid3{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:28px 14px}
+.grid5{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.grid5::-webkit-scrollbar{display:none}
+.grid5>.pwrap{flex:none;width:200px;scroll-snap-align:start}
+h2.shelf{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:56px 0 14px;font:400 clamp(34px,3.4vw,44px)/.94 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em;color:var(--text)}
+h2.shelf:first-child{margin-top:8px}
+h2.shelf button{flex:none;border:0;background:none;padding:6px 0;cursor:pointer;font:600 17px Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--text)}
+h2.shelf button:hover{text-decoration:underline}
+.results-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px}
+.results-head h2{font:400 clamp(44px,5vw,72px)/.94 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.results-head span{color:var(--sub);font-size:16px;white-space:nowrap}
+.arcade-intro{font-size:18px;color:var(--sub);max-width:720px;margin:-6px 0 8px}
+.empty{font-size:17px;color:var(--sub);padding:36px 0}
+.more{display:flex;margin:36px auto 0;min-height:52px;padding:0 30px;border-radius:999px;border:0;background:var(--text);color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
+/* Today: the big poster */
+.hero{position:relative;display:flex;flex-direction:column;justify-content:flex-end;width:100%;height:470px;padding:40px;overflow:hidden;border:0;text-align:left;color:#fff;cursor:pointer;container-type:inline-size}
+.hero .art{position:absolute;top:-64px;right:40px;width:600px;height:600px;pointer-events:none}
+.hero .art.letter{display:grid;place-items:center;font:400 640px/1 "Bebas Neue",Impact,sans-serif}
+.hero .fade{position:absolute;inset:0 30% 0 0;pointer-events:none}
+.hero small{position:relative;font:600 15px Inter,sans-serif;margin-bottom:6px}
+.hero b{position:relative;display:block;font-weight:400;max-width:80%}
+.hero:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.hero-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px}
+.hero-foot p{font-size:clamp(17px,1.6vw,21px);color:var(--text)}
+.btnp{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--text);color:#fff;font:700 16px Inter,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btng{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--raised);color:var(--text);font:700 16px Inter,sans-serif;text-decoration:none;cursor:pointer;white-space:nowrap}
+/* Marketplace banner: a poster of its own */
+.mkt{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 28px;padding:32px;overflow:hidden;background:#1f1a0a;color:#fff;margin-bottom:22px}
+.mkt::before{content:"$";position:absolute;right:-6px;bottom:-96px;font:400 380px/1 "Bebas Neue",Impact,sans-serif;color:#b7791f;opacity:.45;pointer-events:none}
+.mkt-t{position:relative;display:grid;gap:8px;max-width:640px}
+.mkt-t small{font:700 12px Inter,sans-serif;letter-spacing:.12em;color:#f6d38b}
+.mkt-t b{font:400 clamp(40px,4.4vw,64px)/.94 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase}
+.mkt-t span{color:#eee6d2;font-size:16px}
+.mkt-a{position:relative;display:flex;flex-wrap:wrap;gap:10px}
+.mkt-a .cta{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:#fff;color:#111;font-weight:700;text-decoration:none}
+.mkt-a .ghost{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:rgb(255 255 255/.16);color:#fff;font-weight:700;text-decoration:none}
+/* Before the store opens: the server's list (renderStorePage) */
+.ssr .grid3{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.small{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:var(--field)}
+.small .tile{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:#fff;font:400 24px "Bebas Neue",Impact,sans-serif}
+.small .t b{display:block;font-size:15px}.small .d{display:block;font-size:13.5px;color:var(--sub)}
+.wait{color:var(--sub);padding:48px 0;font-size:17px}
+/* A plugin's page */
+.scrim{position:fixed;inset:0;z-index:90;background:rgb(0 0 0/.5);display:grid;place-items:center;padding:24px;overflow-y:auto}
 .scrim[hidden]{display:none}
-.sheet{position:relative;width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:30px;border:1px solid var(--line);border-radius:28px;background:#fff;box-shadow:0 50px 100px -30px rgb(20 20 40/.45)}
-.sheet.gate{width:min(460px,100%)}
-.x{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:999px;background:var(--alt);color:var(--soft)}
-.sheet .who{display:flex;align-items:center;gap:16px;padding-right:40px}
-.sheet h3{margin:0;font:700 28px/1.12 "Inter Tight",Inter,sans-serif;letter-spacing:-.035em}
-.sheet .tag{margin:2px 0 0;color:var(--dim);font-size:15px}
-.sheet p.desc{margin:18px 0 0;color:var(--soft);font-size:15.5px;line-height:1.6}
-.sheet ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
-.sheet li{display:flex;gap:10px;font-size:15px}.sheet li::before{content:"✓";color:var(--acc);font-weight:700}
-.sheet .meta{margin-top:16px;font-size:13.5px;color:var(--dim)}
-.sheet .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.gate p{margin:16px 0 0;color:var(--soft);font-size:15.5px;line-height:1.55}
-.gate .cta{width:100%;height:50px;margin-top:20px}
-.gate .links{display:flex;justify-content:space-between;margin-top:16px;font-size:14px;color:var(--dim)}
-.gate .links a b{color:var(--acc)}.gate .links button{border:0;background:none;color:var(--dim);font-size:14px}
-footer{padding:32px 0 140px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a:hover{color:var(--acc)}
+.sheet{position:relative;width:min(1120px,100%);max-height:calc(100vh - 48px);overflow-y:auto;background:var(--page);color:var(--text);display:grid;grid-template-columns:minmax(280px,400px) minmax(0,1fr);gap:48px;padding:40px;box-shadow:0 40px 90px -30px rgb(0 0 0/.5)}
+.sheet .x{position:absolute;right:20px;top:20px;z-index:2;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:0;background:var(--raised);color:var(--text);cursor:pointer}
+.sheet .big{position:relative;align-self:start;aspect-ratio:2/3;overflow:hidden;container-type:inline-size}
+.sheet .big .art{position:absolute;right:-30%;top:-6%;width:130%;height:auto}
+.sheet .big .art.letter{display:grid;place-items:center;aspect-ratio:1;font:400 120cqw/1 "Bebas Neue",Impact,sans-serif;right:-18%;top:-12%}
+.sheet .big .fade{position:absolute;inset:auto 0 0;height:50%}
+.sheet h3{font:400 clamp(56px,6vw,104px)/.94 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em;margin:24px 56px 0 0}
+.sheet h3 .badge{font-size:12px;vertical-align:14px}
+.sheet .meta{margin-top:12px;font-size:16px;font-weight:500;color:var(--sub)}
+.sheet .tag{margin-top:14px;font-size:clamp(20px,2vw,26px);line-height:1.3}
+.sheet .desc{margin-top:16px;font-size:17px;color:var(--sub);max-width:46rem}
+.sheet .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.sheet .acts .cta{min-height:56px;padding:0 32px;font-size:18px}
+.sheet .parts{margin-top:40px;font:400 34px/.94 "Bebas Neue","Arial Narrow",Impact,sans-serif;text-transform:uppercase}
+.sheet ul{list-style:none;margin:12px 0 0;padding:0;max-width:46rem}
+.sheet li{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--divider);font-size:17px}
+.sheet li::before{content:"✓";flex:none;font-weight:800}
+.sheet .ghost{min-height:56px;padding:0 28px;font-size:18px}
+.sheet.gate{display:block;width:min(560px,100%);padding:36px}
+.sheet.gate .who{display:flex;gap:18px;align-items:center;padding-right:48px}
+.sheet.gate .tile{flex:none;display:grid;place-items:center;width:84px;height:126px;overflow:hidden;color:#fff;font:400 64px "Bebas Neue",Impact,sans-serif;position:relative;container-type:inline-size}
+.sheet.gate .tile svg{position:absolute;right:-30%;top:-6%;width:130%;height:auto}
+.sheet.gate h3{font-size:46px;margin:0}
+.sheet.gate p{margin-top:16px;font-size:17px;color:var(--sub)}
+.sheet.gate .cta{display:flex;width:100%;margin-top:22px;min-height:56px;font-size:18px}
+.sheet.gate .links{display:flex;justify-content:space-between;gap:12px;margin-top:16px;font-size:15px}
+.sheet.gate .links a{color:var(--text);text-decoration:none}.sheet.gate .links button{border:0;background:none;font:600 15px Inter,sans-serif;color:var(--sub);cursor:pointer}
+/* Guest bar */
+.guest{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:45;transform:translateX(-50%);display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);padding:10px 10px 10px 20px;border-radius:999px;background:#111;color:#fff;font-size:14.5px;box-shadow:0 18px 40px -16px rgb(0 0 0/.5)}
+.guest .cta{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 18px;border-radius:999px;background:#fff;color:#111;font-weight:700;text-decoration:none}
+@media(max-width:880px){
+  .tabs{margin-top:18px}.chips{gap:22px}.chip{height:48px;font-size:23px}
+  .grid3{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}
+  .grid5{margin-inline:calc(-1 * max(20px,4vw));padding-inline:max(20px,4vw);scroll-padding-inline:max(20px,4vw)}
+  .grid5>.pwrap{width:146px}
+  .hero{height:370px;padding:20px;margin-inline:calc(-1 * max(20px,4vw));width:calc(100% + 2 * max(20px,4vw))}
+  .hero .art{top:-32px;right:-80px;width:360px;height:360px}.hero .art.letter{font-size:420px}
+  .hero-foot{align-items:flex-start;flex-direction:column}
+  .scrim{padding:0;place-items:stretch}
+  .sheet{display:block;max-height:none;min-height:100%;padding:0 0 110px}
+  .sheet .big{aspect-ratio:auto;height:430px}.sheet .big .art{width:370px;right:-80px;top:20px}.sheet .big .art.letter{width:370px;font-size:440px;right:-60px;top:-20px}
+  .sheet .x{left:12px;right:auto;top:max(12px,env(safe-area-inset-top));background:rgb(0 0 0/.6);color:#fff}
+  .sheet .body{padding:0 20px}
+  .sheet h3{margin:16px 0 0;font-size:64px}
+  .sheet .acts{position:fixed;left:0;right:0;bottom:0;z-index:3;margin:0;padding:12px 20px max(16px,env(safe-area-inset-bottom));background:var(--page);box-shadow:0 -1px 0 var(--divider)}
+  .sheet .acts>*{flex:1 1 0;min-width:0;padding-inline:14px;font-size:16px;overflow:hidden;text-overflow:ellipsis}.sheet .acts .ghost{flex:0 0 auto}
+  .sheet.gate{min-height:0;margin:auto 0 0;padding:28px 20px max(24px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0;align-self:end}
+  .scrim:has(.gate){place-items:end stretch}
+  .guest{font-size:13px;gap:10px;padding-left:16px}.guest .txt{display:none}
+}
+@media(max-width:640px){.store-top .search{flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.poster:hover{transform:none}}
 </style>
 </head>
 <body>
-<header class="top">
- <div class="wrap">
+<div id="bar" aria-hidden="true"></div>
+<div class="top site-header" id="nav"><div class="w">
   <a class="logo" href="/" aria-label="Todo Super App home"><img src="/home-v2/img/app-icon.png" alt="" width="32" height="32"><span>Todo <span class="todo">Super App</span> <span class="sa">by Arise</span></span></a>
-  <nav class="nav" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/#plugins">Plugins</a><a href="/family-to-do-app/">Families</a><a href="/#pricing">Pricing</a></nav>
-  <div class="auth"><a class="in" href="/app#/signin">Sign in</a><a class="go" href="/app#/signin?create">Get started</a></div>
- </div>
-</header>
-<main class="wrap" id="top">
- <div class="head">
-  <div><div class="kick">Plugin Store</div><h1>Find the plugins you'll use.</h1></div>
-  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search plugins" aria-label="Search plugins" autocomplete="off"></label>
- </div>
- <div class="chips" id="chips" role="toolbar" aria-label="Categories"></div>
- <div id="view"><p class="wait">Opening the Plugin Store…</p></div>
+  <nav class="links nav-links" id="navLinks" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/about/">About</a><a href="/#pricing">Pricing</a><a class="ma" href="/app#/signin">Sign in</a><a class="ma" href="/app#/signin?create">Create account</a></nav>
+  <div class="nr nav-auth"><a class="si" href="/app#/signin">Sign in</a><a class="btn" href="/app#/signin?create">Get started</a></div>
+  <button class="mtog" id="mtog" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></div>
+<main id="top">
+ <section class="w store-top">
+  <div class="row1">
+   <div><p class="kick">Plugin Store</p><h1 class="pt" style="margin-top:8px">Find the plugins you'll use.</h1><p class="sub">Every plugin, game and template in Todo Super App. Free to look, no account needed.</p></div>
+   <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search plugins" aria-label="Search plugins" autocomplete="off"></label>
+  </div>
+ </section>
+ <div class="tabs"><div class="w"><div class="chips" id="chips" role="toolbar" aria-label="Store sections"></div></div></div>
+ <div class="w" id="view"><p class="wait">Opening the Plugin Store…</p></div>
 </main>
-<footer><div class="wrap"><span>© Todo Super App</span><span><a href="/">Home</a> · <a href="/#pricing">Pricing</a> · <a href="/app#/signin">Sign in</a></span></div></footer>
+<footer class="site-footer">
+  <div class="w">
+    <div class="ftop">
+      <div><a class="logo" href="/"><img src="/home-v2/img/app-icon.png" alt="" width="32" height="32">Todo Super App <span>by Arise</span></a><p class="tag">Todo Super App · The first super app, with 650+ plugins · 2026</p></div>
+      <nav aria-label="Footer"><a class="footer-link" href="/features/">All features</a><a class="footer-link" href="/split-screen-to-do-app/">Split screen</a><a class="footer-link" href="/foldable-phone-to-do-app/">Foldables</a><a class="footer-link" href="/plugin-store/">Plugin Store</a><a class="footer-link" href="/download/">Download</a><a class="footer-link" href="/about/">About</a><a class="footer-link" href="/app#/signin">Sign in</a><a class="footer-link" href="/app#/signin?create">Create account</a></nav>
+    </div>
+    <div class="bot footer-trust"><p class="trust-note">© 2026 A.R.I.S.E. · Denver, Colorado · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a></p><a href="#nav">Back to top ↑</a></div>
+  </div>
+</footer>
 
-<div class="guest" role="region" aria-label="Sign up">You're looking around as a guest. Everything here is free to browse.<a class="cta" href="/app#/signin?create" data-signup>Sign up free to add plugins</a></div>
+<div class="guest" role="region" aria-label="Sign up"><span class="txt">You're looking around as a guest. Everything here is free to browse.</span><a class="cta" href="/app#/signin?create" data-signup>Sign up free to add plugins</a></div>
 
 <div class="scrim" id="detail" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dName">
- <button class="x" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
- <div class="who"><span class="tile xl" id="dTile"></span><div><h3 id="dName"></h3><p class="tag" id="dTag"></p></div></div>
- <p class="desc" id="dDesc"></p><ul id="dFeat"></ul><p class="meta" id="dMeta"></p>
- <div class="acts"><button class="cta" type="button" id="dAdd"></button><button class="ghost" type="button" data-close>Keep looking</button></div>
+ <button class="x" type="button" data-close aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="big" id="dTile"></div>
+ <div class="body">
+  <h3 id="dName"></h3>
+  <p class="meta" id="dMeta"></p>
+  <p class="tag" id="dTag"></p>
+  <div class="acts"><button class="cta btnp" type="button" id="dAdd"></button><button class="ghost btng" type="button" data-close>Keep looking</button></div>
+  <p class="desc" id="dDesc"></p>
+  <p class="parts" id="dParts">What's inside</p>
+  <ul id="dFeat"></ul>
+ </div>
 </div></div>
 
 <div class="scrim" id="gate" hidden><div class="sheet gate" role="dialog" aria-modal="true" aria-labelledby="gName">
- <button class="x" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
- <div class="who"><span class="tile l" id="gTile"></span><div><h3 id="gName"></h3><p class="tag" id="gTag"></p></div></div>
+ <button class="x" type="button" data-close aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="who"><span class="tile" id="gTile"></span><div><h3 class="pt" id="gName"></h3><p class="tag" id="gTag" style="margin-top:6px"></p></div></div>
  <p id="gText"></p>
- <a class="cta" href="/app#/signin?create" id="gCreate" data-signup>Create free account</a>
+ <a class="cta btnp" href="/app#/signin?create" id="gCreate" data-signup>Create free account</a>
  <div class="links"><a href="/app#/signin" id="gSignin" data-signup>Have an account? <b>Sign in</b></a><button type="button" data-close>Keep looking</button></div>
 </div></div>
 
+<!-- The posters' pictures are the app's own icons (Lucide, the same set client/src uses), drawn as SVG by the page. -->
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.453.0/dist/umd/lucide.min.js" defer></script>
 <script>
-(function () {
+// The page runs once the posters' icons have loaded (a deferred script runs before DOMContentLoaded); without them, letters.
+document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -190,31 +232,77 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   // The plugin they were about to add: their hub opens the Plugin Store on it after they sign in (pages/AriseTodo.tsx, TeacherHub.tsx).
   var KEY = "arise-guest-plugin";
 
+  // ── Posters (the app's look, client/src/components/plugin-store/StorePosters.tsx) ──
+  var HEX = /^#[0-9a-f]{6}$/i;
+  function mix(a, b, t) { var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); var c = [16, 8, 0].map(function (s) { var u = (x >> s) & 255, w = (y >> s) & 255; return Math.round(u + (w - u) * t); }); return "#" + c.map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+  /** A poster's two colors: its ground, dark enough that white letters always read, and its picture (posterColors). */
+  function colors(color) {
+    var hex = HEX.test(color) ? color : "#475569", n = parseInt(hex.slice(1), 16);
+    var light = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11;
+    return { ground: mix(hex, "#000000", 0.64), art: light < 62 ? mix(hex, "#ffffff", 0.34) : hex };
+  }
+  /** The largest size a name's longest word fits at, in a poster this wide (posterType). */
+  function type(name, max) {
+    var longest = Math.max.apply(null, String(name).split(/[\s-]+/).map(function (w) { return w.length; }).concat([1]));
+    return "min(" + (name.length > 24 ? Math.round(max * 0.8) : max) + "px, " + (82 / (longest * 0.43)).toFixed(1) + "cqw)";
+  }
+  // Games all carry the same controller in the catalog; on a poster each gets a picture of its own (GAME_ICONS).
+  var GAME_ICONS = { "haven-city": "Building2", "aurora-racers": "Car", "prism-paintball": "Target", "skybound-sprint": "Rocket", "twinlight-run": "Moon", "chime-of-aoren": "Bell",
+    "road-mix": "Route", "road-songs": "Headphones", "road-lyrics": "Mic", "road-movies": "Film", "road-people": "User", "road-history": "Landmark", "road-facts": "Split", "road-roadside": "MapPin",
+    four: "CircleDot", checkers: "Crown", reversi: "Contrast", mancala: "Bean", dots: "Grid3x3", gomoku: "Circle", tictactoe: "Hash", gobble: "Layers", rps: "Scissors", memory: "Copy",
+    ultimate: "Grid3x3", seabattle: "Ship", codebreaker: "KeyRound", nim: "Gem", fifteen: "Calculator", eights: "Spade", gofish: "Fish", pig: "PiggyBank",
+    "word-tiles": "Type", "word-rescue": "Puzzle", "synonym-sprint": "Zap", "sentence-fix": "AlignLeft", spelling: "SpellCheck", "letter-forge": "Combine", "context-clues": "Search", "roots-affixes": "Sprout", "syllable-smash": "Split",
+    "parts-speech": "MessageSquareQuote", "figurative-language": "BookOpen", "reading-detective": "Eye", "sequence-story": "ListOrdered", "analogy-arena": "Scale",
+    "math-duel": "Swords", "pattern-power": "Shapes", "fact-dash": "Gauge", geography: "Globe2", "multiplication-mayhem": "X", "fraction-frenzy": "Divide", "decimal-dash": "Hash", "geometry-grid": "Shapes", "money-math": "Wallet",
+    "time-trial": "Clock3", "estimation-station": "Brain", "science-lab": "FlaskConical", "states-capitals": "Map", "history-hustle": "Landmark" };
+  var SVG = "http://www.w3.org/2000/svg";
+  function iconNode(p) {
+    var L = window.lucide, set = L && (L.icons || L); if (!set) return null;
+    var g = /-game-(.+)$/.exec(p.id || ""), names = [g && GAME_ICONS[g[1]], p.icon, p.icon && p.icon.replace(/2$/, ""), p.kind === "template" ? "Table" : null, "Sparkles"];
+    for (var i = 0; i < names.length; i++) if (names[i] && set[names[i]]) return set[names[i]];
+    return null;
+  }
+  function build(node) {
+    var e = document.createElementNS(SVG, node[0]);
+    Object.keys(node[1] || {}).forEach(function (k) { e.setAttribute(k, String(node[1][k])); });
+    (node[2] || []).forEach(function (c) { e.appendChild(build(c)); });
+    return e;
+  }
+  /** The poster's picture: its icon, huge, in its color; the first letter of its name until the icons have loaded. */
+  function art(p, c, width) {
+    var node = iconNode(p);
+    if (node) {
+      var kids = node[0] === "svg" ? node[2] : node;
+      var s = build(["svg", { xmlns: SVG, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": String(width || 2.6), "stroke-linecap": "round", "stroke-linejoin": "round" }, kids]);
+      s.setAttribute("class", "art"); s.setAttribute("aria-hidden", "true"); s.style.color = c.art; return s;
+    }
+    var l = el("span", "art letter", String(p.name || "?").replace(/^Arise\s+/, "").charAt(0).toUpperCase()); l.setAttribute("aria-hidden", "true"); l.style.color = c.art; return l;
+  }
+  function fade(c, dir) { var f = el("span", "fade"); f.setAttribute("aria-hidden", "true"); f.style.background = "linear-gradient(" + (dir || "to top") + "," + c.ground + " 12%,transparent)"; return f; }
+  /** One poster, with its round Add button and its line underneath. */
+  function poster(p, withLine) {
+    var c = colors(p.color), w = el("div", "pwrap");
+    var b = el("button", "poster"); b.type = "button"; b.style.background = c.ground; b.setAttribute("aria-label", p.name + (p.tagline ? ": " + p.tagline : ""));
+    var nm = el("span", "nm pt"); if (p.kind === "market") nm.append(el("small", null, "@" + p.by)); var t = el("b", null, p.name); t.style.fontSize = type(p.name, 36); nm.append(t);
+    var bd = badge(p); b.append(art(p, c), fade(c), nm); if (bd) b.append(bd);
+    b.addEventListener("click", function () { openDetail(p); });
+    var add = el("button", "add"); add.type = "button"; add.setAttribute("aria-label", "Add " + p.name);
+    add.append(build(["svg", { width: "22", height: "22", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2.8", "stroke-linecap": "round", "aria-hidden": "true" }, [["path", { d: "M12 5v14M5 12h14" }]]]));
+    add.addEventListener("click", function (e) { e.stopPropagation(); picked = p; openGate(p); });
+    w.append(b, add);
+    if (withLine && p.tagline) w.append(el("span", "line", p.tagline));
+    return w;
+  }
+  /** The picture for a plugin's page ("xl") and the sign-up box ("l"). */
   function tile(p, size) {
-    var t = el("span", "tile" + (size ? " " + size : ""));
-    t.style.background = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#6e5ae0";
-    var n = String(p.name || "?").replace(/^Arise\s+/, "");
-    t.textContent = n.charAt(0).toUpperCase();
-    t.setAttribute("aria-hidden", "true");
-    return t;
+    var c = colors(p.color);
+    if (size === "xl") { var big = el("div", "big"); big.style.background = c.ground; big.append(art(p, c, 2.4), fade(c)); big.setAttribute("aria-hidden", "true"); return big; }
+    var t = el("span", "tile"); t.style.background = c.ground; t.append(art(p, c, 2.4)); t.setAttribute("aria-hidden", "true"); return t;
   }
   function money(c) { return c > 0 ? "$" + (c / 100).toFixed(2) : "Free"; }
   function badge(p) { return p.kind === "market" ? el("span", "badge cost", money(p.cents).toUpperCase()) : p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : p.tier === "game" ? el("span", "badge game", "GAME") : null; }
-  function viewBtn(p) { var b = el("button", "view", "View"); b.type = "button"; b.setAttribute("aria-label", "View " + p.name); b.addEventListener("click", function (e) { e.stopPropagation(); openDetail(p); }); return b; }
-  function bigCard(p) {
-    var c = el("div", "big"); c.style.background = "linear-gradient(180deg," + p.color + "1f,#ffffff 58%)";
-    var top = el("div", "top2"); top.append(tile(p, "l"), viewBtn(p));
-    var tx = el("div"); var name = el("b", null, p.name); var bd = badge(p); if (bd) name.append(bd);
-    tx.append(name, el("p", null, p.tagline));
-    c.append(top, tx); c.addEventListener("click", function () { openDetail(p); });
-    return c;
-  }
-  function smallCard(p) {
-    var c = el("div", "small"); var t = el("div", "t"); var name = el("b", null, p.name); var bd = badge(p); if (bd) name.append(bd);
-    t.append(name, el("span", "d", p.kind === "market" ? "@" + p.by + " · " + p.tagline : p.tagline)); c.append(tile(p), t, viewBtn(p));
-    c.addEventListener("click", function () { openDetail(p); });
-    return c;
-  }
+  function bigCard(p) { return poster(p, false); }
+  function smallCard(p) { return poster(p, true); }
   // ── The Marketplace: plugins and templates people sell (server/creatorStore.ts publicMarket), and selling ──
   function market() { return items.filter(function (p) { return p.kind === "market"; }); }
   function sellBanner() {
@@ -228,7 +316,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function drawMarketBlock(v) {
     v.append(shelfHead("Marketplace", "@market")); v.append(sellBanner());
     var list = market(); if (!list.length) return;
-    var g = el("div", "grid3"); list.slice(0, 6).forEach(function (p) { g.append(smallCard(p)); }); v.append(g);
+    var g = el("div", "grid5"); list.slice(0, 12).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
   }
   function drawMarket(v) {
     v.append(sellBanner());
@@ -266,24 +354,26 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium plugins · " + prem }].concat(gm ? [{ id: "@arcade", label: "Arise Arcade · " + gm }] : []).concat([{ id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }]).concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
     list.forEach(function (c) {
       var b = el("button", "chip", c.label); b.type = "button"; b.setAttribute("aria-pressed", String(chip === c.id && !query));
-      b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); toStore(); });
       box.append(b);
     });
   }
+  function toStore() { var t = document.querySelector(".tabs"); if (t && window.scrollY > t.offsetTop) window.scrollTo({ top: t.offsetTop, behavior: "smooth" }); }
   function dayIndex(n) { var d = new Date(); var start = Date.UTC(d.getFullYear(), 0, 0); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - start) / 864e5) % Math.max(1, n); }
   function drawToday(v) {
     var feat = items.filter(function (p) { return p.featured; });
     var pool = feat.length ? feat : items;
     var potd = pool[dayIndex(pool.length)];
-    var wrap = el("div", "today");
-    var hero = el("div", "potd"); hero.style.background = "linear-gradient(135deg," + potd.color + ",#1d1d1f 165%)";
-    hero.append(el("small", null, "Plugin of the day"), el("b", null, potd.name), el("span", null, potd.tagline));
-    var hv = el("button", "view", "View"); hv.type = "button"; hv.addEventListener("click", function () { openDetail(potd); }); hero.append(hv);
-    var panel = el("div", "panel"); panel.append(el("h2", null, "Picked by Arise"));
-    pool.filter(function (p) { return p !== potd; }).slice(0, 4).forEach(function (p) {
-      var r = el("div", "row"); var t = el("div", "t"); t.append(el("b", null, p.name), el("span", null, p.tagline)); r.append(tile(p, "s"), t, viewBtn(p)); panel.append(r);
-    });
-    wrap.append(hero, panel); v.append(wrap);
+    var c = colors(potd.color);
+    var hero = el("button", "hero"); hero.type = "button"; hero.style.background = c.ground; hero.setAttribute("aria-label", "Plugin of the day: " + potd.name);
+    var hb = el("b", "pt", potd.name); hb.style.fontSize = type(potd.name, window.innerWidth > 880 ? 150 : 104);
+    hero.append(art(potd, c, 2.4), fade(c, "to right"), el("small", null, "Plugin of the day"), hb);
+    hero.addEventListener("click", function () { openDetail(potd); });
+    var foot = el("div", "hero-foot"), hv = el("button", "btnp", "View " + potd.name); hv.type = "button"; hv.addEventListener("click", function () { openDetail(potd); });
+    foot.append(el("p", null, potd.tagline), hv);
+    v.append(hero, foot);
+    v.append(shelfHead("Picked by Arise"));
+    var pk = el("div", "grid5"); pool.filter(function (p) { return p !== potd; }).slice(0, 10).forEach(function (p) { pk.append(bigCard(p)); }); v.append(pk);
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; });
     v.append(shelfHead("Premium plugins", "@premium"));
     var g = el("div", "grid5"); prem.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
@@ -292,12 +382,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     shelves().slice(0, 4).forEach(function (s) {
       if (s.id === "Super apps" || s.id === "WorkHub Essentials") return;
       v.append(shelfHead(s.id, s.id));
-      var gg = el("div", "grid3"); items.filter(function (p) { return p.shelf === s.id; }).slice(0, 6).forEach(function (p) { gg.append(smallCard(p)); }); v.append(gg);
+      var gg = el("div", "grid5"); items.filter(function (p) { return p.shelf === s.id; }).slice(0, 12).forEach(function (p) { gg.append(bigCard(p)); }); v.append(gg);
     });
   }
   function shelfHead(title, id) {
     var h = el("h2", "shelf"); h.append(el("span", null, title));
-    var b = el("button", null, "See all →"); b.type = "button"; b.addEventListener("click", function () { chip = id; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    if (!id) return h;
+    var b = el("button", null, "See all"); b.type = "button"; b.setAttribute("aria-label", "See all: " + title); b.addEventListener("click", function () { chip = id; shown = 60; draw(); toStore(); });
     h.append(b); return h;
   }
   function drawList(v, list, title) {
@@ -329,9 +420,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function openDetail(p) {
     picked = p;
     var t = $("#dTile"); t.replaceWith(Object.assign(tile(p, "xl"), { id: "dTile" }));
-    var n = $("#dName"); n.textContent = p.name; var bd = badge(p); if (bd) n.append(bd);
+    var n = $("#dName"); n.textContent = p.name; n.className = ""; var bd = badge(p); if (bd) n.append(bd);
     $("#dTag").textContent = p.tagline; $("#dDesc").textContent = p.description || "";
     var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).concat((p.files || []).map(function (f) { return "Includes " + f; })).forEach(function (f) { ul.append(el("li", null, f)); });
+    $("#dParts").hidden = !ul.children.length;
     if (p.kind === "market") $("#dMeta").textContent = "Marketplace · by @" + p.by + " · " + money(p.cents) + " · checked by Arise";
     else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium plugin" : p.tier === "game" ? "A game in Arise Arcade" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
     $("#dAdd").textContent = p.kind === "market" ? (p.cents > 0 ? "Buy · " + money(p.cents) : "Get " + p.name) : "Add " + p.name;
@@ -376,7 +468,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       });
   }
   load();
-})();
+});
 </script>
+<script src="/site-kit/site.js?v=20261231" defer></script>
 </body>
 </html>
