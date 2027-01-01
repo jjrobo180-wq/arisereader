@@ -22,7 +22,7 @@
 import type { Express, RequestHandler } from "express";
 import {
   answersSearch, boxAround, catsOfTags, cleanPlan, cleanPlanAsk, cleanReviewInput, dedupePlaces, isLocalCat, isPlaceId, authorName, kindWords, kmBetween,
-  nameWords, nearbyQuery, placeFromOsm, placeQuery, placesFromOsm, planPrompt, rankPlaces, rankSearch, ratingSummary, searchIntent, searchQuery, widenSearch,
+  nameWords, nearbyQuery, placeFromOsm, placeQuery, placesFromOsm, planPrompt, quickEnough, rankPlaces, rankSearch, ratingSummary, searchIntent, searchQuery, widenSearch,
   ENOUGH_PLACES, EVERYDAY_CATS, LOCAL_CATS, MAX_PLACES, RADIUS_STEPS, type LocalCat, type Place, type Review,
 } from "../shared/local";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -39,6 +39,9 @@ export type LocalDeps = {
   aiMeter: RequestHandler;
   /** Tests: stand-ins for OpenStreetMap, the words check and Ari. */
   overpass?: (q: string) => Promise<any>;
+  /** How long a first-radius list must wait before any count is good enough to show (default 6 s), and how long the
+   *  app's follow-up ask waits for the fuller list (default 10 s). Tests make them short. */
+  quickAfterMs?: number; followUpWaitMs?: number;
   nominatim?: (url: string) => Promise<any>;
   moderate?: (text: string) => Promise<{ ok: boolean; reason?: string }>;
   plan?: (prompt: string) => Promise<any>;
@@ -109,7 +112,7 @@ async function overpassLive(q: string): Promise<any> {
       // A query that ran out of time or memory still answers 200, with a note and some or none of the places.
       if (/runtime error|timed out|out of memory/i.test(String(j?.remark || ""))) throw new Error(String(j.remark).slice(0, 120));
       return j;
-    }, { stagger: 2500, deadline: 12_000 });
+    }, { stagger: 1500, deadline: 10_000 });
   } catch (e) {
     console.warn("[local] overpass:", String((e as any)?.message || e).slice(0, 400));
     throw new Error(BUSY);
@@ -203,13 +206,17 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
   // Places near a point (rounded to about 1 km) for some kinds, kept a day in memory and in the shared store; a list
   // from the backup counts as new for an hour (Overpass's fuller list replaces it when it comes).
   const HOUR = 3600_000, DAY = 24 * HOUR;
-  type Kept = { places: Place[]; src: "osm" | "nominatim"; at: number; km: number };
-  const fresh = (k: Kept | null | undefined): boolean => !!k && now() - k.at < (k.src === "osm" ? DAY : HOUR);
+  /** `part`: the first radius's list, shown early while the search keeps widening (the full list replaces it). */
+  type Kept = { places: Place[]; src: "osm" | "nominatim"; at: number; km: number; part?: boolean };
+  const fresh = (k: Kept | null | undefined): boolean => !!k && now() - k.at < (k.part ? 2 * 60_000 : k.src === "osm" ? DAY : HOUR);
+  /** The full widening search still running for a place, so the app's follow-up ask gets it instead of a new one. */
+  const widenRun = new Map<string, Promise<Kept>>();
   const near = new Map<string, Kept>(), nearAsking = new Map<string, Promise<Kept>>();
   const keep = (key: string, k: Kept) => {
     const had = near.get(key);
-    if (k.src === "nominatim" && had?.src === "osm" && fresh(had)) return;
+    if ((k.src === "nominatim" || k.part) && had?.src === "osm" && !had.part && fresh(had)) return;
     near.set(key, k);
+    if (k.part) return; // only the full list goes in the shared store
     if (near.size > 2000) for (const x of Array.from(near.keys()).slice(0, 300)) near.delete(x);
     void deps.kv?.set(key, { places: k.places, src: k.src, at: k.at, km: k.km }).catch(() => {});
   };
@@ -235,19 +242,31 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     return dedupePlaces(Array.from(out.values()));
   };
   /** Overpass, wider and wider from `start` km until there are enough places (shared/local.ts widenSearch). */
-  const widening = (kinds: LocalCat[], c: { lat: number; lon: number }, start: number): Promise<Kept> =>
-    widenSearch((km) => overpass(nearbyQuery(kinds, c.lat, c.lon, km, MAX_PLACES)).then((a) => placesFromOsm(a, c, MAX_PLACES * 2, { prefer: kinds })), { start, enough: ENOUGH_PLACES, max: MAX_PLACES, budgetMs: 22_000 })
+  /** The full search, and an early answer: the first radius's list once it's good enough (shared/local.ts
+   *  quickEnough), so the app shows places in seconds while the search keeps widening for the fuller list. */
+  const widening = (kinds: LocalCat[], c: { lat: number; lon: number }, start: number): { full: Promise<Kept>; early: Promise<Kept> } => {
+    const t0 = now();
+    let early!: (k: Kept) => void;
+    const earlyP = new Promise<Kept>((r) => { early = r; });
+    const full = widenSearch((km) => overpass(nearbyQuery(kinds, c.lat, c.lon, km, MAX_PLACES)).then((a) => placesFromOsm(a, c, MAX_PLACES * 2, { prefer: kinds })),
+      { start, enough: ENOUGH_PLACES, max: MAX_PLACES, budgetMs: 18_000, onStep: (r) => { if (quickEnough(r.places.length, now() - t0, deps.quickAfterMs ?? 6000)) early({ places: r.places, src: "osm", at: now(), km: r.km, part: true }); } })
       .then((r): Kept => ({ places: r.places, src: "osm", at: now(), km: r.km }));
+    return { full, early: earlyP };
+  };
   /** Asks the map servers for a fresh list (one ask per place at a time); keeps it when it comes. Without `backup`
    *  (a refresh nobody waits for) only Overpass is asked. */
   const live = (key: string, kinds: LocalCat[], c: { lat: number; lon: number }, start: number, backup = true): Promise<Kept> => {
     if (!nearAsking.has(key)) nearAsking.set(key, (async (): Promise<Kept> => {
-      const main = widening(kinds, c, start);
-      main.then((k) => keep(key, k), () => {}); // even when the backup answers first, the full list is kept for next time
-      if (!backup) return await main;
+      const run = widening(kinds, c, start);
+      widenRun.set(key, run.full);
+      run.full.then((k) => keep(key, k), () => {}).finally(() => { if (widenRun.get(key) === run.full) widenRun.delete(key); }); // even when an early list answers first, the full one is kept for next time
+      if (!backup) return await run.full;
+      // The first of: the full list, or the first radius's list once it's good enough.
+      const main = Promise.race([run.full, run.early]);
+      main.then((k) => { if (k.part) keep(key, k); }, () => {});
       let over = false;
       try {
-        const { value } = await hedged(main, () => byWords(kinds, c, () => over).then((places): Kept => ({ places, src: "nominatim", at: now(), km: BACKUP_KM })), deps.backupAfterMs ?? 5000, (k) => k.places.length > 0);
+        const { value } = await hedged(main, () => byWords(kinds, c, () => over).then((places): Kept => ({ places, src: "nominatim", at: now(), km: BACKUP_KM })), deps.backupAfterMs ?? 4000, (k) => k.places.length > 0);
         if (value.src === "nominatim") keep(key, value);
         return value;
       } catch (e) {
@@ -264,6 +283,11 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     const c = { lat: Math.round(at.lat * 100) / 100, lon: Math.round(at.lon * 100) / 100 };
     const key = `local:n2:${kinds.join(",")}:${c.lat},${c.lon}:${start}`;
     let kept: Kept | undefined = near.get(key);
+    // An early list, and the app's follow-up ask: wait a little for the full list that's still coming.
+    if (kept?.part && widenRun.has(key)) {
+      const full = await Promise.race([widenRun.get(key)!.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), deps.followUpWaitMs ?? 10_000))]);
+      if (full) kept = full;
+    }
     if (!kept || !fresh(kept)) {
       const stored = await shared(key);
       const old: Kept | undefined = [kept, stored].filter((k): k is Kept => !!k).sort((a, b) => b.at - a.at)[0];
@@ -277,7 +301,7 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     if (kept.src === "nominatim" && now() - kept.at > 60_000 && !nearAsking.has(key)) live(key, kinds, c, start, false).catch(() => {});
     // Distances from where this person is, nearest first.
     const places = kept.places.map((p) => ({ ...p, km: Math.round(kmBetween(at, p) * 10) / 10 })).sort((a, b) => a.km - b.km).slice(0, MAX_PLACES);
-    return { places, km: kept.km || start, more: kept.src === "nominatim" };
+    return { places, km: kept.km || start, more: kept.src === "nominatim" || !!kept.part };
   };
 
   app.get("/api/local/nearby", authMiddleware, async (req: any, res) => {

@@ -126,6 +126,13 @@ export function catFromTags(t: Record<string, string>, prefer: LocalCat[] = []):
 export const RADIUS_STEPS = [3, 8, 15, 25];
 /** Widen until at least this many places. */
 export const ENOUGH_PLACES = 40;
+/** Enough places in the first radius to show right away while the search widens in the background (the owner, Jan 1,
+ *  2027: Local Places "takes forever to load"): the list comes in a few seconds instead of after every radius. */
+export const QUICK_PLACES = 12;
+/** Whether a radius's list is good enough to show now: enough places, or any once `waitedMs` is past `patienceMs`. */
+export const quickEnough = (count: number, waitedMs: number, patienceMs = 6000) => count >= QUICK_PLACES || (count > 0 && waitedMs >= patienceMs);
+/** The key a device keeps a list under: the spot rounded to about 100 m, and the kind. */
+export const nearKey = (lat: number, lon: number, cat: string) => `${lat.toFixed(3)},${lon.toFixed(3)}:${cat}`;
 /** At most this many places come back for one search. */
 export const MAX_PLACES = 150;
 
@@ -171,7 +178,8 @@ export function radiusSteps(start = RADIUS_STEPS[0]): number[] {
 }
 /** Asks for places wider and wider (`ask(km)`) until there are `enough`, the steps run out, or the time is up.
  *  Only the first step failing is an error; a later one failing keeps what's found. Nearest first, at most `max`. */
-export async function widenSearch(ask: (km: number) => Promise<Place[]>, opts: { start?: number; enough?: number; max?: number; budgetMs?: number; now?: () => number } = {}): Promise<{ places: Place[]; km: number; steps: number }> {
+export async function widenSearch(ask: (km: number) => Promise<Place[]>, opts: { start?: number; enough?: number; max?: number; budgetMs?: number; now?: () => number;
+  /** Told after each radius, with every place found so far (Local Places answers early with the first usable list). */ onStep?: (r: { places: Place[]; km: number }) => void } = {}): Promise<{ places: Place[]; km: number; steps: number }> {
   const now = opts.now ?? Date.now, t0 = now(), enough = opts.enough ?? ENOUGH_PLACES;
   let found: Place[] = [], km = radiusSteps(opts.start)[0], steps = 0;
   for (const step of radiusSteps(opts.start)) {
@@ -180,6 +188,7 @@ export async function widenSearch(ask: (km: number) => Promise<Place[]>, opts: {
     try { list = await ask(step); } catch (e) { if (!steps) throw e; break; }
     steps++; km = step;
     found = dedupePlaces([...found, ...list]);
+    try { opts.onStep?.({ places: found.slice(0, opts.max ?? MAX_PLACES), km }); } catch { /* a listener's slip never stops the search */ }
     if (found.length >= enough) break;
   }
   return { places: found.sort((a, b) => (a.km ?? 0) - (b.km ?? 0)).slice(0, opts.max ?? MAX_PLACES), km, steps };

@@ -236,10 +236,14 @@ test("routes: Things to do widens until there are 40 places, asks Overpass once 
   const asked: number[] = [];
   const elements = city(120, 20); // a few near, most farther out
   const a = server({ overpass: async (q: string) => { const km = reach(q); asked.push(km); return { elements: q.includes('["tourism"') ? elements.filter((e) => (e.lat - HERE.lat) * 110.574 <= km) : [] }; }, nominatim: async () => [], backupAfterMs: 5000 });
+  // Jan 1, 2027 ("takes forever to load"): the 18 within 3 km show at once, marked more-coming, while it widens.
+  const first = await a.call("GET", `/api/local/nearby?lat=${HERE.lat}&lon=${HERE.lon}&cats=todo`);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(first.body.km, 3); assert.equal(first.body.more, true); assert.ok(first.body.places.length >= 12);
+  // The app's follow-up ask gets the full list from the same search (no new one).
   const r = await a.call("GET", `/api/local/nearby?lat=${HERE.lat}&lon=${HERE.lon}&cats=todo`);
-  assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(asked, [3, 8], "3 km had 18, 8 km had 48: stop there");
-  assert.equal(r.body.km, 8);
+  assert.equal(r.body.km, 8); assert.equal(r.body.more, undefined);
   assert.ok(r.body.places.length >= 40, String(r.body.places.length));
   assert.deepEqual(Array.from(new Set(r.body.places.map((p: any) => p.kind))).sort(), ["Art gallery", "Bowling", "Monument", "Movie theater", "Museum"]);
   assert.ok(r.body.places.every((p: any) => p.cat === "todo"));

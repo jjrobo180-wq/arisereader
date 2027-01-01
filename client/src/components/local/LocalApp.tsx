@@ -21,6 +21,7 @@ import { useAppData } from "@/lib/cloudDocs";
 import {
   EVERYDAY_CATS, LOCAL_CATS, catOf, cleanLocalData, milesText, stopsOn, tripDays,
   type LocalCat, type LocalData, type Place, type Review, type Trip, type TripStop,
+  nearKey,
 } from "@shared/local";
 import "./local.css";
 import LocalDeals from "./LocalDeals";
@@ -53,6 +54,16 @@ const CREDIT = "Places © OpenStreetMap contributors";
 /** A place the app already knows (saved, or a stop in a trip), so it opens even before its details load. */
 const knownPlace = (s: { placeId?: string; name: string; cat: LocalCat; kind?: string; lat?: number; lon?: number }): Place | undefined =>
   s.placeId && typeof s.lat === "number" && typeof s.lon === "number" ? { id: s.placeId, name: s.name, cat: s.cat, kind: s.kind || catOf(s.cat).label, lat: s.lat, lon: s.lon } : undefined;
+
+// Lists kept on this device between visits (the owner, Jan 1, 2027: "takes forever to load"), so opening Local Places
+// shows the last places for the area at once: up to 30 lists, a week each, the newest kept.
+const KEPT_KEY = "arise-local-lists-v1", KEPT_FOR = 7 * 24 * 3600_000, KEPT_MAX = 30;
+function readKept(): [string, { at: number } & Found][] {
+  try { const v = JSON.parse(localStorage.getItem(KEPT_KEY) || "[]"); return Array.isArray(v) ? v.filter((e) => Array.isArray(e) && typeof e[0] === "string" && e[1] && Array.isArray(e[1].places) && Date.now() - e[1].at < KEPT_FOR) : []; } catch { return []; }
+}
+function writeKept(m: Map<string, { at: number } & Found>) {
+  try { localStorage.setItem(KEPT_KEY, JSON.stringify(Array.from(m.entries()).sort((a, b) => b[1].at - a[1].at).slice(0, KEPT_MAX).map(([k, v]) => [k, { at: v.at, places: v.places.slice(0, 60), km: v.km }]))); } catch { /* storage full: this visit only */ }
+}
 
 /** Calls Arise's server; gives up after `timeoutMs` (30 seconds unless said) so nothing spins for ever. */
 function useApi() {
@@ -136,7 +147,7 @@ export default function LocalApp() {
   // Only the newest load or search shows (an older one that finishes late is dropped), and lists already loaded
   // show again at once for 10 minutes, so going between kinds of places is quick.
   const ask = useRef(0);
-  const loaded = useRef(new Map<string, { at: number } & Found>());
+  const loaded = useRef(new Map<string, { at: number } & Found>(readKept()));
   const redo = useRef<(() => void) | null>(null);
   /** `quiet`: a second ask for a fuller list, with the quick list still showing (no spinner, no error). */
   const run = async (key: string, get: () => Promise<Found>, done?: (r: Found) => void, quiet = false) => {
@@ -145,7 +156,7 @@ export default function LocalApp() {
     const later = setTimeout(() => { if (ask.current === n && !quiet) setSlow(true); }, 6000);
     try {
       const r = await get(), list = r.places;
-      if (key && !r.more) loaded.current.set(key, { at: Date.now(), ...r });
+      if (key && !r.more) { loaded.current.set(key, { at: Date.now(), ...r }); writeKept(loaded.current); }
       if (ask.current === n) { setPlaces(list); setReach(r.km); setMoreComing(!!r.more); setShown(PAGE); done?.(r); }
     } catch (e: any) { if (ask.current === n && !quiet) setErr(e.message); if (ask.current === n) setMoreComing(false); }
     finally { clearTimeout(later); if (ask.current === n) { setBusy(false); setSlow(false); } }
@@ -153,10 +164,13 @@ export default function LocalApp() {
   // The server searches 3 km around first and widens (8, 15, 25 km) until it has 40 places or more. When its quick
   // backup answered (the map was busy), it says more are coming and the app asks once more a little later.
   const load = (w: Where, c: LocalCat | "all", again = false, followUp = false) => {
-    const key = `${w.lat.toFixed(3)},${w.lon.toFixed(3)}:${c}`, had = loaded.current.get(key);
+    const key = nearKey(w.lat, w.lon, c), had = loaded.current.get(key);
     setSearched("");
-    if (!again && had && Date.now() - had.at < 10 * 60_000) { ask.current++; setPlaces(had.places); setReach(had.km); setMoreComing(false); setShown(PAGE); setErr(""); setBusy(false); setSlow(false); return; }
-    void run(key, () => api<Found>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}`), (r) => {
+    const show = (h: { places: Place[]; km?: number }) => { ask.current++; setPlaces(h.places); setReach(h.km); setMoreComing(false); setShown(PAGE); setErr(""); setBusy(false); setSlow(false); };
+    if (!again && had && Date.now() - had.at < 10 * 60_000) { show(had); return; }
+    // Kept on this phone from an earlier visit (up to a week): it shows at once, and a fresh list replaces it quietly.
+    if (!again && had && Date.now() - had.at < KEPT_FOR) { show(had); void run(key, () => api<Found>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}`, { timeoutMs: 20_000 }), undefined, true); return; }
+    void run(key, () => api<Found>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}`, { timeoutMs: 20_000 }), (r) => {
       if (!r.more || followUp) return;
       const mine = ask.current;
       setTimeout(() => { if (ask.current === mine) load(w, c, true, true); }, 8000);
