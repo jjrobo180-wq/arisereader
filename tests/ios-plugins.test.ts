@@ -268,3 +268,21 @@ test("15 Night Clock & Sleep Sounds, D and C: sounds you mix, up to three at the
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "nightclock"\) return/);
   assert.match(readFileSync("client/src/lib/nightAlarmPhone.ts", "utf8"), /export async function scheduleAlarm/);
 });
+
+test("16 Personal Trainer Hub, all five: B's dashboard over A's list, E's day by the hour, D's client page and C's chat", async () => {
+  const { weekProgram, workoutLine, stepsAverage, shortCount, weightChange } = await import("../shared/trainerIos");
+  const now = new Date("2026-12-31T12:00:00");
+  const w = (date: string, done?: string) => ({ id: date, name: "Lower A", items: [{ exId: "s", name: "Squat", sets: 5, reps: "5", rest: 90 }, { exId: "r", name: "RDL", sets: 3, reps: "8", rest: 90 }], date, ...(done ? { done } : {}) });
+  assert.deepEqual(weekProgram([w("2027-01-03"), w("2026-12-29", "x"), w("2026-12-27"), w("2026-12-26")], now).map((x) => x.date), ["2026-12-27", "2026-12-29"], "Sunday to Saturday");
+  assert.equal(workoutLine(w("2026-12-29")), "Squat 5×5, RDL 3×8");
+  assert.equal(stepsAverage({ "2026-12-31": 7000, "2026-12-30": 8000, "2026-12-01": 20000 }, 7, now), 7500);
+  assert.equal(shortCount(7240), "7.2k");
+  assert.equal(weightChange([{ date: "2026-12-05", kg: 80 }, { date: "2026-12-30", kg: 81 }], "kg", 30, now), 1);
+  assert.equal(weightChange([{ date: "2026-12-30", kg: 81 }], "lb", 30, now), null);
+  const ios = read("client/src/pages/trainer/TrainerIos.tsx"), app = read("client/src/pages/trainer/TrainerApp.tsx");
+  assert.match(app, /<IosLarge long title="Personal Trainer Hub"/);
+  for (const id of ["tr-today", "tr-unread", "tr-needs-checkin", "tr-schedule", "tr-session", "tr-rings", "tr-week-program", "tr-message", "tr-book", "tr-edit-program", "tr-this-week"]) assert.ok(ios.includes(id), id);
+  assert.match(ios, /\["all", `All \$\{data\.clients\.length\}`\], \["needs", `Needs You/);
+  assert.match(ios, /\["day", "Day"\], \["week", "Week"\], \["month", "Month"\]/);
+  assert.match(read("client/src/pages/trainer/TrainerClient.tsx"), /if \(ios && data && data\.status !== "requested" && !deep\) return <ClientIos/);
+});
