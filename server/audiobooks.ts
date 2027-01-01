@@ -441,10 +441,10 @@ export const groqSpeak: Speaker = async (text, voice) => {
   return Buffer.from(await r.arrayBuffer());
 };
 
-/** Podster Membership: AI transcripts, Ask AI and Voice boost are for members (signed in with their
- *  email; the gate marks req.creator). Everything else in Audiobooks is free. */
-const isMember = (req: any) => !!req.creator;
-const membersOnly = (res: any, what: string) => res.status(402).json({ message: `${what} is part of Podster Membership.`, needSignIn: true, members: true });
+/** No memberships (the owner, Jan 1, 2027: "the todo app now has a single subscription for all the plugins, follow the 5
+ *  ai prompts but everything else should be unlocked"). Downloads, Voice boost and skipping the LibriVox notice are for
+ *  everyone; the AI tools (Ask AI, transcripts, Ask the book, the AI narrator) need an account and count as AI tries
+ *  (haveAiMinutes: the 5 free tries, unlimited on Todo Super App Unlimited; server/routes.ts configureAiMinutes). */
 
 /** Voice boost's audio relay can't be sent a session (an audio player sends no headers), so a member
  *  gets a signed pass for it, good for 12 hours. */
@@ -545,7 +545,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
   registerPodDownloadRoute(app, { prefix, clientIp, passOk: (k) => relayPassOk(relayKey, k, now()) });
 
   app.get(`${prefix}/books/relay-pass`, gate, (req: any, res) => {
-    if (!isMember(req)) return membersOnly(res, "Voice boost");
     res.set("Cache-Control", "no-store").json({ pass: relayPass(relayKey, now()) });
   });
 
@@ -648,7 +647,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
     const id = String(req.params.id || "");
     const ch = Math.floor(Number(req.query.ch)), piece = Math.floor(Number(req.query.piece)) || 0;
     if (!BOOK_ID.test(id) || !(ch >= 0)) return res.status(404).json({ message: "That chapter doesn't exist." });
-    if (!isMember(req)) return membersOnly(res, "The AI transcript");
     if (!opts.transcribe) return res.status(503).json({ message: "Transcripts aren't available right now." });
     try {
       const book = await bookOf(id);
@@ -693,7 +691,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
   app.get(`${prefix}/books/:id/notice`, gate, async (req: any, res) => {
     const id = String(req.params.id || ""), ch = Math.floor(Number(req.query.ch));
     if (!BOOK_ID.test(id) || !(ch >= 0)) return res.status(404).json({ message: "That chapter doesn't exist." });
-    if (!isMember(req)) return membersOnly(res, "Skipping the LibriVox notice");
     if (!opts.transcribe) return res.json({ end: 0 });
     try {
       const book = await bookOf(id);
@@ -721,7 +718,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
     const ch = Math.floor(Number(req.body?.ch)), t = Math.max(0, Number(req.body?.t) || 0);
     const q = String(req.body?.q || "").replace(/\s+/g, " ").trim().slice(0, 300);
     if (!BOOK_ID.test(id) || !(ch >= 0)) return res.status(404).json({ message: "That chapter doesn't exist." });
-    if (!isMember(req)) return membersOnly(res, kind === "recap" ? "Catch me up" : "Ask the book");
     if (kind === "ask" && q.length < 3) return res.status(400).json({ message: "Type a question about the book." });
     if (!opts.ask) return res.status(503).json({ message: "This isn't available right now." });
     if (!(await haveAiMinutes(req, res))) return;
@@ -771,7 +767,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
       if (!s) return res.status(404).json({ message: "The text of this book isn't available." });
       // Starting the AI narrator (play=1) spends the section's minutes of reading (about 900 letters a minute).
       if (req.query.play === "1") {
-        if (!isMember(req)) return membersOnly(res, "The AI narrator");
         if (!(await haveAiMinutes(req, res))) return;
         void spendAi(req, Math.max(1, Math.ceil(s.text.length / 900)), "pod-book-narrator");
         res.set("Cache-Control", "no-store");
@@ -829,7 +824,6 @@ export function registerAudiobookRoutes(app: Express, gate: RequestHandler, opts
   const aiLimit = createAttemptLimiter({ max: 20, windowMs: 10 * 60_000 });
   app.post(`${prefix}/books/ai`, gate, async (req: any, res) => {
     const q = String(req.body?.q || "").replace(/\s+/g, " ").trim().slice(0, 300);
-    if (!isMember(req)) return membersOnly(res, "Ask AI");
     if (q.length < 3) return res.status(400).json({ message: "Describe the kind of book you'd like." });
     if (!opts.ask) return res.status(503).json({ message: "AI search isn't available right now. Try the search box." });
     if (!(await haveAiMinutes(req, res))) return;

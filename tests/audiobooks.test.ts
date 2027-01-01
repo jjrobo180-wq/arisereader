@@ -98,12 +98,10 @@ test("routes: list, book, other readings, AI search (answers matched to real boo
   assert.deepEqual(v.out.versions.map((b: any) => [b.id, b.kind]), [["emma_librivox", "group"], ["emma_2_librivox", "dramatic"]]);
   // The other route ids don't get caught by /books/:id.
   assert.ok(Object.keys(routes).indexOf("GET /api/podscroll/books/audio") < Object.keys(routes).indexOf("GET /api/podscroll/books/:id"));
-  // Ask AI, AI transcripts and Voice boost are for Podster members (signed in: req.creator).
-  const free = await call("POST /api/podscroll/books/ai", { body: { q: "a funny love story" } });
-  assert.equal(free.status, 402);
-  assert.equal(free.out.needSignIn, true);
-  assert.equal((await call("GET /api/podscroll/books/:id/transcript", { params: { id: "emma_librivox" }, query: { ch: "0" } })).status, 402);
-  assert.equal((await call("GET /api/podscroll/books/relay-pass", {})).status, 402);
+  // No memberships (Jan 1, 2027): Voice boost's pass is for anyone; the AI tools answer without a membership too (they
+  // need an account and count as AI tries, which nothing counts in a test: server/aiMinutes.ts).
+  assert.match((await call("GET /api/podscroll/books/relay-pass", {})).out.pass, /^\d+\.[\w-]{32}$/);
+  assert.notEqual((await call("POST /api/podscroll/books/ai", { body: { q: "a funny love story" } })).status, 402);
   const member = { creator: { email: "a@b.c", id: 1 } };
   assert.match((await call("GET /api/podscroll/books/relay-pass", member)).out.pass, /^\d+\.[\w-]{32}$/);
   const ai = await call("POST /api/podscroll/books/ai", { ...member, body: { q: "a funny love story" } });

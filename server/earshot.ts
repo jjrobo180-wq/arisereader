@@ -699,12 +699,14 @@ export type AriseListener = { id: number; email?: string | null; role?: string |
 /** Who a To Do listener is to Podster: the Podster account with their email (made the first time), so their
  *  profile, posts, likes and All Access are the same as in the Podster app; or, with no email on the account,
  *  a listener tied to their To Do account on every device. Students stay students (no social, no explicit). */
-export async function ariseListener(u: AriseListener, device: string, sessions: { forEmail: (email: string, device: string) => Promise<{ id: number; email: string; device: string } | null> } | null): Promise<{ user: any; creator?: { email: string; id: number } }> {
+export async function ariseListener(u: AriseListener, device: string, sessions: { forEmail: (email: string, device: string) => Promise<{ id: number; email: string; device: string } | null> } | null): Promise<{ user: any; creator?: { email: string; id: number }; ariseId?: number }> {
   const role = u.role === "student" ? "student" : "public";
   const name = String(u.displayName || "").split(" ")[0].slice(0, 40);
   const account = u.email && role !== "student" && sessions ? await sessions.forEmail(u.email, device).catch(() => null) : null;
-  if (account) return { user: { id: account.device, role, displayName: name }, creator: { email: account.email, id: account.id } };
-  return { user: { id: `arise-user-${String(Math.max(0, Math.floor(Number(u.id) || 0))).padStart(10, "0")}`, role, displayName: name } };
+  // ariseId: the To Do account itself, so its AI tries are counted even without an email (server/routes.ts).
+  const ariseId = Math.max(0, Math.floor(Number(u.id) || 0));
+  if (account) return { user: { id: account.device, role, displayName: name }, creator: { email: account.email, id: account.id }, ariseId };
+  return { user: { id: `arise-user-${String(ariseId).padStart(10, "0")}`, role, displayName: name }, ariseId };
 }
 /** The visitor's address as Render's proxy saw it (the last X-Forwarded-For entry is the one it added). */
 const clientIp = (req: any) => { const f = String(req.headers["x-forwarded-for"] || "").split(",").map((x) => x.trim()).filter(Boolean); return f[f.length - 1] || String(req.socket?.remoteAddress || ""); };

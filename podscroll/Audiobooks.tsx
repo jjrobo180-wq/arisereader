@@ -143,17 +143,13 @@ function PreviewButton({ playing, pct, onClick, label, small }: { playing: boole
 }
 
 /** One on/off setting with a line on what it does. */
-function Toggle({ on, onClick, title, line, members }: { on: boolean; onClick: () => void; title: string; line: string; members?: boolean }) {
+function Toggle({ on, onClick, title, line }: { on: boolean; onClick: () => void; title: string; line: string }) {
   return <div className="flex items-start justify-between gap-4">
-    <div><p className="flex items-center gap-2 text-sm font-semibold">{title}{members && <MembersTag />}</p><p className="text-xs text-[#606060]">{line}</p></div>
+    <div><p className="flex items-center gap-2 text-sm font-semibold">{title}</p><p className="text-xs text-[#606060]">{line}</p></div>
     <button role="switch" aria-checked={on} aria-label={title} onClick={onClick} className={`relative mt-0.5 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition ${on ? "bg-[#ff6a1f]" : "bg-[#d3d3d3]"}`}><span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-6" : "translate-x-1"}`} /></button>
   </div>;
 }
 
-/** A small "Members" tag on what's part of Podster Membership. */
-function MembersTag() {
-  return <span className="ps-keep rounded-full px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: ACCENT }}>Members</span>;
-}
 
 function Cover({ src, title, className = "" }: { src: string; title: string; className?: string }) {
   const [bad, setBad] = useState(false);
@@ -220,10 +216,10 @@ export function AudiobooksView({ api, pro, onJoin, current, onOpen }: { api: Api
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><BookOpen size={24} strokeWidth={2} />Audiobooks</h1>
         <p className="mt-1 text-sm text-[#606060]">Thousands of classic books, read aloud. Free, with no ads.</p>
       </div>
-      <form role="search" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); if (t && mode === "ai" && !pro) { onJoin(); return; } setTerm(t ? { kind: mode, q: t } : null); }} className="flex w-full max-w-[440px] flex-col gap-2">
+      <form role="search" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); setTerm(t ? { kind: mode, q: t } : null); }} className="flex w-full max-w-[440px] flex-col gap-2">
         <div role="group" aria-label="How to search" className="flex gap-1 self-start rounded-full bg-[#f2f2f2] p-0.5 text-xs font-semibold">
           <button type="button" aria-pressed={!ai} onClick={() => setMode("search")} className={`h-7 rounded-full px-3 ${!ai ? "bg-white shadow-sm" : "text-[#606060]"}`}>Search</button>
-          <button type="button" aria-pressed={ai} onClick={() => setMode("ai")} className={`inline-flex h-7 items-center gap-1 rounded-full px-3 ${ai ? "bg-white shadow-sm" : "text-[#606060]"}`}><Sparkles size={13} />Ask AI{!pro && <MembersTag />}</button>
+          <button type="button" aria-pressed={ai} onClick={() => setMode("ai")} className={`inline-flex h-7 items-center gap-1 rounded-full px-3 ${ai ? "bg-white shadow-sm" : "text-[#606060]"}`}><Sparkles size={13} />Ask AI</button>
         </div>
         <div className="flex items-center">
           <label htmlFor="ps-book-q" className="sr-only">{ai ? "Describe a book you'd like" : "Find a book or author"}</label>
@@ -299,7 +295,7 @@ export function AudiobooksView({ api, pro, onJoin, current, onOpen }: { api: Api
 
 // ---------------- one book ----------------
 
-/** Download a whole book to listen offline (Podster Membership), with progress, or remove it. */
+/** Download a whole book to listen offline (for everyone), with progress, or remove it. */
 function BookDownload({ book }: { book: BookDetail }) {
   useOfflineAudio();
   const d = downloads;
@@ -313,7 +309,6 @@ function BookDownload({ book }: { book: BookDetail }) {
       className="inline-flex h-10 items-center gap-2 rounded-full bg-[#f2f2f2] px-4 text-sm font-semibold hover:bg-[#e5e5e5]" data-testid="ps-book-download">
       {saving ? <Loader2 size={16} className="animate-spin" /> : saved ? <Check size={16} /> : <Download size={16} />}
       {saving ? `Downloading… ${Math.round(st.pct * 100)}% · Stop` : saved ? "Downloaded · Remove" : "Download"}
-      {!saved && !saving && <MembersTag />}
     </button>
     {saved && size > 0 && <span className="text-xs text-[#767676]">{sizeLabel(size)} on this device · plays without a connection</span>}
     {st.status === "error" && <span className="text-xs text-[#b42318]">{st.error}</span>}
@@ -679,7 +674,7 @@ function ReadAlong({ api, pro, onJoin, reading, time, onSeek, onClose, onPauseMa
   // The transcript, 10 minutes at a time, a little before the listener gets there.
   const piece = Math.floor(time / 600);
   useEffect(() => {
-    if (tab !== "transcript" || !pro) return;
+    if (tab !== "transcript") return;
     for (const k of [piece, piece + (time % 600 > 480 ? 1 : 0)]) {
       if (asked.current.has(k) || (k > piece && !txMore)) continue;
       asked.current.add(k);
@@ -713,7 +708,6 @@ function ReadAlong({ api, pro, onJoin, reading, time, onSeek, onClose, onPauseMa
   }, [autoVoice, text]); // eslint-disable-line react-hooks/exhaustive-deps
   const startNarr = (voice: string) => {
     setPicking(false);
-    if (voice !== "device" && !pro) { onJoin(); return; }
     onPauseMain();
     narrator.start(voice, sections, at);
   };
@@ -725,7 +719,7 @@ function ReadAlong({ api, pro, onJoin, reading, time, onSeek, onClose, onPauseMa
     <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-[#ececec] bg-white px-4 py-2">
       <div role="group" aria-label="Read along" className="flex gap-1 rounded-full bg-[#f2f2f2] p-0.5 text-xs font-semibold">
         <button aria-pressed={tab === "text"} onClick={() => setTab("text")} className={`h-7 rounded-full px-3 ${tab === "text" ? "bg-white shadow-sm" : "text-[#606060]"}`}>Book text</button>
-        <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")} className={`inline-flex h-7 items-center gap-1 rounded-full px-3 ${tab === "transcript" ? "bg-white shadow-sm" : "text-[#606060]"}`}><Sparkles size={12} />Transcript{!pro && <MembersTag />}</button>
+        <button aria-pressed={tab === "transcript"} onClick={() => setTab("transcript")} className={`inline-flex h-7 items-center gap-1 rounded-full px-3 ${tab === "transcript" ? "bg-white shadow-sm" : "text-[#606060]"}`}><Sparkles size={12} />Transcript</button>
       </div>
       <button onClick={() => setComfort((v) => !v)} aria-expanded={comfort} aria-label="Text size, typeface and page color" title="Text size, typeface and page color" className={`ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 font-serif text-sm font-semibold ${comfort ? "bg-[#0f0f0f] text-white" : "hover:bg-[#f2f2f2]"}`}>Aa</button>
       {tab === "text" && sec && <span className="flex items-center gap-1">
@@ -751,7 +745,7 @@ function ReadAlong({ api, pro, onJoin, reading, time, onSeek, onClose, onPauseMa
               {picking && <div className="absolute left-0 top-12 z-20 w-[min(92vw,320px)] rounded-2xl border border-[#e5e5e5] bg-white p-2 text-[#0f0f0f] shadow-2xl" style={{ fontFamily: FONTS.sans.css, fontSize: 14 }}>
                 <p className="px-2 pb-1 pt-1 text-xs font-semibold text-[#606060]">AI voices</p>
                 {NARRATORS.map((v) => <button key={v.id} onClick={() => startNarr(v.id)} className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left hover:bg-[#f2f2f2]">
-                  <span><span className="font-semibold">{v.label}</span><span className="ml-2 text-xs text-[#606060]">{v.about}</span></span>{!pro && <MembersTag />}
+                  <span><span className="font-semibold">{v.label}</span><span className="ml-2 text-xs text-[#606060]">{v.about}</span></span>
                 </button>)}
                 <div className="my-1 h-px bg-[#ececec]" />
                 <button onClick={() => startNarr("device")} className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-2 text-left hover:bg-[#f2f2f2]"><span><span className="font-semibold">Standard AI voice</span><span className="ml-2 text-xs text-[#606060]">Free</span></span></button>
@@ -766,13 +760,7 @@ function ReadAlong({ api, pro, onJoin, reading, time, onSeek, onClose, onPauseMa
             <p className="mt-8 text-xs" style={{ color: theme.dim ?? "#767676" }}>The book's original text, from <a href={text.source} target="_blank" rel="noreferrer" className="underline">Project Gutenberg</a> (public domain). The reading may differ a little.</p>
           </article>
       ) : (
-        !pro ? <div className="mx-auto max-w-[420px] py-10 text-center">
-          <Sparkles className="mx-auto" size={26} style={{ color: ACCENT }} />
-          <p className="mt-3 text-base font-semibold">AI transcripts are for Podster members</p>
-          <p className="mt-1 text-sm text-[#606060]">Follow every word as it's read, and tap any line to jump there. The book's own text is free in the Book text tab.</p>
-          <button onClick={onJoin} className="mt-4 h-10 rounded-full px-5 text-sm font-semibold text-white" style={{ background: ACCENT }}>Become a member</button>
-        </div>
-        : <div className="mx-auto max-w-[620px]">
+        <div className="mx-auto max-w-[620px]">
           {!lines.length && !txErr && <div className="flex flex-col items-center gap-2 py-12 text-sm text-[#606060]"><Loader2 className="animate-spin" size={24} />Writing out this part with AI…</div>}
           {txErr && <div className="py-6 text-center text-sm text-[#606060]"><p>{txErr}</p><button onClick={() => { asked.current.clear(); setTxErr(""); setLines([]); }} className="mt-3 h-9 rounded-full bg-[#0f0f0f] px-4 font-semibold text-white">Try again</button></div>}
           {lines.map((l, i) => {
@@ -826,12 +814,7 @@ function AskSheet({ api, pro, onJoin, book, ch, t, onClose }: { api: Api; pro: b
     setBusy(false);
   };
   return <Sheet title="Catch me up · Ask the book" onClose={onClose}>
-    {!pro ? <div className="px-6 py-10 text-center">
-      <Sparkles className="mx-auto" size={26} style={{ color: ACCENT }} />
-      <p className="mt-3 text-base font-semibold">For Podster members</p>
-      <p className="mt-1 text-sm text-[#606060]">Lost the thread? Get a quick recap of the story so far, or ask about anyone or anything in the book, with no spoilers past where you are.</p>
-      <button onClick={onJoin} className="mt-4 h-10 rounded-full px-5 text-sm font-semibold text-white" style={{ background: ACCENT }}>Become a member</button>
-    </div> : <div className="flex min-h-[50dvh] flex-col">
+    {<div className="flex min-h-[50dvh] flex-col">
       <div className="flex-1 space-y-4 px-5 py-4">
         {!talk.length && <div className="text-center">
           <p className="text-sm text-[#606060]">Up to {(() => { const c = book.chapters[ch]; return c ? (c.sub ? `${c.title}: ${c.sub}` : c.title || `Part ${c.n}`) : "here"; })()}, {clock(t)} in. Nothing past here is given away.</p>
@@ -894,7 +877,7 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
   useEffect(() => { const t = setTimeout(() => setRate(speed), 220); return () => clearTimeout(t); }, [speed]);
   useEffect(() => { const a = audio.current; if (!a) return; keepPitch(a); if (Math.abs(a.playbackRate - rate) > 0.001) a.playbackRate = rate; }, [rate]);
   // The sound features need membership (and a browser that can shape sound).
-  const can = pro && bookAudioSupported();
+  const can = bookAudioSupported();
   const boost = listen.boost && can, even = listen.even && can, silence = listen.silence && can, clean = listen.clean && can;
   const shaped = boost || even || silence || clean;
   const pausedAt = useRef(0);
@@ -943,6 +926,8 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
     pass.current = { k: String(b.pass), exp: Number(String(b.pass).split(".")[0]) * 1000 };
     return pass.current.k;
   };
+  // Sound settings on: the pass is ready before the first chapter is tapped.
+  useEffect(() => { if (shaped) void getPass().catch(() => {}); }, [shaped]); // eslint-disable-line react-hooks/exhaustive-deps
   const relayUrl = (c: BookChapter, k: string) => `${API}/api/podscroll/books/audio?u=${encodeURIComponent(c.audio)}&k=${encodeURIComponent(k)}`;
 
   useEffect(() => {
@@ -952,7 +937,7 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
     const seek = () => { if (reading.at > 0) { try { a.currentTime = reading.at; } catch { /* not seekable yet */ } } };
     const start = (src: string) => {
       if (!alive) return;
-      a.src = src; keepPitch(a); a.playbackRate = rate;
+      a.preload = "auto"; a.src = src; keepPitch(a); a.playbackRate = rate;
       a.addEventListener("loadedmetadata", seek, { once: true });
       a.play().catch(() => { setLoading(false); say("Tap play to start the book."); });
     };
@@ -963,7 +948,11 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
     if (local) { a.removeAttribute("crossorigin"); start(local); }
     else if (shaped || routed.current) {
       a.crossOrigin = "anonymous";
-      getPass().then((k) => start(relayUrl(chapter, k))).catch(() => {
+      // The pass is fetched ahead (below), so a tapped chapter starts at once, inside the tap (Safari won't play
+      // a chapter started later, after a wait: it "didn't want to" switch, Jan 1, 2027).
+      const k = pass.current && pass.current.exp > Date.now() + 60_000 ? pass.current.k : "";
+      if (k) start(relayUrl(chapter, k));
+      else getPass().then((k2) => start(relayUrl(chapter, k2))).catch(() => {
         // Not a member any more: play it as it is (a player already routed through the boost can't).
         if (routed.current) say("Sign in again to keep the sound settings on.");
         a.removeAttribute("crossorigin"); start(chapter.audio);
@@ -971,7 +960,7 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
     } else { a.removeAttribute("crossorigin"); start(chapter.audio); }
     claimLockScreen();
     // Skip the LibriVox notice: start where the reading itself starts.
-    if (reading.at === 0 && listen.notice && pro) {
+    if (reading.at === 0 && listen.notice) {
       api(`/api/earshot/books/${encodeURIComponent(book.id)}/notice?ch=${ch}`).then((b) => {
         const end = Number(b?.end) || 0;
         if (alive && end > 0 && a.currentTime < end) a.currentTime = end;
@@ -989,8 +978,6 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
   // Sound settings on: this chapter comes through the server from where it is, and is shaped.
   const setSound = async (patch: Partial<Listen>) => {
     const wantsShape = patch.boost || patch.even || patch.silence || patch.clean;
-    if (patch.notice && !pro) { setSheet(null); say("Skipping the LibriVox notice is part of Podster Membership."); onJoin(); return; }
-    if (wantsShape && !pro) { setSheet(null); say("Sound settings are part of Podster Membership."); onJoin(); return; }
     const next = { ...listen, ...patch };
     setListen(next); ls.set("podscroll.bookListen", JSON.stringify(next));
     const a = audio.current;
@@ -1055,12 +1042,16 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
 
   // The next chapter starts loading in the last two minutes of this one, so it plays without a wait.
   const warmed = useRef("");
+  const warmedHead = useRef("");
   const relayRetried = useRef(false);
   useEffect(() => { relayRetried.current = false; }, [ch, book.id]);
   const stuck = useRef<number | undefined>(undefined);
+  // A few seconds into a chapter, the next one starts its connection too (archive.org takes a moment to answer), so
+  // tapping ahead is quick; the full warm-up still comes in the last two minutes.
   const warmNext = (a: HTMLAudioElement) => {
     const next = book.chapters[ch + 1];
-    if (!next || !a.duration || a.duration - a.currentTime > 120 || warmed.current === next.audio) return;
+    if (!next || !a.duration || a.currentTime < 5 || warmed.current === next.audio) return;
+    if (a.duration - a.currentTime > 120) { if (warmedHead.current !== next.audio) { warmedHead.current = next.audio; try { const w = new Audio(); w.preload = "metadata"; w.muted = true; w.src = next.audio; w.load(); setTimeout(() => { w.removeAttribute("src"); w.load(); }, 60_000); } catch { /* fine */ } } return; }
     warmed.current = next.audio;
     try { const w = new Audio(); w.preload = "auto"; w.muted = true; w.src = next.audio; w.load(); setTimeout(() => { w.removeAttribute("src"); w.load(); }, 150_000); } catch { /* fine */ }
   };
@@ -1163,11 +1154,11 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
         </div>
         <Toggle on={listen.rewind} onClick={() => void setSound({ rewind: !listen.rewind })} title="Smart rewind" line="After a pause, it backs up a few seconds so you don't lose the thread. The longer the pause, the further back." />
         {bookAudioSupported() && <>
-          <Toggle on={boost} members={!pro} onClick={() => void setSound({ boost: !boost })} title="Voice boost" line="Clearer voices and steadier volume. Great for quiet readers and the car." />
-          <Toggle on={even} members={!pro} onClick={() => void setSound({ even: !even })} title="Even volume" line="Quiet readers and loud ones come out at about the same level, chapter to chapter." />
-          <Toggle on={listen.notice && pro} members={!pro} onClick={() => void setSound({ notice: !(listen.notice && pro) })} title="Skip the LibriVox notice" line="Each chapter starts where the reading starts, past “This is a LibriVox recording…”." />
-          <Toggle on={clean} members={!pro} onClick={() => void setSound({ clean: !clean })} title="Clean up background noise" line="Cuts hiss, hum and room rumble, and quiets the noise between words. Best for older home recordings." />
-          <Toggle on={silence} members={!pro} onClick={() => void setSound({ silence: !silence })} title="Skip silences" line="Long pauses between sentences go by quickly. Slow readers get easier to follow, at the same voice speed." />
+          <Toggle on={boost} onClick={() => void setSound({ boost: !boost })} title="Voice boost" line="Clearer voices and steadier volume. Great for quiet readers and the car." />
+          <Toggle on={even} onClick={() => void setSound({ even: !even })} title="Even volume" line="Quiet readers and loud ones come out at about the same level, chapter to chapter." />
+          <Toggle on={listen.notice} onClick={() => void setSound({ notice: !listen.notice })} title="Skip the LibriVox notice" line="Each chapter starts where the reading starts, past “This is a LibriVox recording…”." />
+          <Toggle on={clean} onClick={() => void setSound({ clean: !clean })} title="Clean up background noise" line="Cuts hiss, hum and room rumble, and quiets the noise between words. Best for older home recordings." />
+          <Toggle on={silence} onClick={() => void setSound({ silence: !silence })} title="Skip silences" line="Long pauses between sentences go by quickly. Slow readers get easier to follow, at the same voice speed." />
         </>}
         <div className="flex gap-2 md:hidden">
           <button onClick={() => go(ch - 1)} disabled={ch === 0} className="h-10 flex-1 rounded-full bg-[#f2f2f2] text-sm font-semibold disabled:opacity-40">Previous chapter</button>

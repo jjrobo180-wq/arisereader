@@ -52,7 +52,8 @@ test("Podster AI spends the same 60 minutes as Notes, then stops with an All Acc
     const r2 = reply();
     assert.equal(await haveAiMinutes({ acct: 7 }, r2), false);
     assert.equal(r2.code, 402);
-    assert.match(r2.body.message, /shared by Arise Notes and Podster.*Todo Super App Unlimited gives you 1,500/);
+    // Jan 1, 2027: Podster's AI counts as the 5 free AI tries (server/routes.ts), so the note says so.
+    assert.match(r2.body.message, /5 free tries of the AI.*Todo Super App Unlimited/);
   } finally { configureAiMinutes(null); }
 });
 

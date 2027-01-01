@@ -2078,6 +2078,7 @@ export async function registerRoutes(
   // the signed-in Arise user, or (in the Podster app) the Arise account with the Podster sign-in's email.
   configureAiMinutes({
     accountOf: async (req: any) => {
+      if (Number.isSafeInteger(req.ariseId) && req.ariseId > 0) return req.ariseId;
       const email = typeof req.creator?.email === "string" ? req.creator.email.trim().toLowerCase() : "";
       if (email) {
         const { data } = await getAdminSupabase().from("users").select("id").ilike("email", email.replace(/[\\%_]/g, "\\$&")).limit(1);
@@ -2086,8 +2087,10 @@ export async function registerRoutes(
       const id = Number(req.user?.id);
       return Number.isSafeInteger(id) && id > 0 ? id : null;
     },
-    left: (id) => notesMinutes.left(id),
-    spend: (id, m, kind) => notesMinutes.spend(id, m, kind),
+    // Podster's AI counts as AI tries, like every other AI in the app (the owner, Jan 1, 2027: "follow the 5 ai
+    // prompts"): 5 free tries in all, unlimited on Todo Super App Unlimited; admins are never counted.
+    left: async (id) => { const u = await storage.getUser(id); if (!u) return 0; const use = await plans.aiUsage(u); return use.admin || use.unlimited ? 1_000_000 : use.left; },
+    spend: async (id) => { const u = await storage.getUser(id); if (!u) return; const use = await plans.aiUsage(u); if (!use.admin) await plans.countAiUse(u, use.trial); },
   });
   // Ad-free Podster is part of Todo Super App Unlimited. In To Do the listener is the Arise account; in the Podster
   // app it's the Arise account with the same email as the person's Podster sign-in.
