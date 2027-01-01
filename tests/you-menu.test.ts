@@ -11,7 +11,7 @@ test("no ⋯ beside the name on a phone with the tab bar; You has every item, th
   assert.match(work, /<div className=\{tabBar && !osOn \? "hidden md:contents" : "contents"\}>\s*<HubMoreMenu testId="hub-more"/);
   for (const s of [life, work]) assert.match(s, /you=\{moreGroups\.flatMap\(\(g\) => g\.items\)\} groups=\{moreGroups\}/);
   assert.match(bar, /\{status \?\? "Account and settings"\}/);
-  assert.match(bar, /\{g\.title && <p className="px-3 pb-0\.5 pt-2 text-\[11px\] font-bold uppercase/);
+  assert.match(bar, /\{g\.title && <h3 className="set-label">\{g\.title\}<\/h3>\}/, "the headings, over the grouped cards (Dec 31, 2026)");
 });
 
 test("the hub's whole name fits on a phone (Dec 3, 2026, prototype 1): smaller name, a little less space around the switch", () => {

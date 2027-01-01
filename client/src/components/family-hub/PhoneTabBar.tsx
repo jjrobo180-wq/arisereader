@@ -4,7 +4,9 @@
 import { WALLPAPERS, wallpaperOf } from "@shared/launcher";
 import { useEffect, useRef, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
-import { CheckSquare, Home, LayoutGrid, Plus, ShoppingBag, Sparkles, X } from "lucide-react";
+import { CheckSquare, ChevronRight, Home, LayoutGrid, Plus, ShoppingBag, Sparkles } from "lucide-react";
+import { settingsSheetGroups, sheetSwitch } from "./settingsSheet";
+import "./settingsSheet.css";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
 import { useAiOff } from "@/lib/aiOff";
 import { initialsOf } from "@shared/spotlight";
@@ -18,7 +20,7 @@ export const OPEN_AI_EVENT = "arise-ai-open";
 export const CLOSE_STORE_EVENT = "arise:close-store";
 const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
-export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
+export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean; /** On or off, for the settings that switch. */ on?: boolean };
 
 /** Every look draws the same floating black bar (Dec 31, 2026). */
 const FLOATING_BAR = true;
@@ -66,7 +68,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     return () => document.removeEventListener("keydown", esc);
   }, [youOpen, setYouOpen]);
   const initial = (name.trim()[0] || "Y").toUpperCase();
-  // Marquee keeps the full You sheet, by day and at night, in its own colors (marquee.css); its bar is the lighter
+  // Marquee keeps the full settings sheet, by day and at night (the grouped cards, settingsSheet.css); its bar is the lighter
   // black at night so it shows on the black page.
   const darkYou = look === "night" || (night && look === "lilac") || (night && look === "spotlight");
   const liftBar = darkYou || (night && look === "marquee");
@@ -210,12 +212,14 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     </div>}
     {youOpen && look !== "finder" && !darkYou && <div className={`fixed inset-0 z-[490] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0 bg-slate-950/35" onClick={() => setYouOpen(false)} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={simple ? "More" : "You"} data-simple-more={simple ? "" : undefined} className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl">
-        <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
-        <div className="flex items-center gap-3 px-2 pb-2 pt-3">
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2c2c2e] text-lg font-black text-white">{initial}</span>
-          <div className="min-w-0 flex-1"><p className="truncate text-base font-extrabold text-slate-900">{name || "You"}</p><p className="text-xs text-slate-500" data-testid={id("you-status")}>{status ?? "Account and settings"}</p></div>
-          <button type="button" onClick={() => setYouOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+      {/* The settings sheet, grouped cards (the owner, Dec 31, 2026: "I like 2"): settingsSheet.ts and .css. */}
+      <div role="dialog" aria-modal="true" aria-label={simple ? "More" : "Settings"} data-simple-more={simple ? "" : undefined} data-night={night ? "" : undefined} className="set-sheet" data-testid={id("settings-sheet")}>
+        <div className="set-grab" aria-hidden />
+        <div className="set-top"><span aria-hidden /><h2 className="set-title">{simple ? "More" : "Settings"}</h2>
+          <button type="button" onClick={() => setYouOpen(false)} className="set-done" data-testid={id("you-done")}>Done</button></div>
+        <div className="set-card set-me">
+          <span className="set-avatar" aria-hidden>{initial}</span>
+          <span className="min-w-0"><span className="set-name">{name || "You"}</span><span className="set-status" data-testid={id("you-status")}>{status ?? "Account and settings"}</span></span>
         </div>
         {/* Arise OS: pick the background, right here (the owner, Dec 29, 2026: "allow users to change backgrounds"). */}
         {launcher && onWallpaper && <div className="launch-walls" data-testid={id("wallpapers")}>
@@ -223,18 +227,19 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
           <div className="launch-walls-row">{WALLPAPERS.map((w) => <button key={w.id} type="button" className="launch-wall-pick" aria-pressed={wallpaperOf(wallpaper).id === w.id} onClick={() => { haptic("selection"); onWallpaper(w.id); }} data-testid={id(`wallpaper-${w.id}`)}>
             <span style={{ background: w.base, ...({ "--wall-a": w.a, "--wall-b": w.b } as Record<string, string>) }} aria-hidden /><span>{w.name}</span></button>)}</div>
         </div>}
-        {(sheetGroups ?? [{ title: "", items: you }]).map((g, gi) => <div key={g.title || gi} className={gi ? "mt-1 border-t border-slate-100 pt-1" : ""}>
-          {g.title && <p className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>}
-          <ul className="space-y-0.5">
-          {g.items.map((item) => <li key={item.id}>
-            <button type="button" onClick={() => { setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)}
-              className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold hover:bg-slate-50 ${item.danger ? "text-rose-600" : "text-slate-800"}`}>
-              <span className={`[&_svg]:h-5 [&_svg]:w-5 ${item.danger ? "text-rose-500" : "text-slate-500"}`}>{item.icon}</span>
-              <span className="min-w-0"><span className="block truncate">{item.label}</span>{item.detail && <span className="block truncate text-xs font-normal text-slate-500">{item.detail}</span>}</span>
+        {settingsSheetGroups(sheetGroups ?? [{ title: "", items: you }]).map((g, gi) => <section key={g.title || gi} className="set-group">
+          {g.title && <h3 className="set-label">{g.title}</h3>}
+          <ul className="set-card">
+          {g.items.map((item) => { const sw = sheetSwitch(item); return <li key={item.id}>
+            <button type="button" role={sw ? "switch" : undefined} aria-checked={sw ? sw.on : undefined} onClick={() => { if (!sw?.stay) setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)}
+              className={`set-row ${item.danger ? "set-danger" : ""}`}>
+              <span className="set-icon" aria-hidden>{item.icon}</span>
+              <span className="set-line"><span className="set-text">{sw ? sw.label : item.label}</span>
+                {sw ? <span className="set-switch" data-on={sw.on ? "" : undefined} aria-hidden><span /></span> : !item.danger && <ChevronRight className="set-chev" strokeWidth={2.6} aria-hidden />}</span>
             </button>
-          </li>)}
+          </li>; })}
           </ul>
-        </div>)}
+        </section>)}
       </div>
     </div>}
   </>;
