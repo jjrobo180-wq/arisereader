@@ -1,0 +1,10 @@
+look classic: none
+ok   classic home
+ok   classic edit
+ok   classic edit-scrolled
+ok   classic bell
+look tile: none
+ok   tile home
+ok   tile edit
+ok   tile edit-scrolled
+ok   tile bell
