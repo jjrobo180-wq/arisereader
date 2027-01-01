@@ -34,3 +34,13 @@ test("Back never goes round in a circle", () => {
   for (const p of ["/eye-gaze-games", "/eye-gaze-farm", "/eye-gaze-games", "/eye-gaze-farm", "/eye-gaze-games"]) t = step(t, p);
   assert.deepEqual(t, ["/eye-gaze-home", "/eye-gaze-games"]);
 });
+
+test("the floating Back never covers the screen's own Back arrow or anything else at the top (the owner, Dec 31, 2026)", () => {
+  const c = read("client/src/components/NativeBack.tsx");
+  // A left arrow or chevron counts as the screen's own Back, not only the word "Back".
+  assert.match(c, /svg\.lucide-arrow-left, svg\.lucide-chevron-left/);
+  // Anything the screen has where the Back would sit keeps it away: a control, words or a picture.
+  assert.match(c, /r\.left < pill\.right && r\.right > pill\.left && r\.top < pill\.bottom && r\.bottom > pill\.top/);
+  assert.match(c, /document\.elementsFromPoint\(x, y\)/);
+  assert.match(c, /function showsSomething\(el: Element\)/);
+});

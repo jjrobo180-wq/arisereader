@@ -73,16 +73,53 @@ export default function NativeBack() {
   </button>;
 }
 
-/** A Back the screen shows itself, near the top and visible (not this component's own button). */
-function hasOwnBack(): boolean {
-  const els = document.querySelectorAll<HTMLElement>('button, a, [role="button"]');
+/** Where this component's own Back sits: top left, just under the clock (about 110 by 40). */
+function pillBox(): { left: number; top: number; right: number; bottom: number } {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:var(--sat,env(safe-area-inset-top,0px));left:0;width:0;height:0;visibility:hidden";
+  document.body.appendChild(probe);
+  const sat = probe.getBoundingClientRect().top;
+  probe.remove();
+  return { left: 8, top: sat + 6, right: 8 + 112, bottom: sat + 6 + 40 };
+}
+
+/** A Back the screen shows itself near the top (words, a label, or an arrow or chevron pointing left), or anything
+ *  the screen would have under this component's Back. Either way the floating Back stays away: it used to sit on
+ *  top of a screen's own Back arrow and its header buttons (the owner, Dec 31, 2026: "a fix for all pages"). The
+ *  swipe in from the left edge still goes back. */
+export function hasOwnBack(): boolean {
+  const pill = pillBox();
+  const els = document.querySelectorAll<HTMLElement>('button, a, [role="button"], input, select, textarea, [role="tab"]');
   for (const el of Array.from(els)) {
-    if (el.dataset.testid === "native-back") continue;
-    const label = `${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`.trim();
-    // "Back", "Back to games", or a screen's own "Home" at the top (where this button would go).
-    if (!/^(back|go back|← ?back|back to\b|home\b)/i.test(label) && !/\b(back|home)\b/i.test(el.getAttribute("aria-label") || "")) continue;
+    if (el.dataset.testid === "native-back" || el.closest('[data-testid="native-back"]')) continue;
     const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && r.top < 140 && r.bottom > 0 && getComputedStyle(el).visibility !== "hidden") return true;
+    if (!(r.width > 0 && r.height > 0) || r.bottom <= 0) continue;
+    const css = getComputedStyle(el);
+    if (css.visibility === "hidden" || css.display === "none" || Number(css.opacity) === 0) continue;
+    // Something of the screen's own would be covered.
+    if (r.left < pill.right && r.right > pill.left && r.top < pill.bottom && r.bottom > pill.top) return true;
+    if (r.top >= 160) continue;
+    const aria = `${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""}`;
+    const label = `${aria} ${el.textContent || ""}`.trim();
+    // "Back", "Back to games", a screen's own "Home", or an arrow or chevron pointing left.
+    if (/^(back|go back|← ?back|back to\b|←|‹|home\b)/i.test(label) || /\b(back|home|return)\b/i.test(aria)) return true;
+    if (el.querySelector("svg.lucide-arrow-left, svg.lucide-chevron-left, svg.lucide-move-left, svg.lucide-circle-arrow-left, svg.lucide-undo-2")) return true;
   }
+  // Words, a picture or a control of the screen's own right where the Back would go.
+  const spots: Array<[number, number]> = [];
+  for (const x of [pill.left + 8, (pill.left + pill.right) / 2, pill.right - 6]) for (const y of [pill.top + 6, (pill.top + pill.bottom) / 2, pill.bottom - 6]) spots.push([x, y]);
+  for (const [x, y] of spots) {
+    const under = document.elementsFromPoint(x, y).find((e) => !(e as HTMLElement).closest?.('[data-testid="native-back"]'));
+    if (under && showsSomething(under)) return true;
+  }
+  return false;
+}
+
+/** Whether an element draws something a person would miss if covered: its own words, a picture or a control. */
+function showsSomething(el: Element): boolean {
+  if (el === document.body || el === document.documentElement || el.id === "root") return false;
+  if (el.closest('button, a, [role="button"], input, select, textarea, label')) return true;
+  if (/^(IMG|SVG|VIDEO|CANVAS|PICTURE)$/i.test(el.tagName) || el.closest("svg")) return true;
+  for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && (n.textContent || "").trim()) return true;
   return false;
 }
