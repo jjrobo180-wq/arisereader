@@ -440,7 +440,7 @@ function Choices<T extends string>({ value, options, onPick }: { value: T; optio
   return <div className="flex flex-wrap gap-2">{options.map(([v, label]) => <div key={v || "off"} className="min-w-[30%] flex-1"><Pill wide on={value === v} onClick={() => onPick(v)}>{label}</Pill></div>)}</div>;
 }
 function ModeCards({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
-  const opts: [Mode, string, string][] = [["date", "Same date, every year", "On November 29, see what happened on November 29 in 1939, 1940, 1941 and on."], ["real", "Real time, from day 1", "Start on September 1, 1939 and live the war one day at a time, for six years."]];
+  const opts: [Mode, string, string][] = [["date", "Same date, every year", "On November 29, see what happened on November 29 in 1939, 1940, 1941 and on."], ["real", "Real time, on today's date", "Live the war on the same date as today, one day at a time: January 1 is January 1, 1940, and each year you move a year further through the war."]];
   return <div className="space-y-2">{opts.map(([v, t, b]) => <button key={v} type="button" onClick={() => onPick(v)} aria-pressed={mode === v} className="block w-full rounded-2xl border bg-white p-4 text-left" style={{ borderColor: mode === v ? RED : undefined, borderWidth: mode === v ? 2 : 1 }}><span className="block text-[15px] font-bold text-slate-900">{t}</span><span className="mt-1 block text-[13.5px] leading-relaxed text-slate-600">{b}</span></button>)}</div>;
 }
 
@@ -454,7 +454,7 @@ function Setup({ p, today, onDone }: { p: WarProfile; today: string; onDone: (pa
     <Label>How to follow it</Label><ModeCards mode={mode} onPick={setMode} />
     <Label>How much detail</Label><Choices value={level} options={[["family", "Family-friendly"], ["full", "Full history"]]} onPick={setLevel} />
     <Label>Send me the day's story at</Label><Choices value={time} options={TIMES} onPick={setTime} />
-    <RedButton onClick={() => onDone({ mode, level, time, start: mode === "real" ? today : p.start || today })} testId="wartime-start" className="mt-6">{mode === "date" ? `Start with ${monthDay(today)}` : "Start on Day 1"}</RedButton>
+    <RedButton onClick={() => onDone({ mode, level, time, start: mode === "real" ? today : p.start || today })} testId="wartime-start" className="mt-6">{mode === "date" ? `Start with ${monthDay(today)}` : `Start on ${monthDay(today)}`}</RedButton>
   </div>;
 }
 
@@ -465,8 +465,7 @@ function SettingsSheet({ p, today, onClose, onMode, onLevel, onTime, canRemind }
       <div className="flex items-center justify-between"><h2 className="text-[22px] font-extrabold text-slate-900">Wartime settings</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700"><X className="h-5 w-5" /></button></div>
       <Label>How to follow it</Label><ModeCards mode={p.mode} onPick={(m) => onMode(m, m === "real" && !p.start ? today : undefined)} />
       {p.mode === "real" && <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => onMode("real", today)} className={plain}>Start over at Day 1 today</button>
-        <button type="button" onClick={() => onMode("real", startFor(`1939-${today.slice(5)}` >= "1939-09-01" ? `1939-${today.slice(5)}` : `1940-${today.slice(5)}`, today))} className={plain}>Match today's date</button>
+        <button type="button" onClick={() => onMode("real", today)} className={plain}>Start over in {`1939-${today.slice(5)}` >= "1939-09-01" ? 1939 : 1940}</button>
       </div>}
       <Label>How much detail</Label><Choices value={p.level} options={[["family", "Family-friendly"], ["full", "Full history"]]} onPick={onLevel} />
       <Label>Send me the day's story at</Label>

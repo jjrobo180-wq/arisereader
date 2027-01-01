@@ -1,5 +1,6 @@
 // Wartime: relive World War II on the same day it happened. On November 29 it tells November 29 in 1939, 1940,
-// 1941 and on; in real-time mode it starts on September 1 and moves one war day per real day. Everything here is
+// 1941 and on; in real-time mode the war date always has today's date (January 1 is January 1, 1940), and it moves
+// a day every real day and a year every real year, whether or not the app was opened. Everything here is
 // plain logic over the library (shared/wartimeEvents.ts), so the app, the server and the tests agree.
 // Drawn by client/src/components/Wartime.tsx (LifeHub, FamilyHub and WorkHub); the profile is kept on the
 // account by server/wartime.ts.
@@ -160,13 +161,24 @@ export function promptFor(story: YearStory): string {
 
 /* ---------------- real-time mode ---------------- */
 
-/** In real time, the war date for today: the day you started is September 1, 1939, and it moves a day a day. */
+/** The first war year that has this month and day (September 1 on is 1939, anything before is 1940). */
+const firstWarYear = (md: string) => (`1939-${md}` >= WAR_START ? 1939 : 1940);
+const realDay = (y: number, md: string) => (isDay(`${y}-${md}`) && `${y}-${md}`.slice(5) === md && new Date(at(`${y}-${md}`)).toISOString().slice(5, 10) === md ? `${y}-${md}` : `${y}-${md.slice(0, 3)}28`);
+/** In real time, the war date for today: always today's month and day (the owner, Jan 1, 2027: "it should follow each
+ *  day in real time ... even if the user doesn't keep track daily"). The day you started is that date in the war's
+ *  first year that has it (November 29 is November 29, 1939; January 1 is January 1, 1940), and a year later it's a
+ *  year later in the war. It goes by the calendar, so days the app wasn't opened still count. */
 export function realTimeDate(start: string, today: string): string {
   if (!isDay(start) || !isDay(today)) return WAR_START;
-  return warDate(Math.max(0, daysBetween(start, today)) + 1);
+  const shift = firstWarYear(start.slice(5)) - +start.slice(0, 4);
+  const d = realDay(+today.slice(0, 4) + shift, today.slice(5));
+  return d < WAR_START ? WAR_START : d > WAR_END ? WAR_END : d;
 }
-/** The start date that puts today on a given war date (for "start today on day 1", or catching up to a date). */
-export const startFor = (warDateWanted: string, today: string) => addDays(today, -((warDay(warDateWanted) ?? 1) - 1));
+/** The start date that puts today in a given war year (today's month and day, in the year of `warDateWanted`). */
+export function startFor(warDateWanted: string, today: string): string {
+  const md = today.slice(5), wanted = isDay(warDateWanted) ? +warDateWanted.slice(0, 4) : firstWarYear(md);
+  return realDay(+today.slice(0, 4) - (wanted - firstWarYear(md)), md);
+}
 
 /* ---------------- your profile ---------------- */
 

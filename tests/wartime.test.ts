@@ -71,11 +71,16 @@ test("family-friendly leaves out the hardest days", () => {
   assert.deepEqual(turningPoints(12).map((e) => e.d), ["1941-12-05", "1941-12-07", "1941-12-08", "1944-12-16"]);
 });
 
-test("real-time mode: the day you start is September 1, 1939", () => {
+test("real-time mode: always today's date, a day a day and a year a year, opened or not", () => {
   assert.equal(realTimeDate("2026-09-01", "2026-09-01"), "1939-09-01");
   assert.equal(realTimeDate("2026-09-01", "2026-11-29"), "1939-11-29");
+  assert.equal(realTimeDate("2026-11-29", "2027-01-01"), "1940-01-01", "started November 29: New Year's Day is January 1, 1940");
+  assert.equal(realTimeDate("2027-01-01", "2027-01-01"), "1940-01-01", "starting on January 1 starts in 1940");
+  assert.equal(realTimeDate("2026-11-29", "2027-12-07"), "1940-12-07");
+  assert.equal(realTimeDate("2026-11-29", "2028-12-07"), "1941-12-07");
+  assert.equal(realTimeDate("2026-11-29", "2032-02-29"), "1945-02-28", "a leap day the war year doesn't have");
   assert.equal(realTimeDate("2026-09-01", "2040-01-01"), WAR_END, "stops at the end");
-  assert.equal(realTimeDate(startFor("1941-12-07", "2026-11-29"), "2026-11-29"), "1941-12-07");
+  assert.equal(realTimeDate(startFor("1941-12-07", "2026-11-29"), "2026-11-29"), "1941-11-29", "jump to a year, keeping today's date");
 });
 
 test("profile: cleaned, merged across devices, streaks", () => {
