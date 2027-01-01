@@ -4,7 +4,8 @@
 // Sleep and the rest are the screens they always were (FitApp.tsx opens them).
 import { MindExtras, YogaExtras } from "./FitYogaPlus";
 import { ClipboardList as ClipboardListApp, Star, Trophy as TrophyApp } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
+import { YogaIos } from "./YogaIos";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -15,7 +16,7 @@ import { SESSION_BY_ID, nextC25K, sessionMins, sessionsIn, type Session, type Se
 import { TIMER_PRESETS, timerSecs, timerSession, type IntervalTimer } from "@shared/fitTimers";
 import { readiness } from "@shared/fitReadiness";
 import { BODY_PARTS, PART_NAME, recovery } from "@shared/fitRecovery";
-import { AppName, Btn, C, Card, Field, Ring, Sheet, Title, display, fmtDur, fmtNum, haptic, inputCls, inputStyle, stagger } from "./fitUi";
+import { AppName, Btn, C, Card, Field, FitTitleCtx, Ring, Sheet, Title, display, fmtDur, fmtNum, haptic, inputCls, inputStyle, stagger } from "./fitUi";
 import { CoverCard } from "./FitVideo";
 import { SessionPlayer } from "./FitSession";
 import { CounterCard, CounterScreen, FollowAlong } from "./FitMindExtras";
@@ -183,7 +184,15 @@ function pick(kind: GuidedKind, data: FitData, list: Session[], done: Set<string
   return list.find((x) => x.id === id) ?? list[0];
 }
 
-export function GuidedApp({ kind, data, update, say, inline, onClose }: { kind: GuidedKind; data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void }) {
+type GuidedProps = { kind: GuidedKind; data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void };
+/** Yoga on its own (a tracker in a hub) is the owner's pick: D as home, C as the menu (YogaIos.tsx, Dec 31, 2026). */
+export function GuidedApp(props: GuidedProps) {
+  const title = useContext(FitTitleCtx);
+  if (props.kind === "yoga" && props.inline && title === "Yoga") return <YogaIos data={props.data} update={props.update} say={props.say} />;
+  return <GuidedSheet {...props} />;
+}
+
+function GuidedSheet({ kind, data, update, say, inline, onClose }: GuidedProps) {
   const k = KIND[kind];
   const list = sessionsIn(k.cat);
   const [len, setLen] = useState<"all" | "short" | "mid" | "long">("all");

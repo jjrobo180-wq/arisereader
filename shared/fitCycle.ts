@@ -76,3 +76,18 @@ export function cycleReminders(c: FitCycle | undefined, s: CycleSummary, today: 
   if (c?.remindFertile && s.fertileStart && s.fertileStart > today) out.push({ id: 950_003, date: s.fertileStart, title: "Fertile window starts today", body: `Through ${new Date(`${s.fertileEnd}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" })}. An estimate, not birth control.` });
   return out;
 }
+
+// ── The owner's pick, layout D (Dec 31, 2026): the cycle as a ring with where you are today ──
+export type RingArc = { from: number; to: number; kind: "period" | "follicular" | "fertile" | "luteal" };
+/** The ring's arcs, as fractions of the cycle from day 1 at the top, and today's place on it (null before any period). */
+export function cycleRing(s: { cycleLength: number; periodLength: number; lastStart: string | null; dayOfCycle: number | null; fertileStart: string | null; fertileEnd: string | null }): { arcs: RingArc[]; at: number | null } {
+  const L = Math.max(15, s.cycleLength), P = Math.min(Math.max(1, s.periodLength), L - 1);
+  const dayOf = (d: string | null) => (d && s.lastStart ? Math.round((Date.parse(`${d}T12:00:00`) - Date.parse(`${s.lastStart}T12:00:00`)) / 864e5) % L : null);
+  // The fertile window: from the prediction when there is one, else the usual days 10 to 15 of a cycle, scaled.
+  let fs = dayOf(s.fertileStart), fe = dayOf(s.fertileEnd);
+  if (fs === null || fe === null || fe < fs || fs < P) { fs = Math.round(L - 14 - 5); fe = Math.round(L - 14); }
+  fs = Math.max(P, fs); fe = Math.min(L - 1, Math.max(fs, fe));
+  const arcs: RingArc[] = [{ from: 0, to: P / L, kind: "period" }, { from: P / L, to: fs / L, kind: "follicular" }, { from: fs / L, to: (fe + 1) / L, kind: "fertile" }, { from: (fe + 1) / L, to: 1, kind: "luteal" }].filter((a) => a.to > a.from) as RingArc[];
+  const at = s.dayOfCycle ? Math.min(1, ((s.dayOfCycle - 0.5) % L) / L) : null;
+  return { arcs, at };
+}

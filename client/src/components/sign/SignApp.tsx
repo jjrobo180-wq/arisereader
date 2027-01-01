@@ -4,9 +4,10 @@
 // reminders and expiry, then send. Each sent document can be tracked, reminded, voided, signed in person, copied,
 // saved as a template, and downloaded signed with its certificate.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Bell, Check, Copy, Download, FilePlus2, FileSignature, Inbox, Loader2, Mail, PenLine, Plus, Search, Trash2, Users, Wand2, X, XCircle } from "lucide-react";
+import { ArrowLeft, Bell, Check, Clock3, Copy, Download, FilePlus2, FileSignature, FileText, Inbox, Loader2, Mail, PenLine, Plus, Search, Send, Share, Trash2, Users, Wand2, X, XCircle } from "lucide-react";
+import { IosAvatar, IosCard, IosCircle, IosFloat, IosGroup, IosHeader, IosNav, IosPage, IosPill, IosRow, IosSeg } from "@/components/ios/IosKit";
 import { useAuth } from "@/context/AuthContext";
-import { FIELD_BY_TYPE, OWNER, SIGN_ROLES, folderOf, signDate, readyToSend, signId, statusLine, suggestFields, type FieldType, type SignField, type SignFolder, type SignRecipient } from "@shared/ariseSign";
+import { type AuditEvent, FIELD_BY_TYPE, OWNER, SIGN_ROLES, folderOf, signDate, readyToSend, signId, statusLine, suggestFields, type FieldType, type SignField, type SignFolder, type SignRecipient } from "@shared/ariseSign";
 import { dataUrlBlob, signApi, type InboxItem, type OwnerEnvelope } from "@/lib/signApi";
 import { pdfPagePictures, pdfWords } from "@/lib/pdfPages";
 import { allValues, buildSignedPdf, saveFile } from "@/lib/signPdf";
@@ -15,6 +16,7 @@ import SignatureMaker from "./SignatureMaker";
 import { SignFocus } from "./SignFocus";
 
 const PURPLE = "#4b2a8a";
+const SIGN_ACCENT = { day: "#4338CA", night: "#7D7AFF" };
 const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50";
 const PRIMARY = `${BTN} bg-[#4b2a8a] text-white hover:bg-[#3b2070]`;
 const SECOND = `${BTN} bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50`;
@@ -114,12 +116,14 @@ export default function SignApp() {
     const back = () => { setOpen(null); void load(); };
     return <div className="text-slate-900" data-testid="sign-app">
       {toast && <Toast text={toast} />}
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/*" multiple hidden onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; setOpen(null); void start(files, selfRef.current); }} />
+      {uploading && <p className="mb-3 flex items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm font-semibold text-violet-900"><Loader2 className="animate-spin" size={16} />{uploading}</p>}
       {current.status === "draft" || current.status === "template"
         ? <Editor key={current.id} api={api} env={current} words={words.current} onSaved={replace} onBack={back} say={setToast}
           onSent={(e) => { replace(e); setToast(e.recipients.some((r) => r.role !== "inperson" && r.role !== "cc") ? "Sent. Everyone who signs gets an email with their own link." : "Ready to sign."); }}
           onUse={async () => { try { const { envelope } = await api.copy(current.id, "draft"); replace(envelope); setOpen(envelope.id); } catch (e: any) { setToast(e.message); } }}
           onDelete={async () => { try { await api.remove(current.id); setList((l) => l?.filter((x) => x.id !== current.id) ?? null); setOpen(null); setToast("Deleted."); } catch (e: any) { setToast(e.message); } }} />
-        : <Detail key={current.id} api={api} env={current} onChange={replace} onBack={back} say={setToast}
+        : <Detail key={current.id} api={api} env={current} onChange={replace} onBack={back} say={setToast} onNew={() => { selfRef.current = false; fileRef.current?.click(); }}
           onCopy={async (as) => { try { const { envelope } = await api.copy(current.id, as); replace(envelope); setOpen(envelope.id); setToast(as === "template" ? "Saved as a template." : "A new draft, with the same document, people and fields."); } catch (e: any) { setToast(e.message); } }}
           onDelete={async () => { try { await api.remove(current.id); setList((l) => l?.filter((x) => x.id !== current.id) ?? null); setOpen(null); setToast("Deleted."); } catch (e: any) { setToast(e.message); } }} />}
     </div>;
@@ -388,14 +392,14 @@ const confirmDelete = () => { try { return window.confirm("Delete this document?
 
 // ─── A sent document: where it stands ───
 
-function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
+function Detail({ api, env, onChange, onBack, onCopy, onDelete, say, onNew }: {
   api: ReturnType<typeof signApi>; env: OwnerEnvelope; onChange: (e: OwnerEnvelope) => void; onBack: () => void;
-  onCopy: (as: "draft" | "template") => void; onDelete: () => void; say: (t: string) => void;
+  onCopy: (as: "draft" | "template") => void; onDelete: () => void; say: (t: string) => void; onNew?: () => void;
 }) {
   const [busy, setBusy] = useState("");
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState("");
-  const [tab, setTab] = useState<"people" | "doc" | "history">("people");
+  const [tab, setTab] = useState<"people" | "doc" | "history">("history");
   const pageUrls = usePages(api, env);
   const ids = env.recipients.map((r) => r.id);
   const values = { ...(env.ownerValues ?? {}), ...allValues(env.recipients) };
@@ -415,48 +419,78 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
   };
   const copyLink = async (url: string) => { try { await navigator.clipboard.writeText(url); say("Link copied. It's private to that person."); } catch { say(url); } };
 
-  return <div>
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={onBack} className={`${SECOND} px-3`} aria-label="Back to documents"><ArrowLeft size={16} /></button>
-      <div className="min-w-0 flex-1"><h2 className="truncate text-xl font-black">{env.title}</h2><p className="text-sm text-slate-500">{statusLine(env)}</p></div>
-      {env.status === "completed" && <button type="button" className={PRIMARY} onClick={download} disabled={busy === "pdf" || !pageUrls.length} data-testid="sign-download">{busy === "pdf" ? <Loader2 className="animate-spin" size={16} /> : <Download size={16} />} Signed PDF</button>}
-    </div>
-    <div className="mt-3 flex flex-wrap gap-2">
-      {env.status === "sent" && <button type="button" className={SECOND} disabled={busy === "remind"} onClick={async () => { setBusy("remind"); try { const r = await api.remind(env.id); onChange(r.envelope); say(r.reminded ? `Reminder sent to ${r.reminded} ${r.reminded === 1 ? "person" : "people"}.` : "Nobody to email a reminder to."); } catch (e: any) { say(e.message); } setBusy(""); }}><Bell size={16} /> Remind</button>}
-      {env.status === "sent" && <button type="button" className={SECOND} onClick={() => setVoiding(true)}><XCircle size={16} /> Void</button>}
-      <button type="button" className={SECOND} onClick={() => onCopy("draft")}><Copy size={16} /> Send again</button>
-      <button type="button" className={SECOND} onClick={() => onCopy("template")}><FileSignature size={16} /> Save as template</button>
-      {env.status !== "sent" && <button type="button" className={`${SECOND} text-rose-600`} onClick={() => { if (confirmDelete()) onDelete(); }}><Trash2 size={16} /> Delete</button>}
-    </div>
+  // Layout E (the owner's pick, Dec 31, 2026): the document's full record. Who it's waiting on at the top, then
+  // Activity (sent, emailed, viewed, signed, reminded, with times), Signers and Details.
+  const [menu, setMenu] = useState(false);
+  const waitingOn = turn.filter((r) => r.role !== "cc");
+  const tone = env.status === "completed" ? "var(--green)" : env.status === "sent" ? "var(--orange)" : env.status === "declined" || env.status === "voided" || env.status === "expired" ? "var(--red)" : "var(--sec)";
+  const headline = env.status === "sent" && waitingOn.length ? `Waiting on ${waitingOn.map((r) => r.name.split(" ")[0]).join(", ")}` : statusLine(env);
+  const actions: [string, () => void, boolean?][] = [
+    ...(env.status === "completed" ? [["Signed PDF", () => void download()] as [string, () => void]] : []),
+    ...(env.status === "sent" ? [["Remind everyone", async () => { setBusy("remind"); try { const r = await api.remind(env.id); onChange(r.envelope); say(r.reminded ? `Reminder sent to ${r.reminded} ${r.reminded === 1 ? "person" : "people"}.` : "Nobody to email a reminder to."); } catch (e: any) { say(e.message); } setBusy(""); }] as [string, () => void], ["Void", () => setVoiding(true), true] as [string, () => void, boolean]] : []),
+    ["Send again", () => onCopy("draft")], ["Save as template", () => onCopy("template")],
+    ...(env.status !== "sent" ? [["Delete", () => { if (confirmDelete()) onDelete(); }, true] as [string, () => void, boolean]] : []),
+  ];
+  const look = (w: AuditEvent["what"]): [typeof Bell, string] => w === "signed" || w === "completed" ? [Check, "#34C759"] : w === "viewed" || w === "consented" ? [FileText, "#0A84FF"] : w === "sent" || w === "emailed" ? [Send, "var(--a)"] : w === "reminded" ? [Bell, "#8E8E93"] : w === "declined" || w === "voided" || w === "expired" ? [XCircle, "#FF3B30"] : [PenLine, "#8E8E93"];
+  const WHAT: Record<AuditEvent["what"], string> = { created: "made the document", sent: "sent it", emailed: "was emailed", viewed: "viewed it", consented: "agreed to sign electronically", signed: "signed", declined: "declined", reminded: "was reminded", voided: "voided it", expired: "it expired", completed: "Everyone signed", corrected: "corrected it" };
+  const line = (a: AuditEvent) => a.what === "completed" ? "Everyone signed" : a.what === "expired" ? "It expired" : a.what === "reminded" ? `Reminder sent to ${a.who}` : a.what === "emailed" ? `Emailed ${a.who}` : `${a.who === env.senderName ? "You" : a.who} ${WHAT[a.what]}`;
+  const stamp = (iso?: string) => iso ? new Date(iso).toLocaleString(undefined, { weekday: new Date(iso).toDateString() === new Date().toDateString() ? undefined : "short", hour: "numeric", minute: "2-digit", ...(Date.now() - Date.parse(iso) > 6 * 864e5 ? { month: "short", day: "numeric" } : {}) }).replace(/^(\d)/, "Today $1") : "";
 
-    <div className="mt-4 flex gap-1.5" role="tablist">
-      {([["people", "People"], ["doc", "Document"], ["history", "History"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{label}</button>)}
+  return <IosPage accent={SIGN_ACCENT} testId="sign-detail">
+    <IosNav back left="Back" onLeft={onBack} title="Arise Document Sign" right={<div style={{ position: "relative" }}>
+      <IosCircle label="Share and more" onClick={() => setMenu((m) => !m)} testId="sign-detail-more"><Share size={18} /></IosCircle>
+      {menu && <div role="menu" className="sign-menu">{actions.map(([l, fn, red]) => <button key={l} type="button" role="menuitem" onClick={() => { setMenu(false); fn(); }} style={{ color: red ? "var(--red)" : undefined }} data-testid={l === "Signed PDF" ? "sign-download" : undefined}>{l}</button>)}</div>}
+    </div>} />
+    <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px 16px 14px" }}>
+      <span style={{ width: 48, height: 56, borderRadius: 8, background: "var(--card)", display: "grid", placeItems: "center", flex: "none" }}><FileSignature size={24} color="var(--sec)" /></span>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <h2 style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.15 }}>{env.title}</h2>
+        <div style={{ fontSize: 15, fontWeight: 600, color: tone }} data-testid="sign-detail-status">{headline}</div>
+      </div>
     </div>
+    <div style={{ padding: "0 16px" }}><IosSeg value={tab} onChange={setTab} label="Document record" options={[["history", "Activity"], ["people", "Signers"], ["doc", "Details"]]} /></div>
 
-    {tab === "people" && <ul className="mt-3 space-y-2">
+    {tab === "history" && <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard testId="sign-history">
+      {env.status === "sent" && waitingOn.map((r) => <div key={`w${r.id}`} className="sign-tl"><span className="sign-tl-dot" style={{ background: "var(--fill)", color: "var(--sec)" }}><Clock3 size={15} /></span>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 17, color: "var(--sec)" }}>Waiting on {r.name}</div><div style={{ fontSize: 13, color: "var(--sec)" }}>{r.status === "viewed" ? `Opened ${stamp(r.viewedAt)}` : r.status === "sent" ? `Emailed ${stamp(r.sentAt)}` : "Their turn comes after the others"}</div></div></div>)}
+      {[...env.audit].reverse().map((a, i) => { const [I, c] = look(a.what);
+        return <div key={i} className="sign-tl" data-testid="sign-history-row"><span className="sign-tl-dot" style={{ background: c }}><I size={15} color="#fff" /></span>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 17 }}>{line(a)}</div><div style={{ fontSize: 13, color: "var(--sec)" }}>{stamp(a.at)}{a.detail ? ` · ${a.detail}` : ""}{a.ip ? ` · ${a.ip}` : ""}</div></div></div>; })}
+    </IosCard>
+      {env.docHash && <p style={{ fontSize: 12, color: "var(--sec)", wordBreak: "break-all", padding: "8px 4px 0" }}>SHA-256 of the original: {env.docHash}</p>}
+    </div>}
+
+    {tab === "people" && <><IosHeader>{env.sequential ? "Signers, in order" : "Signers"}</IosHeader><IosGroup>
       {env.recipients.map((r) => {
         const link = env.links[r.id];
         const canSignHere = env.status === "sent" && r.role !== "cc" && r.status !== "signed" && turn.some((x) => x.id === r.id);
-        return <li key={r.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" style={{ borderLeft: `5px solid ${colorFor(ids, r.id)}` }} data-testid="sign-detail-person">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1"><b>{r.name}</b> <span className="text-sm text-slate-500">{r.email}{env.sequential && r.role !== "cc" ? ` · #${r.order}` : ""}</span></span>
-            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${r.status === "signed" ? "bg-emerald-100 text-emerald-800" : r.status === "declined" ? "bg-rose-100 text-rose-800" : r.status === "viewed" ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-600"}`}>
-              {r.role === "cc" ? "Gets a copy" : r.status === "signed" ? <><Check size={12} className="-mt-0.5 inline" /> Signed {when(r.signedAt)}</> : r.status === "declined" ? `Declined${r.declineReason ? `: ${r.declineReason}` : ""}` : r.status === "viewed" ? `Opened ${when(r.viewedAt)}` : r.status === "sent" ? (r.role === "inperson" ? "Ready to sign here" : `Emailed ${when(r.sentAt)}`) : "Waiting their turn"}
-            </span>
-          </div>
-          {link && env.status === "sent" && r.status !== "signed" && <div className="mt-2 flex flex-wrap gap-2">
-            {canSignHere && <a href={`#/sign/${tokenOf(link)}`} className={`${PRIMARY} min-h-9`}><PenLine size={14} /> {r.role === "inperson" ? "Sign in person now" : "Sign here with them"}</a>}
-            {r.role !== "inperson" && <button type="button" className={`${SECOND} min-h-9`} onClick={() => copyLink(link)}><Copy size={14} /> Copy their link</button>}
-            {r.role !== "inperson" && canSignHere && <button type="button" className={`${SECOND} min-h-9`} onClick={async () => { try { const x = await api.remind(env.id, r.id); onChange(x.envelope); say(x.reminded ? `Reminder sent to ${r.name}.` : "No email to send to."); } catch (e: any) { say(e.message); } }}><Bell size={14} /> Remind</button>}
+        return <div key={r.id} data-testid="sign-detail-person">
+          <IosRow height={64} lead={<IosAvatar name={r.name} color={colorFor(ids, r.id)} />} title={`${r.name}${env.sequential && r.role !== "cc" ? ` · ${r.order}` : ""}`}
+            sub={`${r.email ? `${r.email} · ` : ""}${r.role === "cc" ? "Gets a copy" : r.status === "signed" ? `Signed ${stamp(r.signedAt)}` : r.status === "declined" ? `Declined${r.declineReason ? `: ${r.declineReason}` : ""}` : r.status === "viewed" ? `Opened ${stamp(r.viewedAt)}` : r.status === "sent" ? (r.role === "inperson" ? "Ready to sign here" : `Emailed ${stamp(r.sentAt)}`) : "Waiting their turn"}`}
+            end={r.status === "signed" ? <Check size={18} color="var(--green)" /> : undefined} />
+          {link && env.status === "sent" && r.status !== "signed" && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: "0 16px 12px 68px" }}>
+            {canSignHere && <a href={`#/sign/${tokenOf(link)}`} className="ios-pill is-fill" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><PenLine size={14} />{r.role === "inperson" ? "Sign in person now" : "Sign here with them"}</a>}
+            {r.role !== "inperson" && <IosPill onClick={() => void copyLink(link)}>Copy their link</IosPill>}
+            {r.role !== "inperson" && canSignHere && <IosPill onClick={async () => { try { const x = await api.remind(env.id, r.id); onChange(x.envelope); say(x.reminded ? `Reminder sent to ${r.name}.` : "No email to send to."); } catch (e: any) { say(e.message); } }}>Remind</IosPill>}
           </div>}
-        </li>;
+        </div>;
       })}
-    </ul>}
-    {tab === "doc" && <div className="mt-3">{pageUrls.length ? <SignPages mode="view" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={env.fields} people={ids} values={values} /> : <p className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="animate-spin" size={16} /> Loading the pages…</p>}</div>}
-    {tab === "history" && <ol className="mt-3 space-y-1.5 rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-testid="sign-history">
-      {[...env.audit].reverse().map((a, i) => <li key={i} className="flex gap-3 text-sm"><span className="w-32 shrink-0 text-slate-400">{when(a.at)}</span><span className="min-w-0"><b>{a.who}</b> {a.what}{a.detail ? `: ${a.detail}` : ""}{a.ip ? <span className="text-slate-400"> · {a.ip}</span> : null}</span></li>)}
-      {env.docHash && <li className="break-all pt-2 text-xs text-slate-400">SHA-256 of the original: {env.docHash}</li>}
-    </ol>}
+    </IosGroup></>}
+
+    {tab === "doc" && <>
+      <IosHeader>Details</IosHeader>
+      <IosGroup>
+        <IosRow title="Sent by" end={env.senderName} />
+        {env.sentAt && <IosRow title="Sent" end={stamp(env.sentAt)} />}
+        {env.completedAt && <IosRow title="Completed" end={stamp(env.completedAt)} />}
+        <IosRow title="Pages" end={String(env.pages.length)} />
+        <IosRow title="Signing order" end={env.sequential ? "One after another" : "Anyone first"} />
+        {env.expiresAt && <IosRow title="Expires" end={new Date(env.expiresAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} />}
+      </IosGroup>
+      <div style={{ padding: "16px 16px 0" }}>{pageUrls.length ? <SignPages mode="view" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={env.fields} people={ids} values={values} /> : <p style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "48px 0", fontSize: 15, color: "var(--sec)" }}><Loader2 className="animate-spin" size={16} /> Loading the pages…</p>}</div>
+    </>}
+    {onNew && <IosFloat onClick={onNew} testId="sign-detail-new"><Plus size={18} />New Document</IosFloat>}
+    <style>{`.ios .sign-tl{display:flex;gap:12px;padding:8px 0;position:relative}.ios .sign-tl+.sign-tl::before{content:"";position:absolute;left:13px;top:-10px;height:18px;width:2px;background:var(--sep)}.ios .sign-tl-dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;margin-top:1px}.ios .sign-menu{position:absolute;right:0;top:40px;z-index:5;width:220px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.22);overflow:hidden}.ios .sign-menu button{display:block;width:100%;text-align:left;padding:12px 16px;font-size:17px;color:var(--label)}.ios .sign-menu button+button{border-top:.5px solid var(--sep)}`}</style>
 
     {voiding && <div className="fixed inset-0 kb-sheet z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Void">
       <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
@@ -469,7 +503,7 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
         </div>
       </div>
     </div>}
-  </div>;
+  </IosPage>;
 }
 
 /** What I fill in myself, in the field's tools: a signature button, a tick, or the words (a date picker for a date). */

@@ -5,8 +5,9 @@
 // (server/ariseNotes.ts); what's Notetaker's own is in shared/notetaker.ts. Colours: notetaker.css.
 import "./notetaker.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Languages, Link2, Mail, MessageCircleQuestion, ArrowLeft, AudioLines, Check, CheckSquare, ChevronDown, FileText, Flag, Loader2, Mic, Pause, Phone, Play, RefreshCw, Search, Sparkles, Square, Trash2, Users } from "lucide-react";
+import { Bookmark, Copy, Languages, Link2, Mail, MessageCircleQuestion, ArrowLeft, AudioLines, Check, CheckSquare, ChevronDown, FileText, Flag, Loader2, Mic, Pause, Phone, Play, RefreshCw, Search, Sparkles, Square, Trash2, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { IosPage } from "@/components/ios/IosKit";
 import { notesApi, setNotesToken, NotesError, type FullNote, type HubTargets, type ListNote, type Me } from "@/components/arise-notes/api";
 import { NotesRecorder, canRecord } from "@/components/arise-notes/recorder";
 import { createSender, type Sender } from "@/components/arise-notes/sender";
@@ -24,6 +25,8 @@ const hereHub = (): "life" | "work" => (/^#\/(workhub|teacher-hub)/.test(window.
 /** Where a hub's own links go: the hub this is open in. */
 const hubBase = () => { const path = window.location.hash.split("?")[0]; return /^#\/(lifehub|workhub|familyhub|teacher-hub)/.test(path) ? path : hereHub() === "work" ? "#/workhub" : "#/lifehub"; };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const NT_ACCENT = { day: "#C2410C", night: "#FF9F0A", onNight: "#000000" };
+const WAVE_BARS = 36;
 const KIND_ICON: Record<MeetingKind, typeof Mic> = { call: Phone, meeting: Users, "in-person": AudioLines };
 
 function useToast() {
@@ -134,7 +137,7 @@ function Recorder({ me, kind, onCancel, onSaved, say }: { me: Me; kind: MeetingK
       noteId.current = made.note.id;
       await notesApi.patch(made.note.id, { tags: tagsFor(kind) }).catch(() => {});
       sender.current = createSender(made.note.id, {
-        onReply: (_p, r) => { if (r.segments?.length) setLines((l) => [...l, ...r.segments!].sort((a, b) => a.idx - b.idx)); if (r.ok === false && r.message) setProblem(r.message); },
+        onReply: (_p, r) => { if (r.segments?.length) setLines((l) => { const by = new Map(l.map((x) => [x.idx, x])); for (const x of r.segments!) by.set(x.idx, x); return [...by.values()].sort((a, b) => a.idx - b.idx); }); if (r.ok === false && r.message) setProblem(r.message); },
         onFatal: (m) => setProblem(m),
       });
       const r = new NotesRecorder({
@@ -167,30 +170,54 @@ function Recorder({ me, kind, onCancel, onSaved, say }: { me: Me; kind: MeetingK
     onSaved(id);
   };
   const recording = phase === "recording" || phase === "paused";
+  // The sound over the last few seconds, for the live waveform (a level every 90 ms).
+  const [wave, setWave] = useState<number[]>(() => Array(WAVE_BARS).fill(0));
+  useEffect(() => { if (phase !== "recording") return; setWave((w) => [...w.slice(1), level]); }, [level, phase]);
+  const feed = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: "smooth" }); }, [lines.length]);
+  const speakers = new Set(lines.map((l) => l.speaker).filter(Boolean)).size;
+  const pauseOrGo = () => { if (phase === "recording") { rec.current?.pause(); setPhase("paused"); } else { rec.current?.resume(); setPhase("recording"); } };
+
+  // Layout D (the owner's pick, Dec 31, 2026): while recording, the whole screen is the recording: the time, the live
+  // sound, the transcript as people talk in a sheet, and mark, stop and pause at the bottom.
+  if (recording || phase === "saving") return <div className="nt-live" data-testid="notetaker-recorder" role="region" aria-label="Recording">
+    <IosPage accent={NT_ACCENT} style={{ margin: 0, padding: 0, minHeight: "100%", display: "flex", flexDirection: "column" }}>
+      <div className="nt-live-top">
+        <div className="nt-live-state" aria-live="polite">{phase === "saving" ? "Saving" : <><span className={phase === "recording" ? "nt-dot" : "nt-dot is-paused"} />{phase === "paused" ? "Paused" : "Recording"}</>} · {kindLabel(kind)}</div>
+        <div className="nt-live-clock" aria-live="off" data-testid="notetaker-clock">{fmtClock(secs)}</div>
+        <div className="nt-live-sub">{phase === "saving" ? "Writing it down and making the summary…" : `${NOTETAKER_NAME} is ${phase === "paused" ? "paused" : "listening"}${speakers > 1 ? ` · ${speakers} speakers` : ""}${marks.length ? ` · ${marks.length} marked` : ""}`}</div>
+        <div className="nt-wave" aria-hidden>{phase === "saving" ? <Loader2 className="h-8 w-8 animate-spin" style={{ color: "var(--sec)" }} />
+          : wave.map((v, i) => <span key={i} style={{ height: `${Math.max(6, Math.round(Math.min(1, v * (0.55 + 0.45 * Math.sin((i / WAVE_BARS) * Math.PI))) * 92))}px`, opacity: 0.35 + 0.65 * (i / WAVE_BARS) }} />)}</div>
+        {problem && <p className="nt-live-problem" role="alert">{problem}</p>}
+      </div>
+      <section className="ios-sheet nt-live-sheet" aria-label="Transcript so far">
+        <div className="ios-grabber" aria-hidden />
+        <h2 style={{ fontSize: 20, fontWeight: 700, padding: "6px 20px 4px" }}>Live transcript</h2>
+        <div ref={feed} className="nt-live-feed">
+          {lines.length ? lines.map((l) => <div key={l.idx} style={{ padding: "6px 0" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: "var(--a)" }}>{l.speaker ? `${l.speaker} · ` : ""}{fmtClock(l.start)}</div>
+            <div style={{ fontSize: 17, lineHeight: 1.35 }}>{l.text}</div>
+          </div>) : <p style={{ fontSize: 15, color: "var(--sec)", padding: "4px 0" }}>The words show up here a few moments after they're said, and the whole transcript is finished when you stop.</p>}
+        </div>
+        <div className="nt-live-bar">
+          <button type="button" className="nt-live-side" onClick={() => { setMarks((m) => [...m, secs]); say("Marked. It goes first in the summary."); }} disabled={phase !== "recording"} aria-label="Mark this moment" data-testid="notetaker-mark"><Bookmark className="h-6 w-6" /></button>
+          <button type="button" className="nt-live-stop" onClick={() => void stop()} disabled={phase === "saving"} aria-label="Stop and summarize" data-testid="notetaker-stop"><span /></button>
+          <button type="button" className="nt-live-side" onClick={pauseOrGo} disabled={phase === "saving"} aria-label={phase === "recording" ? "Pause" : "Resume"} data-testid="notetaker-pause">{phase === "recording" ? <Pause className="h-6 w-6" fill="currentColor" /> : <Play className="h-6 w-6" fill="currentColor" />}</button>
+        </div>
+      </section>
+    </IosPage>
+  </div>;
 
   return <section className="nt-card p-5 sm:p-6" data-testid="notetaker-recorder">
-    <button type="button" onClick={() => { if (!recording) onCancel(); }} disabled={recording || phase === "saving"} className="nt-sub inline-flex items-center gap-1 text-sm font-semibold hover:underline disabled:opacity-40"><ArrowLeft className="h-4 w-4" />All recordings</button>
+    <button type="button" onClick={onCancel} className="nt-sub inline-flex items-center gap-1 text-sm font-semibold hover:underline"><ArrowLeft className="h-4 w-4" />All recordings</button>
     <h2 className="mt-3 text-xl font-black">Record a {kindLabel(kind).toLowerCase()}</h2>
     <p className="nt-sub mt-1 text-sm">{MEETING_KINDS.find((k) => k.id === kind)!.blurb} Let everyone know you're recording.</p>
-    {phase === "ready" && <label className="mt-4 block"><span className="text-sm font-bold">Name (optional)</span><input className="nt-input mt-1" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder={defaultTitle(kind, new Date())} data-testid="notetaker-title" /></label>}
+    <label className="mt-4 block"><span className="text-sm font-bold">Name (optional)</span><input className="nt-input mt-1" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder={defaultTitle(kind, new Date())} data-testid="notetaker-title" /></label>
     <div className="mt-6 grid place-items-center gap-3">
-      {phase === "ready" || phase === "starting"
-        ? <button type="button" className="nt-mic" onClick={() => void start()} disabled={phase === "starting"} aria-label="Start recording" data-testid="notetaker-start">{phase === "starting" ? <Loader2 className="h-9 w-9 animate-spin" /> : <Mic className="h-10 w-10" />}</button>
-        : <div className={`nt-mic ${phase === "paused" ? "nt-paused" : ""}`} style={{ ["--nt-level" as any]: phase === "recording" ? level : 0 }} aria-hidden><Mic className="h-10 w-10" /></div>}
-      <p className="text-3xl font-black tabular-nums" aria-live="off" data-testid="notetaker-clock">{fmtClock(secs)}</p>
-      <p className="nt-sub text-sm font-semibold" aria-live="polite">{phase === "recording" ? <span className="inline-flex items-center gap-2"><span className="nt-dot" />Recording</span> : phase === "paused" ? "Paused" : phase === "saving" ? "Writing it down and making the summary…" : phase === "starting" ? "Starting…" : "Tap to start"}</p>
+      <button type="button" className="nt-mic" onClick={() => void start()} disabled={phase === "starting"} aria-label="Start recording" data-testid="notetaker-start">{phase === "starting" ? <Loader2 className="h-9 w-9 animate-spin" /> : <Mic className="h-10 w-10" />}</button>
+      <p className="nt-sub text-sm font-semibold" aria-live="polite">{phase === "starting" ? "Starting…" : "Tap to start"}</p>
     </div>
-    {recording && <div className="mt-5 flex flex-wrap justify-center gap-2">
-      <button type="button" className="nt-btn nt-second" onClick={() => { if (phase === "recording") { rec.current?.pause(); setPhase("paused"); } else { rec.current?.resume(); setPhase("recording"); } }} data-testid="notetaker-pause">{phase === "recording" ? <><Pause className="h-4 w-4" />Pause</> : <><Play className="h-4 w-4" />Resume</>}</button>
-      <button type="button" className="nt-btn nt-second" onClick={() => { setMarks((m) => [...m, secs]); say("Marked. It goes first in the summary."); }} disabled={phase !== "recording"} data-testid="notetaker-mark"><Flag className="h-4 w-4" />Mark this moment{marks.length ? ` (${marks.length})` : ""}</button>
-      <button type="button" className="nt-btn nt-record" onClick={() => void stop()} data-testid="notetaker-stop"><Square className="h-4 w-4" />Stop and summarize</button>
-    </div>}
-    {phase === "saving" && <div className="mt-5 grid place-items-center"><Loader2 className="nt-faint h-6 w-6 animate-spin" /></div>}
     {problem && <p className="nt-warn mt-4 px-4 py-3 text-sm" role="alert">{problem}</p>}
-    {recording && <div className="nt-raised mt-5 max-h-56 overflow-y-auto p-4 text-sm" aria-label="Transcript so far">
-      {lines.length ? lines.map((l) => <p key={l.idx} className="mb-1.5"><span className="nt-faint mr-2 text-xs tabular-nums">{fmtClock(l.start)}</span>{l.text}</p>)
-        : <p className="nt-faint">The transcript is written a few minutes at a time while you record, and finished when you stop.</p>}
-    </div>}
   </section>;
 }
 

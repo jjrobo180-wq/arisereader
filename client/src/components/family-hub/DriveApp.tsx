@@ -9,8 +9,11 @@ import {
 } from "lucide-react";
 import {
   addDriveFile, removeDriveFile, updateDriveFile, driveBytesUsed, driveMeter, driveKind, driveFolders, formatBytes, daysLeft, dueForPurge, restoreDriveFiles, trashDriveFiles,
-  FREE_STORAGE_BYTES, type DriveFile, type DriveKind,
+  FREE_STORAGE_BYTES, driveActivity, driveSpaceByKind, SPACE_KINDS, type DriveFile, type DriveKind,
 } from "@shared/driveApp";
+import { IosCard, IosCircle, IosEmpty, IosGroup, IosHeader, IosLarge, IosPage, IosRow, IosSeg, IosTabs, IosTile } from "@/components/ios/IosKit";
+
+const DRIVE_ACCENT = { day: "#0064D2", night: "#0A84FF" };
 import { API_BASE } from "@/lib/queryClient";
 
 type Props = {
@@ -80,6 +83,8 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [dragging, setDragging] = useState(false);
   const [reading, setReading] = useState("");
+  const [tab, setTab] = useState<"recents" | "activity" | "browse">("recents");
+  const [range, setRange] = useState<"day" | "week" | "month">("week");
   const selecting = picked.size > 0;
 
   useEffect(() => { try { localStorage.setItem("drive-view", view); } catch { /* private mode */ } }, [view]);
@@ -249,25 +254,72 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
   const tabBtn = (on: boolean) => `inline-flex min-h-8 flex-none items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition ${on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
   const count = (n: number, on: boolean) => <span className={on ? "text-white/60" : "text-slate-400"}>{n}</span>;
 
-  return <div className="mx-auto max-w-5xl space-y-3 pb-8" data-testid="drive-app" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }} onDrop={onDrop}>
-    {/* Header: name, storage, upload */}
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight text-slate-950">Photo & File Storage</h1>
-        <div className="mt-1 flex items-center gap-2 text-xs text-slate-500" data-testid="drive-meter">
-          <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200" role="meter" aria-label="Drive storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meter.percent}>
-            <span className={`block h-full rounded-full ${meter.nearlyFull ? "bg-amber-500" : "bg-slate-700"}`} style={{ width: `${meter.percent}%` }} /></span>
-          <span>{meter.used} of {meter.total}{meter.nearlyFull ? " · almost full" : ""}</span>
+  // The owner's pick, "E and B" (Dec 31, 2026): Recents is B's dashboard (space by kind, upload status, recent items,
+  // Recently Deleted); Activity is E's day by day (what was added and deleted, when); Browse is every file.
+  const live = files.filter((f) => !f.deletedAt);
+  const trashed = files.filter((f) => f.deletedAt);
+  const byKind = driveSpaceByKind(live);
+  const cap = limit > 0 ? limit : FREE_STORAGE_BYTES;
+  const recent = [...live].sort((a, b) => (b.uploadedAt || "").localeCompare(a.uploadedAt || "")).slice(0, 12);
+  const uploadingNow = jobs.filter((j) => j.state === "up").length;
+  const ago = (iso?: string) => { if (!iso) return ""; const m = Math.round((Date.now() - Date.parse(iso)) / 60_000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : when(iso); };
+  const days = driveActivity(files, range, new Date());
+  const tile = (f: DriveFile, size: number) => <span style={{ width: size, height: size, borderRadius: 10, overflow: "hidden", display: "block", flex: "none" }}>{thumb(f, size < 60)}</span>;
+
+  const recents = <div data-testid="drive-recents">
+    <div className="ios-stack" style={{ paddingTop: 12 }}>
+      <IosCard testId="drive-space">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ fontSize: 17, fontWeight: 600 }}>Storage</span><span style={{ fontSize: 15, color: "var(--sec)" }}>{meter.used} of {meter.total}</span></div>
+        <div style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: "var(--fill)", margin: "12px 0 10px", gap: 2 }} role="meter" aria-label="Storage used" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+          {SPACE_KINDS.map((k) => byKind[k.id] > 0 && <span key={k.id} style={{ width: `${Math.max(1, (byKind[k.id] / cap) * 100)}%`, background: k.color }} />)}
         </div>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={() => cameraRef.current?.click()} aria-label="Take a photo or video" className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><Camera className="h-4 w-4" /></button>
-        <button type="button" onClick={() => pickRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-[13px] font-semibold text-white hover:bg-slate-800" data-testid="drive-upload"><Upload className="h-4 w-4" />Upload</button>
-      </div>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13, color: "var(--sec)" }}>{SPACE_KINDS.map((k) => <span key={k.id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><i style={{ width: 8, height: 8, borderRadius: 4, background: k.color }} />{k.label}{byKind[k.id] ? ` ${formatBytes(byKind[k.id])}` : ""}</span>)}</div>
+        {meter.nearlyFull && <div style={{ fontSize: 13, color: "var(--orange)", marginTop: 8 }}>Almost full. Delete what you don't need, or get more space.</div>}
+      </IosCard>
+      <IosCard testId="drive-status">
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ width: 40, height: 40, borderRadius: 20, background: uploadingNow ? "var(--a)" : "#34C759", color: "#fff", display: "grid", placeItems: "center", flex: "none" }}>{uploadingNow ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" strokeWidth={3} />}</span>
+          <div style={{ minWidth: 0 }}><div style={{ fontSize: 17, fontWeight: 600 }}>{uploadingNow ? `Uploading ${uploadingNow} file${uploadingNow === 1 ? "" : "s"}` : live.length ? "Everything is uploaded" : "Nothing here yet"}</div>
+            <div style={{ fontSize: 13, color: "var(--sec)" }}>{live.length ? `${live.length.toLocaleString()} item${live.length === 1 ? "" : "s"}${recent[0]?.uploadedAt ? ` · last added ${ago(recent[0].uploadedAt)}` : ""}` : "Photos, videos, PDFs and documents, up to 5 GB each"}</div></div>
+        </div>
+      </IosCard>
+      {recent.length > 0 && <IosCard testId="drive-recent">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}><span style={{ fontSize: 17, fontWeight: 600 }}>Recent</span><button type="button" onClick={() => { setTab("browse"); setFilter("all"); setFolder(""); }} style={{ color: "var(--a)", fontSize: 15 }}>See All</button></div>
+        <div style={{ display: "flex", gap: 10, overflowX: "auto", margin: "0 -16px", padding: "0 16px" }}>{recent.map((f) => <button key={f.id} type="button" onClick={() => setOpen(f.id)} style={{ width: 96, flex: "none", textAlign: "left" }} data-testid="drive-recent-item">
+          {tile(f, 96)}<span style={{ display: "block", fontSize: 13, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.name}</span></button>)}</div>
+      </IosCard>}
     </div>
+    <IosGroup style={{ marginTop: 12 }}>
+      {allFolders.slice(0, 6).map((name) => <IosRow key={name} onClick={() => { setTab("browse"); setFolder(name); setFilter("all"); }} lead={<IosTile color="var(--a)"><Folder className="h-4 w-4" /></IosTile>} title={name} end={String(live.filter((f) => f.folder === name).length)} />)}
+      <IosRow onClick={() => { setTab("browse"); setFolder(""); setFilter("starred"); }} lead={<IosTile color="#FF9500"><Star className="h-4 w-4" /></IosTile>} title="Starred" end={String(live.filter((f) => f.starred).length)} />
+      <IosRow testId="drive-open-trash" onClick={() => { setTab("browse"); setFolder(""); setFilter("trash"); }} lead={<IosTile color="#8E8E93"><Trash2 className="h-4 w-4" /></IosTile>} title="Recently Deleted" sub={`${trashed.length} item${trashed.length === 1 ? "" : "s"} · kept 30 days`} />
+    </IosGroup>
+  </div>;
+
+  const activity = <div data-testid="drive-activity">
+    <div style={{ padding: "12px 16px 0" }}><IosSeg value={range} onChange={setRange} label="How far back" options={[["day", "Day"], ["week", "Week"], ["month", "Month"]]} /></div>
+    {days.length ? days.map((d) => <div key={d.day}>
+      <IosHeader>{d.label}</IosHeader>
+      <IosGroup>{d.events.map((e, i) => <div key={i} className="ios-row" style={{ alignItems: "flex-start" }} data-testid="drive-event">
+        <span style={{ display: "flex", flex: "none", paddingTop: 12 }}><IosTile color={e.kind === "deleted" ? "#8E8E93" : "var(--a)"} size={30} radius={15}>{e.kind === "deleted" ? <Trash2 className="h-4 w-4" /> : <Upload className="h-4 w-4" />}</IosTile></span>
+        <span className="ios-row-body" style={{ flexDirection: "column", alignItems: "stretch", padding: "11px 16px 12px 0", gap: 8 }}>
+          <span style={{ display: "flex", gap: 8 }}><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 17, fontWeight: 600 }}>{e.title}</span><span style={{ display: "block", fontSize: 13, color: "var(--sec)" }}>{e.sub}</span></span>
+            <span style={{ fontSize: 13, color: "var(--sec)", whiteSpace: "nowrap" }}>{new Date(e.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span></span>
+          <span style={{ display: "flex", gap: 6 }}>{e.files.slice(0, 4).map((f) => <button key={f.id} type="button" onClick={() => (f.deletedAt ? (setTab("browse"), setFilter("trash")) : setOpen(f.id))} aria-label={`Open ${f.name}`}>{tile(f, 52)}</button>)}{e.files.length > 4 && <span style={{ width: 52, height: 52, borderRadius: 10, background: "var(--fill)", display: "grid", placeItems: "center", fontSize: 15, color: "var(--sec)" }}>+{e.files.length - 4}</span>}</span>
+        </span>
+      </div>)}</IosGroup>
+    </div>) : <IosEmpty title={`Nothing ${range === "day" ? "today" : range === "week" ? "this week" : "this month"}`}>What you add and delete shows here, day by day.</IosEmpty>}
+  </div>;
+
+  return <IosPage accent={DRIVE_ACCENT} testId="drive-app"><div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }} onDrop={onDrop}>
+    <IosLarge title="Photo & File Storage" sub={<span data-testid="drive-meter">{meter.used} of {meter.total}{meter.nearlyFull ? " · almost full" : ""}</span>}
+      actions={<IosCircle label="Take a photo or video" onClick={() => cameraRef.current?.click()} testId="drive-camera"><Camera className="h-[18px] w-[18px]" /></IosCircle>} />
+    <IosTabs value={tab} onChange={setTab} label="Photo & File Storage pages" tabs={[{ id: "recents", label: "Recents", testId: "drive-tab-recents" }, { id: "activity", label: "Activity", testId: "drive-tab-activity" }, { id: "browse", label: "Browse", testId: "drive-tab-browse" }]} />
     <input ref={pickRef} type="file" multiple className="hidden" onChange={(e) => void upload(e.target.files)} />
     <input ref={cameraRef} type="file" accept="image/*,video/*" capture="environment" className="hidden" onChange={(e) => void upload(e.target.files)} />
+    <div className="ios-float"><button type="button" onClick={() => pickRef.current?.click()} data-testid="drive-upload"><Upload className="h-[18px] w-[18px]" />Upload</button></div>
 
+    <div style={{ padding: jobs.length ? "12px 16px 0" : 0 }}>
     {/* Uploads in progress */}
     {jobs.length > 0 && <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3" aria-live="polite" data-testid="drive-uploads">
       {jobs.map((j) => { const pct = j.size ? Math.round((j.sent / j.size) * 100) : 0; return <div key={j.key} className="flex items-center gap-3">
@@ -283,6 +335,10 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
       </div>; })}
     </section>}
 
+    </div>
+    {tab === "recents" && recents}
+    {tab === "activity" && activity}
+    {tab === "browse" && <div className="space-y-3" style={{ padding: "12px 16px 0" }}>
     {/* Folders (and Starred), search, view */}
     <div className="flex items-center gap-2">
       <div className="-mx-1 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" role="group" aria-label="Folders">
@@ -355,6 +411,8 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
               </li>)}
             </ul>}
 
+    </div>}
+
     {/* Viewer */}
     {opened && <Viewer f={opened} url={urls[opened.id]} ensure={() => void linkFor(opened)} close={() => setOpen(null)} prev={() => step(-1)} next={() => step(1)} many={shown.length > 1}
       star={() => star(opened)} rename={() => rename(opened)} move={() => move([opened.id])} remove={() => del([opened.id])} download={() => void download(opened)} share={() => void share(opened)}
@@ -377,7 +435,7 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
         </div>
       </form>
     </div>}
-  </div>;
+  </div></IosPage>;
 }
 
 function Viewer({ f, url, ensure, close, prev, next, many, star, rename, move, remove, download, share, readWithAI, reading }: {

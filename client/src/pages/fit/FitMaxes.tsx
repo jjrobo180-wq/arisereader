@@ -236,7 +236,13 @@ export function TemplatesApp({ inline, data, update, list, say, onStart, onClose
   const sorted = [...data.routines].sort((a, b) => (b.used ?? "").localeCompare(a.used ?? ""));
   const saveTemplate = (r: Routine) => { update((d) => ({ ...d, routines: d.routines.some((x) => x.id === r.id) ? d.routines.map((x) => (x.id === r.id ? r : x)) : [...d.routines, r] })); setEdit(null); say("Template saved."); };
   const recent = data.workouts.filter((w) => w.exercises.some((e) => e.sets.length)).slice(-15).reverse();
-  return <Sheet inline={inline} tall title="Workout templates" onClose={onClose} testId="fit-app-templates" right={<Btn className="!min-h-10" onClick={() => setEdit({ id: uid(), name: "", exercises: [] })} testId="fit-template-new"><Plus className="h-4 w-4" />New</Btn>}>
+  return <Sheet inline={inline} tall title="My workouts" onClose={onClose} testId="fit-app-templates">
+    {/* Your own workouts live here (Dec 31, 2026): build one, start one you saved, or start empty. Programs and the
+        exercise library are on the Workouts page. */}
+    <div className="mt-1 grid grid-cols-2 gap-2" data-testid="fit-my-workouts-actions">
+      <Btn onClick={() => setEdit({ id: uid(), name: "", exercises: [] })} testId="fit-template-new"><Plus className="h-4 w-4" />Build a workout</Btn>
+      <Btn kind="soft" onClick={() => onStart(startWorkout({ name: "Workout", exercises: [] }))} testId="fit-template-empty">Empty workout</Btn>
+    </div>
     {sorted.length ? <div className="mt-2 grid grid-cols-1 gap-2" data-testid="fit-template-list">{sorted.map((r) => <Card key={r.id} className="min-w-0 !p-3" testId={`fit-template-${r.id}`}>
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => setEdit(r)} className="min-w-0 flex-1 text-left">

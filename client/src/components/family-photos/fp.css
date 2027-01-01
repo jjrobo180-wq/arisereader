@@ -183,3 +183,7 @@
 .fp-album-cover img { width: 100%; height: 100%; object-fit: cover; }
 .fp-album-name { font-weight: 600; font-size: 15px; }
 .fp-album-count { font-size: 13px; color: var(--q-muted, #8a8a86); }
+
+/* Layout D (Dec 31, 2026): the memory's buttons over the photo, and the library inside the sheet. */
+.fp-hero-btn { display: grid !important; place-items: center; width: 36px; height: 36px; border-radius: 18px !important; background: rgba(0, 0, 0, .3) !important; color: #fff !important; }
+.fp-in-sheet { padding: 0 16px; }

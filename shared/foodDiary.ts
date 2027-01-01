@@ -4,7 +4,7 @@
 //   - daily meals: food that logs itself on the days picked (a breakfast you have every weekday), never twice a day;
 //   - editing an entry: name, servings, the numbers for one serving, and which meal;
 //   - a recipe from the Recipe Box as a diary entry, with its numbers for one serving.
-import type { FitData, FoodEntry, Meal, SavedMeal } from "./fit";
+import type { FitData, FoodEntry, FoodNutrients, Meal, SavedMeal } from "./fit";
 
 export type DailyMeal = { id: string; name: string; meal: Meal; items: SavedMeal["items"]; days: number[]; on: boolean };
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -91,3 +91,73 @@ export function entryFromRecipe(r: { title: string; kcal: number; p: number; c: 
 
 /** The meal a time of day suggests, for a recipe sent to the diary. */
 export const mealNow = (h = new Date().getHours()): Meal => (h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack");
+
+// ── Food Diary, layout B (the owner's pick, Dec 31, 2026: "must beat MyFitnessPal") ──────────────────────────────
+
+/** Every nutrient the diary shows, with its daily value (FDA 2020 labels). `limit`: stay under it. */
+export const NUTRIENTS: { key: keyof FoodNutrients; label: string; unit: "g" | "mg" | "µg"; dv: number; limit?: boolean; pct?: boolean }[] = [
+  { key: "fiber", label: "Fiber", unit: "g", dv: 28 },
+  { key: "sugar", label: "Sugar", unit: "g", dv: 50, limit: true },
+  { key: "sodium", label: "Sodium", unit: "mg", dv: 2300, limit: true },
+  { key: "satFat", label: "Saturated fat", unit: "g", dv: 20, limit: true },
+  { key: "potassium", label: "Potassium", unit: "mg", dv: 4700 },
+  { key: "vitC", label: "Vitamin C", unit: "mg", dv: 90, pct: true },
+  { key: "vitD", label: "Vitamin D", unit: "µg", dv: 20, pct: true },
+  { key: "calcium", label: "Calcium", unit: "mg", dv: 1300, pct: true },
+  { key: "iron", label: "Iron", unit: "mg", dv: 18, pct: true },
+];
+
+/** The day's nutrients from everything logged that carries them, and how many of the day's foods had a label. */
+export function dayNutrients(foods: readonly FoodEntry[], date: string): { total: FoodNutrients; known: number; of: number } {
+  const day = foods.filter((f) => f.date === date);
+  const total: FoodNutrients = {};
+  let known = 0;
+  for (const f of day) {
+    if (!f.n) continue;
+    known++;
+    for (const [k, v] of Object.entries(f.n) as [keyof FoodNutrients, number][]) total[k] = Math.round(((total[k] ?? 0) + v * f.servings) * 10) / 10;
+  }
+  return { total, known, of: day.length };
+}
+
+/** "18 g", "1,640 mg", "88%". */
+export function nutrientText(key: keyof FoodNutrients, v: number | undefined): string {
+  const n = NUTRIENTS.find((x) => x.key === key)!;
+  if (v === undefined) return "—";
+  if (n.pct) return `${Math.round((v / n.dv) * 100)}%`;
+  return `${Math.round(v).toLocaleString("en-US")} ${n.unit}`;
+}
+
+const MET: Record<string, number> = { run: 9.8, walk: 3.5, hike: 6, bike: 7.5, ride: 7.5, swim: 7 };
+/** Calories burned by the day's workouts and GPS runs, walks and hikes (MET × kg × hours), added back to the day's
+ *  budget like MyFitnessPal does. Strength workouts count 5 METs. */
+export function exerciseKcal(data: Pick<FitData, "workouts"> & { runs?: { date: string; kind: string; secs: number }[] }, date: string, kg = 75): number {
+  const w = data.workouts.filter((x) => x.date.slice(0, 10) === date).reduce((t, x) => t + 5 * kg * (x.secs / 3600), 0);
+  const r = (data.runs ?? []).filter((x) => x.date.slice(0, 10) === date).reduce((t, x) => t + (MET[x.kind] ?? 6) * kg * (x.secs / 3600), 0);
+  return Math.round(w + r);
+}
+
+/** Goal − food + exercise: what's left today. */
+export const caloriesLeft = (goal: number, food: number, exercise: number) => Math.round(goal - food + exercise);
+
+/** The calories eaten each of the 7 days ending on `end` (oldest first), for the week report. */
+export function weekCalories(foods: readonly FoodEntry[], end: string): { date: string; kcal: number }[] {
+  const out: { date: string; kcal: number }[] = [];
+  const e = new Date(`${end}T12:00:00Z`);
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(e); d.setUTCDate(e.getUTCDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    out.push({ date: key, kcal: Math.round(foods.filter((f) => f.date === key).reduce((t, f) => t + f.kcal * f.servings, 0)) });
+  }
+  return out;
+}
+
+/** Days in a row with something logged, counting back from today (or yesterday, if today has nothing yet). */
+export function logStreak(foods: readonly FoodEntry[], today: string): number {
+  const days = new Set(foods.map((f) => f.date));
+  const d = new Date(`${today}T12:00:00Z`);
+  if (!days.has(today)) d.setUTCDate(d.getUTCDate() - 1);
+  let n = 0;
+  while (days.has(d.toISOString().slice(0, 10)) && n < 3650) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+  return n;
+}

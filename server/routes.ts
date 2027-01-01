@@ -94,11 +94,12 @@ import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
+import { applyKindle, registerKindleRoutes, type KindleAction } from "./kindle";
 import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
 import { registerWatchDuoRoutes } from "./watchDuo";
 import { ownAsk, ownKeyOf, ownKeyTrouble, registerOwnKeyRoutes } from "./ownAiKey";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
-import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
+import { applyLifeTv, applyWorkTv, type TvAction } from "../shared/tvActions";
 import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
 import { registerTodoShareRoutes } from "./todoShare";
 import { registerFoodLookupRoutes } from "./foodLookup";
@@ -1703,14 +1704,12 @@ export async function registerRoutes(
   });
   // Apple TV sign-in with a code, and the TV's summary of the family hub (server/tvLink.ts).
   const tvId = () => `tv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  registerTvLinkRoutes(app, authMiddleware, {
-    createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
-    readFamilyWorkspace: readFamilyWorkspace,
-    // To-dos and chores checked off or added on the Apple TV, saved like the phone saves (only over the copy read).
-    changeLife: async (userId, a, day) => {
+  const hubScreens = {
+    // To-dos and chores checked off or added on the Apple TV or a Kindle, saved like the phone saves (only over the copy read).
+    changeLife: async (userId: number, a: KindleAction, day: string) => {
       let failed: string | null = null;
       const r = await updateTodoWorkspace(userId, (ws) => {
-        const out = applyLifeTv(ws, a, day, new Date().toISOString(), tvId);
+        const out = applyKindle(ws, a, day, new Date().toISOString(), tvId);
         if ("error" in out) { failed = out.error; return null; }
         return { workspace: out.workspace, result: { created: out.created, message: out.message } };
       });
@@ -1718,17 +1717,17 @@ export async function registerRoutes(
       return r ? { ok: true as const, ...r } : null;
     },
     // FamilyHub: the same changes as LifeHub, saved only over the family's copy that was read.
-    changeFamily: async (userId, a, day) => {
+    changeFamily: async (userId: number, a: KindleAction, day: string) => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const row = await readFamilyWorkspace(userId);
         if (!row || !row.workspace) return { ok: false as const, message: "Start or join a family first." };
-        const out = applyLifeTv(JSON.parse(JSON.stringify(row.workspace)), a, day, new Date().toISOString(), tvId);
+        const out = applyKindle(JSON.parse(JSON.stringify(row.workspace)), a, day, new Date().toISOString(), tvId);
         if ("error" in out) return { ok: false as const, message: out.error };
         if (await saveFamilyWorkspace(userId, out.workspace, row.updatedAt)) return { ok: true as const, created: out.created, message: out.message };
       }
       return null;
     },
-    changeWork: async (userId, a, day) => {
+    changeWork: async (userId: number, a: TvAction, day: string) => {
       const store = createSupabaseWorkspaceStore();
       for (let attempt = 0; attempt < 3; attempt++) {
         const row = await store.get(userId);
@@ -1739,6 +1738,20 @@ export async function registerRoutes(
       }
       return null;
     },
+  };
+  const tvLink = registerTvLinkRoutes(app, authMiddleware, {
+    createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
+    readFamilyWorkspace: readFamilyWorkspace, ...hubScreens,
+  });
+  // Kindle e-readers: small server-made pages at arisetodo.com/kindle (server/kindle.ts), with the website's own sign-in.
+  registerKindleRoutes(app, {
+    signIn: (req, username, password) => new Promise((resolve, reject) => {
+      let status = 200;
+      const res: any = { status: (n: number) => { status = n; return res; }, set: () => res, json: (body: any) => { resolve({ status, body }); return res; } };
+      handleLogin(Object.create(req, { body: { value: { username, password } } }), res).catch(reject);
+    }),
+    session: (token) => storage.getSessionOrThrow(token), endSession: (token) => storage.deleteSession(token), link: tvLink,
+    read: { life: readTodoWorkspace, family: readFamilyWorkspace, work: (id) => createSupabaseWorkspaceStore().get(id) }, ...hubScreens,
   });
   // Todo Super App's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
@@ -3849,7 +3862,9 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/login", async (req, res) => {
+  // Also how a Kindle signs in (server/kindle.ts), so there is one set of rules.
+  let handleLogin: (req: any, res: any) => Promise<any>;
+  app.post("/api/login", handleLogin = async (req, res) => {
     try {
       const { username, password } = req.body || {};
       if (typeof username !== "string" || typeof password !== "string" || !username.trim() || !password) {

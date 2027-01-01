@@ -4,9 +4,10 @@
   "webDir": "www",
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 800,
+      "launchShowDuration": 400,
       "backgroundColor": "#FFFFFF",
-      "showSpinner": false
+      "showSpinner": false,
+      "launchFadeOutDuration": 150
     },
     "Keyboard": {
       "resize": "native"

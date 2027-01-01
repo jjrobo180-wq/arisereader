@@ -311,12 +311,17 @@ test("the link page needs no sign-in, keeps the secret out of its text and asks 
   assert.match(msg, /^Grandma, /); assert.match(msg, /https:\/\/arisetodo\.com\/where\/abc/); assert.match(msg, /No app or sign-in needed/);
 });
 
-test("the plugin is one screen with a real map, Add someone, and Places, Drives and SOS as buttons", () => {
+// Layout D (the owner's pick, Dec 31, 2026; it replaced the one-screen layout with buttons): Find My's real map on top,
+// People, Places, Drives and Me in the sheet under it.
+test("the plugin is layout D: a real map on top, then People, Places, Drives and Me in the sheet", () => {
   const src = readFileSync(new URL("../client/src/components/family-hub/FamilySafety.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(src, /role="tablist"/); assert.doesNotMatch(src, /function Radar/);
-  assert.match(src, /data-testid="safety-add-person"/); assert.match(src, /data-testid="safety-map"/);
+  assert.doesNotMatch(src, /function Radar/);
+  assert.match(src, /<IosHero height=/); assert.match(src, /<SafetyMap pins=\{shown\}[^>]*full \/>/); assert.match(src, /<IosSheet testId="safety-sheet">/);
+  for (const t of ["people", "places", "drives", "me"]) assert.match(src, new RegExp(`testId: "safety-tab-${t}"`));
+  assert.match(src, /<h2[^>]*>Family Location Sharing<\/h2>/, "the title is the store's name");
+  for (const id of ["safety-add-person", "safety-add-place", "safety-open-sos", "safety-checkin", "safety-trip", "safety-fit", "safety-me"]) assert.ok(src.includes(`"${id}"`), id);
+  assert.match(src, /data-testid="safety-map"/);
   assert.match(src, /appleMapPicture\(/); assert.match(src, /tile\.openstreetmap\.org/);
-  for (const id of ["places", "drives", "sos"]) assert.match(src, new RegExp(`data-testid="safety-open-${id}"`));
   const swift = readFileSync(new URL("../native/arise-location/ios/Sources/AriseLocationPlugin/AriseLocationPlugin.swift", import.meta.url), "utf8");
   assert.match(swift, /CAPPluginMethod\(name: "snapshot"/); assert.match(swift, /MKMapSnapshotter\(options: options\)/); assert.match(swift, /import MapKit/);
 });

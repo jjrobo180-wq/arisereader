@@ -5,7 +5,7 @@
 // feed and adds photos with no account: pages/FamilyPhotosShare.tsx); people who join from it with an account get
 // videos, hearts and comments too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Copy, FolderPlus, Heart, ImagePlus, Link2, Loader2, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, Video, X } from "lucide-react";
+import { Camera, Check, Play, Copy, FolderPlus, Heart, ImagePlus, Link2, Loader2, LogOut, MessageCircle, MoreHorizontal, Pencil, Plus, RefreshCw, Send, Share2, Trash2, UserMinus, Video, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { formatBytes } from "@shared/driveApp";
@@ -15,7 +15,12 @@ import {
 import { QpBar, QpButton, QpChips, QpEmpty, QpHead, QpIconButton, QpPage, QpSheet, QpSwitch, QpTabs } from "@/components/quiet-plugin/QuietKit";
 import { FpFace, FpMosaic, FpViewer, makeId, preparePicked, sendAll, shortName, type Picked } from "./fpParts";
 import { FpLibrary, type LibTab } from "./FpLibrary";
-import type { FpLibItem } from "@shared/familyPhotos";
+import { memoriesOf, slideshowLength, type FpLibItem } from "@shared/familyPhotos";
+import { IosHero, IosPage, IosRow, IosSheet, IosTabs } from "@/components/ios/IosKit";
+
+/** Layout D, the owner's pick (Dec 31, 2026): a memory plays big as a slideshow; the family's memories, photos,
+ *  albums and feed sit in the sheet below it. */
+export const FP_ACCENT = { day: "#0064D2", night: "#0A84FF" };
 
 type Person = { id: number; name: string };
 type Space = { key: string; kind: "family" | "me" | "joined"; name: string; owner: boolean; ownerId: number; ownerName: string; members: Person[]; joined: Person[] };
@@ -41,7 +46,7 @@ export default function FamilyPhotosApp() {
   const [composing, setComposing] = useState<Picked[] | null>(null);
   const [sharing, setSharing] = useState(false);
   // Feed, Photos (every photo by month), Albums and Memories (Dec 31, 2026).
-  const [tab, setTab] = useState<"feed" | LibTab>("feed");
+  const [tab, setTab] = useState<"feed" | LibTab>("memories");
   const [lib, setLib] = useState<{ key: string; items: FpLibItem[] } | null>(null);
   const [libBusy, setLibBusy] = useState(false);
   const [libError, setLibError] = useState("");
@@ -80,7 +85,8 @@ export default function FamilyPhotosApp() {
   }, [call]);
   // The library follows the feed: loaded when a library page opens, and again after any change to the feed.
   const feedStamp = data ? `${data.space.key}|${data.feed.total}|${data.feed.posts.map((p) => `${p.id}${p.album ?? ""}${p.hearted ? 1 : 0}`).join(",").slice(0, 4000)}` : "";
-  useEffect(() => { if (tab !== "feed" && data) void loadLibrary(data.space.key); }, [tab, feedStamp]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Loaded straight away: the memory on top and the Memories list come from it.
+  useEffect(() => { if (data) void loadLibrary(data.space.key); }, [feedStamp]); // eslint-disable-line react-hooks/exhaustive-deps
   const albumNames = useMemo(() => [...new Set([...(lib?.items ?? []).map((i) => i.album || ""), ...(data?.feed.posts ?? []).map((p) => p.album || "")].filter(Boolean))].slice(0, 40), [lib, data]);
   const today = new Date().toLocaleDateString("en-CA");
 
@@ -138,28 +144,66 @@ export default function FamilyPhotosApp() {
     : space.kind === "joined" ? `${space.ownerName ? `${first(space.ownerName)}'s family feed` : "A family feed"} · you joined from a link`
     : space.joined.length ? `Shared with ${space.joined.length} ${space.joined.length === 1 ? "person" : "people"}` : "Only you so far. Share a link to bring the family in.";
 
-  return <QpPage className="fp-app" testId="family-photos">
-    <QpHead trail={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Camera size={14} />Family Photos</span>} title={title} sub={sub}
-      actions={<>
-        <QpButton onClick={() => setSharing(true)} testId="fp-share" disabled={state !== "ready"}><Link2 size={16} />Share</QpButton>
-        <QpButton kind="main" onClick={() => pickRef.current?.click()} testId="fp-add" disabled={state !== "ready"}><Plus size={16} />Post</QpButton>
-      </>} />
+  const libItems = lib && space && lib.key === space.key ? lib.items : null;
+  const memories = useMemo(() => memoriesOf(libItems ?? [], today), [libItems, today]);
+  const hero = memories[0];
+  const heroItem = hero?.items.find((it) => it.media.kind !== "video") ?? hero?.items[0];
+  const heroSrc = heroItem ? urls[heroItem.media.path] || urls[heroItem.media.thumbPath || ""] || "" : "";
+  useEffect(() => { if (heroItem) want([heroItem.media.path]); }, [heroItem?.media.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rowThumbs = useMemo(() => memories.slice(0, 12).map((m) => (m.items.find((it) => it.media.kind !== "video") ?? m.items[0]).media), [memories]);
+  useEffect(() => { const p = rowThumbs.map((m) => m.thumbPath || m.path); if (p.length) want(p); }, [rowThumbs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const play = (m: { items: FpLibItem[]; label: string }) => setGridView({ media: m.items.map((it) => it.media), index: 0, title: m.label });
+  const ready = state === "ready";
+
+  return <IosPage accent={FP_ACCENT} testId="family-photos" className="fp-ios">
     <input ref={pickRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { void pickFiles(e.target.files); e.target.value = ""; }} data-testid="fp-file" />
     <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void pickFiles(e.target.files); e.target.value = ""; }} />
 
-    {data && data.feeds.length > 1 && <div style={{ margin: "0 0 14px" }}><QpChips scroll label="Feeds" value={data.space.key} options={data.feeds.map((f) => [f.key, f.name] as [string, string])} onChange={pickFeed} /></div>}
+    <IosHero height={430}>
+      {heroSrc ? <img src={heroSrc} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+        : <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, #F4A261, #E76F51 55%, #264653)" }} />}
+      <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 240, background: "linear-gradient(transparent, rgba(0,0,0,.6))" }} />
+      <div style={{ position: "absolute", top: 12, left: 16, right: 16, display: "flex", justifyContent: "flex-end", gap: 8 }}>
+        <button type="button" className="fp-hero-btn" onClick={() => setSharing(true)} disabled={!ready} aria-label="Share Family Photos" data-testid="fp-share"><Link2 size={17} /></button>
+        <button type="button" className="fp-hero-btn" onClick={() => pickRef.current?.click()} disabled={!ready} aria-label="Post photos or videos" data-testid="fp-add"><Plus size={19} /></button>
+      </div>
+      <button type="button" onClick={() => hero && play(hero)} disabled={!hero} data-testid="fp-hero-play"
+        style={{ position: "absolute", left: 20, right: 20, bottom: 52, color: "#fff", textAlign: "left" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".4px", opacity: .9 }}>{hero ? hero.kicker : state === "loading" ? "OPENING…" : "FAMILY PHOTOS"}</div>
+        <div style={{ fontSize: 30, fontWeight: 700, lineHeight: "34px" }}>{hero ? hero.label : ready ? "Your memories start here" : "Family Photos"}</div>
+        {hero && <div style={{ display: "flex", gap: 6, marginTop: 12 }} aria-hidden>{hero.items.slice(0, 6).map((it, i) => <span key={it.media.id} style={{ flex: 1, height: 3, borderRadius: 2, background: `rgba(255,255,255,${i < 2 ? 1 : .4})` }} />)}</div>}
+        {hero && <span style={{ position: "absolute", right: 0, bottom: 20, display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 22, background: "rgba(0,0,0,.35)" }} aria-label="Play slideshow"><Play size={18} fill="currentColor" /></span>}
+      </button>
+    </IosHero>
 
-    {state === "loading" && !data ? <p className="qp-muted" style={{ padding: "48px 0", textAlign: "center" }}><Loader2 size={18} className="qp-spin" style={{ display: "inline", marginRight: 8, verticalAlign: -3 }} />Opening the photos…</p>
-      : state === "error" ? <QpEmpty title="Family Photos couldn't open just now." action={<QpButton onClick={() => void load()}>Try again</QpButton>}>{error}</QpEmpty>
-      : data && space ? <>
+    <IosSheet testId="fp-sheet">
+      <div style={{ padding: "8px 16px 2px", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+        <div style={{ minWidth: 0 }}><h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Family Photos</h1>
+          {sub && <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--sec)" }}>{space?.kind === "family" ? title + " · " : ""}{sub}</p>}</div>
+        <button type="button" onClick={() => setTab("photos")} style={{ color: "var(--a)", fontSize: 15, flex: "none" }}>See All</button>
+      </div>
+      {data && data.feeds.length > 1 && <div style={{ padding: "8px 16px 0" }}><QpChips scroll label="Feeds" value={data.space.key} options={data.feeds.map((f) => [f.key, f.name] as [string, string])} onChange={pickFeed} /></div>}
+      <div style={{ paddingTop: 6 }}><IosTabs value={tab} onChange={setTab} label="Family Photos pages" tabs={[{ id: "memories", label: "Memories", testId: "fp-tab-memories" }, { id: "photos", label: "Library", testId: "fp-tab-photos" }, { id: "albums", label: "Albums", testId: "fp-tab-albums" }, { id: "feed", label: "Feed", testId: "fp-tab-feed" }]} /></div>
+
+      {state === "loading" && !data ? <p style={{ padding: "48px 0", textAlign: "center", color: "var(--sec)" }}><Loader2 size={18} className="qp-spin" style={{ display: "inline", marginRight: 8, verticalAlign: -3 }} />Opening the photos…</p>
+      : state === "error" ? <QpPage><QpEmpty title="Family Photos couldn't open just now." action={<QpButton onClick={() => void load()}>Try again</QpButton>}>{error}</QpEmpty></QpPage>
+      : data && space ? (tab === "memories" ? <div data-testid="fp-memory-rows">
+          {memories.length ? memories.map((m, i) => {
+            const media = rowThumbs[i] ?? m.items[0].media, src = urls[media.thumbPath || media.path] || "";
+            return <IosRow key={m.key} onClick={() => play(m)} height={72} testId="fp-memory-row"
+              lead={<span style={{ width: 56, height: 56, borderRadius: 8, overflow: "hidden", background: "var(--fill)", display: "block" }}>{src ? <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}</span>}
+              title={m.label} sub={`${m.items.length} ${m.items.length === 1 ? "photo" : "photos"} · ${slideshowLength(m.items)} slideshow`} />;
+          }) : libBusy || !libItems ? <p style={{ padding: "32px 0", textAlign: "center", color: "var(--sec)" }}>Opening your memories…</p>
+            : <div className="ios-empty"><b>No memories yet</b>Post photos and videos, and each month and each day in years past comes back here as a slideshow.
+                <div style={{ marginTop: 14, display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}><button type="button" className="ios-pill is-fill" onClick={() => pickRef.current?.click()}><ImagePlus size={15} />Post photos</button><button type="button" className="ios-pill" onClick={() => cameraRef.current?.click()}><Camera size={15} />Take a photo</button></div></div>}
+        </div>
+        : <QpPage className="fp-app fp-in-sheet">
+        {tab !== "feed" ? <FpLibrary tab={tab} items={libItems} loading={libBusy} error={libError} urls={urls} want={want} today={today}
+          onOpen={(media, index, title) => setGridView({ media, index, title })} /> : <>
         <div className="fp-people" aria-label="People in this feed" data-testid="fp-people">
           {people.map((p) => <span key={p.id} className="fp-person" title={p.name}><FpFace name={p.name} size={52} ring={p.id === data.me} /><span>{p.id === data.me ? "You" : first(p.name)}</span></span>)}
           <button type="button" className="fp-person" onClick={() => setSharing(true)} data-testid="fp-invite"><span className="fp-person-add"><Plus size={20} /></span><span>Invite</span></button>
         </div>
-
-        <QpTabs value={tab} onChange={setTab} label="Family Photos pages" tabs={[{ id: "feed", label: "Feed", testId: "fp-tab-feed" }, { id: "photos", label: "Photos", testId: "fp-tab-photos" }, { id: "albums", label: "Albums", testId: "fp-tab-albums" }, { id: "memories", label: "Memories", testId: "fp-tab-memories" }]} />
-        {tab !== "feed" ? <FpLibrary tab={tab} items={lib && lib.key === space.key ? lib.items : null} loading={libBusy} error={libError} urls={urls} want={want} today={today}
-          onOpen={(media, index, title) => setGridView({ media, index, title })} /> : <>
         <button type="button" className="fp-compose" onClick={() => pickRef.current?.click()} data-testid="fp-compose">
           <FpFace name={user?.displayName || "You"} size={36} />
           <span>Share photos or a video{space.kind === "family" ? " with the family" : ""}…</span>
@@ -174,7 +218,8 @@ export default function FamilyPhotosApp() {
           Post photos and videos with a line about them. Everyone in the feed sees them, hearts and comments.{space.owner ? " Share a link so grandparents and friends can see them and add their own, no account needed." : ""}
         </QpEmpty>}
         </>}
-      </> : null}
+        </QpPage>) : null}
+    </IosSheet>
 
     {composing && data && <Compose picked={composing} setPicked={setComposing} feedKey={data.space.key} feedName={title} call={call} pickMore={() => pickRef.current?.click()}
       done={(d, warning) => { setComposing(null); setData((x) => (x ? { ...x, feed: d.feed, usedBytes: d.usedBytes } : x)); setUrls((u) => ({ ...u, ...d.urls })); setToast(warning || "Posted."); }} />}
@@ -184,7 +229,7 @@ export default function FamilyPhotosApp() {
     {gridView && <FpViewer media={gridView.media} start={gridView.index} urls={urls} want={want} close={() => setGridView(null)} onDownload={(m) => void download(m)} caption={gridView.title} />}
     {viewing && <FpViewer media={viewing.post.media} start={viewing.index} urls={urls} want={want} close={() => setViewing(null)} onDownload={(m) => void download(m)} caption={viewing.post.caption} />}
     {toast && <div className="fp-toast" role="status">{toast}</div>}
-  </QpPage>;
+  </IosPage>;
 }
 
 /** One post: who and when, the words, the photos, hearts and comments. */

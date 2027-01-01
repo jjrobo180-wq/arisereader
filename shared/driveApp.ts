@@ -94,3 +94,45 @@ export const restoreDriveFiles = (list: DriveFile[], ids: string[]): DriveFile[]
 export const daysLeft = (f: Pick<DriveFile, "deletedAt">, now = Date.now()) => (f.deletedAt ? Math.max(0, KEEP_DELETED_DAYS - Math.floor((now - Date.parse(f.deletedAt)) / 864e5)) : KEEP_DELETED_DAYS);
 /** Deleted files past their 30 days. */
 export const dueForPurge = (list: DriveFile[], now = Date.now()) => list.filter((f) => f.deletedAt && daysLeft(f, now) === 0);
+
+// ── The owner's pick, "E and B" (Dec 31, 2026) ─────────────────────────────────────────────────────────────────────
+export type SpaceKind = "photos" | "videos" | "files" | "other";
+export const SPACE_KINDS: readonly { id: SpaceKind; label: string; color: string }[] = [
+  { id: "photos", label: "Photos", color: "#FF9500" }, { id: "videos", label: "Videos", color: "#AF52DE" },
+  { id: "files", label: "Files", color: "#0A84FF" }, { id: "other", label: "Other", color: "#8E8E93" },
+];
+const spaceOf = (f: DriveFile): SpaceKind => { const k = driveKind(f); return k === "photo" ? "photos" : k === "video" ? "videos" : k === "pdf" || k === "doc" || k === "sheet" || k === "slides" ? "files" : "other"; };
+/** B's storage bar: the space each kind of file takes. */
+export function driveSpaceByKind(files: DriveFile[]): Record<SpaceKind, number> {
+  const out: Record<SpaceKind, number> = { photos: 0, videos: 0, files: 0, other: 0 };
+  for (const f of files) out[spaceOf(f)] += f.size;
+  return out;
+}
+export type DriveEvent = { kind: "added" | "deleted"; at: string; title: string; sub: string; files: DriveFile[] };
+const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+/** E's timeline: what was added (by kind) and deleted each day, newest first, for today, the last 7 days or 30. */
+export function driveActivity(files: DriveFile[], range: "day" | "week" | "month", now: Date): { day: string; label: string; events: DriveEvent[] }[] {
+  const from = new Date(now); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - (range === "day" ? 0 : range === "week" ? 6 : 29));
+  const inRange = (iso?: string) => !!iso && Date.parse(iso) >= from.getTime() && Date.parse(iso) <= now.getTime() + 60_000;
+  const groups = new Map<string, DriveFile[]>();
+  for (const f of files) {
+    if (inRange(f.uploadedAt)) { const k = `${localDay(f.uploadedAt)}|added|${spaceOf(f)}${f.folder ? `|${f.folder}` : ""}`; groups.set(k, [...(groups.get(k) ?? []), f]); }
+    if (f.deletedAt && inRange(f.deletedAt)) { const k = `${localDay(f.deletedAt)}|deleted`; groups.set(k, [...(groups.get(k) ?? []), f]); }
+  }
+  const word: Record<SpaceKind, [string, string]> = { photos: ["photo", "photos"], videos: ["video", "videos"], files: ["file", "files"], other: ["item", "items"] };
+  const days = new Map<string, DriveEvent[]>();
+  for (const [k, list] of Array.from(groups.entries()) as [string, DriveFile[]][]) {
+    const [day, kind, space, folder] = k.split("|");
+    const at = list.map((f: DriveFile) => (kind === "deleted" ? f.deletedAt! : f.uploadedAt)).sort().at(-1)!;
+    const n = list.length;
+    const ev: DriveEvent = kind === "deleted"
+      ? { kind: "deleted", at, title: `You deleted ${n} ${n === 1 ? "item" : "items"}`, sub: `Recently Deleted · restore for ${Math.max(0, 30 - Math.floor((now.getTime() - Date.parse(at)) / 864e5))} days`, files: list }
+      : { kind: "added", at, title: n === 1 ? `You added ${list[0].name}` : `You added ${n} ${word[space as SpaceKind][1]}`, sub: folder || (n === 1 ? word[space as SpaceKind][0][0].toUpperCase() + word[space as SpaceKind][0].slice(1) : "My Files"), files: [...list].sort((a: DriveFile, b: DriveFile) => b.uploadedAt.localeCompare(a.uploadedAt)) };
+    days.set(day, [...(days.get(day) ?? []), ev]);
+  }
+  const today = localDay(now.toISOString()), y = new Date(now); y.setDate(y.getDate() - 1);
+  return (Array.from(days.entries()) as [string, DriveEvent[]][]).sort((a, b) => b[0].localeCompare(a[0])).map(([day, events]) => ({
+    day, events: events.sort((a: DriveEvent, b: DriveEvent) => b.at.localeCompare(a.at)),
+    label: day === today ? "Today" : day === localDay(y.toISOString()) ? "Yesterday" : new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }),
+  }));
+}

@@ -2,7 +2,14 @@
 // Open Food Facts and the AI estimate into one food shape. Pure functions, so they can be tested offline.
 import { expandUpcE } from "./barcode";
 
-export type FoundFood = { name: string; brand: string; serving: string; calories: number; protein: number; carbs: number; fat: number; source: "usda" | "off" | "ai" };
+import type { FoodNutrients } from "./fit";
+export type FoundFood = { name: string; brand: string; serving: string; calories: number; protein: number; carbs: number; fat: number; source: "usda" | "off" | "ai"; n?: FoodNutrients };
+/** Keeps the nutrients that were read, rounded; none read: undefined. */
+export function cleanNutrients(raw: Record<string, number>): FoodNutrients | undefined {
+  const out: FoodNutrients = {};
+  for (const k of ["fiber", "sugar", "satFat", "sodium", "potassium", "vitC", "vitD", "calcium", "iron"] as const) { const v = raw[k]; if (Number.isFinite(v) && v >= 0 && v < 100000) out[k] = Math.round(v * 10) / 10; }
+  return Object.keys(out).length ? out : undefined;
+}
 
 const n = (v: unknown) => { const x = typeof v === "string" ? Number(v) : v; return typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : NaN; };
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -26,6 +33,10 @@ export function parseOffProduct(p: any): FoundFood | null {
     serving: perServing ? text(p.serving_size, 60) || "1 serving" : "100 g",
     calories: Math.round(calories), protein: fin(pick("proteins")), carbs: fin(pick("carbohydrates")), fat: fin(pick("fat")), source: "off",
   };
+  // Open Food Facts keeps minerals and vitamins in grams: sodium, potassium, calcium, iron and vitamin C become mg, vitamin D µg.
+  const nut = cleanNutrients({ fiber: pick("fiber"), sugar: pick("sugars"), satFat: pick("saturated-fat"), sodium: pick("sodium") * 1000, potassium: pick("potassium") * 1000,
+    vitC: pick("vitamin-c") * 1000, vitD: pick("vitamin-d") * 1e6, calcium: pick("calcium") * 1000, iron: pick("iron") * 1000 });
+  if (nut) food.n = nut;
   return ok(food) ? food : null;
 }
 
@@ -58,6 +69,10 @@ export function parseFdcFood(f: any): FoundFood | null {
     name: tidy(text(f.description, 100)), brand: text(f.brandName || f.brandOwner, 60), serving,
     calories: Math.round(per100(FDC.calories) * scale), protein: fin(per100(FDC.protein) * scale), carbs: fin(per100(FDC.carbs) * scale), fat: fin(per100(FDC.fat) * scale), source: "usda",
   };
+  // USDA nutrient numbers: fiber 291, sugars 269, saturated fat 606, sodium 307, potassium 306, vitamin C 401, vitamin D 328 (µg), calcium 301, iron 303.
+  const nut = cleanNutrients({ fiber: values["291"] * scale, sugar: values["269"] * scale, satFat: values["606"] * scale, sodium: values["307"] * scale, potassium: values["306"] * scale,
+    vitC: values["401"] * scale, vitD: values["328"] * scale, calcium: values["301"] * scale, iron: values["303"] * scale });
+  if (nut) food.n = nut;
   return ok(food) ? food : null;
 }
 
@@ -86,14 +101,15 @@ export function cleanAiFoods(raw: unknown): FoundFood[] {
   return items.slice(0, 15).map((x: any) => ({
     name: text(x?.name, 100), brand: "", serving: text(x?.serving, 60) || "1 serving",
     calories: Math.round(Math.min(n(x?.calories), 5000)), protein: fin(n(x?.protein)), carbs: fin(n(x?.carbs)), fat: fin(n(x?.fat)), source: "ai" as const,
-  })).filter(ok);
+    n: cleanNutrients({ fiber: n(x?.fiber), sugar: n(x?.sugar), satFat: n(x?.satFat), sodium: n(x?.sodium), potassium: n(x?.potassium), vitC: n(x?.vitC), vitD: n(x?.vitD), calcium: n(x?.calcium), iron: n(x?.iron) }),
+  })).filter(ok).map((f: FoundFood) => (f.n ? f : (({ n: _n, ...rest }) => rest)(f)));
 }
 
 export const FOOD_AI_PROMPT = `You estimate nutrition for a family food diary, like a dietitian would from a description or a photo of a meal.
 Split the meal into separate foods and drinks. For each, estimate the amount shown or described and give the nutrition for that whole amount.
 Use typical restaurant or home portions when the amount is not given. If a brand or restaurant is named, use its published values when you know them.
-Reply with JSON only: {"items":[{"name":"Pepperoni pizza","serving":"2 large slices","calories":620,"protein":26,"carbs":68,"fat":26}]}
-Calories are kcal; protein, carbs and fat are grams. Names are short and plain. If there is no food, reply {"items":[]}.`;
+Reply with JSON only: {"items":[{"name":"Pepperoni pizza","serving":"2 large slices","calories":620,"protein":26,"carbs":68,"fat":26,"fiber":4,"sugar":8,"satFat":11,"sodium":1400,"potassium":380,"vitC":2,"vitD":0.2,"calcium":420,"iron":4.5}]}
+Calories are kcal; protein, carbs, fat, fiber, sugar and satFat are grams; sodium, potassium, vitC, calcium and iron are milligrams; vitD is micrograms. Names are short and plain. If there is no food, reply {"items":[]}.`;
 
 export const isBarcode = (code: unknown): code is string => typeof code === "string" && /^\d{8,14}$/.test(code);
 

@@ -3,7 +3,7 @@
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
 import { cleanDailyMeals } from "./foodDiary";
-import { cleanPrepIngredients, cleanPrepReminder } from "./mealPrepPlus";
+import { cleanPrepIngredients, cleanPrepReminder, cleanPrepRun } from "./mealPrepPlus";
 import { cleanYogaPlan } from "./yogaPlus";
 import { cleanMindPlan } from "./meditatePlus";
 import { MORE_PROGRAMS } from "./fitPrograms";
@@ -22,7 +22,10 @@ export type Workout = { id: string; date: string; name: string; programId?: stri
 /** `id` keeps an exercise itself when two phones edit the same template at once (shared/mergeJson.ts). */
 export type RoutineItem = { id?: string; exId: string; name: string; sets: number; reps: string; rest: number; weight?: number; note?: string };
 export type Routine = { id: string; name: string; exercises: RoutineItem[]; note?: string; used?: string; uses?: number };
-export type FoodEntry = { id: string; date: string; meal: Meal; name: string; kcal: number; p: number; c: number; f: number; servings: number; serving?: string; note?: string };
+/** The rest of a food's label, per serving (Food Diary, Dec 31, 2026: "full nutrients (fiber, sugar, sodium, vitamins)").
+ *  Grams: fiber, sugar, satFat. Milligrams: sodium, potassium, vitC, calcium, iron. Micrograms: vitD. */
+export type FoodNutrients = Partial<Record<"fiber" | "sugar" | "satFat" | "sodium" | "potassium" | "vitC" | "vitD" | "calcium" | "iron", number>>;
+export type FoodEntry = { id: string; date: string; meal: Meal; name: string; kcal: number; p: number; c: number; f: number; servings: number; serving?: string; note?: string; n?: FoodNutrients };
 /** A meal saved to add again in one tap (MyFitnessPal's "My Meals"). */
 export type SavedMeal = { id: string; name: string; items: Omit<FoodEntry, "id" | "date" | "meal">[] };
 export type Profile = { sex?: "m" | "f"; birthYear?: number; heightCm?: number; goal: Goal; activity: number; units: Units; kcalGoal?: number; macroSplit?: { p: number; c: number; f: number }; waterGoalMl: number; stepsGoal: number;
@@ -74,6 +77,8 @@ export type FitData = {
   /** Meal prep: the week planned ahead (shared/fitMealPrep.ts). Same shape as the diary. */
   prep?: { start: string; foods: FoodEntry[]; /** A planned recipe's ingredients, by its entry (shared/mealPrepPlus.ts). */ ingredients?: import("./mealPrepPlus").PrepIngredients };
   prepReminder?: import("./mealPrepPlus").PrepReminder;
+  /** Prep day under way (shared/mealPrepPlus.ts). */
+  prepRun?: import("./mealPrepPlus").PrepRun;
   /** Yoga's favorites, 30-day challenge and daily reminder (shared/yogaPlus.ts). */
   yoga?: import("./yogaPlus").YogaPlan;
   /** Breathing & Meditation's courses and daily reminder (shared/meditatePlus.ts). */
@@ -110,6 +115,14 @@ const day = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : 
 const MEALS: Meal[] = ["breakfast", "lunch", "dinner", "snack"];
 
 /** Whatever was sent, made safe to keep: known fields only, numbers in range, lists capped. */
+/** The label nutrients saved with a food (fiber, sodium, vitamins…), kept only when they are real numbers. */
+function foodNutrients(raw: unknown): { n?: FoodNutrients } {
+  if (!raw || typeof raw !== "object") return {};
+  const out: FoodNutrients = {};
+  for (const k of ["fiber", "sugar", "satFat", "sodium", "potassium", "vitC", "vitD", "calcium", "iron"] as const) { const v = Number((raw as any)[k]); if (Number.isFinite(v) && v >= 0 && v < 100000) out[k] = Math.round(v * 10) / 10; }
+  return Object.keys(out).length ? { n: out } : {};
+}
+
 export function cleanFit(raw: any): FitData {
   const d = emptyFit();
   if (!raw || typeof raw !== "object") return d;
@@ -145,7 +158,7 @@ export function cleanFit(raw: any): FitData {
       ...(Number(e?.weight) > 0 ? { weight: num(e.weight, 0, 2000) } : {}), ...(e?.note ? { note: str(e.note, 120) } : {}) })),
     ...(r?.note ? { note: str(r.note, 300) } : {}), ...(r?.used && day(String(r.used).slice(0, 10)) ? { used: String(r.used).slice(0, 10) } : {}), ...(Number(r?.uses) > 0 ? { uses: num(r.uses, 0, 100000) } : {}) }; });
   if (raw.program?.id) d.program = { id: str(raw.program.id, 40), started: str(raw.program.started, 30), done: (Array.isArray(raw.program.done) ? raw.program.done : []).slice(-500).map((x: unknown) => str(x, 60)) };
-  const food = (f: any) => ({ name: str(f?.name, 120) || "Food", kcal: num(f?.kcal, 0, 10000), p: num(f?.p, 0, 1000), c: num(f?.c, 0, 1500), f: num(f?.f, 0, 1000), servings: num(f?.servings, 0.05, 50, 1), ...(f?.serving ? { serving: str(f.serving, 60) } : {}), ...(f?.note ? { note: str(f.note, 300) } : {}) });
+  const food = (f: any) => ({ name: str(f?.name, 120) || "Food", kcal: num(f?.kcal, 0, 10000), p: num(f?.p, 0, 1000), c: num(f?.c, 0, 1500), f: num(f?.f, 0, 1000), servings: num(f?.servings, 0.05, 50, 1), ...(f?.serving ? { serving: str(f.serving, 60) } : {}), ...(f?.note ? { note: str(f.note, 300) } : {}), ...foodNutrients(f?.n) });
   d.foods = (Array.isArray(raw.foods) ? raw.foods : []).slice(-LIMITS.foods).filter((f: any) => f?.id && day(f?.date)).map((f: any) => ({ id: str(f.id, 40), date: day(f.date), meal: MEALS.includes(f.meal) ? f.meal : "snack", ...food(f) }));
   d.recentFoods = (Array.isArray(raw.recentFoods) ? raw.recentFoods : []).slice(0, LIMITS.recent).map(food);
   if (Array.isArray(raw.favFoods) && raw.favFoods.length) d.favFoods = raw.favFoods.slice(0, 100).map(food);
@@ -158,6 +171,8 @@ export function cleanFit(raw: any): FitData {
   if (yoga) d.yoga = yoga;
   const prepReminder = cleanPrepReminder(raw.prepReminder);
   if (prepReminder) d.prepReminder = prepReminder;
+  const prepRun = cleanPrepRun(raw.prepRun);
+  if (prepRun) d.prepRun = prepRun;
   if (raw.grocery && typeof raw.grocery === "object" && Array.isArray(raw.grocery.items)) d.grocery = { made: str(raw.grocery.made, 30), from: str(raw.grocery.from, 40), items: raw.grocery.items.slice(0, 200).filter((x: any) => x?.id && x?.name).map((x: any) => ({ id: str(x.id, 40), name: str(x.name, 80), qty: str(x.qty, 40), aisle: str(x.aisle, 30) || "Other", done: !!x.done })) };
   for (const [k, v] of Object.entries(raw.water && typeof raw.water === "object" ? raw.water : {})) if (day(k)) d.water[k] = num(v, 0, 20000);
   d.weights = (Array.isArray(raw.weights) ? raw.weights : []).slice(-LIMITS.weights).filter((w: any) => day(w?.date)).map((w: any) => ({ date: day(w.date), kg: num(w.kg, 20, 400) }));

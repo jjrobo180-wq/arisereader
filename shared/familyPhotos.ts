@@ -384,3 +384,20 @@ export function postersOf(items: FpLibItem[]): { name: string; count: number }[]
   for (const it of items) m.set(it.by, (m.get(it.by) ?? 0) + 1);
   return [...m.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
+
+/** The memories for layout D (the owner's pick, Dec 31, 2026): today's date in earlier years first, then this week in
+ *  years past, then each recent month, each with its photos for a slideshow. The first is the one shown big. */
+export type FpMemory = { key: string; label: string; kicker: string; items: FpLibItem[] };
+export function memoriesOf(items: FpLibItem[], today: string, months = 8): FpMemory[] {
+  const out: FpMemory[] = [];
+  for (const d of onThisDay(items, today)) out.push({ key: `day-${d.years}`, label: d.label.replace(/^./, (c) => c.toUpperCase()), kicker: "ON THIS DAY", items: d.items });
+  const week = out.length ? [] : thisWeekBefore(items, today);
+  if (week.length) out.push({ key: "week", label: "This week in years past", kicker: "MEMORY", items: week });
+  for (const m of byMonth(items).slice(0, months)) out.push({ key: `month-${m.key}`, label: m.label, kicker: `MEMORY · ${m.label.toUpperCase()}`, items: m.items });
+  return out.filter((m) => m.items.length);
+}
+/** How long a memory's slideshow runs: 3 seconds a photo, 8 a video. */
+export const slideshowLength = (items: FpLibItem[]) => {
+  const s = items.reduce((t, it) => t + (it.media.kind === "video" ? 8 : 3), 0);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};

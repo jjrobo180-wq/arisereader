@@ -3,7 +3,8 @@
 // expanding circle for breathing. The coach speaks in the app's AI voice (lib/aiVoice, "troy"), never
 // the phone's built-in voice. The screen stays awake while it runs.
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Gauge, Mountain, Pause, Play, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Gauge, Mountain, Pause, PersonStanding, Play, SkipBack, SkipForward, Trophy, Volume2, VolumeX, X } from "lucide-react";
+import { IosButton, IosCheck, IosPage, IosRing, type Accent } from "@/components/ios/IosKit";
 import { sessionSecs, type Phase, type Session } from "@shared/fitSessions";
 import { preloadAiVoice, sayAI, stopAiVoice } from "@/lib/aiVoice";
 import { Btn, C, Card, accentNow, display, fmtDur, font, Layer } from "./fitUi";
@@ -52,7 +53,9 @@ function announce(p: Phase): string {
   return parts.join(", ") + (p.cue ? `. ${p.cue}` : ".");
 }
 
-export function SessionPlayer({ session, onClose, onDone }: { session: Session; onClose: () => void; onDone: (secs: number) => void }) {
+/** `ios`: the Apple-style session screen (Yoga's layout D, the owner's pick, Dec 31, 2026): the pose big with its
+ *  timer and cue, what's next in the sheet, and back, pause and skip at the bottom. */
+export function SessionPlayer({ session, onClose, onDone, ios }: { session: Session; onClose: () => void; onDone: (secs: number) => void; ios?: { accent: Accent; title: string } }) {
   const total = sessionSecs(session);
   const [i, setI] = useState(0);
   const [endAt, setEndAt] = useState(() => Date.now() + session.phases[0].secs * 1000);
@@ -95,6 +98,53 @@ export function SessionPlayer({ session, onClose, onDone }: { session: Session; 
   const color = KIND_COLOR[p.kind] === "accent" ? accentNow() : KIND_COLOR[p.kind];
   const next = session.phases[i + 1];
   const breathScale = p.kind === "breathe-in" ? 1 : p.kind === "breathe-out" ? 0.45 : p.kind === "hold" ? (session.phases[i - 1]?.kind === "breathe-in" ? 1 : 0.45) : 0.7;
+
+  if (ios) {
+    const shell = (children: React.ReactNode) => <Layer><div className="fit-ios-session" style={{ position: "fixed", inset: 0, zIndex: 120, height: "100dvh" }} data-testid={finished ? "fit-session-done" : "fit-session"}>
+      <IosPage accent={ios.accent} style={{ margin: 0, padding: 0, height: "100%", display: "flex", flexDirection: "column", background: "var(--bg)" }}>{children}</IosPage></div></Layer>;
+    if (finished) return shell(<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+      <IosRing value={1} size={120} stroke={10}><Check size={48} strokeWidth={2.4} color="var(--a)" /></IosRing>
+      <div style={{ fontSize: 34, fontWeight: 700, marginTop: 20 }}>Well done</div>
+      <div style={{ fontSize: 17, color: "var(--sec)", marginTop: 4 }}>{session.name} · {fmtDur((Date.now() - started.current) / 1000)} · {session.phases.filter((x) => x.kind === "pose").length} poses</div>
+      <div style={{ width: "100%", maxWidth: 340, marginTop: 28, display: "grid", gap: 10 }}>
+        <IosButton onClick={() => onDone(Math.round((Date.now() - started.current) / 1000))} testId="fit-session-save">Save to History</IosButton>
+        <IosButton kind="gray" onClick={onClose}>Close Without Saving</IosButton>
+      </div>
+    </div>);
+    const breath = BREATH.has(p.kind) || p.kind === "still";
+    const upNext = session.phases.map((x, j) => ({ x, j })).slice(Math.max(0, i - 1), i + 4);
+    return shell(<>
+      <div className="ios-nav" style={{ paddingTop: "max(10px, var(--sat,env(safe-area-inset-top,0px)))", height: "auto", minHeight: 44, flex: "none" }}>
+        <div className="ios-nav-left"><button type="button" onClick={() => { if (window.confirm("End this session?")) onClose(); }} style={{ color: "var(--a)", fontSize: 17 }} aria-label="End session">End</button></div>
+        <div className="ios-nav-title">{ios.title}</div>
+        <div className="ios-nav-right"><button type="button" className="ios-circle" onClick={() => { setVoice((v) => !v); stopAiVoice(); }} aria-label={voice ? "Mute voice" : "Turn voice on"} aria-pressed={voice}>{voice ? <Volume2 size={18} /> : <VolumeX size={18} />}</button></div>
+      </div>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: "8px 24px 0", overflow: "hidden" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".3px", color: "var(--a)" }} data-testid="fit-session-step">{session.name.toUpperCase()} · {i + 1} OF {session.phases.length}</div>
+        <div style={{ width: 200, height: 200, borderRadius: "50%", background: "var(--atint)", display: "grid", placeItems: "center", margin: "18px 0 14px", flex: "none", transform: breath ? `scale(${0.72 + breathScale * 0.28})` : undefined, transition: breath ? `transform ${p.secs}s ease-in-out` : undefined }}>
+          <PersonStanding size={96} strokeWidth={1.6} color="var(--a)" /></div>
+        <div style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.1 }} data-testid="fit-session-phase">{p.name}</div>
+        <div style={{ fontSize: 56, fontWeight: 300, fontVariantNumeric: "tabular-nums", lineHeight: 1.1, marginTop: 4, color: pausedLeft !== null ? "var(--sec)" : undefined }} data-testid="fit-session-left">{fmtDur(left)}</div>
+        {p.cue && <div style={{ fontSize: 15, color: "var(--sec)", marginTop: 8, maxWidth: 340, lineHeight: 1.35 }}>{p.cue}</div>}
+      </div>
+      <section className="ios-sheet" style={{ marginTop: 12, minHeight: 0, flex: "none" }} aria-label="Up next">
+        <div className="ios-grabber" aria-hidden />
+        <div style={{ padding: "6px 20px 0" }}>
+          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>Up next</div>
+          {upNext.map(({ x, j }) => <button key={j} type="button" onClick={() => go(j)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "9px 0", borderBottom: ".5px solid var(--sep)", textAlign: "left" }}>
+            {j === i ? <IosRing value={p.secs ? 1 - left / p.secs : 0} size={22} stroke={3} /> : <IosCheck on={j < i} label={x.name} size={22} />}
+            <span style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: j === i ? 600 : 400, color: j < i ? "var(--sec)" : "var(--label)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</span>
+            <span style={{ fontSize: 15, color: "var(--sec)", fontVariantNumeric: "tabular-nums" }}>{fmtDur(x.secs)}</span>
+          </button>)}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 44, padding: "14px 0 max(20px, env(safe-area-inset-bottom))" }}>
+          <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous" style={{ opacity: i === 0 ? 0.3 : 1, color: "var(--label)" }}><SkipBack size={30} fill="currentColor" /></button>
+          <button type="button" onClick={toggle} aria-label={pausedLeft !== null ? "Resume" : "Pause"} data-testid="fit-session-pause" style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--a)", color: "var(--ona)", display: "grid", placeItems: "center" }}>{pausedLeft !== null ? <Play size={28} fill="currentColor" style={{ marginLeft: 3 }} /> : <Pause size={28} fill="currentColor" />}</button>
+          <button type="button" onClick={() => (i + 1 < session.phases.length ? go(i + 1) : setFinished(true))} aria-label="Skip" data-testid="fit-session-skip" style={{ color: "var(--label)" }}><SkipForward size={30} fill="currentColor" /></button>
+        </div>
+      </section>
+    </>);
+  }
 
   if (finished) return <Layer><div className="fixed inset-0 z-[120] flex flex-col items-center justify-center px-6 text-center" style={{ backgroundColor: C.bg, backgroundImage: `radial-gradient(90% 60% at 50% 20%, ${C.emberSoft}, transparent)`, color: C.text, ...font, isolation: "isolate" }} data-testid="fit-session-done">
     <div className="grid h-24 w-24 place-items-center rounded-full" style={{ background: C.lime }}><Trophy className="h-12 w-12" style={{ color: "var(--fit-on-accent)" }} /></div>

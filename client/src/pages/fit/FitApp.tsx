@@ -618,7 +618,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "train": {
-        const train = (done: () => void, goto?: string) => <TrainWithAsk token={token} goto={goto} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
+        const train = (done: () => void, goto?: string) => <TrainWithAsk token={token} goto={goto} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
         // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.
         if (embed && inline) {
           const openTo = (id: WeekGo) => {

@@ -9,9 +9,15 @@ import { readFileSync } from "node:fs";
 const money = readFileSync(new URL("../client/src/components/family-hub/Money.tsx", import.meta.url), "utf8");
 const main = money.slice(0, money.indexOf("// ───────── Dialogs ─────────"));
 
-test("the budget uses the LifeHub's own page header, like every other section", () => {
-  assert.match(main, /<PageHead eyebrow="Budget & bills" title="Your money"/);
+// Layout B (the owner's pick, Dec 31, 2026) replaced the LifeHub header look: Apple's large title, tabs under it, then
+// the dashboard: left to spend, the debt-free date, upcoming bills and six months of spending.
+test("the budget is layout B: a large title with the month, and Budget, Bills, Debts and Spending under it", () => {
+  assert.match(main, /<IosLarge title="Budget & bills"/);
+  assert.match(main, /const TABS: \[Tab, string\]\[\] = \[\["overview", "Budget"\], \["bills", "Bills"\], \["debts", "Debts"\], \["spending", "Spending"\]\];/);
   assert.doesNotMatch(main, /<h1 /, "no hand-made header of its own");
+  for (const id of ["budget-summary", "budget-debt-free", "budget-upcoming", "budget-history"]) assert.match(main, new RegExp(`testId="${id}"`));
+  assert.match(main, /payoffPlan\(debts, family\.money\.debtExtra \?\? 0, debtMethod\)/, "the debt-free date is the Debts page's own plan");
+  assert.match(main, /monthsBack\(plan, family\.bills as PlanBill\[\], family\.expenses, month\)/, "six real months of spending");
 });
 
 test("no dashboard-template decoration: no gradients, glass, sparkles or emoji", () => {
@@ -19,28 +25,12 @@ test("no dashboard-template decoration: no gradients, glass, sparkles or emoji",
   assert.doesNotMatch(money, /[\u{1F300}-\u{1FAFF}]/u, "no emoji");
 });
 
-test("the summary is a white card whose figures never get cut off", () => {
-  assert.match(main, /const summary = <section className="min-w-0 rounded-\[1\.5rem\] border border-\[#e7e8f0\] bg-white/);
-  const figure = money.slice(money.indexOf("const Figure"), money.indexOf("const tabClass"));
-  assert.doesNotMatch(figure, /truncate/, "amounts and the line under them wrap instead of being cut off");
-  assert.match(figure, /tabular-nums/, "numbers line up");
-});
-
 test("labels are sentence case: the budget's cards carry no shouting eyebrows", () => {
   assert.doesNotMatch(main, /<Panel eyebrow=/);
   assert.doesNotMatch(main, /uppercase/);
 });
 
-test("the tabs are one segmented control that scrolls inside itself on a phone", () => {
-  assert.match(main, /role="tablist" aria-label="Budget">\s*<div className="inline-flex min-w-full gap-0\.5 rounded-xl bg-slate-100 p-1 sm:min-w-0">/);
-  assert.match(money, /const tabClass = \(on: boolean\) => `[^`]*\$\{on \? "bg-white text-slate-900 shadow-sm"/);
-});
-
-test("the spending form never squeezes the category to nothing in the two-column layout", () => {
-  assert.match(main, /sm:grid-cols-\[110px_minmax\(0,1fr\)_minmax\(0,1\.2fr\)_150px_auto\] xl:grid-cols-2/);
-});
-
-test("only colors the hub's looks and night mode recolor", () => {
-  const hex = [...main.matchAll(/(?:bg|text|border)-\[(#[0-9a-f]{3,6})\]/gi)].map((m) => m[1].toLowerCase());
-  for (const h of hex) assert.ok(["#e7e8f0", "#232139", "#6e5ae0"].includes(h), `${h} isn't one the looks know`);
+test("a bill's icon comes from its name", async () => {
+  const src = money.slice(money.indexOf("export function billLook"), money.indexOf("/** \"August 2028\""));
+  assert.match(src, /rent\|mortgage/); assert.match(src, /electric\|power/); assert.match(src, /netflix\|spotify/);
 });
