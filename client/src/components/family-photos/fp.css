@@ -105,11 +105,12 @@
 .fp-viewer-next { right: 12px; }
 @media (hover: none) { .fp-viewer-prev, .fp-viewer-next { display: none; } }
 
-/* The share link's page (pages/FamilyPhotosShare.tsx): arisetodo.com's own look, dark with amber, Inter. */
+/* The share link's page (pages/FamilyPhotosShare.tsx): the website home page's look (site-kit/site.css): white, the
+   purple accent, Inter Tight headings (the owner, Jan 1, 2027: "a white background ... match the new website homepage"). */
 .fps {
-  --fp-bg: #0b0b0d; --fp-card: #141519; --fp-line: #25262c; --fp-text: #e7e7ea; --fp-strong: #f5f5f7; --fp-muted: #a1a1aa;
-  --fp-faint: #8b8b95; --fp-tile: #1d1e24; --fp-raised: #1d1e24; --fp-accent: #f59e0b; --fp-heart: #fb7185; --fp-radius: 20px;
-  min-height: 100dvh; background: var(--fp-bg); color: var(--fp-text); color-scheme: dark;
+  --fp-bg: #ffffff; --fp-card: #f5f5f7; --fp-line: transparent; --fp-text: #1d1d1f; --fp-strong: #1d1d1f; --fp-muted: #6e6e73;
+  --fp-faint: #86868b; --fp-tile: #e8e8ed; --fp-raised: #f5f5f7; --fp-accent: #5b3df5; --fp-heart: #ff2d55; --fp-radius: 22px;
+  min-height: 100dvh; background: var(--fp-bg); color: var(--fp-text); color-scheme: light;
   font: 15px/1.5 Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
 }
 .fps * { box-sizing: border-box; }
@@ -118,27 +119,27 @@
 .fps-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; }
 .fps-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px max(40px, env(safe-area-inset-bottom)); }
 .fps-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding-top: var(--sat,env(safe-area-inset-top)); }
-.fps-logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; color: #fff; text-decoration: none; display: inline-flex; align-items: center; }
-.fps-logo span { font-weight: 500; color: #a1a1aa; margin-left: 5px; }
-.fps-logo .fps-by { font-size: 11px; font-weight: 600; color: #a1a1aa; margin-left: 6px; }
+.fps-logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; color: #1d1d1f; text-decoration: none; display: inline-flex; align-items: center; }
+.fps-logo span { font-weight: 500; color: #6e6e73; margin-left: 5px; }
+.fps-logo .fps-by { font-size: 11px; font-weight: 600; color: #86868b; margin-left: 6px; }
 .fps-logo i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fp-accent); margin: 8px 0 0 5px; }
 .fps-link { color: var(--fp-accent) !important; font-weight: 600; text-decoration: none; }
 .fps-link:hover { text-decoration: underline; }
 .fps-hero { text-align: center; padding: 28px 0 22px; }
-.fps-kicker { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .16em; color: var(--fp-accent); }
-.fps-h1 { margin: 6px 0 4px; font-size: clamp(30px, 8vw, 44px); line-height: 1.08; font-weight: 800; letter-spacing: -.03em; color: var(--fp-strong); overflow-wrap: anywhere; }
+.fps-kicker { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--fp-accent); }
+.fps-h1 { margin: 6px 0 4px; font-size: clamp(30px, 8vw, 44px); line-height: 1.04; font-weight: 800; letter-spacing: -.035em; font-family: "Inter Tight", Inter, system-ui, sans-serif; color: var(--fp-strong); overflow-wrap: anywhere; }
 .fps-h2 { margin: 0 0 6px; font-size: 20px; font-weight: 750; letter-spacing: -.01em; color: var(--fp-strong); }
 .fps-muted { color: var(--fp-muted); margin: 0; }
 .fps-faint { color: var(--fp-faint); }
 .fps-amber { color: var(--fp-accent); }
 .fps-hero .fps-btn { margin-top: 18px; }
-.fps-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 700; font-size: 15px; background: #1d1e24 !important; color: #f5f5f7 !important; transition: transform .12s, filter .12s; }
+.fps-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 700; font-size: 15px; background: #1d1d1f !important; color: #f5f5f7 !important; transition: transform .12s, filter .12s; }
 .fps-btn:hover:not(:disabled) { filter: brightness(1.15); }
 .fps-btn:active:not(:disabled) { transform: scale(.98); }
 .fps-btn:disabled { opacity: .55; cursor: default; }
-.fps-btn.is-amber { background: var(--fp-accent) !important; color: #0b0b0d !important; }
-.fps-btn.is-white { background: #f5f5f7 !important; color: #0b0b0d !important; }
-.fps-btn.is-danger { color: #fca5a5 !important; }
+.fps-btn.is-amber { background: var(--fp-accent) !important; color: #ffffff !important; }
+.fps-btn.is-white { background: #f5f5f7 !important; color: #1d1d1f !important; }
+.fps-btn.is-danger { color: #ff3b30 !important; }
 .fps-btn.is-big { min-height: 54px; padding: 0 26px; font-size: 17px; }
 .fps-btn.is-wide { width: 100%; }
 .fps-card { background: var(--fp-card); border-radius: var(--fp-radius); padding: 16px; box-shadow: 0 0 0 1px var(--fp-line); }
@@ -150,7 +151,7 @@
 .fps-foot { margin-top: 28px; text-align: center; font-size: 13px; color: var(--fp-faint); }
 .fps-sheet-wrap { position: fixed; inset: 0; z-index: 1400; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .6); }
 @media (min-width: 640px) { .fps-sheet-wrap { align-items: center; padding: 24px; } }
-.fps-sheet { width: 100%; max-width: 520px; max-height: 94dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px max(22px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--fp-card); color: var(--fp-text); box-shadow: 0 -10px 40px rgba(0, 0, 0, .5); }
+.fps-sheet { width: 100%; max-width: 520px; max-height: 94dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px 18px max(22px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #ffffff; color: var(--fp-text); box-shadow: 0 -10px 40px rgba(0, 0, 0, .18); }
 @media (min-width: 640px) { .fps-sheet { border-radius: 22px; } }
 .fps-sheet-head { display: flex; align-items: center; gap: 10px; }
 .fps-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fp-muted); }
@@ -158,7 +159,7 @@
 .fps-field textarea { min-height: 80px; resize: vertical; }
 .fps-field input:focus, .fps-field textarea:focus { box-shadow: inset 0 0 0 1.5px var(--fp-accent); }
 .fps-field ::placeholder { color: var(--fp-faint); }
-.fps-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: #3a1717; color: #fecaca; font-size: 14px; }
+.fps-error { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fff1f0; color: #c4231a; font-size: 14px; }
 .fps-perks { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: 15px; color: var(--fp-strong); }
 .fps-perks li { display: flex; align-items: center; gap: 12px; }
 .fps-perks svg { color: var(--fp-accent); flex: none; }

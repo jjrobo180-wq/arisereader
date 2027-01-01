@@ -67,7 +67,7 @@ export default function FamilyPhotosShare() {
   }, [base, me]);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 4200); return () => window.clearTimeout(t); }, [toast]);
   // The whole page is the website's dark look, past the edges too (overscroll on a phone).
-  useEffect(() => { const b = document.body.style.background; document.body.style.background = "#0b0b0d"; return () => { document.body.style.background = b; }; }, []);
+  useEffect(() => { const b = document.body.style.background; document.body.style.background = "#ffffff"; return () => { document.body.style.background = b; }; }, []);
 
   const want = useCallback((paths: string[]) => {
     const missing = paths.filter((p) => p && !urls[p] && !asking.current.has(p));

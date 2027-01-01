@@ -145,6 +145,9 @@ function Note({ n, page, screen, focus, onChange, onRemove }: { n: PageSticky; p
       <button type="button" className={iconBtn} onClick={() => onChange({ color: nextColor })} aria-label="Change color" title="Color"><Palette size={15} aria-hidden="true" /></button>
       <button type="button" className={iconBtn} onClick={() => onChange({ page: every ? page : EVERY_PAGE })} aria-pressed={every} aria-label={every ? "Only on this page" : "Show on every page"} title={every ? "Only on this page" : "Show on every page"}><Globe size={15} className={every ? "text-black/80" : ""} aria-hidden="true" /></button>
       <button type="button" className={iconBtn} onClick={() => { if (typing.current) { window.clearTimeout(typing.current); typing.current = null; onChange({ text, min: true }); } else onChange({ min: true }); }} aria-label="Fold" title="Fold"><Minus size={15} aria-hidden="true" /></button>
+      {/* Done: saves what's written, puts the keyboard away and folds the note to its tab (the owner, Jan 1, 2027:
+          "There needs to be a done button when a user is done writing"). */}
+      <button type="button" className="ml-0.5 h-8 shrink-0 rounded-lg bg-black/80 px-2.5 text-[13px] font-semibold text-white" onClick={() => { if (typing.current) { window.clearTimeout(typing.current); typing.current = null; } area.current?.blur(); onChange({ text, min: true }); }} data-testid="page-sticky-done">Done</button>
       {sure ? <button type="button" className="h-8 shrink-0 rounded-lg bg-red-600 px-2 text-[12px] font-bold text-white" onClick={onRemove} onBlur={() => setSure(false)} autoFocus>Delete</button>
         : <button type="button" className={iconBtn} onClick={() => (text.trim() ? setSure(true) : onRemove())} aria-label="Delete note" title="Delete"><Trash2 size={15} aria-hidden="true" /></button>}
     </div>
