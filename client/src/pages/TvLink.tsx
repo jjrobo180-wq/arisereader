@@ -31,10 +31,10 @@ export default function TvLink() {
     <main className="min-h-screen bg-[#f6f7fc] px-4 py-16 text-slate-900">
       <div className="mx-auto max-w-md rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white"><Tv size={28} /></div>
-        <h1 className="text-2xl font-bold">Sign in your Apple TV or Vision Pro</h1>
+        <h1 className="text-2xl font-bold">Sign in your Apple TV, Vision Pro or Kindle</h1>
         {!user ? (
           <>
-            <p className="mt-2 text-slate-600">Sign in here first, then type the code your TV or Vision Pro is showing.</p>
+            <p className="mt-2 text-slate-600">Sign in here first, then type the code your TV, Vision Pro or Kindle is showing.</p>
             <a className="mt-6 inline-flex rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white" href="#/signin" onClick={() => { try { sessionStorage.setItem("tv_link_code", code); } catch { /* comes back without the code */ } }}>Sign in</a>
           </>
         ) : done ? (
@@ -44,7 +44,7 @@ export default function TvLink() {
           </div>
         ) : (
           <form onSubmit={send}>
-            <p className="mt-2 text-slate-600">Open Todo Super App or Cooked on your Apple TV, or Todo Super App on Apple Vision Pro, and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
+            <p className="mt-2 text-slate-600">Open Todo Super App or Cooked on your Apple TV, Todo Super App on Apple Vision Pro, or arisetodo.com/kindle on a Kindle, and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
@@ -54,7 +54,7 @@ export default function TvLink() {
             />
             {error && <p className="mt-3 text-sm text-red-600" role="alert">{error}</p>}
             <button disabled={busy || code.length !== 6} className="mt-5 w-full rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white disabled:opacity-40">
-              {busy ? "Signing in…" : "Sign in the TV"}
+              {busy ? "Signing in…" : "Sign in the device"}
             </button>
           </form>
         )}

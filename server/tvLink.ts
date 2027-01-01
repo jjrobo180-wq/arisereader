@@ -23,6 +23,7 @@ type Pending = { code: string; poll: string; app: string; expiresAt: number; use
 const TTL = 10 * 60_000;
 const MOST = 500;
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ23456789";
+type PollAnswer = { status: "expired" | "waiting" } | { status: "done"; token: string; name?: string };
 
 export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
   createSession: (userId: number) => Promise<{ token: string }>;
@@ -36,22 +37,36 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
   readFamilyWorkspace?: (userId: number) => Promise<{ workspace: any } | null>;
   changeFamily?: (userId: number, a: TvAction, day: string) => Promise<{ ok: true; created?: string; message: string } | { ok: false; message: string } | null>;
   now?: () => number;
-}): void {
+}): { start(app: string): { code: string; poll: string } | null; poll(secret: string): PollAnswer } {
   const now = deps.now ?? Date.now;
   const byCode = new Map<string, Pending>();
   const byPoll = new Map<string, Pending>();
   const sweep = () => { const t = now(); for (const p of byCode.values()) if (p.expiresAt <= t) { byCode.delete(p.code); byPoll.delete(p.poll); } };
   const noCache = (res: Response) => { res.setHeader("Cache-Control", "no-store, private"); res.setHeader("Referrer-Policy", "no-referrer"); };
 
-  app.post("/api/tv-link/start", (req: any, res) => {
-    noCache(res);
+  // A new code (null when too many are waiting), and what became of it. The Kindle pages (server/kindle.ts) use these too.
+  const start = (forApp: string): { code: string; poll: string } | null => {
     sweep();
-    if (byCode.size >= MOST) return res.status(429).json({ message: "Please try again in a minute." });
+    if (byCode.size >= MOST) return null;
     let code = "";
     do { code = Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join(""); } while (byCode.has(code));
-    const p: Pending = { code, poll: randomBytes(24).toString("hex"), app: String(req.body?.app || "duo").slice(0, 20), expiresAt: now() + TTL };
+    const p: Pending = { code, poll: randomBytes(24).toString("hex"), app: forApp.slice(0, 20), expiresAt: now() + TTL };
     byCode.set(code, p); byPoll.set(p.poll, p);
-    res.json({ code, poll: p.poll, expiresInSeconds: TTL / 1000 });
+    return { code, poll: p.poll };
+  };
+  const poll = (secret: string): PollAnswer => {
+    const p = byPoll.get(secret);
+    if (!p || p.expiresAt <= now()) return { status: "expired" };
+    if (!p.token) return { status: "waiting" };
+    byPoll.delete(p.poll);
+    return { status: "done", token: p.token, name: p.name };
+  };
+
+  app.post("/api/tv-link/start", (req: any, res) => {
+    noCache(res);
+    const made = start(String(req.body?.app || "duo"));
+    if (!made) return res.status(429).json({ message: "Please try again in a minute." });
+    res.json({ ...made, expiresInSeconds: TTL / 1000 });
   });
 
   app.post("/api/tv-link/approve", auth, async (req: any, res) => {
@@ -74,11 +89,8 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
 
   app.post("/api/tv-link/poll", (req, res) => {
     noCache(res);
-    const p = byPoll.get(String(req.body?.poll || ""));
-    if (!p || p.expiresAt <= now()) return res.status(410).json({ status: "expired" });
-    if (!p.token) return res.json({ status: "waiting" });
-    byPoll.delete(p.poll);
-    res.json({ status: "done", token: p.token, name: p.name });
+    const answer = poll(String(req.body?.poll || ""));
+    res.status(answer.status === "expired" ? 410 : 200).json(answer);
   });
 
   // The Work side (Arise WorkHub). Teachers only; anyone else (or a teacher with no WorkHub yet) gets
@@ -144,6 +156,7 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
       res.status(503).json({ message: "Your family hub isn't reachable right now." });
     }
   });
+  return { start, poll };
 }
 
 const addDays = (day: string, n: number) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

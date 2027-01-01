@@ -56,7 +56,7 @@ test("the visionOS app: glass windows, an ornament tab bar, windows to place aro
   assert.match(app, /"app": "vision"/);
   assert.match(app, /arisetodo\.com\/tv\?code=/);
   for (const p of ["/api/arise-todo/tv", "/api/tv/family", "/api/tv/work", "/api/tv/work/act", "/api/tv/family/act", "/api/arise-todo/tv/act"]) assert.ok(app.includes(`"${p}"`), p);
-  assert.match(read("client/src/pages/TvLink.tsx"), /Sign in your Apple TV or Vision Pro/);
+  assert.match(read("client/src/pages/TvLink.tsx"), /Sign in your Apple TV, Vision Pro or Kindle/);
 });
 
 test("its layered icon: a front and a back layer, 1024 px, for visionOS", () => {

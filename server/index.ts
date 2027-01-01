@@ -19,6 +19,7 @@ import { postJson, sitemapPages, submitChanged } from "./indexNow";
 import { readerSitemapXml, registerReaderSeo } from "./readerSeo";
 import { nativeAppCors } from "./nativeAppCors";
 import { sendLanding } from "./siteEdits";
+import { isKindleReader } from "./kindle";
 
 const app = express();
 const httpServer = createServer(app);
@@ -102,6 +103,15 @@ app.use((req, res, next) => {
   if (host === "localhost" || host === "127.0.0.1") return next(); // working on it locally
   const path = req.path.endsWith("/") ? req.path : req.path + "/";
   res.redirect(301, "https://arisetodo.com" + path);
+});
+
+// A Kindle e-reader opening arisetodo.com gets the light Kindle pages (server/kindle.ts); ?full keeps the normal site.
+app.get(["/", "/app"], (req, res, next) => {
+  if (!isAriseTodoHostname(req)) return next();
+  res.vary("User-Agent");
+  if (!isKindleReader(req.headers["user-agent"]) || req.query.full !== undefined) return next();
+  res.setHeader("Cache-Control", "no-store");
+  res.redirect(302, "/kindle");
 });
 
 // The Todo Super App custom domain gets the educator marketing page at its root.
