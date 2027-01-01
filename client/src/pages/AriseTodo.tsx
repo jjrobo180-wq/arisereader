@@ -2253,6 +2253,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
       add: (id) => { const p = PLUGINS.find((x) => x.id === id); if (p) togglePlugin(p, true); } }} />
     <FeedbackHost hub={customSpace?.name ?? (familySpace ? "FamilyHub" : "LifeHub")} />
     <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
+    {/* Until we know whether this account has done setup, cover Home, so a new account never sees Home for a second
+        before "Choose your look" (the owner, Jan 1, 2027). Gives up after 5 seconds if the account can't be reached. */}
+    {!setupChecked && !setupOpen && <SetupCover onGiveUp={() => setSetupChecked(true)} />}
     {setupOpen && <DuoSetup onFirstTask={(title) => setData((d) => ({ ...d, tasks: [...d.tasks, { ...emptyTask(d.lists[0]?.id ?? "personal"), title, due: currentDay }] }))} userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
@@ -2744,4 +2747,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
     })()}
   <ShareNews token={token} />
   </div></PrivacyLockProvider>;
+}
+
+/** A plain page over Home while setup is being checked (white, or black when the phone is dark, like setup itself). */
+function SetupCover({ onGiveUp }: { onGiveUp: () => void }) {
+  useEffect(() => { const t = window.setTimeout(onGiveUp, 5000); return () => window.clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="fixed inset-0 z-[9998]" style={{ background: "#ffffff" }} aria-hidden="true" data-testid="setup-cover" />;
 }
