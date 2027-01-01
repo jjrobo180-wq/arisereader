@@ -99,7 +99,10 @@ export default function PodsterInDuo({ family, setFamily, say, night, start, onl
   // Signed in to Podster as the To Do account (anyone with an email on their account).
   const [acct, setAcct] = useState<{ signedIn: boolean; email: string | null }>({ signedIn: false, email: null });
   useEffect(() => { api("/api/earshot/account").then((b) => setAcct({ signedIn: !!b?.signedIn, email: b?.email ?? null })).catch(() => {}); }, [api]);
-  const pro = acct.signedIn;
+  // Inside To Do the To Do account is the sign-in: downloads, sound settings and the rest are everyone's, with no
+  // Podster account or email to add (the owner, Jan 1, 2027: "podcast plugin still thinks it's its own app, users don't
+  // need to do this to download podcasts"). The AI parts count as the 5 free AI tries (server/routes.ts).
+  const pro = true;
   const proRef = useRef(pro); proRef.current = pro;
   // Ad-free listening is Todo Super App Unlimited, the same as in the Podster app.
   const [paid, setPaid] = useState(false);
@@ -111,7 +114,7 @@ export default function PodsterInDuo({ family, setFamily, say, night, start, onl
   const adMode = adFreeHere ? ("auto" as const) : ("off" as const);
   const shown = useMemo(() => ({ ...es, settings: { ...es.settings, adMode } }), [es, adMode]);
   const shownRef = useRef(shown); shownRef.current = shown;
-  const join = useCallback(() => say(pro ? "You're signed in to Podster with your To Do account." : "Podster uses your To Do account. Add an email to your account in To Do's settings to post and keep your place."), [pro, say]);
+  const join = useCallback(() => say("You're signed in with your To Do account."), [say]);
 
   // The AI reader for Wiki podcasts spends AI minutes (shared with Arise Notes), and downloads for later.
   useEffect(() => {

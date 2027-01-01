@@ -146,3 +146,10 @@
 /* Night: the Pod Modes icons on a dark tile, not a pale lilac one. */
 .pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { background: #2c2c2c !important; color: #a99cf5 !important; }
 .pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#787774\] { color: #9b9a97 !important; }
+
+/* Audiobooks' player inside To Do (the owner, Jan 1, 2027: "I should also see a pause play scrub thing … right now the
+   audio just plays but no way to do any of the things"): it was pinned to the bottom of the screen, under the hub's
+   menu. With the bottom menu on, it floats just above it, like the Now Playing bar, with its scrubber on top. */
+html.hub-tabbar .pod-duo .ps-book-bar { left: 12px; right: 12px; bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 70px); max-width: 34rem; margin: 0 auto;
+  border: 0; border-radius: 20px; padding-bottom: 0; overflow: hidden; z-index: 45; box-shadow: 0 10px 30px rgba(0, 0, 0, .18), 0 0 0 1px rgba(0, 0, 0, .05); }
+html.hub-tabbar .pod-duo.pod-duo-night .ps-book-bar { box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .08); }

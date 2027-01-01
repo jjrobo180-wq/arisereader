@@ -1151,6 +1151,8 @@ function TeacherHubPage() {
    *  split-screen side too (the owner, Dec 5, 2026: a side showed the old look). There the split screen's one button
    *  stands in for the bar's Add and AI (index.css, lib/duoPaneBridge.ts). */
   const tabBar = side === "tabs";
+  // The page knows the bottom menu is showing, so a plugin's own player (Audiobooks) sits just above it.
+  useEffect(() => { document.documentElement.classList.toggle("hub-tabbar", tabBar); return () => document.documentElement.classList.remove("hub-tabbar"); }, [tabBar]);
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
   // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device.
   const useHub = space?.id ?? "work";

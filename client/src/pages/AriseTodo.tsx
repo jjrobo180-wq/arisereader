@@ -1287,6 +1287,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
   // Tile has the floating black bar too (the owner, Dec 31, 2026: "Add to … tile theme").
   const tabBar = osOn || ((tileMode || layout.menuSide === "tabs") && duo.mode !== "book");
+  // The page knows the bottom menu is showing, so a plugin's own player (Audiobooks) sits just above it.
+  useEffect(() => { document.documentElement.classList.toggle("hub-tabbar", !!tabBar); return () => document.documentElement.classList.remove("hub-tabbar"); }, [tabBar]);
   const phoneSide = osOn || (tileMode && tabBar) ? "tabs" : tileMode ? "drawer" : layout.menuSide === "tabs" && !tabBar ? "drawer" : layout.menuSide;
   const [youOpen, setYouOpen] = useState(false);
   useEffect(() => {

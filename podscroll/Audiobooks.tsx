@@ -183,7 +183,7 @@ export function AudiobooksView({ api, pro, onJoin, current, onOpen }: { api: Api
   const [sort, setSort] = useState(() => ls.get("podscroll.bookSort") || "popular");
   const [shelves, setShelves] = useState<{ id: string; label: string }[]>([{ id: "all", label: "All" }]);
   const [sorts, setSorts] = useState<{ id: string; label: string }[]>([{ id: "popular", label: "Most popular" }]);
-  const [mode, setMode] = useState<"search" | "ai">("search");
+  const mode = "search" as "search" | "ai";
   const [q, setQ] = useState("");
   const [term, setTerm] = useState<{ kind: "search" | "ai"; q: string } | null>(null);
   const [list, setList] = useState<Book[] | null>(null);
@@ -217,10 +217,7 @@ export function AudiobooksView({ api, pro, onJoin, current, onOpen }: { api: Api
         <p className="mt-1 text-sm text-[#606060]">Thousands of classic books, read aloud. Free, with no ads.</p>
       </div>
       <form role="search" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); setTerm(t ? { kind: mode, q: t } : null); }} className="flex w-full max-w-[440px] flex-col gap-2">
-        <div role="group" aria-label="How to search" className="flex gap-1 self-start rounded-full bg-[#f2f2f2] p-0.5 text-xs font-semibold">
-          <button type="button" aria-pressed={!ai} onClick={() => setMode("search")} className={`h-7 rounded-full px-3 ${!ai ? "bg-white shadow-sm" : "text-[#606060]"}`}>Search</button>
-          <button type="button" aria-pressed={ai} onClick={() => setMode("ai")} className={`inline-flex h-7 items-center gap-1 rounded-full px-3 ${ai ? "bg-white shadow-sm" : "text-[#606060]"}`}><Sparkles size={13} />Ask AI</button>
-        </div>
+        {/* Plain search only: Ask AI was taken away (the owner, Jan 1, 2027: "get rid of the ask ai thing on audio books"). */}
         <div className="flex items-center">
           <label htmlFor="ps-book-q" className="sr-only">{ai ? "Describe a book you'd like" : "Find a book or author"}</label>
           <input id="ps-book-q" type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setTerm(null); }} maxLength={ai ? 300 : 80}
@@ -1066,7 +1063,7 @@ export function AudiobookBar({ api, pro, onJoin, reading, tap, onChange, onStop,
   const { main: chName } = chapterName(chapter || { n: ch + 1, title: "", sub: "", secs: 0, audio: "", bytes: 0 });
   const sleepWords = sleepAt === null ? "" : sleepAt === "end" ? "End of chapter" : `${Math.max(1, Math.ceil((sleepAt - Date.now()) / 60000))} min`;
 
-  return <div role="region" aria-label="Now playing audiobook" className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e5e5] bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur">
+  return <div role="region" aria-label="Now playing audiobook" data-testid="ps-book-bar" className="ps-book-bar fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e5e5] bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur">
     <SeekBar time={time} dur={dur} label="Position in chapter" color={ACCENT} onSeek={(v) => { const a = audio.current; setTime(v); if (a) a.currentTime = v; }} />
     <style>{".ps-book-range::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#ff6a1f}.ps-book-range::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#ff6a1f}"}</style>
     <div className="mx-auto flex max-w-[1600px] items-center gap-1.5 px-3 py-2.5 sm:gap-2.5 sm:px-5">

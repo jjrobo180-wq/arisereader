@@ -11,7 +11,9 @@
 .sx-head-name { grid-area: name; margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; color: var(--an-ink, #1c1a2e); }
 .sx-head-right { display: flex; align-items: center; gap: 8px; flex: none; }
-.sx-head-extra button { margin: 0 !important; min-height: 34px !important; }
+/* Only the header's own buttons, not the rows of a menu one opens (the owner, Jan 1, 2027: the Copy / Move to FamilyHub
+   menu was squashed into 36-point columns) nor the see-through layer behind it. */
+.sx-head-extra button:not([role="menuitem"]):not([aria-hidden]) { margin: 0 !important; min-height: 34px !important; }
 .sx-icon-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; border: 0;
   background: color-mix(in srgb, var(--an-ink, #1c1a2e) 6%, transparent); color: var(--an-muted, #6b6880); transition: background .15s, color .15s; }
 .sx-icon-btn:hover { background: color-mix(in srgb, var(--an-ink, #1c1a2e) 10%, transparent); color: var(--an-ink, #1c1a2e); }
@@ -38,7 +40,7 @@
    are a little tighter so more of them fit before the row scrolls. */
 @media (max-width: 640px) {
   .sx-head-extra .move-label, .sx-edit-label { display: none; }
-  .sx-head-extra button { padding: 0 !important; width: 36px; justify-content: center; border-radius: 11px !important; }
+  .sx-head-extra button:not([role="menuitem"]):not([aria-hidden]) { padding: 0 !important; width: 36px; justify-content: center; border-radius: 11px !important; }
   .sx-edit { padding: 0 10px; }
   .sx-tab { padding: 0 10px; font-size: 13.5px; gap: 5px; }
   .sx-tabs-row { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }

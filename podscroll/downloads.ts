@@ -108,7 +108,7 @@ export function installDownloads(opts: { api: Api; apiBase: string; isMember: ()
   };
   const member = (what: string) => {
     if (opts.isMember()) return true;
-    opts.say(`Downloading ${what} is part of Podster Membership.`);
+    opts.say(`Sign in to download ${what}.`);
     opts.onJoin("downloads");
     return false;
   };
@@ -118,7 +118,7 @@ export function installDownloads(opts: { api: Api; apiBase: string; isMember: ()
   const dropFile = async (key: string) => { await tx(FILES, "readwrite", (s) => s.delete(key)).catch(() => {}); const u = urls.get(key); if (u) URL.revokeObjectURL(u); urls.delete(key); };
   const fail = (key: string, e: any) => {
     if (e?.name === "AbortError") { setState(key, null); return; }
-    const msg = e?.name === "QuotaExceededError" ? "This device is out of space for downloads." : e?.status === 402 || e?.status === 403 ? "Downloads are part of Podster Membership. Sign in again." : e?.message || "Couldn't download that. Try again.";
+    const msg = e?.name === "QuotaExceededError" ? "This device is out of space for downloads." : e?.status === 402 || e?.status === 403 ? "Couldn't start the download. Sign in again and try once more." : e?.message || "Couldn't download that. Try again.";
     setState(key, { status: "error", pct: 0, error: msg });
     opts.say(msg);
   };
