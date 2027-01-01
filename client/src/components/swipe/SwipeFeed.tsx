@@ -2,6 +2,7 @@
 // Chores quick session and the self-help feed. Cards snap into place; arrow keys and the wheel move one card on
 // a computer; `next()` moves on after a button tap.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { lockPageScroll } from "@/lib/scrollLock";
 
@@ -70,13 +71,18 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
       {corner && <div className="pointer-events-auto shrink-0">{corner}</div>}
     </div>
   </div>;
-  return <div className="fixed inset-0 z-[450] bg-[#0d0b1a] text-white" role="dialog" aria-modal="true" aria-label={label}>
+  // Full screen: on the page itself (a plugin page around it can be moved or sized, which made "fixed" the plugin's
+  // box), and each card exactly as tall as the feed, which is what a swipe moves by. Cards sized by the screen
+  // (100dvh) came out a little shorter than the feed in the iPhone app, so the next card showed under this one and
+  // the feed drifted as you swiped (the owner, Jan 1, 2027: "shows multiple things on one page").
+  const full = <div className="fixed inset-0 z-[450] bg-[#0d0b1a] text-white" role="dialog" aria-modal="true" aria-label={label} data-testid="swipe-feed">
     <div ref={box} onScroll={scrolled} className="h-full w-full snap-y snap-mandatory overflow-y-scroll overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {pages.map((p, i) => <section key={i} className="relative h-[100dvh] w-full snap-start snap-always overflow-hidden">{p}</section>)}
+      {pages.map((p, i) => <section key={i} className="relative h-full w-full snap-start snap-always overflow-hidden">{p}</section>)}
     </div>
     <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))]">
       <button type="button" onClick={() => onClose?.()} aria-label="Close" className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur"><X size={22} /></button>
       <div className="pointer-events-auto min-w-0">{top}</div>
     </div>
   </div>;
+  return typeof document !== "undefined" ? createPortal(full, document.body) : full;
 });
