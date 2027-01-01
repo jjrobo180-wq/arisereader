@@ -25,10 +25,10 @@ const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }
     ["programs", "Workout programs", "Ready-made plans for every goal and level, week by week", CalendarRange],
     ["types", "Train by type", "Recovery map, runs, HIIT, yoga and more", LayoutGrid],
   ] },
+  // Building your own is in My workouts (the owner, Dec 31, 2026: "why is build a workout there and not programs"),
+  // so this page leads with programs; this row takes you there.
   { title: "Your workouts", items: [
-    ["build", "Build a workout", "Make your own: pick exercises, sets and reps", SquarePen],
-    ["templates", "My saved workouts", "Workouts you built or saved, one tap to start", ClipboardList],
-    ["empty", "Empty workout", "Start now and add exercises as you go", Plus],
+    ["templates", "My workouts", "Build a workout, start one you saved, or start empty", ClipboardList],
   ] },
   { title: "Exercise library & gym", items: [
     ["library", "Exercise library", "Every exercise, with how to do it", Search],
@@ -48,7 +48,6 @@ const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }
   { title: "Buddy & help", items: [
     ["buddy", "Workout buddy", "Your circle and a buddy to keep you going", Users],
     ["ask", "Ask Fit", "Ask anything about training", Sparkles],
-    ["coach", "Find a trainer", "A real person: in person, live video or online", UserRound],
     ["all", "Everything on one page", "All of Workouts in one long page", LayoutGrid],
   ] },
 ];
@@ -79,7 +78,7 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPl
         <p className="text-[13px] font-medium" style={{ color: C.dim }}>{weekRange(now)}</p>
         <h2 className="text-xl font-bold" style={{ color: C.text }}>This week</h2>
       </div>
-      <button type="button" onClick={onBuild} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.lime, color: "var(--fit-on-accent)" }} data-testid="fit-week-build"><SquarePen className="h-4 w-4" />Build a workout</button>
+      <button type="button" onClick={() => onGo("programs")} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.lime, color: "var(--fit-on-accent)" }} data-testid="fit-week-programs"><CalendarRange className="h-4 w-4" />Workout programs</button>
     </div>
     {askPlan && <section className="mb-4 mt-2 rounded-[14px] p-4" style={{ background: "var(--fit-tint)" }} data-testid="fit-pick-plan">
       <p className="text-[16px] font-bold" style={{ color: C.text }}>Pick a workout plan</p>

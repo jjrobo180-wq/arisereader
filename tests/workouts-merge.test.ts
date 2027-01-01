@@ -24,7 +24,7 @@ test("anyone who had them gets Workouts, once", () => {
 
 test("Workouts' list keeps programs, your own workouts and the library apart", () => {
   const s = readFileSync("client/src/pages/fit/FitWeek.tsx", "utf8");
-  for (const t of ['title: "Workout programs"', 'title: "Your workouts"', 'title: "Exercise library & gym"', '["templates", "My saved workouts"', '["form", "Form check"', '["scan", "Gym machines"', '["steps", "Steps"', '["buddy", "Workout buddy"']) assert.ok(s.includes(t), t);
+  for (const t of ['title: "Workout programs"', 'title: "Your workouts"', 'title: "Exercise library & gym"', '["templates", "My workouts"', 'data-testid="fit-week-programs"', '["form", "Form check"', '["scan", "Gym machines"', '["steps", "Steps"', '["buddy", "Workout buddy"']) assert.ok(s.includes(t), t);
 });
 
 test("the Recipe Box has a Healthy section with macros", () => {
