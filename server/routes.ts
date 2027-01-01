@@ -3817,6 +3817,35 @@ export async function registerRoutes(
     }
   });
 
+  // A parent opens the app as one of their children, to see how it works for them (the owner, Dec 31, 2026). Only a
+  // child on this parent's own account, and only from a real, approved parent account. The parent's own sign-in stays
+  // on their device, and "Back to my account" returns to it (client/src/context/AuthContext.tsx, switchToChild).
+  app.post("/api/parent/switch-to-child", authMiddleware, async (req: any, res) => {
+    try {
+      if (req.user?.role !== "parent" || req.user?.accountApproved === false || isDemoStudent(req.user)) {
+        return res.status(403).json({ message: "Sign into your own parent account to open your child's account." });
+      }
+      const studentId = Number(req.body?.studentId);
+      const links = await readParentStudentLinks();
+      if (!Number.isSafeInteger(studentId) || studentId < 1 || !normalizeLinkedIds(links[String(req.user.id)]).includes(studentId)) {
+        return res.status(404).json({ message: "That child isn't on your account." });
+      }
+      const child: any = await storage.getUser(studentId);
+      if (!child || (child.role || "student") !== "student" || child.archivedAt || child.archived_at) {
+        return res.status(404).json({ message: "That child isn't on your account." });
+      }
+      const session = await storage.createSession(child.id);
+      console.log(`[parent-switch] parent ${req.user.id} opened child ${child.id}`);
+      res.json({
+        token: session.token,
+        user: { id: child.id, username: child.username, displayName: child.displayName, isAdmin: false, assessmentPromptShown: true, is_eye_gaze_user: child.is_eye_gaze_user, role: "student", teacherId: child.teacherId, approvedByTeacher: child.approvedByTeacher, accountApproved: child.accountApproved, email: null, schoolId: child.school_id, totalPoints: child.totalPoints || 0, loginCount: 0, mustChangePassword: false },
+      });
+    } catch (err: any) {
+      console.error("[parent-switch] failed:", err?.message);
+      res.status(500).json({ message: "Couldn't open your child's account. Please try again." });
+    }
+  });
+
   app.post("/api/login", async (req, res) => {
     try {
       const { username, password } = req.body || {};

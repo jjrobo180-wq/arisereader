@@ -53,6 +53,12 @@ interface AuthContextType {
   completeWebHandoff: (code: string) => Promise<AuthUser>;
   register: (username: string, password: string, displayName: string, isEyeGazeUser?: boolean, teacherId?: number | null, schoolId?: number | null, gradeLevel?: string, unlisted?: { schoolName?: string; teacherName?: string; directoryTeacherId?: string; independent?: boolean; directorySchool?: string; advisoryId?: string }) => Promise<void>;
   logout: () => void;
+  /** A parent opens their child's account to see how the app works for them; their own sign-in waits on this device. */
+  switchToChild: (studentId: number) => Promise<AuthUser>;
+  /** Back from the child's account to the parent's own. */
+  backToParent: () => void;
+  /** While a parent is in their child's account: the parent's name (null otherwise). */
+  parentViewing: { parentName: string } | null;
   isLoading: boolean;
   refreshUser: () => Promise<void>;
 }
@@ -62,6 +68,11 @@ const COOKIE_NAME = "arise_session";
 const VIEW_AS_KEY = "arise_admin_view_teacher";
 const SAMPLE_SESSION_KEY = "arise_sample_session";
 const SAMPLE_USERNAMES = new Set(["sample", "tutorial-eye", "sample-parent"]);
+/** The parent's own sign-in, kept while they look at the app as their child (switchToChild). */
+export const PARENT_RETURN_KEY = "arise_parent_return";
+const readParentReturn = (): { user: AuthUser; token: string } | null => {
+  try { const v = JSON.parse(localStorage.getItem(PARENT_RETURN_KEY) || "null"); return v && v.token && v.user?.role === "parent" ? v : null; } catch { return null; }
+};
 
 // Stays signed in until they sign out. (Safari trims cookies written by a page to a week; the copy in
 // storage, see lib/sessionBackup.ts, brings the sign-in back when that happens.)
@@ -289,7 +300,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // apiRequest's sign-in, and this iPhone's notifications for whoever is signed in.
   useEffect(() => {
     setApiAuthToken(isSampleMode() ? null : token);
-    if (token && user && isNativeApp() && !isSampleMode()) void import("@/lib/applePush").then((m) => m.syncApplePush()).catch(() => {});
+    // Not while a parent looks at their child's account: their phone keeps the parent's notifications.
+    if (token && user && isNativeApp() && !isSampleMode() && !readParentReturn()) void import("@/lib/applePush").then((m) => m.syncApplePush()).catch(() => {});
   }, [token, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const persistSession = useCallback((u: AuthUser | null, t: string | null) => {
     sessionRef.current = { user: u, token: t };
@@ -396,7 +408,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else setTeacherBand("");
   }, []);
 
+  const [parentViewing, setParentViewing] = useState<{ parentName: string } | null>(() => {
+    const r = readParentReturn();
+    return r ? { parentName: String(r.user.displayName || "") } : null;
+  });
   const login = useCallback(async (username: string, password: string) => {
+    try { localStorage.removeItem(PARENT_RETURN_KEY); } catch { /* fine */ }
+    setParentViewing(null);
     // A fresh sign-in must not inherit a previous administrator preview session.
     sessionStorage.removeItem("arise_admin_preview_mode");
     sessionStorage.removeItem(VIEW_AS_KEY);
@@ -499,13 +517,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, [persistSession]);
 
+  const switchToChild = useCallback(async (studentId: number) => {
+    const me = sessionRef.current;
+    if (!me.user || me.user.role !== "parent" || !me.token) throw new Error("Sign in to your parent account first.");
+    const res = await fetch(`${API_BASE}/api/parent/switch-to-child`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${me.token}` },
+      body: JSON.stringify({ studentId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token) throw new Error(data.message || "Couldn't open your child's account.");
+    try { localStorage.setItem(PARENT_RETURN_KEY, JSON.stringify({ user: me.user, token: me.token })); } catch { /* Back still works this visit */ }
+    sessionStorage.removeItem("arise_parent_child_id");
+    setParentViewing({ parentName: String(me.user.displayName || "") });
+    resetAuthenticatedNavigation(data.user);
+    persistSession(data.user, data.token); setSessionValidated(true);
+    return data.user as AuthUser;
+  }, [persistSession]);
+  const backToParent = useCallback(() => {
+    const r = readParentReturn();
+    const childToken = sessionRef.current.token;
+    try { localStorage.removeItem(PARENT_RETURN_KEY); } catch { /* fine */ }
+    setParentViewing(null);
+    if (childToken && childToken !== r?.token) fetch(`${API_BASE}/api/logout`, { method: "POST", headers: { Authorization: `Bearer ${childToken}` }, keepalive: true }).catch(() => {});
+    if (!r) { persistSession(null, null); return; }
+    resetAuthenticatedNavigation(r.user);
+    persistSession(r.user, r.token); setSessionValidated(true);
+  }, [persistSession]);
+
   const logout = useCallback(() => {
+    // Signing out of a child's account that a parent opened goes back to the parent.
+    if (readParentReturn() && sessionRef.current.user?.role === "student") { backToParent(); return; }
     // The sample profile can't sign out of anything: it starts over from the fresh sample instead.
     if (isSampleMode()) { resetSample(); window.dispatchEvent(new Event("arise-logout")); window.location.replace(window.location.pathname + "#/lifehub"); window.location.reload(); return; }
     sessionStorage.removeItem("arise_admin_preview_mode");
     sessionStorage.removeItem(VIEW_AS_KEY);
     sessionStorage.removeItem(SAMPLE_SESSION_KEY);
     sessionStorage.removeItem("arise_parent_child_id");
+    try { localStorage.removeItem(PARENT_RETURN_KEY); } catch { /* fine */ }
+    setParentViewing(null);
     clearAuthenticatedNavigation();
     setAdminPreviewMode(null);
     if (sessionRef.current.token) {
@@ -520,7 +570,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccount(null); // signed out: the next account to sign in opens with its own things
     forgetStay(); // the next person starts on Home, not on this person's open note
     window.dispatchEvent(new Event("arise-logout"));
-  }, [persistSession]);
+  }, [persistSession, backToParent]);
 
   useEffect(() => {
     const exitSample = () => {
@@ -582,6 +632,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeWebHandoff,
       register,
       logout,
+      switchToChild,
+      backToParent,
+      parentViewing,
       isLoading: isLoading || waitingForApp,
       refreshUser,
     }}>

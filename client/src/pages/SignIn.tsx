@@ -36,7 +36,8 @@ export default function SignIn() {
   const onTodo = isTodoHost();
   // arisetodo.com is for anyone, so it has one sign-in (students sign in on arisereader.com).
   const [who, setWho] = useState<Who>(() => !onTodo && /[?&]as=student(?:&|$)/.test(window.location.hash) ? "student" : "adult");
-  const [username, setUsername] = useState("");
+  // A parent's sign-in link for their child fills in the child's username (components/family-hub/ChildAccess.tsx).
+  const [username, setUsername] = useState(() => { try { return (new URLSearchParams(window.location.hash.split("?")[1] || "").get("u") || "").trim().toLowerCase().slice(0, 30); } catch { return ""; } });
   const [displayName, setDisplayName] = useState("");
   // arisetodo.com's "I'm a teacher" / "I'm a parent" buttons open /signin?create: the Todo Super App account form
   // straight away (not Arise Reader's teacher or parent sign-up).
