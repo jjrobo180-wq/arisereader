@@ -55,7 +55,7 @@ function announce(p: Phase): string {
 
 /** `ios`: the Apple-style session screen (Yoga's layout D, the owner's pick, Dec 31, 2026): the pose big with its
  *  timer and cue, what's next in the sheet, and back, pause and skip at the bottom. */
-export function SessionPlayer({ session, onClose, onDone, ios }: { session: Session; onClose: () => void; onDone: (secs: number) => void; ios?: { accent: Accent; title: string } }) {
+export function SessionPlayer({ session, onClose, onDone, ios }: { session: Session; onClose: () => void; onDone: (secs: number) => void; ios?: { accent: Accent; title: string; className?: string } }) {
   const total = sessionSecs(session);
   const [i, setI] = useState(0);
   const [endAt, setEndAt] = useState(() => Date.now() + session.phases[0].secs * 1000);
@@ -101,7 +101,7 @@ export function SessionPlayer({ session, onClose, onDone, ios }: { session: Sess
 
   if (ios) {
     const shell = (children: React.ReactNode) => <Layer><div className="fit-ios-session" style={{ position: "fixed", inset: 0, zIndex: 120, height: "100dvh" }} data-testid={finished ? "fit-session-done" : "fit-session"}>
-      <IosPage accent={ios.accent} style={{ margin: 0, padding: 0, height: "100%", display: "flex", flexDirection: "column", background: "var(--bg)" }}>{children}</IosPage></div></Layer>;
+      <IosPage accent={ios.accent} className={ios.className} style={{ margin: 0, padding: 0, height: "100%", display: "flex", flexDirection: "column", background: "var(--bg)" }}>{children}</IosPage></div></Layer>;
     if (finished) return shell(<div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
       <IosRing value={1} size={120} stroke={10}><Check size={48} strokeWidth={2.4} color="var(--a)" /></IosRing>
       <div style={{ fontSize: 34, fontWeight: 700, marginTop: 20 }}>Well done</div>

@@ -5,10 +5,13 @@
 // sheets that add and edit food are Health & Fitness's own. Same data as Health & Fitness (pages/fit/fitStore.ts).
 import { useEffect, useMemo, useState } from "react";
 import { Apple, BarChart3, CalendarRange, ChevronLeft, ChevronRight, Droplets, Flame, ListChecks, Plus, Repeat, ScanLine, Scale, Target, Timer, Utensils } from "lucide-react";
-import { dayKey, type FitData, type FoodEntry, type Meal } from "@shared/fit";
+import { dayKey, uid, type FitData, type FoodEntry, type Meal } from "@shared/fit";
 import { dayGoals } from "@shared/fitVacation";
 import { NUTRIENTS, caloriesLeft, dayNutrients, exerciseKcal, logStreak, nutrientText, removeEntry, weekCalories, withDailyMeals } from "@shared/foodDiary";
-import { IosBars, IosCard, IosCircle, IosFloat, IosGroup, IosHeader, IosLarge, IosLine, IosMeter, IosPage, IosRing, IosRow, IosSeg, IosStat, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { IosBars, IosCard, IosCircle, IosGroup, IosHeader, IosLarge, IosLine, IosMeter, IosPage, IosRow, IosSeg, IosStat, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { PhCard, PhHead, PhHero, PhLine, PhRow, PhThumb, PlateArt, usePhotoLook } from "@/components/ios/PhotoKit";
+import { pickRecipes, type Recipe as FitRecipe } from "@shared/fitRecipes";
+import { Sheet } from "./fitUi";
 import { AddFood, PlanSheet, WeekReport, latestKg, totals } from "./FitFood";
 import { DailyMealsSheet, EditEntry } from "./FitFoodPlus";
 import { FastingSheet } from "./FitFasting";
@@ -30,6 +33,7 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
   const [editing, setEditing] = useState<FoodEntry | null>(null);
   const [sheet, setSheet] = useState<"" | "plan" | "daily" | "fasting" | "grade" | "prep" | "grocery" | "report">("");
   const [range, setRange] = useState<"week" | "month">("week");
+  usePhotoLook();
   const today = dayKey();
   const isToday = date === today;
   // Daily meals log themselves for today, once (shared/foodDiary.ts).
@@ -74,55 +78,60 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
     <IosCard tight testId={testId} onClick={onClick}><div style={{ fontSize: 13, color: "var(--sec)" }}>{label}</div>
       <div style={{ fontSize: 22, fontWeight: 700, margin: "2px 0 8px" }}>{value}<span style={{ fontSize: 13, fontWeight: 500, color: "var(--sec)" }}> {unit}</span></div>
       <IosMeter value={pct} /><div style={{ fontSize: 12, color: "var(--sec)", marginTop: 6 }}>{note}</div></IosCard>;
+  // Food Diary A (the owner's pick, Jan 1, 2027: "look exactly like the prototype… the same theme and style on every
+  // page"): the Recipes look (components/ios/PhotoKit.tsx). The day on a picture (calories left), carbs, protein and
+  // fat, each meal with what's in it, recipes that fit what's left, then water and weight.
+  const fits = useMemo(() => pickRecipes({ kcal: Math.max(0, left), p: Math.max(0, g.p - t.p) }, { hour: new Date().getHours() }).slice(0, 8), [left, g.p, t.p]);
+  const [recipe, setRecipe] = useState<FitRecipe | null>(null);
+  const logRecipe = (r: FitRecipe, meal: Meal) => {
+    update((d) => ({ ...d, foods: [...d.foods, { id: uid(), date, meal, name: r.name, kcal: r.kcal, p: r.p, c: r.c, f: r.f, servings: 1, serving: "1 serving" }] }));
+    say(`${r.name} is in ${MEALS.find((m) => m.id === meal)?.label.toLowerCase()}.`); setRecipe(null);
+  };
   const fiber = nut.total.fiber, sodium = nut.total.sodium;
 
-  return <IosPage accent={FOOD_ACCENT} testId="food-diary">
+  return <IosPage accent={FOOD_ACCENT} testId="food-diary" className="ph">
     <IosLarge title="Food Diary" sub={subtitle} actions={<IosCircle label="Scan a barcode" onClick={() => setAdding({ meal: nowMeal, start: "scan" })} testId="fd-scan"><ScanLine size={19} /></IosCircle>} />
     <IosTabs value={tab} onChange={setTab} label="Food Diary pages" tabs={[{ id: "diary", label: "Diary", testId: "fd-tab-diary" }, { id: "eat", label: "Eat Out", testId: "fd-tab-eat" }, { id: "progress", label: "Progress", testId: "fd-tab-progress" }, { id: "nutrients", label: "Nutrients", testId: "fd-tab-nutrients" }, { id: "me", label: "Me", testId: "fd-tab-me" }]} />
 
-    {tab === "diary" && <>
-      <div className="ios-stack">
-        <IosCard testId="fd-summary">
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-            <IosRing value={g.kcal + exercise ? t.kcal / (g.kcal + exercise) : 0} size={118} color={left < 0 ? "var(--orange)" : "var(--a)"} label={`${Math.abs(left)} calories ${left < 0 ? "over" : "left"}`}>
-              <div><div style={{ fontSize: 26, fontWeight: 700 }} data-testid="fd-left">{Math.abs(left).toLocaleString("en-US")}</div><div style={{ fontSize: 12, color: "var(--sec)" }}>{left < 0 ? "over" : "left"}</div></div>
-            </IosRing>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, fontSize: 15 }}>
-              {([[<Target key="t" size={18} color="var(--sec)" />, "Goal", g.kcal.toLocaleString("en-US")], [<Utensils key="f" size={18} color="#0A84FF" />, "Food", Math.round(t.kcal).toLocaleString("en-US")], [<Flame key="e" size={18} color="#FF9500" />, "Exercise", `+${exercise}`]] as const)
-                .map(([icon, l, v]) => <div key={l} style={{ display: "flex", alignItems: "center", gap: 8 }}>{icon}<span style={{ flex: 1 }}>{l}</span><b data-testid={`fd-${l.toLowerCase()}`}>{v}</b></div>)}
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 14, marginTop: 16 }}>{macro("Carbs", t.c, g.c, "#0A84FF")}{macro("Protein", t.p, g.p, "#FF375F")}{macro("Fat", t.f, g.f, "#FF9F0A")}</div>
-        </IosCard>
-        <div className="ios-grid2">
-          {tile("Fiber", fiber !== undefined ? String(Math.round(fiber)) : "—", "of 28 g", (fiber ?? 0) / 28, fiber === undefined ? "Log a food with a label" : fiber >= 28 ? "Goal met" : `${Math.round(28 - fiber)} g to go`, "fd-fiber", () => setTab("nutrients"))}
-          {tile("Sodium", sodium !== undefined ? Math.round(sodium).toLocaleString("en-US") : "—", "of 2,300 mg", (sodium ?? 0) / 2300, sodium === undefined ? "Log a food with a label" : sodium > 2300 ? "Over the limit" : "On track", "fd-sodium", () => setTab("nutrients"))}
-          {tile("Water", us ? String(Math.round(water / cup)) : (water / 1000).toFixed(1), us ? `of ${Math.round(data.profile.waterGoalMl / cup)} cups` : `of ${(data.profile.waterGoalMl / 1000).toFixed(1)} L`, data.profile.waterGoalMl ? water / data.profile.waterGoalMl : 0, "Tap to add a cup", "fd-water",
-            () => update((d) => ({ ...d, water: { ...d.water, [date]: Math.round((d.water[date] || 0) + cup) } })))}
-          {tile("Weight", w1 ? wText(w1) : "—", us ? "lb" : "kg", w0 && w1 ? .62 : 0, w0 && w1 && weights.length > 1 ? `${w1 <= w0 ? "↓" : "↑"} ${wText(Math.abs(w1 - w0))} ${us ? "lb" : "kg"} this month` : "Log your weight in Me", "fd-weight", () => setTab("progress"))}
-        </div>
-      </div>
+    {tab === "diary" && <div data-testid="fd-summary">
+      <PhHero art={<PlateArt name={foods[0]?.name ?? date} big />} height={220} big kicker={dayLabel}
+        title={<span data-testid="fd-left">{Math.abs(left).toLocaleString("en-US")} {left < 0 ? "over" : "left"}</span>}
+        line={<><span data-testid="fd-goal">{g.kcal.toLocaleString("en-US")}</span> goal · <span data-testid="fd-food">{Math.round(t.kcal).toLocaleString("en-US")}</span> eaten · <span data-testid="fd-exercise">{exercise}</span> from exercise</>}
+        label={`${Math.abs(left)} calories ${left < 0 ? "over" : "left"}`} />
+      <div className="ph-macros">{([["Carbs", t.c, g.c], ["Protein", t.p, g.p], ["Fat", t.f, g.f]] as const).map(([l, v, goal]) => <div key={l}>
+        <p>{l}</p><p><b>{Math.round(v)}</b><span>/{goal}g</span></p><div className="ph-bar"><span style={{ width: `${Math.min(100, goal ? (v / goal) * 100 : 0)}%` }} /></div></div>)}</div>
 
-      <div style={{ padding: "20px 16px 4px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button type="button" onClick={() => shift(-1)} aria-label="Day before" style={{ color: "var(--a)" }}><ChevronLeft size={22} strokeWidth={2.4} /></button>
-        <span style={{ fontSize: 17, fontWeight: 600 }}>{dayLabel}</span>
-        <button type="button" onClick={() => shift(1)} disabled={isToday} aria-label="Next day" style={{ color: "var(--a)", opacity: isToday ? .3 : 1 }}><ChevronRight size={22} strokeWidth={2.4} /></button>
+      <div className="ph-head" style={{ marginTop: 22 }}>
+        <button type="button" onClick={() => shift(-1)} aria-label="Day before" style={{ textDecoration: "none", color: "var(--label)" }}><ChevronLeft size={20} strokeWidth={2.4} /></button>
+        <h2 style={{ flex: 1, textAlign: "center", fontSize: 15 }}>{dayLabel}</h2>
+        <button type="button" onClick={() => shift(1)} disabled={isToday} aria-label="Next day" style={{ textDecoration: "none", color: "var(--label)", opacity: isToday ? .3 : 1 }}><ChevronRight size={20} strokeWidth={2.4} /></button>
       </div>
       {MEALS.map((m) => {
         const list = foods.filter((f) => f.meal === m.id);
         return <div key={m.id} data-testid={`fd-meal-${m.id}`}>
-          <IosHeader>{m.label}{list.length ? ` · ${Math.round(list.reduce((s, f) => s + kcalOf(f), 0))} cal` : ""}</IosHeader>
-          <IosGroup>
-            {list.map((f) => <IosRow key={f.id} onClick={() => setEditing(f)} chev={false} testId="fd-entry"
-              lead={<IosTile color="var(--a)" size={36} radius={10}>{f.id.startsWith("dm-") ? <Repeat size={18} /> : <Apple size={18} />}</IosTile>}
-              title={f.name} sub={`${f.servings !== 1 ? `${f.servings} × ` : ""}${f.serving || "1 serving"} · P ${Math.round(f.p * f.servings)} · C ${Math.round(f.c * f.servings)} · F ${Math.round(f.f * f.servings)}`}
-              end={<span style={{ color: "var(--label)" }}>{Math.round(kcalOf(f))}</span>} />)}
-            <IosRow onClick={() => setAdding({ meal: m.id })} chev={false} testId={`fd-add-${m.id}`} title={<span style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", gap: 8 }}><Plus size={20} strokeWidth={2.4} />Add Food</span>} />
-          </IosGroup>
+          <div className="ph-head" style={{ marginTop: 18 }}><h2>{m.label}</h2>{list.length > 0 && <span style={{ fontSize: 13.5, color: "var(--sec)" }}>{Math.round(list.reduce((s2, f) => s2 + kcalOf(f), 0))} cal</span>}</div>
+          <div className="ph-list" style={{ marginTop: 2 }}>
+            {list.map((f) => <PhLine key={f.id} onClick={() => setEditing(f)} testId="fd-entry" lead={<PhThumb name={f.name}>{f.id.startsWith("dm-") ? <Repeat size={18} /> : undefined}</PhThumb>}
+              title={f.name} sub={`${f.servings !== 1 ? `${f.servings} × ` : ""}${f.serving || "1 serving"} · ${Math.round(f.c * f.servings)} g carbs · ${Math.round(f.p * f.servings)} g protein`} end={Math.round(kcalOf(f))} />)}
+            <button type="button" className="ph-add" onClick={() => setAdding({ meal: m.id })} data-testid={`fd-add-${m.id}`}><Plus size={13} strokeWidth={2.4} />Add to {m.label}</button>
+          </div>
         </div>;
       })}
-      {foods.length > 0 && <p style={{ padding: "10px 32px 0", fontSize: 13, color: "var(--sec)" }}>Tap a food to change it, move it to another meal or remove it.</p>}
-    </>}
+      {foods.length > 0 && <p className="ph-note">Tap a food to change it, move it to another meal or remove it.</p>}
+
+      {fits.length > 0 && <><PhHead title="Recipes that fit what's left" />
+        <PhRow testId="fd-fits">{fits.map((r) => <PhCard key={r.id} art={<PlateArt name={r.name} />} title={r.name} meta={`${r.kcal} cal · ${r.p} g protein`} onClick={() => setRecipe(r)} />)}</PhRow></>}
+
+      <div className="ph-list" style={{ marginTop: 24, borderTop: "1px solid var(--sep)" }}>
+        <PhLine title="Water" quiet testId="fd-water" end={<span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{us ? `${Math.round(water / cup)} of ${Math.round(data.profile.waterGoalMl / cup)} cups` : `${(water / 1000).toFixed(1)} of ${(data.profile.waterGoalMl / 1000).toFixed(1)} L`}
+          <button type="button" className="ph-plus" aria-label={`Add a ${us ? "cup" : "glass"}`} onClick={() => update((d) => ({ ...d, water: { ...d.water, [date]: Math.round((d.water[date] || 0) + cup) } }))}><Plus size={16} /></button></span>} />
+        <PhLine title="Weight" quiet testId="fd-weight" onClick={() => setTab("progress")} end={w1 ? `${wText(w1)} ${us ? "lb" : "kg"}${w0 && weights.length > 1 ? ` · ${w1 <= w0 ? "down" : "up"} ${wText(Math.abs(w1 - w0))} this month` : ""}` : "Log it in Me"} />
+        <PhLine title="Fiber" quiet testId="fd-fiber" onClick={() => setTab("nutrients")} end={fiber !== undefined ? `${Math.round(fiber)} of 28 g` : "Log a food with a label"} />
+        <PhLine title="Sodium" quiet testId="fd-sodium" onClick={() => setTab("nutrients")} end={sodium !== undefined ? `${Math.round(sodium).toLocaleString("en-US")} of 2,300 mg` : "Log a food with a label"} />
+      </div>
+      {isToday && <button type="button" className="ph-btn is-main is-wide" onClick={() => setAdding({ meal: nowMeal })} data-testid="fd-log"><Plus size={15} strokeWidth={2.6} />Log food</button>}
+      <div style={{ height: 40 }} />
+    </div>}
 
     {/* Eat Out, in the diary's own look (Jan 1, 2027): pages/fit/EatOutIos.tsx. */}
     {tab === "eat" && <EatOutIos data={data} update={update} say={say} />}
@@ -186,7 +195,6 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
       </IosGroup>
     </div>}
 
-    {tab === "diary" && isToday && <IosFloat onClick={() => setAdding({ meal: nowMeal })} testId="fd-log"><Plus size={20} strokeWidth={2.5} />Log Food</IosFloat>}
     {adding && <AddFood token={token} meal={adding.meal} start={adding.start} date={date} data={data} update={update} onClose={() => setAdding(null)} say={say} />}
     {editing && <EditEntry entry={editing} update={update} say={say} onClose={() => setEditing(null)} />}
     {sheet === "plan" && <PlanSheet data={data} update={update} onClose={() => setSheet("")} />}
@@ -196,6 +204,17 @@ export function FoodDiaryIos({ token, data, update, say, startMeal }: { token: s
     {sheet === "prep" && <MealPrep token={token} data={data} update={update} say={say} onClose={() => setSheet("")} onGrocery={() => setSheet("grocery")} />}
     {sheet === "grocery" && <GroceryList token={token} data={data} update={update} say={say} onClose={() => setSheet("")} />}
     {sheet === "report" && <WeekReport data={data} onClose={() => setSheet("")} />}
+    {recipe && <Sheet title={recipe.name} onClose={() => setRecipe(null)} testId="fd-recipe">
+      <div className="ph-card-pic" style={{ aspectRatio: "16 / 9" }}><PlateArt name={recipe.name} /></div>
+      <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--fit-dim)" }}>{recipe.mins} min · serves {recipe.serves} · per serving</p>
+      <p style={{ margin: "4px 0 0", fontSize: 15, color: "var(--fit-text)" }}>{recipe.kcal} cal · {recipe.p} g protein · {recipe.c} g carbs · {recipe.f} g fat</p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>{MEALS.map((m) => <button key={m.id} type="button" onClick={() => logRecipe(recipe, m.id)} data-testid={`fd-recipe-log-${m.id}`}
+        style={{ minHeight: 42, padding: "0 14px", borderRadius: 8, background: m.id === nowMeal ? "var(--fit-accent)" : "var(--fit-card2)", color: m.id === nowMeal ? "var(--fit-on-accent)" : "var(--fit-text)", fontWeight: 600, fontSize: 14.5 }}>Log to {m.label}</button>)}</div>
+      <h3 style={{ margin: "20px 0 6px", fontSize: 17, fontWeight: 600, color: "var(--fit-text)" }}>Ingredients</h3>
+      <ul style={{ margin: 0, padding: "0 0 0 18px", fontSize: 15, lineHeight: 1.6, color: "var(--fit-text)" }}>{recipe.ingredients.map((x, i) => <li key={i}>{x}</li>)}</ul>
+      <h3 style={{ margin: "18px 0 6px", fontSize: 17, fontWeight: 600, color: "var(--fit-text)" }}>Steps</h3>
+      <ol style={{ margin: 0, padding: "0 0 0 18px", fontSize: 15, lineHeight: 1.6, color: "var(--fit-text)" }}>{recipe.steps.map((x, i) => <li key={i} style={{ marginBottom: 6 }}>{x}</li>)}</ol>
+    </Sheet>}
   </IosPage>;
 }
 

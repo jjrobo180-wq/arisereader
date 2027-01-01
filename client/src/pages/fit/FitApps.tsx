@@ -8,6 +8,7 @@ import { useContext, useMemo, useRef, useState } from "react";
 import { YogaIos } from "./YogaIos";
 import { MindIos } from "./MindIos";
 import { HiitIos } from "./HiitIos";
+import { MobilityIos } from "./MobilityIos";
 import { RunningIos } from "./RunningIos";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
@@ -197,6 +198,8 @@ export function GuidedApp(props: GuidedProps) {
   // HIIT & Intervals is layout C, Running & Trails layout B (the owner's picks, Jan 1, 2027).
   if (props.kind === "hiit" && props.inline && title === "HIIT & Intervals") return <HiitIos data={props.data} update={props.update} say={props.say} />;
   if (props.kind === "c25k" && props.inline && title === "Running & Trails") return <RunningIos data={props.data} update={props.update} say={props.say} start="c25k" />;
+  // Mobility & Stretching is Mobility A (MobilityIos.tsx, Jan 1, 2027).
+  if (props.kind === "mobility" && props.inline && title === "Mobility & Stretching") return <MobilityIos data={props.data} update={props.update} say={props.say} />;
   return <GuidedSheet {...props} />;
 }
 

@@ -1,0 +1,127 @@
+/* The photo-first look (the owner's picks on the canvas, Jan 1, 2027: Running A, Food Diary A, Mobility A, "they need
+   to look exactly like the prototype… the same theme and style on every page in the plugin"). It is the Recipes
+   plugin's look (quiet-plugin/qp.css and family-hub/recipes.css): a white page, near-black type in Inter, a picture
+   first with its words on a dark fade, rows of picture cards, hairline lists and one black main button.
+   PhotoKit.tsx draws the parts. On the plugin's own page (.ios.ph) and, while one of these plugins is open
+   (html[data-ph-look]), on every iOS-kit page and Health & Fitness sheet it opens, so each page of the plugin has
+   the same look. Night follows the hub, like Recipes at night. */
+.ios.ph, html[data-ph-look] .ios {
+  --bg: #ffffff; --card: #ffffff; --sheet: #ffffff; --fill: #f1f1ef; --segon: #ffffff;
+  --label: #191919; --sec: #787774; --ter: #9b9a97; --sep: #ebebea; --raised: #f7f7f5; --text: #37352f;
+  --a: #191919; --ona: #ffffff; --atint: rgba(25, 25, 25, .06); --barmute: #e3e3e0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.ios.ph.is-night, html[data-ph-look] .ios.is-night {
+  --bg: #191919; --card: #202020; --sheet: #202020; --fill: #2c2c2c; --segon: #3a3a3a;
+  --label: #ffffff; --sec: #9b9a97; --ter: #7f7e7b; --sep: #2f2f2f; --raised: #262626; --text: #e3e3e1;
+  --a: #ffffff; --ona: #191919; --atint: rgba(255, 255, 255, .08); --barmute: #3a3a3a;
+}
+/* The head, the tabs and the section titles */
+.ios.ph .ios-large, html[data-ph-look] .ios .ios-large { padding: 4px 18px 0; }
+.ios.ph .ios-large h1, html[data-ph-look] .ios .ios-large h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.ios.ph .ios-large p, html[data-ph-look] .ios .ios-large p { margin-top: 6px; font-size: 14px; color: var(--sec); }
+.ios.ph .ios-circle, html[data-ph-look] .ios .ios-circle { border-radius: 8px; width: 40px; height: 40px; background: var(--fill); color: var(--text); }
+.ios.ph .ios-tabs, html[data-ph-look] .ios .ios-tabs { gap: 2px; margin: 14px 18px 0; padding: 0; border-bottom: 0; box-shadow: inset 0 -1px 0 var(--sep); }
+.ios.ph .ios-tab, html[data-ph-look] .ios .ios-tab { min-height: 40px; padding: 0 10px !important; font-size: 14px !important; font-weight: 500 !important; border-bottom: 0 !important; }
+.ios.ph .ios-tab[aria-selected="true"], html[data-ph-look] .ios .ios-tab[aria-selected="true"] { font-weight: 600 !important; box-shadow: inset 0 -2px 0 var(--label); }
+.ios.ph .ios-header, html[data-ph-look] .ios .ios-header { padding: 26px 18px 6px; font-size: 17px; font-weight: 600; color: var(--label); text-transform: none; letter-spacing: 0; }
+.ios.ph .ios-header button, html[data-ph-look] .ios .ios-header button { font-size: 13.5px; color: var(--sec); font-weight: 400; }
+.ios.ph .ios-section h2, html[data-ph-look] .ios .ios-section h2 { font-size: 17px; font-weight: 600; }
+/* Lists: hairlines on the page, no grey boxes */
+.ios.ph .ios-group, html[data-ph-look] .ios .ios-group { margin: 0 18px; background: transparent; border-radius: 0; }
+.ios.ph .ios-row, html[data-ph-look] .ios .ios-row { padding-left: 0; }
+.ios.ph .ios-row-body, html[data-ph-look] .ios .ios-row-body { padding-right: 2px; border-bottom: 1px solid var(--sep); min-height: 52px; }
+.ios.ph .ios-row.has-sub .ios-row-body, html[data-ph-look] .ios .ios-row.has-sub .ios-row-body { min-height: 60px; }
+.ios.ph .ios-row-title, html[data-ph-look] .ios .ios-row-title { font-size: 15px; color: var(--label); }
+.ios.ph .ios-row-sub, html[data-ph-look] .ios .ios-row-sub { font-size: 12.5px; color: var(--sec); }
+.ios.ph .ios-row-end, html[data-ph-look] .ios .ios-row-end { font-size: 14.5px; color: var(--sec); }
+/* Cards: a hairline, not a grey block */
+.ios.ph .ios-card, html[data-ph-look] .ios .ios-card { background: var(--bg); box-shadow: 0 0 0 1px var(--sep); border-radius: 10px; }
+.ios.ph .ios-stack, html[data-ph-look] .ios .ios-stack { padding-left: 18px; padding-right: 18px; }
+.ios.ph .ios-grid2, html[data-ph-look] .ios .ios-grid2 { padding-left: 18px; padding-right: 18px; }
+/* Buttons: one black main button, quiet grey ones */
+.ios.ph .ios-btn, html[data-ph-look] .ios .ios-btn { border-radius: 8px !important; font-size: 15px !important; height: 46px; }
+.ios.ph .ios-btn.is-tint, .ios.ph .ios-btn.is-gray, html[data-ph-look] .ios .ios-btn.is-tint, html[data-ph-look] .ios .ios-btn.is-gray { background: var(--fill) !important; color: var(--text) !important; }
+.ios.ph .ios-pill, html[data-ph-look] .ios .ios-pill { border-radius: 999px; background: var(--fill); color: var(--text); font-size: 13px; font-weight: 500; }
+.ios.ph .ios-pill.is-fill, .ios.ph .ios-pill.is-tint, html[data-ph-look] .ios .ios-pill.is-fill, html[data-ph-look] .ios .ios-pill.is-tint { background: var(--a); color: var(--ona); }
+.ios.ph .ios-float > button, html[data-ph-look] .ios .ios-float > button { border-radius: 8px !important; font-size: 15px !important; box-shadow: 0 8px 24px rgba(15, 15, 15, .18); }
+.ios.ph .ios-seg, html[data-ph-look] .ios .ios-seg { margin: 0 18px 12px; border-radius: 8px; background: var(--fill); }
+.ios.ph .ios-search, html[data-ph-look] .ios .ios-search { margin: 0 18px 12px; height: 42px; border-radius: 8px; background: var(--raised); padding: 0 12px; }
+.ios.ph .ios-search input, html[data-ph-look] .ios .ios-search input { font-size: 15px; }
+.ios.ph .ios-meter, html[data-ph-look] .ios .ios-meter { background: var(--sep); }
+.ios.ph .ios-meter > span, html[data-ph-look] .ios .ios-meter > span { background: var(--label); }
+
+/* Health & Fitness's own sheets and pages opened from these plugins (Add food, a food's page, goals, the trail
+   map): its tokens (pages/fit/fitUi.tsx) in the same look. */
+html[data-ph-look] {
+  --fit-accent: #191919 !important; --fit-on-accent: #ffffff !important; --fit-accent-rgb: 25,25,25 !important; --fit-accent-deep: #000000 !important; --fit-accent-hi: #37352f !important;
+  --fit-tint: rgba(25,25,25,.06) !important; --fit-ember-soft: #f7f7f5 !important; --fit-glow-tint: #f7f7f5 !important;
+  --fit-font: Inter, system-ui, sans-serif !important; --fit-display: Inter, system-ui, sans-serif !important; --fit-num: Inter, system-ui, sans-serif !important;
+  --fit-display-w: 700 !important; --fit-display-case: none !important; --fit-display-ls: -.02em !important; --fit-btn-font: Inter, system-ui, sans-serif !important; --fit-btn-case: none !important; --fit-btn-size: 15px !important;
+}
+html[data-ph-look][data-fit-duo="light"], html[data-ph-look]:not([data-fit-duo]) {
+  --fit-bg: #ffffff !important; --fit-glow: linear-gradient(#fff, #fff) !important; --fit-card: #ffffff !important; --fit-card-bg: #ffffff !important; --fit-card-shadow: 0 0 0 1px #ebebea !important;
+  --fit-card2: #f7f7f5 !important; --fit-line: #ebebea !important; --fit-text: #191919 !important; --fit-dim: #787774 !important; --fit-steel: #55534e !important; --fit-track: #efefed !important;
+}
+html[data-ph-look][data-fit-duo="dark"] {
+  --fit-accent: #ffffff !important; --fit-on-accent: #191919 !important; --fit-accent-rgb: 255,255,255 !important; --fit-tint: rgba(255,255,255,.08) !important; --fit-ember-soft: #262626 !important; --fit-glow-tint: #262626 !important;
+  --fit-bg: #191919 !important; --fit-card: #202020 !important; --fit-card-bg: #202020 !important; --fit-card-shadow: 0 0 0 1px #2f2f2f !important; --fit-card2: #262626 !important; --fit-line: #2f2f2f !important; --fit-text: #e3e3e1 !important; --fit-dim: #9b9a97 !important;
+}
+
+/* The parts (PhotoKit.tsx) */
+.ph-pad { padding: 0 18px; }
+.ph-search { display: flex; align-items: center; gap: 8px; height: 42px; margin: 14px 18px 0; padding: 0 12px; border-radius: 8px; background: var(--raised); color: var(--sec); }
+.ph-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: 15px; color: var(--text); }
+.ph-search input::placeholder { color: var(--sec); }
+.ph-chips { display: flex; gap: 6px; margin: 10px 0 0; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
+.ph-chips::-webkit-scrollbar { display: none; }
+.ios .ph-chip { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--fill); color: var(--text); white-space: nowrap; }
+.ios .ph-chip[aria-pressed="true"] { background: var(--a); color: var(--ona); }
+.ios .ph-hero { position: relative; display: block; width: calc(100% - 36px); margin: 16px 18px 0; border-radius: 12px; overflow: hidden; text-align: left; background: var(--raised); }
+.ph-hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-hero-text { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 2px; padding: 56px 16px 14px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.45) 40%, rgba(0,0,0,.78)); color: #fff; }
+.ph-hero-text small { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #fff; }
+.ph-hero-text b { font-size: 21px; line-height: 1.2; font-weight: 700; color: #fff; }
+.ph-hero-text b.is-big { font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+.ph-hero-text span { font-size: 13px; color: rgba(255,255,255,.92); }
+.ph-btns { display: flex; gap: 8px; margin: 12px 18px 0; }
+.ios .ph-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 8px; font-size: 14.5px; font-weight: 500; background: var(--fill); color: var(--text); text-decoration: none; }
+.ios .ph-btn.is-main { flex: 1; background: var(--a); color: var(--ona); font-weight: 600; }
+.ios .ph-btn.is-wide { display: flex; width: calc(100% - 36px); margin: 20px 18px 0; min-height: 48px; }
+.ios .ph-btn:disabled { opacity: .45; }
+.ph-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 26px 18px 0; }
+.ph-head h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--label); }
+.ios .ph-head button, .ph-head a { font-size: 13.5px; color: var(--sec); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--sep); }
+.ph-row { display: flex; gap: 14px; margin-top: 10px; padding: 0 18px 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ph-row::-webkit-scrollbar { display: none; }
+.ios .ph-card { flex: 0 0 158px; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; scroll-snap-align: start; }
+.ph-card-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--raised); }
+.ph-card-pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-card-pic .ph-badge { position: absolute; right: 8px; top: 8px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.92); font-size: 11.5px; font-weight: 600; color: #37352f; }
+.ph-card b { margin-top: 6px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--label); overflow-wrap: anywhere; }
+.ph-card > span:last-child { font-size: 12.5px; color: var(--sec); }
+.ph-box { margin: 10px 18px 0; padding: 14px; border-radius: 10px; box-shadow: 0 0 0 1px var(--sep); }
+.ph-list { margin: 6px 18px 0; }
+.ios .ph-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; border-bottom: 1px solid var(--sep); text-align: left; }
+.ph-line.is-tall { min-height: 60px; }
+.ph-line-main { flex: 1; min-width: 0; }
+.ph-line-main > span { display: block; font-size: 15px; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-line-main > small { display: block; font-size: 12.5px; color: var(--sec); }
+.ph-line-end { flex: none; font-size: 15px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+.ph-line-end.is-quiet { font-weight: 400; font-size: 14.5px; color: var(--sec); }
+.ph-thumb { width: 44px; height: 44px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #37352f; overflow: hidden; }
+.ios .ph-add { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; padding: 0 10px; border-radius: 8px; border: 1px dashed var(--sep); font-size: 13.5px; color: var(--sec); }
+.ph-note { margin: 14px 18px 0; font-size: 12.5px; color: var(--sec); }
+.ph-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 18px 0; }
+.ph-macros p { margin: 0; font-size: 12.5px; color: var(--sec); }
+.ph-macros p + p { margin-top: 2px; font-size: 15px; color: var(--label); }
+.ph-macros p + p b { font-weight: 700; }
+.ph-macros p + p span { color: var(--sec); }
+.ph-bar { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--sep); overflow: hidden; }
+.ph-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--label); }
+.ph-intervals { display: flex; gap: 3px; height: 8px; margin-top: 12px; }
+.ph-intervals > span { border-radius: 4px; }
+.ph-plus { width: 34px; height: 34px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--sep); display: grid; place-items: center; color: var(--text); flex: none; }
+.ph-sub { margin: 6px 18px 0; font-size: 14px; color: var(--sec); }
+@media (prefers-reduced-motion: reduce) { .ph-row { scroll-behavior: auto; } }
+.ph-thumb > svg { width: 100%; height: 100%; display: block; }
