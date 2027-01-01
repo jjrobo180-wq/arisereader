@@ -9,6 +9,7 @@ import { useTick, fmtDuration } from "../kit";
 import { AGO_CHOICES, DRINK_TYPES, JUST_NOW, KINDS, clockOf, dayOf, isPeeEvent, isPoopEvent, comingText, mlToOz, minutesAfter, nextRing, ozToMl, planSits, resolveWhen, whenText, type DrinkType, type Entry, type Kind, type When } from "@shared/pro/potty";
 import { usePotty } from "./ctx";
 import { Btn2, C, Chip, Panel } from "./theme";
+import { PottyTimeline } from "./PottyTimeline";
 
 type Where = "potty" | "diaper" | "accident";
 const KIND: Record<Where, { pee: Kind; poop: Kind }> = {
@@ -144,29 +145,20 @@ export default function Simple() {
     setLast(null);
   };
   const left = timer ? (timer.endAt - now) / 1000 : 0;
-  const big = "flex min-h-[132px] flex-1 flex-col items-center justify-center gap-1 rounded-[28px] text-center text-2xl font-extrabold transition active:scale-95";
+  const big = "flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1 rounded-[22px] text-center text-lg font-semibold transition active:scale-95";
 
   return <div className="mx-auto max-w-xl space-y-5">
-    <Panel tone="night" className="text-center">
-      <p className="text-sm text-white/60">{kid.name}'s next trip to the toilet</p>
-      {timer ? <>
-        {dueNow && <p className="mt-2 rounded-xl bg-white/15 px-3 py-2 text-base font-extrabold" style={{ color: C.duck }}>🚽 Sit {kid.name} on the toilet now. Next timer:</p>}
-        <p className="ph mt-2 text-6xl font-extrabold tabular-nums" style={{ color: C.duck }}>{fmtDuration(left)}</p>
-        <p className="mt-1 text-lg font-bold">at {clockOf(timer.endAt)}</p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5"><span className="mr-1 text-[13px] text-white/60">Snooze</span>{SNOOZE.map((m) => <button key={m} type="button" onClick={() => startTimer(m)} className="rounded-full bg-white/15 px-3.5 py-2 text-sm font-bold text-white">{m} min</button>)}
-          <button type="button" onClick={() => set((d) => ({ ...d, timer: null }))} className="rounded-full px-3.5 py-2 text-sm font-bold text-white/60">Stop</button></div>
-      </> : <p className="mt-3 text-lg font-bold leading-snug">Tap Peed or Pooped when {kid.name} goes. I'll set the timer.</p>}
-    </Panel>
-
-    <TodaySoFar entries={mine} kidName={kid.name} />
+    {/* The owner's pick for Potty Training, "5 · Timeline" (Dec 31, 2026): the week, then today as a line. */}
+    <PottyTimeline kidName={kid.name} logs={data.logs} kidId={kid.id} sits={plan} timer={timer} now={now} onSnooze={(m) => startTimer(m)} onStop={() => set((d) => ({ ...d, timer: null }))} />
+    {timer && dueNow && <p className="rounded-2xl px-4 py-3 text-base font-bold" style={{ background: "#e8f5ee", color: "#1f6f4d" }}>Sit {kid.name} on the toilet now.</p>}
 
     <div className="flex flex-wrap justify-center gap-1.5">{WHERE.map(([id, l]) => <Chip key={id} on={where === id} onClick={() => setWhere(id)}>{l}</Chip>)}</div>
 
     <WhenRow when={markWhen} setWhen={setMarkWhen} now={now} label="When?" />
 
     <div className="flex gap-3">
-      <button type="button" disabled={!markAt.ok} onClick={() => mark("pee")} className={`${big} disabled:opacity-40`} style={{ background: C.pee, color: "#fff" }}><span className="text-5xl">💧</span>Peed</button>
-      <button type="button" disabled={!markAt.ok} onClick={() => mark("poop")} className={`${big} disabled:opacity-40`} style={{ background: C.poop, color: "#fff" }}><span className="text-5xl">💩</span>Pooped</button>
+      <button type="button" disabled={!markAt.ok} onClick={() => mark("pee")} className={`${big} disabled:opacity-40`} style={{ background: "#eaf2ff", color: "#1d5fd6" }}><span className="text-2xl" aria-hidden>💧</span>Peed</button>
+      <button type="button" disabled={!markAt.ok} onClick={() => mark("poop")} className={`${big} disabled:opacity-40`} style={{ background: "#f4eee8", color: "#7a5436" }}><span className="text-2xl" aria-hidden>💩</span>Pooped</button>
     </div>
 
     {last && <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3" style={{ background: C.duckSoft }}>

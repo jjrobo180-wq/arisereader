@@ -12,6 +12,7 @@ import { pdfPagePictures, pdfWords } from "@/lib/pdfPages";
 import { allValues, buildSignedPdf, saveFile } from "@/lib/signPdf";
 import SignPages, { FieldPalette, colorFor } from "./SignPages";
 import SignatureMaker from "./SignatureMaker";
+import { SignFocus } from "./SignFocus";
 
 const PURPLE = "#4b2a8a";
 const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50";
@@ -132,10 +133,9 @@ export default function SignApp() {
   return <div className="text-slate-900" data-testid="sign-app">
     {toast && <Toast text={toast} />}
     <div className="flex flex-wrap items-center gap-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: PURPLE }}><FileSignature size={22} /></span>
       {/* The name and line keep their width; on a phone the two buttons go under them, side by side (Dec 5, 2026: the
           words were squeezed into a column one word wide). */}
-      <div className="min-w-[12rem] flex-1"><h2 className="text-xl font-black">Arise Document Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
+      <div className="min-w-[12rem] flex-1"><h2 className="text-[30px] font-bold leading-tight tracking-tight">Document Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
       <div className="flex w-full gap-2 sm:w-auto" data-testid="sign-actions">
         <button type="button" className={`${SECOND} flex-1 sm:flex-none`} onClick={() => { selfRef.current = true; fileRef.current?.click(); }} data-testid="sign-self"><PenLine size={16} /> Sign it myself</button>
         <button type="button" className={`${PRIMARY} flex-1 sm:flex-none`} onClick={() => { selfRef.current = false; fileRef.current?.click(); }} data-testid="sign-new"><FilePlus2 size={16} /> New document</button>
@@ -144,6 +144,9 @@ export default function SignApp() {
         onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; void start(files, selfRef.current); }} />
     </div>
     {uploading && <p className="mt-4 flex items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm font-semibold text-violet-900"><Loader2 className="animate-spin" size={16} />{uploading}</p>}
+
+    {/* The owner's picks for Document Sign, "2 · Focus" and "5 · Timeline" (Dec 31, 2026). */}
+    <div className="mt-5"><SignFocus inbox={inbox} list={list ?? []} onOpen={(i) => { window.location.hash = `#/sign/${tokenOf(i.url)}`; }} onNew={() => { selfRef.current = false; fileRef.current?.click(); }} /></div>
 
     <div className="mt-5 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Folders">
       {FOLDERS.map((f) => <button key={f.id} type="button" role="tab" aria-selected={folder === f.id} onClick={() => setFolder(f.id)} data-testid={`sign-folder-${f.id}`}

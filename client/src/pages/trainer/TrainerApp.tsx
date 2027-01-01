@@ -66,7 +66,7 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
   const at = tabs.findIndex(([id]) => id === tab);
   const page = <>
     {!data ? <p className="mt-24 text-center" style={{ color: C.dim }}>{err || "Loading…"}</p> : <div key={tab} className="fit-in">
-      {tab === "clients" && <Clients data={data} token={token} onOpen={setOpen} say={say} goBusiness={() => setTab("business")} onBell={() => setBell(true)} />}
+      {tab === "clients" && <Clients data={data} token={token} onOpen={setOpen} say={say} goBusiness={() => setTab("business")} onBell={() => setBell(true)} goTab={setTab} />}
       {tab === "inbox" && <InboxTab data={data} onOpen={setOpen} />}
       {tab === "schedule" && <Schedule token={token} data={data} onOpen={setOpen} onBell={() => setBell(true)} />}
       {tab === "library" && <LibraryTab lib={data.library} saveLib={saveLib} token={token} say={say} />}
@@ -127,7 +127,7 @@ function ClientRowCard({ c, onOpen, k, pick }: { c: ClientRow; onOpen: () => voi
   </Card>;
 }
 
-function Clients({ data, token, onOpen, say, goBusiness, onBell }: { data: TrainerHome; token: string | null; onOpen: (c: ClientRow) => void; say: (m: string) => void; goBusiness: () => void; onBell: () => void }) {
+function Clients({ data, token, onOpen, say, goBusiness, onBell, goTab }: { data: TrainerHome; token: string | null; onOpen: (c: ClientRow) => void; say: (m: string) => void; goBusiness: () => void; onBell: () => void; goTab: (t: Tab) => void }) {
   const [q, setQ] = useState(""); const [tag, setTag] = useState(""); const [sort, setSort] = useState<"attention" | "name" | "recent">("attention");
   const [picking, setPicking] = useState(false); const [picked, setPicked] = useState<string[]>([]); const [cast, setCast] = useState(false); const [inviting, setInviting] = useState(false); const [seed, setSeed] = useState<number[] | null>(null);
   const tags = [...new Set(data.clients.flatMap((c) => c.tags))];
@@ -139,6 +139,7 @@ function Clients({ data, token, onOpen, say, goBusiness, onBell }: { data: Train
     <Header kicker={`${hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"}, ${data.profile.name.split(" ")[0] || "coach"}`} title="Clients" right={<div className="flex items-center gap-2"><BellButton onClick={onBell} />{active.length > 1 && <button type="button" onClick={() => { setPicking(!picking); setPicked([]); }} className="h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: picking ? C.lime : C.card, color: picking ? "var(--fit-on-accent)" : C.text }}>{picking ? "Done" : "Select"}</button>}</div>} />
     {!data.listed && <Card onClick={goBusiness} className="fit-shine mb-3 !p-4" style={{ background: "linear-gradient(150deg, var(--fit-accent), var(--fit-accent-deep))", color: "var(--fit-on-accent)" }} testId="tr-get-listed">
       <p className="text-[24px] leading-none" style={display}>Get listed in Cooked</p><p className="mt-1 text-[13px] font-semibold">{data.problems.length ? `Finish your profile: ${data.problems[0].toLowerCase()}.` : `Go live in the trainer directory. ${data.price.trialDays} days free, then ${money(data.price.cents)}/month.`}</p></Card>}
+    <TrainerToday token={token} data={data} onOpen={onOpen} onAdd={() => setInviting(true)} goTab={goTab} />
     <CopilotCard token={token} clients={data.clients.filter((c) => c.status === "active").length} say={say} onOpenClient={(id) => { const c = data.clients.find((x) => x.id === id); if (c) onOpen(c); }} />
     <MarketCard token={token} say={say} />
     <Btn className="mb-3 w-full" onClick={() => setInviting(true)} testId="tr-invite"><UserPlus className="h-5 w-5" />Invite a client</Btn>
@@ -318,4 +319,42 @@ function ListingEditor({ token, initial, onClose, onSaved }: { token: string | n
     {err && <p className="mt-3 text-[14px]" style={{ color: C.red }}>{err}</p>}
     <Btn className="mt-6 w-full" disabled={busy} onClick={save}>Save listing</Btn>
   </Sheet>;
+}
+
+/** The top of Clients in the owner's picks for Personal Trainer Hub, "4 · Tiles" and "5 · Timeline" (Dec 31, 2026):
+ *  the next session as a bar in the accent, four big buttons for what a trainer does most, then today as a line:
+ *  sessions done in colour, the next one highlighted, later ones in grey, and new requests at the end. */
+function TrainerToday({ token, data, onOpen, onAdd, goTab }: { token: string | null; data: TrainerHome; onOpen: (c: ClientRow) => void; onAdd: () => void; goTab: (t: Tab) => void }) {
+  const active = data.clients.filter((c) => c.status === "active");
+  const { data: all } = usePoll(() => loadAppts(token, active) as Promise<{ c: ClientRow; at: string; mins: number; mode: Mode; place: string; requested?: boolean }[]>, [token, active.map((c) => c.id).join()], 60_000);
+  const now = Date.now(), today = new Date().toDateString();
+  const day = (all ?? []).filter((a) => new Date(a.at).toDateString() === today).sort((a, b) => a.at.localeCompare(b.at));
+  const next = (all ?? []).filter((a) => Date.parse(a.at) + a.mins * 60_000 > now).sort((a, b) => a.at.localeCompare(b.at))[0];
+  const reqs = data.clients.filter((c) => c.status === "requested");
+  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const tiles: [string, typeof Users, () => void, string][] = [["Add client", UserPlus, onAdd, "tr-tile-add"], ["Program", Dumbbell, () => goTab("library"), "tr-tile-program"], ["Message", MessageCircle, () => goTab("inbox"), "tr-tile-message"], ["Book", CalendarDays, () => goTab("schedule"), "tr-tile-book"]];
+  return <section className="mb-4" data-testid="tr-today">
+    <style>{`
+      .trt .nx{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:18px;background:var(--fit-accent);color:var(--fit-on-accent);text-align:left;width:100%;border:0;font:inherit;cursor:pointer}
+      .trt .nx small{display:block;font-size:13px;opacity:.85}.trt .nx b{display:block;font-size:22px;font-weight:500;line-height:1.2}.trt .nx i{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#ffffff33;margin-left:auto}
+      .trt .tls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+      .trt .tl{aspect-ratio:1.15;border-radius:22px;background:var(--fit-card2,#f2f2f7);padding:16px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;border:0;font:inherit;color:inherit;cursor:pointer}
+      .trt .tl span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--fit-card,#fff);color:var(--fit-accent)}.trt .tl b{font-size:16px;font-weight:500}
+      .trt h4{margin:22px 2px 6px;font-size:13px;font-weight:500;opacity:.6}
+      .trt .line{position:relative}.trt .line::before{content:"";position:absolute;left:70px;top:10px;bottom:10px;width:1.5px;background:var(--fit-line,#e5e5ea)}
+      .trt .ev{display:flex;align-items:center;gap:14px;padding:10px 0;position:relative;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+      .trt .ev time{width:56px;text-align:right;font-size:13px;opacity:.55;font-variant-numeric:tabular-nums}.trt .ev i{width:10px;height:10px;border-radius:50%;flex:none;position:relative;z-index:1;box-shadow:0 0 0 3px var(--fit-bg,#fff)}
+      .trt .ev b{font-size:15px;font-weight:400}.trt .ev.now b{font-weight:600;color:var(--fit-accent)}.trt .ev.now i{width:13px;height:13px}.trt .ev.later b{opacity:.55}
+    `}</style>
+    <div className="trt">
+      {next ? <button type="button" className="nx" onClick={() => onOpen(next.c)} data-testid="tr-next"><span><small>Next session · {new Date(next.at).toDateString() === today ? time(next.at) : shortDate(next.at)}</small><b>{next.c.name}</b></span><i><ChevronRight className="h-5 w-5" /></i></button>
+        : <button type="button" className="nx" onClick={() => goTab("schedule")} data-testid="tr-next"><span><small>Next session</small><b>Nothing booked yet</b></span><i><ChevronRight className="h-5 w-5" /></i></button>}
+      <div className="tls">{tiles.map(([l, I, go, id]) => <button key={l} type="button" className="tl" onClick={go} data-testid={id}><span><I className="h-5 w-5" /></span><b>{l}</b></button>)}</div>
+      {(day.length > 0 || reqs.length > 0) && <><h4>Today</h4><div className="line" data-testid="tr-timeline">
+        {day.map((a, k) => { const done = Date.parse(a.at) + a.mins * 60_000 <= now, isNext = next && a.at === next.at && a.c.id === next.c.id;
+          return <button key={k} type="button" className={`ev ${isNext ? "now" : done ? "" : "later"}`} onClick={() => onOpen(a.c)}><time>{time(a.at).replace(/\s?[AP]M$/i, "")}</time><i style={{ background: isNext ? "var(--fit-accent)" : done ? "#2f9e6e" : "#c7c7cc" }} /><b>{a.c.name} · {MODE_LABEL[a.mode]}</b></button>; })}
+        {reqs.slice(0, 3).map((c) => <button key={c.id} type="button" className="ev" onClick={() => onOpen(c)}><time>New</time><i style={{ background: "#e5484d" }} /><b>{c.name} wants to train with you</b></button>)}
+      </div></>}
+    </div>
+  </section>;
 }
