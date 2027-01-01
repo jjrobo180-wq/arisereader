@@ -2207,6 +2207,7 @@ export async function registerRoutes(
       if (error) throw new Error(error.message);
       return (data || []) as Array<{ key: string; value: string }>;
     },
+    notify: (id, m) => notifyUser(id, m),
   });
   // Arise WorkHub, the paid add-on: only teachers with a Arise WorkHub plan can open it.
   registerTeacherHubRoutes(app, authMiddleware, {

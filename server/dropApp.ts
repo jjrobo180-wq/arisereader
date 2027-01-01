@@ -32,6 +32,8 @@ export type DropDeps = {
   /** Raw settings-table access for listing this user's own recent drops (no prefix-list helper
    *  exists on the shared storage interface, so this reads the table directly). */
   listSettingsByPrefix: (prefix: string) => Promise<Array<{ key: string; value: string }>>;
+  /** Tells the sender's own devices a file is waiting (Dec 31, 2026). */
+  notify?: (userId: number, m: { title: string; body: string; url: string; tag: string }) => Promise<unknown>;
 };
 
 /** Make sure the bucket is there, once per process.
@@ -163,6 +165,8 @@ export function registerDropAppRoutes(app: Express, authMiddleware: RequestHandl
       const drop: StoredDrop = { code, name, size: body.length, contentType, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + dropKeepMs(req.headers["x-drop-keep"])).toISOString(), claimed: false, path, ownerId: userId };
       await writeDrop(deps, drop);
       res.json({ code, name, size: drop.size, expiresAt: drop.expiresAt });
+      // Their other phone or computer hears about it, so they can grab it there with one tap (unless they asked not to).
+      if (userId && deps.notify && req.headers["x-drop-notify"] !== "off") void deps.notify(Number(userId), { title: "A file is waiting for you", body: `${name} · tap to download it here`, url: `/#/lifehub?go=drop&code=${code}`, tag: `drop-${code}` }).catch(() => {});
       // After answering, so clearing out old drops never delays the send that just happened.
       void sweepExpired(deps);
     } catch (error: any) {

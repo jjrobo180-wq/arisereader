@@ -661,6 +661,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       // The full-screen quick launch widgets (native/widget-extension/DuoLaunch.swift, Dec 20, 2026): Search, You,
       // Settings, Templates and the Marketplace. Notes is turned on if it was off, like Messenger below.
       if (go === "search") { dismissOverlays(); setSearching(true); }
+      // A "file is waiting" notification from Send Files (server/dropApp.ts): open it.
+      if (go === "drop") { dismissOverlays(); closeApps(); setDropOpen(true); }
       if (go === "you") { dismissOverlays(); setYouOpen(true); }
       if (go === "settings") { dismissOverlays(); setCustomizing(true); }
       if (go === "templates" || go === "market") { dismissOverlays(); setStoreSharedBy(""); setStoreOpenApp(go === "templates" ? "@templates" : "@market"); setStore(true); }
