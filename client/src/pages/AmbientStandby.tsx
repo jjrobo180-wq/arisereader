@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ALARM_DEFAULT, SNOOZE_MIN, cleanAlarm, nextAlarm, ringingNow, untilText, type NightAlarm } from "@shared/nightAlarm";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
+import { chime, scheduleAlarm } from "@/lib/nightAlarmPhone";
 import { BriefcaseBusiness, CalendarDays, Check, ChevronDown, Cloud, CloudDrizzle, CloudRain, CloudSnow, CloudSun, CloudLightning, Droplets, Home, LayoutGrid, MapPin, Maximize2, Minimize2, Moon, Pause, Play, RefreshCw, Settings2, Sun, Volume2, VolumeX, Waves, Wind, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
@@ -33,25 +34,6 @@ const DEFAULT: Prefs = {
   city: "", coords: "", unit: "F", mode: "standby", source: "life", quality: "cinematic", rain: 80, sound: 55, thunder: false, wind: false, minutes: 60, showClock: true, keepAwake: true,
   theme: "festival", motion: true, videoUrl: "", kites: 7, breeze: 50, strings: true, layout: "full", hour24: false, seconds: false, font: "modern", soundscape: "rain", sleepScene: "rain", nightDim: true, autoHide: true,
 };
-/** One soft chime; louder each time while the alarm rings. */
-function chime(volume: number) {
-  try {
-    const Ctx = window.AudioContext || (window as any).webkitAudioContext; const ctx = new Ctx();
-    [523.25, 659.25, 783.99].forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
-      const t0 = ctx.currentTime + i * 0.18; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(volume, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
-      o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0 + 1.7); });
-    window.setTimeout(() => void ctx.close(), 2600);
-  } catch { /* no sound here */ }
-}
-/** The alarm on the phone: one repeating notification for each day it rings (ids 980000 to 980006). */
-async function scheduleAlarm(a: NightAlarm) {
-  if (!isNativeApp()) return;
-  const call = (m: string, o?: unknown) => nativeCall(/localnotif/i, "LocalNotifications", m, o).catch(() => {});
-  await call("cancel", { notifications: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ id: 980_000 + d })) });
-  if (!a.on) return;
-  const [hour, minute] = a.time.split(":").map(Number);
-  await call("schedule", { notifications: a.days.map((d) => ({ id: 980_000 + d, title: "Good morning", body: "Your Night Clock alarm.", schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, extra: { url: "/#/ambient?mode=standby" } })) });
-}
 const ICON = { clear: Sun, clouds: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning, fog: CloudDrizzle };
 const SOUNDS: { id: Soundscape; label: string; line: string }[] = [
   { id: "rain", label: "Rain", line: "Rain against the window. A quiet moment that belongs entirely to you." },

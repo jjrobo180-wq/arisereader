@@ -251,3 +251,20 @@ test("14 Breathing & Meditation, layout C: courses and breathing as big calm car
   for (const id of ["mind-tab-today", "mind-tab-courses", "mind-tab-breathe", "mind-timer", "mind-timer-start", "mind-remind", "mind-now"]) assert.ok(src.includes(id), id);
   assert.match(readFileSync("client/src/pages/fit/FitApps.tsx", "utf8"), /props\.kind === "mind" && props\.inline && title === "Breathing & Meditation"/);
 });
+
+test("15 Night Clock & Sleep Sounds, D and C: sounds you mix, up to three at their own volume, and the dim red night clock", async () => {
+  const { toggleSound, cleanMix, mixName, stopsIn, MAX_MIX } = await import("../shared/sleepMix");
+  let m = toggleSound({}, "rain").mix; m = toggleSound(m, "fan").mix; m = toggleSound(m, "brown").mix;
+  assert.equal(Object.keys(m).length, MAX_MIX);
+  assert.equal(toggleSound(m, "ocean").full, true, "a fourth sound is refused");
+  assert.equal(mixName(m), "Rain + Box fan + Brown noise");
+  assert.deepEqual(toggleSound(m, "fan").mix, { rain: 60, brown: 60 });
+  assert.deepEqual(cleanMix({ rain: 40, ocean: 200, fan: "x", thunder: 10 }), { rain: 40, thunder: 10 });
+  assert.equal(stopsIn(Date.now() + 38 * 60_000 - 1000), "stops in 38 min");
+  const src = readFileSync("client/src/components/night/NightClockApp.tsx", "utf8");
+  assert.match(src, /<h1[^>]*>Night Clock &amp; Sleep Sounds<\/h1>/);
+  assert.match(src, /color:#ff453a/, "dim red on black");
+  for (const id of ["nightclock-tab-clock", "nightclock-tab-sounds", "nightclock-tab-alarm", "nightclock-moon", "nightclock-done", "nightclock-scenic", "nightclock-alarm-on"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "nightclock"\) return/);
+  assert.match(readFileSync("client/src/lib/nightAlarmPhone.ts", "utf8"), /export async function scheduleAlarm/);
+});
