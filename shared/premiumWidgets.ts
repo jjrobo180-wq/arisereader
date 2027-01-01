@@ -27,6 +27,7 @@ import { dueToday, type StudyData } from "./study";
 import { dosesOn } from "./fitMeds";
 import { summaryOf } from "./fitCycle";
 import { sleepWidget } from "./sleepInsights";
+import { cleanKindle, notesFor, KINDLE_LAYOUTS } from "./kindleSettings";
 import type { AcctWidget } from "./lifeWidgets";
 import type { FitData } from "./fit";
 
@@ -84,7 +85,7 @@ export const FEEDS: Readonly<Record<string, string | ((x: Pick<PremiumInput, "fa
   "goals-fitness": appData("goals-fitness"), "goals-okrs": appData("goals-okrs"), "goals-milestones": appData("goals-milestones"), "goals-bucket": appData("goals-bucket"),
   "goals-deadlines": appData("goals-deadlines"), "goals-wheel": appData("goals-wheel"),
   crm: appData("crm"), quit: appData("quit"), readlater: appData("readlater"), local: appData("local"), pages: appData("arise-pages"), "plugin-maker": appData("plugin-maker"),
-  bible: appData("bible"), study: appData("study"),
+  bible: appData("bible"), study: appData("study"), kindle: appData("kindle"),
   sign: "/api/sign/envelopes", notetaker: "/api/notes", memories: "/api/memories", forms: "/api/hub-forms", bookings: "/api/bookings/me", "family-photos": "/api/family-photos",
   sites: "/api/sites/mine", mail: "/api/mail", quizzes: "/api/quizzes", safety: "/api/family-safety", drop: "/api/lifehub/drop/mine/list", "para-team": "/api/para-teams",
   teamchat: (x) => `/api/team-chat/state?hub=${x.hub}`,
@@ -204,6 +205,13 @@ export const CARDS: Readonly<Record<string, (x: PremiumInput) => PremiumCard | n
     const fresh = (f: any) => arr(f.responses).filter((r) => r?.status === "new").length, n = l.reduce((a, f) => a + fresh(f), 0), all = l.reduce((a, f) => a + arr(f.responses).length, 0);
     const top = [...l].sort((a, b) => fresh(b) - fresh(a));
     return { style: "number", value: String(n), unit: n === 1 ? "new answer" : "new answers", title: n ? top[0].title : `${many(all, "answer")} in all`, rows: top.map((f) => ({ t: f.title || "Form", d: fresh(f) ? `${fresh(f)} new` : String(arr(f.responses).length) })) };
+  },
+  // Kindle Fridge Screen: the notes showing on the Kindle now, or its layout when there are none.
+  kindle: (x) => {
+    const raw = x.feeds.kindle?.data; if (!raw) return null;
+    const k = cleanKindle(raw), n = notesFor(k, x.hub, x.today);
+    if (!n.length) return { style: "number", value: KINDLE_LAYOUTS.find((l) => l.id === k.layout)?.name ?? "Widgets", unit: "layout", title: "No notes on the Kindle", detail: "Leave one from here" };
+    return { style: "list", value: String(n.length), unit: n.length === 1 ? "note on the Kindle" : "notes on the Kindle", title: n[0].text, detail: n[0].by || undefined, rows: n.map((m) => ({ t: m.text, d: m.pinned ? "Pinned" : m.by })) };
   },
   readlater: (x) => {
     const raw = x.feeds.readlater?.data; if (!raw) return null;

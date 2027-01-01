@@ -38,6 +38,7 @@ const FamilyPhotosApp = lazy(() => import("@/components/family-photos/FamilyPhot
 // Arise Local (Dec 12, 2026): places near you, Arise reviews, a map and trips.
 const LocalApp = lazy(() => import("@/components/local/LocalApp"));
 const NightClockApp = lazy(() => import("@/components/night/NightClockApp"));
+const KindleApp = lazy(() => import("@/components/kindle/KindleApp"));
 const MailApp = lazy(() => import("@/components/mail/MailApp"));
 // The Dec 20, 2026 premium plugins: Arise Forms, PDF, Scan, Read Later, Bookings and Quit Coach.
 const FormsApp = lazy(() => import("@/components/forms/FormsApp"));
@@ -183,6 +184,8 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;
   // Night Clock & Sleep Sounds, the owner's pick "D and C" (Dec 31, 2026): inside the hub; the scenic Standby page is one tap from it.
   if (id === "nightclock") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Night Clock…</p>}><NightClockApp /></Suspense>;
+  // Kindle Fridge Screen (Jan 1, 2027): the Kindle pages at arisetodo.com/kindle set up from here, with a live preview.
+  if (id === "kindle") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Kindle Fridge Screen…</p>}><KindleApp /></Suspense>;
   if (id === "local") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Local…</p>}><LocalApp /></Suspense>;
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
   if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;

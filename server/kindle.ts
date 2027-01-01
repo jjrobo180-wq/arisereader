@@ -17,6 +17,8 @@ import { applyLifeTv, type TvAction, type TvResult } from "../shared/tvActions";
 import { cleanFamily } from "../shared/familyHub";
 import { guessAisle } from "../shared/lifePlugins";
 import { tvSummary, tvWorkSummary } from "./tvLink";
+import { KINDLE_ZONES, cardsFor, cleanKindle, isNight, notesFor, type KindleCard, type KindleSettings } from "../shared/kindleSettings";
+import { readAppDataFor } from "./appDataReader";
 
 /** A Kindle e-reader's browser, old (WebKit) or new (Chromium, firmware 5.16.4 on): both still say "Kindle/3.0".
  *  Fire tablets (Silk) run the normal app fine and are left alone. */
@@ -59,6 +61,8 @@ export type KindleDeps = {
   changeFamily(userId: number, a: KindleAction, day: string): Promise<Saved>;
   changeWork(userId: number, a: TvAction, day: string): Promise<Saved>;
   now?: () => number;
+  /** The Kindle Fridge Screen plugin's saved settings and notes (shared/kindleSettings.ts); the app data by default. */
+  settings?: (userId: number) => Promise<unknown>;
 };
 
 /* ---------------- small helpers ---------------- */
@@ -70,11 +74,7 @@ const clock = (t: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); if 
 const dueWords = (due: string, today: string) => !due ? "" : due < today ? `Late, ${say(due, { month: "short", day: "numeric" })}` : due === today ? "Today" : due === plus(today, 1) ? "Tomorrow" : say(due, { weekday: "short", month: "short", day: "numeric" });
 const formKey = (token: string) => createHash("sha256").update(`kindle-form:${token}`).digest("hex").slice(0, 32);
 
-export const ZONES: [string, string][] = [
-  ["America/New_York", "Eastern"], ["America/Chicago", "Central"], ["America/Denver", "Mountain"], ["America/Phoenix", "Arizona"],
-  ["America/Los_Angeles", "Pacific"], ["America/Anchorage", "Alaska"], ["Pacific/Honolulu", "Hawaii"], ["America/Puerto_Rico", "Puerto Rico"],
-  ["Europe/London", "London"], ["Europe/Paris", "Central Europe"], ["Asia/Kolkata", "India"], ["Asia/Manila", "Philippines"], ["Australia/Sydney", "Sydney"],
-];
+export const ZONES: [string, string][] = KINDLE_ZONES;
 /** The day and time where the Kindle is. `zone` is a name ("America/Denver") or minutes from UTC ("-420", all the older
  *  browser can tell). Null when there's no telling: some Kindles say UTC wherever they are. */
 export function localTime(zone: string, now: number): { day: string; time: string } | null {
@@ -176,6 +176,14 @@ input.c{width:1.5em;height:1.5em;padding:0;margin:0 .5em 0 0;vertical-align:midd
 .nav a{display:table-cell;text-align:center;padding:.65em 0 .6em;font-size:.76em;text-decoration:none!important}
 .nav a.on{font-weight:bold}
 .nav svg{display:block;width:2em;height:2em;margin:0 auto .2em}
+.kn{background:#fff;border:.2em solid #000;border-radius:1.3em;padding:.8em 1.1em;margin:0 0 .7em}
+.kn .tx{font-size:1.45em;line-height:1.2;font-weight:bold;word-wrap:break-word}
+.kn.pin{background:#000;color:#fff}
+.kn .by{font-size:.78em;margin-top:.35em}
+.L .card{padding:1.1em 1.2em}.L .row .t{font-size:1.12em;padding:.6em 0}.L h2{font-size:1.15em}
+.qt{text-align:center;padding:2.2em 0 1em}
+.qt .tm{font-size:5.4em;font-weight:bold;letter-spacing:-.04em;line-height:1}
+.qt .dt{font-size:1.2em;margin-top:.4em}
 @supports (position:fixed){#app.n{padding-bottom:5.6em}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#d2d2d2;padding:.5em .9em .7em}
 .nav{max-width:29.2em;margin:0 auto}}
@@ -246,7 +254,7 @@ function pager(path: string, page: number, total: number, extra = ""): string {
   return `<div class="two">${go(page - 1, "Back")}<span style="text-align:center">${page} of ${pages}</span>${go(page + 1, "Next")}</div>`;
 }
 
-type Ctx = { user: any; key: string; hub: Hub; day: string; time: string; zoneKnown: boolean; said: string; path: string; page: number; list: string };
+type Ctx = { user: any; key: string; hub: Hub; day: string; time: string; zoneKnown: boolean; said: string; path: string; page: number; list: string; k: KindleSettings };
 const hidden = (fields: Record<string, string>) => Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join("");
 const tick = (c: Ctx, action: string, id: string, done: boolean, name: string) =>
   `<form method="post" action="/kindle/do" data-x="">${hidden({ k: c.key, a: action, id, back: c.path })}<button class="box${done ? " on" : ""}" aria-label="${esc((done ? "Put back: " : "Check off: ") + name)}">${CHECK}</button></form>`;
@@ -311,27 +319,68 @@ function nextUp(c: Ctx, d: Data): { now: any; then: any } {
   const timed = left.filter((e) => e.time || e.date > c.day), list = timed.length && timed[0].date === c.day ? timed : left;
   return { now: list[0], then: list[1] };
 }
+/** The notes left from the phone (Kindle Fridge Screen), big, pinned ones in black. */
+function notesBlock(c: Ctx): string {
+  const when = (at: string) => { const d = at.slice(0, 10); return d === c.day ? "today" : d === plus(c.day, -1) ? "yesterday" : say(d, { month: "short", day: "numeric" }); };
+  return notesFor(c.k, c.hub, c.day).slice(0, 3).map((n) => `<div class="kn${n.pinned ? " pin" : ""}"><div class="tx">${esc(n.text).replace(/\n/g, "<br>")}</div><div class="by">${esc([n.by, when(n.at)].filter(Boolean).join(DOT))}</div></div>`).join("");
+}
+/** Night hours on the fridge screen: the time and the date, quiet, and a pinned note if there is one. */
+function quietPage(c: Ctx): string {
+  const pinned = notesFor(c.k, c.hub, c.day).filter((n) => n.pinned)[0];
+  return `<div class="qt"><div class="tm">${esc(c.time.replace(/\s?[AP]M$/, ""))}</div><div class="dt">${esc(say(c.day, { weekday: "long", month: "long", day: "numeric" }))}</div></div>`
+    + (pinned ? `<div class="kn"><div class="tx">${esc(pinned.text)}</div><div class="by">${esc(pinned.by)}</div></div>` : "")
+    + `<p class="foot"><a href="/kindle">Open</a></p>`;
+}
+/** Today and the fridge screen, in the layout and with the boxes picked in Kindle Fridge Screen on the phone. */
 function todayPage(c: Ctx, d: Data, fridge: boolean): string {
-  const due = d.tasks.filter((t) => t.due && t.due <= c.day), most = 6, g = d.grocery ?? [];
+  if (fridge && c.time && isNight(c.k, c.time)) return quietPage(c);
+  const due = d.tasks.filter((t) => t.due && t.due <= c.day), layout = c.k.layout, most = layout === "list" ? 10 : 6, g = d.grocery ?? [];
   const meals = d.apps?.meals?.find((m) => m.date === c.day)?.meals ?? [], dinner = meals.find((m) => m.slot === "dinner") ?? meals[meals.length - 1];
   const up = nextUp(c, d), tomorrow = plus(c.day, 1);
   const on = (e: any) => e.date === c.day ? "" : e.date === tomorrow ? "Tomorrow" : say(e.date, { weekday: "long" });
   const at = (e: any) => [on(e), clock(e.time)].filter(Boolean).join(", ") || "All day";
-  const date = card(`<b>${esc(say(c.day, { weekday: "long" }))}</b><div class="day">${Number(c.day.slice(8))}</div><span class="sm">${esc(say(c.day, { month: "long", year: "numeric" }))}</span>`, "b");
-  const next = card(head("Up next", `<a href="/kindle/week">Week</a>`) + (up.now
-    ? `<div class="big">${esc(clock(up.now.time) || on(up.now) || "All day")}</div><div class="nm">${esc(up.now.title)}</div><div class="sm mut">${esc([clock(up.now.time) ? on(up.now) : "", up.now.location, (up.now.who || []).join(", ")].filter(Boolean).join(DOT))}</div>${up.then ? `<div class="sm" style="margin-top:.5em">Then ${esc(up.then.title)}, ${esc(at(up.then))}</div>` : ""}`
-    : `<p>Nothing planned this week.</p>`));
-  const shop = card(head("Groceries", d.grocery ? `<a href="/kindle/grocery">${g.length}</a>` : "") + (g.length
-    ? g.slice(0, 4).map((x) => `<div class="row">${tick(c, "grocery", x.id, false, x.name)}<div class="t">${esc(x.name)}</div></div>`).join("") : d.grocery ? "<p>Nothing to buy.</p>" : "") + (g.length > 4 || !g.length ? `<p class="sm"><a href="/kindle/grocery">${g.length ? `${g.length - 4} more` : "Open the list"}</a></p>` : ""));
-  const soon = d.events.filter((e) => e.date === tomorrow), soonTasks = d.tasks.filter((t) => t.due === tomorrow).length;
-  const last = dinner ? card(`<span class="sm">${dinner.slot === "dinner" ? "Dinner tonight" : esc(dinner.slot[0].toUpperCase() + dinner.slot.slice(1))}</span><div class="big">${esc(dinner.text)}</div>`, "g")
-    : card(`<span class="sm">Tomorrow</span><div class="big">${soon.length ? esc(soon[0].title) : soonTasks ? `${soonTasks} to-do${soonTasks === 1 ? "" : "s"}` : "All clear"}</div>${soon.length && soon[0].time ? `<span class="sm">${esc(clock(soon[0].time))}</span>` : ""}`, "g");
+  const daysWord = (n: number) => n === 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days`;
+  const make: Record<KindleCard, () => string> = {
+    date: () => card(`<b>${esc(say(c.day, { weekday: "long" }))}</b><div class="day">${Number(c.day.slice(8))}</div><span class="sm">${esc(say(c.day, { month: "long", year: "numeric" }))}</span>`, "b"),
+    next: () => card(head("Up next", `<a href="/kindle/week">Week</a>`) + (up.now
+      ? `<div class="big">${esc(clock(up.now.time) || on(up.now) || "All day")}</div><div class="nm">${esc(up.now.title)}</div><div class="sm mut">${esc([clock(up.now.time) ? on(up.now) : "", up.now.location, (up.now.who || []).join(", ")].filter(Boolean).join(DOT))}</div>${up.then ? `<div class="sm" style="margin-top:.5em">Then ${esc(up.then.title)}, ${esc(at(up.then))}</div>` : ""}`
+      : `<p>Nothing planned this week.</p>`)),
+    todo: () => card(head(`To do`, `${due.length} left &nbsp; <a href="/kindle/tasks">Add</a>`) + (due.slice(0, most).map((t) => taskRow(c, t, true)).join("") || "<p>Nothing due today.</p>") + (due.length > most ? `<p class="sm"><a href="/kindle/tasks">${due.length - most} more</a></p>` : "")),
+    grocery: () => d.grocery ? card(head("Groceries", `<a href="/kindle/grocery">${g.length}</a>`) + (g.length
+      ? g.slice(0, layout === "list" ? 8 : 4).map((x) => `<div class="row">${tick(c, "grocery", x.id, false, x.name)}<div class="t">${esc(x.name)}</div></div>`).join("") : "<p>Nothing to buy.</p>") + (g.length > (layout === "list" ? 8 : 4) || !g.length ? `<p class="sm"><a href="/kindle/grocery">${g.length ? `${g.length - (layout === "list" ? 8 : 4)} more` : "Open the list"}</a></p>` : "")) : "",
+    // Dinner tonight, or (with no meal planned) what's on tomorrow.
+    dinner: () => {
+      if (dinner) return card(`<span class="sm">${dinner.slot === "dinner" ? "Dinner tonight" : esc(dinner.slot[0].toUpperCase() + dinner.slot.slice(1))}</span><div class="big">${esc(dinner.text)}</div>`, "g");
+      const soon = d.events.filter((e) => e.date === tomorrow), soonTasks = d.tasks.filter((t) => t.due === tomorrow).length;
+      return card(`<span class="sm">Tomorrow</span><div class="big">${soon.length ? esc(soon[0].title) : soonTasks ? `${soonTasks} to-do${soonTasks === 1 ? "" : "s"}` : "All clear"}</div>${soon.length && soon[0].time ? `<span class="sm">${esc(clock(soon[0].time))}</span>` : ""}`, "g");
+    },
+    chores: () => d.chores.length ? card(head("Chores", `${d.chores.filter((x) => !x.done).length} left`) + d.chores.slice(0, 12).map((x) => choreRow(c, x)).join("")) : "",
+    countdowns: () => (d.apps?.countdowns ?? []).length ? card(head("Countdowns") + (d.apps?.countdowns ?? []).slice(0, 4).map((x: any) => `<div class="row"><div class="t">${esc(x.title)}</div><div class="r">${daysWord(x.days)}</div></div>`).join("")) : "",
+    birthdays: () => (d.apps?.birthdays ?? []).length ? card(head("Birthdays") + (d.apps?.birthdays ?? []).slice(0, 4).map((x: any) => `<div class="row"><div class="t">${esc(x.name)}</div><div class="r">${daysWord(x.days)}</div></div>`).join("")) : "",
+  };
+  const picked = cardsFor(c.k, c.hub);
+  // Calendar first: today and the next two days' plans on top, then the rest.
+  const agenda = () => card(head("Coming up", `<a href="/kindle/week">Week</a>`) + [0, 1, 2].map((i) => {
+    const day = plus(c.day, i), ev = d.events.filter((e) => e.date === day);
+    return `<p class="sm"><b>${i === 0 ? "Today" : i === 1 ? "Tomorrow" : esc(say(day, { weekday: "long" }))}</b></p>` + (ev.map(eventRow).join("") || `<div class="sm mut">Nothing planned</div>`);
+  }).join(""));
+  const small = new Set<KindleCard>(["date", "next", "grocery", "dinner"]);
+  let body = "";
+  if (layout === "widgets") {
+    // Small boxes next to each other go side by side, two at a time; the rest are full width.
+    const parts = picked.map((id) => ({ id, html: make[id]() })).filter((p) => p.html);
+    for (let i = 0; i < parts.length; i++) {
+      if (small.has(parts[i].id) && parts[i + 1] && small.has(parts[i + 1].id)) { body += pair(parts[i].html, parts[i + 1].html); i++; }
+      else body += parts[i].html;
+    }
+  } else if (layout === "calendar") {
+    body = (picked.includes("date") ? make.date() : "") + agenda() + picked.filter((id) => id !== "date" && id !== "next").map((id) => make[id]()).join("");
+  } else {
+    body = `<div class="L">${picked.map((id) => make[id]()).join("")}</div>`;
+  }
   return `${fridge ? said(c) : top(c, "today")}`
     + (c.zoneKnown ? "" : `<div class="note">Is today's date right? <a href="/kindle/settings">Choose your time zone</a>.</div>`)
-    + pair(date, next)
-    + card(head(`To do`, `${due.length} left &nbsp; <a href="/kindle/tasks">Add</a>`) + (due.slice(0, most).map((t) => taskRow(c, t, true)).join("") || "<p>Nothing due today.</p>") + (due.length > most ? `<p class="sm"><a href="/kindle/tasks">${due.length - most} more</a></p>` : ""))
-    + pair(shop, last)
-    + (d.chores.length ? card(head("Chores", `${d.chores.filter((x) => !x.done).length} left`) + d.chores.slice(0, 12).map((x) => choreRow(c, x)).join("")) : "")
+    + notesBlock(c) + body
     + `<p class="foot">${HUB_NAME[c.hub]}${c.time ? `, updated ${esc(c.time)}` : ""}. &nbsp; ${fridge ? `<a href="/kindle">Leave fridge screen</a>` : `<a href="/kindle/fridge">Fridge screen</a> &nbsp; <a href="/kindle">Refresh</a>`}</p>`;
 }
 function tasksPage(c: Ctx, d: Data): string {
@@ -387,7 +436,9 @@ const codePage = (code: string): string =>
 export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
   const now = deps.now ?? Date.now;
   const r = express.Router();
-  const size = (req: any) => { const s = cookies(req)[C.size] || ""; return /^[0-3]$/.test(s) ? s : "1"; };
+  // Text size: this Kindle's own choice, else the one set on the phone, else Normal.
+  const size = (req: any) => { const s = cookies(req)[C.size] || ""; if (/^[0-3]$/.test(s)) return s; const k = req.ctx?.k; return k && k.size >= 0 ? String(k.size) : "1"; };
+  const settingsOf = async (userId: number): Promise<KindleSettings> => { try { return cleanKindle(await (deps.settings ?? ((u: number) => readAppDataFor(u, "kindle")))(userId)); } catch { return cleanKindle(null); } };
   const send = (req: any, res: any, v: Omit<View, "kindle" | "size">, status = 200) =>
     res.status(status).type("html").send(html({ ...v, kindle: isKindleReader(req.headers["user-agent"]), size: size(req) }));
   /** Only back to one of these pages, never to another site. */
@@ -460,12 +511,13 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
       else res.redirect(303, "/kindle");
       return;
     }
-    const at = localTime(jar[C.zone] || jar[C.auto] || "", now());
+    const k = await settingsOf(Number(user.id));
+    const at = localTime(jar[C.zone] || k.zone || jar[C.auto] || "", now());
     const hub: Hub = jar[C.hub] === "family" ? "family" : jar[C.hub] === "work" && isTeacher(user) ? "work" : "life";
     const q = new URLSearchParams(String(req.originalUrl).split("?")[1] || "");
     const ctx: Ctx = {
       user, key: formKey(token), hub, day: at?.day ?? new Date(now()).toISOString().slice(0, 10), time: at?.time ?? "", zoneKnown: !!at, said: jar[C.said] || "",
-      path: back(req.originalUrl), page: Math.max(1, Math.min(999, Math.floor(Number(q.get("p"))) || 1)), list: (q.get("list") || "").slice(0, 100),
+      path: back(req.originalUrl), page: Math.max(1, Math.min(999, Math.floor(Number(q.get("p"))) || 1)), list: (q.get("list") || "").slice(0, 100), k,
     };
     req.ctx = ctx;
     req.kindleToken = token;
@@ -482,7 +534,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
         const why = c.hub === "family" ? "There's no FamilyHub here yet. Start or join a family in FamilyHub on your phone or computer." : `Your ${HUB_NAME[c.hub]} is empty. Open Todo Super App once on your phone or computer to set it up, then refresh.`;
         return send(req, res, { title, body: `${top(c, "more")}<div class="card"><h1>${HUB_NAME[c.hub]}</h1><p>${why}</p>${c.hub === "life" ? `<a class="btn" href="/kindle/hub?to=family">Go to FamilyHub</a>` : `<a class="btn b" href="/kindle/hub?to=life">Go to LifeHub</a>`}<a class="btn" href="/kindle">Refresh</a><a class="btn" href="/kindle/settings">Settings</a></div>` });
       }
-      return send(req, res, { title, every: 600, ...more, body: make(c, kindleData(c.hub, row.workspace, c.day)) });
+      return send(req, res, { title, every: c.k.refresh * 60, ...more, body: make(c, kindleData(c.hub, row.workspace, c.day)) });
     } catch (e: any) {
       console.error("[kindle] read:", e?.message);
       return send(req, res, { title, every: 60, body: `${top(c, "")}<div class="card"><h1>One moment</h1><p>Your list can't be reached right now. Nothing was changed.</p><a class="btn b" href="/kindle">Try again</a></div>` }, 503);
@@ -541,4 +593,26 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
   });
   r.use((_req, res) => res.redirect(303, "/kindle"));
   app.use("/kindle", r);
+
+  // The phone's live preview (the Kindle Fridge Screen plugin): this account's Today or Fridge page exactly as the
+  // Kindle would show it now, with the settings being changed (`s`, before they're saved) or the saved ones.
+  app.get("/api/kindle/preview", async (req: any, res) => {
+    res.set("Cache-Control", "no-store");
+    const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+    let user: any = null;
+    try { user = token ? (await deps.session(token))?.user ?? null : null; } catch { /* below */ }
+    if (!user) return res.status(401).json({ message: "Sign in first." });
+    let k: KindleSettings;
+    try { k = req.query.s ? cleanKindle(JSON.parse(Buffer.from(String(req.query.s).slice(0, 20000), "base64url").toString("utf8"))) : await settingsOf(Number(user.id)); }
+    catch { k = await settingsOf(Number(user.id)); }
+    const want = String(req.query.hub || ""), hub: Hub = want === "family" ? "family" : want === "work" && isTeacher(user) ? "work" : "life";
+    const fridge = req.query.fridge === "1";
+    const at = localTime(k.zone || String(req.query.zone || "").slice(0, 60), now());
+    const c: Ctx = { user, key: "", hub, day: at?.day ?? new Date(now()).toISOString().slice(0, 10), time: at?.time ?? "", zoneKnown: true, said: "", path: "/kindle", page: 1, list: "", k };
+    try {
+      const row = await deps.read[hub](Number(user.id));
+      const body = row?.workspace ? todayPage(c, kindleData(hub, row.workspace, c.day), fridge) : card(`<h1>${HUB_NAME[hub]}</h1><p>Open ${HUB_NAME[hub]} once to set it up.</p>`);
+      res.json({ html: html({ kindle: true, size: k.size >= 0 ? String(k.size) : "1", title: "Preview", body, fridge }) });
+    } catch (e: any) { console.error("[kindle] preview:", e?.message); res.status(503).json({ message: "The preview can't be made right now." }); }
+  });
 }
