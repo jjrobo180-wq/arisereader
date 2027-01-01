@@ -45,11 +45,13 @@ test("Pick your look offers exactly what Customize offers, each with a real scre
   assert.match(setup, /src=\{`\/setup2\/look-\$\{l\.id\}\.webp`\}/);
   assert.doesNotMatch(setup, /STARTER_THEMES|HubLookPreview/);
   // Picking one sets the layout the same way Customize does, and shows as picked.
-  const base: any = { menuLook: "quiet", theme: "classic" };
-  const lilac = SETUP_LOOKS.find((l) => l.id === "lilac")!, desktop = SETUP_LOOKS.find((l) => l.id === "desktop")!, quiet = SETUP_LOOKS[0];
-  assert.ok(onSetupLook(base, quiet));
+  // Everyone starts on Original now (Quiet went on Jan 1, 2027).
+  const base: any = { menuLook: "classic", theme: "classic" };
+  const lilac = SETUP_LOOKS.find((l) => l.id === "lilac")!, desktop = SETUP_LOOKS.find((l) => l.id === "desktop")!, original = SETUP_LOOKS.find((l) => l.id === "classic")!;
+  assert.ok(!SETUP_LOOKS.some((l) => l.id === "quiet"));
+  assert.ok(onSetupLook(base, original));
   assert.ok(onSetupLook(setMenuLook(base, "lilac"), lilac));
-  assert.ok(onSetupLook(setTheme(base, "desktop"), desktop) && !onSetupLook(setTheme(base, "desktop"), quiet));
+  assert.ok(onSetupLook(setTheme(base, "desktop"), desktop) && !onSetupLook(setTheme(base, "desktop"), original));
 });
 
 test("setup, sign-in, the walkthrough and the Unlimited card can be felt, and setup's pages rise in", () => {

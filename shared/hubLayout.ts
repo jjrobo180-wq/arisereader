@@ -224,7 +224,9 @@ export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" 
 // the same day (the owner asked where it went). Simple list went on Dec 8, 2026 (the owner: it was the same as Quiet);
 // a layout on it goes back to Quiet. Side hubs shows its strip of hubs on a computer too since then (it was Quiet there).
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
-  { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
+  // Quiet was taken away (the owner, Jan 1, 2027: "Get rid of quiet theme"): a layout still on it, or on no look at all,
+  // is on Original (Classic) now, and so is everyone new (they picked Original). The other looks keep the Quiet menu's
+  // layout underneath ([data-quiet-look]), so "quiet" stays a MenuLook for them.
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac, or a colour you pick." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
   { id: "side", label: "Side hubs", detail: "Your hubs down the left side as letters in circles, or their names, beside the Quiet menu." },
@@ -256,8 +258,9 @@ export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark):
 /** The only themes people can pick besides the menu styles: Classic (shown as Original), Desktop and Tile (Board Columns
  *  went on Dec 6, 2026). Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
 export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile"];
-/** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
-export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => layout.menuLook !== "classic";
+/** Whether a layout uses the quiet menu on a computer: one of the quiet styles (Lilac, Spotlight, Marquee…). No look
+ *  at all is Original now that Quiet is gone (Jan 1, 2027). */
+export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => !!layout.menuLook && layout.menuLook !== "classic" && layout.menuLook !== "quiet";
 
 /** A pinned app on Home is kept in `home`/`homeHidden`/`homeSize` under this id, so it never collides
  *  with a built-in part's id (which never has a colon) and can be told apart from one at a glance. */
@@ -273,7 +276,7 @@ export const widgetIdOf = (id: string): string => id.slice(2);
 /** WorkHub's layout. */
 export type HubLayout = AnyLayout & { home: HomeSection[]; homeHidden: HomeSection[]; homeSize: Partial<Record<HomeSection, HomeSize>> };
 
-export const DEFAULT_LAYOUT: HubLayout = { menuSide: "tabs", deskSide: "left", folders: [], menuClose: "button", home: HOME_SECTIONS.map((s) => s.id), homeHidden: ["picture", "widgets"], homeSize: {}, theme: DEFAULT_HUB_THEME };
+export const DEFAULT_LAYOUT: HubLayout = { menuLook: "classic", menuSide: "tabs", deskSide: "left", folders: [], menuClose: "button", home: HOME_SECTIONS.map((s) => s.id), homeHidden: ["picture", "widgets"], homeSize: {}, theme: DEFAULT_HUB_THEME };
 
 /**
  * A saved layout made safe for a hub whose Home has these parts (in their usual order): known choices only, every part
@@ -315,12 +318,12 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) && !isServerThemeId(r.theme) ? null : lookPicked;
   // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
   // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
-  const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
+  const theme: HubThemeId = (menuLookRaw ?? "classic") !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) && (SHOWN_THEMES.includes(r.theme) || isServerThemeId(r.theme) || menuLookRaw === "classic") ? r.theme : DEFAULT_HUB_THEME;
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const tileOrder = cleanIds(r.tileOrder, 300);
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
-  const menuLook = menuLookRaw;
+  const menuLook: MenuLook = menuLookRaw ?? "classic";
   // Every hub, current and new, starts on Most used for everyone (the owner, Dec 6, 2026); A to Z or Most recent, once
   // picked, is kept. Each hub keeps its own (it isn't one of the looks shared between hubs, client/src/lib/sharedLook.ts).
   const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
