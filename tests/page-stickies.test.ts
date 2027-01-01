@@ -60,8 +60,9 @@ test("on every page of the app, in both hubs' Add menus, saved to the account", 
   }
   const ui = readFileSync("client/src/components/PageStickies.tsx", "utf8");
   assert.match(ui, /useAppData<Stickies>\("page-stickies", cleanPageStickies\)/);
-  assert.match(ui, /aria-label="Resize note"/);
-  assert.match(ui, /aria-label=\{every \? "Only on this page" : "Show on every page"\}/);
+  assert.match(ui, /aria-label="Drag to resize the note"/);
+  // Jan 1, 2027: "Show on" in the note's menu (This page, a plugin, Every page) replaced the globe button.
+  assert.match(ui, /pick\("Every page", <Globe size=\{16\} \/>, on\("every"\), \(\) => onPlace\(\{ kind: "every" \}\)/);
   assert.match(ui, /New sticky note here/);
 });
 

@@ -27,3 +27,13 @@ export function useStickyScreen(screen: string | null | undefined) {
 /** Sent by an Add menu (or anything else) to put a sticky note on the page you're on. */
 export const ADD_PAGE_STICKY = "arise:add-page-sticky";
 export const addPageSticky = () => window.dispatchEvent(new Event(ADD_PAGE_STICKY));
+
+/** The plugins a note can be pinned to ("Show on › a plugin"), as the hub lists them: each one's screen (the same as
+ *  useStickyScreen gives when it's open) and name. LifeHub, FamilyHub and WorkHub say theirs. */
+export type StickyPlugin = { key: string; name: string };
+let plugins: StickyPlugin[] = [];
+export const stickyPlugins = () => plugins;
+export function useStickyPlugins(list: StickyPlugin[]) {
+  const sig = list.map((p) => `${p.key}=${p.name}`).join("|");
+  useEffect(() => { plugins = list; tell(); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+}

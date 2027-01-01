@@ -65,7 +65,7 @@ import type { HubWorkspace } from "@shared/hubMove";
 import { JOIN_PENDING_KEY, linksApi } from "@/lib/profileLinks";
 import { FP_JOIN_PENDING_KEY, FP_OPEN_KEY } from "@shared/familyPhotos";
 import StickyBoard, { ADD_STICKY_EVENT } from "@/components/family-hub/StickyBoard";
-import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
+import { addPageSticky, useStickyPlugins, useStickyScreen } from "@/lib/stickyPage";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LIFE_VIEWS } from "@/components/family-hub/lifeApps";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
@@ -1495,6 +1495,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
   const gamesOpen = kitOpen === `pro:${GAMES_PAGE_APP}` || installedGames.some(gameOpen);
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
   useStickyScreen(`${shown}-${kitOpen ?? ""}`);
+  // The plugins a sticky note can be pinned to (components/PageStickies.tsx "Show on"), by the names in the menu.
+  useStickyPlugins(sections.map((id) => ({ key: `${id}-`, name: groupLabel(id, sections, SECTION_INFO[id]?.label ?? id) })));
   const setKitOpen = (id: string | null) => { setKitOpenState(id); };
   /** The floating add menu (bottom right), the same idea as WorkHub's: one button that adds
    *  anything, instead of a + wedged into the header beside the search, bell and ⋯ buttons. */

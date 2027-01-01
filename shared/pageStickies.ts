@@ -16,6 +16,13 @@ export type PageSticky = {
   w: number; h: number;
   /** Folded to a small tab. */
   min?: boolean;
+  /** Taken off the screen but kept: it's still in the Notes plugin, where it can be put back (the owner, Jan 1, 2027:
+   *  "there needs to be a remove note option for the movable one not delete the whole note, since the user may want to
+   *  see it in the notes plugin"). */
+  off?: boolean;
+  /** Pinned to one plugin: the hub's screen for it (lib/stickyPage.ts, like "podster-"), so it shows on that plugin in
+   *  every hub, with the plugin's name (the owner: "there should be a way to pin it to a certain plugin"). */
+  plugin?: string; pluginName?: string;
   /** Last changed (ms), so the newest sits on top. */
   at: number;
 };
@@ -25,7 +32,7 @@ export type PageStickies = { notes: PageSticky[]; /** The sticky note button on 
    *  it was last put"). */ tabX: number };
 
 export const STICKY_COLORS = ["#fde68a", "#fbcfe8", "#bfdbfe", "#bbf7d0", "#ddd6fe", "#fed7aa"] as const;
-export const STICKY_MIN = { w: 140, h: 100 }, STICKY_MAX = { w: 520, h: 640 }, STICKY_DEFAULT = { w: 220, h: 180 };
+export const STICKY_MIN = { w: 140, h: 100 }, STICKY_MAX = { w: 520, h: 640 }, STICKY_DEFAULT = { w: 260, h: 200 };
 export const MAX_STICKIES = 200;
 const EVERY = "*";
 
@@ -52,7 +59,9 @@ export function cleanPageStickies(raw: unknown): PageStickies {
       color: STICKY_COLORS.includes(n.color) ? n.color : STICKY_COLORS[0],
       x: num(n.x, 0, 0.98, 0.5), y: num(n.y, 0, 0.98, 0.2),
       w: Math.round(num(n.w, STICKY_MIN.w, STICKY_MAX.w, STICKY_DEFAULT.w)), h: Math.round(num(n.h, STICKY_MIN.h, STICKY_MAX.h, STICKY_DEFAULT.h)),
-      ...(n.min ? { min: true } : {}), at: Math.round(num(n.at, 0, 9e15, 0)),
+      ...(n.min ? { min: true } : {}), ...(n.off ? { off: true } : {}),
+      ...(typeof n.plugin === "string" && /^[\w:-]{1,60}$/.test(n.plugin) ? { plugin: n.plugin, pluginName: typeof n.pluginName === "string" ? n.pluginName.slice(0, 60) : "" } : {}),
+      at: Math.round(num(n.at, 0, 9e15, 0)),
     });
   }
   return { notes, button: r.button !== false, tabY: num(r.tabY, 0.03, 0.97, 0.62), tabX: num(r.tabX, 0, 1, 1) };
@@ -74,7 +83,32 @@ export function pageKey(pathname: string, hash: string, screen?: string): string
 }
 
 /** The notes on a page: its own, and the ones on every page, oldest first (so the newest draws on top). */
-export const notesOn = (s: PageStickies, page: string) => s.notes.filter((n) => n.page === page || n.page === EVERY).sort((a, b) => a.at - b.at);
+export const notesOn = (s: PageStickies, page: string) => s.notes.filter((n) => !n.off && shownOn(n, page)).sort((a, b) => a.at - b.at);
+/** Whether a note belongs on a page: its own page, every page, or the plugin it's pinned to (in any hub). */
+export const shownOn = (n: Pick<PageSticky, "page" | "plugin">, page: string) => (n.plugin ? page.endsWith(`:${n.plugin}`) : n.page === page || n.page === EVERY);
+/** The screen part of a page key ("/lifehub:podster-" is "podster-"), or "" on a page that has none. */
+export const screenOf = (page: string) => { const i = page.lastIndexOf(":"); return i > 0 && !page.slice(i + 1).includes("/") ? page.slice(i + 1) : ""; };
+
+/** Where a note shows, in words: "This page", "Every page" or the plugin's name. */
+export function placeWords(n: Pick<PageSticky, "page" | "plugin" | "pluginName" | "off">, page?: string): string {
+  if (n.off) return "Not on screen";
+  if (n.plugin) return n.pluginName ? `On ${n.pluginName}` : "On one plugin";
+  if (n.page === EVERY) return "On every page";
+  return page && n.page === page ? "On this page" : "On one page";
+}
+export type StickyPlace = { kind: "page"; page: string } | { kind: "every" } | { kind: "plugin"; key: string; name: string };
+/** A note moved to show somewhere else (and back on the screen). */
+export function placeSticky(s: PageStickies, id: string, where: StickyPlace, now: number): PageStickies {
+  return { ...s, notes: s.notes.map((n) => {
+    if (n.id !== id) return n;
+    const { plugin: _p, pluginName: _n, off: _o, ...rest } = n;
+    const next = where.kind === "plugin" ? { ...rest, plugin: where.key, pluginName: where.name } : { ...rest, page: where.kind === "every" ? EVERY : where.page };
+    return cleanPageStickies({ notes: [{ ...next, min: false, at: now }] }).notes[0] ?? n;
+  }) };
+}
+/** Off the screen, kept in Notes; or back on the screen where it was. */
+export const offScreen = (s: PageStickies, id: string, off: boolean, now: number): PageStickies =>
+  ({ ...s, notes: s.notes.map((n) => (n.id === id ? (off ? { ...n, off: true, at: now } : (({ off: _o, ...r }) => ({ ...r, min: false, at: now }))(n)) : n)) });
 
 /** A new note on a page, near the middle of the screen (a little lower and to the side for each one already there). */
 export function newSticky(s: PageStickies, page: string, id: string, now: number, screen: { w: number; h: number }): PageStickies {

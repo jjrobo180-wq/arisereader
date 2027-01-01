@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 test("sticky note Done saves, closes the keyboard and folds it", () => {
-  assert.match(readFileSync("client/src/components/PageStickies.tsx", "utf8"), /area\.current\?\.blur\(\); onChange\(\{ text, min: true \}\); \}\} data-testid="page-sticky-done">Done</);
+  assert.match(readFileSync("client/src/components/PageStickies.tsx", "utf8"), /onClick=\{\(\) => \{ area\.current\?\.blur\(\); save\(\{ min: true \}\); setMenu\(false\); \}\} data-testid="page-sticky-done"><Check size=\{16\} aria-hidden="true" \/>Done</);
 });
 test("the share page is white with the website's purple", () => {
   const css = readFileSync("client/src/components/family-photos/fp.css", "utf8");

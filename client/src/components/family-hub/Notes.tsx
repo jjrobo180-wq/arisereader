@@ -7,6 +7,7 @@ import { NoteTemplatesButton } from "@/components/NoteTemplatePicker";
 import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
 import { QUICK_NOTE_EVENT, takeQuickNote } from "@/lib/quickNote";
 import FullNoteEditor from "@/components/notes/FullNoteEditor";
+import StickyNotesList from "@/components/StickyNotesList";
 import { LockBadge, useLock } from "@/components/lock/PrivacyLock";
 import { useActiveLook } from "@/components/HubLook";
 import { ArchList, noteItems } from "@/components/arise-notes/protoHub";
@@ -63,6 +64,9 @@ export default function Notes({ family, setFamily, makeId, say, heading }: Secti
       </article>)}
     </div> : family.notes.length ? <p className="text-sm text-slate-500">No notes match “{query}”.</p>
       : <Panel><Empty icon={<StickyNote size={26} />} title="No notes yet" action={<div className="flex flex-col items-center gap-3"><div className="flex flex-wrap justify-center gap-2">{STARTERS.map((s) => <button key={s} onClick={() => setEditing(blank(s))} className={soft + " min-h-9 text-xs"}>{s}</button>)}</div><NoteTemplatesButton hub="life" onPick={(t) => setEditing({ ...blank(t.title), body: t.body })} /></div>}>Start with one of these, a template for almost anything, or tap “New note”.</Empty></Panel>}
+
+    {/* The sticky notes from any page, the ones taken off the screen too. */}
+    <StickyNotesList />
 
     {editing && <FullNoteEditor note={editing} colors={NOTE_COLORS} pinLabel="Pin to Home" onSave={upsert} onClose={() => setEditing(null)}
       onDelete={family.notes.some((n) => n.id === editing.id) ? () => { if (confirmed("Delete this note?")) { setFamily((f) => ({ ...f, notes: f.notes.filter((n) => n.id !== editing.id) })); setEditing(null); say("Note deleted"); } } : undefined} />}

@@ -5,7 +5,7 @@ import { trackStep } from "@/lib/userSteps";
 import { keepWelcomeNudges } from "@/lib/welcomeNudges";
 import { setLaunchHub } from "@/lib/launchBoard";
 import { refreshLaunchWidget } from "@/lib/duoLaunch";
-import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
+import { addPageSticky, useStickyPlugins, useStickyScreen } from "@/lib/stickyPage";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
@@ -766,6 +766,8 @@ function TeacherHubPage() {
   const mirrorRole = space?.mirror && user ? roleOf(space, Number(user.id)) : null;
   const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id, space: space?.id, live: !!mirrorRole, viewOnly: mirrorRole === "viewer" });
   const { workspace, setWorkspace: setWorkspaceRaw, loaded, loadError, needsPlan, seats, view, bytes } = sync;
+  // The plugins a sticky note can be pinned to (components/PageStickies.tsx "Show on").
+  useStickyPlugins(TAB_META.filter((t) => isTabOn(t.id, { ...workspace.visibleTabs, admin: !!user?.isAdmin }, !!user?.isAdmin && (workspace as any).adminPicksTabs !== true)).map((t) => ({ key: `${t.id}-`, name: t.label })));
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {
     if (!loaded || !isNativeApp() || space) return;
