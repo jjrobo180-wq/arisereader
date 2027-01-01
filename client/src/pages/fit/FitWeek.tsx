@@ -3,7 +3,7 @@
 // part of Workouts as a plain list, each opening in the page, not over it (the owner: "access everything without pop
 // up", and "build a workout easily": Build a workout is the first button).
 import { BarChart3, Check, ChevronRight, ClipboardList, Dumbbell, Footprints, History, LayoutGrid, MapPin, Play, Plus, ScanFace, ScanLine, Search, Sparkles, SquarePen, Trophy, UserRound, Users, Video, CalendarRange, type LucideIcon } from "lucide-react";
-import { PROGRAMS, PROGRAM_BY_ID, dayKey, nextProgramDay, type FitData } from "@shared/fit";
+import { PROGRAMS, PROGRAM_BY_ID, dayKey, nextProgramDay, runningProgram, type FitData } from "@shared/fit";
 import { useState } from "react";
 import { programDayMins, weekAgenda, weekRange } from "@shared/fitWeek";
 import type { LibraryExercise } from "./fitStore";
@@ -60,7 +60,7 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPl
   const [later, setLater] = useState(() => { try { return Number(localStorage.getItem(PLAN_LATER) || 0) > Date.now(); } catch { return false; } });
   const askPlan = !data.program && !later;
   const suggested = [...PROGRAMS].sort((a, b) => (a.level === "Beginner" ? 0 : 1) - (b.level === "Beginner" ? 0 : 1)).slice(0, 3);
-  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const progDoneToday = !!data.program?.done.some((x) => x.split("@")[1] === dayKey(now));
   // Today's workout: the program's next day while one is on (none once today's is done), else the built-for-you one.
   const todo = prog && data.program

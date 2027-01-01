@@ -114,7 +114,7 @@ export default function BankApp() {
 
   return <div className="abank" data-testid="arise-bank">
     <header className="ab-head">
-      <div><h2>Arise Bank</h2><p className="ab-muted">{home.items.length ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} at ${home.items.length} bank${home.items.length === 1 ? "" : "s"}` : "Your bank and card accounts in one place"}</p></div>
+      <div><h2>Linked accounts</h2><p className="ab-muted">{home.items.length ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} at ${home.items.length} bank${home.items.length === 1 ? "" : "s"}` : "Your bank and card accounts in one place"}</p></div>
       <span className="ab-grow" />
       {home.items.length > 0 && <button type="button" className="ab-icon" onClick={() => { setBusy("sync"); void Promise.all(home.items.filter((i) => !i.reconnect).map((i) => api.sync(i.id).then((r) => r?.note || "").catch((e) => String(e?.message || "That bank couldn't be reached.")))).then((notes) => load().then(() => notes)).then((notes) => { window.dispatchEvent(new Event(BANK_UPDATED)); say(notes.find(Boolean) || "Up to date"); }).finally(() => setBusy("")); }} aria-label="Refresh" title="Refresh">{busy === "sync" ? <Loader2 className="ab-spin" size={17} /> : <RefreshCw size={17} />}</button>}
       {home.ready && <button type="button" className="ab-btn ab-primary" onClick={() => void connect()} disabled={busy === "connect"} data-testid="bank-connect">{busy === "connect" ? <Loader2 className="ab-spin" size={15} /> : <Plus size={15} />}Connect a bank</button>}

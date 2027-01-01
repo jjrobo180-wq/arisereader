@@ -7,7 +7,9 @@ import { phoneState, sendPottyTest, turnOnPhone, type PushPhase } from "@/lib/po
 import { isNativeApp } from "@/lib/nativeApp";
 import { useTick, fmtDuration } from "../kit";
 import { AGO_CHOICES, DRINK_TYPES, JUST_NOW, KINDS, clockOf, dayOf, isPeeEvent, isPoopEvent, comingText, mlToOz, minutesAfter, nextRing, ozToMl, planSits, resolveWhen, whenText, type DrinkType, type Entry, type Kind, type When } from "@shared/pro/potty";
+import { Droplet, Leaf } from "lucide-react";
 import { usePotty } from "./ctx";
+import { KindIcon } from "./PottyIos";
 import { Btn2, C, Chip, Panel } from "./theme";
 import { PottyTimeline } from "./PottyTimeline";
 
@@ -37,7 +39,7 @@ function WhenRow({ when, setWhen, now, label }: { when: When; setWhen: (w: When)
       {AGO_CHOICES.map(([l, m]) => <Chip key={m} on={!typed && when.mode === "ago" && when.ago === m} onClick={() => setWhen({ mode: "ago", ago: m })}>{l}</Chip>)}
       <Chip on={typed} onClick={() => setWhen(typed ? JUST_NOW : { mode: "time", time: nowClock(), yesterday: false })}>🕐 Type a time</Chip></div>
     {when.mode === "time" && <div className="mt-2 flex flex-wrap items-center gap-2">
-      <input type="time" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} aria-label="Time it happened" className="h-11 rounded-xl px-3 text-base font-bold" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, background: "#fff" }} />
+      <input type="time" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} aria-label="Time it happened" className="h-11 rounded-xl px-3 text-base font-bold" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, background: "var(--card, #fff)" }} />
       <Chip on={!when.yesterday} onClick={() => setWhen({ ...when, yesterday: false })}>Today</Chip>
       <Chip on={when.yesterday} onClick={() => setWhen({ ...when, yesterday: true })}>Yesterday</Chip>
       {result.ok ? <span className="text-[13px] font-bold" style={{ color: C.muted }}>{whenText(result.at, now)}</span>
@@ -72,12 +74,12 @@ function PhoneNotify() {
     unavailable: "Phone notifications aren't set up on the server yet.",
   };
   return <Panel>
-    <p className="ph text-lg font-extrabold">🔔 Notify my phone</p>
+    <p className="ph text-lg font-extrabold">Notify my phone</p>
     <p className="mt-1 text-[13px] leading-snug" style={{ color: C.muted }}>A notification when the timer is up, even with the app closed. It reminds you twice more if you don't tap Peed or Pooped.</p>
     {blocker[phase] ? <p className="mt-3 rounded-xl px-3 py-2 text-sm font-bold" style={{ background: C.duckSoft }}>{blocker[phase]}</p>
       : <div className="mt-3 flex flex-wrap items-center gap-2">
         {on ? <>
-          <span className="rounded-full px-3.5 py-2 text-sm font-extrabold" style={{ background: C.duckSoft }}>✓ On for this phone</span>
+          <span className="rounded-full px-3.5 py-2 text-sm font-extrabold" style={{ background: C.duckSoft }}>On for this phone</span>
           <Btn2 kind="plain" onClick={test}>{busy ? "Sending…" : "Send a test"}</Btn2>
           <Btn2 kind="plain" onClick={() => set((d) => ({ ...d, notify: false }))}>Turn off</Btn2>
         </> : <Btn2 kind="duck" onClick={turnOn}>{busy ? "Turning on…" : phase === "checking" ? "Checking…" : "Turn on notifications"}</Btn2>}
@@ -157,24 +159,24 @@ export default function Simple() {
     <WhenRow when={markWhen} setWhen={setMarkWhen} now={now} label="When?" />
 
     <div className="flex gap-3">
-      <button type="button" disabled={!markAt.ok} onClick={() => mark("pee")} className={`${big} disabled:opacity-40`} style={{ background: "#eaf2ff", color: "#1d5fd6" }}><span className="text-2xl" aria-hidden>💧</span>Peed</button>
-      <button type="button" disabled={!markAt.ok} onClick={() => mark("poop")} className={`${big} disabled:opacity-40`} style={{ background: "#f4eee8", color: "#7a5436" }}><span className="text-2xl" aria-hidden>💩</span>Pooped</button>
+      <button type="button" disabled={!markAt.ok} onClick={() => mark("pee")} className={`${big} disabled:opacity-40`} style={{ background: "rgba(10,132,255,.14)", color: "var(--blue)" }}><Droplet size={26} aria-hidden />Peed</button>
+      <button type="button" disabled={!markAt.ok} onClick={() => mark("poop")} className={`${big} disabled:opacity-40`} style={{ background: "rgba(162,132,94,.18)", color: "#A2845E" }}><Leaf size={26} aria-hidden />Pooped</button>
     </div>
 
     {last && <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3" style={{ background: C.duckSoft }}>
-      <p className="min-w-0 flex-1 text-sm font-bold leading-snug">✓ {last.text}</p>
+      <p className="min-w-0 flex-1 text-sm font-bold leading-snug">{last.text}</p>
       <Btn2 kind="plain" onClick={undo}>Undo</Btn2>
     </div>}
 
     <details className="group">
     <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-2xl bg-white px-4 text-base font-extrabold" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>She ate or drank<span className="text-xl transition group-open:rotate-45" aria-hidden>+</span></summary>
     <Panel className="mt-2">
-      <div className="mt-3 flex flex-wrap gap-1.5">{PICKS.map((p) => <Chip key={p.id} on={pick === p.id} onClick={() => { setPick(p.id); setMl(undefined); setFoods([]); setWhat(""); }}><span>{p.emoji}</span>{p.label}</Chip>)}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5">{PICKS.map((p) => <Chip key={p.id} on={pick === p.id} onClick={() => { setPick(p.id); setMl(undefined); setFoods([]); setWhat(""); }}>{p.label}</Chip>)}</div>
       {isDrink
         ? <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[13px] font-bold" style={{ color: C.muted }}>How much?</span>{(units === "oz" ? OZ : ML).map((v) => { const m = units === "oz" ? ozToMl(v) : v; return <Chip key={v} on={ml === m} onClick={() => setMl(ml === m ? undefined : m)}>{v} {units}</Chip>; })}</div>
         : <div className="mt-3"><p className="mb-1.5 text-[13px] font-bold" style={{ color: C.muted }}>What did she eat?</p>
             <div className="flex flex-wrap gap-1.5">{FOODS.map((f) => <Chip key={f} on={foods.includes(f)} onClick={() => setFoods(foods.includes(f) ? foods.filter((x) => x !== f) : [...foods, f])}>{f}</Chip>)}</div>
-            <input type="text" value={what} maxLength={80} onChange={(e) => setWhat(e.target.value)} placeholder="Or type it: mac and cheese, banana…" aria-label="What she ate" className="mt-2 h-11 w-full rounded-xl px-3 text-sm" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, background: "#fff" }} /></div>}
+            <input type="text" value={what} maxLength={80} onChange={(e) => setWhat(e.target.value)} placeholder="Or type it: mac and cheese, banana…" aria-label="What she ate" className="mt-2 h-11 w-full rounded-xl px-3 text-sm" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, background: "var(--card, #fff)" }} /></div>}
       <div className="mt-3"><WhenRow when={addWhen} setWhen={setAddWhen} now={now} label="When?" /></div>
       <div className="mt-4"><Btn2 kind="duck" onClick={add} disabled={!addAt.ok}>Add it and set the timer</Btn2></div>
     </Panel>
@@ -211,11 +213,11 @@ function TodaySoFar({ entries, kidName }: { entries: Entry[]; kidName: string })
   return <Panel>
     <div className="flex items-center justify-between gap-2">
       <p className="text-base font-extrabold">Today so far</p>
-      <p className="text-[13px] font-bold" style={{ color: C.muted }}>💧 {pees} · 💩 {poops}</p>
+      <p className="text-[13px] font-bold" style={{ color: C.muted }}>{pees} pee{pees === 1 ? "" : "s"} · {poops} poop{poops === 1 ? "" : "s"}</p>
     </div>
     {shown.length ? <ul className="mt-2 divide-y" style={{ borderColor: C.line }}>
       {list.map((e) => <li key={e.id} className="flex items-center gap-3 py-2">
-        <span className="text-2xl" aria-hidden>{KINDS[e.kind].emoji}</span>
+        <KindIcon kind={e.kind} size={32} />
         <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold">{KINDS[e.kind].label}</span>
           <span className="block text-[13px]" style={{ color: C.muted }}>{clockOf(e.at)}{e.by ? ` · logged by ${e.by}` : ""}</span></span>
       </li>)}

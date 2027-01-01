@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { dayGroups } from "@shared/taskDesigns";
-import { AddRow, Check2, DesignTools, DetailBody, Sheet, tok, isLate, type DesignProps } from "./TaskDesignParts";
+import { AddRow, Check2, DesignTools, DetailBody, Sheet, TILE_TOKENS, tok, isLate, type DesignProps } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
 const inList = (p: DesignProps) => (t: Task) => p.listId === "all" || (t.listId || "") === p.listId;
@@ -19,7 +19,7 @@ function useOpen(p: DesignProps) {
 // ─── 1 · Simple list ─────────────────────────────────────────────────────────
 
 export function QuietList({ p }: { p: DesignProps }) {
-  const k = tok("quiet", p.night);
+  const k = p.tile ? TILE_TOKENS : tok("quiet", p.night);
   const det = useOpen(p);
   const g = dayGroups(p.tasks, p.today, p.listId);
   const mine = p.tasks.filter((t) => !t.archived).filter(inList(p));
@@ -40,7 +40,7 @@ export function QuietList({ p }: { p: DesignProps }) {
     <p className="mb-0.5 mt-3.5 text-[12px] font-semibold" style={{ color }}>{title} · {xs.length}</p>
     <ul>{xs.map((t) => row(t, timeRight && t.dueTime ? <span className="shrink-0 pt-0.5 text-[12px]" style={{ color: k.muted }}>{clock12(t.dueTime).replace(/ ?[AP]M$/, "")}</span> : undefined))}</ul></section>;
   const byDay = (xs: Task[]) => { const days = [...new Set(xs.map((t) => t.dueDate))]; return days.map((d) => group(friendlyDate(d, p.today), xs.filter((t) => t.dueDate === d), k.muted, true)); };
-  return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-10 lg:pt-7" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-quietList">
+  return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-10 lg:pt-7" style={{ fontFamily: k.font, color: k.ink, ...(p.tile ? { background: k.bg, borderRadius: 0 } : {}) }} data-testid="design-quietList">
     <div className="mx-auto max-w-[680px]">
       <div className="flex items-center gap-2"><h2 className="m-0 flex-1 text-[32px] font-bold tracking-[-0.01em] lg:text-[40px]">Tasks</h2><DesignTools p={p} k={k} /></div>
       <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">{views.map((x) => <button key={x.v} type="button" onClick={() => p.setView(x.v)} aria-pressed={view === x.v}

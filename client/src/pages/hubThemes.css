@@ -70,7 +70,7 @@
    colors (red, orange, yellow highlights) stay as they are. ───── */
 .hub-theme-tile .text-\[\#111013\], .hub-theme-tile .text-\[\#232139\], .hub-theme-tile .text-\[\#120e14\], .hub-theme-tile .text-\[\#0e0d10\], .hub-theme-tile .text-\[\#2a2235\], .hub-theme-tile .text-\[\#0f1419\], .hub-theme-tile .text-\[\#2d2555\], .hub-theme-tile .text-\[\#242238\], .hub-theme-tile .text-\[\#0f0f0f\], .hub-theme-tile .text-\[\#292446\], .hub-theme-tile .text-\[\#3b2f8f\], .hub-theme-tile .text-\[\#2b2620\], .hub-theme-tile .text-\[\#1d1a33\], .hub-theme-tile .text-\[\#1d1838\] { color: #ffffff; }
 .hub-theme-tile .text-\[\#6c5cce\], .hub-theme-tile .text-\[\#606060\], .hub-theme-tile .text-\[\#5f4dc8\], .hub-theme-tile .text-\[\#536471\], .hub-theme-tile .text-\[\#9a3412\], .hub-theme-tile .text-\[\#7a6a62\], .hub-theme-tile .text-\[\#715fe3\] { color: #4cc3f5; }
-.hub-theme-tile .bg-\[\#f7f9fa\], .hub-theme-tile .bg-\[\#fcfbff\], .hub-theme-tile .bg-\[\#f6f7fc\], .hub-theme-tile .bg-\[\#f4f2ff\], .hub-theme-tile .bg-\[\#f2f2f2\], .hub-theme-tile .bg-\[\#fff4ec\], .hub-theme-tile .bg-\[\#fbfaf6\], .hub-theme-tile .bg-\[\#f4f1ff\], .hub-theme-tile .bg-\[\#f2f4f6\], .hub-theme-tile .bg-\[\#f0f2f4\] { background-color: #141414; }
+.hub-theme-tile .bg-\[\#f7f9fa\], .hub-theme-tile .bg-\[\#fcfbff\], .hub-theme-tile .bg-\[\#f4f2ff\], .hub-theme-tile .bg-\[\#f2f2f2\], .hub-theme-tile .bg-\[\#fff4ec\], .hub-theme-tile .bg-\[\#fbfaf6\], .hub-theme-tile .bg-\[\#f4f1ff\], .hub-theme-tile .bg-\[\#f2f4f6\], .hub-theme-tile .bg-\[\#f0f2f4\] { background-color: #141414; }
 .hub-theme-tile .border-\[\#e7e8f0\], .hub-theme-tile .border-\[\#ececf3\], .hub-theme-tile .border-\[\#e7e8ef\], .hub-theme-tile .border-\[\#e4e6f0\] { border-color: #000000; }
 .hub-theme-crt .text-\[\#111013\], .hub-theme-crt .text-\[\#232139\], .hub-theme-crt .text-\[\#120e14\], .hub-theme-crt .text-\[\#0e0d10\], .hub-theme-crt .text-\[\#2a2235\], .hub-theme-crt .text-\[\#0f1419\], .hub-theme-crt .text-\[\#2d2555\], .hub-theme-crt .text-\[\#242238\], .hub-theme-crt .text-\[\#0f0f0f\], .hub-theme-crt .text-\[\#292446\], .hub-theme-crt .text-\[\#3b2f8f\], .hub-theme-crt .text-\[\#2b2620\], .hub-theme-crt .text-\[\#1d1a33\], .hub-theme-crt .text-\[\#1d1838\] { color: #33ff33; }
 .hub-theme-crt .text-\[\#6c5cce\], .hub-theme-crt .text-\[\#606060\], .hub-theme-crt .text-\[\#5f4dc8\], .hub-theme-crt .text-\[\#536471\], .hub-theme-crt .text-\[\#9a3412\], .hub-theme-crt .text-\[\#7a6a62\], .hub-theme-crt .text-\[\#715fe3\] { color: #33ff33; }
@@ -100,3 +100,31 @@
 /* The bell's count badge: square and inside the button on these themes (it poked out above it). */
 .hub-theme-tile [data-testid="notification-bell"] > span { border-radius: 0; background: #f2600c; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; box-shadow: none; }
 .hub-theme-crt [data-testid="notification-bell"] > span { border-radius: 0; background: #33ff33; color: #001400; right: 2px; top: 2px; --tw-ring-shadow: 0 0 #0000; box-shadow: none; }
+
+/* ───── Tile, Jan 1, 2027 (the owner: "two different shades of black which makes it look like shit", "the search bar
+   is so dim", "the task theme … needs to be changed to match the theme along with calendar"). ───── */
+/* One black: the page color (bg-[#f6f7fc]) is the page everywhere, the top bar too, so the strip behind the clock,
+   the top bar and the page are the same #0a0a0a. */
+.hub-theme-tile .bg-\[\#f6f7fc\], .hub-theme-tile header.bg-\[\#f6f7fc\] { background-color: #0a0a0a; }
+/* A field drawn inside a filled box takes the box's fill, never a second box of its own. */
+.hub-theme-tile input.bg-transparent, .hub-theme-tile textarea.bg-transparent { background-color: transparent; }
+.hub-theme-tile input::placeholder, .hub-theme-tile textarea::placeholder { color: #9a9a9a; opacity: 1; }
+/* The plugin drawer: a clear, filled search field, a real close button and even spacing. */
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] { background-color: #111111; border-radius: 0; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] > .bg-slate-300 { background-color: #3a3a3a; border-radius: 2px; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 { background-color: #262626; min-height: 46px; padding: 0 14px; border-radius: 2px; color: #ffffff; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 svg { color: #d4d4d4; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 input { font-size: 17px; color: #ffffff; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] label.bg-slate-100 + button, .hub-theme-tile div[role="dialog"][data-testid$="-apps"] button[aria-label^="Close"] { width: 46px; height: 46px; display: grid; place-items: center; background-color: #262626; color: #ffffff; border-radius: 2px; }
+.hub-theme-tile div[role="dialog"][data-testid$="-apps"] .text-slate-700, .hub-theme-tile div[role="dialog"][data-testid$="-apps"] .text-slate-800 { color: #f2f2f2; }
+/* Tasks on Tile (TaskDesigns.tsx draws it on TILE_TOKENS): square corners like the rest of the theme. */
+.hub-theme-tile [data-td-tile] [class*="rounded-["], .hub-theme-tile [data-td-tile] .rounded-full, .hub-theme-tile [data-td-tile] .rounded-md, .hub-theme-tile [data-td-tile] .rounded-lg { border-radius: 2px !important; }
+.hub-theme-tile [data-td-tile] li.border-b { border-color: #1c1c1c !important; }
+/* Tasks' page on Tile is the page's own black (night Tasks paint their card #1a1a1a with !important). */
+html body .hub-theme-tile [data-td-tile] [data-testid="design-quietList"].bg-white { background-color: #0a0a0a !important; }
+/* The Calendar on Tile: the theme's orange for its main button, its blue for today and the chosen day, flat and square. */
+.hub-theme-tile .bg-\[\#6e5ae0\], .hub-theme-tile .hover\:bg-\[\#5948c8\]:hover { background-color: #f2600c; }
+.hub-theme-tile .bg-violet-600, .hub-theme-tile .bg-violet-500 { background-color: #00a2e8; }
+.hub-theme-tile .text-violet-500 { color: #4cc3f5; }
+.hub-theme-tile .bg-violet-400 { background-color: #4cc3f5; }
+.hub-theme-tile .rounded-md, .hub-theme-tile .rounded-lg { border-radius: 2px; }

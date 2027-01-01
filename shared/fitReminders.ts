@@ -10,7 +10,7 @@ export type MealKey = "breakfast" | "lunch" | "dinner" | "snack";
 export const MEALS: { key: MealKey; label: string; time: string; line: string }[] = [
   { key: "breakfast", label: "Breakfast", time: "07:30", line: "Breakfast time. Log what you eat to start the day on track." },
   { key: "lunch", label: "Lunch", time: "12:00", line: "Lunch time. Get some protein in and log it." },
-  { key: "dinner", label: "Dinner", time: "18:00", line: "Dinner time. Log your meal in Cooked." },
+  { key: "dinner", label: "Dinner", time: "18:00", line: "Dinner time. Log your meal in Arise." },
   { key: "snack", label: "Snack", time: "15:30", line: "Snack check. Something with protein keeps you full till dinner." },
 ];
 
@@ -70,7 +70,7 @@ const hm = (t: string, shift = 0) => {
   const x = (((h * 60 + m + shift) % 1440) + 1440) % 1440;
   return { hour: Math.floor(x / 60), minute: x % 60 };
 };
-const WORKOUT_LINES = ["Time to train. Your workout's ready in Cooked.", "Don't break the streak. Get your session in.", "The bar won't lift itself. Let's go.", "Ten minutes beats zero. Start a workout."];
+const WORKOUT_LINES = ["Time to train. Your workout's ready in Arise.", "Don't break the streak. Get your session in.", "The bar won't lift itself. Let's go.", "Ten minutes beats zero. Start a workout."];
 
 /** Every repeating reminder ids, so all of them can be cancelled before the new set is scheduled. */
 export const REPEATING_IDS = [...[0, 1, 2, 3, 4, 5, 6].map((d) => 100 + d), 200, 201, 202, 203, 300, 600, 601, 602, 700, 701, 702, 703, 704];

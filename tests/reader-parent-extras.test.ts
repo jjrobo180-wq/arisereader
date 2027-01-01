@@ -42,11 +42,11 @@ test("on a phone the top bar is pinned like the menu rail, so they never come ap
   assert.ok(src.includes("top-[calc(4rem+var(--sat,0px))] z-40"), "the rail starts right where the bar ends");
 });
 
-test("a parent's Home shows Arise To Do: the slim banner always, and the sheet once per parent on a device (designs 1 and 4)", () => {
+test("a parent's Home shows Todo Super App: the slim banner always, and the sheet once per parent on a device (designs 1 and 4)", () => {
   const src = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
   assert.match(src, /<TodoBanner \/>\n\s*\{userId && <TodoSheet userId=\{userId\} \/>\}/);
   const c = readFileSync("client/src/components/GetTodoFromReader.tsx", "utf8");
-  assert.match(c, /Get Arise To Do/);
+  assert.match(c, /Get Todo Super App/);
   assert.match(c, /One more free app for your family/);
   assert.match(c, /Not now/);
   assert.match(c, /localStorage\.setItem\(TODO_SHEET_SEEN\(userId\), "1"\)/, "the sheet shows once");
@@ -64,7 +64,7 @@ test("a parent waiting for approval signs in and uses their hub; adding a child 
   // Adding or connecting a child still needs approval, and says so plainly.
   assert.equal((routes.match(/Your parent account is waiting for approval\. You can (add|connect) your child as soon as it's approved\./g) || []).length, 2);
   assert.match(routes, /const route = |app\.post\("\/api\/parent\/switch-to-child"[\s\S]{0,400}req\.user\?\.accountApproved === false/);
-  // The Reader tells them, and points them to Arise To Do meanwhile.
+  // The Reader tells them, and points them to Todo Super App meanwhile.
   const reader = readFileSync("client/src/pages/TeacherReader.tsx", "utf8");
   assert.match(reader, /const pending = me\?\.accountApproved === false;/);
   assert.match(reader, /Your parent account is waiting for approval/);

@@ -22,3 +22,32 @@ test("the home page has the Kindle section, starting with the old Kindle", () =>
   // Whose name it is.
   assert.match(sec, /Kindle is a trademark of Amazon\.com, Inc\. or its affiliates/);
 });
+
+// The Kindle joins the device tour on the home page (Dec 31, 2026), styled and animated like the others.
+import { test as t2 } from "node:test";
+import assert2 from "node:assert/strict";
+import { readFileSync as rf2 } from "node:fs";
+t2("the home page tour shows a Kindle beside the other devices", () => {
+  const h = rf2("client/public/educator.html", "utf8");
+  assert2.match(h, /<div class="dv dKin" id="dKin"[^>]*>[\s\S]*?<span class="tg">Kindle<\/span><\/div>/);
+  assert2.match(h, /kin = D\('dKin'\)/);
+  assert2.match(h, /ent\(kin,/);
+  assert2.match(h, /\[\.87,'kin',\.8\]/);
+  assert2.match(h, /const all = \[[^\]]*kin\]/);
+  assert2.match(h, /<small>Kindle<\/small>/);
+});
+
+// Jan 1, 2027: the Kindle is a picture of the real fridge screen, the tour goes from the iPhone straight to the iPad,
+// and on touch screens each device is a stop the page rests on, so one flick no longer races through several.
+t2("the tour has no zoom-out between the iPhone and the iPad, and stops on each device on touch screens", () => {
+  const h = rf2("client/public/educator.html", "utf8");
+  assert2.match(h, /<div class="dv dKin" id="dKin"><img src="\/home-v2\/r\/kindle\.webp"/);
+  const shots = /const SHOTS = (\[.*?\]);/.exec(h)![1];
+  const keys = [...shots.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+  assert2.equal(keys.indexOf("all", 2), keys.length - 2, "the whole lineup only at the end");
+  assert2.ok(keys.join(",").includes("phA,phA,ipad"));
+  assert2.match(h, /html\.tour-snap\{scroll-snap-type:y proximity\}/);
+  assert2.match(h, /scroll-snap-stop:always/);
+  assert2.match(h, /const HOLDS = \[/);
+  assert2.doesNotMatch(h, /Every plugin, everywhere you are/);
+});

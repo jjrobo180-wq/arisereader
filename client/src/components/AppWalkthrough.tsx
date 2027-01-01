@@ -358,7 +358,7 @@ export function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDo
               {note?.row === r.id && <p role="status" className="-mt-1 pb-3 pl-12 pr-4 text-[13px] leading-snug text-[#3c3c43]">{note.text}</p>}
             </li>)}
           </ul>
-          {shown.some((r) => r.id === "health") && <p className="mt-3 px-4 text-[12px] leading-[1.45] text-[#8e8e93]" data-testid="setup-health-note">Todo Super App uses Apple Health (HealthKit) only if you allow it. It reads steps, activity, calories, weight, sleep and heart data for Food &amp; fitness, Cooked Fitness, Life Score and Prevention, and saves the weight, workouts and mindful minutes you log. Health data is never used for ads or sold.</p>}
+          {shown.some((r) => r.id === "health") && <p className="mt-3 px-4 text-[12px] leading-[1.45] text-[#8e8e93]" data-testid="setup-health-note">Todo Super App uses Apple Health (HealthKit) only if you allow it. It reads steps, activity, calories, weight, sleep and heart data for Food &amp; fitness, Arise Health & Fitness, Life Score and Prevention, and saves the weight, workouts and mindful minutes you log. Health data is never used for ads or sold.</p>}
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-// Arise To Do on a parent's Home in Arise Reader (the owner, Dec 31, 2026, picked designs 1 and 4 of "Arise To Do on
+// Todo Super App on a parent's Home in Arise Reader (the owner, Dec 31, 2026, picked designs 1 and 4 of "Todo Super App on
 // the parent Home screen"): a slim banner under the greeting, always there, and a sheet that slides up once per parent
 // on each device. Both open the To Do app's App Store page (client/public/app-links.json, "todo"); neither shows inside
 // the To Do app itself.
@@ -13,14 +13,14 @@ export function TodoBanner() {
   const url = useOtherAppUrl("todo");
   if (!url) return null;
   return (
-    <section aria-label="Arise To Do" data-testid="reader-todo-banner" className="flex items-center gap-3 rounded-[18px] border p-3"
+    <section aria-label="Todo Super App" data-testid="reader-todo-banner" className="flex items-center gap-3 rounded-[18px] border p-3"
       style={{ background: "#ffffff", borderColor: "#e3dfee", boxShadow: "0 4px 16px rgba(21,19,31,0.06)" }}>
       <img src={ICON} alt="" className="h-12 w-12 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-extrabold leading-tight" style={{ color: "#15131f" }}>Get Arise To Do</p>
+        <p className="text-[15px] font-extrabold leading-tight" style={{ color: "#15131f" }}>Get Todo Super App</p>
         <p className="mt-0.5 text-[12.5px] leading-snug" style={{ color: "#4a4560" }}>Family to-dos, calendar and lists. Free.</p>
       </div>
-      <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Get Arise To Do on the App Store" data-testid="reader-todo-banner-get"
+      <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Get Todo Super App on the App Store" data-testid="reader-todo-banner-get"
         className="inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-[13px] font-extrabold" style={{ background: "#6d3df5", color: "#ffffff" }}>Get</a>
     </section>
   );
@@ -49,9 +49,9 @@ export function TodoSheet({ userId }: { userId: number | string }) {
         <span aria-hidden="true" className="h-[5px] w-10 rounded-full" style={{ background: "#d9d4e6" }} />
         <img src={ICON} alt="" className="mt-5 h-[72px] w-[72px] rounded-[17px]" />
         <h2 id="reader-todo-sheet-title" className="mt-4 text-[23px] font-black leading-tight tracking-[-0.02em]" style={{ color: "#15131f" }}>One more free app for your family</h2>
-        <p className="mt-2.5 max-w-[300px] text-[15px] leading-normal" style={{ color: "#4a4560" }}>Arise To Do keeps your family's to-dos, calendar and shopping lists together. Sign in with the account you use here.</p>
+        <p className="mt-2.5 max-w-[300px] text-[15px] leading-normal" style={{ color: "#4a4560" }}>Todo Super App keeps your family's to-dos, calendar and shopping lists together. Sign in with the account you use here.</p>
         <a href={url} target="_blank" rel="noopener noreferrer" onClick={close} data-testid="reader-todo-sheet-get"
-          className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-[14px] text-base font-extrabold" style={{ background: "#6d3df5", color: "#ffffff" }}>Get Arise To Do</a>
+          className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-[14px] text-base font-extrabold" style={{ background: "#6d3df5", color: "#ffffff" }}>Get Todo Super App</a>
         <button type="button" onClick={close} className="mt-2 min-h-11 px-4 text-[15px] font-bold" style={{ color: "#4a4560" }}>Not now</button>
       </section>
     </div>

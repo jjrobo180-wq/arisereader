@@ -23,6 +23,8 @@ LEFT_OUT=(
   # The Plugin Store for visitors (the app has its own store inside), and the plugins' screenshots, which the app
   # loads from arisetodo.com like book covers (client/src/main.tsx SERVER_FILES).
   plugin-store plugin-shots
+  # The website's shared look (site-kit: the home page's colors, header and footer for the pages under it).
+  site-kit
   # The website's Team checkout (companies pay on the website; the app never opens it).
   teams
   ab-days.json app-links.json robots.txt sitemap.xml google298ee7b3cd657a24.html 9cdb74bc86132db459cb5c8432f3214b.txt

@@ -1,6 +1,6 @@
 // What Arise Feed (shared/ariseFeed.ts) draws on after a person's own cards run out: Bible verses (King James
 // Version) and a reading plan of whole chapters, quotes (mostly public domain authors and proverbs), workouts
-// built from Cooked's exercise catalog, food ideas with nutrition, hobbies to try, things worth considering,
+// built from Arise's exercise catalog, food ideas with nutrition, hobbies to try, things worth considering,
 // kindness, family time, money moves, books, short lessons, true facts, trivia and words.
 // Mindset (shared/mindsetContent.ts) and the LifeHub plugins (shared/lifePlugins.ts) add their quotes, verses,
 // advice, affirmations, challenges and lessons on top. Plain data; tests/arise-feed.test.ts checks its shape.
@@ -288,7 +288,7 @@ export const MORE_QUOTES: FeedQuote[] = [
   { text: "Tell me who your friends are, and I will tell you who you are.", by: "Proverb" },
 ];
 
-// ——— Workouts (moves from Cooked's catalog, shared/fit.ts; exId matches it where one exists) ————————————————————
+// ——— Workouts (moves from Arise's catalog, shared/fit.ts; exId matches it where one exists) ————————————————————
 export type Move = { exId: string; name: string; secs?: number; reps?: number; cue: string };
 export type FeedWorkout = { id: string; name: string; kind: "strength" | "cardio" | "core" | "mobility" | "hiit" | "walk"; mins: number; level: 1 | 2 | 3; met: number; why: string; rounds: number; moves: Move[] };
 const m = (exId: string, name: string, x: number, cue: string, timed = true): Move => (timed ? { exId, name, secs: x, cue } : { exId, name, reps: x, cue });

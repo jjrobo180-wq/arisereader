@@ -5,7 +5,7 @@ import { BookOpen, ChevronDown, ExternalLink } from "lucide-react";
 import { GENERAL_DISCLAIMER, HEALTH_DISCLAIMER, sourcesFor, type HealthTopic } from "@shared/healthSources";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 
-/** `tone` sets the colors directly (CSS colors), for themed screens like Cooked Fitness. */
+/** `tone` sets the colors directly (CSS colors), for themed screens like Arise Health & Fitness. */
 export default function HealthSources({ dark = false, open: startOpen = false, className = "", tone, topics, label = "Sources for these numbers" }: { dark?: boolean; open?: boolean; className?: string; topics?: HealthTopic[]; label?: string; tone?: { link: string; soft: string; ink: string } }) {
   const [open, setOpen] = useState(startOpen);
   const t = tone ? { link: { color: tone.link }, soft: { color: tone.soft }, ink: { color: tone.ink } } : { link: undefined, soft: undefined, ink: undefined };

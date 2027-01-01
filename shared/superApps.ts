@@ -1,4 +1,4 @@
-// The four Arise apps that also live inside Todo Super App (November 2026): Cooked, Cooked PT, Arise Notes
+// The four Arise apps that also live inside Todo Super App (November 2026): Cooked, Personal Training, Arise Notes
 // and Podster. Each is still its own App Store app. Inside To Do each one is a plugin from the Plugin
 // Gallery that opens in To Do's own frame and look, signed in with the To Do account (no second sign-in).
 // Its menu is taken apart into To Do's row of pages, like Health Lite and Kitchen (shared/appBundles.ts):
@@ -38,8 +38,8 @@ export type SuperApp = {
   fixed: string[];
   /** What a new person starts with (fixed ones included). */
   defaults: string[];
-  /** Whether "Pick your pages" is offered. Cooked keeps its own Plugins page instead (its add-ons), and
-   *  Cooked PT's five pages are the whole app. */
+  /** Whether "Pick your pages" is offered. Arise keeps its own Plugins page instead (its add-ons), and
+   *  Personal Training's five pages are the whole app. */
   pickable: boolean;
 };
 
@@ -161,7 +161,7 @@ export function duoAppHash(app: SuperAppId, extra: Record<string, string> = {}):
 /**
  * A link or notification meant for one of these apps' own screens, as the place inside Todo Super App
  * that shows the same thing. Used by the To Do iPhone app, where a tap on a Cooked coach message
- * (#/fit), a Cooked PT request (#/trainer), an Arise Notes alert (/notes/#…) or a Podster new-episode
+ * (#/fit), a Personal Training request (#/trainer), an Arise Notes alert (/notes/#…) or a Podster new-episode
  * alert (?s=…&e=…) should open that plugin in To Do, not a second app. null for anything else.
  */
 export function duoLinkFor(url: string): string | null {

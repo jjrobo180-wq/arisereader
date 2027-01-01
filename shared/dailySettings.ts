@@ -22,7 +22,7 @@ export type DailySettings = {
    *  week, so a workout can rest on Sunday). Hand-made check-ins change their own `days` instead. */
   restDays?: Record<string, number[]>;
   /** What was done on one day (the phone writes it as things are logged), so a reminder isn't sent for
-   *  something already done even when it was logged in Cooked, which the reminder senders can't see. */
+   *  something already done even when it was logged in Arise, which the reminder senders can't see. */
   done?: { date: string; ids: string[] };
   /** Check-ins turned on that are off by default (a snack, a workout on a day off), by id. */
   extra: string[];

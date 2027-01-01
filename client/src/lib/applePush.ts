@@ -25,7 +25,7 @@ export const applePushAvailable = (): boolean => hasNativePlugin(PLUGIN);
 const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } };
 const open = (url: string) => {
   if (!url) return;
-  // In Todo Super App, Cooked, Cooked PT, Arise Notes and Podster are plugins: a coach's message (#/fit), a
+  // In Todo Super App, Cooked, Personal Training, Arise Notes and Podster are plugins: a coach's message (#/fit), a
   // client's request (#/trainer) or a Notes alert opens that plugin here, not the app's own screens.
   const inDuo = nativeFlavor() === "todo" ? duoLinkFor(url) : null;
   if (inDuo) { window.location.hash = inDuo; return; }

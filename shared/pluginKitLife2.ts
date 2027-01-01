@@ -12,7 +12,7 @@ export const KIT_LIFE_IDS_2 = [
   "doctors", "vaccines", "allergies-list", "prescriptions", "insurance-policies", "passwords-hint", "bills-due", "debts", "credit-cards", "bank-accounts",
   "price-book", "coupons", "returns", "online-orders", "package-tracking", "repairs", "service-pros", "appliances", "paint-colors", "furniture-wishlist",
   "home-maintenance-log", "utility-readings", "chore-swap", "school-contacts", "teachers-list", "kid-friends", "playdates", "sleepovers", "lost-teeth", "kid-quotes",
-  "first-words", "growth-chart", "family-recipes-wish", "takeout-menus", "wine-list", "coffee-shops", "hikes", "parks", "museums", "concerts",
+  "first-words", "growth-chart", "family-recipes-wish", "takeout-menus", "wine-list", "coffee-shops", "parks", "museums", "concerts",
   "movies-seen", "board-games", "video-games", "puzzles-done", "crafts", "collections", "hobby-supplies", "gift-received", "thank-you-notes", "holiday-cards",
   "recipes-to-try", "potluck", "volunteer-hours", "neighbors", "pet-sitters",
   // checklists
@@ -95,8 +95,6 @@ const lists: KitDef[] = [
     fields: [f("name", "Name"), f("type", "Type"), f("rating", "Rating", "select", { options: STARS }), f("price", "Price", "money"), f("where", "Where to buy")] },
   { ...L, id: "coffee-shops", type: "list", name: "Cafés to try", tagline: "Coffee and treat spots", category: "Everyday", icon: "Coffee", color: "#92400e", description: "Cafés and bakeries you want to try or loved, with what to order.", features: ["What to order", "Want to try, loved it", "Pick one at random"],
     fields: [f("place", "Café"), f("area", "Neighborhood"), f("order", "What to order")], statuses: ["Want to try", "Tried it", "Favorite"], random: true },
-  { ...L, id: "hikes", type: "list", name: "Hikes & trails", tagline: "Trails to try and trails you loved", category: "Everyday", icon: "Mountain", color: "#15803d", description: "Hiking trails with the distance, difficulty and whether it's good for kids or dogs.", features: ["Distance and difficulty", "Kid and dog friendly", "Want to go, done"],
-    fields: [f("trail", "Trail"), f("miles", "Miles", "number"), f("level", "Difficulty", "select", { options: ["", "Easy", "Moderate", "Hard"] }), f("good", "Good for")], statuses: ["Want to go", "Done"], random: true },
   { ...L, id: "parks", type: "list", name: "Parks & playgrounds", tagline: "The best spots for the kids", category: "Family", icon: "Trees", color: "#16a34a", description: "Parks and playgrounds with what they have: shade, restrooms, splash pads, fences.", features: ["What each has", "Ages it's good for", "Pick one at random"],
     fields: [f("park", "Park"), f("has", "What it has"), f("ages", "Best for ages")], random: true },
   { ...L, id: "museums", type: "list", name: "Museums & outings", tagline: "Places to visit as a family", category: "Family", icon: "Landmark", color: "#7c3aed", description: "Museums, zoos and attractions with the cost and free days, from want-to-go to visited.", features: ["Cost", "Free days", "Want to go, visited"],

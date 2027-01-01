@@ -83,7 +83,7 @@ if (isNativeApp() && nativeFlavor() === "eyegaze" && drawsEdgeToEdge()) {
   applyDeviceBottomInset();
   applyTabletInsets(); // an iPad: about 24 above and 20 below (the phone sizes above don't know it)
 }
-// Cooked PT draws edge to edge ("never") and pads with env(safe-area-inset-*) itself.
+// Personal Training draws edge to edge ("never") and pads with env(safe-area-inset-*) itself.
 if (isNativeApp() && nativeFlavor() === "reader") { applyDeviceTopInset(); startReaderNative(); }
 
 // Keep Notes at the physical iPhone viewport width. A custom initial-scale=0.9
@@ -309,7 +309,7 @@ window.addEventListener("vite:preloadError", (event) => {
 // app draws (lib/nativeSession.ts); everywhere else this doesn't wait at all.
 void restoreNativeSession().finally(() => createRoot(document.getElementById("root")!).render(<App />));
 // Only where the 5-Minute Reads' covers can show: the apps that open straight into their own screens
-// (Cooked, Cooked PT, Notes, Talk, Undercover) never show them, and loading the story list (411 KB), asking
+// (Cooked, Personal Training, Notes, Talk, Undercover) never show them, and loading the story list (411 KB), asking
 // Wikipedia for photos and watching every change on the page cost them for nothing.
 if (!(isFitApp() || isTrainerApp() || isNotesApp() || isUndercoverApp() || isTalkApp())) {
   void import("./lib/readPhotos").then((m) => m.installReadPhotos()).catch(() => { /* covers keep their drawings */ });

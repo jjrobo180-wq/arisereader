@@ -1,4 +1,4 @@
-// Cooked and Cooked PT: the alerts the server sends when someone else does something (a message, a
+// Cooked and Personal Training: the alerts the server sends when someone else does something (a message, a
 // check-in, a buddy who just trained). Each kind can be switched off in the app's Notifications screen;
 // the choices are saved as settings key `fit_push_prefs_<userId>` and checked in notifyUser.
 
@@ -29,7 +29,7 @@ export function cleanFitPushPrefs(raw: any): FitPushPrefs {
   return out;
 }
 
-/** Which switch a server alert falls under. null for alerts that aren't Cooked's (the Reader, WorkHub). */
+/** Which switch a server alert falls under. null for alerts that aren't Arise's (the Reader, WorkHub). */
 export function fitPushKind(m: { title?: string; tag?: string; url?: string }): FitPushKind | null {
   const url = String(m.url || ""), tag = String(m.tag || ""), title = String(m.title || "");
   if (!/^#\/(fit|trainer)\b/.test(url)) return null;

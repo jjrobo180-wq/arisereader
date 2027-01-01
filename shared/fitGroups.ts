@@ -5,7 +5,7 @@
 // data (FitApps.groups), so it's the same on every device. The screens are in client/src/pages/fit/FitGroupPage.tsx.
 import type { FitAppId } from "./fitApps";
 
-/** A part of a tab: one of Cooked's apps, or a Food screen that isn't an app of its own (meal prep, grocery list). */
+/** A part of a tab: one of Arise's apps, or a Food screen that isn't an app of its own (meal prep, grocery list). */
 export type FitPartId = FitAppId | "prep" | "grocery";
 export type FitGroupId = "g-daily" | "g-food" | "g-train" | "g-yoga" | "g-progress" | "g-friends";
 export type FitPart = { id: FitPartId; label: string; icon: string; detail: string; plus?: boolean };
@@ -125,7 +125,7 @@ export const FIT_PLUGINS: FitPlugin[] = [
   fp("eat-out", "Eat Out", "g-food", ["eat"], "Utensils", "#b45309", "What to order to stay on plan", "At a restaurant, see what to order from the menu to stay on plan. Part of Health & Fitness Premium.", ["Picks from the menu", "Stays within your day", "Premium"]),
   fp("workouts", "Workouts", "g-train", ["train", "templates", "maxes", "form", "scan", "progress", "steps", "friends"], "Dumbbell", "#ea580c", "Programs, form checks, stats, steps and a workout buddy", "Lifting programs with every set, rep and rest timer, the exercise library, your own saved workouts, your best on every lift, camera form checks and gym machine guides, your stats and steps, and a workout buddy.", ["Programs and live workouts", "Exercise library and your saved workouts", "Form check and gym machines", "Stats, records and steps", "A workout buddy"]),
   fp("hiit", "HIIT & Intervals", "g-train", ["hiit"], "Zap", "#f97316", "Interval workouts and a timer", "Ready-made HIIT workouts and an interval timer you can set for any work and rest.", ["HIIT workouts", "Custom interval timer"]),
-  fp("running", "Running & Couch to 5K", "g-train", ["run", "c25k"], "Route", "#dc2626", "GPS runs, walks and nine weeks to a 5K", "Track runs, walks and trails with GPS, and go from the couch to 30 minutes of running in nine weeks.", ["GPS runs, walks and trails", "Couch to 5K plan", "Pace and distance"]),
+  fp("running", "Running & Trails", "g-train", ["run", "c25k"], "Route", "#dc2626", "GPS runs, walks and nine weeks to a 5K", "Track runs, walks and trails with GPS, and go from the couch to 30 minutes of running in nine weeks.", ["GPS runs, walks and trails", "Couch to 5K plan", "Pace and distance"]),
   fp("gyms", "Gyms & Travel", "g-train", ["gyms", "travel"], "MapPin", "#0891b2", "Gyms near you and training on a trip", "Find gyms near you with prices and how busy they are, and keep training and eating well while you travel.", ["Gyms near me (Premium)", "Travel mode"]),
   fp("yoga", "Yoga", "g-yoga", ["yoga"], "Flower2", "#8b5cf6", "Guided yoga flows", "Guided yoga flows with a pose for every step, for any level.", ["Guided flows", "A pose for every step", "For any level"]),
   fp("mobility", "Mobility & Stretching", "g-yoga", ["mobility"], "PersonStanding", "#a855f7", "Stretches for hips, back and desk days", "Short mobility routines for tight hips, sore backs and long days at a desk.", ["Hips, back and shoulders", "Desk-day routines", "Short and easy"]),
@@ -134,7 +134,7 @@ export const FIT_PLUGINS: FitPlugin[] = [
 export const FIT_PLUGIN_BY_ID = new Map(FIT_PLUGINS.map((p) => [p.id, p]));
 
 /** Trackers folded into Workouts, and ones taken out (the owner, Dec 31, 2026): Fitness Stats, Steps, Workout Friends
- *  (the workout buddy) and Form Check & Gym Machines are inside Workouts now; Personal Trainer is gone (Cooked PT is
+ *  (the workout buddy) and Form Check & Gym Machines are inside Workouts now; Personal Trainer is gone (Personal Training is
  *  the trainer plugin, Personal Trainer Hub) and Healthy Recipes is a section of the Recipe Box. */
 export const FIT_INTO_WORKOUTS = ["life-fit-stats", "life-fit-steps", "life-fit-friends", "life-fit-form"] as const;
 export const FIT_REMOVED = ["life-fit-coach", "life-fit-recipes"] as const;

@@ -72,7 +72,7 @@ async function deliver(row: Row, message: PushMessage, keys: VapidKeys | null): 
 
 /** Sends a notification to every device a user turned notifications on for. */
 export async function notifyUser(userId: number, message: PushMessage, only?: PushApp, counts?: { apple: number }): Promise<number> {
-  // Cooked and Cooked PT alerts the person switched off in their Notifications screen are not sent.
+  // Cooked and Personal Training alerts the person switched off in their Notifications screen are not sent.
   if (fitPushKind(message as any)) {
     const { data: pref } = await supabase.from("settings").select("value").eq("key", `fit_push_prefs_${userId}`).maybeSingle();
     let prefs = null; try { prefs = pref?.value ? cleanFitPushPrefs(JSON.parse(pref.value)) : null; } catch { prefs = null; }

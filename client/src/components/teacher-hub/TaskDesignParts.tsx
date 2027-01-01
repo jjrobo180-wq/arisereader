@@ -46,6 +46,8 @@ export type DesignProps = {
   empty: string;
   /** The app is in night mode (Compact follows it). */
   night: boolean;
+  /** The hub is in the Tile theme: Tile's black, square, flat colors (TILE_TOKENS). */
+  tile?: boolean;
   /** Names to tag on a to-do while adding it: students in WorkHub, the family in LifeHub and FamilyHub. */
   people?: string[];
 };
@@ -62,6 +64,8 @@ export const TOKENS: Record<DesignTheme, Tokens> = {
   lilac: { bg: "#f7f7f5", card: "#ffffff", ink: "#37352f", muted: "#6b6a66", line: "#e9e9e7", raised: "#f1f1ef", panel: "#f7f7f5", late: "#b42318", accent: "#5b4bc4", accentInk: "#ffffff", font: INTER, dark: false },
   night: { bg: "#191919", card: "#202020", ink: "#e9e8ee", muted: "#9b9a97", line: "#262626", raised: "#2a2a2a", panel: "#202020", late: "#ff8a80", accent: "#a99cff", accentInk: "#191919", font: INTER, dark: true },
 };
+/** Tasks in the Tile theme: its black page, white type, the theme's blue for the chosen view and ticks. */
+export const TILE_TOKENS: Tokens = { bg: "#0a0a0a", card: "#141414", ink: "#ffffff", muted: "#9fcbe8", line: "#1c1c1c", raised: "#1c1c1c", panel: "#141414", late: "#ff6b5b", accent: "#00a2e8", accentInk: "#ffffff", font: APPLE, dark: true };
 /** Each design in night mode (the owner, Dec 5, 2026: "I turned on dark mode and it's still showing it in light"):
  *  the same design, on the app's night colors, with its own accent kept where it reads on dark. */
 export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = {

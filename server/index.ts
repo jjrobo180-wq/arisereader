@@ -78,7 +78,7 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
-  // The desktop download page and the Cooked Fitness / Cooked PT homepages (Dec 2026), linked from the footer.
+  // The desktop download page and the Arise Health & Fitness / Personal Training homepages (Dec 2026), linked from the footer.
   { path: "/download/", lastmod: "2026-12-20", priority: "0.7" },
   { path: "/cooked/", lastmod: "2026-12-20", priority: "0.8" },
   { path: "/cooked-pt/", lastmod: "2026-12-20", priority: "0.8" },
@@ -166,7 +166,7 @@ app.get("/notes/", (req, res, next) => {
   void sendLanding(res, "notes", page);
 });
 
-// Cooked Fitness by Arise and Cooked PT homepages. Signed-out visitors (and search engines) get the
+// Arise Health & Fitness and Personal Training homepages. Signed-out visitors (and search engines) get the
 // landing page; anyone already signed in goes straight into the app. /cooked and /cooked-pt without
 // the slash land on the page too.
 const COOKED_SITES: Record<string, { file: string; app: string; page: "cooked" | "cookedpt" }> = {

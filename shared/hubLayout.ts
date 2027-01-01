@@ -1,6 +1,7 @@
 // Arise WorkHub: how a teacher arranges the Hub, chosen in Customize. Saved in the workspace, so it follows
 // them to every device: where the menu sits on a phone, how it closes, and what Home shows in what order
 // (including the picture box).
+import { cleanHomeGrid, type HomeGrid } from "./homeGrid";
 import { DEFAULT_HUB_THEME, isHubThemeId, isServerThemeId, type HubThemeId } from "./appThemes";
 import { cleanShortcut, type HubShortcut } from "./hubShortcut";
 
@@ -141,6 +142,8 @@ export type AnyLayout = {
   folders: MenuFolder[];
   /** The app drawer's order, set by holding an app and dragging it (ids; an app not listed goes at the end). */
   drawerOrder?: string[];
+  /** Home's plugin tiles arranged by hand, with folders (shared/homeGrid.ts; Marquee's Home, Jan 1, 2027). */
+  homeGrid?: HomeGrid;
   /** Apps taken off the app drawer with its ✕ (they can be put back while arranging). */
   drawerHidden?: string[];
   /** What the + button's quick menu shows, in order (set with its Edit button). Not set: the hub's usual items. */
@@ -319,7 +322,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   // picked, is kept. Each hub keeps its own (it isn't one of the looks shared between hubs, client/src/lib/sharedLook.ts).
   const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
   const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
-  return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(cleanHomeGrid(r.homeGrid) ? { homeGrid: cleanHomeGrid(r.homeGrid)! } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
     ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
     ...(typeof r.lilacBg === "string" && /^#[0-9a-f]{6}$/i.test(r.lilacBg) ? { lilacBg: r.lilacBg.toLowerCase() } : {}),

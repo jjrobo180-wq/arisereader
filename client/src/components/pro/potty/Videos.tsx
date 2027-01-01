@@ -23,7 +23,7 @@ function Player({ list, start, onClose }: { list: V[]; start: number; onClose: (
       <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black"><iframe key={v.yt} title={v.title} src={ytEmbed(v, true)} className="h-full w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /></div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Btn2 kind="plain" disabled={i === 0} onClick={() => setI(i - 1)} title="Previous video"><ChevronLeft size={16} /></Btn2><Btn2 kind="plain" disabled={i >= list.length - 1} onClick={() => setI(i + 1)} title="Next video"><ChevronRight size={16} /></Btn2>
-        {v.audience === "kids" && !v.playlist && <Btn2 kind={isSit ? "duck" : "plain"} onClick={() => set((d) => ({ ...d, sitVideo: isSit ? "" : v.yt }))}>{isSit ? "✓ Plays during sits" : "Play this during sits"}</Btn2>}
+        {v.audience === "kids" && !v.playlist && <Btn2 kind={isSit ? "duck" : "plain"} onClick={() => set((d) => ({ ...d, sitVideo: isSit ? "" : v.yt }))}>{isSit ? "Plays during sits" : "Play this during sits"}</Btn2>}
         <a href={v.playlist ? `https://www.youtube.com/playlist?list=${v.yt}` : `https://www.youtube.com/watch?v=${v.yt}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-white/80 hover:text-white"><ExternalLink size={15} />Open on YouTube</a>
       </div>
       {v.about && <p className="mt-2 text-sm text-white/70">{v.about}</p>}

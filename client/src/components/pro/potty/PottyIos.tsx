@@ -23,6 +23,12 @@ export function kindLook(k: Kind): { Icon: LucideIcon; color: string } {
   return { Icon: StickyNote, color: "#8E8E93" };
 }
 
+/** A kind's symbol in a soft circle of its colour, for lists and timelines (in place of the emoji). */
+export function KindIcon({ kind, size = 28 }: { kind: Kind; size?: number }) {
+  const { Icon, color } = kindLook(kind);
+  return <span aria-hidden style={{ width: size, height: size, borderRadius: size / 2, background: `color-mix(in srgb, ${color} 18%, transparent)`, color, display: "inline-grid", placeItems: "center", flex: "none" }}><Icon size={Math.round(size * 0.55)} /></span>;
+}
+
 /** The hero: the child, the timer huge, and one tap to log pee, poo or an accident. */
 export function PottyFocus() {
   const { data, set, kid, log, interval, startTimer, editKid, go } = usePotty();
@@ -42,13 +48,16 @@ export function PottyFocus() {
     </div>
     <div style={{ display: "grid", placeItems: "center", padding: "16px 0 14px" }}>
       <IosRing value={t ? 1 - left / total : 0} size={216} stroke={14} label={t ? `Potty time in ${fmtDuration(left)}` : "No timer running"}>
-        <div style={{ lineHeight: 1.25 }}>
+        <div style={{ lineHeight: 1.25, maxWidth: 176, textAlign: "center" }}>
           {t ? <><div style={{ fontSize: 15, color: "var(--sec)" }}>{left > 0 ? "Potty time in" : "Potty time"}</div>
             <div style={{ fontSize: 52, fontWeight: 300, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }} data-testid="potty-clock">{left > 0 ? fmtDuration(left) : "Now"}</div>
-            <div style={{ fontSize: 15, color: "var(--sec)" }}>{kid.name} · every {t.minutes} min</div></>
+            <div style={{ fontSize: 13, color: "var(--sec)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{kid.name} · every {t.minutes} min</div></>
+            // Sized to sit inside the ring at any width (the owner, Jan 1, 2027: "the words are not all the way in the
+            // circle timer area"): a small line, the minutes big, a small line, then the button.
             : <><div style={{ fontSize: 15, color: "var(--sec)" }}>Next potty try</div>
-            <div style={{ fontSize: 34, fontWeight: 700, lineHeight: 1.15, margin: "2px 0" }}>Every {interval} min</div>
-            <button type="button" className="ios-pill is-fill" onClick={() => startTimer(interval)} data-testid="potty-start-timer" style={{ marginTop: 6 }}>Start Timer</button></>}
+            <div style={{ fontSize: 44, fontWeight: 300, lineHeight: 1.05, fontVariantNumeric: "tabular-nums", margin: "2px 0 0" }} data-testid="potty-interval">{interval} min</div>
+            <div style={{ fontSize: 13, color: "var(--sec)" }}>between tries</div>
+            <button type="button" className="ios-pill is-fill" onClick={() => startTimer(interval)} data-testid="potty-start-timer" style={{ marginTop: 8 }}>Start Timer</button></>}
         </div>
       </IosRing>
     </div>
@@ -71,6 +80,6 @@ export function PottyTodayList() {
     {mine.length ? <IosGroup>{mine.map((e) => { const { Icon, color } = kindLook(e.kind);
       return <IosRow key={e.id} onClick={() => openLog({ edit: e })} chev={false} testId="potty-entry" lead={<IosTile color={color} size={36} radius={18}><Icon size={18} /></IosTile>} title={KINDS[e.kind].short} sub={sub(e)} />; })}
       <IosRow onClick={() => openLog({})} chev={false} testId="potty-log-more" title={<span style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", gap: 10 }}><Plus size={20} />Log Something Else</span>} />
-    </IosGroup> : <IosEmpty title="Nothing yet today" action={<button type="button" className="ios-pill is-tint" onClick={() => openLog({})}>Log Something</button>}>Tap Went pee, Went poo or Accident above, or log a dry check, a nap or a drink.</IosEmpty>}
+    </IosGroup> : <IosEmpty title="Nothing yet today" action={<button type="button" className="ios-pill is-tint" onClick={() => openLog({})} data-testid="potty-log-first">Log Something</button>}>Tap Went pee, Went poo or Accident above, or log a dry check, a nap or a drink.</IosEmpty>}
   </div>;
 }

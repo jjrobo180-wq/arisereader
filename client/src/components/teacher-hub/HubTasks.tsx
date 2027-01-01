@@ -122,7 +122,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   riseCard?: boolean;
   /** LifeHub: the daily check-ins (components/daily/), rows of the list next to the to-dos. */
   daily?: DailyApi;
-  /** LifeHub: today's goals from other apps (Cooked's food, water, sleep…), shown above the list. */
+  /** LifeHub: today's goals from other apps (Arise's food, water, sleep…), shown above the list. */
   extra?: ReactNode;
   makeId: () => string; toast: (text: string, actions?: ToastAction[]) => void;
   /** LifeHub keeps the view and list itself (Home and the calendar jump here), so it passes them in. */

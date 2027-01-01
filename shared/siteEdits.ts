@@ -10,8 +10,8 @@ export const SITE_PAGES = {
   home: { file: "educator.html", label: "arisetodo.com home page", url: "https://arisetodo.com/" },
   reader: { file: "reader-landing.html", label: "arisereader.com home page", url: "https://arisereader.com/" },
   notes: { file: "notes-landing.html", label: "Arise Notes page", url: "https://arisetodo.com/notes/" },
-  cooked: { file: "cooked-landing.html", label: "Cooked Fitness page", url: "https://arisetodo.com/cooked/" },
-  cookedpt: { file: "cooked-pt-landing.html", label: "Cooked PT page", url: "https://arisetodo.com/cooked-pt/" },
+  cooked: { file: "cooked-landing.html", label: "Arise Health & Fitness page", url: "https://arisetodo.com/cooked/" },
+  cookedpt: { file: "cooked-pt-landing.html", label: "Personal Training page", url: "https://arisetodo.com/cooked-pt/" },
 } as const;
 export type SitePage = keyof typeof SITE_PAGES;
 export const isSitePage = (v: unknown): v is SitePage => typeof v === "string" && Object.prototype.hasOwnProperty.call(SITE_PAGES, v);

@@ -1,8 +1,8 @@
 // Daily check-ins: the things a person's plugins ask of them each day (log breakfast, lunch and dinner, train,
 // drink water, weigh in, take each medicine, do each habit and routine, finish what an accountability partner
 // asked for), shown as rows in LifeHub's task list next to the to-dos. Each row knows whether it's done from
-// the plugin itself (a meal logged in Cooked ticks "Breakfast"), and doing it from the list writes to the plugin
-// (logging a meal from the list adds it to Cooked's diary), so the two never disagree.
+// the plugin itself (a meal logged in Arise ticks "Breakfast"), and doing it from the list writes to the plugin
+// (logging a meal from the list adds it to Arise's diary), so the two never disagree.
 //
 // Everything here is plain logic over the plugins' data (shared/fit.ts for Cooked, shared/familyHub.ts for
 // habits, routines and pills, shared/accountability.ts), so it's the same on the website, the phone and in tests.
@@ -44,7 +44,7 @@ export type Checkin = {
   quick?: boolean;
   /** Who did it (a FamilyHub check-in or chore), when known. */
   by?: string;
-  /** Where it's tracked in full: a LifeHub section and, for Cooked, the Cooked app inside it. */
+  /** Where it's tracked in full: a LifeHub section and, for Cooked, the Arise app inside it. */
   open: { section: string; app?: string; acctTask?: string };
   /** Hidden in settings: kept so the settings screen can list it. */
   hidden: boolean;
@@ -56,7 +56,7 @@ export type AcctInput = { me: number; tasks: AcctTask[]; checkins: AcctCheckin[]
 export type CheckinInput = {
   date: string;
   settings?: DailySettings;
-  /** Cooked's data, when Cooked is added. */
+  /** Arise's data, when Arise is added. */
   fit?: FitData | null;
   /** LifeHub's data: habits, routines and pills are read when their plugins are on (`on`). */
   family?: (Pick<Family, "habits" | "routines" | "pills" | "pillDoses" | "members" | "notify"> & Partial<Pick<Family, "chores" | "choreDone">>) | null;
@@ -251,7 +251,7 @@ export function shownCheckins(all: Checkin[], settings?: DailySettings): { items
 /* ---------------- doing a check-in: each writes to the plugin, exactly as the plugin would ---------------- */
 
 const uidNow = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-/** The ids Cooked's hand ticks use (shared/fitChecklist.ts keeps them short). */
+/** The ids Arise's hand ticks use (shared/fitChecklist.ts keeps them short). */
 const handId = (c: Checkin) => (c.kind === "meal" ? c.meal! : c.kind === "workout" ? "workout" : c.kind === "water" ? "water" : c.kind === "weight" ? "weight" : c.kind === "sleep" ? "sleep" : c.kind === "fast" ? "fast" : c.kind === "yoga" ? "yoga" : c.kind === "breathe" ? "breathe" : c.kind === "stretch" ? "stretch" : "");
 function setHand(fit: FitData, date: string, id: string, on: boolean): FitData {
   if (!id) return fit;
@@ -263,7 +263,7 @@ function setHand(fit: FitData, date: string, id: string, on: boolean): FitData {
 }
 
 export type FoodIn = { name: string; kcal: number; p?: number; c?: number; f?: number; serving?: string; servings?: number };
-/** Adds foods to a meal in Cooked's diary (and takes off a hand tick, since now it's really logged). */
+/** Adds foods to a meal in Arise's diary (and takes off a hand tick, since now it's really logged). */
 export function logMeal(fit: FitData, date: string, meal: FitMeal, foods: FoodIn[], makeId: () => string = uidNow): FitData {
   const add: FoodEntry[] = foods.filter((f) => f.name.trim()).slice(0, 20).map((f) => ({
     id: makeId(), date, meal, name: f.name.trim().slice(0, 120), kcal: Math.max(0, Math.round(f.kcal || 0)), p: Math.max(0, f.p || 0), c: Math.max(0, f.c || 0), f: Math.max(0, f.f || 0),
@@ -277,7 +277,7 @@ export function logMeal(fit: FitData, date: string, meal: FitMeal, foods: FoodIn
 export const removeFood = (fit: FitData, foodId: string): FitData => ({ ...fit, foods: fit.foods.filter((f) => f.id !== foodId) });
 
 export const WORKOUT_TYPES = ["Walk", "Run", "Gym", "Bike", "Yoga", "Swim", "Sport", "Stretch", "Other"] as const;
-/** Logs a quick workout (a name and minutes) the way Cooked keeps a timed session. `at` is when it was done. */
+/** Logs a quick workout (a name and minutes) the way Arise keeps a timed session. `at` is when it was done. */
 export function logWorkout(fit: FitData, name: string, minutes: number, at: Date = new Date(), makeId: () => string = uidNow): FitData {
   const secs = Math.max(60, Math.min(600, Math.round(minutes || 0)) * 60);
   const w = { id: makeId(), date: at.toISOString(), name: (name.trim() || "Workout").slice(0, 60), programId: "session-quick", secs, exercises: [] };
@@ -292,7 +292,7 @@ export function logWeight(fit: FitData, date: string, value: number): FitData {
   if (kg < 20 || kg > 400) return fit;
   return setHand({ ...fit, weights: [...fit.weights.filter((w) => w.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)) }, date, "weight", false);
 }
-/** A medicine dose taken, skipped or cleared (supply counts down as Cooked's own screen does). */
+/** A medicine dose taken, skipped or cleared (supply counts down as Arise's own screen does). */
 export const markMed = (fit: FitData, c: Checkin, date: string, status: "taken" | "skipped" | null): FitData => ({ ...fit, meds: markMedDose(fit.meds, c.ref!, date, c.slot!, status) });
 /** Ticks or unticks a Cooked check-in by hand ("I ate but didn't log it", a rest day, water drunk elsewhere). */
 export const tickCooked = (fit: FitData, c: Checkin, date: string, on: boolean): FitData => setHand(fit, date, handId(c), on);
@@ -365,8 +365,8 @@ export function withDone(settings: DailySettings | undefined, date: string, all:
 }
 
 export type DailyReminder = { id: string; title: string; body: string; time: string; section: string; /** Opens somewhere of its own (the daily check-in on its card) instead of the list. */ url?: string };
-/** The check-in reminders for a day that can be known without the plugins' data: Cooked's meals, workout,
- *  weigh-in and sleep (when Cooked is on), and habits and routines given a time. Medicines and pills remind
+/** The check-in reminders for a day that can be known without the plugins' data: Arise's meals, workout,
+ *  weigh-in and sleep (when Arise is on), and habits and routines given a time. Medicines and pills remind
  *  through their own plugins, and accountability through its own nudges. */
 /** When a check-in with no time of its own reminds (once, if it's still not done): early evening. */
 export const ANYTIME_REMIND = "18:00";

@@ -1,6 +1,6 @@
-// Cooked apps: the parts of Cooked you choose, like the apps in Todo Super App. Each person keeps a
+// Cooked apps: the parts of Arise you choose, like the apps in Todo Super App. Each person keeps a
 // list of the apps they've added (they show on the Apps tab) and up to three of them on the tab bar,
-// next to Today and Apps. Saved with the rest of their Cooked data (shared/fit.ts), so it's the
+// next to Today and Apps. Saved with the rest of their Arise data (shared/fit.ts), so it's the
 // same on every device. The screens are in client/src/pages/fit/FitApps.tsx.
 
 export type FitAppId =
@@ -65,7 +65,7 @@ import { cleanGroupPrefs, type FitGroupPrefs } from "./fitGroups";
 /** `groups`: the tabs inside Todo Super App (shared/fitGroups.ts). */
 export type FitApps = { added: FitAppId[]; tabs: FitAppId[]; groups?: FitGroupPrefs };
 export const TAB_MAX = 3;
-/** What a new person starts with: the main parts of Cooked, and Train, Food and Run on the tab bar. */
+/** What a new person starts with: the main parts of Arise, and Train, Food and Run on the tab bar. */
 export const defaultApps = (): FitApps => ({ added: ["train", "maxes", "templates", "food", "run", "fast", "sleep", "recovery", "yoga", "mind", "water", "progress", "recipes", "friends"], tabs: ["train", "food", "run"] });
 
 /** Known apps only, no repeats; tabs must be added and able to be tabs. */

@@ -20,6 +20,7 @@
 import { inSubHub, subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
+import { setAppDataReader } from "./appDataReader";
 import { cleanFolders, isDocColor, isFolderId } from "@shared/office/docOrganize";
 
 const BUCKET = "arise-user-docs";
@@ -506,6 +507,8 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
   });
 
   // ── A premium plugin's own saved data ──
+  // Also readable on the server (server/appDataReader.ts): the Kindle pages read the Kindle plugin's settings.
+  setAppDataReader((u, appId) => store.read(`${u}/apps/${appId}.json`));
   // With ?owner=<id>, the app's data of someone who shares it with this person (Linked profiles):
   // reading needs View, saving needs Edit, checked on the server every time.
   async function appOwner(req: any, res: any, need: "view" | "edit"): Promise<string | null> {

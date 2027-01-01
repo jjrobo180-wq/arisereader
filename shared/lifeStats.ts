@@ -119,7 +119,7 @@ export function buildSeries(x: StatsInput): Series[] {
   // Burned: active + resting.
   const burn = put(S("burn", "Total calories burned", "kcal", "Activity"));
   for (const [d, v] of Object.entries(h)) if (v.active !== undefined || v.basal !== undefined) burn.values[d] = (v.active ?? 0) + (v.basal ?? 0);
-  // Sleep: Health, then Cooked's sleep, then the LifeHub sleep log, then the check-in.
+  // Sleep: Health, then Arise's sleep, then the LifeHub sleep log, then the check-in.
   const sleep = put(S("sleep", "Sleep", "h", "Sleep"));
   for (const n of arr(fit.sleep?.nights)) { const d = day(n.date); if (d && n.wake > n.bed) sleep.values[d] = Math.round(((n.asleepMin ?? (n.wake - n.bed) / 60000) / 60) * 100) / 100; }
   for (const e of arr(f.sleep)) { const d = day(e.date); const m = /^(\d+):(\d+)/.exec(e.bed || ""), w = /^(\d+):(\d+)/.exec(e.wake || ""); if (d && m && w && !(d in sleep.values)) { const mins = ((+w[1] * 60 + +w[2]) - (+m[1] * 60 + +m[2]) + 1440) % 1440; sleep.values[d] = Math.round((mins / 60) * 100) / 100; } }

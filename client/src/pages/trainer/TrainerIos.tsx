@@ -1,7 +1,7 @@
 // Personal Trainer Hub in a hub, the owner's pick "all" five layouts (Dec 31, 2026): B's dashboard (today's sessions,
 // unread messages, who needs a check-in) over A's client list on Clients; E's day by the hour on Schedule; D's client
 // page (progress rings, this week's program) and C's chat are in the client sheet (TrainerClient.tsx). Built on the
-// shared iOS kit; the data is Cooked PT's (server/coach.ts).
+// shared iOS kit; the data is Personal Training's (server/coach.ts).
 import { useMemo, useState } from "react";
 import { CalendarPlus, MessageCircle, MoreHorizontal, PenLine, Search } from "lucide-react";
 import { MODE_LABEL, type Mode } from "@shared/coach";
@@ -76,7 +76,7 @@ export function ClientsIos({ token, data, onOpen, extras }: { token: string | nu
       return <IosRow key={c.id} height={64} onClick={() => onOpen(c)} testId={`tr-client-${c.clientId}`} lead={<IosAvatar name={c.name} color={clientColor(c.id)} />}
         title={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{c.name}{c.unread > 0 && <span style={{ minWidth: 18, height: 18, borderRadius: 9, background: "var(--a)", color: "var(--ona)", fontSize: 11, fontWeight: 700, display: "inline-grid", placeItems: "center", padding: "0 5px" }}>{c.unread}</span>}</span>}
         sub={sub(c)} end={<span style={{ color: st.color, fontSize: 13, fontWeight: 600 }}>{st.word}</span>} />; })}</IosGroup>
-      : <IosEmpty title={data.clients.length ? "Nobody here" : "No clients yet"}>{data.clients.length ? "Try All." : "Invite clients with your link, or get listed in the Cooked trainer directory."}</IosEmpty>}
+      : <IosEmpty title={data.clients.length ? "Nobody here" : "No clients yet"}>{data.clients.length ? "Try All." : "Invite clients with your link, or get listed in the Arise trainer directory."}</IosEmpty>}
     <div className="tr-legacy" style={{ padding: "16px 16px 0" }}>{extras}</div>
   </div>;
 }

@@ -10,10 +10,12 @@ test("saved meals are kept, cleaned and capped", () => {
   assert.equal(cleanFit({}).savedMeals, undefined);
 });
 
-test("the food tab: AI photo first, barcode, copy yesterday, save a meal, weekly report", () => {
+test("the food tab: Search, then Barcode (also in the search bar), AI photo, copy yesterday, save a meal, weekly report", () => {
   const s = readFileSync("client/src/pages/fit/FitFood.tsx", "utf8");
   for (const id of ["fit-snap-meal", "fit-scan-quick", "fit-copy-", "fit-save-", "fit-open-report", "fit-ai-add-each"]) assert.ok(s.includes(id), id);
-  assert.match(s, /items=\{\[\.\.\.\(aiOff \? \[\] : \[\{ id: "ai" as const, label: "AI photo" \}\]\)/, "AI photo is the first way to add food (unless the AI is switched off)");
+  // The owner, Jan 1, 2027: "When adding food I should also see the barcode option".
+  assert.match(s, /items=\{\[\{ id: "search", label: "Search" \}, \{ id: "scan", label: "Barcode" \}, \.\.\.\(aiOff \? \[\] : \[\{ id: "ai" as const, label: "AI photo" \}\]\)/, "Search and Barcode come first");
+  assert.ok(s.includes('data-testid="fit-food-barcode"'), "a barcode button in the search bar");
   assert.match(s, /export function weekStats/);
 });
 

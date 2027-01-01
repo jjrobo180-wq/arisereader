@@ -3,7 +3,7 @@
 // (shared/fitSleep.ts) with more on top (shared/sleepInsights.ts): what helps and hurts your sleep from the tags you
 // add, chronotype, social jet lag, regularity, sleep debt, a bedtime calculator from sleep cycles, a wind-down
 // routine, a month calendar of scores, notes and dreams. Every setting is here too: goal, schedule and reminders,
-// Apple Health, the phone-down guess and the routine. The standalone Cooked app keeps its own look (FitSleep.tsx).
+// Apple Health, the phone-down guess and the routine. The standalone Arise app keeps its own look (FitSleep.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BedDouble, ChevronLeft, ChevronRight, Moon, Pause, Play, Settings, Sun, Trash2, Waves, Wind } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";

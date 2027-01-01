@@ -57,7 +57,7 @@ test("wide-screen tour: devices rise out of depth and blur, the focused one lift
 test("a swipe starts its step at once: ease-out, and focus and caption follow the step's target", () => {
   assert.match(html, /curP = tw\.from \+ \(tw\.to - tw\.from\) \* \(1 - \(1 - t\) \*\* 3\)/);
   assert.match(html, /const pt = combo && tw \? P0 \+ tw\.to \* \(1 - P0\) : p;/);
-  assert.match(html, /const t = seg\(p, \.385 \+ i \* \.02, \.45 \+ i \* \.02\), u = 1 - t;/, "the other devices come in after the zoomed-in steps");
+  assert.match(html, /const t = seg\(p, \.4 \+ i \* \.015, \.45 \+ i \* \.015\), u = 1 - t;/, "the other devices come in after the zoomed-in steps");
 });
 
 // Dec 23, 2026, the owner: as the tour shows each device, talk about the features, and show that plugin on the screen.
@@ -72,7 +72,7 @@ test("each tour step names a feature and the device shows that plugin", () => {
 // The owner (Dec 23, 2026): "you don't zoom in on the iPhone or laptop- zoom in and make sure you have them show two
 // other premium plugins".
 test("the tour zooms in on the laptop, then the iPhone, each flipping between two premium plugins", () => {
-  assert.match(html, /\[\.3,'mac',\.92\],\[\.32,'mac',\.92\],\[\.36,'phA',\.84\],\[\.38,'phA',\.84\]/, "a pause on each, on every screen");
+  assert.match(html, /\[\.3,'mac',\.92\],\[\.33,'mac',\.92\],\[\.37,'phA',\.84\],\[\.4,'phA',\.84\],\[\.45,'ipad'/, "a pause on each, on every screen");
   assert.match(html, /const sh = SHOTS;/);
   for (const f of ["mac2-money", "mac2-lifescore", "a-ph-sleep-l", "a-ph-water-l"]) {
     assert.match(html, new RegExp(`src="/home-v2/r/${f}\\.webp"`), f);
@@ -83,6 +83,6 @@ test("the tour zooms in on the laptop, then the iPhone, each flipping between tw
   assert.match(store, /const PREMIUM_ARISE = \/\^\(work\|life\)-\([^)]*\bmoneyhub\b[^)]*\blifescore\b/, "Money and Life Score are premium");
   assert.match(html, /<small>Premium plugins on Mac<\/small><b>Money and Life Score, up close\.<\/b>/);
   assert.match(html, /<small>Premium plugins on iPhone<\/small><b>Sleep Score and Water, in your pocket\.<\/b>/);
-  assert.match(html, /const zm = pt >= \.28 && pt < \.34 \? 'mac' : pt >= \.34 && pt < \.4 \? 'ph' : '';/);
+  assert.match(html, /const zm = pt >= \.28 && pt < \.35 \? 'mac' : pt >= \.35 && pt < \.42 \? 'ph' : '';/);
   assert.match(html, /zT = setInterval\(\(\) => scr\(el, k = k === 3 \? 4 : 3\), 2400\)/);
 });

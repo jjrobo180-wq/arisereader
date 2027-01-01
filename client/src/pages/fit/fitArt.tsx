@@ -1,8 +1,8 @@
-// Cooked's cover art: a bold gradient, a fine sport texture and one big white glyph, a color family
+// Arise's cover art: a bold gradient, a fine sport texture and one big white glyph, a color family
 // per kind of training (like Apple Fitness's tiles). It replaces YouTube stills on cards: those came with
 // their own shouting thumbnails ("HUGE CHEST"), and every card looked like a different app. Videos
 // still play from YouTube inside the app; only the covers are ours.
-import { useContext, type CSSProperties, type ReactNode } from "react";
+import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { FitPlainCtx } from "./fitUi";
 import { Dumbbell, Flame, Flower2, Footprints, Home, Mountain, PersonStanding, ScanFace, Target, Timer, Trophy, Wind, Zap, Move } from "lucide-react";
 import type { Program } from "@shared/fit";
@@ -111,4 +111,25 @@ export function workoutArt(name: string, firstExId?: string): ArtKind {
   if (m === "abs") return "core";
   if (m === "cardio") return "run";
   return "strength";
+}
+
+// Real photos beside each program (the owner, Jan 1, 2027: "I want real pictures beside each of these"). Free photos
+// from Pexels (pexels.com/license), picked by the program's kind, two or three per kind so neighbours differ.
+const PEXELS: Partial<Record<ArtKind, number[]>> = {
+  strength: [7674495, 9958667], power: [9958667, 7674495], full: [3931309, 7674495, 9958667],
+  muscle: [2247179, 3931309], push: [3931309, 2247179], pull: [2247179, 9958667], legs: [7674495, 2247179],
+  hiit: [3076511, 4164519, 6389854], run: [663437], c25k: [663437], trails: [663437],
+  core: [3822526, 6707483], mobility: [3822227, 3822146, 6707483], yoga: [3822227, 6707483], home: [5038795, 3822526],
+};
+/** A real photo for a program (square, small), by its kind; the art tile stands in if it doesn't load. */
+export function programPhoto(p: Pick<Program, "id" | "goal" | "equipment" | "focus">, size = 160): string {
+  const kind = programArt(p);
+  const ids = PEXELS[kind] ?? PEXELS.strength!;
+  const id = ids[hash(p.id) % ids.length];
+  return `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=${size}&h=${size}`;
+}
+export function ProgramPhoto({ p, size = 64 }: { p: Pick<Program, "id" | "goal" | "equipment" | "focus">; size?: number }) {
+  const [bad, setBad] = useState(false);
+  if (bad) return <ArtTile kind={programArt(p)} size={size} />;
+  return <img src={programPhoto(p, size * 3)} alt="" loading="lazy" onError={() => setBad(true)} className="shrink-0 object-cover" style={{ width: size, height: size, borderRadius: Math.round(size * 0.22), background: "rgba(127,127,127,.15)" }} data-testid="fit-program-photo" />;
 }

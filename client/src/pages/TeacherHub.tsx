@@ -2604,7 +2604,8 @@ function TeacherHubPage() {
                     today={marqueeToday(workspace.tasks as SpotTaskLike[], today)} todayIso={today}
                     onToggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, today).tasks }))} onTasks={() => goTab("tasks")}
                     apps={phoneLookItems.filter((i) => i.id !== "home")} onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
-                    below={() => <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />} />;
+                    below={() => <HubTrialNote trial={trial} which="work" upgradeHref="#/billing" />}
+                    grid={layout.homeGrid ?? null} onGrid={(g) => setLayout({ ...layout, homeGrid: g })} />;
                 }
                 const spotTop = spotHome ? (() => {
                   const today = TODAY();

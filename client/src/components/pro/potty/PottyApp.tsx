@@ -8,15 +8,16 @@ import { useAppData } from "@/lib/cloudDocs";
 import { LIVE_TAG, clearPottyNotifications, showRunningTimer, syncPottySchedule, syncPottyTimer, turnOnPhone } from "@/lib/pottyPush";
 import { isNativeApp } from "@/lib/nativeApp";
 import { publishWidgets } from "@/lib/widgets";
-import { Modal, fmtDuration, uid, useTick } from "../kit";
+import { uid, useTick } from "../kit";
 import { DEFAULT_DATA, isPeeEvent, isPoopEvent, tripInterval, METHOD_LIST, NEEDS, STAGES, ageMonths, ageText, blankChild, buildSchedule, cleanData, clockOf, dayOf, earnsSticker, hm, isAccident, isSuccess, minsOf, sitMinutes, stageById, type Child, type Comms, type Entry, type Kind, type NeedId } from "@shared/pro/potty";
 import { Ctx, type LogPrefill, type PottyCtx, type Tab } from "./ctx";
 import { Alert, Celebrate, SitTimer } from "./KidMode";
-import { LogSheet } from "./LogSheet";
-import { Btn2, C, Chip, FONT_HEAD, Label, Panel, PottyStyles, field, fieldStyle, say } from "./theme";
+import { LogSheet, PottyFormStyles } from "./LogSheet";
+import { NativeSheet } from "@/components/NativeSheet";
+import { PottyStyles, say } from "./theme";
 import { POTTY_ACCENT, PottyFocus, PottyTodayList } from "./PottyIos";
-import { IosGroup, IosHeader, IosHero, IosPage, IosRow, IosSheet, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
-import { ChevronLeft } from "lucide-react";
+import { IosGroup, IosHeader, IosHero, IosPage, IosRow, IosSeg, IosSheet, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
 import Today from "./Today";
 
 const Simple = lazy(() => import("./Simple"));
@@ -145,7 +146,7 @@ export default function PottyApp() {
   const go = useCallback((t: Tab, s = "") => { if (s === "add-child") { setAdding(true); return; } setTab(t); setSub(s); setFace(t === "today" ? "today" : t === "rewards" ? "rewards" : t === "log" ? "charts" : "more"); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
   const ctx: PottyCtx | null = useMemo(() => kid ? ({ data, set, kid, months, log, openLog: (p = {}) => setLogPre(p), celebrate: setParty, startSit: () => setSit(true), startTimer: (m: number) => startTimer(m, kid.id), interval: intervalOf(kid), go, sub, putKid, editKid: () => setEditing(kid), token }) : null, [data, set, kid, months, log, go, sub, putKid, token, startTimer]);
 
-  if (!kid || adding) return <div className="potty-app"><PottyStyles /><Setup first={!kid} onCancel={kid ? () => setAdding(false) : undefined} onDone={(k) => { putKid(k); setAdding(false); setTab("today"); }} n={data.kids.length} /></div>;
+  if (!kid || adding) return <Setup first={!kid} onCancel={kid ? () => setAdding(false) : undefined} onDone={(k) => { putKid(k); setAdding(false); setTab("today"); setFace("today"); }} n={data.kids.length} />;
 
   const Screen = { simple: Simple, today: Today, agenda: Agenda, log: History, plan: Program, coach: Coach, schedule: Schedule, videos: Videos, learn: Learn, needs: Needs, try: TryLearn, rewards: Rewards }[tab];
   const stage = stageById(kid.stage);
@@ -171,7 +172,7 @@ export default function PottyApp() {
           <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>{state === "saving" ? "Saving…" : state === "offline" ? "Offline: saved on this device" : state === "error" ? "Couldn't save" : "Saved to your account."}</p>
         </div>}
         {(face === "rewards" || face === "charts" || face === "more") && <div style={{ padding: "12px 16px 0" }} className="potty-app potty-legacy">
-          {face === "more" && <button type="button" onClick={() => setFace("settings")} style={{ color: "var(--a)", fontSize: 17, display: "inline-flex", alignItems: "center", marginBottom: 8 }}><ChevronLeft size={22} />Settings</button>}
+          {face === "more" && <button type="button" data-testid="potty-more-back" onClick={() => setFace("settings")} style={{ color: "var(--a)", fontSize: 17, display: "inline-flex", alignItems: "center", marginBottom: 8 }}><ChevronLeft size={22} />Settings</button>}
           <Suspense fallback={<p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "var(--sec)" }}>Opening…</p>}><Screen key={`${tab}:${kid.id}`} /></Suspense>
         </div>}
       </IosSheet>
@@ -192,93 +193,137 @@ export default function PottyApp() {
 }
 
 // ─── Setting up a child ───
+// The owner, Jan 1, 2027: every area in the plugin's new look. Setup, the routine and the profile are iOS pages and
+// sheets: grouped rows, pills, the accent, no emoji in the controls (a child's picture is theirs to pick).
 function Setup({ first, n, onDone, onCancel }: { first: boolean; n: number; onDone: (k: Child) => void; onCancel?: () => void }) {
   const [k, setK] = useState<Child>(() => blankChild(uid(), n));
   const [step, setStep] = useState(0);
-  const steps = ["About your child", "Any additional needs?", "Where are you now?", "Their day", "Their words"];
+  const steps = ["About Your Child", "Any Additional Needs?", "Where Are You Now?", "Their Day", "Their Words"];
   const months = ageMonths(k.birth);
   const ok = step !== 0 || k.name.trim().length > 0;
-  return <div className="mx-auto max-w-2xl py-4">
-    {first && <div className="mb-8 text-center">
-      <p className="text-5xl">🚽✨</p>
-      <h1 className="mt-3 text-3xl font-extrabold sm:text-4xl" style={{ fontFamily: FONT_HEAD }}>Potty training, planned around your child</h1>
-      <p className="mx-auto mt-2 max-w-lg" style={{ color: C.muted }}>A step-by-step plan for wherever you are, predictions from your child's own rhythm, an AI coach, real videos, and guides for every kind of child. Two minutes to set up.</p>
+  return <IosPage accent={POTTY_ACCENT} className="pt-form" testId="potty-setup">
+    <div className="ios-nav">
+      <div className="ios-nav-left">{step > 0 ? <button type="button" onClick={() => setStep(step - 1)} style={{ display: "flex", alignItems: "center" }}><ChevronLeft size={24} />Back</button> : onCancel ? <button type="button" onClick={onCancel}>Cancel</button> : null}</div>
+      <div className="ios-nav-title">{`Step ${step + 1} of ${steps.length}`}</div>
+      <div className="ios-nav-right" />
+    </div>
+    {first && step === 0 && <div style={{ textAlign: "center", padding: "12px 32px 4px" }}>
+      <div style={{ width: 64, height: 64, borderRadius: 16, background: "var(--a)", color: "var(--ona)", display: "grid", placeItems: "center", margin: "0 auto" }}><Timer size={32} /></div>
+      <h1 style={{ margin: "14px 0 4px", fontSize: 28, lineHeight: "34px", fontWeight: 700 }}>Potty training, planned around your child</h1>
+      <p style={{ margin: 0, fontSize: 15, color: "var(--sec)" }}>A step-by-step plan, predictions from your child's own rhythm, a coach, real videos and guides for every kind of child. Two minutes to set up.</p>
     </div>}
-    <Panel>
-      <div className="mb-5 flex items-center gap-1.5">{steps.map((s, i) => <span key={s} className="h-1.5 flex-1 rounded-full" style={{ background: i <= step ? C.duck : C.line }} />)}</div>
-      <p className="text-[13px] font-bold" style={{ color: C.muted }}>Step {step + 1} of {steps.length}</p>
-      <h2 className="mb-4 text-2xl font-extrabold">{steps[step]}</h2>
-      {step === 0 && <div className="space-y-4">
-        <Label text="Name or nickname"><input autoFocus value={k.name} onChange={(e) => setK({ ...k, name: e.target.value })} className={field} style={fieldStyle} maxLength={40} /></Label>
-        <Label text="Picture"><div className="flex flex-wrap gap-1.5">{AVATARS.map((a) => <button key={a} type="button" onClick={() => setK({ ...k, avatar: a })} aria-pressed={k.avatar === a} className="h-12 w-12 rounded-2xl text-2xl" style={k.avatar === a ? { background: C.duck } : { background: C.ground }}>{a}</button>)}</div></Label>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Label text="Birth month" hint={months !== null ? `${ageText(months)} old` : "Used for sit length, timing and age-right advice."}><input type="month" value={k.birth.slice(0, 7)} onChange={(e) => setK({ ...k, birth: e.target.value })} className={field} style={fieldStyle} /></Label>
-          <Label text="For boy- or girl-specific tips (optional)"><div className="flex gap-1.5"><Chip on={k.sex === "boy"} onClick={() => setK({ ...k, sex: k.sex === "boy" ? "" : "boy" })}>Boy</Chip><Chip on={k.sex === "girl"} onClick={() => setK({ ...k, sex: k.sex === "girl" ? "" : "girl" })}>Girl</Chip><Chip on={!k.sex} onClick={() => setK({ ...k, sex: "" })}>Skip</Chip></div></Label></div>
-      </div>}
-      {step === 1 && <div className="space-y-4">
-        <p className="text-sm" style={{ color: C.muted }}>Choose any that apply. The plan, the AI coach and the guides adapt to them. You can change this later.</p>
-        <div className="flex flex-wrap gap-1.5">{NEEDS.map((x) => { const on = k.needs.includes(x.id); return <Chip key={x.id} on={on} color={C.sleep} onClick={() => setK({ ...k, needs: on ? k.needs.filter((y) => y !== x.id) : [...k.needs, x.id as NeedId] })}>{x.emoji} {x.label}</Chip>; })}</div>
-        <Label text="How does your child communicate?"><div className="flex flex-wrap gap-1.5">{COMMS.map((c) => <Chip key={c.id} on={k.comms === c.id} onClick={() => setK({ ...k, comms: c.id })}>{c.label}</Chip>)}</div></Label>
-      </div>}
-      {step === 2 && <div className="space-y-2">
-        {STAGES.map((s) => <button key={s.id} type="button" onClick={() => setK({ ...k, stage: s.id, start: s.id === "ready" || s.id === "sits" ? "" : k.start || dayOf(Date.now()) })} aria-pressed={k.stage === s.id} className="flex w-full items-start gap-3 rounded-2xl p-3 text-left transition" style={k.stage === s.id ? { background: C.ink, color: "#fff" } : { background: C.ground }}>
-          <span className="text-2xl">{s.emoji}</span><span className="min-w-0"><span className="ph block font-extrabold">{s.title}</span><span className="block text-[13px] opacity-80">{s.summary}</span></span></button>)}
-        <p className="pt-1 text-xs" style={{ color: C.muted }}>Not sure? Choose "Getting ready" — the plan starts with a readiness check.</p>
-      </div>}
-      {step === 3 && <RoutineEditor k={k} onChange={setK} />}
-      {step === 4 && <div className="space-y-4">
-        <p className="text-sm" style={{ color: C.muted }}>The words your family uses. The app, the sit timer and the social story use them, so everything sounds familiar.</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{(["pee", "poop", "potty"] as const).map((w) => <Label key={w} text={`For "${w}"`}><input value={k.words[w]} onChange={(e) => setK({ ...k, words: { ...k.words, [w]: e.target.value.slice(0, 20) } })} className={field} style={fieldStyle} /></Label>)}</div>
-        <Label text="Method (you can change it any time)"><select value={k.method} onChange={(e) => setK({ ...k, method: e.target.value as Child["method"] })} className={field} style={fieldStyle}>{METHOD_LIST.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label>
-      </div>}
-      <div className="mt-6 flex flex-wrap gap-2">
-        {step > 0 ? <Btn2 onClick={() => setStep(step - 1)}>Back</Btn2> : onCancel && <Btn2 onClick={onCancel}>Cancel</Btn2>}
-        <span className="flex-1" />
-        {step < steps.length - 1 ? <Btn2 kind="ink" big disabled={!ok} onClick={() => setStep(step + 1)}>Next</Btn2> : <Btn2 kind="duck" big onClick={() => onDone({ ...k, name: k.name.trim() })}>Start {k.name.trim() ? `${k.name.trim()}'s` : "the"} plan</Btn2>}
-      </div>
-    </Panel>
-  </div>;
+    <div style={{ display: "flex", gap: 4, padding: "14px 16px 0" }}>{steps.map((x, i) => <span key={x} style={{ height: 4, flex: 1, borderRadius: 2, background: i <= step ? "var(--a)" : "var(--fill)" }} />)}</div>
+    <div className="ios-large"><div><h1 style={{ fontSize: 28, lineHeight: "34px" }}>{steps[step]}</h1></div></div>
+    {step === 0 && <>
+      <IosGroup>
+        <label className="pt-row"><span>Name</span><input autoFocus value={k.name} onChange={(e) => setK({ ...k, name: e.target.value })} className="pt-field" maxLength={40} placeholder="Name or nickname" data-testid="potty-setup-name" /></label>
+        <label className="pt-row"><span>Birth month</span><input type="month" value={k.birth.slice(0, 7)} onChange={(e) => setK({ ...k, birth: e.target.value })} className="pt-field" /></label>
+      </IosGroup>
+      <p className="pt-foot">{months !== null ? `${ageText(months)} old. ` : ""}Used for sit length, timing and age-right advice.</p>
+      <IosHeader>Picture</IosHeader>
+      <div className="pt-pills">{AVATARS.map((a) => <button key={a} type="button" onClick={() => setK({ ...k, avatar: a })} aria-pressed={k.avatar === a} className="pt-avatar">{a}</button>)}</div>
+      <IosHeader>Boy or girl tips (optional)</IosHeader>
+      <div className="pt-pills">{([["boy", "Boy"], ["girl", "Girl"], ["", "Skip"]] as const).map(([v, l]) => <button key={l} type="button" className={`ios-pill ${k.sex === v ? "is-fill" : ""}`} aria-pressed={k.sex === v} onClick={() => setK({ ...k, sex: v })}>{l}</button>)}</div>
+    </>}
+    {step === 1 && <>
+      <p className="pt-foot" style={{ paddingTop: 0 }}>Choose any that apply. The plan, the coach and the guides adapt to them. You can change this later.</p>
+      <IosHeader>Additional needs</IosHeader>
+      <div className="pt-pills">{NEEDS.map((x) => { const on = k.needs.includes(x.id); return <button key={x.id} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={() => setK({ ...k, needs: on ? k.needs.filter((y) => y !== x.id) : [...k.needs, x.id as NeedId] })}>{x.label}</button>; })}</div>
+      <IosHeader>How your child communicates</IosHeader>
+      <div className="pt-pills">{COMMS.map((c) => <button key={c.id} type="button" className={`ios-pill ${k.comms === c.id ? "is-fill" : ""}`} aria-pressed={k.comms === c.id} onClick={() => setK({ ...k, comms: c.id })}>{c.label}</button>)}</div>
+    </>}
+    {step === 2 && <>
+      <IosGroup>{STAGES.map((s) => <button key={s.id} type="button" className="pt-row" aria-pressed={k.stage === s.id} onClick={() => setK({ ...k, stage: s.id, start: s.id === "ready" || s.id === "sits" ? "" : k.start || dayOf(Date.now()) })}>
+        <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 500 }}>{s.title}</span><span className="pt-sub">{s.summary}</span></span>
+        {k.stage === s.id && <Check size={20} style={{ color: "var(--a)", flex: "none" }} />}</button>)}</IosGroup>
+      <p className="pt-foot">Not sure? Choose Getting ready: the plan starts with a readiness check.</p>
+    </>}
+    {step === 3 && <RoutineEditor k={k} onChange={setK} />}
+    {step === 4 && <>
+      <p className="pt-foot" style={{ paddingTop: 0 }}>The words your family uses. The app, the sit timer and the social story use them.</p>
+      <IosGroup>{(["pee", "poop", "potty"] as const).map((w) => <label key={w} className="pt-row"><span>{`For "${w}"`}</span><input value={k.words[w]} onChange={(e) => setK({ ...k, words: { ...k.words, [w]: e.target.value.slice(0, 20) } })} className="pt-field" /></label>)}</IosGroup>
+      <IosHeader>Method</IosHeader>
+      <IosGroup><label className="pt-row"><span>Method</span><select value={k.method} onChange={(e) => setK({ ...k, method: e.target.value as Child["method"] })} className="pt-select">{METHOD_LIST.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label></IosGroup>
+      <p className="pt-foot">You can change it any time.</p>
+    </>}
+    <div style={{ padding: "24px 16px 0" }}>
+      {step < steps.length - 1 ? <button type="button" className="ios-btn" disabled={!ok} onClick={() => setStep(step + 1)} data-testid="potty-setup-next">Next</button>
+        : <button type="button" className="ios-btn" onClick={() => onDone({ ...k, name: k.name.trim() })} data-testid="potty-setup-start">Start {k.name.trim() ? `${k.name.trim()}'s` : "the"} Plan</button>}
+    </div>
+    <PottyFormStyles />
+  </IosPage>;
 }
 
 function RoutineEditor({ k, onChange }: { k: Child; onChange: (k: Child) => void }) {
   const r = k.routine; const set = (p: Partial<Child["routine"]>) => onChange({ ...k, routine: { ...r, ...p } });
-  const t = (v: string, f: (x: string) => void, label: string) => <Label text={label}><input type="time" value={v} onChange={(e) => f(e.target.value)} className={field} style={fieldStyle} /></Label>;
-  return <div className="space-y-4">
-    <p className="text-sm" style={{ color: C.muted }}>Used for predictions and the daily schedule. Rough times are fine.</p>
-    <div className="grid grid-cols-2 gap-3">{t(r.wake, (x) => set({ wake: x }), "Wakes up")}{t(r.bed, (x) => set({ bed: x }), "Bedtime")}</div>
-    <div><p className="mb-1.5 text-[13px] font-bold" style={{ color: C.inkSoft }}>Meals and snacks</p>
-      <div className="space-y-2">{r.meals.map((m) => <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_112px_36px] gap-2"><input value={m.label} onChange={(e) => set({ meals: r.meals.map((x) => (x.id === m.id ? { ...x, label: e.target.value.slice(0, 30) } : x)) })} className={field} style={fieldStyle} aria-label="Meal name" /><input type="time" value={m.time} onChange={(e) => set({ meals: r.meals.map((x) => (x.id === m.id ? { ...x, time: e.target.value } : x)) })} className={field} style={fieldStyle} aria-label="Meal time" /><button type="button" aria-label="Remove" onClick={() => set({ meals: r.meals.filter((x) => x.id !== m.id) })} style={{ color: C.muted }}>✕</button></div>)}</div>
-      <Btn2 kind="ghost" onClick={() => set({ meals: [...r.meals, { id: uid(), label: "Snack", time: "16:00" }] })}>+ Meal or snack</Btn2></div>
-    <div><p className="mb-1.5 text-[13px] font-bold" style={{ color: C.inkSoft }}>Naps</p>
-      <div className="space-y-2">{r.naps.map((n) => <div key={n.id} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px] gap-2"><input type="time" value={n.from} onChange={(e) => set({ naps: r.naps.map((x) => (x.id === n.id ? { ...x, from: e.target.value } : x)) })} className={field} style={fieldStyle} aria-label="Nap starts" /><input type="time" value={n.to} onChange={(e) => set({ naps: r.naps.map((x) => (x.id === n.id ? { ...x, to: e.target.value } : x)) })} className={field} style={fieldStyle} aria-label="Nap ends" /><button type="button" aria-label="Remove nap" onClick={() => set({ naps: r.naps.filter((x) => x.id !== n.id) })} style={{ color: C.muted }}>✕</button></div>)}</div>
-      <Btn2 kind="ghost" onClick={() => set({ naps: [...r.naps, { id: uid(), from: "13:00", to: "14:30" }] })}>+ Nap</Btn2></div>
-    <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" checked={r.daycare} onChange={(e) => set({ daycare: e.target.checked })} className="h-4 w-4" />Goes to daycare, preschool or school</label>
-    {r.daycare && <div className="space-y-2 rounded-2xl p-3" style={{ background: C.ground }}>
-      <div className="flex flex-wrap gap-1">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => <Chip key={d} on={r.daycareDays.includes(i)} onClick={() => set({ daycareDays: r.daycareDays.includes(i) ? r.daycareDays.filter((x) => x !== i) : [...r.daycareDays, i] })}>{d}</Chip>)}</div>
-      <div className="grid grid-cols-2 gap-3">{t(r.daycareFrom, (x) => set({ daycareFrom: x }), "Drop-off")}{t(r.daycareTo, (x) => set({ daycareTo: x }), "Pick-up")}</div></div>}
+  const time = (v: string, f: (x: string) => void, label: string) => <label className="pt-row"><span>{label}</span><input type="time" value={v} onChange={(e) => f(e.target.value)} aria-label={label} /></label>;
+  return <div data-testid="potty-routine">
+    <p className="pt-foot" style={{ paddingTop: 0 }}>Used for predictions and the daily schedule. Rough times are fine.</p>
+    <IosHeader>Day</IosHeader>
+    <IosGroup>{time(r.wake, (x) => set({ wake: x }), "Wakes up")}{time(r.bed, (x) => set({ bed: x }), "Bedtime")}</IosGroup>
+    <IosHeader>Meals and snacks</IosHeader>
+    <IosGroup>
+      {r.meals.map((m) => <div key={m.id} className="pt-row">
+        <button type="button" aria-label={`Remove ${m.label}`} onClick={() => set({ meals: r.meals.filter((x) => x.id !== m.id) })} className="pt-minus"><Minus size={14} /></button>
+        <input value={m.label} onChange={(e) => set({ meals: r.meals.map((x) => (x.id === m.id ? { ...x, label: e.target.value.slice(0, 30) } : x)) })} className="pt-field" style={{ textAlign: "left", flex: 1 }} aria-label="Meal name" />
+        <input type="time" value={m.time} onChange={(e) => set({ meals: r.meals.map((x) => (x.id === m.id ? { ...x, time: e.target.value } : x)) })} aria-label="Meal time" /></div>)}
+      <button type="button" className="pt-row" style={{ color: "var(--a)" }} onClick={() => set({ meals: [...r.meals, { id: uid(), label: "Snack", time: "16:00" }] })}><Plus size={18} />Add Meal or Snack</button>
+    </IosGroup>
+    <IosHeader>Naps</IosHeader>
+    <IosGroup>
+      {r.naps.map((nap) => <div key={nap.id} className="pt-row">
+        <button type="button" aria-label="Remove nap" onClick={() => set({ naps: r.naps.filter((x) => x.id !== nap.id) })} className="pt-minus"><Minus size={14} /></button>
+        <span style={{ flex: 1 }}>Nap</span>
+        <input type="time" value={nap.from} onChange={(e) => set({ naps: r.naps.map((x) => (x.id === nap.id ? { ...x, from: e.target.value } : x)) })} aria-label="Nap starts" />
+        <span style={{ color: "var(--sec)" }}>to</span>
+        <input type="time" value={nap.to} onChange={(e) => set({ naps: r.naps.map((x) => (x.id === nap.id ? { ...x, to: e.target.value } : x)) })} aria-label="Nap ends" /></div>)}
+      <button type="button" className="pt-row" style={{ color: "var(--a)" }} onClick={() => set({ naps: [...r.naps, { id: uid(), from: "13:00", to: "14:30" }] })}><Plus size={18} />Add Nap</button>
+    </IosGroup>
+    <IosHeader>Daycare</IosHeader>
+    <IosGroup>
+      <label className="pt-row"><span>Daycare, preschool or school</span><input type="checkbox" className="pt-switch" checked={r.daycare} onChange={(e) => set({ daycare: e.target.checked })} /></label>
+      {r.daycare && <>{time(r.daycareFrom, (x) => set({ daycareFrom: x }), "Drop-off")}{time(r.daycareTo, (x) => set({ daycareTo: x }), "Pick-up")}</>}
+    </IosGroup>
+    {r.daycare && <div className="pt-pills" style={{ paddingTop: 10 }}>{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => { const on = r.daycareDays.includes(i); return <button key={d} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={() => set({ daycareDays: on ? r.daycareDays.filter((x) => x !== i) : [...r.daycareDays, i] })}>{d}</button>; })}</div>}
   </div>;
 }
 
 function KidEditor({ k, units, onUnits, onSave, onClose, onDelete }: { k: Child; units: "oz" | "ml"; onUnits: (u: "oz" | "ml") => void; onSave: (k: Child) => void; onClose: () => void; onDelete?: () => void }) {
   const [v, setV] = useState(k); const [tab, setTab] = useState<"about" | "routine" | "plan">("about");
-  return <Modal wide title={`${k.name}'s profile`} onClose={onClose} footer={<>{onDelete && <Btn2 kind="danger" onClick={onDelete}>Remove child</Btn2>}<Btn2 kind="ink" disabled={!v.name.trim()} onClick={() => onSave({ ...v, name: v.name.trim() })}>Save</Btn2></>}>
-    <div className="potty-app space-y-4">
-      <div className="flex gap-1.5">{([["about", "About"], ["routine", "Daily routine"], ["plan", "Plan & settings"]] as const).map(([id, l]) => <Chip key={id} on={tab === id} onClick={() => setTab(id)}>{l}</Chip>)}</div>
-      {tab === "about" && <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Label text="Name"><input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value.slice(0, 40) })} className={field} style={fieldStyle} /></Label><Label text="Birth month"><input type="month" value={v.birth.slice(0, 7)} onChange={(e) => setV({ ...v, birth: e.target.value })} className={field} style={fieldStyle} /></Label></div>
-        <div className="flex flex-wrap gap-1.5">{AVATARS.map((a) => <button key={a} type="button" onClick={() => setV({ ...v, avatar: a })} aria-pressed={v.avatar === a} className="h-11 w-11 rounded-2xl text-2xl" style={v.avatar === a ? { background: C.duck } : { background: C.ground }}>{a}</button>)}</div>
-        <Label text="Boy/girl tips"><div className="flex gap-1.5"><Chip on={v.sex === "boy"} onClick={() => setV({ ...v, sex: "boy" })}>Boy</Chip><Chip on={v.sex === "girl"} onClick={() => setV({ ...v, sex: "girl" })}>Girl</Chip><Chip on={!v.sex} onClick={() => setV({ ...v, sex: "" })}>Skip</Chip></div></Label>
-        <Label text="Additional needs"><div className="flex flex-wrap gap-1.5">{NEEDS.map((x) => { const on = v.needs.includes(x.id); return <Chip key={x.id} on={on} color={C.sleep} onClick={() => setV({ ...v, needs: on ? v.needs.filter((y) => y !== x.id) : [...v.needs, x.id] })}>{x.emoji} {x.label}</Chip>; })}</div></Label>
-        <Label text="Communicates with"><div className="flex flex-wrap gap-1.5">{COMMS.map((c) => <Chip key={c.id} on={v.comms === c.id} onClick={() => setV({ ...v, comms: c.id })}>{c.label}</Chip>)}</div></Label>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{(["pee", "poop", "potty"] as const).map((w) => <Label key={w} text={`Word for "${w}"`}><input value={v.words[w]} onChange={(e) => setV({ ...v, words: { ...v.words, [w]: e.target.value.slice(0, 20) } })} className={field} style={fieldStyle} /></Label>)}</div>
-      </div>}
+  const pill = (on: boolean, l: string, pick: () => void) => <button key={l} type="button" className={`ios-pill ${on ? "is-fill" : ""}`} aria-pressed={on} onClick={pick}>{l}</button>;
+  return <NativeSheet title={`${k.name}'s Profile`} onClose={onClose} onDone={() => { if (v.name.trim()) onSave({ ...v, name: v.name.trim() }); }} doneLabel="Save" doneDisabled={!v.name.trim()} testId="potty-kid-editor" zClass="z-[900]">
+    <IosPage accent={POTTY_ACCENT} className="pt-form" style={{ paddingBottom: 28, minHeight: "100%" }}>
+      <div style={{ paddingTop: 8 }}><IosSeg value={tab} onChange={setTab} label="Profile pages" options={[["about", "About"], ["routine", "Routine"], ["plan", "Plan"]]} /></div>
+      {tab === "about" && <>
+        <IosGroup>
+          <label className="pt-row"><span>Name</span><input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value.slice(0, 40) })} className="pt-field" /></label>
+          <label className="pt-row"><span>Birth month</span><input type="month" value={v.birth.slice(0, 7)} onChange={(e) => setV({ ...v, birth: e.target.value })} className="pt-field" /></label>
+        </IosGroup>
+        <IosHeader>Picture</IosHeader>
+        <div className="pt-pills">{AVATARS.map((a) => <button key={a} type="button" onClick={() => setV({ ...v, avatar: a })} aria-pressed={v.avatar === a} className="pt-avatar">{a}</button>)}</div>
+        <IosHeader>Boy or girl tips</IosHeader>
+        <div className="pt-pills">{pill(v.sex === "boy", "Boy", () => setV({ ...v, sex: "boy" }))}{pill(v.sex === "girl", "Girl", () => setV({ ...v, sex: "girl" }))}{pill(!v.sex, "Skip", () => setV({ ...v, sex: "" }))}</div>
+        <IosHeader>Additional needs</IosHeader>
+        <div className="pt-pills">{NEEDS.map((x) => { const on = v.needs.includes(x.id); return pill(on, x.label, () => setV({ ...v, needs: on ? v.needs.filter((y) => y !== x.id) : [...v.needs, x.id] })); })}</div>
+        <IosHeader>Communicates with</IosHeader>
+        <div className="pt-pills">{COMMS.map((c) => pill(v.comms === c.id, c.label, () => setV({ ...v, comms: c.id })))}</div>
+        <IosHeader>Words</IosHeader>
+        <IosGroup>{(["pee", "poop", "potty"] as const).map((w) => <label key={w} className="pt-row"><span>{`For "${w}"`}</span><input value={v.words[w]} onChange={(e) => setV({ ...v, words: { ...v.words, [w]: e.target.value.slice(0, 20) } })} className="pt-field" /></label>)}</IosGroup>
+      </>}
       {tab === "routine" && <RoutineEditor k={v} onChange={setV} />}
-      {tab === "plan" && <div className="space-y-4">
-        <Label text="Stage"><select value={v.stage} onChange={(e) => setV({ ...v, stage: e.target.value as Child["stage"] })} className={field} style={fieldStyle}>{STAGES.map((s) => <option key={s.id} value={s.id}>{s.emoji} {s.title}</option>)}</select></Label>
-        <Label text="Method"><select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value as Child["method"] })} className={field} style={fieldStyle}>{METHOD_LIST.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Label>
-        <Label text="Started training on"><input type="date" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} className={field} style={fieldStyle} /></Label>
-        <Label text="Reminder every (minutes)" hint="Leave at 0 to use the app's suggestion from your child's log."><input type="number" min={0} max={240} value={v.interval} onChange={(e) => setV({ ...v, interval: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} className={field} style={fieldStyle} /></Label>
-        <Label text="Drink sizes in"><div className="flex gap-1.5"><Chip on={units === "oz"} onClick={() => onUnits("oz")}>Ounces</Chip><Chip on={units === "ml"} onClick={() => onUnits("ml")}>Millilitres</Chip></div></Label>
-      </div>}
-    </div>
-  </Modal>;
+      {tab === "plan" && <>
+        <IosGroup>
+          <label className="pt-row"><span>Stage</span><select value={v.stage} onChange={(e) => setV({ ...v, stage: e.target.value as Child["stage"] })} className="pt-select">{STAGES.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
+          <label className="pt-row"><span>Method</span><select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value as Child["method"] })} className="pt-select">{METHOD_LIST.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+          <label className="pt-row"><span>Started on</span><input type="date" value={v.start} onChange={(e) => setV({ ...v, start: e.target.value })} /></label>
+          <label className="pt-row"><span>Reminder every</span><input type="number" min={0} max={240} value={v.interval} onChange={(e) => setV({ ...v, interval: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} className="pt-field" style={{ maxWidth: 70 }} /><span style={{ color: "var(--sec)", flex: "none" }}>min</span></label>
+        </IosGroup>
+        <p className="pt-foot">Leave the reminder at 0 to use the app's suggestion from your child's log.</p>
+        <IosHeader>Drink sizes in</IosHeader>
+        <div className="pt-pills">{pill(units === "oz", "Ounces", () => onUnits("oz"))}{pill(units === "ml", "Millilitres", () => onUnits("ml"))}</div>
+      </>}
+      {onDelete && <div style={{ marginTop: 28 }}><IosGroup><button type="button" className="pt-row" style={{ color: "var(--red)", justifyContent: "center" }} onClick={onDelete} data-testid="potty-remove-child">Remove {k.name}</button></IosGroup></div>}
+      <PottyFormStyles />
+    </IosPage>
+  </NativeSheet>;
 }

@@ -14,7 +14,7 @@ export type CheckItem = {
   /** Ticked by hand. */
   hand: boolean;
   done: boolean;
-  /** The Cooked app where it gets tracked. */
+  /** The Arise app where it gets tracked. */
   app: FitAppId;
 };
 export type DayChecklist = { date: string; items: CheckItem[]; done: number; total: number; complete: boolean };
@@ -52,7 +52,7 @@ export function dayChecklist(data: FitData, date: string, steps: number | null =
   const trainedToday = data.workouts.some((w) => isWorkout(w) && keyOf(new Date(w.date)) === date);
   const since = addDays(date, -14);
   const lately = data.workouts.some((w) => isWorkout(w) && keyOf(new Date(w.date)) >= since && keyOf(new Date(w.date)) <= date);
-  if (data.program || lately || trainedToday) add("workout", "workout", "Train, or log a rest day", trainedToday ? "Workout logged" : "Tick it if today is a rest day", trainedToday, "train");
+  if ((data.program && !data.program.paused) || lately || trainedToday) add("workout", "workout", "Train, or log a rest day", trainedToday ? "Workout logged" : "Tick it if today is a rest day", trainedToday, "train");
 
   // Water
   const water = data.water[date] ?? 0;

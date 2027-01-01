@@ -344,7 +344,7 @@ function Shell({ mode, hub = "life", onExit, startNote, duo }: { mode: "standalo
     {duo?.top({ page: notesPageOf(route), go: (page) => go(notesRouteOf(page)) })}
     <Suspense fallback={<div className="pt-32"><Spinner /></div>}>{screen}</Suspense>
     {/* Notes has no tutorial: the Todo Super App Unlimited pop-up comes once, a little after the first open (iPhone app only). */}
-    {mode === "standalone" && <AllAccessPopup app="notes" userId={user?.id} token={token} ready={notesSettled} intro="Arise Notes is free, with 60 minutes of AI a month. Todo Super App Unlimited gives you 1,500 minutes, plus the extras in To Do, Cooked Fitness by Arise and Podster." />}
+    {mode === "standalone" && <AllAccessPopup app="notes" userId={user?.id} token={token} ready={notesSettled} intro="Arise Notes is free, with 60 minutes of AI a month. Todo Super App Unlimited gives you 1,500 minutes, plus the extras in To Do, Arise Health & Fitness and Podster." />}
   </div>;
 }
 

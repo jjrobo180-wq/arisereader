@@ -111,7 +111,7 @@ export function countsAsApp(hub: "work" | "life", p: Plugin, _family?: Pick<Fami
   // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
   if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;
   if (hub === "work" && t.kind === "tab") return WORK_ADD_ON_TABS.includes(t.tab);
-  // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version, and Audiobooks,
+  // Cooked, Personal Training, Arise Notes and Podster (shared/superApps.ts) each have their own free version, and Audiobooks,
   // Music, Radio, Study Podster and Arise Social are free with a login (the owner, Dec 12, 2026).
   return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isPluginApp(t.section) && !INCLUDED_SECTIONS.has(t.section);
 }

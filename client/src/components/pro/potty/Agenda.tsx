@@ -54,14 +54,14 @@ export default function Agenda() {
       {agenda.next
         ? <div className="mt-4 rounded-2xl bg-white/[.09] p-4">
             <p className="text-[12px] font-bold uppercase tracking-wide" style={{ color: C.duck }}>Next sit {agenda.next.state === "due" ? "— now" : until(agenda.next.at)}</p>
-            <p className="mt-1 text-lg font-extrabold leading-snug">🚽 {sitText(agenda.next)}</p>
+            <p className="mt-1 text-lg font-extrabold leading-snug">{sitText(agenda.next)}</p>
           </div>
         : <p className="mt-4 text-sm leading-snug text-white/70">Nothing to plan yet. Add what {kid.name} just ate or drank below and the agenda will say when to sit them on the toilet.</p>}
     </Panel>
 
     <Section title="What did they eat or drink?" sub="Add it as it happens (or a little late). Bottles and juice with the amount teach the timing fastest.">
       <Panel>
-        <div className="flex flex-wrap gap-1.5">{PICKS.map((p) => <Chip key={p.id} on={pick === p.id} onClick={() => { setPick(p.id); setMl(undefined); }}><span>{p.emoji}</span>{p.label}</Chip>)}</div>
+        <div className="flex flex-wrap gap-1.5">{PICKS.map((p) => <Chip key={p.id} on={pick === p.id} onClick={() => { setPick(p.id); setMl(undefined); }}>{p.label}</Chip>)}</div>
         {isDrink && <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[13px] font-bold" style={{ color: C.muted }}>How much?</span>{(units === "oz" ? OZ : ML).map((v) => { const m = units === "oz" ? ozToMl(v) : v; return <Chip key={v} on={ml === m} onClick={() => setMl(ml === m ? undefined : m)}>{v} {units}</Chip>; })}</div>}
         <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="mr-1 text-[13px] font-bold" style={{ color: C.muted }}>When?</span>{AGO.map(([l, m]) => <Chip key={m} on={ago === m} onClick={() => setAgo(m)}>{l}</Chip>)}</div>
         <div className="mt-4 flex flex-wrap items-center gap-3"><Btn2 kind="duck" onClick={add}>Add to the agenda</Btn2>{isDrink && !ml && <span className="text-[13px]" style={{ color: C.muted }}>Pick an amount so the pee timing is accurate.</span>}</div>
@@ -74,7 +74,7 @@ export default function Agenda() {
         {agenda.lines.map((l) => <li key={l.id} className="px-4 py-3" style={l.sit?.state === "due" ? { background: C.duckSoft } : undefined}>
           <div className="flex items-start gap-3">
             <span className="w-[4.5rem] shrink-0 pt-0.5 text-[13px] font-bold tabular-nums" style={{ color: C.muted }}>{clockOf(l.at)}</span>
-            <span className="text-xl leading-none">{l.emoji}</span>
+            <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: l.sit ? "var(--a)" : l.entry ? "var(--sec)" : "var(--ter)" }} />
             {l.entry
               ? <button type="button" onClick={() => openLog({ edit: l.entry })} className="min-w-0 flex-1 text-left text-sm font-bold leading-snug">{l.text}{l.entry.note ? <span className="block text-xs font-normal" style={{ color: C.muted }}>{l.entry.note}</span> : null}</button>
               : <div className="min-w-0 flex-1">

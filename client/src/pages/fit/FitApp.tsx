@@ -13,7 +13,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { goToSignIn } from "@/lib/hubs";
-import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
+import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, runningProgram, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
 import { useFitData, useLibrary, type Update } from "./fitStore";
 import { ExerciseDetail, Library, LiveWorkout, ProgramDetail, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
@@ -94,7 +94,7 @@ function TodayTab({ layout, data, update, onApp, onAllApps, onStartProgram, onSe
   const t = totals(data.foods.filter((f) => f.date === today));
   const g = dayGoals(data, latestKg(data));
   const s = streak({ ...data, workouts: data.workouts.filter(isWorkout) });
-  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined;
   const next = prog && data.program ? nextProgramDay(prog, data.program.done) : null;
   const hour = new Date().getHours();
   // Today's form tip: from the next workout when there is one, otherwise from the whole catalog.
@@ -290,7 +290,7 @@ function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { da
 }
 
 /** Settings inside Todo Super App (Nov 25, 2026): To Do's own grouped list, with only what belongs to Health & Fitness.
- *  To Do looks after the look, the theme and signing out, so Cooked's layouts, themes and Sign out aren't here. */
+ *  To Do looks after the look, the theme and signing out, so Arise's layouts, themes and Sign out aren't here. */
 function DuoSettings({ data, update, say, onClose, onGoals, onTour, onAccount, onSiri, onApps }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
   const [sheet, setSheet] = useState<"" | "health" | "reminders">("");
   const g = goals(data.profile, latestKg(data));
@@ -346,8 +346,8 @@ function AppSettings({ data, update, say, onClose, onGoals, onTour, onAccount, o
     <Card onClick={onGoals} className="!p-4"><div className="flex items-center justify-between"><div><p className="font-semibold">Body and goal</p><p className="text-[13px]" style={{ color: C.dim }}>{g.kcal} calories · P {g.p}g · C {g.c}g · F {g.f}g (maintenance about {g.tdee})</p></div><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>
     <Card className="mt-2 !p-4"><Field label="Set my own calorie goal (blank = automatic)"><div className="flex gap-2"><input inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder={String(g.kcal)} className={inputCls} style={inputStyle} />
       <Btn kind="soft" onClick={() => { const n = Number(kcal); update((d) => ({ ...d, profile: { ...d.profile, kcalGoal: n >= 900 ? n : undefined } })); say(n >= 900 ? `Calorie goal set to ${fmtNum(n)}.` : kcal ? "Goals under 900 calories aren't safe without a doctor. Using the automatic goal." : "Using the automatic calorie goal."); if (kcal && n < 900) setKcal(""); }}>Save</Btn></div></Field></Card>
-    <Card onClick={onTour} className="mt-2 !p-4" testId="fit-open-tour"><div className="flex items-center gap-3"><Play className="h-5 w-5" style={{ color: C.lime }} /><span className="flex-1"><span className="block font-semibold">How Cooked works</span><span className="block text-[13px]" style={{ color: C.dim }}>A quick animated tour of every feature</span></span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>
-    <Title>Cooked Fitness by Arise Premium</Title>
+    <Card onClick={onTour} className="mt-2 !p-4" testId="fit-open-tour"><div className="flex items-center gap-3"><Play className="h-5 w-5" style={{ color: C.lime }} /><span className="flex-1"><span className="block font-semibold">How Arise works</span><span className="block text-[13px]" style={{ color: C.dim }}>A quick animated tour of every feature</span></span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>
+    <Title>Arise Health & Fitness Premium</Title>
     <PlusRow />
     <Title>iPhone</Title>
     <Card onClick={() => setSheet("health")} className="!p-4" testId="fit-open-health"><div className="flex items-center gap-3"><HeartPulse className="h-5 w-5" style={{ color: "#ff375f" }} /><span className="flex-1 font-semibold">Apple Health</span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>
@@ -362,7 +362,7 @@ function AppSettings({ data, update, say, onClose, onGoals, onTour, onAccount, o
     <Title>Account</Title>
     <Card onClick={onAccount} className="!p-4"><div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5" style={{ color: C.dim }} /><span className="flex-1 font-semibold">Account & privacy</span><ChevronRight className="h-5 w-5" style={{ color: C.dim }} /></div></Card>
     <Btn kind="danger" className="mt-2 w-full" onClick={() => { logout(); goToSignIn(); }} testId="fit-signout"><LogOut className="h-5 w-5" />Sign out</Btn>
-    <p className="mt-8 text-center text-[11px] leading-relaxed" style={{ color: C.dim }}>How-to videos play from YouTube and belong to their creators. Exercise photos from wger.de (Creative Commons, credited on each exercise). Food data from USDA FoodData Central and Open Food Facts. Cooked isn't medical advice; check with a doctor before starting a new diet or training plan.</p>
+    <p className="mt-8 text-center text-[11px] leading-relaxed" style={{ color: C.dim }}>How-to videos play from YouTube and belong to their creators. Exercise photos from wger.de (Creative Commons, credited on each exercise). Food data from USDA FoodData Central and Open Food Facts. Arise isn't medical advice; check with a doctor before starting a new diet or training plan.</p>
   </Sheet>;
 }
 
@@ -376,7 +376,7 @@ function LayoutsSetting() {
 /** Today's header: the Fit+ crown (filled when you have it). */
 function PlusButton() {
   const { plus, ask } = usePlus();
-  return <button type="button" onClick={() => ask()} aria-label={plus ? "Cooked Fitness by Arise Premium" : "Get Cooked Fitness by Arise Premium"} className="grid h-11 w-11 place-items-center rounded-full" style={plus ? { background: C.lime, color: "var(--fit-on-accent)" } : { background: C.card, boxShadow: cardStyle.boxShadow }} data-testid="fit-open-plus"><Crown className="h-5 w-5" /></button>;
+  return <button type="button" onClick={() => ask()} aria-label={plus ? "Arise Health & Fitness Premium" : "Get Arise Health & Fitness Premium"} className="grid h-11 w-11 place-items-center rounded-full" style={plus ? { background: C.lime, color: "var(--fit-on-accent)" } : { background: C.card, boxShadow: cardStyle.boxShadow }} data-testid="fit-open-plus"><Crown className="h-5 w-5" /></button>;
 }
 function PlusRow() {
   const { plus, status, ask } = usePlus();
@@ -402,7 +402,7 @@ export default function FitApp() {
  *  pages (`top`), Cooked draws the page in To Do's look (useDuoLook), and its sheets open over To Do. */
 export type FitEmbed = {
   night: boolean;
-  /** To Do's heading and page row, given Cooked's pages: Today, every Cooked plugin with a screen, Plugins. */
+  /** To Do's heading and page row, given Arise's pages: Today, every Cooked plugin with a screen, Plugins. */
   top: (p: { tabs: { id: string; label: string }[]; tab: string; go: (id: string) => void; openSettings: () => void; editTabs: () => void; groupWaiting: (id: string) => boolean }) => ReactNode;
   /** The page to open on (a link into To Do, like go=cooked&page=food). */
   start?: string | null;
@@ -469,7 +469,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [account, setAccount] = useState(false);
   const { plus, ask, loaded: plusLoaded } = usePlus();
   // Pro+ is Fit+: without it (or once it ends) the app shows the plain Pro layout.
-  // Inside To Do, Today keeps one arrangement and To Do's own type (the layouts are Cooked's own look).
+  // Inside To Do, Today keeps one arrangement and To Do's own type (the layouts are Arise's own look).
   const layout = embed ? "athletic" : chosenLayout === "proplus" && !plus ? "pro" : chosenLayout;
   const [over, setOverRaw] = useState<Over>("");
   // Gyms near me and Eat out are Fit+.
@@ -525,7 +525,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   useEffect(() => { if (!loaded) return; return watchActions((actions) => update((d) => applyWatchActions(d, actions))); }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (embed) return; const was = document.documentElement.style.background; document.documentElement.style.background = C.bg; return () => { document.documentElement.style.background = was; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const startProgram = () => {
-    const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined; if (!prog || !data.program) return;
+    const prog = runningProgram(data) ? PROGRAM_BY_ID.get(data.program!.id) : undefined; if (!prog || !data.program) return;
     const next = nextProgramDay(prog, data.program.done);
     setActive(startWorkout({ name: `${prog.name}: ${next.day.name}`, programId: prog.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) }));
   };
@@ -571,7 +571,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     const a = pending; setPending(null);
     if (a === "workout") {
       if (active) { say("Your workout is already going."); return; }
-      if (data.program) startProgram(); else setActive(smartWorkoutNow(data, list));
+      if (runningProgram(data)) startProgram(); else setActive(smartWorkoutNow(data, list));
       haptic("medium");
     } else if (a === "water") {
       const ml = data.profile.units === "kg" ? 250 : 237;
@@ -646,7 +646,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;
       // Inside Todo Super App, Sleep Score is in the To Do look with every page and setting (QuietSleep, Dec 13, 2026);
-      // the Cooked app keeps its own Sleep screen.
+      // the Arise app keeps its own Sleep screen.
       case "sleep": if (embed) {
         const page = <QuietSleep data={data} update={update} say={say} onBreathe={() => openApp("mind")} guess={sleepAuto.guess} onSkipGuess={sleepAuto.skip} onClose={inline ? undefined : close} />;
         return inline ? page : <Layer><div className="qp fixed inset-0 z-[90] overflow-y-auto" style={{ paddingTop: "var(--sat,env(safe-area-inset-top,0px))", background: "var(--q-bg)" }} data-testid="quiet-sleep-layer">{page}</div></Layer>;
@@ -694,7 +694,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {setup && <Onboarding data={data} update={update} edit={!!data.onboarded} onDone={() => setSetup(false)} />}
     {tour && <Layer><FeatureTour onClose={() => setTour(false)} /></Layer>}
     {/* After setup (the first-run goals): the Todo Super App Unlimited pop-up, once. */}
-    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro={isNativeApp() ? "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium, plus the extras in To Do and Notes." : "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium with a guest pass for a friend, plus the extras in To Do, Notes and Podster."} />}
+    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro={isNativeApp() ? "Arise Health & Fitness is free to use. Todo Super App Unlimited adds Premium, plus the extras in To Do and Notes." : "Arise Health & Fitness is free to use. Todo Super App Unlimited adds Premium with a guest pass for a friend, plus the extras in To Do, Notes and Podster."} />}
     {invite && token && <InviteJoinSheet token={token} code={invite} onClose={() => setInvite(null)} onJoined={() => { setInvite(null); setCoach(true); }} />}
     {coach && <CoachScreen token={token} me={Number(user?.id) || 0} data={data} update={update} list={list} onStart={startNow} onClose={() => setCoach(false)} />}
     {form && <FormCheck onClose={() => setForm(false)} />}

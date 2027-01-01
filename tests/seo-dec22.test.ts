@@ -10,12 +10,12 @@ const read = (p: string) => readFileSync(p, "utf8");
 const server = read("server/index.ts");
 const todoPaths = [...server.split("const TODO_SITEMAP")[1].split("];")[0].matchAll(/\{ path: "([^"]+)"/g)].map((m) => m[1]);
 
-test("Download and the Cooked homepages are in the arisetodo.com sitemap and linked from the homepage footer", () => {
+// Dec 31, 2026, the owner: Cooked Fitness and Cooked PT come out of the homepage footer; Download stays.
+test("Download and the Cooked homepages are in the arisetodo.com sitemap; Download is in the homepage footer, the Cooked pages aren't", () => {
   const home = read("client/public/educator.html");
-  for (const p of ["/download/", "/cooked/", "/cooked-pt/"]) {
-    assert.ok(todoPaths.includes(p), `${p} in sitemap`);
-    assert.ok(home.includes(`class="footer-link" href="${p}"`), `${p} in footer`);
-  }
+  for (const p of ["/download/", "/cooked/", "/cooked-pt/"]) assert.ok(todoPaths.includes(p), `${p} in sitemap`);
+  assert.ok(home.includes('class="footer-link" href="/download/"'), "/download/ in footer");
+  for (const p of ["/cooked/", "/cooked-pt/"]) assert.ok(!home.includes(`class="footer-link" href="${p}"`), `${p} not in footer`);
 });
 
 test("no live page links to a removed page (/for/, /teacher-to-do-app/, /iphone-duo/)", () => {

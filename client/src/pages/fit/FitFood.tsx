@@ -54,6 +54,10 @@ export function AddFood({ token, meal, date, data, update, onClose, say, start, 
   const [camera, setCamera] = useState(false);
   const [code, setCode] = useState("");
   const video = useRef<HTMLVideoElement>(null);
+  // The search box gets the keyboard once the sheet has slid up, without scrolling anything: autoFocus during the
+  // slide made the page and the sheet jump (the owner, Jan 1, 2027: "the page and pop up jumps a lot").
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (tab !== "search") return; const t = window.setTimeout(() => searchBox.current?.focus({ preventScroll: true }), 420); return () => window.clearTimeout(t); }, [tab]);
   useEffect(() => {
     const t = q.trim(); if (tab !== "search" || t.length < 2) { setFound(null); return; }
     const ctrl = new AbortController(); setBusy(true); setErr("");
@@ -95,14 +99,15 @@ export function AddFood({ token, meal, date, data, update, onClose, say, start, 
     </Sheet>;
   }
   return <Sheet title={`${verb} ${MEALS.find((m) => m.id === meal)?.label}`} onClose={onClose} testId="fit-add-food" tall top={<>
-    <Chips label="How to add" value={tab} onChange={(t) => { setTab(t); setErr(""); }} items={[...(aiOff ? [] : [{ id: "ai" as const, label: "AI photo" }]), { id: "search", label: "Search" }, { id: "recent", label: "Recently used" }, { id: "saved", label: "Saved foods" }, { id: "meals", label: "My meals" }, { id: "scan", label: "Barcode" }, { id: "quick", label: "Quick add" }]} />
+    <Chips label="How to add" value={tab} onChange={(t) => { setTab(t); setErr(""); }} items={[{ id: "search", label: "Search" }, { id: "scan", label: "Barcode" }, ...(aiOff ? [] : [{ id: "ai" as const, label: "AI photo" }]), { id: "recent", label: "Recently used" }, { id: "saved", label: "Saved foods" }, { id: "meals", label: "My meals" }, { id: "quick", label: "Quick add" }]} />
     {tab === "search" && <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2" style={{ color: C.dim }} />
-      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, brands and restaurants" className={`${inputCls} pl-10`} style={inputStyle} data-testid="fit-food-search" /></div>}
+      <input ref={searchBox} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, brands and restaurants" className={`${inputCls} pl-10 pr-12`} style={inputStyle} data-testid="fit-food-search" />
+      {/* Barcode right in the search bar, as in the food apps people know (the owner, Jan 1, 2027). */}
+      <button type="button" onClick={() => { setTab("scan"); setErr(""); if (canUseCamera()) setCamera(true); }} aria-label="Scan a barcode" className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-[8px]" style={{ color: C.lime }} data-testid="fit-food-barcode"><ScanLine className="h-5 w-5" /></button></div>}
   </>} footer={tab === "quick" ? <Btn type="submit" form="fit-quick-form" className="w-full" disabled={!(Number(quick.kcal) > 0)} testId="fit-quick-add"><Zap className="h-5 w-5" />Add</Btn> : undefined}>
     {err && <p className="mt-3 rounded-[8px] p-3 text-[14px]" style={{ background: "rgba(255,77,77,.12)", color: "#ff9c9c" }} role="status">{err}</p>}
     {tab === "search" && <>
-      {busy && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" style={{ color: C.dim }} /></div>}
-      <div className="mt-3 space-y-2">{(found || []).map((f, k) => row(fromFound(f), k))}</div>
+      <div className="mt-3 space-y-2" style={{ minHeight: "50vh" }}>{busy && !found?.length && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin" style={{ color: C.dim }} /></div>}{(found || []).map((f, k) => row(fromFound(f), k))}</div>
       {found && !found.length && !busy && <p className="py-8 text-center" style={{ color: C.dim }}>Nothing found. Try another word, or Quick add.</p>}
     </>}
     {tab === "meals" && <div className="mt-3 space-y-2">{(data.savedMeals ?? []).length ? (data.savedMeals ?? []).map((m) => { const t = totals(m.items.map((i) => ({ ...i, id: "", date, meal }))); return <div key={m.id} className="flex items-center gap-2 rounded-[10px] p-3" style={{ background: C.card }}>

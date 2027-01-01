@@ -35,8 +35,8 @@ export default function SpotlightHome(p: {
   return <div ref={bleed} className="spot-home spot-bleed" data-testid="spot-home">
     <section className="spot-band" data-testid="home-greeting">
       <div className="spot-row">
-        <img src="/app-icons/todo.svg" alt="" className="spot-appicon" />
-        <p className="spot-appname">Todo Super App</p>
+        {/* No app icon and name here: the phone already shows which app this is (the owner, Jan 1, 2027: "it's
+            redundant"). The hub pill and the bell stay. */}
         <SpotHubPill label={p.hubLabel} current={p.current} />
         {/* The bell at the top, beside the hub (the owner, Dec 25, 2026: "the notification bell needs to be at the top"). */}
         <span className="spot-bell spot-bell-top" data-testid="spot-bell">{p.bell}</span>

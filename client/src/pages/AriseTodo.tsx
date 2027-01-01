@@ -231,7 +231,7 @@ import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
 // Today's check-ins keep their done list current for reminders (components/daily/useDailyCheckins.ts).
 const DailyDoneSync = lazy(() => import("@/components/daily/WithDaily").then((m) => ({ default: m.SafeDailyDoneSync })));
-// Cooked, Cooked PT, Arise Notes and Podster as plugins inside To Do (each loaded when it's first opened).
+// Cooked, Personal Training, Arise Notes and Podster as plugins inside To Do (each loaded when it's first opened).
 // A plugin by Arise from the server (shared/webPlugins.ts), in its sealed window.
 const MiniAppHost = lazy(() => import("@/components/mini-apps/MiniAppHost"));
 const FitTrackerInDuo = lazy(() => import("@/components/super-apps/CookedInDuo").then((m) => ({ default: m.FitTrackerInDuo })));
@@ -635,7 +635,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       .then(({ ok, d }) => { if (!ok || !d?.feed) return; try { localStorage.setItem(FP_OPEN_KEY, d.feed); } catch { /* opens on their own feed */ } navigate(`${location.split("?")[0] || "/lifehub"}?go=pro&app=family-photos`); })
       .catch(() => { /* the link still works later */ });
   }, [user?.id, token]);
-  // Cooked, Cooked PT, Arise Notes and Podster opened from a link or a notification: the page, episode or
+  // Cooked, Personal Training, Arise Notes and Podster opened from a link or a notification: the page, episode or
   // trainer's invite to open them on (#/to-do?go=podster&s=…&e=…, go=cooked&coach=…, go=arisenotes&page=record).
   const [superStart, setSuperStart] = useState<{ app: SuperAppId; page: string | null; s: string | null; e: string | null; coach: string | null; at: number } | null>(null);
   /** A purchase notification's pop-up to confirm or deny new bank purchases (components/bank/BankReview.tsx). */
@@ -681,7 +681,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
         // "&call=1": a call's notification, or Answer on the ringer: the call opens too.
         if (go === "teamchat") { const c = params.get("c"); if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1"); }
-        // Cooked, Cooked PT, Notes and Podster too (a coach's message, a new episode): turned on if they weren't,
+        // Cooked, Personal Training, Notes and Podster too (a coach's message, a new episode): turned on if they weren't,
         // and opened on the page, episode or trainer's invite the link is about.
         if (isSuperApp(go)) {
           setFamily((f) => (f.sections[go] ? f : { ...f, sections: { ...f.sections, [go]: true } }));
@@ -1809,14 +1809,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     bell={() => bellFor("relative inline-flex items-center justify-center")} onSearch={() => setSearching(true)}
     today={marqueeToday(spotTasksData, currentDay)} todayIso={currentDay}
     onToggle={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }} onTasks={() => goSection("tasks")}
-    apps={sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)}
+    apps={withRemove(sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort))}
     onOpen={(item) => { noteMenuOpen(useHub, item.label); item.onClick(); }}
-    below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>} /> : null;
+    below={() => <>{addPlugins}{homeExtras()}<HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
+    grid={layout.homeGrid ?? null} onGrid={(g) => setLayout({ ...layout, homeGrid: g })} /> : null;
   const familyContent: ReactNode = launcherHome ? launcherHome : marqueeHome ? marqueeHome : shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} spot={familySpot} first={addPlugins} recap={<Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} flush />} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
-    // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
+    // Cooked, Personal Training, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
     : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Personal Trainer Hub"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "arisenotes" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="arisenotes" name="Arise Notes"><Suspense fallback={superWaiting}><NotesInDuo key={startFor("arisenotes")?.at ?? 0} family={family} setFamily={setFamily} night={night} start={startFor("arisenotes")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     // Podcasts and its parts are drawn in the audio plugins' own spot (audioPage, Now Playing, Dec 30, 2026).

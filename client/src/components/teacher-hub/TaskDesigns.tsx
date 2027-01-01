@@ -2,9 +2,10 @@
 // It gets the same props in every hub (TaskDesignParts.tsx), so every hub shows it the same way.
 import { useEffect, useRef, type CSSProperties } from "react";
 import { useMarqueeHere } from "@/lib/useMarqueeHere";
+import { useTileHere } from "@/lib/useTileHere";
 import { TASK_DESIGN_INFO, designTheme, type TaskDesign } from "@shared/taskDesigns";
 import { useNight } from "@/lib/useNight";
-import { TOKENS, tok, type DesignProps } from "./TaskDesignParts";
+import { TILE_TOKENS, TOKENS, tok, type DesignProps } from "./TaskDesignParts";
 import { QuietList } from "./TaskDesignsA";
 import { MarqueeList } from "./TaskDesignMarquee";
 import { MARQUEE_TASK_TOKENS } from "@shared/marquee";
@@ -35,18 +36,20 @@ export function useDesignPage(design: TaskDesign | null, night = false, pageBg?:
 }
 
 export function TaskDesignView({ p: given }: { p: Omit<DesignProps, "night"> }) {
-  const night = useNight(given.hubKey === "work" ? "work" : "life");
-  const p: DesignProps = { ...given, night };
   const box = useRef<HTMLDivElement>(null);
+  // The Tile theme is always dark: Tasks on Tile's own colors, not a white island on its black page.
+  const tile = useTileHere(box);
+  const night = useNight(given.hubKey === "work" ? "work" : "life") || tile;
+  const p: DesignProps = { ...given, night, tile };
   // Marquee draws Tasks its own way (TaskDesignMarquee.tsx), on its black or white page.
   const marquee = useMarqueeHere(box);
   const View = marquee ? MarqueeList : VIEW[p.design];
   const theme = designTheme(p.design, night);
-  const k = tok(theme, night);
-  useDesignPage(p.design, night, marquee ? MARQUEE_TASK_TOKENS[night ? "night" : "day"].bg : undefined);
+  const k = tile ? TILE_TOKENS : tok(theme, night);
+  useDesignPage(p.design, night, marquee ? MARQUEE_TASK_TOKENS[night ? "night" : "day"].bg : tile ? TILE_TOKENS.bg : undefined);
   // By day a design keeps its own colors (index.css: light islands); in night mode it is on its night colors
   // (NIGHT_TOKENS), so it counts as a night design here.
-  return <div ref={box} data-task-design={marquee ? "marquee" : p.design} data-td-theme={night ? "night" : theme} data-light-island={night || theme === "night" ? undefined : ""}
+  return <div ref={box} data-task-design={marquee ? "marquee" : p.design} data-td-theme={night ? "night" : theme} data-td-tile={tile ? "" : undefined} data-light-island={night || theme === "night" ? undefined : ""}
     style={{ "--td-line": k.line, "--td-bg": k.bg, "--td-ink": k.ink } as CSSProperties}><View p={p} /></div>;
 }
 

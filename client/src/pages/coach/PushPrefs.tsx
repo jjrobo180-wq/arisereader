@@ -1,4 +1,4 @@
-// The "From other people" switches in Cooked and Cooked PT's Notifications screens: which alerts the
+// The "From other people" switches in Arise and Personal Training's Notifications screens: which alerts the
 // server sends (messages, check-ins, buddies, groups…). Saved on the server (shared/fitPush.ts), so they
 // hold on every phone the person signs in on.
 import { useEffect, useState } from "react";

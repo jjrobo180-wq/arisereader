@@ -698,12 +698,12 @@ function ParentOverview({ name, token, challenge, go, prizes }: { name: string; 
   const mine = challenge?.mine;
   return <>
     <h1 className="text-[30px] font-black tracking-[-0.02em]">{greeting()}, {name}</h1>
-    {/* A parent account waiting for approval signs in and uses Arise To Do meanwhile; children come once it's approved. */}
+    {/* A parent account waiting for approval signs in and uses Todo Super App meanwhile; children come once it's approved. */}
     {pending && <section role="status" data-testid="parent-pending" className="rounded-[18px] border px-4 py-3.5" style={{ background: "#fff6e0", borderColor: "#f5d48a", color: "#3d2a00" }}>
       <p className="text-[15px] font-extrabold">Your parent account is waiting for approval</p>
-      <p className="mt-1 text-[13.5px] leading-snug">Once it's approved you can add your child here. Until then, Arise To Do is yours to use with this same sign-in.</p>
+      <p className="mt-1 text-[13.5px] leading-snug">Once it's approved you can add your child here. Until then, Todo Super App is yours to use with this same sign-in.</p>
     </section>}
-    {/* Our other app, Arise To Do: the banner, and a sheet once (components/GetTodoFromReader.tsx). */}
+    {/* Our other app, Todo Super App: the banner, and a sheet once (components/GetTodoFromReader.tsx). */}
     <TodoBanner />
     {userId && <TodoSheet userId={userId} />}
     <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
