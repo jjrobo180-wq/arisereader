@@ -222,6 +222,7 @@ import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
 import MarqueeHome from "@/components/marquee/MarqueeHome";
 import { useNightChrome } from "@/lib/nightChrome";
+import QuietHubTitle from "@/components/QuietHubTitle";
 import { marqueeToday } from "@shared/marquee";
 import { mergeOrder } from "@/lib/holdToMove";
 import { launcherNext } from "@shared/launcher";
@@ -263,7 +264,7 @@ import { AriseTips } from "@/components/AriseTips";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useMinWidth } from "@/lib/useMinWidth";
 import { quietMenu } from "@shared/hubLayout";
-import { Search as QuietSearch, Sparkles as QuietSparkles, ChevronDown as QuietDown } from "lucide-react";
+import { Search as QuietSearch, Sparkles as QuietSparkles } from "lucide-react";
 import { lifeAlerts } from "@shared/lifeAlerts";
 import { buildLifeBrief } from "@shared/dailyBrief";
 import { LifeAssistant, type AssistantApp } from "@/components/LifeAssistant";
@@ -2462,10 +2463,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" && !spotTasks ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onScroll={keepMenuStill} onClickCapture={quiet && store ? (e) => { if (!(e.target as HTMLElement).closest?.("[data-testid=\"hub-menu-hide\"]")) setStore(false); } : undefined}>
         {quiet && <QuietMenuResizer />}
         {quiet && <div className="quiet-top" data-testid="quiet-top">
-          <div className="quiet-ws-row"><button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
-            <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
-            <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
-          </button>
+          <div className="quiet-ws-row"><QuietHubTitle mark={hubTitle.slice(0, 1).toUpperCase()} owner={`${(user.displayName || "").split(" ")[0]}’s `} name={hubTitle}
+            current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin} onHome={() => setSection("home")} />
           <HubMenuHide onHide={hubMenu.hide} /></div>
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>

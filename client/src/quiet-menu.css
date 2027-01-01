@@ -817,3 +817,15 @@ span.plm-minus-none { display: inline-block; }
 .tile-hubline > button { color: var(--hub-text, #ffffff) !important; font-size: 15px !important; }
 main[data-tile-phone] { padding-top: 8px !important; }
 main[data-tile-phone] > .mx-auto > .mt-2 { margin-top: 0 !important; }
+/* The hub's name on a computer or an iPad opens the hubs (the owner, Dec 31, 2026; components/QuietHubTitle.tsx): a
+   small card under the name, like the phone menu's drop-down, in the menu's own colors by day and at night. */
+.quiet-ws-box { position: relative; flex: 1; min-width: 0; }
+.quiet-ws-box > .quiet-ws { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; border-radius: 8px; }
+.quiet-ws-box > .quiet-ws:hover { background: rgba(55,53,47,.06); }
+.quiet-ws-box > .quiet-ws[aria-expanded="true"] { background: rgba(55,53,47,.08); }
+.quiet-ws-drop { position: absolute; top: calc(100% - 4px); left: 0; right: -30px; z-index: 80; max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border: 1px solid #e9e9e7; border-radius: 12px; background: #ffffff; color: #37352f; box-shadow: 0 16px 40px rgba(15,15,15,.16); animation: plm-fade .15s ease-out; }
+[data-quiet-night] .quiet-ws-drop, .todo-night .quiet-ws-drop, .hub-night .quiet-ws-drop { border-color: #333333; background: #222222; color: #e9e8ee; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+[data-quiet-night] .quiet-ws-box > .quiet-ws:hover, [data-quiet-night] .quiet-ws-box > .quiet-ws[aria-expanded="true"] { background: rgba(255,255,255,.08); }
+[data-quiet-look="marquee"] .quiet-ws-drop { border-color: var(--mq-line); border-radius: 18px; background: var(--mq-bg); color: var(--mq-ink); font-family: var(--mq-body); }
+[data-quiet-look="lilac"]:not([data-quiet-night]) .quiet-ws-drop { color: var(--lilac-ink); }
+@media (prefers-reduced-motion: reduce) { .quiet-ws-drop { animation: none; } }
