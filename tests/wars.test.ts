@@ -46,21 +46,22 @@ test("the engine: war days, the road to war and the peace", () => {
   assert.equal(FAKE.byId(eventId({ d: "1900-12-01", t: "A fleet sails" }))!.t, "A fleet sails");
 });
 
-test("the engine: real time keeps today's date in each war's own first year", () => {
-  assert.equal(FAKE.realTimeDate("2027-01-01", "2027-01-01"), "1901-01-01", "January 1 is January 1, 1901: the war began in March 1900");
-  assert.equal(FAKE.realTimeDate("2027-03-10", "2027-03-10"), "1900-03-10");
-  assert.equal(FAKE.realTimeDate("2027-01-01", "2028-01-01"), "1902-01-01", "a year later, a year further in");
+test("the engine: day-by-day mode starts on Day 1 regardless of today's date", () => {
+  assert.equal(FAKE.realTimeDate("2027-01-01", "2027-01-01"), "1900-03-10", "starting January 1 begins on Day 1 (March 10, 1900)");
+  assert.equal(FAKE.realTimeDate("2027-01-01", "2027-01-02"), "1900-03-11", "next real day is Day 2");
+  assert.equal(FAKE.realTimeDate("2027-01-01", "2027-01-10"), "1900-03-19", "10th day is Day 10");
   assert.equal(FAKE.realTimeDate("2027-01-01", "2030-01-01"), "1902-06-30", "stops at the end");
-  assert.equal(realTimeLine({ start: "1900-03-10" }), "January 1 is January 1, 1901");
+  assert.equal(FAKE.realTimeDate(FAKE.startFor("1900-12-01", "2027-01-01"), "2027-01-01"), "1900-12-01", "jump to any day");
+  assert.equal(realTimeLine({ start: "1900-03-10" }), "Day 1 is March 10, 1900");
 });
 
-test("each war: its dates, and real time's line from its own start", () => {
+test("each war: its dates, and Day 1 line from its own start", () => {
   const want: Record<string, [string, string, string]> = {
-    ww2: ["1939-09-01", "1945-09-02", "January 1 is January 1, 1940"],
-    ww1: ["1914-07-28", "1918-11-11", "January 1 is January 1, 1915"],
-    civilwar: ["1861-04-12", "1865-05-26", "January 1 is January 1, 1862"],
-    koreanwar: ["1950-06-25", "1953-07-27", "January 1 is January 1, 1951"],
-    vietnamwar: ["1955-11-01", "1975-04-30", "January 1 is January 1, 1956"],
+    ww2: ["1939-09-01", "1945-09-02", "Day 1 is September 1, 1939"],
+    ww1: ["1914-07-28", "1918-11-11", "Day 1 is July 28, 1914"],
+    civilwar: ["1861-04-12", "1865-05-26", "Day 1 is April 12, 1861"],
+    koreanwar: ["1950-06-25", "1953-07-27", "Day 1 is June 25, 1950"],
+    vietnamwar: ["1955-11-01", "1975-04-30", "Day 1 is November 1, 1955"],
   };
   assert.deepEqual(WAR_LIST.map((w) => w.id), Object.keys(want));
   for (const w of WAR_LIST) {
@@ -72,6 +73,13 @@ test("each war: its dates, and real time's line from its own start", () => {
   assert.equal(new Set(WAR_LIST.map((w) => w.checkin)).size, 5);
   assert.equal(warOfKey("wartime")!.id, "ww2", "World War II keeps its ids");
   assert.equal(warOfCheckin("custom:ww1")!.key, "ww1");
+  // Setup cards show two distinct options: same calendar date vs Day 1, Day 2, Day 3…
+  const ui = read("client/src/components/Wartime.tsx");
+  assert.match(ui, /\["date", "Same date, every year"/);
+  assert.match(ui, /\["real", "Day by day, from Day 1"/);
+  assert.doesNotMatch(ui, /Real time, on today's date/);
+  assert.match(ui, /Start on Day 1/);
+  assert.match(ui, /Start over at Day 1 today/);
 });
 
 test("each war's library on the engine: real dates, known fronts, every day of the war in one stretch", async () => {
@@ -88,10 +96,10 @@ test("each war's library on the engine: real dates, known fronts, every day of t
     assert.equal(E.PHASES[0].from, w.start, w.id);
     assert.equal(E.PHASES[E.PHASES.length - 1].to, w.end, w.id);
     for (let i = 1; i < E.PHASES.length; i++) assert.equal(E.PHASES[i].from, addDays(E.PHASES[i - 1].to, 1), `${w.id}: ${E.PHASES[i].title}`);
-    // Real time on New Year's Day: January 1 in the war's first year that has it, then a year further each year.
-    const y = firstYearOf(w, "01-01");
-    assert.equal(E.realTimeDate("2027-01-01", "2027-01-01"), `${y}-01-01`, w.id);
-    assert.equal(E.realTimeDate("2027-01-01", "2028-03-15"), `${y + 1}-03-15` <= w.end ? `${y + 1}-03-15` : w.end, w.id);
+    // Day-by-day mode starts on Day 1 (w.start), regardless of today's date, and advances one day at a time.
+    assert.equal(E.realTimeDate("2027-01-01", "2027-01-01"), w.start, w.id);
+    assert.equal(E.realTimeDate("2027-01-01", "2027-01-02"), addDays(w.start, 1), w.id);
+    assert.equal(E.realTimeDate("2027-01-01", "2027-01-31"), addDays(w.start, 30), w.id);
     assert.equal(E.realTimeDate("2027-01-01", "2060-01-01"), w.end, w.id);
     // Every war year has every day of its war in it.
     for (let d = w.start; d <= w.end; d = addDays(d, 11)) assert.ok(E.storyOf(d)?.phase, `${w.id} ${d}`);

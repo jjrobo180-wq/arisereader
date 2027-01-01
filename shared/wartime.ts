@@ -1,6 +1,6 @@
 // Wartime: relive World War II on the same day it happened. On November 29 it tells November 29 in 1939, 1940,
-// 1941 and on; in real-time mode the war date always has today's date (January 1 is January 1, 1940), and it moves
-// a day every real day and a year every real year, whether or not the app was opened. Everything here is
+// 1941 and on; or in day-by-day mode it starts on Day 1 (September 1, 1939) and moves forward one war day per real
+// day (Day 1, Day 2, Day 3…), independent of today's calendar date. Everything here is
 // plain logic over the library (shared/wartimeEvents.ts), so the app, the server and the tests agree.
 // Drawn by client/src/components/Wartime.tsx (LifeHub, FamilyHub and WorkHub); the profile is kept on the
 // account by server/wartime.ts.

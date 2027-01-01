@@ -1,7 +1,7 @@
 // The History plugins (shared/warList.ts): World War II (LifeHub and FamilyHub section "wartime", WorkHub tab "wartime"),
 // World War I ("ww1"), the Civil War ("civilwar"), the Korean War ("koreanwar") and the Vietnam War ("vietnamwar"), one
 // screen for all of them: `war` says which. Relive the war on the same day it happened. Today, the same date in every
-// year of the war, told as a story you tap through; or real-time mode, where the war date always has today's date.
+// year of the war, told as a story you tap through; or day-by-day mode, starting on Day 1 regardless of today's date.
 // Every front on this date, where it falls in the war, a calendar of the days you've relived, and a journal. The day's
 // reminder is a check-in in the hub's daily list (shared/wartime.ts withWarCheckin), so it reminds, sits in Today and
 // ticks itself off when the story is read. The profile is kept on this device and on the account (server/wartime.ts),
@@ -13,7 +13,7 @@ import { Bookmark, BookmarkCheck, CalendarDays, ChevronLeft, ChevronRight, Flag,
 import { API_BASE } from "@/lib/queryClient";
 import type { DailySettings } from "@shared/dailySettings";
 import { cleanWarProfile, mergeWarProfiles, newWarProfile, streak, tickWarCheckin, withWarCheckin, type Mode, type WarProfile } from "@shared/wartime";
-import { eventId, fmt, longDate, monthDay, monthName, shortDate, type Level, type War, type WarEvent, type YearStory } from "@shared/warEngine";
+import { addDays, eventId, fmt, longDate, monthDay, monthName, shortDate, type Level, type War, type WarEvent, type YearStory } from "@shared/warEngine";
 import { firstYearOf, realTimeLine, type WarId } from "@shared/warList";
 import { warDef, type WarDef } from "@shared/wars";
 import { photoCredit, textKey, type WarPhoto } from "@shared/warPhotos";
@@ -243,7 +243,7 @@ function WarPage({ say, token, userId, today, daily, setDaily, war = "ww2" }: Pr
     <Shell>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[12px] font-bold uppercase tracking-[.08em] text-slate-500">{real ? `Real time · ${dayOf(E, realDate)}` : view === today ? `${d.short.replace(/^the /, "The ")}, today` : "Any day"}</p>
+          <p className="text-[12px] font-bold uppercase tracking-[.08em] text-slate-500">{real ? `Day by day · ${dayOf(E, realDate)} of ${fmt(E.DAYS)}` : view === today ? `${d.short.replace(/^the /, "The ")}, today` : "Any day"}</p>
           <h1 className="mt-1 text-[30px] font-extrabold leading-[1.08] text-slate-900">{real ? longDate(realDate) : <>{monthDay(view)}<br />during the war</>}</h1>
         </div>
         <div className="flex shrink-0 gap-1.5">
@@ -262,7 +262,7 @@ function WarPage({ say, token, userId, today, daily, setDaily, war = "ww2" }: Pr
       </div>
 
       <div className="mt-4">
-        {tab === "today" && (story ? <TodayTab c={ctx} real={real} stories={stories} story={story} pick={setYear} relived={relivedToday} saved={p.saved} onRead={() => setReading(story)} onSave={toggleSave} p={p} today={today} life={life} /> : <Empty>No war day here.</Empty>)}
+        {tab === "today" && (story ? <TodayTab c={ctx} real={real} stories={stories} story={story} pick={setYear} onJump={(warDate) => setSettingsP({ start: E.startFor(warDate, today) })} relived={relivedToday} saved={p.saved} onRead={() => setReading(story)} onSave={toggleSave} p={p} today={today} life={life} /> : <Empty>No war day here.</Empty>)}
         {tab === "fronts" && <Fronts c={ctx} date={real ? realDate : view} real={real} level={level} groups={fronts} saved={p.saved} onSave={toggleSave} />}
         {tab === "timeline" && <Timeline c={ctx} at={story?.date || realDate || E.START} level={level} />}
         {tab === "calendar" && <Calendar c={ctx} relived={p.relived} today={today} level={level} />}
@@ -298,16 +298,21 @@ function Pill({ c, on, onClick, children, role, wide, tight }: { c: Ctx; on: boo
 const RedButton = ({ c, onClick, children, testId, className = "" }: { c: Ctx; onClick: () => void; children: ReactNode; testId?: string; className?: string }) =>
   <button type="button" onClick={onClick} data-testid={testId} className={`min-h-12 w-full rounded-2xl text-[15.5px] font-bold ${className}`} style={{ ...W, background: c.RED }}>{children}</button>;
 
-function TodayTab({ c, real, stories, story, pick, relived, saved, onRead, onSave, p, today, life }: { c: Ctx; real: boolean; stories: YearStory[]; story: YearStory; pick: (y: number) => void; relived: boolean; saved: string[]; onRead: () => void; onSave: (e: WarEvent) => void; p: WarProfile; today: string; life: DayLife }) {
+function TodayTab({ c, real, stories, story, pick, onJump, relived, saved, onRead, onSave, p, today, life }: { c: Ctx; real: boolean; stories: YearStory[]; story: YearStory; pick: (y: number) => void; onJump: (warDate: string) => void; relived: boolean; saved: string[]; onRead: () => void; onSave: (e: WarEvent) => void; p: WarProfile; today: string; life: DayLife }) {
   const { E, RED } = c;
   const ev = story.events[0];
   const lead = ev ?? story.near?.ev;
   const s = streak(p.relived, today);
+  const wDay = E.warDay(story.date) ?? 1;
   // Up to seven years fit in a row; a longer war (Vietnam's twenty) scrolls.
   const many = stories.length > 7;
   return <div>
-    {!real && <div className={`flex gap-1.5 ${many ? "-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" : ""}`} role="group" aria-label="Year">
+    {!real ? <div className={`flex gap-1.5 ${many ? "-mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" : ""}`} role="group" aria-label="Year">
       {stories.map((x) => <div key={x.year} className={many ? "shrink-0" : "flex-1"}><Pill c={c} wide={!many} tight={!many} on={x.year === story.year} onClick={() => pick(x.year)}>{x.year}</Pill></div>)}
+    </div> : <div className="flex items-center justify-between gap-2" role="group" aria-label="Day of the war">
+      <button type="button" disabled={wDay <= 1} onClick={() => onJump(addDays(story.date, -1))} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 text-[13.5px] font-bold text-slate-700 disabled:opacity-40"><ChevronLeft className="h-4 w-4" aria-hidden />{wDay <= 1 ? "Prev" : `Day ${fmt(wDay - 1)}`}</button>
+      <span className="text-[13px] font-bold text-slate-600">Day {fmt(wDay)} of {fmt(E.DAYS)}</span>
+      <button type="button" disabled={wDay >= E.DAYS} onClick={() => onJump(addDays(story.date, 1))} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-white px-3.5 text-[13.5px] font-bold text-slate-700 disabled:opacity-40">{wDay >= E.DAYS ? "End" : `Day ${fmt(wDay + 1)}`}<ChevronRight className="h-4 w-4" aria-hidden /></button>
     </div>}
     <div className="mt-4 overflow-hidden rounded-[20px] border border-slate-200 bg-white">
       <Cover photo={firstPhoto(c.photos, wantEvent(lead), wantPhase(story))} cover={coverOf(c.d, lead?.f)} className="h-[230px]">
@@ -539,7 +544,7 @@ function ModeCards({ c, today, mode, onPick }: { c: Ctx; today: string; mode: Mo
   const years = [y, y + 1, y + 2].filter((x) => x <= last);
   const opts: [Mode, string, string][] = [
     ["date", "Same date, every year", `On ${monthDay(today)}, see what happened on ${monthDay(today)} in ${years.join(", ")}${y + 2 < last ? " and on" : ""}.`],
-    ["real", "Real time, on today's date", `Live the war on the same date as today, one day at a time: ${realTimeLine(c.d)}, and each year you move a year further through the war.`],
+    ["real", "Day by day, from Day 1", `Relive ${c.d.short} in order—Day 1, Day 2, Day 3—no matter today's date. ${realTimeLine(c.d)} (${fmt(c.E.DAYS)} days total).`],
   ];
   return <div className="space-y-2">{opts.map(([v, t, b]) => <button key={v} type="button" onClick={() => onPick(v)} aria-pressed={mode === v} className="block w-full rounded-2xl border bg-white p-4 text-left" style={{ borderColor: mode === v ? c.RED : undefined, borderWidth: mode === v ? 2 : 1 }}><span className="block text-[15px] font-bold text-slate-900">{t}</span><span className="mt-1 block text-[13.5px] leading-relaxed text-slate-600">{b}</span></button>)}</div>;
 }
@@ -550,11 +555,11 @@ function Setup({ c, p, today, onDone }: { c: Ctx; p: WarProfile; today: string; 
   const [time, setTime] = useState(p.time || "07:00");
   return <div>
     <h1 className="text-[30px] font-extrabold leading-tight text-slate-900">Relive {c.d.short}</h1>
-    <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{fmt(c.E.DAYS)} days, told on the date they happened. Today, {monthDay(today)}, in every year of the war.</p>
+    <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{fmt(c.E.DAYS)} days of {c.d.short}. Follow today's date across every year of the war, or relive it in order from Day 1.</p>
     <Label>How to follow it</Label><ModeCards c={c} today={today} mode={mode} onPick={setMode} />
     <Label>How much detail</Label><Choices c={c} value={level} options={[["family", "Family-friendly"], ["full", "Full history"]]} onPick={setLevel} />
     <Label>Send me the day's story at</Label><Choices c={c} value={time} options={TIMES} onPick={setTime} />
-    <RedButton c={c} onClick={() => onDone({ mode, level, time, start: mode === "real" ? today : p.start || today })} testId="wartime-start" className="mt-6">{mode === "date" ? `Start with ${monthDay(today)}` : `Start on ${monthDay(today)}`}</RedButton>
+    <RedButton c={c} onClick={() => onDone({ mode, level, time, start: mode === "real" ? today : p.start || today })} testId="wartime-start" className="mt-6">{mode === "date" ? `Start with ${monthDay(today)}` : "Start on Day 1"}</RedButton>
   </div>;
 }
 
@@ -565,7 +570,7 @@ function SettingsSheet({ c, p, today, onClose, onMode, onLevel, onTime, canRemin
       <div className="flex items-center justify-between"><h2 className="text-[22px] font-extrabold text-slate-900">Settings</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700"><X className="h-5 w-5" /></button></div>
       <Label>How to follow it</Label><ModeCards c={c} today={today} mode={p.mode} onPick={(m) => onMode(m, m === "real" && !p.start ? today : undefined)} />
       {p.mode === "real" && <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => onMode("real", today)} className={plain}>Start over in {firstYearOf(c.d, today.slice(5))}</button>
+        <button type="button" onClick={() => onMode("real", today)} className={plain}>Start over at Day 1 today</button>
       </div>}
       <Label>How much detail</Label><Choices c={c} value={p.level} options={[["family", "Family-friendly"], ["full", "Full history"]]} onPick={onLevel} />
       <Label>Send me the day's story at</Label>

@@ -61,10 +61,8 @@ export const firstYearOf = (w: Pick<WarMeta, "start">, md: string) => {
   const y = +w.start.slice(0, 4);
   return `${y}-${md}` >= w.start ? y : y + 1;
 };
-/** Real-time mode, in a line: "January 1 is January 1, 1940". */
-export const realTimeLine = (w: Pick<WarMeta, "start">, md = "01-01") => {
-  const day = `${MONTHS[+md.slice(0, 2) - 1]} ${+md.slice(3, 5)}`;
-  return `${day} is ${day}, ${firstYearOf(w, md)}`;
-};
+/** Day-by-day mode, in a line: "Day 1 is September 1, 1939". */
+export const realTimeLine = (w: Pick<WarMeta, "start">) =>
+  `Day 1 is ${MONTHS[+w.start.slice(5, 7) - 1]} ${+w.start.slice(8, 10)}, ${w.start.slice(0, 4)}`;
 /** "1914 to 1918" */
 export const warYears = (w: Pick<WarMeta, "start" | "end">) => `${w.start.slice(0, 4)} to ${w.end.slice(0, 4)}`;
