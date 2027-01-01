@@ -23,7 +23,20 @@ export type Sleep = { goalH: number; nights: SleepNight[]; asleepAt?: number; na
   /** Nights the morning check-in was dismissed (date keys), so it doesn't ask again. */
   skipped?: string[];
   /** A wind-down routine: its steps, and which were done on which evening (shared/sleepInsights.ts). */
-  routine?: string[]; routineDone?: { date: string; idx: number[] }[] };
+  routine?: string[]; routineDone?: { date: string; idx: number[] }[];
+  /** How the person tracks their sleep, picked first (the owner, Jan 1, 2027: "a user should be able to choose how to track
+   *  their sleep and it should be explained correctly and easier and be one of the first things they see"). */
+  track?: SleepTrack };
+export type SleepTrack = "watch" | "tap" | "bed" | "morning" | "manual";
+/** The ways to track, in plain words (pages/fit/QuietSleep.tsx's first screen and its Change sheet). */
+export const SLEEP_TRACKS: { id: SleepTrack; name: string; short: string; line: string; tag: string }[] = [
+  { id: "watch", name: "Apple Watch or Health", short: "Apple Watch", line: "Automatic. Wear it to bed; each night comes in with deep, core and REM sleep.", tag: "Most accurate" },
+  { id: "tap", name: "Tap when you go to bed", short: "tapping", line: "Tap Going to bed at night and I'm up when you wake.", tag: "Simple" },
+  { id: "bed", name: "Phone on the bed", short: "your phone on the bed", line: "Your phone on the mattress feels how you move and wakes you gently.", tag: "Smart alarm" },
+  { id: "morning", name: "Ask me each morning", short: "a morning check-in", line: "We guess from your phone use; you fix the times if needed.", tag: "Least effort" },
+  { id: "manual", name: "I'll type it in", short: "typing it in", line: "Add your bedtime and wake time yourself.", tag: "" },
+];
+const TRACKS = SLEEP_TRACKS.map((t) => t.id);
 
 export const SLEEP_MAX = 400;
 const MIN_MS = 30 * 60_000, MAX_MS = 20 * 3_600_000;
@@ -62,7 +75,8 @@ export function cleanSleep(raw: any): Sleep | undefined {
   const rdone = (Array.isArray(raw.routineDone) ? raw.routineDone : []).filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && Array.isArray(x.idx))
     .map((x: any) => ({ date: String(x.date), idx: [...new Set((x.idx as unknown[]).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 12))] as number[] })).slice(-60);
   if (routine.length && rdone.length) out.routineDone = rdone;
-  if (!nights.length && !out.asleepAt && out.goalH === 8 && !naps.length && !out.schedule && !out.remind && !routine.length) return undefined;
+  if (TRACKS.includes(raw.track)) out.track = raw.track;
+  if (!nights.length && !out.asleepAt && out.goalH === 8 && !naps.length && !out.schedule && !out.remind && !routine.length && !out.track) return undefined;
   return out;
 }
 

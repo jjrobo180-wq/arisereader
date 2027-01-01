@@ -4,10 +4,12 @@
 // add, chronotype, social jet lag, regularity, sleep debt, a bedtime calculator from sleep cycles, a wind-down
 // routine, a month calendar of scores, notes and dreams. Every setting is here too: goal, schedule and reminders,
 // Apple Health, the phone-down guess and the routine. The standalone Arise app keeps its own look (FitSleep.tsx).
+// The first thing it asks is how you want to track your sleep (TrackChooser, the owner's pick of the Jan 1, 2027
+// prototype), and Last night shows only last night, how rested you feel and the one button your way of tracking needs.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BedDouble, ChevronLeft, ChevronRight, Moon, Pause, Play, Settings, Sun, Trash2, Waves, Wind } from "lucide-react";
+import { BedDouble, Check, ChevronLeft, ChevronRight, Moon, Pause, Pencil, Play, Settings, Sun, Trash2, Watch, Waves, Wind } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
-import { SOURCE_NAME, addNap, addNight, clockOf, emptySleep, lastDays, nightHours, rateNight, scoreWord, sleepScore, sleepStats, type Sleep, type SleepNight } from "@shared/fitSleep";
+import { SLEEP_TRACKS, SOURCE_NAME, addNap, addNight, clockOf, emptySleep, lastDays, nightHours, rateNight, scoreWord, sleepScore, sleepStats, type Sleep, type SleepNight, type SleepTrack } from "@shared/fitSleep";
 import { DEFAULT_ROUTINE, SLEEP_TAGS, bedtimesFor, bestWorst, chronotype, monthScores, regularity, routineStreak, routineToday, scoreTrend, setNightNote, sleepDebt,
   sleepWidget, socialJetLag, tagImpact, tagName, toggleNightTag, toggleRoutine, tonight, wakeTimesFrom, weekRead } from "@shared/sleepInsights";
 import { QpBar, QpButton, QpCard, QpCheck, QpChips, QpEmpty, QpField, QpHead, QpIconButton, QpPage, QpRing, QpRow, QpSection, QpSheet, QpStat, QpSwitch, QpTabs, QpTag } from "@/components/quiet-plugin/QuietKit";
@@ -21,7 +23,9 @@ import "./quietSleep.css";
 import { haptic } from "./fitUi";
 import type { Update } from "./fitStore";
 
-type Tab = "today" | "trends" | "insights" | "tonight" | "history";
+// Three pages (the owner, Jan 1, 2027: "make the sleep plugin more simple … this entire plugin looks messy"): last
+// night, the week (trends, insights and every night) and tonight.
+type Tab = "today" | "week" | "tonight";
 const pad = (n: number) => String(n).padStart(2, "0");
 const toInput = (t: number) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -74,16 +78,46 @@ export function QuietSleep({ data, update, say, onBreathe, guess, onSkipGuess, o
 
   const last = sleep.nights[sleep.nights.length - 1];
   const trend = scoreTrend(data.sleep, 7);
+  const [choosing, setChoosing] = useState(false);
+  const way = SLEEP_TRACKS.find((t) => t.id === sleep.track);
+  /** Picking how to track: saved, and the way set up (Apple Health connected, the morning check-in on). */
+  const pickTrack = async (t: SleepTrack) => {
+    set((x) => ({ ...x, track: t }));
+    setChoosing(false);
+    if (t === "morning") setPhoneGuessOn(true);
+    if (t === "watch" && native) {
+      setSyncing(true);
+      try { await connectHealth(); const n = await syncHealthSleep(update); say(n ? `Got ${n} night${n === 1 ? "" : "s"} from Apple Health.` : "Connected. Nights will come in from Apple Health."); }
+      catch (e: any) { say(e?.message || "Couldn't connect Apple Health. You can try again in Settings."); } finally { setSyncing(false); }
+    }
+    if (t === "bed") lab("pillow");
+  };
+
+  // First: how do you want to track your sleep?
+  if (!sleep.track && !sleep.nights.length) return <QpPage testId="quiet-sleep">
+    {onClose && <QpHead title="Sleep" actions={<QpIconButton onClick={onClose} label="Back"><ChevronLeft size={18} /></QpIconButton>} />}
+    <TrackChooser first onPick={(t) => void pickTrack(t)} />
+    {sheet === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setSheet("")} />}
+  </QpPage>;
+
+  // The one main button, for the way you track.
+  const main = sleep.asleepAt ? null
+    : way?.id === "tap" || !way ? <QpButton kind="main" big wide onClick={start} testId="qs-start"><Moon size={16} />Going to bed</QpButton>
+    : way.id === "bed" ? <QpButton kind="main" big wide onClick={() => lab("pillow")} testId="qs-pillow-start"><BedDouble size={16} />Start with my phone on the bed</QpButton>
+    : way.id === "manual" ? <QpButton kind="main" big wide onClick={() => setSheet("log")} testId="qs-log-open">Log a night</QpButton>
+    : null;
   return <QpPage testId="quiet-sleep">
-    <QpHead trail="Sleep Score" title="Sleep" sub={weekRead(data.sleep)}
-      actions={<>
-        {onClose && <QpIconButton onClick={onClose} label="Back"><ChevronLeft size={18} /></QpIconButton>}
-        <QpIconButton onClick={() => setSheet("settings")} label="Sleep settings" testId="qs-settings-open"><Settings size={17} /></QpIconButton>
-      </>} />
+    {/* Inside a hub, the hub's own title ("Sleep Score") is the only title (it said Sleep Score, then Sleep, twice):
+        here is just how you track, with Change, and the settings. */}
+    {(() => {
+      const wayLine = <span data-testid="qs-way">Tracking with {way ? way.short : "the Going to bed button"} · <button type="button" className="qp-link" onClick={() => setChoosing(true)} data-testid="qs-way-change">Change</button></span>;
+      const gear = <QpIconButton onClick={() => setSheet("settings")} label="Sleep settings" testId="qs-settings-open"><Settings size={17} /></QpIconButton>;
+      return onClose ? <QpHead title="Sleep" sub={wayLine} actions={<><QpIconButton onClick={onClose} label="Back"><ChevronLeft size={18} /></QpIconButton>{gear}</>} />
+        : <div className="qs-wayrow" style={{ display: "flex", alignItems: "center", gap: 10, margin: "2px 0 6px" }}><p className="qp-muted" style={{ flex: 1, margin: 0, fontSize: 15 }}>{wayLine}</p>{gear}</div>;
+    })()}
     <QpTabs value={tab} onChange={setTab} label="Sleep pages" tabs={[
-      { id: "today", label: "Today", testId: "qs-tab-today" }, { id: "trends", label: "Trends", testId: "qs-tab-trends" },
-      { id: "insights", label: "Insights", testId: "qs-tab-insights" }, { id: "tonight", label: "Tonight", testId: "qs-tab-tonight" },
-      { id: "history", label: "History", count: sleep.nights.length || undefined, testId: "qs-tab-history" }]} />
+      { id: "today", label: "Last night", testId: "qs-tab-today" }, { id: "week", label: "Week", testId: "qs-tab-week" },
+      { id: "tonight", label: "Tonight", testId: "qs-tab-tonight" }]} />
 
     {tab === "today" && <>
       {!sleep.asleepAt && guess && <CheckIn guess={guess} update={update} say={say} onSkip={() => onSkipGuess?.()} />}
@@ -93,35 +127,38 @@ export function QuietSleep({ data, update, say, onBreathe, guess, onSkipGuess, o
             <p className="qs-big">{hm(Math.max(0, now - sleep.asleepAt) / 3_600_000)}</p>
             <p className="qp-muted">Asleep since {clock(sleep.asleepAt)}</p>
             <div style={{ display: "flex", gap: 8, marginTop: 16, justifyContent: "center" }}>
-              <QpButton kind="main" big onClick={awake} testId="qs-awake"><Sun size={16} />I'm awake</QpButton>
-              <QpButton big onClick={cancel}>Cancel</QpButton>
+              <QpButton kind="main" big onClick={awake} testId="qs-awake"><Sun size={16} />I'm up</QpButton>
+              <QpButton big onClick={cancel}>Undo</QpButton>
             </div>
           </QpCard>
-        : <LastNight night={last} sleep={sleep} update={update} onEdit={() => last && setEditing(last)} />}
-      {!sleep.asleepAt && <div className="qs-actions">
-        <QpButton kind="main" big onClick={start} testId="qs-start"><Moon size={16} />Going to sleep</QpButton>
-        <QpButton big onClick={() => setSheet("log")} testId="qs-log-open">Log a night</QpButton>
-        <QpButton big onClick={() => setSheet("nap")} testId="qs-nap-open">Log a nap</QpButton>
-      </div>}
-      {syncing && <p className="qp-muted" style={{ marginTop: 8, fontSize: 12 }}>Checking Apple Health…</p>}
-      {!sleep.schedule && <button type="button" className="qp-note" style={{ marginTop: 14, width: "100%", textAlign: "left" }} onClick={() => setSheet("settings")} data-testid="qs-remind-setup">
-        <b>Set a bedtime and wake time.</b> You'll get a wind-down nudge, a bedtime reminder and a one-tap check-in each morning.</button>}
-      <div className="qp-grid is-4" style={{ marginTop: 18 }}>
+        : <LastNight night={last} sleep={sleep} update={update} onEdit={() => last && setEditing(last)} way={way?.id} />}
+      {main && <div style={{ marginTop: 14 }}>{main}</div>}
+      {!sleep.asleepAt && <p className="qs-more" style={{ marginTop: 12, display: "flex", gap: 16, justifyContent: "center", fontSize: 14 }}>
+        {way?.id !== "manual" && <button type="button" className="qp-link" onClick={() => setSheet("log")} data-testid="qs-log-night">Log a night</button>}
+        <button type="button" className="qp-link" onClick={() => setSheet("nap")} data-testid="qs-nap-open">Log a nap</button></p>}
+      {syncing && <p className="qp-muted" style={{ marginTop: 8, fontSize: 12, textAlign: "center" }}>Checking Apple Health…</p>}
+    </>}
+
+    {/* The week: the numbers, trends and insights, then every night (they were three tabs). */}
+    {tab === "week" && <>
+      <div className="qp-grid is-4" style={{ marginTop: 14 }} data-testid="qs-week-stats">
         <QpStat label="7-night score" value={trend ? trend.now : "–"} note={trend?.before != null ? `${trend.now - trend.before >= 0 ? "+" : ""}${trend.now - trend.before} vs week before` : "average"} />
         <QpStat label="Average" value={(() => { const st = sleepStats(data.sleep, 7); return st.n ? hm(st.avg) : "–"; })()} note={`goal ${sleep.goalH}h`} />
         <QpStat label="Sleep debt" value={sleep.nights.length ? `${sleepDebt(data.sleep, 7)}h` : "–"} note="last 7 nights" />
         <QpStat label="Regularity" value={regularity(data.sleep) ?? "–"} note="out of 100" />
       </div>
-      <QpSection title="Last 7 nights"><QpCard><Bars sleep={data.sleep} days={7} /></QpCard></QpSection>
+      <Trends data={data} onPick={(n) => setEditing(n)} />
+      <Insights data={data} />
+      <QpSection title="Every night" testId="qs-history-section"><History sleep={sleep} onPick={setEditing} /></QpSection>
+      <p className="qp-muted" style={{ fontSize: 12, marginTop: 24 }}>Most adults do best with 7 to 9 hours. The score weighs hours against your goal (60), deep and REM sleep or how rested you felt (25) and a steady bedtime (15). Not a medical measure.</p>
+    </>}
+    {tab === "tonight" && <>
+      {!sleep.schedule && <button type="button" className="qp-note" style={{ marginTop: 14, width: "100%", textAlign: "left" }} onClick={() => setSheet("settings")} data-testid="qs-remind-setup">
+        <b>Set a bedtime and wake time.</b> You'll get a wind-down nudge, a bedtime reminder and a one-tap check-in each morning.</button>}
+      <Tonight data={data} set={set} onBreathe={onBreathe} onSounds={() => lab("sounds")} onPillow={() => lab("pillow")} plus={plus} />
     </>}
 
-    {tab === "trends" && <Trends data={data} onPick={(n) => setEditing(n)} />}
-    {tab === "insights" && <Insights data={data} />}
-    {tab === "tonight" && <Tonight data={data} set={set} onBreathe={onBreathe} onSounds={() => lab("sounds")} onPillow={() => lab("pillow")} plus={plus} />}
-    {tab === "history" && <History sleep={sleep} onPick={setEditing} />}
-
-    <p className="qp-muted" style={{ fontSize: 12, marginTop: 24 }}>Most adults do best with 7 to 9 hours. The score weighs hours against your goal (60), deep and REM sleep or how rested you felt (25) and a steady bedtime (15). Not a medical measure.</p>
-
+    {choosing && <QpSheet title="How you track" onClose={() => setChoosing(false)} testId="qs-way-sheet"><TrackChooser now={sleep.track} onPick={(t) => void pickTrack(t)} /></QpSheet>}
     {sheet === "log" && <NightSheet data={data} update={update} say={say} onClose={() => setSheet("")} />}
     {editing && <NightSheet night={editing} data={data} update={update} say={say} onClose={() => setEditing(null)} />}
     {sheet === "nap" && <NapSheet update={update} say={say} onClose={() => setSheet("")} />}
@@ -129,6 +166,30 @@ export function QuietSleep({ data, update, say, onBreathe, guess, onSkipGuess, o
     {sheet === "sounds" && <QuietSounds onClose={() => setSheet("")} />}
     {sheet === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setSheet("")} />}
   </QpPage>;
+}
+
+const TRACK_ICON: Record<SleepTrack, ReactNode> = { watch: <Watch size={19} />, tap: <Moon size={19} />, bed: <BedDouble size={19} />, morning: <Sun size={19} />, manual: <Pencil size={18} /> };
+/** How do you want to track your sleep? Four ways in one plain sentence each, and typing nights in yourself. First on a new
+ *  Sleep, and again from "Change" under the title (where the nights you have stay). */
+function TrackChooser({ first, now, onPick }: { first?: boolean; now?: SleepTrack; onPick: (t: SleepTrack) => void }) {
+  const [pick, setPick] = useState<SleepTrack>(now ?? "watch");
+  const main = SLEEP_TRACKS.filter((t) => t.id !== "manual");
+  const chosen = SLEEP_TRACKS.find((t) => t.id === pick)!;
+  return <div className="qs-track" data-testid="qs-track">
+    {first && <><p className="qp-label" style={{ margin: "4px 0 2px" }}>Welcome to Sleep</p>
+      <h2 className="qs-track-q">How do you want to track your sleep?</h2></>}
+    <p className="qp-muted" style={{ fontSize: 14, margin: "4px 0 12px" }}>{first ? "Pick one. Every way gives you a sleep score, and you can change it any time." : "Your nights stay when you switch. New nights come in the new way."}</p>
+    <div role="radiogroup" aria-label="How to track your sleep" style={{ display: "grid", gap: 8 }}>
+      {(first ? main : SLEEP_TRACKS).map((t) => <button key={t.id} type="button" role="radio" aria-checked={pick === t.id} onClick={() => { haptic("light"); setPick(t.id); }}
+        className={`qs-way ${pick === t.id ? "is-on" : ""}`} data-testid={`qs-way-${t.id}`}>
+        <span className="qs-way-icon" aria-hidden="true">{TRACK_ICON[t.id]}</span>
+        <span className="qs-way-text"><span className="qs-way-name">{t.name}{t.tag && <span className="qs-way-tag">{t.tag}</span>}</span><span className="qs-way-line">{t.line}</span></span>
+        <span className="qs-way-dot" aria-hidden="true">{pick === t.id && <Check size={14} strokeWidth={3} />}</span>
+      </button>)}
+    </div>
+    {first && <p style={{ textAlign: "center", marginTop: 10 }}><button type="button" className="qp-link" onClick={() => onPick("manual")} data-testid="qs-way-type">Or type your nights in yourself</button></p>}
+    <div className={first ? "qs-track-go" : ""} style={{ marginTop: 14 }}><QpButton kind="main" big wide onClick={() => onPick(pick)} testId="qs-way-continue">{first ? `Continue with ${chosen.name}` : `Use ${chosen.name}`}</QpButton></div>
+  </div>;
 }
 
 /** This morning's check-in: last night as the app worked it out, to fix and save, or dismiss. */
@@ -184,9 +245,16 @@ function TagPicker({ night, update }: { night: SleepNight; update: Update }) {
   </div>;
 }
 
-function LastNight({ night, sleep, update, onEdit }: { night?: SleepNight; sleep: Sleep; update: Update; onEdit: () => void }) {
+const EMPTY_FOR: Record<SleepTrack, string> = {
+  watch: "Wear your Apple Watch to bed tonight. The night comes in by itself in the morning.",
+  tap: "Tap Going to bed tonight, and I'm up when you wake.",
+  bed: "Tonight, start with your phone on the bed before you sleep.",
+  morning: "Tomorrow morning we'll ask about your night. Just check the times.",
+  manual: "Log last night's bedtime and wake time.",
+};
+function LastNight({ night, sleep, update, onEdit, way }: { night?: SleepNight; sleep: Sleep; update: Update; onEdit: () => void; way?: SleepTrack }) {
   const [tagging, setTagging] = useState(false);
-  if (!night) return <div className="qs-gap" data-testid="qs-last"><QpEmpty title="No sleep yet">Tap Going to sleep tonight, log a night by hand, or connect Apple Health in Settings.</QpEmpty></div>;
+  if (!night) return <div className="qs-gap" data-testid="qs-last"><QpEmpty title="No nights yet">{EMPTY_FOR[way ?? "tap"]}</QpEmpty></div>;
   const sc = sleepScore(night, sleep);
   const isToday = night.date === dayKey();
   return <QpCard className="qs-gap" testId="qs-last">
@@ -201,14 +269,13 @@ function LastNight({ night, sleep, update, onEdit }: { night?: SleepNight; sleep
       <QpButton kind="plain" onClick={onEdit} testId="qs-last-edit">Edit</QpButton>
     </div>
     <StageBar n={night} />
-    <div style={{ marginTop: 14, display: "grid", gap: 8 }}>{sc.parts.map((p) => <div key={p.label} className="qs-part">
-      <span>{p.label}</span><QpBar value={p.got / p.of} label={p.label} /><span className="qp-muted">{p.got}/{p.of}</span></div>)}</div>
     {!night.q && <Rested q={0} setQ={(q) => update((d) => ({ ...d, sleep: rateNight(d.sleep, night.date, q) }))} />}
+    {/* What happened yesterday (caffeine, a late workout…): one small line until it's opened; Insights uses it. */}
     <div style={{ marginTop: 14 }}>
       <p className="qp-label" style={{ margin: "0 0 6px", display: "flex" }}>What happened yesterday<span className="qp-grow" /><button type="button" className="qp-link" onClick={() => setTagging(!tagging)} data-testid="qs-tags-open">{tagging ? "Done" : night.tags?.length ? "Change" : "Add"}</button></p>
       {tagging ? <TagPicker night={night} update={update} />
         : night.tags?.length ? <p style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{night.tags.map((t) => <QpTag key={t}>{tagName(t)}</QpTag>)}</p>
-        : <p className="qp-muted" style={{ fontSize: 13 }}>Tag caffeine, alcohol, a late workout or reading, and Insights will show what changes your sleep.</p>}
+        : null}
       {night.note && <p style={{ marginTop: 8, fontSize: 13 }}>“{night.note}”</p>}
     </div>
   </QpCard>;
