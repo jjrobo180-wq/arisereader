@@ -11,6 +11,8 @@ import ThemeMaker from "@/components/ThemeMaker";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
 import FeedThemePreview from "@/components/looks/FeedThemePreview";
+import { hubNightOn } from "@/lib/hubNight";
+import { THEME_SHOTS, themeShot } from "@shared/themeShots";
 
 /** Tile and Old Computer are not looks: their preview is drawn from the colors they set on the hub, their day ones
  *  (they follow the app's day/night switch since Jan 1, 2027; `vars` is the day, `nightVars` the night). */
@@ -74,7 +76,7 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
     <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <Fragment key={o.id}><button type="button" role="radio" aria-checked={on} onClick={() => { if (o.id === "side") sidePicked.current = true; setLayout(setMenuLook(layout, o.id)); }} data-testid={`menu-look-${o.id}`} title={o.detail}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
-        <MenuLookPreview id={o.id} lilac={layout.lilacBg} />
+        {THEME_SHOTS.includes(o.id) ? <ThemeShot id={o.id} /> : <MenuLookPreview id={o.id} lilac={layout.lilacBg} />}
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
         {o.id === "quiet" && <span className="-mt-1 px-0.5 text-[11px] text-slate-500">Default</span>}
       </button>
@@ -94,7 +96,7 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
       {OLDER_THEMES.map((o) => { const t = HUB_THEMES.find((x) => x.id === o.id); if (!t) return null; const on = now === "classic" && (layout.theme || "classic") === o.id;
         return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, o.id as HubThemeId))} data-testid={`hub-theme-${o.id}`} title={t.tagline}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
-        <ThemePreview colors={themeColors(t)} />
+        {THEME_SHOTS.includes(o.id) ? <ThemeShot id={o.id} /> : <ThemePreview colors={themeColors(t)} />}
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
       </button>; })}
       {serverThemes().map((t) => { const on = now === "classic" && layout.theme === t.id;
@@ -135,6 +137,18 @@ type ThemeColors = { bg: string; card: string; ink: string; accent: string; line
 const themeColors = (t: (typeof HUB_THEMES)[number]): ThemeColors => t.look
   ? { bg: t.look.bg, card: t.look.card, ink: t.look.ink, accent: t.look.accent, line: t.look.line }
   : (() => { const c = plainColors(t); return { bg: c.bg, card: c.card, ink: c.ink, accent: c.accent, line: c.line }; })();
+/** The theme as it really looks (the owner, Jan 1, 2027: "the themes should show EXACTLY how it would look on mobile in
+ *  the app and how it looks on desktop when on a computer. I don't want an ai generated preview"): a screenshot of the
+ *  real app in that theme (shared/themeShots.ts), a phone's on a phone and a computer's on a computer, by day or night
+ *  as the app is now. Themes made on the server have no screenshot yet, so they keep their drawn preview. */
+function ThemeShot({ id }: { id: string }) {
+  const night = hubNightOn();
+  return <picture className="block overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
+    <source media="(min-width: 1024px)" srcSet={themeShot(id, "desk", night)} width={720} height={450} />
+    <img src={themeShot(id, "phone", night)} width={360} height={779} alt="" loading="lazy" decoding="async" className="block h-auto w-full" data-testid={`theme-shot-${id}`} />
+  </picture>;
+}
+
 /** The same small picture as the menu styles' (MenuLookPreview), in a theme's own colors: its top bar, menu and page. */
 function ThemePreview({ colors: c }: { colors: ThemeColors }) {
   return <svg viewBox="0 0 64 40" className="h-auto w-full rounded-lg border border-slate-200" aria-hidden>

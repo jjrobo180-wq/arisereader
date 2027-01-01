@@ -367,6 +367,14 @@ export function isMessage(el: Element, win: Window): boolean {
   return !!m && rectOf(m).height < win.innerHeight * 0.5;
 }
 
+/** A card: rounded corners and narrower than the screen, with space on both sides. */
+export function isCard(el: Element, r: { left: number; width: number }, vw: number, win: Window): boolean {
+  if (r.width >= vw - 2 || r.left <= 1 || r.left + r.width >= vw - 1) return false;
+  let rad = 0;
+  try { rad = parseFloat(win.getComputedStyle(el).borderTopLeftRadius) || 0; } catch { rad = 0; }
+  return rad >= 6;
+}
+
 /** Whether `el`, drawn at the point just under the strip, is part of "the page" there (see the top of this file). */
 function isSurface(el: Element, y: number, stripH: number, win: Window): boolean {
   const r = rectOf(el), vw = win.innerWidth, vh = win.innerHeight;
@@ -375,6 +383,10 @@ function isSurface(el: Element, y: number, stripH: number, win: Window): boolean
   if (r.height >= vh * 0.9) return true;
   // Something that starts at the very top of the page (a band, a header that scrolls away), however wide: the strip
   // copies each part across, so a band narrower than the screen is matched where it is and the page beside it.
+  // Not a card (rounded corners, narrower than the screen): Arise OS's Plugin Store card at the top of Home painted the
+  // whole strip white as it scrolled up under the clock (the owner, Jan 1, 2027: "scrolling up does this stupid white
+  // box"). A card scrolls under the strip like any other; the strip keeps the page's color over it.
+  if (isCard(el, r, vw, win)) return false;
   return pageTop(el, win) <= stripH + 2;
 }
 

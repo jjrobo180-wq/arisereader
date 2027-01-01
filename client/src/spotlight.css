@@ -216,9 +216,11 @@ html.plm-spot-on [data-phone-look="spotlight"][data-phone-night] main[data-tour]
 /* ══ The hub pill's menu and the bell at the top of the band (the owner, Dec 25, 2026: "pressing Work does nothing … the
    notification bell needs to be at the top") ══ */
 .spot-hubpick { position: relative; flex-shrink: 0; }
-.spot-hubmenu { min-width: 230px; }
+/* The hub pill sits on the left, so its menu opens from its left edge and stays on the screen (Jan 1, 2027: it opened
+   from the right edge, off the left of the phone, in Spotlight and Marquee). */
+.spot-hubmenu { min-width: 230px; right: auto; left: 0; max-width: calc(100vw - 32px); }
 .spot-hubmenu .spot-menu-label { padding: 8px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #a1a1aa; }
-.spot-hubmenu :is(a, button) { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 9px; font-size: 15px; color: #f4f4f5 !important; text-decoration: none; }
+.spot-hubmenu :is(a, button) { display: flex; width: 100%; align-items: center; justify-content: flex-start; text-align: left; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 9px; font-size: 15px; color: #f4f4f5 !important; text-decoration: none; }
 .spot-hubmenu :is(a, button):hover { background: rgba(255,255,255,.06); }
 .spot-hubmenu a[aria-current="page"] { background: rgba(255,255,255,.08); font-weight: 600; }
 .spot-hubmenu .spot-menu-sub { padding-left: 30px; font-size: 14px; min-height: 38px; }
