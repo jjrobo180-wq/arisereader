@@ -77,7 +77,8 @@ test("phone menu: hubs in a drop-down under the hub's name, Pinned above Essenti
   assert.ok(readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8").includes("if (!youOpen) closeStore();"));
 });
 
+// The even bar (Jan 1, 2027) has no word under the +, as the owner's pick shows; it is still named for screen readers.
 test("the + on the phone tab bar says what it is: Quick add", () => {
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
-  assert.ok(bar.includes('aria-label="Quick add"') && bar.includes('data-testid={id("tab-add-label")}>Quick add</span>'));
+  assert.ok(bar.includes('aria-label="Quick add"'));
 });

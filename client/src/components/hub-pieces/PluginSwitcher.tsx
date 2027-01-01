@@ -2,7 +2,7 @@
 // iPhone up to standard"): the plugins opened lately as big cards in a row, newest first, each with its name and icon
 // on top and its picture (the real screenshot from the Plugin Store, or its color with a big icon). Tap a card to go
 // back to that plugin; swipe it up, or tap its X, to take it off; tap the empty space or Done to close. The one playing
-// sound says so. Opened by swiping up on the bottom bar or holding Plugins (PhoneTabBar.tsx), in every hub.
+// sound says so. Opened by Recents on the bottom bar, swiping up on it or holding Plugins (PhoneTabBar.tsx), in every hub.
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { Volume2, X } from "lucide-react";
@@ -10,6 +10,7 @@ import { cardShotKey, cleanRecents, dropRecent, pushRecent, switcherCards } from
 import { pluginShotUrls } from "@shared/pluginShotFiles";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { useNowPlaying } from "@/lib/nowPlaying";
+import { RECENT_COUNT_EVENT } from "@/components/family-hub/PhoneTabBar";
 import { haptic } from "@/lib/haptics";
 import "./pluginSwitcher.css";
 
@@ -99,5 +100,8 @@ export function PluginSwitcherHost({ hub, storeKey, items, openId, open, onClose
   hub: "life" | "work"; storeKey: string; items: PhoneMenuItem[]; openId?: string | null; open: boolean; onClose: () => void; night?: boolean;
 }) {
   const { recent, drop } = useRecentPlugins(storeKey, items.find((i) => i.active)?.id ?? openId ?? null);
+  // The number on the bar's Recents (PhoneTabBar.tsx): the cards the switcher would show.
+  const count = switcherCards(recent, items).length;
+  useEffect(() => { window.__ariseRecentCount = count; window.dispatchEvent(new CustomEvent(RECENT_COUNT_EVENT, { detail: count })); }, [count]);
   return <PluginSwitcher open={open} onClose={onClose} items={items} recent={recent} onDrop={drop} hub={hub} night={night} />;
 }
