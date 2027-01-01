@@ -12,11 +12,17 @@
 //   widgets   Once ever, at noon: the Home Screen widgets (the owner, Dec 30, 2026). Only to iPhone app users who have
 //             settled in: four days or more since signing up (the welcome tips are over), opened on three days or
 //             more, and still coming back.
+// And three for Arise Reader (the owner, Dec 31, 2026: "notifications to remind parents to sign up their kids and
+// other updates ... also add notifications for kids accounts"):
+//   parentAddKid  Parents with no child on their account: day 1, 3 and 7 after signing up, at 6 PM.
+//   parentUpdate  Parents with a child on their account: Sundays at 4 PM, to see the week's reading.
+//   kidRead       Students who read in the last week but not yet today: 4 PM. Students get only these (the six above
+//                 talk about to-dos and the hub).
 // Never more than two a day for one person, never in quiet hours (9:30 PM to 8 AM, their own time), never to anyone
 // who turned them off (Notifications › Reminders and streaks), and only to devices that have notifications on.
 // Pure rules here (tests/auto-notify.test.ts); server/autoNotify.ts reads the people and sends.
 
-export type CampaignId = "daily" | "streak" | "comeback" | "welcome" | "weekly" | "widgets";
+export type CampaignId = "daily" | "streak" | "comeback" | "welcome" | "weekly" | "widgets" | "parentAddKid" | "parentUpdate" | "kidRead";
 export type AutoMsg = { title: string; body: string };
 export type AutoConfig = { on: boolean; campaigns: Record<CampaignId, { on: boolean; messages: AutoMsg[] }> };
 
@@ -27,7 +33,12 @@ export const CAMPAIGNS: { id: CampaignId; label: string; who: string; when: stri
   { id: "welcome", label: "New here: tips", who: "The first three days after signing up, not opened that day", when: "11 AM their time", steps: [1, 2, 3], stepLabel: (n) => `Day ${n} after signing up` },
   { id: "weekly", label: "Weekly recap", who: "Opened the app at least once that week", when: "Sundays, 5 PM their time" },
   { id: "widgets", label: "Try the widgets", who: "iPhone app users, once ever: 4 days or more after signing up, opened on 3 days or more, here in the last 2 days", when: "12 PM their time" },
+  { id: "parentAddKid", label: "Parents: add your child", who: "Arise Reader parents with no child on their account yet", when: "6 PM their time", steps: [1, 3, 7], stepLabel: (n) => `Day ${n} after signing up` },
+  { id: "parentUpdate", label: "Parents: the week's reading", who: "Arise Reader parents with a child on their account", when: "Sundays, 4 PM their time" },
+  { id: "kidRead", label: "Kids: time to read", who: "Students who read in the last 7 days, not yet today", when: "4 PM their time" },
 ];
+/** The kinds for Arise Reader's parents and students; the others are about the hub and its to-dos. */
+export const READER_KINDS: CampaignId[] = ["parentAddKid", "parentUpdate", "kidRead"];
 export const CAMPAIGN_IDS = CAMPAIGNS.map((c) => c.id);
 /** The words that fill in: {name} first name, {streak} days in a row, {next} one more, {days} days away or this week. */
 export const PLACEHOLDERS = ["{name}", "{streak}", "{next}", "{days}"] as const;
@@ -66,6 +77,21 @@ export const DEFAULT_AUTO: AutoConfig = {
     ] },
     widgets: { on: true, messages: [
       { title: "Put your day on your Home Screen", body: "There's a big collection of widgets for tasks, calendar, fitness and more. Touch and hold your Home Screen, tap Edit, then Add Widget." },
+    ] },
+    parentAddKid: { on: true, messages: [
+      { title: "Add your child to Arise Reader", body: "It takes a minute: make their reader account, then see every book and quiz they finish." },
+      { title: "Your child's reader is waiting", body: "Add your child in My children and send them their sign-in link." },
+      { title: "One step left, {name}", body: "Add your child to Arise Reader to follow their reading and cheer them on." },
+    ] },
+    parentUpdate: { on: true, messages: [
+      { title: "This week's reading", body: "See the books, quizzes and points your child earned this week." },
+      { title: "How did the reading go this week?", body: "Open Arise Reader for your child's points and quizzes, and cheer them on." },
+    ] },
+    kidRead: { on: true, messages: [
+      { title: "Time to read, {name}!", body: "Your next book is waiting. Even 10 minutes counts." },
+      { title: "Points are waiting", body: "Finish a book, pass its quiz and earn points for games and your avatar." },
+      { title: "Ready for a story?", body: "Pick a 5-minute read and take the quiz after." },
+      { title: "Keep it going, {name}", body: "Read a little today and watch your points grow." },
     ] },
   },
 };
@@ -127,6 +153,10 @@ export type Person = {
   iphone?: boolean;
   /** They've had the widgets message: it's sent once ever. */
   toldWidgets?: boolean;
+  /** Their account's role ("student", "parent", "teacher"…). */
+  role?: string;
+  /** For a parent: how many children are on their account. */
+  kids?: number;
 };
 export type State = { activeToday: boolean; lastDay: string | null; daysAway: number; streak: number; weekDays: number };
 
@@ -149,6 +179,8 @@ export function sendMinute(id: CampaignId, usualHour: number | null): number {
   if (id === "comeback") return 18 * 60;
   if (id === "welcome") return 11 * 60;
   if (id === "widgets") return 12 * 60;
+  if (id === "parentAddKid") return 18 * 60;
+  if (id === "parentUpdate" || id === "kidRead") return 16 * 60;
   return 17 * 60;
 }
 
@@ -171,6 +203,12 @@ export function fill(m: AutoMsg, v: { name?: string; streak?: number; days?: num
 
 /** Would this kind go to this person on `day`, given where they stand? (Not the time of day: see dueNow.) */
 export function wants(id: CampaignId, p: Person, s: State, day: string): { step?: number } | null {
+  // Arise Reader's own kinds: for parents and students only.
+  if (id === "parentAddKid") { if (p.role !== "parent" || (p.kids ?? 0) > 0) return null; const n = between(p.firstDay, day); return (CAMPAIGNS.find((c) => c.id === id)!.steps!).includes(n) ? { step: n } : null; }
+  if (id === "parentUpdate") return p.role === "parent" && (p.kids ?? 0) > 0 && weekday(day) === 0 ? {} : null;
+  if (id === "kidRead") return p.role === "student" && !s.activeToday && !!s.lastDay && s.daysAway >= 1 && s.daysAway <= 7 ? {} : null;
+  // The hub's kinds are about to-dos and the hub: students get their own instead.
+  if (p.role === "student") return null;
   // About the app, not a nudge to open it: fine on a day they've been here.
   if (id === "widgets") return p.iphone && !p.toldWidgets && between(p.firstDay, day) >= 4 && p.days.size >= 3 && !!s.lastDay && s.daysAway <= 2 ? {} : null;
   if (s.activeToday && id !== "weekly") return null;
@@ -181,7 +219,7 @@ export function wants(id: CampaignId, p: Person, s: State, day: string): { step?
   return weekday(day) === 0 && s.weekDays >= 1 ? {} : null;
 }
 
-const ORDER: CampaignId[] = ["comeback", "welcome", "widgets", "weekly", "daily", "streak"];
+const ORDER: CampaignId[] = ["parentAddKid", "comeback", "welcome", "widgets", "weekly", "parentUpdate", "kidRead", "daily", "streak"];
 export const MAX_PER_DAY = 2;
 
 /** What to send this person now: kinds whose time has come today (within two hours, outside quiet hours), not sent
@@ -217,7 +255,7 @@ export function planDays(config: AutoConfig, people: Person[], today: string, n 
     const items: PlanItem[] = [];
     for (const c of CAMPAIGNS) {
       if (!config.on || !config.campaigns[c.id].on) continue;
-      if (c.id === "weekly" && weekday(day) !== 0) continue;
+      if ((c.id === "weekly" || c.id === "parentUpdate") && weekday(day) !== 0) continue;
       let count = 0;
       for (const p of people) {
         const s = stateOf(p, day);

@@ -61,6 +61,9 @@ export async function loadPeople(force = false): Promise<Loaded> {
   const off = new Set(offRows.filter((r) => String(r.value) === "true").map((r) => Number(String(r.key).slice(OFF_PREFIX.length))));
   const toldRows = await fetchAll<any>((a, b) => supabase.from("settings").select("key").like("key", `${TOLD_WIDGETS}%`).range(a, b));
   const told = new Set(toldRows.map((r) => Number(String(r.key).slice(TOLD_WIDGETS.length))));
+  // Arise Reader parents: how many children are on each account (settings parent_student_links).
+  const links = await readSetting<Record<string, unknown>>("parent_student_links", {});
+  const kidsOf = (id: number) => { const v = links?.[String(id)]; return Array.isArray(v) ? new Set(v.map(Number).filter((n) => n > 0)).size : 0; };
   const first = plusDays(adminDay(), -40);
   const dayRows = await fetchAll<any>((a, b) => supabase.from("settings").select("key, value").like("key", `${ACTIVITY_KEY_PREFIX}%`).gte("key", ACTIVITY_KEY_PREFIX + first).order("key").range(a, b));
   const visits = new Map<number, [number, number][]>();
@@ -84,9 +87,11 @@ export async function loadPeople(force = false): Promise<Loaded> {
     const earliest = Array.from(days).sort()[0] ?? "";
     people.push({
       userId: id, name: String(u.display_name || ""), days, tz, iphone: iphones.has(id), toldWidgets: told.has(id),
+      role: String(u.role || ""), kids: u.role === "parent" ? kidsOf(id) : 0,
       firstDay: [signed, earliest].filter(Boolean).sort()[0] || adminDay(),
       usualHour: recent.length >= 3 ? recent[Math.floor(recent.length / 2)] : null,
-      url: u.role === "teacher" ? "/#/workhub" : "/#/lifehub",
+      // Arise Reader's students open their Library, and parents their Reader page.
+      url: u.role === "teacher" ? "/#/workhub" : u.role === "student" ? "/#/library" : u.role === "parent" ? "/#/reader" : "/#/lifehub",
     });
   }
   cache = { at: Date.now(), people, optedOut: off.size };

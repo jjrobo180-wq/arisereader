@@ -124,3 +124,34 @@ test("wired up: the server sends and logs, the admin sees it day by day, everyon
   assert.match(read("client/src/components/family-hub/NotificationSettings.tsx"), /<RemindersCard /);
   assert.match(read("client/src/components/teacher-hub/HubNotifySettings.tsx"), /<RemindersCard /);
 });
+
+test("Arise Reader: parents are reminded to add their child, get a Sunday update, and kids a reading reminder (Dec 31, 2026)", () => {
+  const parent = (kids: number, firstDay = back(3), days = [back(1)]) => person(days, { role: "parent", kids, firstDay });
+  // No child yet: days 1, 3 and 7 after signing up, at 6 PM.
+  assert.deepEqual(wants("parentAddKid", parent(0), stateOf(parent(0), TODAY), TODAY), { step: 3 });
+  assert.equal(wants("parentAddKid", parent(0, back(2)), stateOf(parent(0, back(2)), TODAY), TODAY), null, "only days 1, 3 and 7");
+  assert.equal(wants("parentAddKid", parent(1), stateOf(parent(1), TODAY), TODAY), null, "not once a child is on the account");
+  const six = dueNow(DEFAULT_AUTO, parent(0), { day: TODAY, minutes: 18 * 60 + 5 }, []);
+  assert.equal(six?.id, "parentAddKid"); assert.match(six!.msg.title + six!.msg.body, /child/i);
+  // With a child: Sundays.
+  const sunday = "2027-01-03";
+  assert.ok(wants("parentUpdate", parent(2), stateOf(parent(2), sunday), sunday));
+  assert.equal(wants("parentUpdate", parent(2), stateOf(parent(2), TODAY), TODAY), null, "only Sundays");
+  assert.equal(wants("parentUpdate", parent(0), stateOf(parent(0), sunday), sunday), null);
+  // Kids: read in the last week, not yet today, at 4 PM; and none of the hub's to-do reminders.
+  const kid = person([back(2)], { role: "student" });
+  assert.ok(wants("kidRead", kid, stateOf(kid, TODAY), TODAY));
+  const d = dueNow(DEFAULT_AUTO, kid, { day: TODAY, minutes: 16 * 60 + 5 }, []);
+  assert.equal(d?.id, "kidRead"); assert.match(d!.msg.title, /read|Points|story|Keep/i);
+  for (const id of ["daily", "streak", "comeback", "welcome", "weekly", "widgets"] as const) assert.equal(wants(id, kid, stateOf(kid, TODAY), TODAY), null, `${id} isn't for students`);
+  const away = person([back(9)], { role: "student" });
+  assert.equal(wants("kidRead", away, stateOf(away, TODAY), TODAY), null, "not after a week away");
+  // The admin sees all three in Automatic notifications, with their words, day by day.
+  for (const id of ["parentAddKid", "parentUpdate", "kidRead"]) assert.ok(CAMPAIGNS.some((c) => c.id === id), id);
+  const plan = planDays(DEFAULT_AUTO, [parent(0, back(0)), kid], TODAY, 8);
+  assert.ok(plan.some((day) => day.items.some((i) => i.id === "parentAddKid" && i.people === 1)));
+  assert.ok(plan.some((day) => day.items.some((i) => i.id === "kidRead")));
+  const srv = read("server/autoNotify.ts");
+  assert.match(srv, /parent_student_links/);
+  assert.match(srv, /u\.role === "student" \? "\/#\/library"/);
+});
