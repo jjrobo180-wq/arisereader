@@ -286,3 +286,15 @@ test("16 Personal Trainer Hub, all five: B's dashboard over A's list, E's day by
   assert.match(ios, /\["day", "Day"\], \["week", "Week"\], \["month", "Month"\]/);
   assert.match(read("client/src/pages/trainer/TrainerClient.tsx"), /if \(ios && data && data\.status !== "requested" && !deep\) return <ClientIos/);
 });
+
+test("19 Today in History, C and A: one story at a time as a full Wikipedia picture, and every event by era with its picture", async () => {
+  const { bigPicture, swipeOrder } = await import("../shared/historyLook");
+  assert.equal(bigPicture("https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Moon.jpg/320px-Moon.jpg"), "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Moon.jpg/800px-Moon.jpg");
+  assert.equal(bigPicture("https://example.com/x.jpg"), "https://example.com/x.jpg");
+  const e = (year: number, image: string) => ({ year, text: String(year), title: "", url: "", image });
+  assert.deepEqual(swipeOrder([e(2000, ""), e(1999, "p"), e(1800, "q")]).map((x) => x.year), [1999, 1800, 2000], "pictures first");
+  const src = read("client/src/components/family-hub/TodayInHistory.tsx");
+  assert.match(src, /useReadView\("history", family, setFamily, "swipe"\)/, "Swipe (C) is the main page");
+  for (const id of ["history-swipe", "history-story", "history-save", "history-list", "history-day", "history-surprise"]) assert.ok(src.includes(id), id);
+  assert.match(src, /scroll-snap-type:y mandatory/, "swipe up for the next");
+});

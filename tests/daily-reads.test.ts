@@ -114,7 +114,11 @@ test("all four share one look: Live, Swipe, Digest and Saved", () => {
   const read = (f: string) => readFileSync(new URL(`../client/src/components/family-hub/${f}`, import.meta.url), "utf8");
   const kit = read("reads/ReadsKit.tsx");
   for (const part of ["export function ReadsHead", "export function SwipeDeck", "export function Timeline", "export function DigestGroup", "export function SavedList", "export function NewBanner"]) assert.ok(kit.includes(part), part);
-  for (const f of ["News.tsx", "TodayInHistory.tsx", "Trending.tsx", "Dictionary.tsx"]) {
+  // Today in history has its own layouts C and A on the iOS kit (the owner, Jan 1, 2027), still Live, Swipe, Digest, Saved.
+  const hist = read("TodayInHistory.tsx");
+  for (const id of ["history-tab-live", "history-tab-swipe", "history-tab-digest", "history-tab-saved"]) assert.ok(hist.includes(id), id);
+  assert.match(hist, /<DigestGroup /); assert.match(hist, /useReadView\(/);
+  for (const f of ["News.tsx", "Trending.tsx", "Dictionary.tsx"]) {
     const src = read(f);
     assert.match(src, /<ReadsHead /, f);
     assert.match(src, /<SwipeDeck /, f);
