@@ -78,8 +78,10 @@ test("reports: three hide it until the admin looks; the server checks words, own
 
 test("Local in the quiet look, with a Deals tab", () => {
   const app = read("client/src/components/local/LocalApp.tsx");
-  assert.match(app, /<QpPage className="local-app/);
-  assert.match(app, /<QpTabs value=\{tab\}/);
+  // Layout D and A (the owner's pick, Dec 31, 2026): the iOS kit; the Map, Plans and Deals pages keep the quiet look inside it.
+  assert.match(app, /<IosPage accent=\{LOCAL_ACCENT\} testId="local-app">/);
+  assert.match(app, /<IosTabs value=\{tab\}/);
+  assert.match(app, /className="local-app"/);
   assert.match(app, /\{ id: "deals", label: "Deals" \}/);
   assert.match(app, /<LocalDeals where=\{where\}/);
   assert.doesNotMatch(app, /font-black|className="l-tabs"/);

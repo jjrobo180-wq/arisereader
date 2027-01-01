@@ -11,6 +11,8 @@ import { Btn, C, Card, Chips, Columns, Field, Ring, Sheet, Spark, Title, display
 import { DEFAULT_FORM, FormBuilder, WorkoutBuilder, newId } from "./TrainerBuilder";
 import { PlanTools } from "./TrainerCopilot";
 import { TrainerFormChecks } from "../coach/FormCheck";
+import { ClientIos } from "./TrainerIos";
+import type { ClientRow } from "../coach/coachApi";
 
 type Tab = "overview" | "calendar" | "habits" | "nutrition" | "checkins" | "chat" | "form" | "sessions" | "photos" | "notes";
 const TABS: { id: Tab; label: string }[] = [
@@ -21,10 +23,16 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() + n); return dayKeyOf(x); };
 const weekStart = (d: string) => { const x = new Date(`${d}T12:00:00`); x.setDate(x.getDate() - x.getDay()); return dayKeyOf(x); };
 
-export function ClientSheet({ token, me, linkId, name, lib, saveLib, onClose, quick, say }: { token: string | null; me: number; linkId: string; name: string; lib: Library; saveLib: (l: Library) => void; onClose: () => void; quick: string[]; say: (m: string) => void }) {
+/** `ios` (Personal Trainer Hub in a hub): the client page and chat of layouts D and C first; their other sections
+ *  open in this sheet from there. */
+export function ClientSheet({ token, me, linkId, name, lib, saveLib, onClose, quick, say, ios }: { token: string | null; me: number; linkId: string; name: string; lib: Library; saveLib: (l: Library) => void; onClose: () => void; quick: string[]; say: (m: string) => void; ios?: ClientRow }) {
   const { data, err, setData } = usePoll(() => coachApi<ClientDetail>(token, `/links/${linkId}/client`), [linkId, token], 30_000);
   const [tab, setTab] = useState<Tab>("overview");
+  const [deep, setDeep] = useState(false);
   const [saving, setSaving] = useState("");
+  if (ios && data && data.status !== "requested" && !deep) return <ClientIos token={token} me={me} row={ios} d={data} quick={quick} onClose={onClose} more={(t) => { setTab(t); setDeep(true); }} />;
+  if (ios && !data) return <p style={{ padding: "80px 16px", textAlign: "center", color: "var(--sec, #8e8e93)" }}>{err || "Loading…"}</p>;
+  if (ios && deep) onClose = () => setDeep(false);
   const save = async (coaching: Coaching, notify = true) => {
     if (!data) return;
     setData({ ...data, coaching }); setSaving("Saving…");

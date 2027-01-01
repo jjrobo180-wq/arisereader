@@ -23,6 +23,8 @@ import { MoveCard } from "./TrainerMove";
 import { MarketCard } from "../coach/Market";
 import { PayoutsCard } from "../coach/Pay";
 import { BrandCard } from "../coach/Brand";
+import { IosCircle, IosLarge, IosPage, IosTabs } from "@/components/ios/IosKit";
+import { ClientsIos, InboxIos, ScheduleIos, TRAINER_ACCENT, TRAINER_CSS } from "./TrainerIos";
 
 type Tab = "clients" | "inbox" | "schedule" | "library" | "business";
 
@@ -45,6 +47,8 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
   const [open, setOpen] = useState<ClientRow | null>(null);
   const [toast, setToast] = useState("");
   const [bell, setBell] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  useEffect(() => { if (embed) document.scrollingElement?.scrollTo(0, 0); }, [open?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const say = (m: string) => { if (embed) { embed.say(m); return; } setToast(m); window.setTimeout(() => setToast((t) => (t === m ? "" : t)), 2600); };
   // Notifications for new requests, messages and check-ins (asks once, the first time).
   useEffect(() => { if (isNativeApp()) void startApplePush(true); }, []);
@@ -75,13 +79,37 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
   </>;
   const sheets = <>
     {bell && <TrainerNotificationsSheet onClose={() => setBell(false)} />}
-    {open && data && <ClientSheet token={token} me={me} linkId={open.id} name={open.name} lib={data.library} saveLib={saveLib} quick={quick} say={say} onClose={() => { setOpen(null); reload(); }} />}
+    {open && data && !embed && <ClientSheet token={token} me={me} linkId={open.id} name={open.name} lib={data.library} saveLib={saveLib} quick={quick} say={say} onClose={() => { setOpen(null); reload(); }} />}
+    {inviting && <InviteSheet token={token} onClose={() => setInviting(false)} />}
   </>;
   // Inside To Do: To Do's heading and row of pages (with what's waiting on each), then the page.
-  if (embed) return <div className="min-w-0" style={{ color: C.text, ...font }} data-testid="trainer-app" data-fit-embed="duo">
-    {embed.top({ tabs: tabs.map(([id, label, , badge]) => ({ id, label, badge })), tab, go: (id) => setTab(id as Tab), openBell: () => setBell(true) })}
-    {page}
+  // Inside a hub: Personal Trainer Hub on the iOS kit (the owner's pick "all", Dec 31, 2026): B's dashboard over A's
+  // client list, E's day by the hour, and D's client page with C's chat (TrainerIos.tsx). Library and Business as before.
+  // A client opens in place of the page (under the hub's banner, over its menu): D's page, then C's chat.
+  if (embed && open && data) return <div className="min-w-0" data-testid="trainer-app" data-fit-embed="duo">
+    <ClientSheet token={token} me={me} linkId={open.id} name={open.name} lib={data.library} saveLib={saveLib} quick={quick} say={say} onClose={() => { setOpen(null); reload(); }} ios={open} />
     {sheets}
+    <style>{TRAINER_CSS}</style>
+  </div>;
+  if (embed) return <div className="min-w-0" data-testid="trainer-app" data-fit-embed="duo">
+    <IosPage accent={TRAINER_ACCENT} testId="tr-ios">
+      <IosLarge long title="Personal Trainer Hub" sub={new Date().toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })} actions={<>
+        <IosCircle label="Notifications" onClick={() => setBell(true)} testId="tr-open-notifications"><Bell size={19} /></IosCircle>
+        <IosCircle label="Invite a client" onClick={() => setInviting(true)} testId="tr-invite"><Plus size={20} /></IosCircle></>} />
+      <IosTabs value={tab} onChange={setTab} label="Personal Trainer Hub" tabs={tabs.map(([id, label, , badge]) => ({ id, label: badge ? <>{label} <span className="tr-badge">{badge}</span></> : label, testId: `tr-tab-${id}` }))} />
+      {!data ? <p style={{ padding: "48px 16px", textAlign: "center", color: "var(--sec)" }}>{err || "Loading…"}</p> : <div key={tab}>
+        {tab === "clients" && <ClientsIos token={token} data={data} onOpen={setOpen} extras={<div style={{ color: C.text, ...font }}>
+          {!data.listed && <Card onClick={() => setTab("business")} className="mb-3 !p-4" testId="tr-get-listed"><p className="text-[17px] font-semibold">Get listed in Cooked</p><p className="mt-1 text-[13px]" style={{ color: C.dim }}>{data.problems.length ? `Finish your profile: ${data.problems[0].toLowerCase()}.` : "Go live in the trainer directory."}</p></Card>}
+          <CopilotCard token={token} clients={data.clients.filter((c) => c.status === "active").length} say={say} onOpenClient={(id) => { const c = data.clients.find((x) => x.id === id); if (c) setOpen(c); }} />
+          <TrainerGroups token={token} clients={data.clients} say={say} seed={null} onSeeded={() => {}} />
+          <MarketCard token={token} say={say} /></div>} />}
+        {tab === "inbox" && <InboxIos data={data} onOpen={setOpen} />}
+        {tab === "schedule" && <ScheduleIos token={token} data={data} onOpen={setOpen} />}
+        {(tab === "library" || tab === "business") && <div style={{ padding: "16px 16px 0", color: C.text, ...font }}>{tab === "library" ? <LibraryTab lib={data.library} saveLib={saveLib} token={token} say={say} /> : <Business data={data} token={token} reload={reload} say={say} />}</div>}
+      </div>}
+    </IosPage>
+    {sheets}
+    <style>{TRAINER_CSS}</style>
   </div>;
   return <div className="fixed inset-0 flex flex-col" style={{ background: glowBg, backgroundColor: C.bg, color: C.text, ...font }} data-testid="trainer-app">
     <StatusShade />

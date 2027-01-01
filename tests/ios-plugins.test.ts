@@ -217,3 +217,72 @@ test("11 Period Tracker, layout D: the cycle as a ring with today on it; log, ca
   for (const id of ["period-today-dot", "period-days", "period-tab-today", "period-tab-calendar", "period-tab-insights", "period-tab-settings", "period-remind", "period-start"]) assert.ok(src.includes(id), id);
   assert.match(readFileSync("client/src/pages/fit/FitTrackers.tsx", "utf8"), /useContext\(FitTitleCtx\) === "Period Tracker"/);
 });
+
+test("12 Potty Training, D and A: the timer huge with one-tap logging, today's list in the sheet", () => {
+  const ios = readFileSync("client/src/components/pro/potty/PottyIos.tsx", "utf8");
+  const app = readFileSync("client/src/components/pro/potty/PottyApp.tsx", "utf8");
+  assert.match(ios, /"Potty time in"/);
+  for (const k of ["pee", "poop", "acc-pee"]) assert.ok(ios.includes(`["${k}",`), k);
+  assert.match(ios, /`Today · \$\{wins\} on the potty, \$\{oops\} accident/);
+  assert.doesNotMatch(ios, /KINDS\[e\.kind\]\.emoji/, "symbols, not emoji, in the list");
+  assert.match(app, /<IosHero height=\{468\}><PottyFocus \/><\/IosHero>/);
+  for (const id of ["potty-tab-today", "potty-tab-rewards", "potty-tab-charts", "potty-tab-settings"]) assert.ok(app.includes(id), id);
+  assert.match(app, /className="potty-app potty-legacy"/, "the app's older pages keep their own look inside the sheet");
+});
+
+test("13 Local Places & Reviews, D and A: the list of places first, and a place's own page with its picture on top", () => {
+  const src = readFileSync("client/src/components/local/LocalApp.tsx", "utf8");
+  assert.match(src, /<IosLarge title="Local Places & Reviews"/);
+  assert.match(src, /placeholder="Search places near you"/);
+  assert.match(src, /<IosHero height=\{250\}/);
+  for (const w of ["Directions", "Call", "Website", "Add to plan"]) assert.ok(src.includes(`/>${w}</`), w);
+  for (const id of ["local-place", "local-place-view", "local-place-sheet", "local-review", "local-open-now", "local-share"]) assert.ok(src.includes(id), id);
+});
+
+test("14 Breathing & Meditation, layout C: courses and breathing as big calm cards, the round button starts a silent timer", async () => {
+  const { silentSit, courseFirst, COURSES } = await import("../shared/meditatePlus");
+  const s = silentSit(10);
+  assert.equal(s.phases.reduce((t, p) => t + p.secs, 0), 600);
+  assert.ok(s.phases.every((p) => p.kind === "still"), "no voice cues to breathe in and out");
+  assert.equal(courseFirst(undefined).id, COURSES[0].id);
+  assert.equal(courseFirst({ courses: { sleep5: [1, 2] } }).id, "sleep5", "a course under way comes first");
+  const src = readFileSync("client/src/pages/fit/MindIos.tsx", "utf8");
+  assert.match(src, /<h1[^>]*>Breathing &amp; Meditation<\/h1>/);
+  for (const id of ["mind-tab-today", "mind-tab-courses", "mind-tab-breathe", "mind-timer", "mind-timer-start", "mind-remind", "mind-now"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/fit/FitApps.tsx", "utf8"), /props\.kind === "mind" && props\.inline && title === "Breathing & Meditation"/);
+});
+
+test("15 Night Clock & Sleep Sounds, D and C: sounds you mix, up to three at their own volume, and the dim red night clock", async () => {
+  const { toggleSound, cleanMix, mixName, stopsIn, MAX_MIX } = await import("../shared/sleepMix");
+  let m = toggleSound({}, "rain").mix; m = toggleSound(m, "fan").mix; m = toggleSound(m, "brown").mix;
+  assert.equal(Object.keys(m).length, MAX_MIX);
+  assert.equal(toggleSound(m, "ocean").full, true, "a fourth sound is refused");
+  assert.equal(mixName(m), "Rain + Box fan + Brown noise");
+  assert.deepEqual(toggleSound(m, "fan").mix, { rain: 60, brown: 60 });
+  assert.deepEqual(cleanMix({ rain: 40, ocean: 200, fan: "x", thunder: 10 }), { rain: 40, thunder: 10 });
+  assert.equal(stopsIn(Date.now() + 38 * 60_000 - 1000), "stops in 38 min");
+  const src = readFileSync("client/src/components/night/NightClockApp.tsx", "utf8");
+  assert.match(src, /<h1[^>]*>Night Clock &amp; Sleep Sounds<\/h1>/);
+  assert.match(src, /color:#ff453a/, "dim red on black");
+  for (const id of ["nightclock-tab-clock", "nightclock-tab-sounds", "nightclock-tab-alarm", "nightclock-moon", "nightclock-done", "nightclock-scenic", "nightclock-alarm-on"]) assert.ok(src.includes(id), id);
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "nightclock"\) return/);
+  assert.match(readFileSync("client/src/lib/nightAlarmPhone.ts", "utf8"), /export async function scheduleAlarm/);
+});
+
+test("16 Personal Trainer Hub, all five: B's dashboard over A's list, E's day by the hour, D's client page and C's chat", async () => {
+  const { weekProgram, workoutLine, stepsAverage, shortCount, weightChange } = await import("../shared/trainerIos");
+  const now = new Date("2026-12-31T12:00:00");
+  const w = (date: string, done?: string) => ({ id: date, name: "Lower A", items: [{ exId: "s", name: "Squat", sets: 5, reps: "5", rest: 90 }, { exId: "r", name: "RDL", sets: 3, reps: "8", rest: 90 }], date, ...(done ? { done } : {}) });
+  assert.deepEqual(weekProgram([w("2027-01-03"), w("2026-12-29", "x"), w("2026-12-27"), w("2026-12-26")], now).map((x) => x.date), ["2026-12-27", "2026-12-29"], "Sunday to Saturday");
+  assert.equal(workoutLine(w("2026-12-29")), "Squat 5×5, RDL 3×8");
+  assert.equal(stepsAverage({ "2026-12-31": 7000, "2026-12-30": 8000, "2026-12-01": 20000 }, 7, now), 7500);
+  assert.equal(shortCount(7240), "7.2k");
+  assert.equal(weightChange([{ date: "2026-12-05", kg: 80 }, { date: "2026-12-30", kg: 81 }], "kg", 30, now), 1);
+  assert.equal(weightChange([{ date: "2026-12-30", kg: 81 }], "lb", 30, now), null);
+  const ios = read("client/src/pages/trainer/TrainerIos.tsx"), app = read("client/src/pages/trainer/TrainerApp.tsx");
+  assert.match(app, /<IosLarge long title="Personal Trainer Hub"/);
+  for (const id of ["tr-today", "tr-unread", "tr-needs-checkin", "tr-schedule", "tr-session", "tr-rings", "tr-week-program", "tr-message", "tr-book", "tr-edit-program", "tr-this-week"]) assert.ok(ios.includes(id), id);
+  assert.match(ios, /\["all", `All \$\{data\.clients\.length\}`\], \["needs", `Needs You/);
+  assert.match(ios, /\["day", "Day"\], \["week", "Week"\], \["month", "Month"\]/);
+  assert.match(read("client/src/pages/trainer/TrainerClient.tsx"), /if \(ios && data && data\.status !== "requested" && !deep\) return <ClientIos/);
+});

@@ -24,7 +24,8 @@ for (const hub of ["work", "life"] as const) {
       const app = officeAppPlugin(hub, id);
       assert.ok(app, `${id} is discoverable and installable`);
       assert.ok(isAddable(app) && countsAsApp(hub, app));
-      assert.ok(app.target.kind === "officeApp" && app.target.href.startsWith("#/ambient"), `${id} opens the real Standby app`);
+      // Night Clock & Sleep Sounds (the owner's pick "D and C", Dec 31, 2026) opens inside the hub; the scenic Standby is a tap from it.
+      assert.ok(app.target.kind === "officeApp" && app.target.href.startsWith(id.endsWith("atmosphere") ? "#/pro?app=nightclock" : "#/ambient"), `${id} opens the real app`);
     }
     assert.equal(new Set(office.map((p) => p.name)).size, office.length, "No two listings with the same name");
     for (const a of kept) assert.ok(office.some((p) => p.target.kind === "officeApp" && p.target.href === `#/pro?app=${a.id}&hub=${hub}`), a.id);

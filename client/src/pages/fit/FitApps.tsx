@@ -6,6 +6,7 @@ import { MindExtras, YogaExtras } from "./FitYogaPlus";
 import { ClipboardList as ClipboardListApp, Star, Trophy as TrophyApp } from "lucide-react";
 import { useContext, useMemo, useRef, useState } from "react";
 import { YogaIos } from "./YogaIos";
+import { MindIos } from "./MindIos";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -189,6 +190,8 @@ type GuidedProps = { kind: GuidedKind; data: FitData; update: Update; say: (m: s
 export function GuidedApp(props: GuidedProps) {
   const title = useContext(FitTitleCtx);
   if (props.kind === "yoga" && props.inline && title === "Yoga") return <YogaIos data={props.data} update={props.update} say={props.say} />;
+  // Breathing & Meditation on its own is layout C (MindIos.tsx, Dec 31, 2026).
+  if (props.kind === "mind" && props.inline && title === "Breathing & Meditation") return <MindIos data={props.data} update={props.update} say={props.say} />;
   return <GuidedSheet {...props} />;
 }
 

@@ -61,3 +61,16 @@ export function mindCourseNext(plan: MindPlan | undefined, c: Course): { next: n
   let next = 1; while (done.has(next)) next++;
   return { next: Math.min(next, c.days.length), done: done.size, finished: done.size >= c.days.length };
 }
+
+// ── The owner's pick, layout C (Dec 31, 2026): courses as big calm cards, and a silent timer from the round button ──
+/** A quiet sit with no voice: a minute to settle, the time you picked in stillness, and a bell to end. */
+export function silentSit(minutes: number): Session {
+  const m = Math.max(1, Math.min(120, Math.round(minutes)));
+  return { id: `med-silent-${m}`, name: `Silent sit, ${m} min`, category: "meditation", level: "Beginner", equipment: "None", blurb: "Just the timer and a bell.",
+    phases: [{ name: "Settle in", secs: 30, kind: "still", cue: "Sit comfortably. Let your breath find its own pace." }, { name: "Stillness", secs: m * 60 - 30 > 0 ? m * 60 - 30 : 30, kind: "still", cue: "When your mind wanders, come back to the breath." }] };
+}
+/** The course to show first: one under way, else the first not finished. */
+export function courseFirst(plan: MindPlan | undefined): Course {
+  const started = COURSES.find((c) => { const p = mindCourseNext(plan, c); return p.done > 0 && !p.finished; });
+  return started ?? COURSES.find((c) => !mindCourseNext(plan, c).finished) ?? COURSES[0];
+}

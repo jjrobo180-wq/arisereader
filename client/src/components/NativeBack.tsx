@@ -1,6 +1,11 @@
 // Going back in the two Arise Reader iPhone apps. An app has no browser back button, so every
-// screen past the home screen gets one (top left, under the status bar), and a swipe in from the left
+// screen past the home screen that has no Back of its own gets one, and a swipe in from the left
 // edge goes back too, the way iPhone apps do. With nothing to go back to, it opens the home screen.
+//
+// The Back never lies over the page (the owner, Dec 31, 2026: it covered things, doubled screens that have their own
+// Back, and blinked on and off). It has a strip of its own under the clock: while it shows, html.native-back-on makes
+// --sat 50px taller (reader-app.css), so every header and page, which all keep clear of --sat, moves down to make
+// room. It shows only once the screen has settled with no Back of its own: the same answer twice in a row.
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { isReaderApp, nativeFlavor } from "@/lib/nativeApp";
@@ -17,7 +22,8 @@ export default function NativeBack() {
   const start = useRef<{ x: number; y: number } | null>(null);
   const flavor = nativeFlavor();
   const home = flavor === "educator" ? "/reader" : flavor === "eyegaze" ? "/eye-gaze-home" : "/library";
-  const [ownBack, setOwnBack] = useState(false);
+  // Unknown until the screen settles: nothing shows, so a screen with its own Back never sees this one appear.
+  const [ownBack, setOwnBack] = useState(true);
   // Arise AAC: every screen has its own big Home or Back, chosen by looking at it, so no floating
   // button goes over it (it used to sit on top of the screen's own one).
   const floating = flavor !== "eyegaze";
@@ -27,11 +33,32 @@ export default function NativeBack() {
   // out of the way (the edge swipe still works).
   useEffect(() => {
     if (!show) return;
-    const look = () => setOwnBack(hasOwnBack());
-    look();
-    const t = window.setInterval(look, 700);
-    return () => window.clearInterval(t);
+    setOwnBack(true);
+    let last: boolean | null = null;
+    const look = () => {
+      const now = hasOwnBack();
+      if (now === last) setOwnBack(now); // the same twice in a row: no blinking while the screen draws
+      last = now;
+    };
+    const first = [window.setTimeout(look, 150), window.setTimeout(look, 450)];
+    const t = window.setInterval(look, 800);
+    return () => { first.forEach(window.clearTimeout); window.clearInterval(t); };
   }, [show, path]);
+  const visible = show && !ownBack && floating;
+  // The strip is the color of the page right under it, so the top of the screen stays one color.
+  const [strip, setStrip] = useState("");
+  useEffect(() => {
+    if (!visible) return;
+    const paint = () => setStrip(colorUnder());
+    const t = [window.setTimeout(paint, 60), window.setTimeout(paint, 400)];
+    const i = window.setInterval(paint, 1500);
+    return () => { t.forEach(window.clearTimeout); window.clearInterval(i); };
+  }, [visible, path]);
+  // The strip under the clock (reader-app.css, html.native-back-on).
+  useEffect(() => {
+    document.documentElement.classList.toggle("native-back-on", visible);
+    return () => document.documentElement.classList.remove("native-back-on");
+  }, [visible]);
 
   // The screens visited since the last home screen, so Back goes to the one before and never leaves
   // the app (with nothing behind it, it opens the home screen). Coming back to a screen already on the
@@ -64,62 +91,49 @@ export default function NativeBack() {
     return () => { window.removeEventListener("touchstart", down); window.removeEventListener("touchend", up); };
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!show || ownBack || !floating) return null;
-  return <button type="button" onClick={back} aria-label="Back" data-testid="native-back"
-    className="fixed left-2 z-[600] inline-flex h-10 items-center gap-0.5 rounded-full bg-white/95 pl-2 pr-3.5 text-[15px] font-semibold text-[#5b4fe0] shadow-[0_4px_14px_rgba(20,15,60,.18)] ring-1 ring-black/[.06] backdrop-blur active:scale-95"
-    style={{ top: "calc(var(--sat,env(safe-area-inset-top, 0px)) + 6px)" }}>
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
-    Back
-  </button>;
+  if (!visible) return null;
+  return <div data-testid="native-back-strip" className="pointer-events-none fixed inset-x-0 top-0 z-[600]"
+    style={{ height: "calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 0px)) + 50px)", background: strip || "transparent" }}>
+    <button type="button" onClick={back} aria-label="Back" data-testid="native-back"
+      className="pointer-events-auto absolute left-2 inline-flex h-10 items-center gap-0.5 rounded-full bg-white/95 pl-2 pr-3.5 text-[15px] font-semibold text-[#5b4fe0] shadow-[0_4px_14px_rgba(20,15,60,.18)] ring-1 ring-black/[.06] backdrop-blur active:scale-95"
+      style={{ top: "calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 0px)) + 5px)" }}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
+      Back
+    </button>
+  </div>;
 }
 
-/** Where this component's own Back sits: top left, just under the clock (about 110 by 40). */
-function pillBox(): { left: number; top: number; right: number; bottom: number } {
-  const probe = document.createElement("div");
-  probe.style.cssText = "position:fixed;top:var(--sat,env(safe-area-inset-top,0px));left:0;width:0;height:0;visibility:hidden";
-  document.body.appendChild(probe);
-  const sat = probe.getBoundingClientRect().top;
-  probe.remove();
-  return { left: 8, top: sat + 6, right: 8 + 112, bottom: sat + 6 + 40 };
-}
-
-/** A Back the screen shows itself near the top (words, a label, or an arrow or chevron pointing left), or anything
- *  the screen would have under this component's Back. Either way the floating Back stays away: it used to sit on
- *  top of a screen's own Back arrow and its header buttons (the owner, Dec 31, 2026: "a fix for all pages"). The
- *  swipe in from the left edge still goes back. */
+/** A Back the screen shows itself near its top: the word, a label, or an arrow or chevron pointing left. Measured from
+ *  the top of the page, not the screen, so scrolling a header away never brings this Back in. The swipe in from the
+ *  left edge works on every screen either way. */
 export function hasOwnBack(): boolean {
-  const pill = pillBox();
-  const els = document.querySelectorAll<HTMLElement>('button, a, [role="button"], input, select, textarea, [role="tab"]');
+  const els = document.querySelectorAll<HTMLElement>('button, a, [role="button"]');
   for (const el of Array.from(els)) {
     if (el.dataset.testid === "native-back" || el.closest('[data-testid="native-back"]')) continue;
     const r = el.getBoundingClientRect();
-    if (!(r.width > 0 && r.height > 0) || r.bottom <= 0) continue;
+    if (!(r.width > 0 && r.height > 0)) continue;
+    const fixed = !!el.closest(".fixed, .sticky, [style*='position: fixed'], [style*='position: sticky']");
+    const top = fixed ? r.top : r.top + window.scrollY;
+    if (top >= 240) continue;
     const css = getComputedStyle(el);
-    if (css.visibility === "hidden" || css.display === "none" || Number(css.opacity) === 0) continue;
-    // Something of the screen's own would be covered.
-    if (r.left < pill.right && r.right > pill.left && r.top < pill.bottom && r.bottom > pill.top) return true;
-    if (r.top >= 160) continue;
+    if (css.visibility === "hidden" || Number(css.opacity) === 0) continue;
     const aria = `${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""}`;
     const label = `${aria} ${el.textContent || ""}`.trim();
     // "Back", "Back to games", a screen's own "Home", or an arrow or chevron pointing left.
     if (/^(back|go back|← ?back|back to\b|←|‹|home\b)/i.test(label) || /\b(back|home|return)\b/i.test(aria)) return true;
-    if (el.querySelector("svg.lucide-arrow-left, svg.lucide-chevron-left, svg.lucide-move-left, svg.lucide-circle-arrow-left, svg.lucide-undo-2")) return true;
-  }
-  // Words, a picture or a control of the screen's own right where the Back would go.
-  const spots: Array<[number, number]> = [];
-  for (const x of [pill.left + 8, (pill.left + pill.right) / 2, pill.right - 6]) for (const y of [pill.top + 6, (pill.top + pill.bottom) / 2, pill.bottom - 6]) spots.push([x, y]);
-  for (const [x, y] of spots) {
-    const under = document.elementsFromPoint(x, y).find((e) => !(e as HTMLElement).closest?.('[data-testid="native-back"]'));
-    if (under && showsSomething(under)) return true;
+    if (el.querySelector("svg.lucide-arrow-left, svg.lucide-chevron-left, svg.lucide-move-left, svg.lucide-circle-arrow-left, svg.lucide-undo-2, svg.lucide-house, svg.lucide-home")) return true;
   }
   return false;
 }
 
-/** Whether an element draws something a person would miss if covered: its own words, a picture or a control. */
-function showsSomething(el: Element): boolean {
-  if (el === document.body || el === document.documentElement || el.id === "root") return false;
-  if (el.closest('button, a, [role="button"], input, select, textarea, label')) return true;
-  if (/^(IMG|SVG|VIDEO|CANVAS|PICTURE)$/i.test(el.tagName) || el.closest("svg")) return true;
-  for (const n of Array.from(el.childNodes)) if (n.nodeType === 3 && (n.textContent || "").trim()) return true;
-  return false;
+/** The color of the page just under the Back's strip: the first background that isn't see-through, or the page's. */
+function colorUnder(): string {
+  const strip = document.querySelector<HTMLElement>('[data-testid="native-back-strip"]');
+  const y = (strip?.getBoundingClientRect().bottom ?? 100) + 3;
+  const hit = document.elementsFromPoint(window.innerWidth / 2, y).find((e) => !(e as HTMLElement).closest?.('[data-testid="native-back-strip"]'));
+  for (let el: Element | null = hit || null; el; el = el.parentElement) {
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg && bg !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(bg)) return bg;
+  }
+  return getComputedStyle(document.body).backgroundColor || "";
 }

@@ -35,12 +35,18 @@ test("Back never goes round in a circle", () => {
   assert.deepEqual(t, ["/eye-gaze-home", "/eye-gaze-games"]);
 });
 
-test("the floating Back never covers the screen's own Back arrow or anything else at the top (the owner, Dec 31, 2026)", () => {
+test("the Back has its own strip under the clock, never over the page, and never blinks (the owner, Dec 31, 2026)", () => {
   const c = read("client/src/components/NativeBack.tsx");
   // A left arrow or chevron counts as the screen's own Back, not only the word "Back".
   assert.match(c, /svg\.lucide-arrow-left, svg\.lucide-chevron-left/);
-  // Anything the screen has where the Back would sit keeps it away: a control, words or a picture.
-  assert.match(c, /r\.left < pill\.right && r\.right > pill\.left && r\.top < pill\.bottom && r\.bottom > pill\.top/);
-  assert.match(c, /document\.elementsFromPoint\(x, y\)/);
-  assert.match(c, /function showsSomething\(el: Element\)/);
+  // Nothing until the screen settles, and only the same answer twice in a row changes it.
+  assert.match(c, /const \[ownBack, setOwnBack\] = useState\(true\);/);
+  assert.match(c, /if \(now === last\) setOwnBack\(now\);/);
+  // Measured from the top of the page, so scrolling a header away doesn't bring it in.
+  assert.match(c, /const top = fixed \? r\.top : r\.top \+ window\.scrollY;/);
+  // Its own strip: the page moves down (a taller --sat) and the strip takes the page's color.
+  assert.match(c, /document\.documentElement\.classList\.toggle\("native-back-on", visible\)/);
+  assert.match(read("client/src/reader-app.css"), /html\.reader-app\.native-back-on \{ --sat: calc\(max\(env\(safe-area-inset-top, 0px\), var\(--sat-device, 0px\)\) \+ 50px\); \}/);
+  assert.match(c, /background: strip \|\| "transparent"/);
+  assert.doesNotMatch(c, /elementsFromPoint\(x, y\)/, "no more hiding because something is at the top");
 });

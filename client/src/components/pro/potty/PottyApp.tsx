@@ -14,6 +14,9 @@ import { Ctx, type LogPrefill, type PottyCtx, type Tab } from "./ctx";
 import { Alert, Celebrate, SitTimer } from "./KidMode";
 import { LogSheet } from "./LogSheet";
 import { Btn2, C, Chip, FONT_HEAD, Label, Panel, PottyStyles, field, fieldStyle, say } from "./theme";
+import { POTTY_ACCENT, PottyFocus, PottyTodayList } from "./PottyIos";
+import { IosGroup, IosHeader, IosHero, IosPage, IosRow, IosSheet, IosSwitch, IosTabs, IosTile } from "@/components/ios/IosKit";
+import { ChevronLeft } from "lucide-react";
 import Today from "./Today";
 
 const Simple = lazy(() => import("./Simple"));
@@ -135,9 +138,11 @@ export default function PottyApp() {
     ]);
   }, [widgetKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The owner's pick, "D and A" (Dec 31, 2026): the sheet's four pages; "more" is any other page, opened from Settings.
+  const [face, setFace] = useState<"today" | "rewards" | "charts" | "settings" | "more">("today");
   // Keep the current tab visible in the scrolling menu on a phone.
   useEffect(() => { document.querySelector<HTMLElement>(`[data-potty-tab="${tab}"]`)?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: "smooth" }); }, [tab]);
-  const go = useCallback((t: Tab, s = "") => { setTab(t); setSub(s); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
+  const go = useCallback((t: Tab, s = "") => { if (s === "add-child") { setAdding(true); return; } setTab(t); setSub(s); setFace(t === "today" ? "today" : t === "rewards" ? "rewards" : t === "log" ? "charts" : "more"); top.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, []);
   const ctx: PottyCtx | null = useMemo(() => kid ? ({ data, set, kid, months, log, openLog: (p = {}) => setLogPre(p), celebrate: setParty, startSit: () => setSit(true), startTimer: (m: number) => startTimer(m, kid.id), interval: intervalOf(kid), go, sub, putKid, editKid: () => setEditing(kid), token }) : null, [data, set, kid, months, log, go, sub, putKid, token, startTimer]);
 
   if (!kid || adding) return <div className="potty-app"><PottyStyles /><Setup first={!kid} onCancel={kid ? () => setAdding(false) : undefined} onDone={(k) => { putKid(k); setAdding(false); setTab("today"); }} n={data.kids.length} /></div>;
@@ -145,31 +150,32 @@ export default function PottyApp() {
   const Screen = { simple: Simple, today: Today, agenda: Agenda, log: History, plan: Program, coach: Coach, schedule: Schedule, videos: Videos, learn: Learn, needs: Needs, try: TryLearn, rewards: Rewards }[tab];
   const stage = stageById(kid.stage);
   return <Ctx.Provider value={ctx}>
-    <div ref={top} className="potty-app -mx-3 -mt-2 rounded-[28px] px-3 pb-10 pt-3 sm:-mx-4 sm:px-5" style={{ background: C.ground }}>
+    <div ref={top}><IosPage accent={POTTY_ACCENT} testId="potty-app">
       <PottyStyles />
-      {/* Child bar */}
-      <div className="flex flex-wrap items-center gap-2 pb-3">
-        {data.kids.map((k) => { const on = k.id === kid.id; return <button key={k.id} type="button" onClick={() => set((d) => ({ ...d, cur: k.id }))} aria-pressed={on} className="inline-flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-4 font-bold transition" style={on ? { background: C.ink, color: "#fff" } : { background: "#fff", color: C.inkSoft, boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full text-xl" style={{ background: on ? "#ffffff1f" : C.ground }}>{k.avatar}</span><span className="ph">{k.name}</span>{on && <span className="hidden text-xs font-semibold opacity-70 sm:inline">{[ageText(ageMonths(k.birth)), stage.title].filter(Boolean).join(" · ")}</span>}</button>; })}
-        <Btn2 kind="ghost" onClick={() => setAdding(true)}>+ Child</Btn2>
-        <span className="flex-1" />
-        <span className="text-xs" style={{ color: C.muted }}>{state === "saved" ? "" : state === "saving" ? "Saving…" : state === "offline" ? "Offline — saved on this device" : state === "error" ? "Couldn't save" : ""}</span>
-        <button type="button" onClick={() => set((d) => ({ ...d, voice: !d.voice }))} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, color: C.inkSoft }} aria-label={data.voice ? "Turn the voice off" : "Turn the voice on"} title={data.voice ? "Voice on" : "Voice off"}>{data.voice ? <Volume2 size={17} /> : <VolumeX size={17} />}</button>
-        <button type="button" onClick={() => setEditing(kid)} className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}`, color: C.inkSoft }} aria-label={`${kid.name}'s profile and routine`} title="Profile and routine"><Settings size={17} /></button>
-      </div>
-      {/* Navigation */}
-      <nav aria-label="Potty Training" className="potty-noprint sticky top-0 z-20 -mx-3 mb-5 overflow-x-auto px-3 py-2 [scrollbar-width:none] sm:-mx-5 sm:px-5 [&::-webkit-scrollbar]:hidden" style={{ background: `${C.ground}F2`, backdropFilter: "blur(8px)" }}>
-        <div className="flex w-max gap-1.5">{TABS.map((t) => { const on = t.id === tab; return <button key={t.id} type="button" data-potty-tab={t.id} onClick={() => go(t.id)} aria-current={on ? "page" : undefined} className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-bold transition" style={on ? { background: C.duck, color: C.ink } : { color: C.inkSoft }}><t.icon size={16} />{t.label}</button>; })}</div>
-      </nav>
-      {data.timer && timerKid && tab !== "simple" && <div className="potty-noprint mb-5 flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: C.duckSoft }}>
-        <span className="shrink-0 text-xl">⏰</span>
-        {/* On a narrow phone the text keeps a readable width and Restart drops below it. */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"><p className="min-w-0 flex-[1_1_10rem] text-sm font-bold leading-snug">Potty reminder for {timerKid.name} in <span className="whitespace-nowrap tabular-nums">{fmtDuration(Math.max(0, (data.timer.endAt - Date.now()) / 1000))}</span></p>
-        <Btn2 kind="plain" onClick={() => startTimer(intervalOf(timerKid), timerKid.id)}>Restart</Btn2></div><button type="button" aria-label="Stop the reminder" onClick={() => set((d) => ({ ...d, timer: null }))} className="shrink-0 self-start p-1" style={{ color: C.inkSoft }}><X size={18} /></button>
-      </div>}
-      {data.schedRun && <div className="potty-noprint mb-5 flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: "#E9F2FF" }}><span className="shrink-0 text-xl">📋</span><p className="min-w-0 flex-1 text-sm font-bold leading-snug">Today's schedule is ringing reminders for {data.kids.find((k) => k.id === data.schedRun!.kid)?.name}. Keep this page open.</p><button type="button" aria-label="Stop schedule reminders" onClick={() => set((d) => ({ ...d, schedRun: null }))} className="p-1" style={{ color: C.inkSoft }}><X size={18} /></button></div>}
-      <Suspense fallback={<p className="py-16 text-center text-sm font-bold" style={{ color: C.muted }}>Opening…</p>}><Screen key={`${tab}:${kid.id}`} /></Suspense>
-    </div>
+      <IosHero height={468}><PottyFocus /></IosHero>
+      <IosSheet testId="potty-sheet">
+        <IosTabs value={face} onChange={(f) => { setFace(f); if (f === "rewards") setTab("rewards"); if (f === "charts") setTab("log"); }} label="Potty Training pages"
+          tabs={[{ id: "today", label: "Today", testId: "potty-tab-today" }, { id: "rewards", label: "Rewards", testId: "potty-tab-rewards" }, { id: "charts", label: "Charts", testId: "potty-tab-charts" }, { id: "settings", label: "Settings", testId: "potty-tab-settings" }]} />
+        {data.schedRun && <p style={{ margin: "12px 16px 0", padding: "10px 14px", borderRadius: 12, background: "var(--card)", fontSize: 15, display: "flex", alignItems: "center", gap: 10 }}><span style={{ flex: 1 }}>Today's schedule is ringing reminders for {data.kids.find((k) => k.id === data.schedRun!.kid)?.name}.</span><button type="button" onClick={() => set((d) => ({ ...d, schedRun: null }))} style={{ color: "var(--a)", fontWeight: 600 }}>Stop</button></p>}
+        {face === "today" && <PottyTodayList />}
+        {face === "settings" && <div data-testid="potty-settings">
+          <IosHeader>{kid.name}</IosHeader>
+          <IosGroup>
+            <IosRow onClick={() => setEditing(kid)} title="Profile and Routine" sub={[ageText(ageMonths(kid.birth)), stage.title].filter(Boolean).join(" · ")} />
+            <IosRow onClick={() => setAdding(true)} title="Add a Child" />
+            <IosRow title="Voice" sub="Says it out loud for your child" end={<IosSwitch on={data.voice} onChange={(v) => set((d) => ({ ...d, voice: v }))} label="Voice" />} />
+            {data.timer && <IosRow onClick={() => set((d) => ({ ...d, timer: null }))} chev={false} title={<span style={{ color: "var(--red)" }}>Stop the Potty Timer</span>} />}
+          </IosGroup>
+          <IosHeader>More</IosHeader>
+          <IosGroup>{TABS.filter((x) => x.id !== "today" && x.id !== "rewards" && x.id !== "log").map((x) => <IosRow key={x.id} onClick={() => { setTab(x.id); setFace("more"); }} lead={<IosTile color="var(--a)"><x.icon size={16} /></IosTile>} title={x.label} testId={`potty-more-${x.id}`} />)}</IosGroup>
+          <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>{state === "saving" ? "Saving…" : state === "offline" ? "Offline: saved on this device" : state === "error" ? "Couldn't save" : "Saved to your account."}</p>
+        </div>}
+        {(face === "rewards" || face === "charts" || face === "more") && <div style={{ padding: "12px 16px 0" }} className="potty-app potty-legacy">
+          {face === "more" && <button type="button" onClick={() => setFace("settings")} style={{ color: "var(--a)", fontSize: 17, display: "inline-flex", alignItems: "center", marginBottom: 8 }}><ChevronLeft size={22} />Settings</button>}
+          <Suspense fallback={<p style={{ padding: "48px 0", textAlign: "center", fontSize: 15, color: "var(--sec)" }}>Opening…</p>}><Screen key={`${tab}:${kid.id}`} /></Suspense>
+        </div>}
+      </IosSheet>
+    </IosPage></div>
     {logPre && <LogSheet pre={logPre} onClose={() => setLogPre(null)} />}
     {party && <Celebrate kid={kid} voice={data.voice} title={party} onPick={(s) => set((d) => ({ ...d, stickers: [...d.stickers, { id: uid(), kid: kid.id, s, at: Date.now() }] }))} onClose={() => setParty(null)} />}
     {sit && <SitTimer kid={kid} seconds={sitMinutes(months) * 60} voice={data.voice} videoYt={data.sitVideo} onClose={() => setSit(false)} onEnd={(r) => { setSit(false); log(r, { init: "schedule" }); }} />}
