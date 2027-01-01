@@ -10,6 +10,7 @@ import { dailyReminderPlan, dueDailyReminders } from "./dailyCheckins";
 import { SEND_WINDOW_MINUTES as SEND_WINDOW, type Weekday } from "./todoNotify";
 import { newsReminders } from "./newsReminders";
 import { cleanWorkReads } from "./workReads";
+import { warOfCheckin } from "./warList";
 
 /** `news`: a News alert whose headline the server fills in (shared/newsReminders.ts). */
 export type HubReminder = { key: string; title: string; body: string; url: string; news?: { topic: string; place: string; index: number; mode?: "headline" | "brief" | "follow" } };
@@ -107,10 +108,10 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
   }
 
   // WorkHub's own check-ins (Nov 24, 2026): each reminds at its time (or early evening) until it's ticked off.
-  // Health & Fitness check-ins remind from LifeHub, so they aren't sent twice.
+  // Health & Fitness check-ins remind from LifeHub, so they aren't sent twice. A History plugin's day opens that war.
   if (workspace.daily) {
     const plan = dailyReminderPlan({ settings: workspace.daily, cooked: false, family: { habits: [], routines: [], notify: undefined as never }, habits: false, routines: false }, date);
-    out.push(...dueDailyReminders(plan, { date, minutes, sent, keyPrefix: "daily:", url: HUB_REMINDER_URL, link: (id) => id === "custom:wartime" ? `${HUB_REMINDER_URL}?go=wartime` : `${HUB_REMINDER_URL}?go=tasks&focus=${encodeURIComponent(`checkin:${id}`)}`, followUps: 0, every: 60, window: SEND_WINDOW }));
+    out.push(...dueDailyReminders(plan, { date, minutes, sent, keyPrefix: "daily:", url: HUB_REMINDER_URL, link: (id) => id === "custom:wartime" ? `${HUB_REMINDER_URL}?go=wartime` : warOfCheckin(id) ? `${HUB_REMINDER_URL}?go=${warOfCheckin(id)!.key}` : `${HUB_REMINDER_URL}?go=tasks&focus=${encodeURIComponent(`checkin:${id}`)}`, followUps: 0, every: 60, window: SEND_WINDOW }));
   }
 
   const from = toMinutes(prefs.morning.time) ?? MORNING_FROM_HOUR * 60;

@@ -303,6 +303,8 @@ import HubBehavior from "@/components/teacher-hub/HubBehavior";
 import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
+import { Medal as WarMedal, Flag as WarFlag, Shield as WarShield, Plane as WarPlane } from "lucide-react";
+import { isWarKey, warOfKey } from "@shared/warList";
 import FamilySafety from "@/components/family-hub/FamilySafety";
 import Sports from "@/components/family-hub/Sports";
 import { emptySports } from "@shared/todoSports";
@@ -389,6 +391,11 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "passes", label: "Hall passes", icon: <DoorOpen className="h-4 w-4" /> },
   { id: "screen", label: "Arise Movies", icon: <Clapperboard className="h-4 w-4" /> },
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
+  // The other History plugins (shared/warList.ts), the same as in LifeHub and FamilyHub.
+  { id: "ww1", label: "World War I, Day by Day", icon: <WarMedal className="h-4 w-4" /> },
+  { id: "civilwar", label: "The Civil War, Day by Day", icon: <WarFlag className="h-4 w-4" /> },
+  { id: "koreanwar", label: "The Korean War, Day by Day", icon: <WarShield className="h-4 w-4" /> },
+  { id: "vietnamwar", label: "The Vietnam War, Day by Day", icon: <WarPlane className="h-4 w-4" /> },
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
   { id: "quizzes", label: "Arise Quizzes", icon: <QuizzesMark className="h-4 w-4" /> },
   { id: "stepquizzes", label: "Step-by-step quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
@@ -433,7 +440,7 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   admin: <ShieldCheck className="h-4 w-4" />,
   // Arise's own premium plugins show their mark; the rest use their tab's icon (they were blank in the menu).
   quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
-  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, sports: <SportsTrophy className="h-4 w-4" />, study: <StudyIcon className="h-4 w-4" />, bible: <BibleIcon className="h-4 w-4" />, weather: <WeatherIcon className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
+  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, ww1: <WarMedal className="h-4 w-4" />, civilwar: <WarFlag className="h-4 w-4" />, koreanwar: <WarShield className="h-4 w-4" />, vietnamwar: <WarPlane className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, sports: <SportsTrophy className="h-4 w-4" />, study: <StudyIcon className="h-4 w-4" />, bible: <BibleIcon className="h-4 w-4" />, weather: <WeatherIcon className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
 const tabIcon = (tab: HubTab) => TAB_META.find((t) => t.id === tab)?.icon;
 
@@ -912,10 +919,11 @@ function TeacherHubPage() {
         if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1");
         // Not added yet: the Plugin Store opens on Chat, to add it (then the chat opens).
         if (!teamChatOn.current) { setStoreOpenApp("work-teamchat"); setStore(true); } else setTab("teamchat");
-      } else if (go === "wartime") {
-        // Wartime's daily reminder (shared/notifyLinks.ts): straight to today's story.
+      } else if (isWarKey(go)) {
+        // A History plugin's daily reminder (shared/notifyLinks.ts): straight to today's story in that war ("wartime",
+        // "ww1", "civilwar", "koreanwar", "vietnamwar").
         closeApps();
-        setTab("wartime");
+        setTab(go);
       } else if (go === "wall") {
         // A family wrote (server/classRecords.ts): the Student wall's messages.
         closeApps();
@@ -2685,6 +2693,8 @@ function TeacherHubPage() {
           {tab === "bible" && <Bible today={TODAY()} say={(t) => toasts.show(t, [])} />}
           {tab === "weather" && <WeatherPlan {...workWeatherProps(workspace.weather, (weather) => setWorkspace((w) => ({ ...w, weather })), (t) => toasts.show(t, []), TODAY())} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
+          {/* The other History plugins: the same page, for their war. */}
+          {isWarKey(tab) && tab !== "wartime" && <Wartime key={tab} war={warOfKey(tab)!.id} say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
           {tab === "wall" && <HubStudentWall />}

@@ -18,6 +18,7 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
 import { liveLayout, storeFront } from "@shared/storeDiscover";
+import { HISTORY_CATEGORY } from "@shared/warList";
 import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, STORE_MODE_KEY, StoreTabs, grayBtn, readStoreMode, storeModeFor, storeModeValue, type StoreMode, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
 import { useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
@@ -280,6 +281,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** Arise Arcade's games, each its own plugin (Dec 16, 2026): the store's Arcade section. */
   const gamePlugins = useMemo(() => live.filter((p) => p.tier === "game"), [live]);
   const gameCount = gamePlugins.length;
+  /** The History plugins (shared/warList.ts): a category of their own, with its own place in the store. */
+  const historyPlugins = useMemo(() => live.filter((p) => p.category === HISTORY_CATEGORY), [live]);
   const connections = useMemo(() => all.filter((p) => !p.retired && isConnection(p)), [all]);
   const premiumCount = live.filter((p) => p.tier === "premium").length;
   const miniCount = live.filter((p) => p.tier === "mini").length;
@@ -498,6 +501,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const sections: Section[] = [
     ...(premiumCount > 0 ? [{ page: "premium", name: TIER_NAME.premium, count: String(premiumList.length), color: "#c98a12", icon: StarTile2 }] : []),
     ...(gameCount > 0 ? [{ page: "games", name: ARCADE_NAME, count: String(gameCount), color: "#6d5df0", icon: Gamepad2Tile }] : []),
+    ...(historyPlugins.length > 0 ? [{ page: "history", name: HISTORY_CATEGORY, count: String(historyPlugins.length), color: "#c8463b", icon: SwordsTile }] : []),
     ...shelvesOf("mini").map((s) => ({ page: `shelf:${s}`, name: s, count: String(onShelf("mini", s).length), ...(SHELF_LOOK[s] ?? { color: "#475569", icon: Puzzle }) })),
     ...(templates.length > 0 ? [{ page: "packs", name: "Packs", count: String(templates.length), color: "#0e90a8", icon: PackageTile }] : []),
     ...(onUseTemplate ? [{ page: "templates", name: "Templates", count: String(tplCatalog.length), color: "#d81b60", icon: TableTile }] : []),
@@ -630,6 +634,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     if (!s) return home();
     if (page === "premium") return listing(s, shelvesOf("premium").map((x) => ({ title: x, items: premiumList.filter((p) => (ON_PREMIUM_SHELF.includes(p.id) ? "Health trackers" : p.shelf) === x) })));
     if (page === "games") return listing(s, shelvesOf("game").map((x) => ({ title: x, items: onShelf("game", x) })));
+    if (page === "history") return listing(s, [{ items: historyPlugins }]);
     if (page === "connections") return listing(s, [{ items: connections }]);
     if (page === "packs") return packsPage(s);
     if (page === "templates" && onUseTemplate) return <div className="space-y-6 lg:space-y-9" data-testid="plugin-templates"><PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line="Tables that do the math. Pick one and it's yours to change." /><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></div>;

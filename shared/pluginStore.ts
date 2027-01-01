@@ -31,6 +31,7 @@ import { GAMES, type GameInfo } from "./arcade/catalog";
 import { GAMES_CATEGORY, GAME_SHELF, HUB_WORLDS, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
 import { ROAD_GAMES, isRoadside } from "./arcade/roadTrip";
 import { ADVENTURE_GAMES } from "./arcade/adventure";
+import { HISTORY_CATEGORY, WAR_LIST, realTimeLine, warYears, type WarMeta } from "./warList";
 
 export type PluginHub = "work" | "life";
 
@@ -127,8 +128,8 @@ export type Plugin = {
 
 const PRO_CATEGORIES = Object.values(PRO_GROUPS).map((g) => g.category);
 export const PLUGIN_CATEGORIES: Record<PluginHub, readonly string[]> = {
-  work: ["Premium", "Games", ...PRO_CATEGORIES, "Planning", "Students & IEPs", "Classroom", "Families", "Teaching tools", "Checklists", "Ideas", "Wellness", "Connections", "Arise apps", "For teachers", "Business", "Creators & media", "Pros & services", "Trades & field", "Health care"],
-  life: ["Premium", "Games", "Super apps", "Health & Fitness", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
+  work: ["Premium", "Games", HISTORY_CATEGORY, ...PRO_CATEGORIES, "Planning", "Students & IEPs", "Classroom", "Families", "Teaching tools", "Checklists", "Ideas", "Wellness", "Connections", "Arise apps", "For teachers", "Business", "Creators & media", "Pros & services", "Trades & field", "Health care"],
+  life: ["Premium", "Games", HISTORY_CATEGORY, "Super apps", "Health & Fitness", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
 };
 
 const tab = (t: HubTab): PluginTarget => ({ kind: "tab", tab: t });
@@ -142,6 +143,17 @@ function kitPlugin(d: KitDef): Plugin {
   };
 }
 const section = (s: FamilySection): PluginTarget => ({ kind: "section", section: s });
+
+/** A History plugin (shared/warList.ts): the same page for every war, in LifeHub, FamilyHub and WorkHub. */
+function warPlugin(hub: PluginHub, w: WarMeta): Plugin {
+  return {
+    id: `${hub}-${w.key}`, hub, name: w.id === "ww2" ? "Wartime" : w.name, tagline: w.tagline, category: HISTORY_CATEGORY, icon: w.icon, color: w.color,
+    ...(w.id === "ww2" && hub === "life" ? { featured: true } : {}),
+    target: hub === "work" ? tab(w.key as HubTab) : section(w.key as FamilySection),
+    description: `${hub === "work" ? "The same as in LifeHub and FamilyHub, handy for history class too. " : ""}Relive ${w.short} on the same day it happened. Today, see this date in every year of the war, ${warYears(w)}: what happened, which day of the war it was, where things stood and what was coming. Tap through it as a story, each slide with a real photo from the archives, answer a question about what you would have done, and keep your answers in a war journal. Or switch on real time: the war date always has today's date (${realTimeLine(w)}), a year further through the war each year. Every front on this date, a timeline of the turning points, a calendar of the days you've relived, and a daily reminder that opens the day's story.`,
+    features: ["This date in every year of the war", "Each day told as a story you tap through", "Real photos from the archives on every slide", "Real-time mode: the war on today's date", "Every front, the timeline and turning points", "A war journal, a streak, family-friendly or full history"],
+  };
+}
 
 export const ARISE_APPS_RETIRED = (hub: PluginHub): Plugin[] => [
   { id: `${hub}-app-history`, hub, name: "Arise History", tagline: "True stories and quizzes", category: "Arise apps", icon: "Landmark", color: "#b7791f",
@@ -503,9 +515,9 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-teamchat", hub: "work", name: "Arise Messenger", tagline: "Group chat, channels and calls for your school", category: "Connections", icon: "MessagesSquare", color: "#6e5ae0", target: tab("teamchat"),
     description: "Team chat, right in your hub. Make teams with channels (General, Lesson plans…), or chat with one person or a group. Reply in threads, @mention people, react, edit, pin and save messages, mark them important or urgent, and send later. Share files and photos, and run polls. Call anyone by video or voice right inside the app (up to 8 people, screen sharing on a computer), and schedule a meeting everyone joins with one tap. Every chat has Files, Notes and To-dos tabs, and any message can become a to-do. Arise AI catches you up on what you missed and helps you write. Activity shows @mentions and replies, and notifications come to your phone.",
     features: ["Teams with channels, and group chats", "Threads, @mentions, reactions, pins", "Files, photos and polls", "Video and voice calls, right in the app", "Files, Notes and To-dos in every chat", "Arise AI: catch me up, help me write"] },
-  { id: "work-wartime", hub: "work", name: "Wartime", tagline: "Relive World War II on the same day it happened", category: "Creators & media", icon: "Swords", color: "#c8463b", target: tab("wartime"),
-    description: "The same Wartime as in LifeHub, handy for history class too. Relive World War II on the same day it happened. Today, see this date in every year of the war, 1939 to 1945: what happened, which day of the war it was, where things stood and what was coming. Tap through it as a story, answer a question about what you would have done, and keep your answers in a war journal. Or switch on real time and live the war one day at a time from September 1, 1939. Every front on this date, a timeline of the turning points, a calendar of the days you've relived, and a daily reminder that opens the day's story.",
-    features: ["This date in every year of the war", "Each day told as a story you tap through", "Real-time mode: one war day a day, from day 1", "Every front, the timeline and turning points", "A war journal and a streak", "Family-friendly or full history"] },
+  // The History plugins (shared/warList.ts): World War II (as "Wartime", shown as "World War II, Day by Day") and World
+  // War I, the Civil War, the Korean War and the Vietnam War, each its own plugin, in a category of their own (Jan 1, 2027).
+  ...WAR_LIST.map((w) => warPlugin("work", w)),
   { id: "work-sports", hub: "work", name: "Sports", tagline: "Your teams, live scores and game-day to-dos", category: "Arise apps", icon: "Trophy", color: "#ea580c", target: tab("sports"),
     description: "The same Sports as in LifeHub and FamilyHub. Follow your teams in the NFL, NBA, MLB, NHL, WNBA, MLS, the Premier League and college football and basketball. See today's games with live scores, the week ahead, the last week's results and your teams' records, all in one quiet page. A short to-do list for the next game keeps the jersey, the snacks and the time to leave in one place, and any game goes on your calendar in one tap.",
     features: ["Live scores for the teams you follow", "Today, the week ahead and recent results", "Nine leagues, pro and college", "A to-do list for the next game", "Add a game to your calendar"] },
@@ -709,9 +721,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "life-teamchat", hub: "life", name: "Arise Messenger", tagline: "Group chat and calls with family and friends", category: "Family", icon: "MessagesSquare", color: "#6e5ae0", target: section("teamchat"),
     description: "Team chat, right in your hub. Make teams with channels (General, Lesson plans…), or chat with one person or a group. Reply in threads, @mention people, react, edit, pin and save messages, mark them important or urgent, and send later. Share files and photos, and run polls. Call anyone by video or voice right inside the app (up to 8 people, screen sharing on a computer), and schedule a meeting everyone joins with one tap. Every chat has Files, Notes and To-dos tabs, and any message can become a to-do. Arise AI catches you up on what you missed and helps you write. Activity shows @mentions and replies, and notifications come to your phone. In FamilyHub, your whole family is a team by itself.",
     features: ["Teams with channels, and group chats", "Threads, @mentions, reactions, pins", "Files, photos and polls", "Video and voice calls, right in the app", "Files, Notes and To-dos in every chat", "Arise AI: catch me up, help me write"] },
-  { id: "life-wartime", hub: "life", name: "Wartime", tagline: "Relive World War II on the same day it happened", category: "Discover", icon: "Swords", color: "#c8463b", featured: true, target: section("wartime"),
-    description: "Relive World War II on the same day it happened. Today, see this date in every year of the war, 1939 to 1945: what happened, which day of the war it was, where things stood and what was coming. Tap through it as a story, answer a question about what you would have done, and keep your answers in a war journal. Or switch on real time and live the war one day at a time from September 1, 1939. Every front on this date, a timeline of the turning points, a calendar of the days you've relived, and a daily reminder that opens the day's story.",
-    features: ["This date in every year of the war", "Each day told as a story you tap through", "Real-time mode: one war day a day, from day 1", "Every front, the timeline and turning points", "A war journal and a streak", "Family-friendly or full history"] },
+  ...WAR_LIST.map((w) => warPlugin("life", w)),
   // Arise Feed is a theme now (Customize > Look > Arise Feed), not a plugin: no listing at all (Nov 29, 2026).
   { id: "life-lifescore", hub: "life", name: "Life Score", tagline: "Every part of your life, scored, with how to raise it", category: "Everyday", icon: "Gauge", color: "#ff5a5f", featured: true, target: section("lifescore"),
     description: "One beautiful page for every part of your life: steps, exercise, sleep, heart, food, happiness, stress, energy, screen time, nature, relationships, faith, gratitude, goals, habits, money and cancer-prevention habits. Apple Health fills in what your iPhone and Apple Watch know; a one-minute check-in adds the rest. Every score shows 30 days of history, the research behind it and in-depth ways to raise it, and Patterns shows what your own best days have in common.",
@@ -1000,7 +1010,7 @@ const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
  *  Life Score (Dec 8, 2026), and Family Safety (Dec 11, 2026), Accountability and Chores (Dec 13, 2026), and Sports, Weather,
  *  Study, Bible and Arise Video (the owner, Dec 16, 2026: "all of the last plugins need to be listed under premium"). */
-const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores|recipes|sports|weather|study|bible|kit-video-editor)$/;
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|ww1|civilwar|koreanwar|vietnamwar|lifescore|safety|accountability|chores|recipes|sports|weather|study|bible|kit-video-editor)$/;
 /** Water, Period Tracker, Sleep Score and Medicine (pill reminders): premium plugins (the owner, Dec 13, 2026). */
 export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
 /** News, Today in history, What's trending and Dictionary: premium plugins, on a "Daily reads" shelf (the owner, Dec 15, 2026). */
@@ -1016,7 +1026,7 @@ export function pluginTier(p: Plugin): PluginTier {
   return "mini";
 }
 
-export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "Goals", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"];
+export const PREMIUM_SHELVES: readonly string[] = ["Super apps", HISTORY_CATEGORY, "Goals", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"];
 export const MINI_SHELVES: Record<PluginHub, readonly string[]> = {
   work: ["Teaching", "School & study", "Work & planning", "Everyday tools", "Checklists", "Health & wellness", "Family", "Kitchen", "Money & home", "Fun & inspiration", "Connections", "For teachers"],
   life: ["Family", "Everyday tools", "Connections", "Health & wellness", "Kitchen", "Money & home", "School & study", "Work & planning", "Checklists", "Fun & inspiration", "Teaching"],
@@ -1049,6 +1059,8 @@ export function pluginShelf(p: Plugin): string {
     if (/-(atmosphere|sleep-studio|kindle)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
     if (PREMIUM_READS.test(p.id)) return "Daily reads";
+    // The History plugins: a shelf of their own, and their own section in the store (components/plugin-store).
+    if (p.category === HISTORY_CATEGORY) return HISTORY_CATEGORY;
     if (/-goals-[a-z]+$/.test(p.id)) return "Goals";
     if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";

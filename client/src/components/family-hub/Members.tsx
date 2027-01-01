@@ -2,6 +2,7 @@
 import { plainName } from "@shared/plainNames";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { BookCopy as StudyCopy } from "lucide-react";
+import { Medal as WarMedalInfo, Flag as WarFlagInfo, Shield as WarShieldInfo, Plane as WarPlaneInfo } from "lucide-react";
 import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { Share2, Apple, BookMarked, CalendarDays, Check, Droplets, History, Hourglass, NotebookPen, Pill, Newspaper, Quote, ShoppingCart, SmilePlus, Target, Pencil, Plane, Plus, Smile, Sparkles, StickyNote, Trash2, TrendingUp, UserPlus, Vote, Wallet, Wind, Shuffle, HeartHandshake, BookOpen, Link2, Users } from "lucide-react";
 import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member } from "@shared/familyHub";
@@ -26,6 +27,10 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   stepquizzes: { label: "Step-by-step quizzes", detail: "A reading part, then its question; right or wrong straight away", icon: <ClipboardCheck size={17} /> },
   teamchat: { label: "Arise Messenger", detail: "Chat with teams, channels, group chats, files and meetings", icon: <MessagesSquare size={17} /> },
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
+  ww1: { label: "World War I, Day by Day", detail: "Relive World War I on the same day it happened, every day", icon: <WarMedalInfo size={17} /> },
+  civilwar: { label: "The Civil War, Day by Day", detail: "Relive the American Civil War on the same day it happened, every day", icon: <WarFlagInfo size={17} /> },
+  koreanwar: { label: "The Korean War, Day by Day", detail: "Relive the Korean War on the same day it happened, every day", icon: <WarShieldInfo size={17} /> },
+  vietnamwar: { label: "The Vietnam War, Day by Day", detail: "Relive the Vietnam War on the same day it happened, every day", icon: <WarPlaneInfo size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health and money", icon: <SmartphoneFeed size={17} /> },
   safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
   sports: { label: "Sports", detail: "Your teams, live scores and game-day to-dos", icon: <SportsTrophy size={17} /> },

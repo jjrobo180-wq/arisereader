@@ -5,8 +5,12 @@
 // the war, at home in America, in Britain, around the world, what people were watching and listening to, and a short
 // scene that puts you there. Only what those pages say: nothing invented. Each day is written once and kept for
 // everyone (settings key wartime_day:v1:<level>:<date>).
-//   GET /api/wartime/day?date=YYYY-MM-DD&level=family|full
+// Every History plugin (shared/warList.ts) has it: `war` picks the war (World War II if left out); its days are kept
+// under wartime_day:v1:<war>:<level>:<date>. A month with no Wikipedia page of its own (most of the 1860s) has no day's
+// life, and the card isn't shown.
+//   GET /api/wartime/day?date=YYYY-MM-DD&level=family|full[&war=ww1|civilwar|koreanwar|vietnamwar]
 import type { Express, RequestHandler } from "express";
+import { isWarId, warMeta, type WarId } from "../shared/warList";
 
 type Settings = { getSetting(key: string): Promise<string | null | undefined>; upsertSetting(key: string, value: string): Promise<unknown> };
 type Ask = (messages: { role: "system" | "user"; content: string }[], json: boolean, opts?: { careful?: boolean }) => Promise<string>;
@@ -20,6 +24,9 @@ export type WarDayLife = {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const FIRST = "1939-09-01", LAST = "1945-09-02";
 export const inWar = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= FIRST && d <= LAST;
+/** Whether a date is a day of that war. */
+export const inWarOf = (war: WarId, d: string) => { const w = warMeta(war); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= w.start && d <= w.end; };
+const spelled = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}`;
 export const monthPage = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 export const prevMonth = (d: string) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, "0")}-01`; };
 
@@ -65,6 +72,9 @@ Reply with JSON only:
  "scene": "3 or 4 sentences in the second person that put the reader in this day, built only from the facts above"}
 Leave a list empty when the source has nothing for it. At most 5 items a list.`;
 
+/** The instructions for one war ("one day of World War I as it was lived..."). */
+export const daySystem = (war: WarId) => (war === "ww2" ? DAY_SYSTEM : DAY_SYSTEM.replace("one day of World War II", `one day of ${warMeta(war).short}`).replace("someone reliving the war", `someone reliving ${warMeta(war).short}`));
+
 const cleanList = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 300)).filter((s) => s.length > 3).slice(0, 5) : []);
 export function readDayLife(raw: string, date: string, source: string): WarDayLife | null {
   try {
@@ -103,8 +113,8 @@ export function registerWartimeDayRoutes(app: Express, auth: RequestHandler, set
     return text;
   };
   const making = new Map<string, Promise<WarDayLife | null>>();
-  const make = async (date: string, level: "family" | "full"): Promise<WarDayLife | null> => {
-    const key = `wartime_day:v1:${level}:${date}`;
+  const make = async (date: string, level: "family" | "full", war: WarId): Promise<WarDayLife | null> => {
+    const key = war === "ww2" ? `wartime_day:v1:${level}:${date}` : `wartime_day:v1:${war}:${level}:${date}`;
     const saved = await settings.getSetting(key).catch(() => null);
     if (saved) { try { return JSON.parse(saved) as WarDayLife; } catch { /* write it again */ } }
     const [now, before] = await Promise.all([wikitext(monthPage(date)), wikitext(monthPage(prevMonth(date))).catch(() => "")]);
@@ -112,7 +122,7 @@ export function registerWartimeDayRoutes(app: Express, auth: RequestHandler, set
     if (!day) return null;
     const culture = [cultureLines(now), before ? cultureLines(before) : ""].filter(Boolean).join("\n");
     const raw = await ask([
-      { role: "system", content: DAY_SYSTEM + (level === "family" ? "\nKeep it family-friendly: no graphic detail of violence or atrocities; say what happened plainly and gently." : "") },
+      { role: "system", content: daySystem(war) + (level === "family" ? "\nKeep it family-friendly: no graphic detail of violence or atrocities; say what happened plainly and gently." : "") },
       { role: "user", content: `The day: ${date}.\n\nWikipedia's entries for this day (${monthPage(date)}):\n${day}\n\nThe culture lines of this month and the month before:\n${culture || "(none)"}` },
     ], true, { careful: true });
     const life = readDayLife(raw, date, `https://en.wikipedia.org/wiki/${encodeURIComponent(monthPage(date).replace(/ /g, "_"))}`);
@@ -122,11 +132,12 @@ export function registerWartimeDayRoutes(app: Express, auth: RequestHandler, set
   app.get("/api/wartime/day", auth, async (req: any, res) => {
     const date = String(req.query?.date || "");
     const level = req.query?.level === "full" && req.user?.role !== "student" ? "full" : "family";
-    if (!inWar(date)) return res.status(400).json({ message: "Pick a day between September 1, 1939 and September 2, 1945." });
-    const k = `${level}:${date}`;
+    const war: WarId = isWarId(req.query?.war) ? req.query.war : "ww2";
+    if (!inWarOf(war, date)) { const w = warMeta(war); return res.status(400).json({ message: `Pick a day between ${spelled(w.start)} and ${spelled(w.end)}.` }); }
+    const k = `${war}:${level}:${date}`;
     try {
       let job = making.get(k);
-      if (!job) { job = make(date, level).finally(() => making.delete(k)); making.set(k, job); }
+      if (!job) { job = make(date, level, war).finally(() => making.delete(k)); making.set(k, job); }
       const life = await job;
       res.set("Cache-Control", "private, max-age=3600");
       res.json({ life });

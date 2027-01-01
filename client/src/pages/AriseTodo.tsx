@@ -217,6 +217,8 @@ import AriseFeed from "@/components/family-hub/AriseFeed";
 import WikiFeed from "@/components/family-hub/WikiFeed";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
+import { Medal as WarMedalNav, Flag as WarFlagNav, Shield as WarShieldNav, Plane as WarPlaneNav } from "lucide-react";
+import { isWarKey, warOfKey } from "@shared/warList";
 import GetTodoApp from "@/components/GetTodoApp";
 import AddPluginsCard from "@/components/AddPluginsCard";
 import LauncherHome from "@/components/launcher/LauncherHome";
@@ -434,7 +436,7 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   return next;
 };
 const SECTION_ICONS: Record<FamilySection, ComponentType<{ className?: string }>> = {
-  home: Home, sports: SportsNav, study: StudyNav, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark, checkin: CheckinNav, safety: SafetyNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+  home: Home, sports: SportsNav, study: StudyNav, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, ww1: WarMedalNav, civilwar: WarFlagNav, koreanwar: WarShieldNav, vietnamwar: WarPlaneNav, spinners: SpinnerNav, quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark, checkin: CheckinNav, safety: SafetyNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,
@@ -1845,6 +1847,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
     : shown === "stepquizzes" ? <OnlineQuizzes token={token} variant="steps" />
     : shown === "teamchat" ? <TeamChat token={token} hub={familySpace ? "family" : "life"} />
     : shown === "wartime" ? <Wartime say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
+    // The other History plugins (shared/warList.ts): the same page for World War I, the Civil War, Korea and Vietnam.
+    : isWarKey(shown) ? <Wartime key={shown} war={warOfKey(shown)!.id} say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
     // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).
     : shown === "notes" && !familySpace ? <Notes {...appProps} heading={LIFE_HEADINGS.notes} />

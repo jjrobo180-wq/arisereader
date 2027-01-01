@@ -122,7 +122,10 @@ test("pictures for every story, and colors that work in light mode, night mode a
   const ui = readFileSync(new URL("../client/src/components/Wartime.tsx", import.meta.url), "utf8");
   const events = readFileSync(new URL("../shared/wartimeEvents.ts", import.meta.url), "utf8");
   for (const ev of WAR_EVENTS) assert.ok(events.includes(`  ${JSON.stringify(ev.t)}: "`), `an article for ${ev.t}`);
-  assert.ok(ui.includes("prop=pageimages"), "pictures come from each story's Wikipedia article");
+  // Real photos (Jan 1, 2027): the server finds each story's own (its article's lead photo first, shared/warPhotos.ts),
+  // so the app never asks Wikipedia itself, and every slide has its own, credited on the photo.
+  assert.ok(ui.includes("/api/wartime/photos") && !ui.includes("prop=pageimages"), "each story's photo comes from the server");
+  assert.match(ui, /<Credit photo=\{photo\}/);
   // No fixed dark page: the looks recolor text-white and bg-white, which made words black on dark before.
   for (const gone of ["bg-[#0b0d12] px-4", "text-[#f2f2f2]", "bg-white/10 text-white/80", "text-white/85"]) assert.ok(!ui.includes(gone), gone);
   assert.ok(!/className="[^"]*\btext-white\b/.test(ui), "white words are fixed with style, never the text-white class");

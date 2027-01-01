@@ -7,11 +7,13 @@
 // first and then by its Plugin Store category, and the app's own Settings and Plugin Store sit in Tools & settings.
 import { PLUGINS } from "./pluginStore";
 
-export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Creators & media", "Games", "Fun", "Tools & settings"] as const;
+export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "History", "Work & school", "Creators & media", "Games", "Fun", "Tools & settings"] as const;
 export type MenuGroup = (typeof MENU_GROUPS)[number];
 
 const RULES: [MenuGroup, RegExp][] = [
   ["Tools & settings", /settings|plugin store|app-store|(?<!book )\bstore\b|password/],
+  // The History plugins (shared/warList.ts): World War II, World War I, the Civil War, Korea and Vietnam, day by day.
+  ["History", /\b(wartime|ww1|civilwar|koreanwar|vietnamwar)\b|\bwar\b.*\bday by day\b/],
   ["Fun", /quiz/],
   ["Games", /arcade/],
   ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|tip calc|coupon|debt|credit|insurance|no-spend|saving|invoice/],
@@ -22,7 +24,7 @@ const RULES: [MenuGroup, RegExp][] = [
   ["Learn & read", /read|book|bible|wiki|learn|dictionary|news|history|quote|podcast|earshot|podster|inspir|journal|word|flashcard|study|vocab|essay|memory trick|radio/],
   ["Creators & media", /sites|design|screen\b|video|photo|camera|creator|music maker|social/],
   ["Plan & organize", /task|calendar|goal|note|plan|countdown|project|\blists?\b|check-?in|life ?score|clock|timer|focus|trip|daily|milestone|link|bucket|poll|time tracker|priority|mind map|decision|find a time|idea/],
-  ["Fun", /game|quiz|sports|spinner|wartime|random|trending|watch|music|weather|restaurant|convert|city/],
+  ["Fun", /game|quiz|sports|spinner|random|trending|watch|music|weather|restaurant|convert|city/],
 ];
 
 /** A Plugin Store category's group, for a plugin whose name says nothing a rule above knows. */
@@ -36,6 +38,7 @@ const BY_CATEGORY: [MenuGroup, RegExp][] = [
   ["Creators & media", /creators|media/i],
   ["Plan & organize", /checklists|everyday|planning|ideas/i],
   ["Fun", /^fun/i],
+  ["History", /^history$/i],
 ];
 
 let byId: Map<string, string> | null = null;

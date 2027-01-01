@@ -7,41 +7,17 @@
 
 import { FRONTS, WAR_EVENTS, type Front, type WarEvent } from "./wartimeEvents";
 import { fillDaily, type DailySettings } from "./dailySettings";
+import { makeWar, isDay, addDays, type Level, type Phase, type War } from "./warEngine";
 
 export { FRONTS, WAR_EVENTS, type Front, type WarEvent };
+// The engine every History plugin shares (shared/warEngine.ts); World War II is one of its wars (shared/wars.ts).
+export { isDay, addDays, daysBetween, weekday, monthName, monthDay, longDate, shortDate, fmt, eventId, shown, makeWar, type Level, type Phase, type YearStory, type War, type Span } from "./warEngine";
 
 export const WAR_START = "1939-09-01";
 export const WAR_END = "1945-09-02";
-const DAY = 86_400_000;
-const at = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-export const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(at(d));
-export const addDays = (d: string, n: number) => iso(at(d) + n * DAY);
-export const daysBetween = (a: string, b: string) => Math.round((at(b) - at(a)) / DAY);
-/** 2,194: September 1, 1939 to September 2, 1945, both counted. */
-export const WAR_DAYS = daysBetween(WAR_START, WAR_END) + 1;
-
-/** Which day of the war a date was (1 = September 1, 1939), or null outside it. */
-export function warDay(date: string): number | null {
-  if (!isDay(date) || date < WAR_START || date > WAR_END) return null;
-  return daysBetween(WAR_START, date) + 1;
-}
-/** The date of a war day number. */
-export const warDate = (day: number) => addDays(WAR_START, Math.max(1, Math.min(WAR_DAYS, Math.round(day))) - 1);
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-export const weekday = (d: string) => WEEKDAYS[new Date(at(d)).getUTCDay()];
-export const monthName = (m: number) => MONTHS[m - 1] ?? "";
-/** "November 29" */
-export const monthDay = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
-/** "Saturday, November 29, 1941" */
-export const longDate = (d: string) => `${weekday(d)}, ${monthDay(d)}, ${d.slice(0, 4)}`;
-export const fmt = (n: number) => n.toLocaleString("en-US");
 
 /* ---------------- where the war stood ---------------- */
 
-export type Phase = { from: string; to: string; title: string; text: string };
 /** The war in fifteen stretches, so every day of it can say where things stood. */
 export const PHASES: Phase[] = [
   { from: "1939-09-01", to: "1939-10-06", title: "Poland falls", text: "Germany and then the Soviet Union overrun Poland in five weeks. Britain and France are at war but do little to help." },
@@ -60,87 +36,6 @@ export const PHASES: Phase[] = [
   { from: "1945-01-26", to: "1945-05-08", title: "The end in Europe", text: "The Allies cross the Rhine and the Red Army reaches Berlin. In the Pacific, Marines fight on Iwo Jima and Okinawa." },
   { from: "1945-05-09", to: "1945-09-02", title: "The last months", text: "Germany has surrendered. Japan fights on until two atomic bombs and the Soviet attack bring the surrender." },
 ];
-export const phaseOn = (date: string): Phase | null => PHASES.find((p) => date >= p.from && date <= p.to) ?? null;
-
-/* ---------------- what a date holds ---------------- */
-
-export type Level = "family" | "full";
-const ID = (ev: WarEvent) => `${ev.d}:${ev.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32)}`;
-export const eventId = ID;
-export const shown = (level: Level) => (ev: WarEvent) => level === "full" || !ev.mature;
-const BY_DATE = new Map<string, WarEvent[]>();
-for (const ev of WAR_EVENTS) BY_DATE.set(ev.d, [...(BY_DATE.get(ev.d) ?? []), ev]);
-
-export const eventsOn = (date: string, level: Level = "full") => (BY_DATE.get(date) ?? []).filter(shown(level));
-
-/** The closest story to a date in the same year (within two weeks), for a day with none of its own. */
-export function nearest(date: string, level: Level = "full", within = 14): { ev: WarEvent; days: number } | null {
-  let best: { ev: WarEvent; days: number } | null = null;
-  for (const ev of WAR_EVENTS) {
-    if (!shown(level)(ev) || ev.d === date || ev.d.slice(0, 4) !== date.slice(0, 4)) continue;
-    const days = daysBetween(date, ev.d);
-    if (Math.abs(days) > within) continue;
-    // Coming up beats an equally close one that's past: the reader can wait for it.
-    if (!best || Math.abs(days) < Math.abs(best.days) || (Math.abs(days) === Math.abs(best.days) && days > 0)) best = { ev, days };
-  }
-  return best;
-}
-
-export type YearStory = {
-  year: number; date: string; day: number; weekday: string; phase: Phase;
-  events: WarEvent[];
-  /** A day with no story of its own points to the closest one. */
-  near: { ev: WarEvent; days: number } | null;
-  /** The next turning point after this day. */
-  next: { ev: WarEvent; days: number } | null;
-};
-
-/** The next turning point after a date. */
-export function nextBig(date: string, level: Level = "full"): { ev: WarEvent; days: number } | null {
-  const ev = WAR_EVENTS.find((x) => x.big && x.d > date && shown(level)(x));
-  return ev ? { ev, days: daysBetween(date, ev.d) } : null;
-}
-
-/** One war date, told: where it falls, where things stood, what happened, what's next. */
-export function storyOf(date: string, level: Level = "full"): YearStory | null {
-  const day = warDay(date);
-  const phase = phaseOn(date);
-  if (!day || !phase) return null;
-  const events = eventsOn(date, level);
-  return { year: +date.slice(0, 4), date, day, weekday: weekday(date), phase, events, near: events.length ? null : nearest(date, level), next: nextBig(date, level) };
-}
-
-/** This calendar day (month and day of `today`) in every year of the war. */
-export function sameDay(today: string, level: Level = "full"): YearStory[] {
-  const md = today.slice(5, 10);
-  const out: YearStory[] = [];
-  for (let y = 1939; y <= 1945; y++) {
-    if (md === "02-29" && y % 4) continue;
-    const s = storyOf(`${y}-${md}`, level);
-    if (s) out.push(s);
-  }
-  return out;
-}
-
-/** The year to open on: one with a story of its own (a turning point first), else the latest. */
-export function bestYear(stories: YearStory[]): number {
-  const withBig = stories.find((s) => s.events.some((e) => e.big));
-  return (withBig ?? stories.find((s) => s.events.length) ?? stories[stories.length - 1])?.year ?? 1941;
-}
-
-/** Everything that happened on this calendar day across the war, by front. */
-export function frontsOn(today: string, level: Level = "full"): { front: Front; label: string; events: WarEvent[] }[] {
-  const md = today.slice(5, 10);
-  const all = WAR_EVENTS.filter((e) => e.d.slice(5, 10) === md && shown(level)(e));
-  return (Object.keys(FRONTS) as Front[]).map((front) => ({ front, label: FRONTS[front], events: all.filter((e) => e.f === front) })).filter((g) => g.events.length);
-}
-
-/** The turning points that fell in a month, any year. */
-export const turningPoints = (month: number, level: Level = "full") =>
-  WAR_EVENTS.filter((e) => e.big && +e.d.slice(5, 7) === month && shown(level)(e)).sort((a, b) => a.d.slice(8).localeCompare(b.d.slice(8)) || a.d.localeCompare(b.d));
-
-/** The war's milestones, for the timeline. */
-export const milestones = (level: Level = "full") => WAR_EVENTS.filter((e) => e.big && shown(level)(e));
 
 /** A question to sit with, for a day: from its front, so it fits what happened. */
 const PROMPTS: Record<Front, string[]> = {
@@ -153,32 +48,12 @@ const PROMPTS: Record<Front, string[]> = {
   leaders: ["If you had been in the room, what would you have argued for?", "Which decision made that day still shapes the world now?"],
   holocaust: ["Why is it important to remember the people behind this day?", "What does it ask of us today?"],
 };
-export function promptFor(story: YearStory): string {
-  const ev = story.events[0] ?? story.near?.ev;
-  const list = PROMPTS[ev?.f ?? "home"];
-  return list[story.day % list.length];
-}
 
-/* ---------------- real-time mode ---------------- */
-
-/** The first war year that has this month and day (September 1 on is 1939, anything before is 1940). */
-const firstWarYear = (md: string) => (`1939-${md}` >= WAR_START ? 1939 : 1940);
-const realDay = (y: number, md: string) => (isDay(`${y}-${md}`) && `${y}-${md}`.slice(5) === md && new Date(at(`${y}-${md}`)).toISOString().slice(5, 10) === md ? `${y}-${md}` : `${y}-${md.slice(0, 3)}28`);
-/** In real time, the war date for today: always today's month and day (the owner, Jan 1, 2027: "it should follow each
- *  day in real time ... even if the user doesn't keep track daily"). The day you started is that date in the war's
- *  first year that has it (November 29 is November 29, 1939; January 1 is January 1, 1940), and a year later it's a
- *  year later in the war. It goes by the calendar, so days the app wasn't opened still count. */
-export function realTimeDate(start: string, today: string): string {
-  if (!isDay(start) || !isDay(today)) return WAR_START;
-  const shift = firstWarYear(start.slice(5)) - +start.slice(0, 4);
-  const d = realDay(+today.slice(0, 4) + shift, today.slice(5));
-  return d < WAR_START ? WAR_START : d > WAR_END ? WAR_END : d;
-}
-/** The start date that puts today in a given war year (today's month and day, in the year of `warDateWanted`). */
-export function startFor(warDateWanted: string, today: string): string {
-  const md = today.slice(5), wanted = isDay(warDateWanted) ? +warDateWanted.slice(0, 4) : firstWarYear(md);
-  return realDay(+today.slice(0, 4) - (wanted - firstWarYear(md)), md);
-}
+/** World War II on the engine. */
+export const WW2 = makeWar<Front>({ start: WAR_START, end: WAR_END, fronts: FRONTS, events: WAR_EVENTS, phases: PHASES, prompts: PROMPTS });
+/** 2,194: September 1, 1939 to September 2, 1945, both counted. */
+export const WAR_DAYS = WW2.DAYS;
+export const { warDay, warDate, phaseOn, eventsOn, nearest, nextBig, storyOf, sameDay, bestYear, frontsOn, turningPoints, milestones, promptFor, realTimeDate, startFor } = WW2;
 
 /* ---------------- your profile ---------------- */
 
@@ -241,8 +116,8 @@ export function mergeWarProfiles(a: WarProfile, b: WarProfile): WarProfile {
   });
 }
 
-/** The war date the profile shows today. */
-export const warTodayOf = (p: WarProfile, today: string) => (p.mode === "real" ? realTimeDate(p.start || today, today) : null);
+/** The war date the profile shows today (World War II unless another war's engine is given). */
+export const warTodayOf = (p: WarProfile, today: string, war: Pick<War, "realTimeDate"> = WW2) => (p.mode === "real" ? war.realTimeDate(p.start || today, today) : null);
 
 /** Days in a row the story was read, counting today if it's been read and yesterday's run if not yet. */
 export function streak(relived: string[], today: string): number {
@@ -254,23 +129,28 @@ export function streak(relived: string[], today: string): number {
 
 /* ---------------- the day's reminder: a check-in in the hub's daily list ---------------- */
 
-/** The check-in's id in the hub's daily settings: its reminder opens Wartime (shared/notifyLinks.ts). */
+/** World War II's check-in id in the hub's daily settings: its reminder opens Wartime (shared/notifyLinks.ts). Every
+ *  other war has its own (shared/warList.ts `checkin`), so each war's reminder opens that war. */
 export const WAR_CHECKIN = "wartime";
 export const WAR_CHECKIN_TITLE = "Relive today in the war";
+export type WarCheckin = { checkin: string; checkinTitle: string };
+const WW2_CHECKIN: WarCheckin = { checkin: WAR_CHECKIN, checkinTitle: WAR_CHECKIN_TITLE };
 
 /** Puts the day's story in the daily list at `time` (and so in reminders), or takes it out with "". */
-export function withWarCheckin(given: DailySettings | undefined, time: string): DailySettings {
+export function withWarCheckin(given: DailySettings | undefined, time: string, war: WarCheckin = WW2_CHECKIN): DailySettings {
   const s = fillDaily(given);
-  const others = s.custom.filter((c) => c.id !== WAR_CHECKIN);
+  const id = war.checkin;
+  const others = s.custom.filter((c) => c.id !== id);
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-    const log = Object.fromEntries(Object.entries(s.log).map(([d, row]) => { const { [WAR_CHECKIN]: _x, ...rest } = row; return [d, rest]; }).filter(([, row]) => Object.keys(row as object).length));
+    const log = Object.fromEntries(Object.entries(s.log).map(([d, row]) => { const { [id]: _x, ...rest } = row; return [d, rest]; }).filter(([, row]) => Object.keys(row as object).length));
     return { ...s, custom: others, log };
   }
-  return { ...s, custom: [...others, { id: WAR_CHECKIN, title: WAR_CHECKIN_TITLE, time, days: [0, 1, 2, 3, 4, 5, 6], by: "" }] };
+  return { ...s, custom: [...others, { id, title: war.checkinTitle, time, days: [0, 1, 2, 3, 4, 5, 6], by: "" }] };
 }
 /** Ticks today's check-in once the day's story has been read. Unchanged if it's already ticked or not set up. */
-export function tickWarCheckin(given: DailySettings | undefined, date: string): DailySettings | null {
+export function tickWarCheckin(given: DailySettings | undefined, date: string, war: WarCheckin = WW2_CHECKIN): DailySettings | null {
   const s = fillDaily(given);
-  if (!s.custom.some((c) => c.id === WAR_CHECKIN) || s.log[date]?.[WAR_CHECKIN] !== undefined) return null;
-  return { ...s, log: { ...s.log, [date]: { ...(s.log[date] ?? {}), [WAR_CHECKIN]: "" } } };
+  const id = war.checkin;
+  if (!s.custom.some((c) => c.id === id) || s.log[date]?.[id] !== undefined) return null;
+  return { ...s, log: { ...s.log, [date]: { ...(s.log[date] ?? {}), [id]: "" } } };
 }

@@ -7,6 +7,8 @@
 /** The Health & Fitness actions a link can ask for (shared/fitLinks.ts SIRI_ACTIONS). */
 export const MEAL_ACTION = { breakfast: "log-breakfast", lunch: "log-lunch", dinner: "log-dinner", snack: "log-snack", snacks: "log-snack" } as const;
 
+import { warOfCheckin } from "./warList";
+
 const enc = encodeURIComponent;
 const link = (base: string, section: string, extra: Record<string, string | undefined> = {}) => {
   const q = Object.entries(extra).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${enc(v as string)}`).join("&");
@@ -27,6 +29,9 @@ export function checkinLink(base: string, id: string): string {
   if (kind === "acct") return link(base, "accountability", { task: rest });
   // Wartime's day (shared/wartime.ts WAR_CHECKIN): straight to today's story.
   if (id === "custom:wartime") return link(base, "wartime");
+  // The other History plugins' days (shared/warList.ts): straight to that war's story.
+  const war = warOfCheckin(id);
+  if (war) return link(base, war.key);
   return link(base, "tasks", { view: "today", focus: `checkin:${id}` });
 }
 

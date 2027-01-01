@@ -22,7 +22,8 @@ import { cleanCrm, homeKpis, largestOpen, priorities, usdShort } from "./ariseCr
 import { cleanQuit, quitStats } from "./quitCoach";
 import { cleanReadLater, listItems } from "./readLater";
 import { STARTER_TIPS, tipOfDay } from "./ariseTips";
-import { sameDay } from "./wartime";
+import { warEngine } from "./wars";
+import type { WarId } from "./warList";
 import { dueToday, type StudyData } from "./study";
 import { dosesOn } from "./fitMeds";
 import { summaryOf } from "./fitCycle";
@@ -324,7 +325,12 @@ export const CARDS: Readonly<Record<string, (x: PremiumInput) => PremiumCard | n
     const n = l.reduce((a, [k, v]) => a + (muted.has(k) ? 0 : Math.max(0, Number(v.unread) || 0)), 0), top = l[0][1].last;
     return { style: "list", value: String(n), unit: "unread", title: top.name, detail: cut(top.text, 90), rows: l.map(([, v]) => ({ t: `${v.last.name}: ${v.last.text}`, d: when(localDay(v.last.at), x.today), ...(v.unread ? { c: "#6e5ae0" } : {}) })) };
   },
-  wartime: (x) => { const s = sameDay(x.today, "family").filter((y) => y.events.length); return s.length ? { style: "list", value: String(s[0].year), title: s[0].events[0].t, detail: s[0].events[0].b, rows: s.flatMap((y) => y.events.map((e) => ({ t: e.t, d: String(y.year) }))) } : null; },
+  // The History plugins (shared/warList.ts): what happened on today's date in every year of the war.
+  wartime: (x) => warCard("ww2", x.today),
+  ww1: (x) => warCard("ww1", x.today),
+  civilwar: (x) => warCard("civilwar", x.today),
+  koreanwar: (x) => warCard("koreanwar", x.today),
+  vietnamwar: (x) => warCard("vietnamwar", x.today),
   sports: (x) => {
     const teams = arr(x.family?.sports?.teams), g = arr(x.feeds.sports?.games).filter((m) => teams.some((t) => t.league === m.league && (t.id === m.home?.id || t.id === m.away?.id))); if (!g.length) return null;
     const live = g.find((m) => m.state === "in"), next = g.filter((m) => m.state === "pre").sort((a, b) => a.start.localeCompare(b.start)), last = g.filter((m) => m.state === "post").sort((a, b) => b.start.localeCompare(a.start));
@@ -362,6 +368,12 @@ export const CARDS: Readonly<Record<string, (x: PremiumInput) => PremiumCard | n
   "para-team": (x) => { const l = arr(x.feeds["para-team"]); return l.length ? { style: "list", value: String(l.length), unit: l.length === 1 ? "team" : "teams", rows: l.map((t) => ({ t: t.name, d: many(Number(t.members) || 0, "member") })) } : null; },
 };
 
+/** A History plugin's card: today's date in every year of the war (family-friendly), the first with a story on top. */
+function warCard(war: WarId, today: string): PremiumCard | null {
+  const s = warEngine(war).sameDay(today, "family").filter((y) => y.events.length);
+  return s.length ? { style: "list", value: String(s[0].year), title: s[0].events[0].t, detail: s[0].events[0].b, rows: s.flatMap((y) => y.events.map((e) => ({ t: e.t, d: String(y.year) }))) } : null;
+}
+
 /** Text and numbers the widgets have room for. */
 function clean(c: PremiumCard): PremiumCard {
   const o: PremiumCard = { style: c.style };
@@ -383,7 +395,7 @@ export function premiumCard(key: string, x: PremiumInput): PremiumCard {
 
 /** Cards that change by the day and need no internet: the next week's are sent ahead, so the widget is right each
  *  morning even if the app isn't opened. */
-export const DAILY_KEYS = ["bible", "dictionary", "arise-tips", "wartime"] as const;
+export const DAILY_KEYS = ["bible", "dictionary", "arise-tips", "wartime", "ww1", "civilwar", "koreanwar", "vietnamwar"] as const;
 export type PremiumSlot = { id: string; title: string; value: string; premium: PremiumCard & { days?: Record<string, PremiumCard> } };
 export function premiumSlot(key: string, x: PremiumInput): PremiumSlot {
   const def = premiumWidget(key), card = premiumCard(key, x);

@@ -156,6 +156,7 @@ import { registerWikiRoutes } from "./wikiFeed";
 import { registerScreenRoutes } from "./screenFeed";
 import { registerWartimeRoutes } from "./wartime";
 import { registerWartimeDayRoutes } from "./wartimeDay";
+import { registerWartimePhotoRoutes } from "./wartimePhotos";
 import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerLiveDocs } from "./liveDocs";
@@ -2334,9 +2335,12 @@ export async function registerRoutes(
   registerWikiRoutes(app, authMiddleware, storage as any);
   // Arise Screen (shared/screenFeed.ts): movies and shows from TMDB, trailers, taste and watchlist.
   registerScreenRoutes(app, authMiddleware, storage as any);
-  // Wartime (shared/wartime.ts): World War II on the same day it happened; the profile on the account.
+  // Wartime (shared/wartime.ts): World War II on the same day it happened; the profile on the account. The other History
+  // plugins (shared/warList.ts: World War I, the Civil War, Korea, Vietnam) use the same routes with ?war=.
   registerWartimeRoutes(app, authMiddleware, storage as any);
   registerWartimeDayRoutes(app, authMiddleware, storage as any);
+  // Real photos for every story and slide, from Wikimedia Commons (shared/warPhotos.ts), kept once found.
+  registerWartimePhotoRoutes(app, authMiddleware, storage as any);
   registerProblemSolverRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   registerGradePlanRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // Asking everyone for a time that works for an IEP or re-evaluation meeting.

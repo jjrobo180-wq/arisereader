@@ -6,7 +6,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "bible" | "study" | "sports" | "weather";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "ww1" | "civilwar" | "koreanwar" | "vietnamwar" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "bible" | "study" | "sports" | "weather";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -62,6 +62,11 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "screen", label: "Arise Movies", tabs: ["screen"] },
   // Wartime: World War II on the same day it happened (shared/wartime.ts), the same plugin as in LifeHub.
   { id: "wartime", label: "Wartime", tabs: ["wartime"] },
+  // The other History plugins (shared/warList.ts), the same as in LifeHub and FamilyHub, each its own item.
+  { id: "ww1", label: "World War I, Day by Day", tabs: ["ww1"] },
+  { id: "civilwar", label: "The Civil War, Day by Day", tabs: ["civilwar"] },
+  { id: "koreanwar", label: "The Korean War, Day by Day", tabs: ["koreanwar"] },
+  { id: "vietnamwar", label: "The Vietnam War, Day by Day", tabs: ["vietnamwar"] },
   // Fidget Spinners: the same ten spinners as in LifeHub.
   { id: "spinners", label: "Fidget Spinners", tabs: ["spinners"] },
   // Online quizzes (shared/onlineQuiz.ts): kids take them on their laptops; the same in LifeHub and FamilyHub.
@@ -96,7 +101,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Movies", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
+  parents: "Parents", email: "Email", screen: "Arise Movies", wartime: "Wartime", ww1: "World War I, Day by Day", civilwar: "The Civil War, Day by Day", koreanwar: "The Korean War, Day by Day", vietnamwar: "The Vietnam War, Day by Day", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
