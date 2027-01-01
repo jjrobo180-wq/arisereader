@@ -45,6 +45,29 @@ export const PottyStyles = () => <style>{`
 .ios .potty-app :focus-visible { outline-color: var(--a); }
 .ios .potty-app select, .ios .potty-app input, .ios .potty-app textarea { color: var(--label); }
 .ios .potty-app input[type="checkbox"] { accent-color: var(--a); }
+/* Sweep: the old big rounded, outlined cards and their dividers, in the kit's shape and lines. */
+.ios .potty-app [class*="rounded-[22px]"], .ios .potty-app [class*="rounded-[20px]"], .ios .potty-app .rounded-3xl { border-radius: 14px; }
+.ios .potty-app [class*="divide-[#E3E8F1]"] > * + * { border-color: var(--sep) !important; }
+.ios .potty-app [style*="inset 0 0 0 1.5px"] { box-shadow: none !important; }
+.ios .potty-app .shadow-sm, .ios .potty-app .shadow, .ios .potty-app .shadow-md, .ios .potty-app .shadow-lg { box-shadow: none !important; }
+/* The old dark blocks, now kit cards: their see-through white words and fills become the kit's. */
+.pt-night { color: var(--label, #1c1c1e); }
+.pt-night [class*="text-white/"], .pt-night .text-white { color: var(--sec, #6e6e73) !important; }
+.pt-night h2, .pt-night h3, .pt-night b, .pt-night .ph { color: var(--label, #1c1c1e); }
+.pt-night [class*="bg-white/"] { background: var(--fill, rgba(120,120,128,.12)) !important; }
+.pt-night .h-px[class*="bg-white/"] { background: var(--sep, rgba(60,60,67,.29)) !important; }
+/* The child's full-screen pages: big and bright for a child, in the new look, day or night as the plugin is. */
+.pt-kidscreen { --ptk-bg: radial-gradient(120% 70% at 50% 18%, #FFF1D6 0%, #F2F2F7 62%); --ptk-ink: #1c1c1e; --ptk-sub: #6e6e73; --ptk-tile: #ffffff; --ptk-soft: rgba(120,120,128,.14); --ptk-a: #A85A00; --ptk-ona: #ffffff; }
+.pt-kidscreen.pt-kidnight { --ptk-bg: radial-gradient(120% 70% at 50% 18%, #3A2A0E 0%, #000000 62%); --ptk-ink: #ffffff; --ptk-sub: #98989d; --ptk-tile: #1c1c1e; --ptk-soft: rgba(120,120,128,.3); --ptk-a: #FFB340; --ptk-ona: #000000; }
+.pt-kidscreen { color: var(--ptk-ink) !important; font-family: -apple-system, system-ui, sans-serif; }
+.pt-kidscreen > button[aria-label="Close"] { background: var(--ptk-soft) !important; color: var(--ptk-ink); }
+.pt-kidscreen .potty-kid { font-family: -apple-system, system-ui, sans-serif !important; color: var(--ptk-ink); }
+.pt-kidscreen .pt-tile { background: var(--ptk-tile) !important; color: var(--ptk-ink) !important; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.pt-kidscreen .pt-soft { background: var(--ptk-soft) !important; color: var(--ptk-ink) !important; }
+.pt-kidscreen .pt-main { background: var(--ptk-a) !important; color: var(--ptk-ona) !important; }
+.pt-kidscreen .pt-sub { color: var(--ptk-sub) !important; opacity: 1 !important; }
+.pt-kidscreen .pt-accent { color: var(--ptk-a) !important; }
+.pt-kidscreen .pt-bubble { border-color: var(--ptk-a) !important; background: transparent !important; opacity: .35; }
 `}</style>;
 
 /** A section with a heading and optional action — the default container (not every section is a card). */
@@ -57,8 +80,10 @@ export function Section({ title, sub, action, children, className = "" }: { titl
 /** A raised panel for things that are one unit (a chart, a form, a stage). */
 export function Panel({ children, className = "", tone, pad = true }: { children: ReactNode; className?: string; tone?: "duck" | "night" | "soft"; pad?: boolean }) {
   // An iOS grouped card: the kit's card colour, rounded, no border or shadow.
-  const bg = tone === "duck" ? C.duckSoft : tone === "night" ? "#1C1C1E" : tone === "soft" ? C.ground : C.card;
-  return <div className={`rounded-[14px] ${pad ? "p-4" : ""} ${className}`} style={{ background: bg, color: tone === "night" ? "#fff" : undefined }}>{children}</div>;
+  // "night" was the old dark block; it's the kit's plain card now, with its white-on-dark words turned to the kit's own
+  // (the owner, Jan 1, 2027: "You didn't change the entire look"; .pt-night in PottyStyles).
+  const bg = tone === "duck" ? C.duckSoft : tone === "soft" ? C.ground : C.card;
+  return <div className={`rounded-[14px] ${pad ? "p-4" : ""} ${tone === "night" ? "pt-night" : ""} ${className}`} style={{ background: bg }}>{children}</div>;
 }
 export function Btn2({ children, onClick, kind = "plain", disabled, className = "", title, type = "button", big }: { children: ReactNode; onClick?: () => void; kind?: "duck" | "ink" | "plain" | "soft" | "danger" | "ghost"; disabled?: boolean; className?: string; title?: string; type?: "button" | "submit"; big?: boolean }) {
   // iOS buttons: the accent filled for the main one, tinted or gray for the rest, red text for removing.

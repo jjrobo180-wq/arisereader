@@ -262,10 +262,10 @@ export function randInt(n: number): number {
 }
 
 /** Big, readable full-screen view for projecting to a class. */
-export function FullScreen({ onClose, children, bg = "#0f172a" }: { onClose: () => void; children: ReactNode; bg?: string }) {
+export function FullScreen({ onClose, children, bg = "#0f172a", className = "" }: { onClose: () => void; children: ReactNode; bg?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { void ref.current?.requestFullscreen?.().catch(() => {}); const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => { window.removeEventListener("keydown", k); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }; }, [onClose]);
-  return createPortal(<div ref={ref} className="fixed inset-0 z-[1500] flex flex-col items-center justify-center text-white" style={{ background: bg }}>
+  return createPortal(<div ref={ref} className={`fixed inset-0 z-[1500] flex flex-col items-center justify-center text-white ${className}`} style={{ background: bg }}>
     <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><X size={22} /></button>
     {children}
   </div>, document.body);

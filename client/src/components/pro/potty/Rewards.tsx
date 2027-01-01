@@ -18,11 +18,11 @@ export default function Rewards() {
     <div className="space-y-6">
       <Panel tone="night" className="overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm text-white/60">{kid.name}'s sticker chart</p><h2 className="mt-1 text-2xl font-extrabold">{full ? `${kid.name} earned: ${kid.prize}!` : `${kid.goal - board.length} more to ${kid.prize}`}</h2></div><Btn2 kind="plain" onClick={print}><Printer size={15} />Print a chart</Btn2></div>
-        <div className="mx-auto mt-5 grid max-w-lg grid-cols-5 gap-2">{Array.from({ length: kid.goal }, (_, i) => <div key={i} className="flex aspect-square items-center justify-center rounded-2xl text-3xl sm:text-4xl" style={board[i] ? { background: "var(--card, #fff)" } : { border: "2px dashed var(--sep)", color: "var(--ter)", fontSize: 14, fontWeight: 600 }}>{board[i] ? <span className="pt-pop">{board[i].s}</span> : i + 1}</div>)}</div>
-        <Meter value={board.length} max={kid.goal} color={C.duck} className="mx-auto mt-4 max-w-lg !bg-white/15" />
+        <div className="mx-auto mt-5 grid max-w-lg grid-cols-5 gap-2">{Array.from({ length: kid.goal }, (_, i) => <div key={i} className="flex aspect-square items-center justify-center rounded-2xl text-3xl sm:text-4xl" style={board[i] ? { background: "var(--fill, #f2f2f7)" } : { border: "2px dashed var(--sep)", color: "var(--ter)", fontSize: 14, fontWeight: 600 }}>{board[i] ? <span className="pt-pop">{board[i].s}</span> : i + 1}</div>)}</div>
+        <Meter value={board.length} max={kid.goal} color={C.duck} className="mx-auto mt-4 max-w-lg" />
         <div className="mt-5 flex flex-wrap justify-center gap-2">{full && <Btn2 big kind="duck" onClick={() => { set((d) => ({ ...d, prizes: [...d.prizes, { id: uid(), kid: kid.id, at: Date.now(), prize: kid.prize }] })); celebrate(`You earned ${kid.prize}`); }}>🏆 Claim the prize</Btn2>}<Btn2 kind="plain" onClick={() => celebrate("A bonus sticker")}>+ Bonus sticker</Btn2></div>
       </Panel>
-      <Section title={`Sticker collection (${all.length})`}>{all.length ? <div className="flex flex-wrap gap-1 rounded-[22px] bg-white p-4 text-3xl" style={{ boxShadow: `inset 0 0 0 1.5px ${C.line}` }}>{all.map((s) => <span key={s.id} title={dayOf(s.at)}>{s.s}</span>)}</div> : <Note tone="info">Every potty win opens a celebration where {kid.name} picks a sticker. They collect here.</Note>}</Section>
+      <Section title={`Sticker collection (${all.length})`}>{all.length ? <div className="flex flex-wrap gap-1 rounded-[14px] p-4 text-3xl" style={{ background: C.card }}>{all.map((s) => <span key={s.id} title={dayOf(s.at)}>{s.s}</span>)}</div> : <Note tone="info">Every potty win opens a celebration where {kid.name} picks a sticker. They collect here.</Note>}</Section>
     </div>
     <div className="space-y-6">
       <Section title="The prize">

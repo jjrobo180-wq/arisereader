@@ -93,12 +93,15 @@ export function LogSheet({ pre, onClose }: { pre: LogPrefill; onClose: () => voi
 export function PottyFormStyles() {
   return <style>{`
 .pt-form .ios-header:first-child { padding-top: 8px; }
+.pt-form { overflow-x: hidden; overflow-x: clip; touch-action: pan-y; }
+.pt-form * { min-width: 0; max-width: 100%; }
 .pt-pills { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px; }
+.pt-pills .ios-pill { flex: 0 1 auto; white-space: nowrap; }
 .pt-pills .ios-pill { height: 34px; }
 .pt-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 16px; font-size: 17px; text-align: left; border-bottom: .5px solid var(--sep); background: none; color: var(--label); }
 .pt-row:last-child { border-bottom: 0; }
 .pt-row > span:first-child { flex: 1; white-space: nowrap; }
-.pt-row input[type="date"], .pt-row input[type="time"] { border: 0; background: var(--fill); border-radius: 8px; padding: 5px 10px; font-size: 17px; color: var(--label); min-width: 0; text-align: right; }
+.pt-row input[type="date"], .pt-row input[type="time"] { -webkit-appearance: none; appearance: none; width: auto; max-width: 60%; flex: 0 1 auto; border: 0; background: var(--fill); border-radius: 8px; padding: 5px 10px; font-size: 17px; color: var(--label); min-width: 0; text-align: right; }
 .pt-sub { display: block; font-size: 13px; color: var(--sec); }
 .pt-num { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
 .pt-foot { padding: 7px 32px 0; font-size: 13px; color: var(--sec); }
