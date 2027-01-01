@@ -1,0 +1,49 @@
+name: Parent sign-in check (one-off)
+# A Reader parent account signing in on arisetodo.com and arisereader.com: the API on both, and the arisetodo.com web
+# page landing in the hub. Uses the public sample parent (sample-parent, in client/src/pages/SignIn.tsx). Changes nothing.
+on:
+  push:
+    branches: [parent-login-check]
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The API on both sites
+        run: |
+          for host in www.arisetodo.com arisetodo.com www.arisereader.com; do
+            code=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "https://$host/api/login" -H 'Content-Type: application/json' -d '{"username":"sample-parent","password":"sample1234"}')
+            role=$(node -e "try{const j=require('/tmp/r.json');console.log(j.user?.role||j.message)}catch(e){console.log('no json')}")
+            echo "$host -> HTTP $code, $role"
+          done
+      - name: The arisetodo.com page
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          free() { for i in $(seq 1 180); do pgrep -x apt-get >/dev/null || pgrep -x dpkg >/dev/null || return 0; sleep 5; done; }
+          free; npx playwright install --with-deps chromium
+          cat > /tmp/check.mjs <<'JS'
+          import { chromium } from "playwright";
+          const b = await chromium.launch();
+          const p = await b.newPage({ viewport: { width: 440, height: 900 } });
+          await p.goto("https://www.arisetodo.com/#/signin", { waitUntil: "networkidle", timeout: 60000 });
+          await p.fill("#reader-username", "sample-parent");
+          await p.fill('input[type="password"]', "sample1234");
+          await p.click('button[type="submit"]');
+          await p.waitForTimeout(8000);
+          console.log("landed on:", p.url());
+          console.log("page says:", (await p.innerText("body")).replace(/\s+/g, " ").slice(0, 400));
+          await p.screenshot({ path: "todo-after-sign-in.png" });
+          await b.close();
+          JS
+          cp /tmp/check.mjs ./check.mjs && node check.mjs
+      - name: Keep the picture
+        if: always()
+        run: |
+          mkdir -p out && cp todo-after-sign-in.png out/ 2>/dev/null || true
+          cd out && git init -q -b parent-login-check-out && git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm shot || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" parent-login-check-out
