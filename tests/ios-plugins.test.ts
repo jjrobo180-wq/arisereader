@@ -168,3 +168,13 @@ test("7 Yoga, D as the home page and C as the menu: today's flow big, flow cards
   assert.match(player, />Up next</);
   assert.match(readFileSync("client/src/pages/fit/FitApps.tsx", "utf8"), /props\.kind === "yoga" && props\.inline && title === "Yoga"/);
 });
+
+test("8 Arise Document Sign, layout E: a document's full record, with who it's waiting on, Activity, Signers and Details", () => {
+  const src = readFileSync("client/src/components/sign/SignApp.tsx", "utf8");
+  assert.match(src, /<IosNav back left="Back" onLeft=\{onBack\} title="Arise Document Sign"/);
+  assert.match(src, /`Waiting on \$\{waitingOn\.map/);
+  assert.match(src, /options=\{\[\["history", "Activity"\], \["people", "Signers"\], \["doc", "Details"\]\]\}/);
+  assert.match(src, /useState<"people" \| "doc" \| "history">\("history"\)/, "it opens on Activity");
+  assert.match(src, /\[\.\.\.env\.audit\]\.reverse\(\)/, "newest first, from the document's own history");
+  for (const id of ["sign-history", "sign-detail-person", "sign-detail-new", "sign-download"]) assert.ok(src.includes(id), id);
+});
