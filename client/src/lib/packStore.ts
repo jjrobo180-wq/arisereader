@@ -24,25 +24,26 @@ function open(): Promise<IDBDatabase | null> {
 /** This device can keep the pack in its database storage. */
 export const packDbAvailable = async () => !!(await open());
 
-export async function getStoredPack(): Promise<StoredPack | null> {
+/** `key`: "current" is the knowledge pack; "foods" is the big food list (Jan 1, 2027). */
+export async function getStoredPack(key: string = KEY): Promise<StoredPack | null> {
   const db = await open();
   if (!db) return null;
   return new Promise((resolve) => {
     try {
-      const r = db.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
+      const r = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
       r.onsuccess = () => { const v = r.result as StoredPack | undefined; resolve(v && typeof v === "object" ? { pack: v.pack ?? null, at: Number(v.at) || 0 } : null); };
       r.onerror = () => resolve(null);
     } catch { resolve(null); }
   });
 }
 
-export async function putStoredPack(v: StoredPack): Promise<boolean> {
+export async function putStoredPack(v: StoredPack, key: string = KEY): Promise<boolean> {
   const db = await open();
   if (!db) return false;
   return new Promise((resolve) => {
     try {
       const t = db.transaction(STORE, "readwrite");
-      t.objectStore(STORE).put(v, KEY);
+      t.objectStore(STORE).put(v, key);
       t.oncomplete = () => resolve(true);
       t.onerror = () => resolve(false);
       t.onabort = () => resolve(false);

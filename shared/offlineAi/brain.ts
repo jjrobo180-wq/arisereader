@@ -290,7 +290,12 @@ function mealOf(q: string, now: Date) {
   const h = now.getHours() + now.getMinutes() / 60;
   return h < 10.5 ? "breakfast" as const : h < 15 ? "lunch" as const : h >= 17 && h < 21 ? "dinner" as const : "snack" as const;
 }
+// "Track a McDonald's double cheeseburger" (the owner, Jan 1, 2027): track, record, count and "add … to my food log"
+// log food too, but only when what follows is a food Ari knows, so "track my spending" isn't taken for a meal.
+const WEAK_FOOD = /^(?:please\s+)?(?:can you\s+)?(?:track(?:ing)?|record|count|add)\s+/i;
 function food(q: string, now: Date): Out {
+  const weak = WEAK_FOOD.test(q) && !/\b(ate|eaten|had)\b/i.test(q);
+  if (weak) q = q.replace(WEAK_FOOD, "log ").replace(/\s+(?:to|in|into|on)\s+(?:my\s+)?(?:food\s+)?(?:log|diary|tracker|journal|calories|macros)\b/i, "").replace(/\b(?:for|to)\s+(?:my\s+)?calories\b/i, "");
   if (!/\b(ate|eat|eaten|eating|had|have had|log|logged|for (breakfast|lunch|dinner|supper|snack))\b/i.test(q) || /\bwater\b/i.test(q) && !/,|\band\b/i.test(q)) return null;
   if (/\b(had|have)\s+(a|an)\s+(good|great|bad|rough|long|nice|busy|hard|tough|ok|okay)\s+(day|time|week|night)\b/i.test(q) || /\b(had|have) (to|an? (appointment|meeting))\b/i.test(q)) return null;
   const meal = mealOf(q, now);
@@ -314,6 +319,7 @@ function food(q: string, now: Date): Out {
     items.push({ name: f.name, kcal: f.kcal, p: f.p, c: f.c, f: f.f, ...(servings !== 1 ? { servings } : {}) });
   }
   if (!items.length && !unknown.length) return null;
+  if (weak && !items.length) return null;
   const note = unknown.length ? `I don't know the calories for ${unknown.map((u) => `"${u}"`).join(" and ")} offline. Say "log ${unknown[0]} 300 calories" with the number and I'll add it.` : undefined;
   return { reply: note, actions: items.length ? [{ type: "log_food", meal, items, ...(date ? { date } : {}) }] : [] };
 }
@@ -471,7 +477,7 @@ export const OFFLINE_HELP = `I'm Ari, working right on this device. No internet 
 - Change to-dos: "flag the report", "set buy milk for Friday", "add a note to the report: use the new numbers"
 - Calendar: "dentist Friday at 2:30", "move the dentist to Monday"
 - Groceries: "add eggs, milk and bread to my grocery list"
-- Food and water: "I had 2 eggs and toast for breakfast", "drank 16 oz of water"
+- Food and water: "I had 2 eggs and toast for breakfast", "track a McDonald's double cheeseburger", "drank 16 oz of water"
 - Workouts, weight and sleep: "ran 3 miles", "I weigh 180", "slept from 11 to 6:30"
 - Notes, goals, habits and memories: "note: wifi password is…", "start a habit of reading", "remember that I'm vegetarian"
 - The app: "night mode", "open my calendar", "add the budget plugin"

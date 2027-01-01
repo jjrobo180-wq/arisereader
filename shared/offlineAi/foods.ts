@@ -2,6 +2,7 @@
 // (shared/familyHealth.ts COMMON_FOODS) plus more everyday foods, with approximate nutrition per serving (rounded
 // USDA-style values). Words people say ("toast", "coffee", "oj") point at the right food.
 import { COMMON_FOODS } from "../familyHealth";
+import { searchFoodList } from "./foodList";
 
 export type OfflineFood = { name: string; serving: string; kcal: number; p: number; c: number; f: number; words: string[] };
 
@@ -156,10 +157,14 @@ const singular = (w: string) => w.replace(/(ies)$/, "y").replace(/(oes)$/, "o").
 /** The food a phrase means ("two scrambled eggs" → Scrambled eggs), or null. Longest matching word wins. */
 export function findFood(phrase: string): OfflineFood | null {
   const p = ` ${words(phrase).map(singular).join(" ")} `;
-  let best: OfflineFood | null = null, bestLen = 0;
+  let best: OfflineFood | null = null, bestLen = 0, bestWords = 0;
   for (const f of OFFLINE_FOODS) for (const w of f.words) {
     const k = ` ${words(w).map(singular).join(" ")} `;
-    if (k.trim() && p.includes(k) && k.length > bestLen) { best = f; bestLen = k.length; }
+    if (k.trim() && p.includes(k) && k.length > bestLen) { best = f; bestLen = k.length; bestWords = k.trim().split(" ").length; }
   }
+  // The big USDA list (./foodList, once the phone has it): it wins when it matches more of what was said
+  // ("McDonald's double cheeseburger" is McDonald's own, not any double cheeseburger), or when nothing built in does.
+  const big = searchFoodList(phrase);
+  if (big && (!best || big.matched > bestWords)) return big.food;
   return best;
 }

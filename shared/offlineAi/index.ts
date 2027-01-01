@@ -16,6 +16,7 @@ export { geo2Answer, geo2Count } from "./geo2";
 export { mediaAnswer, mediaCount } from "./media";
 export { placeAnswer, COUNTRY_LIST, STATE_LIST, ELEMENT_LIST, PLANET_LIST } from "./places";
 export { findFood, OFFLINE_FOODS } from "./foods";
+export { installFoodList, foodListCount, searchFoodList } from "./foodList";
 
 export { cleanTaughtFacts, factWords, type TaughtFact } from "./taught";
 export { installPack, cleanPack, parseNewsLines, packFingerprint, packVersion, PACK_LIMITS, PACK_SMALL_CHARS, cutQa, type KnowledgePack, type PackNews } from "./pack";

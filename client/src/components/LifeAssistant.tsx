@@ -20,7 +20,7 @@ import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import OfflineAriInfo from "@/components/ari/OfflineAriInfo";
 import AriVisual from "@/components/ari/AriVisual";
-import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, loadOfflineAi, offlineFirst, readUploadsOffline, type OfflineDoc, type OfflineReply, type OfflineVisual as Visual } from "@/lib/offlineAi";
+import { askAboutUploads, askOffline, checkPackNow, describeUploads, deviceWhere, isNetworkError, isOffline, loadOfflineAi, offlineFirst, readUploadsOffline, refreshFoods, type OfflineDoc, type OfflineReply, type OfflineVisual as Visual } from "@/lib/offlineAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel, findFile } from "@shared/officeActions";
@@ -150,6 +150,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     window.setTimeout(() => setKnowCheck((x) => (x === r ? "" : x)), 6000);
   }
   const offlineRef = useRef(offlineMode); offlineRef.current = offlineMode;
+  // While there's internet, the phone gets (and once a day checks) the food list offline Ari logs food from.
+  useEffect(() => { if (!noService) void refreshFoods(); }, [noService]);
   // Files read on the device in offline mode, for questions about them later in this chat (kept on this screen only).
   const offDocs = useRef<OfflineDoc[]>([]);
   // The ⓘ sheet: what offline Ari can do, instead of explaining it in the chat.

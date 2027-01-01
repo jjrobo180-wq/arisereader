@@ -98,13 +98,48 @@ export async function checkPackNow(): Promise<PackCheck> {
     const b = await r.json();
     const pack = b?.same ? had.pack : (b?.pack ?? null);
     await keepPack({ pack, at: Date.now() });
-    return b?.same ? "same" : "new";
+    const newFoods = await refreshFoods(true);
+    return b?.same && !newFoods ? "same" : "new";
   } catch (e) { return isNetworkError(e) ? "offline" : "failed"; }
 }
 /** Brings the knowledge pack up to date when Ari opens (at most every 10 minutes, or now with `force`). */
 export async function refreshPack(force = false): Promise<boolean> {
   if (!force && Date.now() - (await loadSavedPack()).at < PACK_EVERY) return false;
   return (await checkPackNow()) === "new";
+}
+
+// The big food list (shared/offlineAi/foodList.ts, about 13,000 USDA foods with their servings, Jan 1, 2027): sent
+// once by the server and kept in the phone's database storage (never the small shared space: it's about 1 MB), then
+// checked once a day. Offline Ari logs and answers from it with no internet.
+type SavedFoods = { version: string; foods: string };
+const FOODS_KEY = "foods";
+let foodsMem: { v: SavedFoods | null; at: number } | null = null;
+async function loadFoods(): Promise<{ v: SavedFoods | null; at: number }> {
+  if (foodsMem) return foodsMem;
+  try {
+    const kept = await getStoredPack(FOODS_KEY);
+    const v = kept?.pack as SavedFoods | null;
+    foodsMem = { v: v && typeof v.foods === "string" && typeof v.version === "string" ? v : null, at: kept?.at ?? 0 };
+  } catch { foodsMem = { v: null, at: 0 }; }
+  return foodsMem;
+}
+/** Brings the food list up to date (once a day, or now with `force`). Quietly does nothing offline or with no
+ *  database storage. True when a new list came. */
+export async function refreshFoods(force = false): Promise<boolean> {
+  if (isOffline()) return false;
+  const had = await loadFoods();
+  if (!force && had.v && Date.now() - had.at < DAY) return false;
+  if (!(await packDbAvailable())) return false;
+  try {
+    const r = await fetch(`${API_BASE}/api/offline-ai/foods${had.v ? `?have=${encodeURIComponent(had.v.version)}` : ""}`, { signal: AbortSignal.timeout(60000) });
+    if (!r.ok) return false;
+    const b = await r.json();
+    const v: SavedFoods | null = b?.same ? had.v : (typeof b?.foods === "string" && typeof b?.version === "string" ? { version: b.version, foods: b.foods } : null);
+    if (!v) return false;
+    foodsMem = { v, at: Date.now() };
+    await putStoredPack({ pack: v, at: foodsMem.at }, FOODS_KEY);
+    return !b?.same;
+  } catch { return false; }
 }
 
 let brain: Promise<typeof import("@shared/offlineAi")> | null = null;
@@ -123,6 +158,9 @@ export async function askOffline(text: string, pic: Picture, app: AppInfo | unde
     const saved = await loadSavedPack();
     void refreshPack();
     m.installPack(saved.pack as any);
+    const foods = await loadFoods();
+    if (foods.v) m.installFoodList(foods.v.foods);
+    void refreshFoods();
     turns = turns.filter((t) => now.getTime() - t.at < 30 * 60_000).slice(-12);
     const r = m.offlineAnswer(text, { pic, app, now, facts: taughtFacts().facts, history: turns, name });
     turns.push({ q: text, a: r.reply, kind: r.actions.length ? "action" : r.kind, at: now.getTime() });

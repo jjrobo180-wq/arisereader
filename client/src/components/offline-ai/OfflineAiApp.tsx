@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Brain, Check, Globe, Loader2, Plus, Sparkles, Trash2, WifiOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
-import { checkPackNow, isOffline, loadOfflineAi, offlineFirst, loadSavedPack, refreshFacts, refreshPack, setOfflineFirst, taughtFacts } from "@/lib/offlineAi";
+import { checkPackNow, isOffline, loadOfflineAi, offlineFirst, loadSavedPack, refreshFacts, refreshFoods, refreshPack, setOfflineFirst, taughtFacts } from "@/lib/offlineAi";
 
 /** Opens Arise Intelligence and sends a message there (components/LifeAssistant.tsx OPEN_AI), answered on the device. */
 const OPEN_AI = "arise-ai-open";
@@ -46,6 +46,7 @@ export default function OfflineAiApp() {
     void count();
     void refreshPack().then((changed) => { if (changed) count(); });
     void refreshFacts().then(() => setTaught(taughtFacts().facts));
+    void refreshFoods();
     const on = () => setOffline(isOffline());
     window.addEventListener("online", on); window.addEventListener("offline", on);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); };
