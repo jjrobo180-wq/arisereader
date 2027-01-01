@@ -52,9 +52,11 @@ const dayOf = (E: War, date: string) => E.dayLabel(date);
 /* ---------------- photos ---------------- */
 
 /** What a photo is wanted for: a story (by its id), or one line of the day's life on its date. */
-type PhotoWant = { key: string; id: string } | { key: string; text: string; date: string };
+type PhotoWant = { key: string; id: string } | { key: string; text: string; date: string } | { key: string; phase: string; date: string };
 const wantEvent = (ev?: WarEvent | null): PhotoWant | null => (ev ? { key: `ev:${eventId(ev)}`, id: eventId(ev) } : null);
 const wantText = (text: string | undefined, date: string): PhotoWant | null => (text && text.trim().length >= 8 ? { key: `tx:${date}:${textKey(text)}`, text: text.slice(0, 300), date } : null);
+/** The stretch of the war a day is in (The Phoney War), for days with no story of their own. */
+const wantPhase = (story?: { phase?: { title: string }; date: string } | null): PhotoWant | null => (story?.phase?.title ? { key: `ph:${textKey(story.phase.title)}`, phase: story.phase.title, date: story.date } : null);
 /** Photos found, kept on this device: a photo, null for "none real", missing while it's being looked up. */
 type Photos = Record<string, WarPhoto | null>;
 const PHOTO_KEY = (war: WarId) => `arise-war-photos:v1:${war}`;
@@ -97,6 +99,13 @@ function usePhotos(war: WarId, token: string | null | undefined, wants: (PhotoWa
   return cache;
 }
 const photoFor = (photos: Photos, w: PhotoWant | null | undefined): WarPhoto | null | undefined => (w ? photos[w.key] : null);
+/** The first real photo among several wants, best first (a slide's own, then the day's story, then the stretch of
+ *  the war), so no slide is left without a picture when its own search found none (the owner, Jan 1, 2027: "pics
+ *  aren't showing"). undefined while the best one is still being looked up. */
+const firstPhoto = (photos: Photos, ...wants: (PhotoWant | null | undefined)[]): WarPhoto | null | undefined => {
+  for (const w of wants) { if (!w) continue; const p = photos[w.key]; if (p === undefined) return undefined; if (p) return p; }
+  return null;
+};
 
 /** Who took a photo and its license, small on the photo, linking to its page on Commons. */
 function Credit({ photo, className = "" }: { photo: WarPhoto; className?: string }) {
@@ -211,7 +220,8 @@ function WarPage({ say, token, userId, today, daily, setDaily, war = "ww2" }: Pr
   const fronts = useMemo(() => E.frontsOn(real ? realDate : view, level), [E, real, realDate, view, level]);
   const life = useDayLife(war, story?.span === "war" ? story.date : undefined, level, token);
   const lead = story ? story.events[0] ?? story.near?.ev : undefined;
-  const photos = usePhotos(war, token, [wantEvent(lead), ...(story?.events ?? []).map(wantEvent), ...stories.map((x) => wantEvent(x.events[0] ?? x.near?.ev)),
+  const lifeWants = story && life ? [life.war[0] ?? life.headline, ...LIFE_PARTS.map(([k]) => (life[k] as string[])[0])].map((t) => wantText(t, story.date)) : [];
+  const photos = usePhotos(war, token, [wantEvent(lead), wantPhase(story), ...lifeWants, ...(story?.events ?? []).map(wantEvent), ...stories.map((x) => wantEvent(x.events[0] ?? x.near?.ev)),
     ...(tab === "fronts" ? fronts.flatMap((g) => g.events.map(wantEvent)) : []), ...(tab === "timeline" ? E.milestones(level).map(wantEvent) : [])]);
 
   const setSettingsP = (patch: Partial<WarProfile>) => update((x) => ({ ...x, ...patch, setAt: Date.now() }));
@@ -298,7 +308,7 @@ function TodayTab({ c, real, stories, story, pick, relived, saved, onRead, onSav
       {stories.map((x) => <div key={x.year} className={many ? "shrink-0" : "flex-1"}><Pill c={c} wide={!many} tight={!many} on={x.year === story.year} onClick={() => pick(x.year)}>{x.year}</Pill></div>)}
     </div>}
     <div className="mt-4 overflow-hidden rounded-[20px] border border-slate-200 bg-white">
-      <Cover photo={photoFor(c.photos, wantEvent(lead))} cover={coverOf(c.d, lead?.f)} className="h-[230px]">
+      <Cover photo={firstPhoto(c.photos, wantEvent(lead), wantPhase(story))} cover={coverOf(c.d, lead?.f)} className="h-[230px]">
         <span className="absolute left-3.5 top-3.5 rounded-full px-3 py-1 text-[13px] font-semibold" style={{ ...W, background: "rgba(0,0,0,.55)" }}>{story.weekday}, {monthDay(story.date)}, {story.year} · {dayOf(E, story.date)}</span>
         {ev && <button type="button" onClick={() => onSave(ev)} aria-label={saved.includes(eventId(ev)) ? "Saved" : "Save"} className="absolute right-2.5 top-2.5 grid h-11 w-11 place-items-center rounded-full" style={{ ...W, background: "rgba(0,0,0,.5)" }}>{saved.includes(eventId(ev)) ? <BookmarkCheck className="h-5 w-5" /> : <Bookmark className="h-5 w-5" />}</button>}
         <div className="absolute bottom-6 left-0 right-6"><Banner c={c}>{ev ? ev.t : story.phase.title}</Banner></div>
@@ -371,14 +381,14 @@ function Reader({ c, token, story, level, life, onClose, onDone, onSaveNote }: {
       ...(story.events.length ? story.events.map((ev) => ({ kind: "event" as const, ev, photo: wantEvent(ev) })) : story.near ? [{ kind: "event" as const, ev: story.near.ev, near: story.near.days, photo: wantEvent(story.near.ev) }] : []),
       ...lifeSlides.slice(1), { kind: "ask", photo: wantEvent(lead) }, { kind: "next", photo: wantEvent(coming) }];
   }, [story, life, level]); // eslint-disable-line react-hooks/exhaustive-deps
-  const photos = usePhotos(d.id, token, slides.map((x) => x.photo));
+  const photos = usePhotos(d.id, token, [...slides.map((x) => x.photo), wantEvent(lead), wantPhase(story)]);
   const [i, setI] = useState(0);
   const [note, setNote] = useState("");
   const s = slides[Math.min(i, slides.length - 1)];
   const go = (n: number) => setI((x) => Math.max(0, Math.min(slides.length - 1, x + n)));
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const front = s.kind === "event" ? s.ev.f : s.kind === "next" ? coming?.f : lead?.f;
-  const photo = photoFor(photos, s.photo);
+  const photo = firstPhoto(photos, s.photo, wantEvent(lead), wantPhase(story));
   const [loaded, setLoaded] = useState("");
   const dim = { color: "rgba(255,255,255,.85)" };
   return <div className="fixed inset-0 z-[450] flex flex-col" style={{ ...W, background: "#0b0d12" }} role="dialog" aria-modal="true" aria-label={`Relive ${longDate(story.date)}`}>

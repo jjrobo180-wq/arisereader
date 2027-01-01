@@ -163,7 +163,18 @@ test("the app: every slide asks for its own photo, shows the credit, and the pla
   assert.match(ui, /kind: "life" as const, label, items, photo: wantText\(items\[0\], story\.date\)/, "a line of the day's life gets that line's photo");
   assert.match(ui, /kind: "event" as const, ev, photo: wantEvent\(ev\)/, "a story gets its own");
   assert.match(ui, /\{ kind: "next", photo: wantEvent\(coming\) \}/, "tomorrow's slide shows tomorrow");
-  assert.match(ui, /const photo = photoFor\(photos, s\.photo\);/, "the slide's photo, not the day's");
+  assert.match(ui, /const photo = firstPhoto\(photos, s\.photo, wantEvent\(lead\), wantPhase\(story\)\);/, "the slide's own photo first; the day's story and the stretch of the war only when it has none");
+  // Jan 1, 2027, the owner: "pics aren't showing or is taking forever". A day with no story of its own (The Phoney
+  // War) gets the stretch's photo, and the Today page asks for the story's slide photos before the story is opened.
+  assert.match(ui, /<Cover photo=\{firstPhoto\(c\.photos, wantEvent\(lead\), wantPhase\(story\)\)\}/);
+  assert.match(ui, /usePhotos\(war, token, \[wantEvent\(lead\), wantPhase\(story\), \.\.\.lifeWants,/);
   assert.match(ui, /style=\{\{ opacity: shown === src \? 1 : 0 \}\}/, "the cover shows until the photo has loaded");
   assert.doesNotMatch(ui, /prop=pageimages|wikipedia\.org/, "the app doesn't pick photos itself");
+});
+
+test("a stretch of the war is looked up by its Wikipedia article", async () => {
+  const { askOf } = await import("../server/wartimePhotos");
+  const a = askOf("ww2", { key: "x", phase: "The Phoney War", date: "1940-01-01" });
+  assert.ok(a && a.key.startsWith("ph:"));
+  assert.equal(a!.ask.pick?.article, "Phoney War");
 });

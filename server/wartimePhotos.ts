@@ -33,6 +33,9 @@ export function askOf(war: WarId, item: any): { key: string; ask: PhotoAsk } | n
     const ev = warEngine(war).byId(item.id);
     return ev ? { key: `ev:${item.id}`, ask: { title: ev.t, text: ev.b, date: ev.d, pick: photoPickOf(war, ev.t) } } : null;
   }
+  // A stretch of the war (The Phoney War): the Wikipedia article about it (without "The"), else a search.
+  const phase = typeof item?.phase === "string" ? item.phase.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+  if (phase.length >= 4 && isDay(item?.date)) return { key: `ph:${textKey(phase)}`, ask: { title: phase, date: item.date, pick: { article: phase.replace(/^the\s+/i, "") } } };
   const text = typeof item?.text === "string" ? item.text.replace(/\s+/g, " ").trim().slice(0, 300) : "";
   if (text.length >= 8 && isDay(item?.date)) return { key: `tx:${item.date}:${textKey(text)}`, ask: { title: text, date: item.date } };
   return null;
