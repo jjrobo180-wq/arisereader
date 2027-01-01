@@ -5,7 +5,7 @@
 // (OpenStreetMap, free and open) plus our own reviews. Deals are posted by the businesses themselves (LocalDeals.tsx); nothing is made up.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Baby, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone,
+  Baby, Bookmark, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone,
   Plus, Search, Share2, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine,
 } from "lucide-react";
 import { openNow } from "@shared/openingHours";
@@ -18,7 +18,11 @@ import {
 } from "@shared/local";
 import "./local.css";
 import LocalDeals from "./LocalDeals";
-import { QpHead, QpPage, QpSheet, QpTabs } from "@/components/quiet-plugin/QuietKit";
+import { QpSheet } from "@/components/quiet-plugin/QuietKit";
+import { IosAvatar, IosCard, IosCircle, IosEmpty, IosGroup, IosHero, IosLarge, IosPage, IosRow, IosSheet, IosTabs, IosTile } from "@/components/ios/IosKit";
+
+const LOCAL_ACCENT = { day: "#0064D2", night: "#0A84FF" };
+const ORDERS = [["near", "Nearest"], ["top", "Top rated"]] as const;
 import { addBaseMap, loadLeaflet } from "@/lib/baseMap";
 
 type Tab = "explore" | "deals" | "map" | "trips" | "saved";
@@ -56,7 +60,7 @@ function useApi() {
 
 function Stars({ value, size = 13 }: { value: number; size?: number }) {
   return <span className="inline-flex items-center gap-px" role="img" aria-label={`${value} out of 5 stars`}>
-    {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={size} strokeWidth={0} fill={value >= i - 0.25 ? "var(--l-gold)" : "var(--l-line)"} aria-hidden="true" />)}
+    {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={size} strokeWidth={0} fill={value >= i - 0.25 ? "var(--l-gold, #FF9500)" : "var(--l-line, rgba(118,118,128,.3))"} aria-hidden="true" />)}
   </span>;
 }
 function Score({ p }: { p: Place }) {
@@ -74,14 +78,19 @@ async function sharePlace(p: Place) {
   try { await navigator.clipboard.writeText(`${text}\n${url}`); } catch { window.prompt("Copy:", `${text}\n${url}`); }
 }
 
-function PlaceRow({ p, onOpen }: { p: Place; onOpen: () => void }) {
-  return <li><button type="button" onClick={onOpen} className="flex w-full items-center gap-3 border-t l-line py-3 text-left">
-    <CatTile cat={p.cat} />
-    <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{p.name}</b>
-      <span className="block truncate text-[12.5px] l-soft">{[p.kind, milesText(p.km)].filter(Boolean).join(" · ")}</span>
-      <span className="block text-[12px] l-faint">{(() => { const o = openNow(p.hours); return o === null ? null : <b className={o ? "text-emerald-600" : "text-rose-600"} style={{ fontWeight: 600 }}>{o ? "Open now" : "Closed"} · </b>; })()}{p.rating?.count ? `${p.rating.count} ${p.rating.count === 1 ? "review" : "reviews"} on Arise` : "No reviews yet"}</span></span>
-    <Score p={p} />
-  </button></li>;
+function PlaceRow({ p, onOpen, saved, onSave }: { p: Place; onOpen: () => void; saved: boolean; onSave: () => void }) {
+  const o = openNow(p.hours);
+  return <div className="ios-row has-sub" data-testid="local-place">
+    <button type="button" onClick={onOpen} style={{ display: "flex", flex: 1, minWidth: 0, alignItems: "center", gap: 12, textAlign: "left" }}>
+      <CatTile cat={p.cat} size={44} />
+      <span className="ios-row-body" style={{ paddingRight: 4 }}><span className="ios-row-text">
+        <span className="ios-row-title" style={{ display: "block", fontWeight: 600 }}>{p.name}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--sec)" }}>{p.rating?.count ? <><b style={{ color: "var(--label)", fontWeight: 600 }}>{p.rating.avg.toFixed(1)}</b><Stars value={p.rating.avg} size={11} />({p.rating.count})</> : "No reviews yet"}</span>
+        <span className="ios-row-sub" style={{ display: "block" }}>{[p.kind, milesText(p.km)].filter(Boolean).join(" · ")}{o !== null && <b style={{ fontWeight: 500, color: o ? "var(--green)" : "var(--red)" }}> · {o ? "Open now" : "Closed"}</b>}</span>
+      </span></span>
+    </button>
+    <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? `Unsave ${p.name}` : `Save ${p.name}`} style={{ padding: "0 16px 0 8px", color: saved ? "var(--a)" : "var(--ter)", alignSelf: "stretch", display: "grid", placeItems: "center" }}><Bookmark size={19} fill={saved ? "currentColor" : "none"} /></button>
+  </div>;
 }
 function Back({ onClick, label = "Back" }: { onClick: () => void; label?: string }) {
   return <button type="button" onClick={onClick} className="l-btn !min-h-[44px] !px-3" aria-label={label}><ChevronLeft size={18} aria-hidden="true" />{label}</button>;
@@ -164,50 +173,48 @@ export default function LocalApp() {
     // Open now, and nearest or top rated first (Dec 31, 2026).
     const shownPlaces = places.filter((p) => !openOnly || openNow(p.hours) === true)
       .sort((a, b) => (order === "top" ? (b.rating?.avg ?? 0) - (a.rating?.avg ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) : 0) || (order === "near" ? (a.km ?? 99) - (b.km ?? 99) : 0));
-    return <section className="space-y-4">
-      <form onSubmit={search} className="flex gap-2" role="search">
-        <label className="flex flex-1 items-center gap-2 rounded-2xl l-sunk px-3"><Search size={18} className="l-soft" aria-hidden="true" /><span className="sr-only">Search places</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tacos, museums, parks…" className="min-h-[46px] flex-1 bg-transparent text-[15px] outline-none" /></label>
-        <button type="submit" className="l-btn l-btn-ink" disabled={!where || q.trim().length < 2}>Search</button>
+    // Layout A (the owner's pick, "D and A", Dec 31, 2026): search, Open now and the kinds of places, then each place
+    // with its rating, what it is, how far and whether it's open.
+    return <section data-testid="local-explore">
+      <form onSubmit={search} className="ios-search" style={{ marginTop: 12 }} role="search">
+        <Search size={17} aria-hidden="true" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places near you" aria-label="Search places" enterKeyHint="search" />
+        {q.trim().length >= 2 && <button type="submit" style={{ color: "var(--a)", fontWeight: 600 }} disabled={!where}>Search</button>}
       </form>
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Kinds of places">
-        <button type="button" className="l-chip" aria-pressed={cat === "all" && !searched} onClick={() => { setCat("all"); setSearched(""); if (where && cat === "all") load(where, "all", true); }}>All</button>
-        {LOCAL_CATS.map((c) => <button key={c.id} type="button" className="l-chip" aria-pressed={cat === c.id && !searched} onClick={() => setCat(c.id)}>{c.label}</button>)}
+      <div className="ios-chips" role="group" aria-label="Kinds of places">
+        <button type="button" className="ios-pill" aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)} data-testid="local-open-now">Open now</button>
+        <button type="button" className="ios-pill" aria-pressed={cat === "all" && !searched} onClick={() => { setCat("all"); setSearched(""); if (where && cat === "all") load(where, "all", true); }}>All</button>
+        {LOCAL_CATS.map((c) => <button key={c.id} type="button" className="ios-pill" aria-pressed={cat === c.id && !searched} onClick={() => setCat(c.id)}>{c.label}</button>)}
       </div>
-      {upcoming && <button type="button" onClick={() => setView({ kind: "trip", id: upcoming.id })} className="flex w-full items-center gap-3 rounded-2xl p-3 text-left l-btn-ink" style={{ background: "var(--l-ink-btn)", color: "var(--l-ink-btn-text)" }}>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl" style={{ background: "var(--l-accent)", color: "var(--l-accent-text)" }}><CalendarDays size={20} aria-hidden="true" /></span>
-        <span className="min-w-0 flex-1"><b className="block truncate">{upcoming.name} · {dayLabel(upcoming.start)}</b><span className="text-[12.5px] opacity-80">{upcoming.stops.length} {upcoming.stops.length === 1 ? "stop" : "stops"} planned</span></span>
-      </button>}
-      {!where ? <WhereCard onPick={() => setPicking(true)} />
-        : busy ? <p className="flex items-center gap-2 py-6 text-sm l-soft" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{slow ? "Still looking. The map is busy right now, a few more seconds…" : "Finding places…"}</p>
-        : err ? <div className="space-y-2"><Note tone="bad">{err}</Note>
-            <button type="button" className="l-btn" onClick={() => redo.current?.()}>Try again</button></div>
+      {upcoming && <IosGroup style={{ marginTop: 12 }}><IosRow onClick={() => setView({ kind: "trip", id: upcoming.id })} lead={<IosTile color="var(--a)"><CalendarDays size={16} /></IosTile>} title={`${upcoming.name} · ${dayLabel(upcoming.start)}`} sub={`${upcoming.stops.length} ${upcoming.stops.length === 1 ? "stop" : "stops"} planned`} /></IosGroup>}
+      {!where ? <div style={{ padding: "12px 16px" }}><WhereCard onPick={() => setPicking(true)} /></div>
+        : busy ? <p className="flex items-center gap-2 px-4 py-6 text-sm" style={{ color: "var(--sec)" }} role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{slow ? "Still looking. The map is busy right now, a few more seconds…" : "Finding places…"}</p>
+        : err ? <div className="space-y-2 px-4 py-3"><p style={{ color: "var(--red)", fontSize: 15 }} role="alert">{err}</p>
+            <button type="button" className="ios-pill is-tint" onClick={() => redo.current?.()}>Try again</button></div>
         : <>
-          {searched ? <h2 className="text-lg font-semibold">Results for “{searched}”</h2>
-            : <h2 className="text-lg font-semibold">{rated.length ? "Top rated near you" : "Near you"}</h2>}
-          {places.length > 0 && <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Sort and filter" data-testid="local-sort">
-            <button type="button" className="l-chip" aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)} data-testid="local-open-now">Open now</button>
-            {([["near", "Nearest"], ["top", "Top rated"]] as const).map(([k, l]) => <button key={k} type="button" className="l-chip" aria-pressed={order === k} onClick={() => setOrder(k)}>{l}</button>)}
-          </div>}
-          {shownPlaces.length ? <ul>{shownPlaces.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} onOpen={() => open(p)} />)}</ul>
-            : places.length ? <Note>Nothing open right now that we know of. Places without hours on the map don't show with Open now.</Note>
-            : <Note>Nothing mapped here for that yet. Try another kind of place, or a bigger town nearby.</Note>}
-          {!rated.length && places.length > 0 && <Note>No reviews around here yet. Be the first: open a place you've been to and rate it.</Note>}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "14px 16px 6px", fontSize: 15, color: "var(--sec)" }} data-testid="local-sort">
+            <span>{searched ? `Results for “${searched}”` : `${shownPlaces.length} place${shownPlaces.length === 1 ? "" : "s"} near ${where.label.split(",")[0]}`}</span>
+            {places.length > 0 && <button type="button" onClick={() => setOrder(order === "near" ? "top" : "near")} style={{ color: "var(--a)" }}>Sort: {ORDERS.find(([k]) => k === order)![1]}</button>}
+          </div>
+          {shownPlaces.length ? <IosGroup>{shownPlaces.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} saved={saved.has(p.id)} onSave={() => toggleSave(p)} onOpen={() => open(p)} />)}</IosGroup>
+            : places.length ? <IosEmpty title="Nothing open right now">Places without hours on the map don't show with Open now.</IosEmpty>
+            : <IosEmpty title="Nothing here yet">Try another kind of place, or a bigger town nearby.</IosEmpty>}
+          {!rated.length && places.length > 0 && <p style={{ padding: "8px 32px 0", fontSize: 13, color: "var(--sec)" }}>No reviews around here yet. Be the first: open a place you've been to and rate it.</p>}
         </>}
     </section>;
   })();
 
-  const TABS: { id: Tab; label: string }[] = [{ id: "explore", label: "Explore" }, { id: "deals", label: "Deals" }, { id: "map", label: "Map" }, { id: "trips", label: "Trips" }, { id: "saved", label: "Saved" }];
-  return <QpPage className="local-app mx-auto max-w-3xl" testId="local-app">
+  const TABS: { id: Tab; label: string }[] = [{ id: "explore", label: "Explore" }, { id: "map", label: "Map" }, { id: "saved", label: "Saved" }, { id: "trips", label: "Plans" }, { id: "deals", label: "Deals" }];
+  const place = view?.kind === "place";
+  return <IosPage accent={LOCAL_ACCENT} testId="local-app">
     {!view && <>
-      <QpHead trail="Arise Local" title={TABS.find((t) => t.id === tab)!.label}
-        sub={<button type="button" onClick={() => setPicking(true)} className="l-where" data-testid="local-where-btn"><MapPin size={14} aria-hidden="true" />{where?.label || "Pick a place"}<span className="l-faint">Change</span></button>} />
-      <QpTabs value={tab} onChange={setTab} label="Arise Local" tabs={TABS.map((t) => ({ ...t, testId: `local-tab-${t.id}` }))} />
+      <IosLarge title="Local Places & Reviews" sub={<button type="button" onClick={() => setPicking(true)} data-testid="local-where-btn" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--sec)" }}><MapPin size={14} aria-hidden="true" />{where?.label || "Pick a place"} <span style={{ color: "var(--a)" }}>Change</span></button>}
+        actions={<IosCircle label="Where to look" onClick={() => setPicking(true)}><LocateFixed size={18} /></IosCircle>} />
+      <IosTabs value={tab} onChange={setTab} label="Local Places & Reviews" tabs={TABS.map((t) => ({ ...t, testId: `local-tab-${t.id}` }))} />
     </>}
-    <main className="pt-3">{body}</main>
-    <p className="pt-4 text-[11px] l-faint">{CREDIT}. Ratings and reviews are from people on Arise. Deals are posted by the businesses.</p>
-    {picking && <WherePicker onClose={() => setPicking(false)} onPick={setWhere} />}
-  </QpPage>;
+    {place ? body : tab === "explore" && !view ? body : <div className="local-app" style={{ padding: "12px 16px 0" }}><main>{body}</main></div>}
+    <p style={{ padding: "16px 32px 0", fontSize: 11, color: "var(--ter)" }}>{CREDIT}. Ratings and reviews are from people on Arise. Deals are posted by the businesses.</p>
+    {picking && <div className="local-app"><WherePicker onClose={() => setPicking(false)} onPick={setWhere} /></div>}
+  </IosPage>;
 }
 
 function WhereCard({ onPick }: { onPick: () => void }) {
@@ -273,40 +280,55 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
     return () => { live = false; };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = reviews.find((r) => r.mine);
-  if (!place) return <div className="space-y-4"><Back onClick={onBack} />{err ? <Note tone="bad">{err}</Note> : <p className="flex items-center gap-2 text-sm l-soft"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Opening…</p>}</div>;
-  return <article className="space-y-4" aria-label={place.name}>
-    <div className="flex items-center justify-between"><Back onClick={onBack} />
-      <button type="button" onClick={() => void sharePlace(place)} className="l-btn !px-3" aria-label={`Share ${place.name}`} data-testid="local-share"><Share2 size={18} aria-hidden="true" />Share</button>
-      <button type="button" onClick={() => onSave(place)} className="l-btn !px-3" aria-pressed={saved}><Heart size={18} className="l-accent" fill={saved ? "currentColor" : "none"} aria-hidden="true" />{saved ? "Saved" : "Save"}</button></div>
-    <div className="flex items-start gap-3"><CatTile cat={place.cat} size={60} />
-      <div className="min-w-0"><h2 className="text-2xl font-semibold leading-tight">{place.name}</h2><p className="text-sm l-soft">{[place.kind, milesText(place.km)].filter(Boolean).join(" · ")}</p></div></div>
-    <div className="l-card flex items-center gap-4 p-4">
-      <div className="text-center"><b className="block text-3xl font-semibold l-rate">{summary?.count ? summary.avg.toFixed(1) : "–"}</b><Stars value={summary?.avg || 0} size={12} /><span className="mt-1 block text-[11.5px] l-soft">{summary?.count || 0} {summary?.count === 1 ? "review" : "reviews"}</span></div>
-      <div className="flex-1 space-y-1">{[5, 4, 3, 2, 1].map((s, i) => { const n = summary?.bars[i] || 0; const w = summary?.count ? Math.round((n / summary.count) * 100) : 0;
-        return <div key={s} className="flex items-center gap-2 text-[12px] l-soft"><span className="w-2">{s}</span><span className="h-1.5 flex-1 rounded-full l-sunk"><span className="block h-full rounded-full" style={{ width: `${w}%`, background: "var(--l-rate)" }} /></span></div>; })}</div>
-    </div>
-    <div className="grid grid-cols-2 gap-2">
-      <a className="l-btn" href={directions(place)} target="_blank" rel="noreferrer"><Navigation size={17} aria-hidden="true" />Directions</a>
-      <button type="button" className="l-btn l-btn-ink" onClick={() => setAdding((v) => !v)} aria-expanded={adding}><CalendarDays size={17} aria-hidden="true" />Add to a trip</button>
-    </div>
-    {added && <Note>{added}</Note>}
-    {adding && <AddToTrip place={place} trips={trips} onNewTrip={onNewTrip} onAdd={(tripId, stop, label) => { onAddStop(tripId, stop); setAdding(false); setAdded(`Added to ${label}.`); }} />}
-    <dl className="l-card space-y-2 p-4 text-sm">
-      {place.address && <div className="flex gap-2"><dt className="sr-only">Address</dt><MapPin size={16} className="mt-0.5 l-soft" aria-hidden="true" /><dd>{place.address}</dd></div>}
-      {place.hours && <div className="flex gap-2"><dt className="sr-only">Hours</dt><Clock size={16} className="mt-0.5 l-soft" aria-hidden="true" /><dd>{place.hours}</dd></div>}
-      {place.phone && <div className="flex gap-2"><dt className="sr-only">Phone</dt><Phone size={16} className="mt-0.5 l-soft" aria-hidden="true" /><dd><a className="underline" href={`tel:${place.phone.replace(/[^\d+]/g, "")}`}>{place.phone}</a></dd></div>}
-      {place.website && <div className="flex gap-2"><dt className="sr-only">Website</dt><Globe size={16} className="mt-0.5 l-soft" aria-hidden="true" /><dd className="min-w-0 truncate"><a className="underline" href={place.website} target="_blank" rel="noreferrer">{place.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a></dd></div>}
-      {!place.address && !place.hours && !place.phone && !place.website && <dd className="l-soft">No address or hours on the map for this place yet.</dd>}
-    </dl>
-    <section className="space-y-2" aria-label="Reviews">
-      <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">Reviews</h3>
-        <button type="button" className="l-btn l-btn-main" onClick={() => setWriting((v) => !v)} aria-expanded={writing}>{mine ? <><Pencil size={16} aria-hidden="true" />Edit yours</> : <><Plus size={16} aria-hidden="true" />Write one</>}</button></div>
-      {writing && <ReviewForm place={place} mine={mine} onDone={(r, s) => { setReviews(r); setSummary(s); setWriting(false); }} />}
-      {reviews.length ? <ul className="space-y-0">{reviews.map((r) => <li key={r.userId} className="border-t l-line py-3">
-        <div className="flex items-center gap-2"><b className="text-sm">{r.mine ? "You" : r.author}</b><Stars value={r.rating} size={12} /><span className="ml-auto text-[12px] l-faint">{new Date(r.updatedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></div>
-        {r.body && <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed">{r.body}</p>}
-      </li>)}</ul> : err ? <Note tone="bad">{err}</Note> : <Note>No reviews yet. Been here? Yours would be the first.</Note>}
-    </section>
+  if (!place) return <div style={{ padding: "12px 16px" }}><button type="button" onClick={onBack} style={{ color: "var(--a)", display: "inline-flex", alignItems: "center", fontSize: 17 }}><ChevronLeft size={22} />Back</button>{err ? <p style={{ color: "var(--red)", padding: "12px 0" }}>{err}</p> : <p className="flex items-center gap-2 py-4 text-sm" style={{ color: "var(--sec)" }}><Loader2 size={16} className="animate-spin" aria-hidden="true" />Opening…</p>}</div>;
+  const Icon = CAT_ICON[place.cat];
+  const o = openNow(place.hours);
+  // Layout D (the owner's pick, Dec 31, 2026): the place's picture on top, then Directions, Call, Website and Add to
+  // plan, and the reviews.
+  return <article aria-label={place.name} data-testid="local-place-view">
+    <IosHero height={250} style={{ background: `linear-gradient(160deg, ${catOf(place.cat).color}, color-mix(in srgb, ${catOf(place.cat).color} 55%, #000))` }}>
+      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "rgba(255,255,255,.9)" }}><Icon size={84} strokeWidth={1.4} /></div>
+      <div style={{ position: "absolute", left: 16, right: 16, top: 14, display: "flex", gap: 10 }}>
+        <button type="button" onClick={onBack} aria-label="Back" className="local-hero-btn"><ChevronLeft size={20} /></button>
+        <span style={{ flex: 1 }} />
+        <button type="button" onClick={() => void sharePlace(place)} aria-label={`Share ${place.name}`} className="local-hero-btn" data-testid="local-share"><Share2 size={17} /></button>
+        <button type="button" onClick={() => onSave(place)} aria-pressed={saved} aria-label={saved ? "Unsave" : "Save"} className="local-hero-btn"><Bookmark size={17} fill={saved ? "currentColor" : "none"} /></button>
+      </div>
+    </IosHero>
+    <IosSheet testId="local-place-sheet">
+      <div style={{ padding: "8px 16px 0" }}>
+        <div style={{ fontSize: 13, color: "var(--sec)" }}>Local Places &amp; Reviews</div>
+        <h2 style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15 }}>{place.name}</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 15, color: "var(--sec)", marginTop: 2, flexWrap: "wrap" }}>{summary?.count ? <><b style={{ color: "var(--label)" }}>{summary.avg.toFixed(1)}</b><Stars value={summary.avg} size={13} />({summary.count})</> : "No reviews yet"}{[place.kind, milesText(place.km)].filter(Boolean).map((x) => <span key={x}> · {x}</span>)}</div>
+        {o !== null && <div style={{ fontSize: 15, fontWeight: 600, color: o ? "var(--green)" : "var(--red)", marginTop: 4 }}>{o ? "Open now" : "Closed now"}</div>}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8, padding: "14px 16px 4px" }}>
+        <a className="local-act is-main" href={directions(place)} target="_blank" rel="noreferrer"><Navigation size={20} />Directions</a>
+        {place.phone ? <a className="local-act" href={`tel:${place.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} />Call</a> : <span className="local-act is-off"><Phone size={20} />Call</span>}
+        {place.website ? <a className="local-act" href={place.website} target="_blank" rel="noreferrer"><Globe size={20} />Website</a> : <span className="local-act is-off"><Globe size={20} />Website</span>}
+        <button type="button" className="local-act" onClick={() => setAdding((v) => !v)} aria-expanded={adding}><CalendarDays size={20} />Add to plan</button>
+      </div>
+      {added && <p style={{ padding: "8px 16px 0", fontSize: 15, color: "var(--green)" }}>{added}</p>}
+      {adding && <div className="local-app" style={{ padding: "10px 16px 0" }}><AddToTrip place={place} trips={trips} onNewTrip={onNewTrip} onAdd={(tripId, stop, label) => { onAddStop(tripId, stop); setAdding(false); setAdded(`Added to ${label}.`); }} /></div>}
+      <IosGroup style={{ marginTop: 12 }}>
+        {place.address && <IosRow lead={<MapPin size={18} color="var(--sec)" />} title={place.address} />}
+        {place.hours && <IosRow lead={<Clock size={18} color="var(--sec)" />} title={place.hours} />}
+        {!place.address && !place.hours && <IosRow title="No address or hours on the map for this place yet." />}
+      </IosGroup>
+      {summary?.count ? <div className="ios-stack" style={{ paddingTop: 12 }}><IosCard><div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ textAlign: "center" }}><div style={{ fontSize: 34, fontWeight: 700 }}>{summary.avg.toFixed(1)}</div><div style={{ fontSize: 12, color: "var(--sec)" }}>out of 5</div></div>
+        <div style={{ flex: 1, display: "grid", gap: 3 }}>{[5, 4, 3, 2, 1].map((st, i) => { const n = summary.bars[i] || 0; const w = Math.round((n / summary.count) * 100);
+          return <div key={st} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--sec)" }}><span style={{ width: 8 }}>{st}</span><span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--fill)" }}><span style={{ display: "block", height: "100%", width: `${w}%`, borderRadius: 2, background: "var(--label)" }} /></span></div>; })}</div>
+      </div></IosCard></div> : null}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "18px 16px 6px" }}><span style={{ fontSize: 20, fontWeight: 700 }}>Reviews</span>
+        <button type="button" onClick={() => setWriting((v) => !v)} aria-expanded={writing} style={{ color: "var(--a)", fontSize: 15 }}>{mine ? "Edit Yours" : "Write a Review"}</button></div>
+      {writing && <div className="local-app" style={{ padding: "0 16px 10px" }}><ReviewForm place={place} mine={mine} onDone={(r, st) => { setReviews(r); setSummary(st); setWriting(false); }} /></div>}
+      {reviews.length ? <div style={{ padding: "0 16px" }}>{reviews.map((r) => <div key={r.userId} style={{ padding: "10px 0", borderBottom: ".5px solid var(--sep)" }} data-testid="local-review">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}><IosAvatar name={r.mine ? "You" : r.author} color="var(--a)" size={26} /><b style={{ fontSize: 15 }}>{r.mine ? "You" : r.author}</b><Stars value={r.rating} size={12} /><span style={{ marginLeft: "auto", fontSize: 13, color: "var(--sec)" }}>{new Date(r.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></div>
+        {r.body && <p style={{ marginTop: 6, fontSize: 15, lineHeight: 1.4, whiteSpace: "pre-line" }}>{r.body}</p>}
+      </div>)}</div> : err ? <p style={{ padding: "0 16px", color: "var(--red)", fontSize: 15 }}>{err}</p> : <p style={{ padding: "0 16px", color: "var(--sec)", fontSize: 15 }}>No reviews yet. Been here? Yours would be the first.</p>}
+    </IosSheet>
+    <style>{`.ios .local-hero-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.28);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.ios .local-act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:62px;border-radius:12px;background:var(--card);color:var(--a);font-size:12px;font-weight:600;text-decoration:none}.ios .local-act.is-main{background:var(--a);color:var(--ona)}.ios .local-act.is-off{opacity:.35}`}</style>
   </article>;
 }
 

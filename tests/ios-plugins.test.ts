@@ -229,3 +229,12 @@ test("12 Potty Training, D and A: the timer huge with one-tap logging, today's l
   for (const id of ["potty-tab-today", "potty-tab-rewards", "potty-tab-charts", "potty-tab-settings"]) assert.ok(app.includes(id), id);
   assert.match(app, /className="potty-app potty-legacy"/, "the app's older pages keep their own look inside the sheet");
 });
+
+test("13 Local Places & Reviews, D and A: the list of places first, and a place's own page with its picture on top", () => {
+  const src = readFileSync("client/src/components/local/LocalApp.tsx", "utf8");
+  assert.match(src, /<IosLarge title="Local Places & Reviews"/);
+  assert.match(src, /placeholder="Search places near you"/);
+  assert.match(src, /<IosHero height=\{250\}/);
+  for (const w of ["Directions", "Call", "Website", "Add to plan"]) assert.ok(src.includes(`/>${w}</`), w);
+  for (const id of ["local-place", "local-place-view", "local-place-sheet", "local-review", "local-open-now", "local-share"]) assert.ok(src.includes(id), id);
+});
