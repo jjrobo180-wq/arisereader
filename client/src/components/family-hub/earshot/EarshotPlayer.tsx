@@ -2056,8 +2056,8 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
         </div>
       </header>
       : <header className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 ${edge ? "pt-[calc(var(--sat,env(safe-area-inset-top,0px))+0.5rem)]" : "pt-3"}`}>
-      <div className="flex min-w-0 items-center gap-2">
-      {onHome && <button type="button" aria-label="Back to home" onClick={onHome} className={`grid h-8 w-8 flex-none place-items-center rounded-full ${chip} backdrop-blur ${light ? "" : "text-white"}`}><ChevronLeft size={18} /></button>}
+      <div className="flex min-w-0 items-center gap-3.5">
+      {onHome && <button type="button" aria-label="Back to home" onClick={onHome} className={`grid h-11 w-11 flex-none place-items-center rounded-full ${chip} backdrop-blur ${light ? "" : "text-white"}`}><ChevronLeft size={26} strokeWidth={2.4} /></button>}
       {genreMode && tab === "foryou"
         ? <span className="flex items-center gap-2 rounded-full bg-black/55 py-1.5 pl-3 pr-1.5 text-sm font-bold backdrop-blur">{GENRE[genreMode]?.name}<button type="button" aria-label="Back to For You" onClick={() => setGenreMode(null)} className="grid h-7 w-7 place-items-center rounded-full bg-white/15"><X size={14} /></button></span>
         : <nav className={`flex min-w-0 gap-1 overflow-x-auto rounded-full ${chip} p-1 backdrop-blur [scrollbar-width:none]`} aria-label="Sections">
