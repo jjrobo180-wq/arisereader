@@ -1,4 +1,5 @@
 import { plainName } from "@shared/plainNames";
+import { usePluginPageColor } from "@/lib/pluginPageColor";
 import { useScrollSpot } from "@/lib/scrollSpots";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { trackStep } from "@/lib/userSteps";
@@ -680,6 +681,10 @@ function TeacherHubPage() {
   const [sheetsAppOpen, setSheetsAppOpen] = useStayOnRefresh<string | null>("work-sheets-app", null);
   const [driveOpen, setDriveOpen] = useStayOnRefresh("work-drive", false);
   const [dropOpen, setDropOpen] = useStayOnRefresh("work-drop", false);
+  // One color from the top of the screen down while a plugin is open, as in LifeHub and FamilyHub (lib/pluginPageColor.ts,
+  // Jan 2, 2027). WorkHub's menu bar is at the bottom below 768 px.
+  const contentRef = useRef<HTMLElement | null>(null);
+  usePluginPageColor(contentRef, tab !== "overview" || !!(kitOpen || notesAppOpen || sheetsAppOpen || driveOpen || dropOpen), 768);
   // Haptics and motion for the whole hub (lib/appFeel.ts): the page fades in when a plugin or app opens or closes.
   useAppFeel(`${kitOpen ?? ""}|${notesAppOpen ?? ""}|${sheetsAppOpen ?? ""}|${driveOpen}|${dropOpen}`);
   /** The app drawer is open (the "App drawer" menu choice). */
@@ -2230,7 +2235,7 @@ function TeacherHubPage() {
         </aside>
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
 
-        <main data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
+        <main ref={contentRef} data-tour="hub-content" data-feel-pane="" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
           {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {/* The hub line ("[W] Work ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
           {/* In the Original look Home's Edit button sits at the end of this line, not on a row of its own (Jan 1, 2027). */}

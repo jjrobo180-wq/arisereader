@@ -212,6 +212,7 @@ import { Avatar, Modal } from "@/components/family-hub/ui";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { LayoutGrid as LayoutGridIcon, PanelLeft, Palette } from "lucide-react";
+import { usePluginPageColor } from "@/lib/pluginPageColor";
 import { isPluginApp, isSuperApp, type SuperAppId } from "@shared/superApps";
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import WikiFeed from "@/components/family-hub/WikiFeed";
@@ -1497,6 +1498,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
   const gamesOpen = kitOpen === `pro:${GAMES_PAGE_APP}` || installedGames.some(gameOpen);
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
   useStickyScreen(`${shown}-${kitOpen ?? ""}`);
+  // One color from the top of the screen down while a plugin is open: the hub behind it takes the plugin's page color
+  // (lib/pluginPageColor.ts; the owner, Jan 2, 2027: "Again another plugin with a gap color change").
+  const contentRef = useRef<HTMLElement | null>(null);
+  usePluginPageColor(contentRef, shown !== "home" || !!(kitOpen || notesAppOpen || sheetsAppOpen || driveOpen || dropOpen));
   // The plugins a sticky note can be pinned to (components/PageStickies.tsx "Show on"), by the names in the menu.
   useStickyPlugins(sections.map((id) => ({ key: `${id}-`, name: groupLabel(id, sections, SECTION_INFO[id]?.label ?? id) })));
   const setKitOpen = (id: string | null) => { setKitOpenState(id); };
@@ -2548,7 +2553,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
         </div>
       </aside>
 
-      <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" data-feel-pane="" data-tile-phone={tilePhone ? "" : undefined} className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isPluginApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
+      <HubTasksContext.Provider value={tasksBridge}><main ref={contentRef} data-tour="life-content" data-feel-pane="" data-tile-phone={tilePhone ? "" : undefined} className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isPluginApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
         {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}

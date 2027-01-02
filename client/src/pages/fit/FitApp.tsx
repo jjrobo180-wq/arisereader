@@ -62,7 +62,7 @@ import { HealthSheet, RemindersSheet, useHealth } from "./FitHealth";
 import { saveToHealth } from "./fitNative";
 import { DIET_BY_ID, fastingStatus, pointsBudget, pointsOf } from "@shared/fitNutrition";
 import { videoOfTheDay } from "@shared/fitVideos";
-import { Bar, Btn, FitPagesCtx, FitPlainCtx, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
+import { Bar, Btn, FitPagesCtx, FitPlainCtx, FitSettingsCtx, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
 import { BloomFlower, BloomRitual, FitNav, LayoutPicker, ProTiles, StudioTrio, ZenRows, type DayVals } from "./FitLayouts";
 import { AskFitCard, FitAsk } from "./FitAsk";
 import { ProPlusAnalysis, ProPlusBoard } from "./FitProPlus";
@@ -439,6 +439,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [setup, setSetup] = useState(false);
   const [tour, setTour] = useState(false);
   const [settings, setSettings] = useState(false);
+  const openSettingsNow = useCallback(() => setSettings(true), []);
   const [coach, setCoach] = useState(false);
   /** In a hub, Workouts is the week (FitWeek.tsx). Everything else opens in the page (FitPagesCtx): a part of Train
    *  (trainGoto: its programs, types, videos, templates or history), today's workout, or a workout being built. */
@@ -731,7 +732,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     <div className="min-w-0" style={{ color: C.text, ...font }} data-testid="fit-app" data-fit-embed="duo" data-fit-pages="" data-fit-workouts={workoutsPage ? "" : undefined}>
     <div data-fit-pagebody="">
       {embed.top({ tabs: tabs.map(([id, label]) => ({ id, label })), tab, go: (id) => go(id as Tab), openSettings: () => setSettings(true), editTabs: () => setEditTabs(true), groupWaiting })}
-      {page}
+      <FitSettingsCtx.Provider value={openSettingsNow}>{page}</FitSettingsCtx.Provider>
     </div>
     <div ref={setPagesHost} data-fit-subpages="" data-testid="fit-subpages" />
     {workoutsPage && <PlusHost say={say} />}
