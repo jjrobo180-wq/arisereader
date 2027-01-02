@@ -234,7 +234,7 @@ function HistoryCard({ event: e, i, count, date, thisYear, near, topRoom, hide, 
       {e.title && !hide && <p className="hsw-about"><BookOpen size={13} aria-hidden="true" />{e.title}</p>}
       <div className="hsw-btns">
         {hide ? <button type="button" className="hsw-go" onClick={onReveal}>Show the year</button>
-          : e.url ? <a href={e.url} target="_blank" rel="noreferrer" onClick={onOpen} className="hsw-go">Read on Wikipedia<ExternalLink size={14} aria-hidden="true" /></a> : null}
+          : e.url ? <a href={e.url} target="_blank" rel="noreferrer" onClick={onOpen} className="hsw-go">Read on Wikipedia<ExternalLink size={12} aria-hidden="true" /></a> : null}
         {i === 0 && count > 1 && <span className="hsw-hint"><ChevronUp size={14} aria-hidden="true" />Swipe up</span>}
         {i === count - 1 && count > 1 && <span className="hsw-hint">That's the day</span>}
       </div>
@@ -338,7 +338,7 @@ const HSW_CSS = `
 .hsw-about{margin-top:8px!important;display:flex;align-items:center;gap:5px;font-size:14px;font-weight:500;color:rgba(255,255,255,.68);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hsw-about svg{flex:none}
 .hsw-btns{display:flex;align-items:center;gap:12px;margin-top:12px}
-.hsw-go{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:999px;background:#fff;color:#111!important;font-size:15px;font-weight:600;text-decoration:none;white-space:nowrap}
+.hsw-go{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 13px;border-radius:999px;background:#fff;color:#111!important;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 .hsw-hint{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:500;color:rgba(255,255,255,.6);white-space:nowrap}
 .hsw-rail{position:absolute;right:12px;bottom:calc(var(--hsw-low) + 4px);z-index:3;display:flex;flex-direction:column;gap:14px;align-items:center}
 .hsw-act{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.5)}

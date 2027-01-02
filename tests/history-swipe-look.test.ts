@@ -48,3 +48,8 @@ test("the Swipe screen: full bleed, readable pills, one count, above the hub's m
   assert.doesNotMatch(src, /of \{list\.length\}/);
   assert.doesNotMatch(src, /rounded-2xl object-contain/, "no floating picture box");
 });
+
+test("Read on Wikipedia is a small button (the owner, Jan 2, 2027: \"Make the read on Wikipedia button smaller\")", () => {
+  const src = readFileSync(new URL("../client/src/components/family-hub/TodayInHistory.tsx", import.meta.url), "utf8");
+  assert.match(src, /\.hsw-go\{[^}]*height:34px[^}]*font-size:13px/);
+});
