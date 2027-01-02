@@ -160,7 +160,7 @@ if own.empty? && widgets.any? { |w| w[0].to_s.end_with?(".designs") }
   app_dir = File.join(ios_dir, "App")
   app_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == "App" } || proj.main_group["App"]
   abort "no App group" unless app_group
-  refs = %w[AriseOpenIntent.swift AriseShortcuts.swift].map do |f|
+  refs = %w[AriseOpenIntent.swift AriseShortcuts.swift AriseKindleIntents.swift].map do |f|
     FileUtils.cp(File.join(root, "native/arise-intents", f), File.join(app_dir, f))
     app_group.files.find { |r| r.path == f } || app_group.new_file(f)
   end

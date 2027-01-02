@@ -59,6 +59,33 @@ struct AriseIntelligenceShortcuts: AppShortcutsProvider {
             systemImageName: "waveform"
         )
         AppShortcut(
+            intent: KindleAddIntent(),
+            phrases: [
+                "Add to the Kindle list in \(.applicationName)",
+                "Add to my Kindle list in \(.applicationName)",
+            ],
+            shortTitle: "Add to the Kindle List",
+            systemImageName: "cart.badge.plus"
+        )
+        AppShortcut(
+            intent: KindleNoteIntent(),
+            phrases: [
+                "Leave a note on the Kindle in \(.applicationName)",
+                "Leave a Kindle note in \(.applicationName)",
+            ],
+            shortTitle: "Note on the Kindle",
+            systemImageName: "note.text"
+        )
+        AppShortcut(
+            intent: KindleAnnounceIntent(),
+            phrases: [
+                "Announce on the Kindle in \(.applicationName)",
+                "Make a Kindle announcement in \(.applicationName)",
+            ],
+            shortTitle: "Announce on the Kindle",
+            systemImageName: "megaphone"
+        )
+        AppShortcut(
             intent: OpenAriseIntelligenceIntent(),
             phrases: [
                 "Open Arise Intelligence in \(.applicationName)",

@@ -39,7 +39,7 @@ export function privateAddress(ip: string): boolean {
   return true;
 }
 
-async function publicHost(host: string): Promise<boolean> {
+export async function publicHost(host: string): Promise<boolean> {
   const h = host.replace(/^\[|\]$/g, "").toLowerCase();
   if (!h || h === "localhost" || /\.(localhost|local|internal|lan|home|corp)$/.test(h)) return false;
   if (isIP(h)) return !privateAddress(h);

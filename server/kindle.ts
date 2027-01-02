@@ -19,6 +19,7 @@ import { guessAisle } from "../shared/lifePlugins";
 import { tvSummary, tvWorkSummary } from "./tvLink";
 import { KINDLE_ZONES, cardsFor, cleanKindle, isNight, notesFor, type KindleCard, type KindleSettings } from "../shared/kindleSettings";
 import { readAppDataFor } from "./appDataReader";
+import { CONNECT_CSS, type kindleConnect } from "./kindleLink";
 
 /** A Kindle e-reader's browser, old (WebKit) or new (Chromium, firmware 5.16.4 on): both still say "Kindle/3.0".
  *  Fire tablets (Silk) run the normal app fine and are left alone. */
@@ -63,6 +64,8 @@ export type KindleDeps = {
   now?: () => number;
   /** The Kindle Fridge Screen plugin's saved settings and notes (shared/kindleSettings.ts); the app data by default. */
   settings?: (userId: number) => Promise<unknown>;
+  /** Connect (server/kindleLink.ts): QR sign-in, people and "Show me", announcements, photos, camera, Home buttons. */
+  connect?: ReturnType<typeof kindleConnect>;
 };
 
 /* ---------------- small helpers ---------------- */
@@ -232,6 +235,10 @@ return !!n&&(n.tagName==="INPUT"||n.tagName==="SELECT");}
 var every=Number(app.getAttribute("data-every")||0)*1000;
 if(every){setInterval(function(){if(busy||typing()||new Date().getTime()-last<every){return;}last=new Date().getTime();
 ask("GET",location.href,null,function(s,t){if(s===200&&!busy&&!typing()){show(t);}});},20000);}
+function ping(){var p=document.getElementById("ping");if(!p||busy||typing()){return;}
+ask("GET","/kindle/ping",null,function(s,t){var q=document.getElementById("ping");if(s===200&&q&&t!==q.getAttribute("data-v")&&!busy&&!typing()){
+ask("GET",location.href,null,function(s2,t2){if(s2===200&&!busy&&!typing()){show(t2);}});}});}
+if(document.getElementById("ping")){setInterval(ping,40000);}
 if(app.getAttribute("data-code")!==null){setInterval(function(){ask("GET","/kindle/code/check",null,function(s,t){
 if(s===200&&t==="done"){location.href="/kindle";}else if(s===200&&t==="expired"){location.href="/kindle/code";}});},4000);}
 })();
@@ -241,7 +248,7 @@ const JS_V = createHash("sha256").update(KINDLE_JS).digest("hex").slice(0, 10);
 /* ---------------- pages ---------------- */
 type View = { kindle: boolean; size: string; title: string; body: string; every?: number; code?: boolean; fridge?: boolean; };
 function html(v: View): string {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(v.title)} - Todo Super App</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><style>${KINDLE_CSS}</style></head>`
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(v.title)} - Todo Super App</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><style>${KINDLE_CSS}${CONNECT_CSS}</style></head>`
     + `<body class="${v.kindle ? "k" : ""}"><div class="s${v.size}"><div id="app"${v.fridge ? ' class="fr"' : v.body.indexOf('class="nav"') >= 0 ? ' class="n"' : ""}${v.every ? ` data-every="${v.every}"` : ""}${v.code ? ' data-code=""' : ""}><!--in-->${v.body}<!--out--></div></div><script src="/kindle/app.js?v=${JS_V}"></script></body></html>`;
 }
 
@@ -425,12 +432,12 @@ function settingsPage(c: Ctx, zone: string, size: string): string {
 }
 function signInPage(error: string, name: string): string {
   return card(`<h1>Todo Super App</h1><span class="sm">Your to-dos, calendar and groceries, made for Kindle.</span>`, "b") + (error ? `<div class="note" role="alert">${esc(error)}</div>` : "")
-    + card(`<a class="btn b" href="/kindle/code">Sign in with your phone</a><div class="sm mut" style="text-align:center">Easiest: no typing on the Kindle</div>`)
+    + card(`<a class="btn b" href="/kindle/code">Sign in with your phone</a><div class="sm mut" style="text-align:center">Easiest: scan a QR code with your phone's camera, or type a short code. No typing on the Kindle.</div>`)
     + card(`<form method="post" action="/kindle/signin"><label for="un">Email or username</label><input id="un" type="text" name="username" value="${esc(name)}" autocapitalize="off" autocorrect="off" autocomplete="username"><label for="pw">Password</label><input id="pw" type="password" name="password" autocapitalize="off" autocorrect="off" autocomplete="current-password"><input class="c" type="checkbox" id="see"><label for="see">Show password</label><button class="btn b" style="margin-top:.8em">Sign in</button></form>`)
     + `<p class="foot">New here, or forgot your password? Go to <b>arisetodo.com</b> on a phone or computer.<br><a href="/?full=1">Open the full website</a> (slow on a Kindle)</p>`;
 }
-const codePage = (code: string): string =>
-  card(`<h1>Sign in with your phone</h1><p>1. On your phone or computer, go to <b>arisetodo.com/tv</b></p><p>2. Sign in there and type this code:</p><div class="code">${esc(code)}</div><p>This Kindle opens by itself a few seconds later.</p><a class="btn" href="/kindle/code?go=1">I typed it in</a>`) + `<p class="foot">The code works for 10 minutes. <a href="/kindle">Use a password instead</a></p>`;
+const codePage = (code: string, qr = ""): string =>
+  card(`<h1>Sign in with your phone</h1>${qr ? `${qr}<p class="sm mut" style="text-align:center">Or type the code:</p>` : ""}<p>1. On your phone or computer, go to <b>arisetodo.com/tv</b></p><p>2. Sign in there and type this code:</p><div class="code">${esc(code)}</div><p>This Kindle opens by itself a few seconds later.</p><a class="btn" href="/kindle/code?go=1">I typed it in</a>`) + `<p class="foot">The code works for 10 minutes. <a href="/kindle">Use a password instead</a></p>`;
 
 /* ---------------- routes ---------------- */
 export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
@@ -449,7 +456,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     res.setHeader("Cache-Control", "no-store, private");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     // A form on another site can't post here.
     const from = String(req.headers.origin || "");
     if (req.method === "POST" && from && from !== "null") {
@@ -492,7 +499,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     const made = deps.link.start("kindle");
     if (!made) return send(req, res, { title: "Sign in", body: signInPage("Codes are busy. Try again in a minute, or use your password.", "") }, 429);
     setCookie(req, res, C.poll, made.poll, 600);
-    return send(req, res, { title: "Sign in", code: true, body: codePage(made.code) });
+    return send(req, res, { title: "Sign in", code: true, body: codePage(made.code, deps.connect?.signInQr(req, made.code) ?? "") });
   });
 
   // Everything below needs a sign-in.
@@ -521,6 +528,8 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     };
     req.ctx = ctx;
     req.kindleToken = token;
+    // Which Kindle this is, and whether someone's own day is showing on it for a few minutes (server/kindleLink.ts).
+    if (deps.connect) { try { await deps.connect.prepare(req, res, ctx); } catch (e: any) { console.error("[kindle] connect:", e?.message); } }
     if (req.method === "POST" && req.body?.k !== ctx.key) { res.redirect(303, "/kindle"); return; }
     if (jar[C.said] && req.method === "GET") setCookie(req, res, C.said, "", 0);
     next();
@@ -534,7 +543,8 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
         const why = c.hub === "family" ? "There's no FamilyHub here yet. Start or join a family in FamilyHub on your phone or computer." : `Your ${HUB_NAME[c.hub]} is empty. Open Todo Super App once on your phone or computer to set it up, then refresh.`;
         return send(req, res, { title, body: `${top(c, "more")}<div class="card"><h1>${HUB_NAME[c.hub]}</h1><p>${why}</p>${c.hub === "life" ? `<a class="btn" href="/kindle/hub?to=family">Go to FamilyHub</a>` : `<a class="btn b" href="/kindle/hub?to=life">Go to LifeHub</a>`}<a class="btn" href="/kindle">Refresh</a><a class="btn" href="/kindle/settings">Settings</a></div>` });
       }
-      return send(req, res, { title, every: c.k.refresh * 60, ...more, body: make(c, kindleData(c.hub, row.workspace, c.day)) });
+      const made = make(c, kindleData(c.hub, row.workspace, c.day));
+      return send(req, res, { title, every: c.k.refresh * 60, ...more, body: deps.connect ? await deps.connect.decorate(req, c, made, path) : made });
     } catch (e: any) {
       console.error("[kindle] read:", e?.message);
       return send(req, res, { title, every: 60, body: `${top(c, "")}<div class="card"><h1>One moment</h1><p>Your list can't be reached right now. Nothing was changed.</p><a class="btn b" href="/kindle">Try again</a></div>` }, 503);
@@ -560,6 +570,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
   r.post("/signout", async (req: any, res) => {
     try { await deps.endSession(req.kindleToken); } catch (e: any) { console.error("[kindle] sign-out:", e?.message); }
     for (const name of [C.session, C.hub, C.said]) setCookie(req, res, name, "", 0);
+    if (deps.connect) { try { await deps.connect.signedOut(req, res); } catch (e: any) { console.error("[kindle] connect sign-out:", e?.message); } }
     res.redirect(303, "/kindle");
   });
 
@@ -591,6 +602,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     }
     res.redirect(303, back(b.back));
   });
+  deps.connect?.routes(r, { send, top: (c) => top(c, "more") });
   r.use((_req, res) => res.redirect(303, "/kindle"));
   app.use("/kindle", r);
 
@@ -611,7 +623,8 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     const c: Ctx = { user, key: "", hub, day: at?.day ?? new Date(now()).toISOString().slice(0, 10), time: at?.time ?? "", zoneKnown: true, said: "", path: "/kindle", page: 1, list: "", k };
     try {
       const row = await deps.read[hub](Number(user.id));
-      const body = row?.workspace ? todayPage(c, kindleData(hub, row.workspace, c.day), fridge) : card(`<h1>${HUB_NAME[hub]}</h1><p>Open ${HUB_NAME[hub]} once to set it up.</p>`);
+      const made = row?.workspace ? todayPage(c, kindleData(hub, row.workspace, c.day), fridge) : card(`<h1>${HUB_NAME[hub]}</h1><p>Open ${HUB_NAME[hub]} once to set it up.</p>`);
+      const body = deps.connect ? await deps.connect.preview(c, made, fridge ? "/fridge" : "/") : made;
       res.json({ html: html({ kindle: true, size: k.size >= 0 ? String(k.size) : "1", title: "Preview", body, fridge }) });
     } catch (e: any) { console.error("[kindle] preview:", e?.message); res.status(503).json({ message: "The preview can't be made right now." }); }
   });

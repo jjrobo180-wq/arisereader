@@ -96,6 +96,8 @@ import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
 import { applyKindle, registerKindleRoutes, type KindleAction } from "./kindle";
+import { hookCaller, kindleConnect } from "./kindleLink";
+import { fetchImageBytes, publicHost } from "./newsStoryPhotos";
 import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
 import { registerWatchDuoRoutes } from "./watchDuo";
 import { ownAsk, ownKeyOf, ownKeyTrouble, registerOwnKeyRoutes } from "./ownAiKey";
@@ -1748,7 +1750,25 @@ export async function registerRoutes(
     readFamilyWorkspace: readFamilyWorkspace, ...hubScreens,
   });
   // Kindle e-readers: small server-made pages at arisetodo.com/kindle (server/kindle.ts), with the website's own sign-in.
+  // Kindle Connect (server/kindleLink.ts): QR sign-in, people and "Show me", announcements, photos, a camera still and
+  // Home buttons, with its phone side at /api/kindle-link/*. Addresses are encrypted with JWT_SECRET.
+  const kindleLink = kindleConnect({
+    store: { get: (k) => storage.getSetting(k), set: (k, v) => storage.upsertSetting(k, v) },
+    secret: process.env.JWT_SECRET || "",
+    fetchImage: fetchImageBytes,
+    callHook: hookCaller(publicHost),
+    addGrocery: async (userId, title) => {
+      const day = new Date().toISOString().slice(0, 10);
+      const fam = await readFamilyWorkspace(userId).catch(() => null);
+      const out = fam?.workspace ? await hubScreens.changeFamily(userId, { action: "groceryAdd", title }, day) : await hubScreens.changeLife(userId, { action: "groceryAdd", title }, day);
+      if (!out) throw new Error("Your list was changing on another device. Try again.");
+      if (!out.ok) throw new Error(out.message);
+      return out.message;
+    },
+  });
+  kindleLink.registerApi(app, authMiddleware);
   registerKindleRoutes(app, {
+    connect: kindleLink,
     signIn: (req, username, password) => new Promise((resolve, reject) => {
       let status = 200;
       const res: any = { status: (n: number) => { status = n; return res; }, set: () => res, json: (body: any) => { resolve({ status, body }); return res; } };
