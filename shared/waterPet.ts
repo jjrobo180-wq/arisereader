@@ -3,19 +3,21 @@
 // up more fun cuter and weird but cool type animals"). He picked the rule: every missed day (water goal not met) the
 // animal gets weaker, and on the third missed day in a row it dies; then a new one can be adopted.
 // Jan 2, 2027: "the user can name their fish, pet it, give it toys and take it swimming make the ocean bigger and
-// allow the fish to go and swim all over the place". The animals are Microsoft Fluent Emoji 3D pictures (MIT,
+// allow the fish to go and swim all over the place". The animals are 3D models (Quaternius, CC0,
 // client/src/assets/water-pets/LICENSE); the toys, petting and where it may swim are worked out here too.
 // Everything about health is worked out from the day-by-day water totals (FitData.water, the same on every device), so
 // the only thing kept on the phone is which animal was adopted, its name, when, and today's pets
 // (client/src/pages/fit/WaterPet.tsx).
 
 export type PetKind = "real" | "cute" | "weird";
-/** How it gets around: swims anywhere, drifts up and down (jellyfish), or walks along the bottom (crab). */
+/** How it gets around: swims anywhere, or glides in long slow arcs (the manta ray). */
 export type PetMoves = "swim" | "drift" | "walk";
 export type PetDef = {
   id: PetId; name: string; species: string; kind: PetKind; unlock: number; blurb: string;
-  /** The picture's file in client/src/assets/water-pets/. */
+  /** Its picture in client/src/assets/water-pets/ (a still of its 3D model, for sheets and buttons). */
   art: string;
+  /** Its 3D model in client/src/assets/water-pets/models/ (Quaternius, CC0), drawn swimming in the water. */
+  model: string;
   /** Which way the picture looks: "left" ones are turned round to swim right; "front" ones never turn. */
   faces: "left" | "front";
   moves: PetMoves;
@@ -23,37 +25,36 @@ export type PetDef = {
   size: number;
   /** Top speed, in screen points a second. */
   speed: number;
-  /** Degrees the picture is turned so it swims level (the dolphin's picture leaps upward). */
+  /** Degrees the picture is turned so it swims level. */
   turn?: number;
 };
-export type PetId =
-  | "fish" | "tropical" | "blowfish" | "turtle" | "crab" | "dolphin" | "jellyfish" | "otter" | "seal" | "octopus" | "shark" | "whale";
+// Jan 2, 2027 (the owner: "the graphics and animations of the fish and water is horrible"): the animals are real 3D
+// models now, each with its own swimming motion (Quaternius's Animated Fish Pack, CC0). Fewer animals, all good ones.
+export type PetId = "fish" | "tropical" | "snapper" | "dolphin" | "manta" | "shark" | "whale";
 
-/** The animals, in unlock order: real ones first, then cuter and weirder ones as the best streak grows. */
+/** The animals, in unlock order: two fish from the start, then bigger and stranger ones as the best streak grows. */
 export const PETS: readonly PetDef[] = [
-  { id: "fish", name: "Finn", species: "Blue fish", kind: "real", unlock: 0, blurb: "Round, calm and always up for a swim.", art: "fish", faces: "left", moves: "swim", size: 1, speed: 70 },
-  { id: "tropical", name: "Coral", species: "Tropical fish", kind: "real", unlock: 0, blurb: "Bright, quick and a little nosy.", art: "tropical-fish", faces: "left", moves: "swim", size: 1, speed: 85 },
-  { id: "blowfish", name: "Puff", species: "Pufferfish", kind: "cute", unlock: 3, blurb: "Puffs up when it's excited. It's excited a lot.", art: "blowfish", faces: "left", moves: "swim", size: 1, speed: 55 },
-  { id: "turtle", name: "Shelly", species: "Sea turtle", kind: "real", unlock: 5, blurb: "Slow, steady and very patient with you.", art: "turtle", faces: "left", moves: "swim", size: 1.15, speed: 45 },
-  { id: "crab", name: "Pinch", species: "Crab", kind: "cute", unlock: 7, blurb: "Scuttles sideways along the bottom.", art: "crab", faces: "front", moves: "walk", size: 0.95, speed: 60 },
-  { id: "dolphin", name: "Skip", species: "Dolphin", kind: "real", unlock: 10, blurb: "Fast, playful and loves a ball.", art: "dolphin", faces: "left", moves: "swim", size: 1.25, speed: 110, turn: -38 },
-  { id: "jellyfish", name: "Lumi", species: "Jellyfish", kind: "weird", unlock: 14, blurb: "Pulses softly up and down the water.", art: "jellyfish", faces: "front", moves: "drift", size: 1, speed: 35 },
-  { id: "otter", name: "Mochi", species: "Sea otter", kind: "cute", unlock: 21, blurb: "Floats on its back and holds its snack.", art: "otter", faces: "left", moves: "swim", size: 1.15, speed: 75 },
-  { id: "seal", name: "Pebble", species: "Seal", kind: "cute", unlock: 30, blurb: "Round, whiskery and very good at rolling.", art: "seal", faces: "left", moves: "swim", size: 1.2, speed: 80 },
-  { id: "octopus", name: "Inky", species: "Octopus", kind: "weird", unlock: 45, blurb: "Eight arms, three hearts and very clever.", art: "octopus", faces: "front", moves: "drift", size: 1.1, speed: 45 },
-  { id: "shark", name: "Chomp", species: "Shark", kind: "weird", unlock: 60, blurb: "Looks scary. Is actually a big softie.", art: "shark", faces: "left", moves: "swim", size: 1.35, speed: 95, turn: -14 },
-  { id: "whale", name: "Nova", species: "Whale", kind: "weird", unlock: 90, blurb: "The biggest friend in the ocean.", art: "whale", faces: "left", moves: "swim", size: 1.45, speed: 50 },
+  { id: "fish", name: "Finn", species: "Clownfish", kind: "cute", unlock: 0, blurb: "Small, bright and always up for a swim.", art: "fish", model: "clownfish", faces: "left", moves: "swim", size: 0.9, speed: 80 },
+  { id: "tropical", name: "Coral", species: "Blue tang", kind: "real", unlock: 0, blurb: "Quick, curious and a little nosy.", art: "tropical", model: "bluetang", faces: "left", moves: "swim", size: 1, speed: 90 },
+  { id: "snapper", name: "Sunny", species: "Snapper", kind: "real", unlock: 3, blurb: "Sleek and fast. Loves a chase.", art: "snapper", model: "snapper", faces: "left", moves: "swim", size: 1.05, speed: 105 },
+  { id: "dolphin", name: "Skip", species: "Dolphin", kind: "real", unlock: 7, blurb: "Playful and clever. Loves a ball.", art: "dolphin", model: "dolphin", faces: "left", moves: "swim", size: 1.3, speed: 120 },
+  { id: "manta", name: "Glide", species: "Manta ray", kind: "weird", unlock: 14, blurb: "Flies through the water on huge wings.", art: "manta", model: "manta", faces: "left", moves: "swim", size: 1.35, speed: 60 },
+  { id: "shark", name: "Chomp", species: "Shark", kind: "weird", unlock: 30, blurb: "Looks scary. Is actually a big softie.", art: "shark", model: "shark", faces: "left", moves: "swim", size: 1.45, speed: 95 },
+  { id: "whale", name: "Nova", species: "Humpback whale", kind: "weird", unlock: 60, blurb: "The biggest friend in the ocean.", art: "whale", model: "whale", faces: "left", moves: "swim", size: 1.6, speed: 55 },
 ];
 export const PET_BY_ID: Readonly<Record<PetId, PetDef>> = Object.fromEntries(PETS.map((p) => [p.id, p])) as Record<PetId, PetDef>;
 export const isPetId = (v: unknown): v is PetId => typeof v === "string" && Object.prototype.hasOwnProperty.call(PET_BY_ID, v);
 
-/** The hand-drawn animals before Jan 2, 2027, and the picture each one became (with its old default name). */
+/** Animals from before (the hand-drawn ones, then the emoji pictures of Jan 2, 2027), the animal each became, and the
+ *  old default name (a name the person gave is kept). */
 const OLD_PETS: Record<string, [PetId, string]> = {
-  goldfish: ["fish", "Goldie"], reef: ["tropical", "Coral"], turtle: ["turtle", "Shelly"], koi: ["blowfish", "Sora"],
-  axolotl: ["crab", "Pip"], jelly: ["jellyfish", "Lumi"], seahorse: ["dolphin", "Dash"], manta: ["otter", "Glide"],
-  narwhal: ["whale", "Nova"], angler: ["shark", "Bulb"], octopus: ["octopus", "Inky"],
+  goldfish: ["fish", "Goldie"], reef: ["tropical", "Coral"], koi: ["snapper", "Sora"], axolotl: ["fish", "Pip"],
+  jelly: ["manta", "Lumi"], seahorse: ["dolphin", "Dash"], manta: ["manta", "Glide"], narwhal: ["whale", "Nova"],
+  angler: ["shark", "Bulb"], octopus: ["manta", "Inky"],
+  blowfish: ["snapper", "Puff"], turtle: ["manta", "Shelly"], crab: ["fish", "Pinch"], jellyfish: ["manta", "Lumi"],
+  otter: ["dolphin", "Mochi"], seal: ["dolphin", "Pebble"],
 };
-/** A kept animal id, today's or from before Jan 2, 2027; null if it isn't one. */
+/** A kept animal id, today's or from before; null if it isn't one. */
 export function petIdOf(v: unknown): PetId | null {
   if (isPetId(v)) return v;
   return typeof v === "string" && OLD_PETS[v] ? OLD_PETS[v][0] : null;

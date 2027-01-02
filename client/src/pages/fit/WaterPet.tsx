@@ -7,7 +7,9 @@
 //    bubbles, and the animal swimming all over the water on its own. Tap the water for ripples (the animal comes to
 //    look), drag a finger through it for waves, drag the animal to move it (it swims off when let go), tap it to pet it
 //    (hearts and a happy wiggle), and drop a toy in for it to chase.
-//  - The animals and toys are Microsoft Fluent Emoji 3D pictures (MIT License, client/src/assets/water-pets/LICENSE).
+//  - With WebGL (nearly every phone) WaterScene.ts draws it all in 3D: real water with caustics and light rays, the
+//    animal as a 3D model swimming with its own motion (Quaternius, CC0, client/src/assets/water-pets/LICENSE), 3D toys,
+//    bubbles and splashes. Without WebGL the flat water below is drawn instead, with stills of the same animals.
 //  - PetSheet: name it, pet count, toys, take it swimming, and pick another animal (locked ones show the streak).
 // With Reduce Motion on, nothing moves by itself: the animal rests until it's moved, and the surface stays still.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -17,29 +19,25 @@ import {
   settlePet, swapPet, swimStep, unlockedPets, unlockedToys, wanderTarget, clampPoint,
   type Box, type PetDef, type PetHealth, type PetId, type PetState, type ToyId,
 } from "@shared/waterPet";
+import { assumedBarRoom } from "@shared/waterTide";
 import fishPng from "@/assets/water-pets/fish.png";
-import tropicalPng from "@/assets/water-pets/tropical-fish.png";
-import blowfishPng from "@/assets/water-pets/blowfish.png";
-import turtlePng from "@/assets/water-pets/turtle.png";
-import crabPng from "@/assets/water-pets/crab.png";
+import tropicalPng from "@/assets/water-pets/tropical.png";
+import snapperPng from "@/assets/water-pets/snapper.png";
 import dolphinPng from "@/assets/water-pets/dolphin.png";
-import jellyfishPng from "@/assets/water-pets/jellyfish.png";
-import otterPng from "@/assets/water-pets/otter.png";
-import sealPng from "@/assets/water-pets/seal.png";
-import octopusPng from "@/assets/water-pets/octopus.png";
+import mantaPng from "@/assets/water-pets/manta.png";
 import sharkPng from "@/assets/water-pets/shark.png";
 import whalePng from "@/assets/water-pets/whale.png";
 import ballPng from "@/assets/water-pets/toy-ball.png";
 import bubblesPng from "@/assets/water-pets/toy-bubbles.png";
 import ringPng from "@/assets/water-pets/toy-ring.png";
 import duckPng from "@/assets/water-pets/toy-duck.png";
+import type { SceneFrame, WaterScene } from "./WaterScene";
 
 const PET_KEY = "arise-water-pet-v1";
 
-/** Each animal's and toy's picture (PetDef.art / ToyDef.art). */
+/** Each animal's and toy's picture (PetDef.art / ToyDef.art): stills of the same 3D animals and toys the water draws. */
 export const ART: Record<string, string> = {
-  fish: fishPng, "tropical-fish": tropicalPng, blowfish: blowfishPng, turtle: turtlePng, crab: crabPng, dolphin: dolphinPng,
-  jellyfish: jellyfishPng, otter: otterPng, seal: sealPng, octopus: octopusPng, shark: sharkPng, whale: whalePng,
+  fish: fishPng, tropical: tropicalPng, snapper: snapperPng, dolphin: dolphinPng, manta: mantaPng, shark: sharkPng, whale: whalePng,
   "toy-ball": ballPng, "toy-bubbles": bubblesPng, "toy-ring": ringPng, "toy-duck": duckPng,
 };
 
@@ -77,25 +75,48 @@ export function useWaterPet(water: Record<string, number>, goal: number, today: 
 /** The bar at the bottom of a hub (any look's), the same test as News and the podcast feed use. */
 const BAR = '[data-phone-bar], nav[data-duo-chrome][data-testid$="tab-bar"]';
 /** How far from the bottom of the screen the hub's menu bar reaches, so buttons and sheets sit above it (0 with no
- *  bar). Also the space from the Water screen's top to the bottom of the screen. */
+ *  bar). Also the space from the Water screen's top to the bottom of the screen.
+ *  Jan 2, 2027 (the owner: the Settings sheet was "TOUCHING THE MENU"): every matching bar is looked at and the one
+ *  really on screen counts (the first match could be a hidden one), it's measured again every moment (the bar can
+ *  slide in after Water opens), and on a phone-size screen where no bar is found yet, room for the hub's usual floating
+ *  bar is kept anyway. */
 export function useBarRoom(box: RefObject<HTMLElement | null>) {
   const [room, setRoom] = useState({ bar: 0, height: 0 });
   const measure = useCallback(() => {
-    const bar = document.querySelector<HTMLElement>(BAR);
-    const shown = !!bar && getComputedStyle(bar).display !== "none" && bar.getClientRects().length > 0;
-    const barRoom = shown && bar ? Math.max(0, Math.round(window.innerHeight - bar.getBoundingClientRect().top)) : 0;
+    let barRoom = 0, found = false;
+    document.querySelectorAll<HTMLElement>(BAR).forEach((bar) => {
+      const cs = getComputedStyle(bar);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0 || !bar.getClientRects().length) return;
+      const r = bar.getBoundingClientRect();
+      if (r.height < 20 || r.top >= window.innerHeight || r.bottom <= 0) return;
+      found = true;
+      barRoom = Math.max(barRoom, Math.round(window.innerHeight - r.top));
+    });
+    if (!found && window.innerWidth < 768 && document.querySelector("[data-duo-chrome]")) barRoom = assumedBarRoom(safeBottom());
     const top = box.current ? Math.max(0, box.current.getBoundingClientRect().top + window.scrollY) : 0;
     const height = Math.max(560, Math.round(window.innerHeight - top));
     setRoom((r) => (r.bar === barRoom && r.height === height ? r : { bar: barRoom, height }));
   }, [box]);
   useLayoutEffect(() => {
     measure();
-    const again = window.setTimeout(measure, 450);
+    const again = window.setInterval(measure, 600);
     window.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("resize", measure);
-    return () => { window.clearTimeout(again); window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
+    return () => { window.clearInterval(again); window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
   }, [measure]);
   return room;
+}
+
+/** The bottom safe area (the home indicator), in points. */
+function safeBottom(): number {
+  try {
+    const el = document.createElement("div");
+    el.style.cssText = "position:fixed;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none;height:env(safe-area-inset-bottom, 0px)";
+    document.body.appendChild(el);
+    const h = el.getBoundingClientRect().height || 0;
+    el.remove();
+    return h;
+  } catch { return 0; }
 }
 
 export function useReducedMotion(): boolean {
@@ -132,6 +153,8 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,.wp-noscroll::-webkit-scrollbar{
 const DAY = { stops: ["#8fd4ea", "#4fb0d8", "#2a87bb", "#1a6a9c"], back: "#b6e4f3" };
 const NIGHT = { stops: ["#3c8fb8", "#25729f", "#175579", "#0c3554"], back: "#4f9ec4" };
 const COLS = 44;
+/** Points along the surface sent to the 3D water (WaterScene's SURF_N). */
+const SCENE_N = 64;
 
 type Ripple = { id: number; x: number; y: number; big: boolean };
 type Heart = { id: number; x: number; y: number; dx: number; delay: number };
@@ -139,9 +162,11 @@ type Drag = { kind: "pet" | "toy" | "water"; id: number; dx: number; dy: number;
 
 /** The whole ocean: water to `level` (0–1 of the screen), its moving surface, and the animal (and a toy) in it.
  *  `avoidBottom` keeps the animal above the buttons; `avoidTop` keeps it below the surface by that much at least. */
-export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidTop = 0, night, reduced, buzz, onPet }: {
+export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidTop = 0, night, reduced, buzz, onPet, pour = 0 }: {
   level: number; pet: PetDef | null; health: PetHealth | null; name: string; toy: ToyId | null; swim: boolean;
   avoidBottom: number; avoidTop?: number; night: boolean; reduced: boolean;
+  /** Goes up by one with each pour: the water splashes where it lands. */
+  pour?: number;
   buzz: (kind: "selection" | "light" | "medium" | "success") => void; onPet: () => void;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
@@ -155,6 +180,9 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
   const petTurn = useRef<HTMLDivElement | null>(null);
   const petImg = useRef<HTMLImageElement | null>(null);
   const toyEl = useRef<HTMLDivElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const scene = useRef<WaterScene | null>(null);
+  const [gl, setGl] = useState(false);
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const [hearts, setHearts] = useState<Heart[]>([]);
   const nextId = useRef(1);
@@ -162,8 +190,8 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
 
   const petSize = pet ? Math.round(104 * pet.size * (swim ? 1.2 : 1)) : 0;
   const slow = health?.status === "weak" ? 2.4 : health?.status === "thirsty" ? 1.5 : 1;
-  const live = useRef({ level, pet, toy, swim, avoidBottom, avoidTop, reduced, petSize, slow, weak: health?.status === "weak", buzz, onPet });
-  live.current = { level, pet, toy, swim, avoidBottom, avoidTop, reduced, petSize, slow, weak: health?.status === "weak", buzz, onPet };
+  const live = useRef({ level, pet, toy, swim, avoidBottom, avoidTop, reduced, petSize, slow, weak: health?.status === "weak", thirsty: health?.status === "thirsty", night, buzz, onPet });
+  live.current = { level, pet, toy, swim, avoidBottom, avoidTop, reduced, petSize, slow, weak: health?.status === "weak", thirsty: health?.status === "thirsty", night, buzz, onPet };
 
   const w = useRef({
     W: 390, H: 844, level: level, surfaceY: 0, t: 0,
@@ -171,6 +199,8 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
     p: { x: -1, y: -1, tx: 0, ty: 0, vx: 0, vy: 0, face: -1 as -1 | 1, tilt: 0, rest: 0, glide: 0, curious: 0, cool: 0 },
     toy: { id: null as ToyId | null, x: 0, y: 0, vx: 0, vy: 0, inWater: false, spin: 0 },
     drag: null as Drag | null,
+    petSpeed: 0,
+    surf: new Float32Array(SCENE_N), back: new Float32Array(SCENE_N),
   });
 
   /** A wave in the surface at x (points), strength about 0–3. */
@@ -180,6 +210,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
   }, []);
   const ripple = useCallback((x: number, y: number, big = false) => {
     if (live.current.reduced) return;
+    if (scene.current) { scene.current.ripple(x, y, big ? 1.1 : 0.7); return; }
     const id = nextId.current++;
     setRipples((r) => [...r.slice(-8), { id, x, y, big }]);
     window.setTimeout(() => setRipples((r) => r.filter((q) => q.id !== id)), 1100);
@@ -202,6 +233,35 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
     if (def.moves === "rise") { s.toy.y = s.H - live.current.avoidBottom - 30; s.toy.vy = -40; s.toy.inWater = true; }
     else { s.toy.y = Math.max(20, s.surfaceY - 70); s.toy.vy = 60; s.toy.inWater = false; }
   }, [toy]);
+
+  // The 3D water, loaded only now (three.js is a big download), when this phone has WebGL. If anything goes wrong the
+  // flat water stays.
+  useEffect(() => {
+    let gone = false;
+    let made: WaterScene | null = null;
+    const el = canvas.current;
+    if (!el) return;
+    let ok = false;
+    try { ok = !!document.createElement("canvas").getContext("webgl2"); } catch { ok = false; }
+    if (!ok) return;
+    import("./WaterScene").then(({ WaterScene }) => {
+      if (gone) return;
+      try { made = new WaterScene(el); scene.current = made; setGl(true); } catch { made = null; }
+    }).catch(() => { /* the flat water stays */ });
+    const lost = (e: Event) => { e.preventDefault(); scene.current = null; setGl(false); };
+    el.addEventListener("webglcontextlost", lost);
+    return () => { gone = true; el.removeEventListener("webglcontextlost", lost); scene.current = null; made?.dispose(); };
+  }, []);
+
+  // Each pour lands with a splash in the middle of the water.
+  const firstPour = useRef(pour);
+  useEffect(() => {
+    if (pour === firstPour.current) return;
+    const s = w.current;
+    const x = s.W * (0.42 + Math.random() * 0.16);
+    splash(x, 3.2);
+    if (!live.current.reduced) scene.current?.splash(x, 1);
+  }, [pour, splash]);
 
   // A new animal starts in the middle of its water.
   useEffect(() => { w.current.p.x = -1; }, [pet?.id]);
@@ -294,6 +354,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
           }
         }
         if (drag) { vx = p.vx; vy = p.vy; }
+        s.petSpeed = Math.hypot(vx, vy);
         // which way it faces, and its tilt up or down
         if (pet.faces === "left" && Math.abs(vx) > 10) p.face = vx > 0 ? 1 : -1;
         const targetTilt = pet.faces === "left"
@@ -329,6 +390,28 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
           t.spin *= Math.pow(0.3, dt);
         }
         toyEl.current.style.transform = `translate3d(${(t.x - half).toFixed(1)}px,${(t.y - half).toFixed(1)}px,0) rotate(${(def.moves === "float" ? t.vx * 0.15 + Math.sin(s.t * 1.6) * 6 : t.spin * 0.2).toFixed(1)}deg)`;
+      }
+
+      // the 3D water draws the same surface, animal and toy
+      const sc = scene.current;
+      if (sc) {
+        const N = SCENE_N, surfArr = s.surf, backArr = s.back;
+        for (let k = 0; k < N; k++) {
+          const i = (k / (N - 1)) * (COLS - 1), i0 = Math.floor(i), fr = i - i0;
+          const c = s.c[i0] * (1 - fr) + s.c[Math.min(COLS - 1, i0 + 1)] * fr;
+          surfArr[k] = surfaceY + amp * (3.2 * Math.sin(i * 0.3 + s.t * 1.25) + 2 * Math.sin(i * 0.12 - s.t * 0.7) + 0.7 * Math.sin(i * 0.85 + s.t * 2.1)) + c;
+          backArr[k] = surfaceY - 7 + amp * (3.6 * Math.sin(i * 0.22 - s.t * 0.9 + 1.7) + 1.6 * Math.sin(i * 0.5 + s.t * 0.6)) + c * 0.6;
+        }
+        const toyDef = t.id ? TOY_BY_ID[t.id] : null;
+        const f: SceneFrame = {
+          W: s.W, H: s.H, surf: surfArr, back: backArr, night: L.night, reduced: L.reduced,
+          pet: L.pet && p.x >= 0 ? {
+            model: L.pet.model, x: p.x, y: p.y + (L.reduced || s.drag?.kind === "pet" ? 0 : Math.sin(s.t * 1.9) * 3.5), face: p.face, tilt: p.tilt, speed: Math.hypot(p.vx || 0, p.vy || 0) || s.petSpeed,
+            top: 0, length: L.petSize * 1.55, dragging: s.drag?.kind === "pet", resting: p.rest > 0 && p.glide <= 0, weak: L.weak ? 1 : L.thirsty ? 0.4 : 0,
+          } : null,
+          toy: t.id && toyDef ? { id: t.id, x: t.x, y: t.y, angle: toyDef.moves === "float" ? t.vx * 0.15 + Math.sin(s.t * 1.6) * 6 : t.spin * 0.2 } : null,
+        };
+        try { sc.frame(f, dt); } catch { scene.current = null; setGl(false); }
       }
     };
     raf = requestAnimationFrame(frame);
@@ -389,6 +472,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
         love(s.p.x, s.p.y - L.petSize * 0.35);
         L.buzz("success");
         L.onPet();
+        scene.current?.wiggle();
         petImg.current?.animate?.([
           { transform: "rotate(0) scale(1)" }, { transform: "rotate(-9deg) scale(1.1,.94)" }, { transform: "rotate(8deg) scale(.96,1.08)" },
           { transform: "rotate(-5deg) scale(1.05,.97)" }, { transform: "rotate(0) scale(1)" },
@@ -411,8 +495,10 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
   return <div ref={box} className="absolute inset-0 wp-move" data-testid="water-ocean"
     style={{ touchAction: "none", zIndex: 2, WebkitUserSelect: "none", userSelect: "none" }}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    {/* the 3D water (WaterScene.ts); while it's on, the flat water below is hidden */}
+    <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ display: gl ? "block" : "none" }} data-testid="water-gl" />
     {/* the water body (moved to the level each frame) */}
-    <div ref={body} aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "100%", willChange: "transform" }}>
+    <div ref={body} aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "100%", willChange: "transform", visibility: gl ? "hidden" : undefined }}>
       <div className="absolute inset-x-0 top-0" style={{ height: "calc(100% + 40px)", background: `linear-gradient(180deg, ${colors.stops[0]} 0px, ${colors.stops[1]} 140px, ${colors.stops[2]} 55%, ${colors.stops[3]} 100%)` }} />
       {/* thin moving light lines, strongest near the surface, fading in below it */}
       <div className="absolute inset-x-0 top-0 h-[75%]" style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 70px,rgba(0,0,0,.5) 45%,transparent 95%)", maskImage: "linear-gradient(180deg,transparent 0,#000 70px,rgba(0,0,0,.5) 45%,transparent 95%)" }}>
@@ -431,13 +517,13 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       </div>
     </div>
     {/* bubbles rising from the bottom, only under the surface */}
-    <div ref={fizz} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div ref={fizz} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ visibility: gl ? "hidden" : undefined }}>
       {[[10, 9, 7], [82, 12, 6], [44, 8, 4], [66, 15, 8], [26, 11, 5], [92, 10, 4]].map(([x, s, r], i) => (
         <span key={i} className="absolute rounded-full border border-white/60" style={{ left: `${x}%`, bottom: 30, width: r, height: r, background: "radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 18%, rgba(255,255,255,0) 45%)", animation: `wpRise ${s}s linear ${i * 1.6}s infinite` }} />
       ))}
     </div>
     {/* the surface: two swells and the bright edge, moving each frame */}
-    <svg ref={surf} aria-hidden viewBox={`0 0 ${COLS - 1} 80`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-20 w-full" style={{ willChange: "transform" }}>
+    <svg ref={surf} aria-hidden viewBox={`0 0 ${COLS - 1} 80`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-20 w-full" style={{ willChange: "transform", visibility: gl ? "hidden" : undefined }}>
       <path ref={back} fill={colors.back} opacity={0.75} />
       <path ref={front} fill={colors.stops[0]} />
       <path ref={edge} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
@@ -448,11 +534,11 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       <span className="absolute rounded-[50%] border border-white/70" style={{ width: r.big ? 150 : 110, height: r.big ? 42 : 34, animation: "wpRing 1s ease-out .16s forwards", opacity: 0 }} />
     </span>)}
 
-    {toyDef && <div ref={toyEl} aria-label={`${toyDef.name} in the water`} role="img" className="pointer-events-none absolute left-0 top-0 h-14 w-14" style={{ willChange: "transform", zIndex: 3 }}>
+    {toyDef && <div ref={toyEl} aria-label={`${toyDef.name} in the water`} role="img" className="pointer-events-none absolute left-0 top-0 h-14 w-14" style={{ willChange: "transform", zIndex: 3, opacity: gl ? 0 : 1 }}>
       <img src={ART[toyDef.art]} alt="" draggable={false} className="h-full w-full" style={{ filter: "drop-shadow(0 6px 8px rgba(0,30,60,.25))" }} />
     </div>}
 
-    {pet && <div ref={petEl} data-testid="water-pet" role="img" aria-label={`${name}, your ${pet.species.toLowerCase()}`} className="pointer-events-none absolute left-0 top-0" style={{ width: petSize, height: petSize * 0.8, willChange: "transform", zIndex: 4 }}>
+    {pet && <div ref={petEl} data-testid="water-pet" role="img" aria-label={`${name}, your ${pet.species.toLowerCase()}`} className="pointer-events-none absolute left-0 top-0" style={{ width: petSize, height: petSize * 0.8, willChange: "transform", zIndex: 4, opacity: gl ? 0 : 1 }}>
       <div ref={petTurn} className="h-full w-full" style={{ transformOrigin: "50% 50%" }}>
         <div className="h-full w-full" style={{ animation: reduced ? undefined : sway, transformOrigin: "55% 50%" }}>
           <img ref={petImg} src={ART[pet.art]} alt="" draggable={false} className="h-full w-full object-contain"

@@ -10,11 +10,19 @@
 //  - Settings holds only what's useful: the daily goal, water reminders (Health & Fitness's own), and haptics.
 //  - Every sheet sits above the hub's menu bar (useBarRoom), so nothing is cut off; no scroll bars while Water is open.
 //  - The phone's own letters (WATER_FONT). The animals and the play are in WaterPet.tsx; the rules in shared/waterPet.ts.
+// Jan 2, 2027, later (the owner: "I can't SEE THE WORDS ... it's TOUCHING THE MENU ... WHERE IS THE DELETE AND OR UNDO
+// BUTTON IF SOMEONE FORGOT TO TRACK"): the line under the number is a solid white pill with dark words at every water
+// level; the menu bar is measured properly and everything keeps BAR_GAP above it; Undo sits beside Half and Full
+// bottle; History lists the last week's pours, each with Delete, and "Add a drink I forgot" logs one at the time it
+// happened, today or yesterday. The water itself is WebGL now (WaterScene.ts).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Fish, History, Minus, Pencil, Plus, Settings, Trash2, Waves, X } from "lucide-react";
+import { Check, ChevronDown, Fish, History, Minus, Pencil, Plus, RotateCcw, Settings, Trash2, Waves, X } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { bottleName, bottleSize, mainBottle, type WaterBottle } from "@shared/waterBottles";
-import { cleanWaterLog, cleanWaterPrefs, type DrinkId, type WaterLogEntry, type WaterPrefs } from "@shared/waterTide";
+import {
+  BAR_GAP, STATUS_PILL, addDays, cleanWaterLog, cleanWaterPrefs, forgotAt, forgotDefaultTime, forgotEntry, lastEntry, recentDays, unloggedMl,
+  withEntry, withoutEntry, type DrinkId, type WaterLogEntry, type WaterPrefs,
+} from "@shared/waterTide";
 import { PET_BY_ID, PETS, TOYS, TOY_BY_ID, petsToday, unlockedToys, type ToyId } from "@shared/waterPet";
 import { haptic as nativeHaptic } from "@/lib/haptics";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -45,6 +53,10 @@ function feel(enabled: boolean, kind: "selection" | "light" | "medium" | "heavy"
   try {
     if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(kind === "success" ? [12, 40, 20] : kind === "heavy" ? 18 : kind === "medium" ? 12 : 6);
   } catch { /* noop */ }
+}
+
+function dayName(day: string) {
+  try { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }); } catch { return day; }
 }
 
 function formatTime(ms: number) {
@@ -90,15 +102,17 @@ function useViewHeight(): number {
   return h;
 }
 
-type SheetKind = "none" | "history" | "pet" | "settings" | "bottles";
+type SheetKind = "none" | "history" | "pet" | "settings" | "bottles" | "forgot";
 type Tray = null | "bottles" | "toys";
 
 export function TideWater({
   data, addMl, removeMl, setGoalMl, setBottles, openPicker, say,
 }: {
   data: FitData;
-  addMl: (ml: number, label: string, drinkId: DrinkId) => void;
-  removeMl: (ml: number) => void;
+  /** Adds water to `day` (today when left out). */
+  addMl: (ml: number, label: string, drinkId: DrinkId, day?: string) => void;
+  /** Takes water off `day` (today when left out). */
+  removeMl: (ml: number, day?: string) => void;
   setGoalMl: (g: number) => void;
   setBottles: (list: WaterBottle[], mainId?: string) => void;
   openPicker: () => void;
@@ -118,8 +132,15 @@ export function TideWater({
   const [prefs, setPrefsState] = useState<WaterPrefs>(loadPrefs);
   const [sheet, setSheet] = useState<SheetKind>("none");
   const [tray, setTray] = useState<Tray>(null);
-  const [log, setLog] = useState<WaterLogEntry[]>(() => loadLog(today));
-  const [toast, setToast] = useState<{ text: string; undo?: WaterLogEntry } | null>(null);
+  const days = useMemo(() => recentDays(today, 7), [today]);
+  const [logs, setLogs] = useState<Record<string, WaterLogEntry[]>>(() => Object.fromEntries(recentDays(today, 7).map((d) => [d, loadLog(d)])));
+  const log = logs[today] ?? [];
+  const setDayLog = useCallback((day: string, f: (prev: WaterLogEntry[]) => WaterLogEntry[]) => {
+    setLogs((all) => { const next = f(all[day] ?? loadLog(day)); saveLog(day, next); return { ...all, [day]: next }; });
+  }, []);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const [pourTick, setPourTick] = useState(0);
+  const [forgot, setForgot] = useState<{ which: "today" | "yesterday"; time: string; size: "half" | "full" | "custom"; custom: number }>(() => ({ which: "today", time: forgotDefaultTime("today"), size: "full", custom: 0 }));
   const [toy, setToy] = useState<ToyId | null>(null);
   const [swim, setSwim] = useState(false);
   const [remind, setRemind] = useState(() => readReminders().water);
@@ -135,10 +156,11 @@ export function TideWater({
   const ctrlRef = useRef<HTMLDivElement | null>(null);
   const [ctrlH, setCtrlH] = useState(120);
   const numRef = useRef<HTMLDivElement | null>(null);
-  const [numH, setNumH] = useState(176);
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const [numH, setNumH] = useState(196);
   useLayoutEffect(() => {
     const h = ctrlRef.current?.offsetHeight; if (h && h !== ctrlH) setCtrlH(h);
-    const n = numRef.current?.offsetHeight; if (n && n !== numH) setNumH(n);
+    const n = headRef.current?.offsetHeight; if (n && n !== numH) setNumH(n);
   });
 
   // The full-screen water never lets the page behind it scroll.
@@ -146,7 +168,7 @@ export function TideWater({
 
   const buzz = useCallback((kind: "selection" | "light" | "medium" | "heavy" | "success") => feel(prefs.haptics, kind), [prefs.haptics]);
   const toastTimer = useRef<number | null>(null);
-  const showToast = useCallback((text: string, undo?: WaterLogEntry) => {
+  const showToast = useCallback((text: string, undo?: () => void) => {
     setToast({ text, undo });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), undo ? 4200 : 2000);
@@ -180,18 +202,39 @@ export function TideWater({
     const crossed = ml < goal && ml + add >= goal;
     buzz(crossed ? "success" : kind);
     const entry: WaterLogEntry = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), ml: add, drinkId: "water", label };
-    setLog((prev) => { const next = [entry, ...prev].slice(0, 40); saveLog(today, next); return next; });
-    addMl(add, label, "water");
-    if (crossed) { showToast("Goal reached", entry); say("Water goal reached. Nice."); }
-    else showToast(`Added ${show(add)}`, entry);
+    setDayLog(today, (prev) => withEntry(prev, entry));
+    addMl(add, label, "water", today);
+    setPourTick((n) => n + 1);
+    const undoIt = () => remove(entry, today, true);
+    if (crossed) { showToast("Goal reached", undoIt); say("Water goal reached. Nice."); }
+    else showToast(`Added ${show(add)}`, undoIt);
   };
-  const undo = (entry?: WaterLogEntry) => {
-    const target = entry ?? log[0];
-    if (!target) return;
+  /** Takes a pour back (Undo, or Delete in History); its own Undo puts it back. */
+  const remove = (entry: WaterLogEntry, day: string, quiet = false) => {
     buzz("light");
-    setLog((prev) => { const next = prev.filter((x) => x.id !== target.id); saveLog(today, next); return next; });
-    removeMl(target.ml);
-    showToast(`Removed ${show(target.ml)}`);
+    setDayLog(day, (prev) => withoutEntry(prev, entry.id));
+    removeMl(entry.ml, day);
+    if (quiet) { showToast(`Removed ${show(entry.ml)}`); return; }
+    showToast(`Deleted ${show(entry.ml)}`, () => { buzz("light"); setDayLog(day, (prev) => withEntry(prev, entry)); addMl(entry.ml, entry.label, entry.drinkId, day); showToast(`Put back ${show(entry.ml)}`); });
+  };
+  /** Water in a day's total that no pour explains (from before pours were logged): deleted as one. */
+  const removeUnlogged = (amount: number, day: string) => {
+    buzz("light");
+    removeMl(amount, day);
+    showToast(`Deleted ${show(amount)}`, () => { buzz("light"); addMl(amount, "Water", "water", day); showToast(`Put back ${show(amount)}`); });
+  };
+  const undoLast = () => { const e = lastEntry(log); if (e) remove(e, today, true); };
+  const forgotMl = forgot.size === "half" ? halfMl : forgot.size === "full" ? fullMl : forgot.custom;
+  const addForgotten = () => {
+    const day = forgot.which === "today" ? today : addDays(today, -1);
+    const at = forgotAt(day, forgot.time);
+    const entry = at === null ? null : forgotEntry(forgotMl, at, main ? bottleName(main) : "Water");
+    if (!entry) { buzz("light"); return; }
+    buzz("medium");
+    setDayLog(day, (prev) => withEntry(prev, entry));
+    addMl(entry.ml, entry.label, "water", day);
+    setSheet("history");
+    showToast(`Added ${show(entry.ml)} ${forgot.which === "today" ? "at" : "yesterday at"} ${formatTime(entry.at)}`, () => remove(entry, day, true));
   };
 
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => {
@@ -218,9 +261,9 @@ export function TideWater({
   const surfaceY = H * (1 - level);
   const wetLine = Math.max(0, surfaceY - numberTop); // the number turns white below this line
   const headerWet = surfaceY < safeTop + 52;
-  const barGap = room.bar ? room.bar + 16 : 0; // at least 14 points between the buttons and the hub's menu bar
+  const barGap = room.bar ? room.bar + BAR_GAP : 0; // BAR_GAP points between the buttons (and sheets) and the hub's menu bar
   const ctrlBottom = room.bar ? `${barGap}px` : "calc(env(safe-area-inset-bottom, 0px) + 20px)";
-  const sheetBottom = room.bar ? `${room.bar + 10}px` : "calc(env(safe-area-inset-bottom, 0px) + 10px)";
+  const sheetBottom = room.bar ? `${barGap}px` : "calc(env(safe-area-inset-bottom, 0px) + 12px)";
   const avoidBottom = swim ? (room.bar || 0) + 8 : (room.bar ? barGap : 20) + ctrlH + 10;
 
   const ink = dark ? "#f2f7fb" : "#123247", sub = dark ? "rgba(242,247,251,.7)" : "#4f6d80";
@@ -231,23 +274,34 @@ export function TideWater({
   const toysOpen = new Set(unlockedToys(pet.state?.best ?? 0));
   const bottlesLeft = main && !goalHit ? Math.max(1, Math.round((goal - ml) / main.ml)) : 0;
 
-  /** The number and its line, in dark letters above the water and white ones in it. */
-  const numberBlock = (wet: boolean) => <div className="flex flex-col items-center text-center" style={{ color: wet ? "#ffffff" : ink }}>
-    <p className="m-0 text-[15px] font-medium" style={{ color: wet ? "rgba(255,255,255,.88)" : sub }}>Today · goal {show(goal)}</p>
+  /** The number, in dark letters above the water and white ones (with a soft shadow) in it. */
+  const numberBlock = (wet: boolean) => <div className="flex flex-col items-center text-center" style={{ color: wet ? "#ffffff" : ink, textShadow: wet ? "0 1px 14px rgba(0,40,70,.5), 0 1px 3px rgba(0,40,70,.35)" : undefined }}>
+    <p className="m-0 text-[15px] font-medium" style={{ color: wet ? "rgba(255,255,255,.92)" : sub }}>Today · goal {show(goal)}</p>
     <p className="m-0 mt-1 text-[92px] font-semibold leading-[96px] tracking-[-0.035em] tabular-nums">
-      {fmtNum(amount)}<span className="ml-1 text-[26px] font-medium tracking-normal" style={{ color: wet ? "rgba(255,255,255,.88)" : sub }}>{unit}</span>
+      {fmtNum(amount)}<span className="ml-1 text-[26px] font-medium tracking-normal" style={{ color: wet ? "rgba(255,255,255,.92)" : sub }}>{unit}</span>
     </p>
-    <span className="mt-2.5 inline-flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3.5 text-[15px] font-medium" data-testid={wet ? undefined : "water-left-line"}
-      style={{ background: wet ? "rgba(255,255,255,.2)" : dark ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.8)" }}>
-      <b className="inline-flex h-6 min-w-[46px] items-center justify-center gap-0.5 rounded-full px-2 text-[14px] font-semibold tabular-nums" data-testid={wet ? undefined : "water-percent"}
-        style={{ background: wet ? "#ffffff" : accent, color: wet ? accent : "#ffffff" }}>{goalHit && <Check className="h-3.5 w-3.5" strokeWidth={3} />}{pct}%</b>
+  </div>;
+  /** The line under it: a solid pill with dark words, readable over the sky and the water alike. */
+  const statusPill = <div className="mt-2.5 flex flex-col items-center gap-2">
+    <span className="inline-flex h-9 items-center gap-2 rounded-full pl-1.5 pr-3.5 text-[15px] font-semibold" data-testid="water-left-line"
+      style={{ background: STATUS_PILL.bg, color: STATUS_PILL.ink, boxShadow: "0 6px 18px -8px rgba(0,40,70,.45), 0 0 0 1px rgba(15,42,61,.05)" }}>
+      <b className="inline-flex h-6 min-w-[46px] items-center justify-center gap-0.5 rounded-full px-2 text-[14px] font-bold tabular-nums" data-testid="water-percent"
+        style={{ background: STATUS_PILL.chip, color: STATUS_PILL.chipInk }}>{goalHit && <Check className="h-3.5 w-3.5" strokeWidth={3} />}{pct}%</b>
       {goalHit ? `Goal reached · ${show(ml - goal)} over` : main ? `${show(goal - ml)} to go · ${bottlesLeft} more bottle${bottlesLeft > 1 ? "s" : ""}` : `${show(goal - ml)} to go`}
     </span>
-    {pill && <p className="m-0 mt-2 text-[14px] font-medium" data-testid={wet ? undefined : "water-pet-line"} style={{ color: wet ? "#ffffff" : pet.health!.status === "weak" ? "#b4321f" : "#9a5b00" }}>{pet.health!.line}</p>}
+    {pill && <span className="inline-flex h-8 items-center rounded-full px-3.5 text-[14px] font-semibold" data-testid="water-pet-line"
+      style={{ background: STATUS_PILL.bg, color: pet.health!.status === "weak" ? "#b4321f" : "#8a5200", boxShadow: "0 6px 18px -8px rgba(0,40,70,.45)" }}>{pet.health!.line}</span>}
+  </div>;
+
+  /** What just happened, with Undo: above the buttons, or at the top of the screen over an open sheet. */
+  const toastPill = toast && <div aria-live="polite" className="wp-in mx-auto flex h-10 w-fit max-w-full items-center gap-3 rounded-full pl-4 pr-1.5 text-[15px] font-medium text-white" style={{ background: "rgba(8,38,60,.88)", boxShadow: "0 10px 24px -10px rgba(0,20,40,.5)" }}>
+    <span className="truncate whitespace-nowrap">{toast.text}</span>
+    {toast.undo ? <button type="button" onClick={() => { const u = toast.undo; setToast(null); u?.(); }} data-testid="water-toast-undo"
+      className="h-7 shrink-0 rounded-full bg-white px-3 text-[14px] font-semibold active:scale-95" style={{ color: accent }}>Undo</button> : <span className="w-2" />}
   </div>;
 
   const square = "grid h-11 w-11 place-items-center rounded-[14px] active:scale-95";
-  const squareStyle = { background: headerWet ? "rgba(255,255,255,.2)" : dark ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.8)", color: headerWet ? "#ffffff" : ink };
+  const squareStyle = { background: headerWet ? "rgba(0,40,70,.24)" : dark ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.8)", color: headerWet ? "#ffffff" : ink };
   const onWater = { background: "rgba(0,32,54,.24)", color: "#ffffff" };
   const hide = (hidden: boolean) => ({ opacity: hidden ? 0 : 1, pointerEvents: hidden ? "none" as const : undefined, transition: reduced ? undefined : "opacity .3s ease" });
 
@@ -256,11 +310,11 @@ export function TideWater({
       style={{ background: dark ? "linear-gradient(180deg, #0d1a26 0%, #132a3a 100%)" : "linear-gradient(180deg, #f3f9fc 0%, #e3f0f6 100%)", color: ink, fontFamily: WATER_FONT, touchAction: "none", overscrollBehavior: "none" }}>
       <style>{WATER_CSS}</style>
       <Ocean level={level} pet={petDef} health={pet.health} name={pet.state?.name ?? ""} toy={toy} swim={swim}
-        avoidBottom={avoidBottom} avoidTop={swim ? safeTop + 70 : 0} night={dark} reduced={reduced} buzz={buzz} onPet={() => pet.pet()} />
+        avoidBottom={avoidBottom} avoidTop={swim ? safeTop + 70 : numberTop + numH + 14} night={dark} reduced={reduced} buzz={buzz} onPet={() => pet.pet()} pour={pourTick} />
 
       {/* top: Water, History, your pet, Settings */}
       <div className="relative z-10 flex items-center gap-2 px-5" style={{ paddingTop: safeTop + 12, ...hide(swim) }}>
-        <p className="m-0 flex-1 text-[22px] font-semibold tracking-[-0.02em]" style={{ color: headerWet ? "#ffffff" : ink }}>Water</p>
+        <p className="m-0 flex-1 text-[22px] font-semibold tracking-[-0.02em]" style={{ color: headerWet ? "#ffffff" : ink, textShadow: headerWet ? "0 1px 10px rgba(0,40,70,.5)" : undefined }}>Water</p>
         <button type="button" onClick={() => open("history")} aria-label="History" data-testid="tide-open-history" className={square} style={squareStyle}><History className="h-5 w-5" strokeWidth={2} /></button>
         <button type="button" onClick={() => open("pet")} aria-label="Your water pet" data-testid="tide-open-pet" className={square} style={squareStyle}><Fish className="h-5 w-5" strokeWidth={2} /></button>
         <button type="button" onClick={() => open("settings")} aria-label="Settings" data-testid="tide-open-settings" className={square} style={squareStyle}><Settings className="h-5 w-5" strokeWidth={2} /></button>
@@ -268,8 +322,13 @@ export function TideWater({
 
       {/* the number: dark above the water line, white below it */}
       <div className="pointer-events-none absolute inset-x-0 z-10" style={{ top: numberTop, ...hide(swim) }}>
-        <div ref={numRef} style={{ clipPath: `inset(0 0 calc(100% - ${wetLine.toFixed(1)}px) 0)`, transition: reduced ? undefined : "clip-path 1s cubic-bezier(.2,.8,.2,1)" }}>{numberBlock(false)}</div>
-        <div aria-hidden className="absolute inset-x-0 top-0" style={{ clipPath: `inset(${wetLine.toFixed(1)}px 0 0 0)`, transition: reduced ? undefined : "clip-path 1s cubic-bezier(.2,.8,.2,1)" }}>{numberBlock(true)}</div>
+        <div ref={headRef}>
+          <div className="relative">
+            <div ref={numRef} style={{ clipPath: `inset(0 0 calc(100% - ${wetLine.toFixed(1)}px) 0)`, transition: reduced ? undefined : "clip-path 1s cubic-bezier(.2,.8,.2,1)" }}>{numberBlock(false)}</div>
+            <div aria-hidden className="absolute inset-x-0 top-0" style={{ clipPath: `inset(${wetLine.toFixed(1)}px 0 0 0)`, transition: reduced ? undefined : "clip-path 1s cubic-bezier(.2,.8,.2,1)" }}>{numberBlock(true)}</div>
+          </div>
+          {statusPill}
+        </div>
         {pet.state?.died && <div className="pointer-events-auto mt-5 px-5"><RestCard state={pet.state} onChoose={() => open("pet")} /></div>}
       </div>
 
@@ -285,14 +344,8 @@ export function TideWater({
 
       {/* bottom: the bottle, a toy, Swim, and Half / Full bottle, above the hub's menu bar */}
       <div ref={ctrlRef} className="absolute inset-x-4 z-10 flex flex-col gap-2.5" style={{ bottom: ctrlBottom, ...hide(swim) }} data-testid="water-controls">
-        {toast ? (
-          <div aria-live="polite" className="wp-in mx-auto flex h-10 items-center gap-3 rounded-full pl-4 pr-1.5 text-[15px] font-medium text-white" style={{ background: "rgba(8,38,60,.82)" }}>
-            <span className="whitespace-nowrap">{toast.text}</span>
-            {toast.undo ? <button type="button" onClick={() => { const u = toast.undo; setToast(null); undo(u); }} data-testid="water-undo"
-              className="h-7 rounded-full bg-white px-3 text-[14px] font-semibold active:scale-95" style={{ color: accent }}>Undo</button> : <span className="w-2" />}
-          </div>
-        ) : petDef && !tray && pet.state && petsToday(pet.state, today) === 0 ? (
-          <p className="m-0 text-center text-[14px] font-medium text-white/85" data-testid="water-pet-hint">Tap {pet.state.name} to pet · drag to move · tap the water</p>
+        {toast && sheet === "none" ? toastPill : petDef && !tray && pet.state && petsToday(pet.state, today) === 0 ? (
+          <p className="m-0 text-center text-[14px] font-medium text-white" style={{ textShadow: "0 1px 6px rgba(0,40,70,.45)" }} data-testid="water-pet-hint">Tap {pet.state.name} to pet · drag to move · tap the water</p>
         ) : null}
         {tray === "bottles" && <div className="wp-in wp-noscroll -mx-4 flex gap-2 overflow-x-auto px-4" style={{ touchAction: "pan-x" }} data-testid="water-bottle-row">
           {mine.map((x) => {
@@ -323,7 +376,12 @@ export function TideWater({
             <Waves className="h-[18px] w-[18px]" strokeWidth={2.2} />Swim
           </button>}
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-[62px_1fr_1fr] gap-2.5">
+          <button type="button" onClick={undoLast} disabled={!log.length} aria-label={log.length ? `Undo the last ${show(log[0].ml)}` : "Nothing to undo"} data-testid="water-undo"
+            className="flex h-[62px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[12px] font-semibold text-white active:scale-[.97] disabled:opacity-45 disabled:active:scale-100"
+            style={{ background: "rgba(0,32,54,.26)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.35)" }}>
+            <RotateCcw className="h-5 w-5" strokeWidth={2.2} />Undo
+          </button>
           <button type="button" onClick={() => pour(halfMl, main ? bottleName(main) : "Water", "medium")} aria-label={main ? `Half of ${bottleName(main)}` : "Add half a bottle"}
             className="flex h-[62px] flex-col items-center justify-center rounded-[20px] text-[17px] font-semibold text-white active:scale-[.97]"
             style={{ background: "rgba(0,32,54,.26)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.35)" }}>
@@ -336,7 +394,8 @@ export function TideWater({
         </div>
       </div>
 
-      {sheet !== "none" && <Sheet title={sheet === "history" ? "This week" : sheet === "pet" ? (petDef ? "Your pet" : "Choose a pet") : sheet === "settings" ? "Settings" : "My bottles"}
+      {toast && sheet !== "none" && <div className="absolute inset-x-4 z-[40]" style={{ top: safeTop + 8 }}>{toastPill}</div>}
+      {sheet !== "none" && <Sheet title={sheet === "history" ? "History" : sheet === "forgot" ? "Add a drink I forgot" : sheet === "pet" ? (petDef ? "Your pet" : "Choose a pet") : sheet === "settings" ? "Settings" : "My bottles"}
         bottom={sheetBottom} safeTop={safeTop} bg={sheetBg} ink={sheetInk} line={sheetLine} onClose={() => { buzz("light"); setSheet("none"); }} testId={sheet === "bottles" ? "fit-water-my-bottles" : `water-sheet-${sheet}`}>
         {sheet === "history" && <>
           <div className="relative flex h-28 items-end gap-2">
@@ -347,14 +406,69 @@ export function TideWater({
             </div>)}
           </div>
           <p className="m-0 mt-2 text-[14px]" style={{ color: sheetSub }}>{daysMet} of 7 days at your goal of {show(goal)}</p>
-          <p className="mb-2 mt-5 text-[13px] font-semibold" style={{ color: sheetSub }}>Today</p>
-          {log.length ? <ul className="m-0 list-none rounded-2xl p-0" style={{ background: sheetLine }}>
-            {log.map((item, i) => <li key={item.id} className="flex items-center gap-3 px-4 py-2.5" style={{ borderTop: i ? `1px solid ${dark ? "rgba(255,255,255,.06)" : "#e2ecf1"}` : "none" }}>
-              <span className="min-w-0 flex-1"><b className="block truncate text-[15px] font-semibold">+{show(item.ml)} · {item.label}</b><span className="text-[13px]" style={{ color: sheetSub }}>{formatTime(item.at)}</span></span>
-              <button type="button" onClick={() => undo(item)} className="h-9 rounded-full px-3 text-[14px] font-medium text-[#c23a2b] active:scale-95">Remove</button>
-            </li>)}
-          </ul> : <p className="m-0 rounded-2xl px-4 py-5 text-center text-[14px]" style={{ background: sheetLine, color: sheetSub }}>Nothing yet today. Tap Half or Full bottle when you drink.</p>}
+          <button type="button" onClick={() => { buzz("selection"); setForgot({ which: "today", time: forgotDefaultTime("today"), size: "full", custom: Math.round(fullMl) }); setSheet("forgot"); }} data-testid="water-forgot"
+            className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold active:scale-[.98]" style={{ background: "rgba(31,127,180,.1)", color: accent }}>
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.4} />Add a drink I forgot
+          </button>
+          {days.map((day) => {
+            const list = logs[day] ?? [];
+            const total = data.water[day] ?? 0;
+            const other = unloggedMl(total, list);
+            if (day !== today && !total && !list.length) return null;
+            const label = day === today ? "Today" : day === addDays(today, -1) ? "Yesterday" : dayName(day);
+            return <div key={day} data-testid={`water-day-${day}`}>
+              <p className="mb-2 mt-5 flex items-baseline justify-between text-[13px] font-semibold" style={{ color: sheetSub }}><span>{label}</span><span className="tabular-nums">{show(total)}</span></p>
+              {list.length || other ? <ul className="m-0 list-none rounded-2xl p-0" style={{ background: sheetLine }}>
+                {list.map((item, i) => <li key={item.id} className="flex items-center gap-3 py-2 pl-4 pr-2" style={{ borderTop: i ? `1px solid ${dark ? "rgba(255,255,255,.06)" : "#e2ecf1"}` : "none" }}>
+                  <span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold tabular-nums">+{show(item.ml)}</b><span className="block truncate text-[13px]" style={{ color: sheetSub }}>{formatTime(item.at)} · {item.label}</span></span>
+                  <button type="button" onClick={() => remove(item, day)} aria-label={`Delete ${show(item.ml)} at ${formatTime(item.at)}`} data-testid="water-delete"
+                    className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-[#c23a2b] active:scale-95" style={{ background: dark ? "rgba(255,90,70,.12)" : "#fdecea" }}>
+                    <Trash2 className="h-4 w-4" strokeWidth={2.2} />Delete
+                  </button>
+                </li>)}
+                {other > 0 && <li className="flex items-center gap-3 py-2 pl-4 pr-2" style={{ borderTop: list.length ? `1px solid ${dark ? "rgba(255,255,255,.06)" : "#e2ecf1"}` : "none" }}>
+                  <span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold tabular-nums">+{show(other)}</b><span className="block truncate text-[13px]" style={{ color: sheetSub }}>Logged earlier, without a time</span></span>
+                  <button type="button" onClick={() => removeUnlogged(other, day)} aria-label={`Delete ${show(other)}`} data-testid="water-delete-other"
+                    className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-[#c23a2b] active:scale-95" style={{ background: dark ? "rgba(255,90,70,.12)" : "#fdecea" }}>
+                    <Trash2 className="h-4 w-4" strokeWidth={2.2} />Delete
+                  </button>
+                </li>}
+              </ul> : <p className="m-0 rounded-2xl px-4 py-5 text-center text-[14px]" style={{ background: sheetLine, color: sheetSub }}>Nothing yet today. Tap Half or Full bottle when you drink.</p>}
+            </div>;
+          })}
         </>}
+
+        {sheet === "forgot" && <div data-testid="water-forgot-sheet">
+          <p className="mb-2 mt-0 text-[13px] font-semibold" style={{ color: sheetSub }}>When</p>
+          <div className="grid grid-cols-2 gap-1 rounded-2xl p-1" style={{ background: sheetLine }}>
+            {(["today", "yesterday"] as const).map((w) => <button key={w} type="button" aria-pressed={forgot.which === w} onClick={() => { buzz("selection"); setForgot((f) => ({ ...f, which: w, time: forgotDefaultTime(w) })); }}
+              className="h-10 rounded-xl text-[15px] font-semibold capitalize" style={forgot.which === w ? { background: sheetBg, color: sheetInk, boxShadow: "0 2px 8px -4px rgba(0,40,70,.35)" } : { color: sheetSub }}>{w}</button>)}
+          </div>
+          <label className="mt-3 flex items-center justify-between rounded-2xl px-4 py-2.5" style={{ background: sheetLine }}>
+            <span className="text-[16px] font-semibold">Time</span>
+            <input type="time" value={forgot.time} onChange={(e) => setForgot((f) => ({ ...f, time: e.target.value }))} data-testid="water-forgot-time"
+              className="rounded-xl border-0 bg-transparent px-2 py-1.5 text-right text-[18px] font-semibold tabular-nums outline-none" style={{ color: accent, background: sheetBg }} />
+          </label>
+          <p className="mb-2 mt-5 text-[13px] font-semibold" style={{ color: sheetSub }}>How much</p>
+          <div className="grid grid-cols-3 gap-2">
+            {([["half", "Half bottle", halfMl], ["full", "Full bottle", fullMl], ["custom", "Other", forgot.custom]] as const).map(([k, l, v]) => (
+              <button key={k} type="button" aria-pressed={forgot.size === k} onClick={() => { buzz("selection"); setForgot((f) => ({ ...f, size: k, custom: k === "custom" && !f.custom ? Math.round(fullMl) : f.custom })); }}
+                className="flex h-[58px] flex-col items-center justify-center rounded-2xl text-[14px] font-semibold active:scale-[.97]"
+                style={forgot.size === k ? { background: accent, color: "#ffffff" } : { background: sheetLine, color: sheetInk }}>
+                {l}<span className="text-[12.5px] font-medium opacity-80">{k === "custom" ? "Pick" : `+${show(v)}`}</span>
+              </button>))}
+          </div>
+          {forgot.size === "custom" && <div className="mt-3 flex items-center justify-between rounded-2xl px-3 py-2.5" style={{ background: sheetLine }}>
+            <button type="button" onClick={() => { buzz("light"); setForgot((f) => ({ ...f, custom: Math.max(kg ? 50 : 29.5735, f.custom - (kg ? 50 : 59.147)) })); }} aria-label="Less" className="grid h-11 w-11 place-items-center rounded-full active:scale-95" style={{ background: sheetBg }}><Minus className="h-5 w-5" /></button>
+            <b className="text-[24px] font-semibold tabular-nums" data-testid="water-forgot-amount">{show(forgot.custom)}</b>
+            <button type="button" onClick={() => { buzz("light"); setForgot((f) => ({ ...f, custom: Math.min(5000, f.custom + (kg ? 50 : 59.147)) })); }} aria-label="More" className="grid h-11 w-11 place-items-center rounded-full active:scale-95" style={{ background: sheetBg }}><Plus className="h-5 w-5" /></button>
+          </div>}
+          <button type="button" onClick={addForgotten} data-testid="water-forgot-add" disabled={forgotAt(forgot.which === "today" ? today : addDays(today, -1), forgot.time) === null || forgotMl < 1}
+            className="mt-5 flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-semibold text-white active:scale-[.98] disabled:opacity-50" style={{ background: accent }}>
+            <Plus className="h-5 w-5" strokeWidth={2.4} />Add {show(forgotMl)} {forgot.which === "today" ? "today" : "yesterday"}
+          </button>
+          <button type="button" onClick={() => { buzz("light"); setSheet("history"); }} className="mt-2 h-11 w-full rounded-2xl text-[15px] font-semibold" style={{ color: sheetSub }}>Back to History</button>
+        </div>}
 
         {sheet === "pet" && <PetSheet state={pet.state} health={pet.health} today={today} best={pet.state?.best ?? 0} ink={sheetInk} sub={sheetSub} line={sheetLine} accent={accent}
           onAdopt={(id) => { buzz("success"); pet.adopt(id); setSheet("none"); showToast(`Welcome, ${PET_BY_ID[id].name}!`); }}
@@ -427,7 +541,7 @@ function Sheet({ title, children, bottom, safeTop, bg, ink, line, onClose, testI
     <div className="absolute inset-0 z-30 bg-[rgba(8,28,44,.38)] wp-in" onClick={onClose} aria-hidden />
     <section role="dialog" aria-modal="true" aria-label={title} data-testid={testId}
       className="kb-sheet wp-in wp-noscroll absolute inset-x-2 z-[31] overflow-y-auto rounded-[28px] px-5 pb-5 pt-4 shadow-2xl"
-      style={{ bottom, maxHeight: `calc(100% - ${bottom} - ${safeTop + 16}px)`, background: bg, color: ink, touchAction: "pan-y", overscrollBehavior: "contain" }}>
+      style={{ bottom, maxHeight: `calc(100% - ${bottom} - ${safeTop + 56}px)`, background: bg, color: ink, touchAction: "pan-y", overscrollBehavior: "contain" }}>
       <div className="mb-4 flex items-center justify-between">
         <h2 className="m-0 text-[21px] font-semibold tracking-[-0.02em]">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full active:scale-95" style={{ background: line }}><X className="h-[18px] w-[18px]" /></button>

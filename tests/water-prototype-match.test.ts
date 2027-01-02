@@ -16,9 +16,14 @@ test("the phone's own letters; Outfit is gone", () => {
 });
 
 test("every sheet floats above the hub's menu bar; the buttons keep at least 14 points from it", () => {
-  assert.match(tide, /const sheetBottom = room\.bar \? `\$\{room\.bar \+ 10\}px`/);
-  assert.match(tide, /style=\{\{ bottom, maxHeight: `calc\(100% - \$\{bottom\} - \$\{safeTop \+ 16\}px\)`/);
-  assert.match(tide, /const barGap = room\.bar \? room\.bar \+ 16 : 0;/);
+  // Jan 2, 2027 (the owner: the Settings sheet was "TOUCHING THE MENU"): sheets and buttons both keep BAR_GAP (16).
+  assert.match(tide, /const barGap = room\.bar \? room\.bar \+ BAR_GAP : 0;/);
+  assert.match(tide, /const sheetBottom = room\.bar \? `\$\{barGap\}px`/);
+  assert.match(tide, /style=\{\{ bottom, maxHeight: `calc\(100% - \$\{bottom\} - \$\{safeTop \+ 56\}px\)`/);
+  // the bar is measured properly: every match, the one really on screen, again every moment, and room kept on a phone
+  assert.match(pet, /document\.querySelectorAll<HTMLElement>\(BAR\)\.forEach/);
+  assert.match(pet, /window\.setInterval\(measure, 600\)/);
+  assert.match(pet, /assumedBarRoom\(safeBottom\(\)\)/);
   assert.match(tide, /style=\{\{ bottom: ctrlBottom,/);
   assert.doesNotMatch(tide, /fixed inset-x-0 bottom-0/, "no sheet pinned to the screen's bottom, behind the bar");
 });
@@ -31,7 +36,7 @@ test("no scroll line: no page scroll, no scroll bars, nothing to drag the page w
 });
 
 test("the percentage, and bottles switched in one tap", () => {
-  assert.match(tide, /data-testid=\{wet \? undefined : "water-percent"\}/);
+  assert.match(tide, /data-testid="water-percent"/);
   assert.match(tide, /\{pct\}%<\/b>/);
   assert.match(tide, /data-testid="water-bottle-row"/);
   assert.match(tide, /setBottles\(mine, x\.id\); setTray\(null\)/);

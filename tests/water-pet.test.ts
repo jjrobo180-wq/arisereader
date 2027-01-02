@@ -45,24 +45,32 @@ test("days before it was adopted never count against it", () => {
   assert.equal(settlePet(s, {}, goal, "2027-01-01").died, undefined);
 });
 
-test("streaks open cuter and weirder animals; a new one can be adopted after a death", () => {
+test("streaks open bigger and stranger animals; a new one can be adopted after a death", () => {
   assert.deepEqual(unlockedPets(0), ["fish", "tropical"]);
-  assert.ok(unlockedPets(7).includes("crab"));
+  assert.ok(unlockedPets(7).includes("dolphin"));
   assert.ok(!unlockedPets(7).includes("whale"));
-  assert.equal(nextUnlock(7)?.id, "dolphin");
+  assert.equal(nextUnlock(7)?.id, "manta");
   assert.equal(nextUnlock(999), null);
-  assert.ok(PETS.some((p) => p.kind === "weird") && PETS.some((p) => p.kind === "cute") && PETS[0].kind === "real");
+  assert.ok(PETS.some((p) => p.kind === "weird") && PETS.some((p) => p.kind === "cute") && PETS.some((p) => p.kind === "real"));
   for (let i = 1; i < PETS.length; i++) assert.ok(PETS[i].unlock >= PETS[i - 1].unlock, "in unlock order");
   const dead = { ...adoptPet(null, "fish", "2026-12-01"), died: "2026-12-10", best: 8 };
-  const next = adoptPet(dead, "crab", "2027-01-01", "  Bubbles ");
-  assert.equal(next.petId, "crab");
+  const next = adoptPet(dead, "dolphin", "2027-01-01", "  Bubbles ");
+  assert.equal(next.petId, "dolphin");
   assert.equal(next.name, "Bubbles");
   assert.equal(next.died, undefined);
   assert.deepEqual(next.rested, [{ petId: "fish", name: "Finn", died: "2026-12-10" }]);
-  assert.equal(adoptPet(dead, "octopus", "2027-01-01").petId, "fish", "not opened yet");
-  assert.equal(swapPet({ ...next }, "octopus").petId, "crab");
-  assert.equal(swapPet({ ...next }, "blowfish").name, "Bubbles", "a name they gave stays");
+  assert.equal(adoptPet(dead, "whale", "2027-01-01").petId, "fish", "not opened yet");
+  assert.equal(swapPet({ ...next }, "whale").petId, "dolphin");
+  assert.equal(swapPet({ ...next }, "snapper").name, "Bubbles", "a name they gave stays");
   assert.equal(swapPet(adoptPet(null, "fish", "2027-01-01"), "tropical").name, "Coral", "a default name follows the animal");
+});
+
+test("animals kept from before become the nearest 3D animal, with a name they gave kept", () => {
+  assert.equal(cleanPetState({ petId: "turtle", name: "Shelly", adopted: "2027-01-01", best: 5 })?.petId, "manta");
+  assert.equal(cleanPetState({ petId: "turtle", name: "Shelly", adopted: "2027-01-01", best: 5 })?.name, "Glide", "an old default name changes");
+  assert.equal(cleanPetState({ petId: "crab", name: "Mr Claws", adopted: "2027-01-01", best: 9 })?.name, "Mr Claws");
+  assert.equal(cleanPetState({ petId: "goldfish", name: "Goldie", adopted: "2026-12-01", best: 2 })?.petId, "fish");
+  for (const old of ["blowfish", "jellyfish", "otter", "seal", "octopus"]) assert.ok(cleanPetState({ petId: old, adopted: "2027-01-01", best: 0 }), old);
 });
 
 test("naming: blank puts the animal's own name back; names are trimmed to 20", () => {
@@ -128,7 +136,8 @@ test("the Water screen is the ocean with the pet, played with by touch, and room
   assert.match(pet, /export function Ocean/);
   for (const p of PETS) assert.ok(existsSync(`client/src/assets/water-pets/${p.art}.png`), `${p.id} has its picture`);
   assert.ok(existsSync("client/src/assets/water-pets/LICENSE"));
-  assert.match(readFileSync("client/src/assets/water-pets/LICENSE", "utf8"), /MIT License[\s\S]*Microsoft/);
+  assert.match(readFileSync("client/src/assets/water-pets/LICENSE", "utf8"), /Quaternius[\s\S]*CC0/);
+  for (const p of PETS) assert.ok(existsSync(`client/src/assets/water-pets/models/${p.model}.glb`), `${p.id} has its 3D model`);
   assert.match(pet, /prefers-reduced-motion/);
   assert.match(pet, /onPointerDown=\{down\}/);
   assert.match(pet, /setPointerCapture/);

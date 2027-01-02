@@ -1,24 +1,9 @@
-The animal and toy pictures in this folder are Microsoft Fluent Emoji (3D style), unchanged,
-from https://github.com/microsoft/fluentui-emoji (assets/<Name>/3D/<name>_3d.png), used under the MIT License below.
+The animals in models/ are from Quaternius's "Animated Fish Pack" (April 2018), https://quaternius.com/packs/animatedfish.html,
+released under Creative Commons Zero v1.0 Universal (CC0 1.0, public domain): https://creativecommons.org/publicdomain/zero/1.0/
+The glTF Binary copies (with their original materials, armatures and swim animations) came from
+https://github.com/BroPilot-AI/PolyPirates/tree/main/Assets/Quaternius/AnimatedFish (its LICENSE_SOURCE.md states CC0).
+Renamed here: Fish3 -> clownfish.glb, Fish2 -> bluetang.glb, Fish1 -> snapper.glb, Dolphin -> dolphin.glb,
+MantaRay -> manta.glb, Shark -> shark.glb, Whale -> whale.glb. The eyes are added in code (WaterScene.ts).
 
-MIT License
-
-Copyright (c) Microsoft Corporation.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE
+The pictures (*.png) are stills rendered from those models, and of the toys, which are made in code
+(client/src/pages/fit/WaterScene.ts). No attribution is required for CC0 works; this note is kept for the record.
