@@ -9,12 +9,15 @@
 //   POST /api/wiki/comments/:id/report hidden from everyone once 3 people report it
 //   GET  /api/wiki/timeline?title=     "What led to this": the earlier articles behind one, oldest first, with
 //                                      pictures (shared/wikiTimeline.ts), kept for everyone for a week
+//   GET  /api/wiki/pics?titles=a|b     a real picture for each article (shared/wikiPics.ts: its page photo, else the
+//                                      first photo in it, else one on Commons by its name), kept a month
 // Everything is kept in the settings table: one key per person, one per article's comments, one for all counts.
 import { createHash } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { cleanProfile, mergeProfiles, type WikiProfile } from "../shared/wikiFeed";
 import { canComment, cleanComment, commentAuthor } from "../shared/earshot";
 import { cleanTimeline, findTimeline, type Timeline } from "../shared/wikiTimeline";
+import { findPics } from "../shared/wikiPics";
 
 /** Wikipedia asks API callers to say who they are. */
 const UA = "AriseTodo/1.0 (https://arisetodo.com; support@arisetodo.com)";
@@ -55,10 +58,52 @@ export function registerWikiRoutes(app: Express, auth: RequestHandler, settings:
   const timelines = new Map<string, { at: number; t: Timeline }>();
   const busy = new Map<string, Promise<Timeline>>();
   const WEEK = 7 * 86_400_000;
+  // Pictures: one kept list for everyone (memory, and the settings table), a month for a found one, two days for none.
+  const PIC_KEEP = 30 * 86_400_000, NO_PIC_KEEP = 2 * 86_400_000, MAX_PICS = 8000;
+  let pics: Map<string, { at: number; src: string | null }> | null = null;
+  let picsSave: ReturnType<typeof setTimeout> | null = null;
+  const loadPics = async () => {
+    if (pics) return pics;
+    const kept = parse<Record<string, [number, string | null]>>(await settings.getSetting("wiki_pics").catch(() => null), {});
+    pics = new Map(Object.entries(kept).filter(([, v]) => Array.isArray(v) && Number.isFinite(v[0])).map(([k, v]) => [k, { at: v[0], src: typeof v[1] === "string" ? v[1] : null }]));
+    return pics;
+  };
+  const savePics = () => {
+    if (picsSave) return;
+    picsSave = setTimeout(() => {
+      picsSave = null;
+      void serial(async () => {
+        const m = pics!;
+        while (m.size > MAX_PICS) m.delete(m.keys().next().value!);
+        await settings.upsertSetting("wiki_pics", JSON.stringify(Object.fromEntries([...m].map(([k, v]) => [k, [v.at, v.src]])))).catch(() => {});
+      });
+    }, 4000);
+  };
+  app.get("/api/wiki/pics", auth, async (req: any, res) => {
+    const titles = [...new Set(String(req.query?.titles ?? "").split("|").map(titleOf).filter(Boolean))].slice(0, 60);
+    if (!titles.length) return res.json({ pics: {} });
+    const m = await loadPics();
+    const out: Record<string, string | null> = {};
+    const ask: string[] = [];
+    for (const t of titles) {
+      const hit = m.get(t);
+      if (hit && now() - hit.at < (hit.src ? PIC_KEEP : NO_PIC_KEEP)) out[t] = hit.src; else ask.push(t);
+    }
+    if (ask.length) {
+      try {
+        const found = await findPics(ask, wikiJson, 24);
+        for (const [t, src] of Object.entries(found)) { out[t] = src; m.delete(t); m.set(t, { at: now(), src }); }
+        savePics();
+      } catch { if (!Object.keys(out).length) return res.status(502).json({ message: "Wikipedia couldn't be reached. Try again." }); }
+    }
+    res.set("Cache-Control", "private, max-age=3600");
+    res.json({ pics: out });
+  });
+
   app.get("/api/wiki/timeline", auth, async (req: any, res) => {
     const title = titleOf(req.query?.title);
     if (!title) return res.status(400).json({ message: "Which article?" });
-    const key = `wiki_timeline:${createHash("sha1").update(title.toLowerCase()).digest("hex").slice(0, 24)}`;
+    const key = `wiki_timeline2:${createHash("sha1").update(title.toLowerCase()).digest("hex").slice(0, 24)}`;
     const hit = timelines.get(key);
     if (hit && now() - hit.at < WEEK) return res.json({ timeline: hit.t });
     let job = busy.get(key);
