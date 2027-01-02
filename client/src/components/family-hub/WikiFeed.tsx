@@ -4,9 +4,11 @@
 // comment, save, share, or "Not for me". Taste, likes and saves are kept on this device and on the account
 // (server/wikiFeed.ts), so every device shares them. Mature topics are filtered by default, and always for students.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from "react";
-import { Bookmark, ChevronRight, ChevronUp, Clock, EyeOff, Flag, Heart, History, Loader2, MessageCircle, Play, Search, Send, Share2, Trash2, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Bookmark, ChevronLeft, ChevronRight, ChevronUp, Clock, EyeOff, Flag, Heart, History, Loader2, MessageCircle, Play, Search, Send, Share2, Trash2, X } from "lucide-react";
 import { QpButton, QpChips, QpEmpty, QpHead, QpPage, QpRow, QpSection, QpSheet, QpSwitch, QpTabs, QpTag } from "../quiet-plugin/QuietKit";
 import { cleanTimeline, findTimeline, yearText, type Timeline } from "@shared/wikiTimeline";
+import { cleanPics, findPics, SUBJECT_PICS } from "@shared/wikiPics";
 import "./recipes.css";
 import { SwipeFeed, type SwipeFeedHandle } from "@/components/swipe/SwipeFeed";
 import { tap } from "@/lib/celebrate";
@@ -280,7 +282,28 @@ const TEXT_CSS = `
 .wkq-led b{font-size:14px;color:var(--q-strong)}
 .wkq-led small{font-size:12.5px;color:var(--q-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wkq-foot{margin-top:auto;text-align:center;font-size:12.5px;color:var(--q-faint)}
-.wkq-pic{display:grid;place-items:center;font-size:28px;font-weight:700;color:#37352f}
+.wkq-pic{display:grid;place-items:center;width:100%;height:100%;font-size:28px;font-weight:700;color:#37352f}
+.wkq-home .rcp-card-pic > *,.wkq-home .rcp-book-pic > *{position:absolute;inset:0;width:100%;height:100%}
+.wkq-home .rcp-book-pic{position:relative}
+.wkq-home .rcp-linkcard > .rcp-thumb{flex:none;width:56px;height:56px;display:block}
+.wkq-art-pic{position:relative;display:block;width:100%;height:min(36dvh,62vw);border-radius:10px;overflow:hidden;margin:.2em 0 .9em;background:var(--q-raised)}
+.wkq-art-pic > *{position:absolute;inset:0;width:100%;height:100%;border-radius:0!important;max-height:none!important}
+.qp.wkq-led-page{position:fixed;inset:0;z-index:600;display:flex;flex-direction:column;background:var(--q-bg);padding:0;border-radius:0;overscroll-behavior:contain}
+.wkq-led-head{flex:none;display:flex;align-items:center;gap:8px;min-height:56px;padding:max(10px,var(--sat,env(safe-area-inset-top))) 12px 8px;border-bottom:1px solid var(--q-line);background:var(--q-bg)}
+.wkq-led-head h2{flex:1;min-width:0;margin:0;font-size:16px;font-weight:700;color:var(--q-strong);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkq-led-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;max-width:42%;padding:0 8px 0 2px!important;font-size:14.5px;font-weight:600;color:var(--q-strong)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkq-led-back span{overflow:hidden;text-overflow:ellipsis}
+.wkq-led-crumbs{flex:none;display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:8px 16px 0;font-size:12.5px;color:var(--q-muted);white-space:nowrap}
+.wkq-led-crumbs button{padding:4px 2px!important;color:var(--q-muted)!important;font-size:12.5px;text-decoration:underline;text-decoration-color:var(--q-line);text-underline-offset:3px}
+.wkq-led-crumbs b{color:var(--q-strong);font-weight:600}
+.wkq-led-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 18px max(20px,env(safe-area-inset-bottom))}
+.wkq-led-inner{max-width:620px;margin:0 auto}
+.wkq-led-item{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:pan-x}
+.wkq-led-item .wkq-hero{height:38%}
+.wkq-led-item .wkq-body{overflow:hidden}
+.wkq-led-nav{display:flex;gap:8px;margin-top:auto}
+.wkq-led-nav > *{flex:1}
+.wkq-led-nav button{width:100%;justify-content:center}
 .wkq-tl{list-style:none;margin:0;padding:0;position:relative}
 .wkq-tl li{position:relative;padding-left:64px}
 .wkq-tl li::before{content:"";position:absolute;left:52px;top:0;bottom:0;width:1px;background:var(--q-line)}
@@ -299,12 +322,59 @@ const TEXT_CSS = `
 const TINTS = ["#fbecdd", "#e7f3f8", "#edf3ec", "#fbf3db", "#f6f3f9", "#fdebec", "#eeeae4"];
 const tint = (s: string) => TINTS[hash(s) % TINTS.length];
 
-/** A Wikipedia picture, the real one (no referrer: Wikimedia's servers refuse some apps' referrers), else the
- *  Recipes plugin's soft tile with the first letter. */
-function WikiPic({ src, title, className = "", style, eager }: { src?: string; title: string; className?: string; style?: CSSProperties; eager?: boolean }) {
-  const [bad, setBad] = useState<string | null>(null);
-  if (src && bad !== src) return <img src={src} alt="" referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} onError={() => setBad(src)} className={`rcp-photo ${className}`} style={{ objectFit: "cover", ...style }} />;
-  return <span aria-hidden className={`wkq-pic ${className}`} style={{ background: tint(title), ...style }}>{title.charAt(0).toUpperCase()}</span>;
+/** Pictures found for articles that came without one (most-read entries, liked titles, timeline pieces…), asked of
+ *  the server a few dozen at a time (shared/wikiPics.ts: the page photo, the first photo in the article, or one on
+ *  Commons), else of Wikipedia here. Kept while the app is open. */
+const picStore = new Map<string, string | null>();
+const picAsked = new Set<string>();
+const picWaiting = new Set<string>();
+const picListeners = new Set<() => void>();
+let picTimer: number | undefined;
+function wantPic(title: string) {
+  if (!title || picStore.has(title) || picAsked.has(title)) return;
+  picAsked.add(title); picWaiting.add(title);
+  if (picTimer === undefined) picTimer = window.setTimeout(() => void flushPics(), 60);
+}
+async function flushPics() {
+  picTimer = undefined;
+  const all = [...picWaiting]; picWaiting.clear();
+  for (let i = 0; i < all.length; i += 40) {
+    const b = all.slice(i, i + 40);
+    let got: Record<string, string | null> | null = null;
+    try {
+      const token = timelineToken.current;
+      const r = await fetch(`${API_BASE}/api/wiki/pics?titles=${encodeURIComponent(b.join("|"))}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (r.ok) got = cleanPics((await r.json())?.pics);
+    } catch { /* asked here instead */ }
+    if (!got || !Object.keys(got).length) got = await findPics(b, getJson, 12).catch(() => null);
+    for (const t of b) { if (got && t in got) picStore.set(t, got[t]); else picAsked.delete(t); }
+    picListeners.forEach((f) => f());
+  }
+}
+function useFoundPic(title: string | null): string | undefined {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!title) return;
+    const f = () => redraw((n) => n + 1);
+    picListeners.add(f);
+    wantPic(title);
+    return () => { picListeners.delete(f); };
+  }, [title]);
+  return title ? picStore.get(title) ?? undefined : undefined;
+}
+
+/** A Wikipedia picture, the real one (no referrer: Wikimedia's servers refuse some apps' referrers). With none (or
+ *  one that won't load), the article's own picture is looked up; only when there's truly none anywhere, the Recipes
+ *  plugin's soft tile with the first letter, filling the whole box. `letter` names the tile when `title` is the
+ *  article looked up rather than what's shown (a Subjects tile). */
+function WikiPic({ src, title, letter, className = "", style, eager }: { src?: string; title: string; letter?: string; className?: string; style?: CSSProperties; eager?: boolean }) {
+  const [bad, setBad] = useState<string[]>([]);
+  const own = src && !bad.includes(src) ? src : undefined;
+  const found = useFoundPic(own ? null : title);
+  const show = own ?? (found && !bad.includes(found) ? found : undefined);
+  if (show) return <img key={show} src={show} alt="" referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} onError={() => setBad((b) => [...b, show])} className={`rcp-photo ${className}`} style={{ objectFit: "cover", ...style }} />;
+  const name = letter ?? title;
+  return <span aria-hidden className={`wkq-pic ${className}`} style={{ background: tint(name), ...style }}>{name.charAt(0).toUpperCase()}</span>;
 }
 const minutesOf = (c: Pick<WikiCard, "extract">, blocks?: Block[] | null) => {
   const chars = blocks?.length ? blocks.reduce((n, b) => n + (b.kind === "img" ? 0 : b.text || 0), 0) : (c.extract?.length ?? 0) * 6;
@@ -336,14 +406,14 @@ function useTimeline(title: string, on: boolean): Timeline | null | undefined {
 const timelineToken: { current: string | null } = { current: null };
 
 /** The timeline itself: year, picture, article and why it matters; tap one to read it next. */
-function TimelineList({ title, onOpen }: { title: string; onOpen: (t: string) => void }) {
+function TimelineList({ title, onOpen }: { title: string; onOpen: (t: string, index: number) => void }) {
   const t = useTimeline(title, true);
   if (t === undefined) return <div className="qp-list" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="qp-row"><span className="wkq-tl-pic" /><span className="qp-row-main"><span className="qp-bar" style={{ width: `${70 - i * 12}%` }}><span style={{ width: 0 }} /></span></span></div>)}<p className="qp-muted" style={{ fontSize: 12.5, marginTop: 8 }}>Finding what led to {title}…</p></div>;
   if (!t || !t.items.length) return <p className="qp-note">Wikipedia doesn't list the earlier pieces for this one.</p>;
   return <ol className="wkq-tl" data-testid="wiki-timeline">
-    {t.items.map((i) => <li key={i.title}>
+    {t.items.map((i, k) => <li key={i.title}>
       <span className="wkq-tl-year">{yearText(i.year)}</span><span className="wkq-tl-dot" aria-hidden />
-      <button type="button" onClick={() => onOpen(i.title)}>
+      <button type="button" onClick={() => onOpen(i.title, k)} data-testid="wiki-led-open">
         <span className="wkq-tl-pic"><WikiPic src={i.image} title={i.title} /></span>
         <span className="wkq-tl-text"><b>{i.title}</b><small>{i.why}</small></span>
       </button>
@@ -366,6 +436,117 @@ function PageBlocks({ blocks }: { blocks: Block[] }) {
     : <p key={i} dangerouslySetInnerHTML={{ __html: b.html }} />)}</>;
 }
 
+/** Drawn on the page itself (over the swipe screen and its controls), not inside the card. */
+const toPage = (el: ReactNode) => (typeof document !== "undefined" ? createPortal(el, document.body) : el);
+
+/** One piece of What led to this, read without leaving the list: its photo, year, title, why, the opening, the
+ *  whole article if you want it, and What led to *it*. Swipe up for the next piece, down for the one before. */
+function LedItem({ item, n, of, full, onFull, onPrev, onNext, onDeeper }: {
+  item: { title: string; year: number; why: string; image?: string }; n: number; of: number; full: boolean;
+  onFull: () => void; onPrev: (() => void) | null; onNext: (() => void) | null; onDeeper: () => void;
+}) {
+  const [blocks, setBlocks] = useState<Block[] | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    setBlocks(undefined);
+    void loadArticle(item.title, item.image).then((b) => { if (live) setBlocks(b); });
+    return () => { live = false; };
+  }, [item.title, item.image]);
+  const start = useRef<{ y: number; x: number } | null>(null);
+  const noLinks = (e: ReactMouseEvent) => { if ((e.target as HTMLElement).closest("a")) e.preventDefault(); };
+  const opening = blocks?.find((b) => b.kind === "p");
+  if (full) return <div className="wkq-led-scroll" onClick={noLinks}><div className="wkq-led-inner">
+    <p className="wkq-from">{yearText(item.year)} · {n} of {of}</p>
+    <h2 className="wkq-title" style={{ WebkitLineClamp: "unset", margin: "4px 0 12px" }}>{item.title}</h2>
+    <span className="wkq-art-pic"><WikiPic src={item.image} title={item.title} eager /></span>
+    <div className="wk-text">{blocks === undefined ? <p className="qp-muted" style={{ display: "flex", alignItems: "center", gap: 8 }}><Loader2 size={16} className="animate-spin" />Loading the whole article…</p>
+      : blocks && blocks.length ? <PageBlocks blocks={blocks} /> : <p>{item.why}</p>}</div>
+    <p className="qp-muted" style={{ fontSize: 12, marginTop: 18 }}>Text from Wikipedia (CC BY-SA 4.0).</p>
+    <div className="wkq-led-nav" style={{ marginTop: 14 }}>
+      <QpButton onClick={onDeeper} testId="wiki-led-deeper"><History size={15} />What led to this one</QpButton>
+    </div>
+  </div></div>;
+  return <div className="wkq-led-item" data-testid="wiki-led-item"
+    onTouchStart={(e) => { const t = e.touches[0]; start.current = t ? { y: t.clientY, x: t.clientX } : null; }}
+    onTouchEnd={(e) => {
+      const s = start.current, t = e.changedTouches[0]; start.current = null;
+      if (!s || !t) return;
+      const dy = t.clientY - s.y, dx = t.clientX - s.x;
+      if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx)) return;
+      if (dy < 0 && onNext) { tap(); onNext(); } else if (dy > 0 && onPrev) { tap(); onPrev(); }
+    }}>
+    <div className="wkq-hero"><WikiPic src={item.image} title={item.title} eager /></div>
+    <div className="wkq-body" onClick={noLinks}>
+      <p className="wkq-from">{yearText(item.year)} · {n} of {of}</p>
+      <h2 className="wkq-title">{item.title}</h2>
+      <p className="wkq-meta">{item.why}</p>
+      <div className="wkq-sum wk-text">{opening && opening.kind === "p" ? <p dangerouslySetInnerHTML={{ __html: opening.html }} /> : blocks === undefined ? <p className="qp-muted">Loading…</p> : null}</div>
+      <div className="wkq-row">
+        <QpButton kind="main" onClick={onFull} testId="wiki-led-read">Read article</QpButton>
+        <QpButton onClick={onDeeper} testId="wiki-led-deeper"><History size={15} />What led to this one</QpButton>
+      </div>
+      <div className="wkq-led-nav">
+        <span><QpButton onClick={() => onPrev?.()} disabled={!onPrev} testId="wiki-led-prev"><ChevronUp size={15} />Previous</QpButton></span>
+        <span><QpButton onClick={() => onNext?.()} disabled={!onNext} testId="wiki-led-next">Next<ChevronUp size={15} style={{ transform: "rotate(180deg)" }} /></QpButton></span>
+      </div>
+      <p className="wkq-foot">{onNext ? `Swipe up for the next piece · ${n} of ${of}` : `${n} of ${of}`}</p>
+    </div>
+  </div>;
+}
+
+/**
+ * What led to this, as its own screen over everything (the owner, Jan 2, 2027: "I can't go back and see the next
+ * article it just goes away"). The list, oldest first; tap one to read it here, then Back to What led to this (where
+ * you were in the list), or swipe to the next and previous piece; What led to this one opens that piece's own
+ * timeline, with the chain on top to go back up. One close button leaves it all, back to where you were.
+ */
+function LedTo({ root, start = null, onClose }: { root: string; start?: number | null; onClose: () => void }) {
+  type Level = { title: string; at: number | null; full: boolean };
+  const [levels, setLevels] = useState<Level[]>([{ title: root, at: start, full: false }]);
+  const lv = levels[levels.length - 1];
+  const t = useTimeline(lv.title, true);
+  const scroller = useRef<HTMLDivElement>(null);
+  const kept = useRef(new Map<string, number>());
+  const set = (patch: Partial<Level>) => setLevels((ls) => [...ls.slice(0, -1), { ...ls[ls.length - 1], ...patch }]);
+  const listKey = `${levels.length}:${lv.title}`;
+  useEffect(() => {
+    if (lv.at === null && scroller.current) scroller.current.scrollTop = kept.current.get(listKey) ?? 0;
+  }, [lv.at, listKey, t]);
+  const open = (k: number) => { if (scroller.current) kept.current.set(listKey, scroller.current.scrollTop); tap(); set({ at: k, full: false }); };
+  const back = () => {
+    tap();
+    if (lv.full) set({ full: false });
+    else if (lv.at !== null) set({ at: null });
+    else if (levels.length > 1) setLevels((ls) => ls.slice(0, -1));
+    else onClose();
+  };
+  const items = t?.items ?? [];
+  const item = lv.at !== null ? items[lv.at] : undefined;
+  const backLabel = lv.full ? (item?.title ?? "Back") : lv.at !== null ? "Back to What led to this" : levels.length > 1 ? levels[levels.length - 2].title : "";
+  return toPage(<div className="qp wkq-led-page" role="dialog" aria-modal="true" aria-label="What led to this" data-testid="wiki-led-sheet"
+    onClick={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
+    <div className="wkq-led-head">
+      {backLabel ? <button type="button" className="wkq-led-back" onClick={back} data-testid="wiki-led-back"><ChevronLeft size={20} aria-hidden /><span>{backLabel}</span></button> : <span style={{ width: 44 }} />}
+      <h2>{lv.at === null ? "What led to this" : item ? `${lv.at + 1} of ${items.length}` : ""}</h2>
+      <button type="button" className="qp-icon-btn" onClick={() => { tap(); onClose(); }} aria-label="Close What led to this" data-testid="wiki-led-close"><X size={20} /></button>
+    </div>
+    {levels.length > 1 && <nav className="wkq-led-crumbs" aria-label="Where you are">
+      {levels.map((l, i) => i < levels.length - 1
+        ? <span key={i}><button type="button" onClick={() => { tap(); setLevels((ls) => ls.slice(0, i + 1).map((x, j) => (j === i ? { ...x, full: false } : x))); }}>{l.title}</button> ›</span>
+        : <b key={i}>{l.title}</b>)}
+    </nav>}
+    {lv.at !== null && item
+      ? <LedItem key={`${listKey}:${lv.at}`} item={item} n={lv.at + 1} of={items.length} full={lv.full} onFull={() => set({ full: true })}
+          onPrev={lv.at > 0 ? () => set({ at: lv.at! - 1, full: false }) : null}
+          onNext={lv.at < items.length - 1 ? () => set({ at: lv.at! + 1, full: false }) : null}
+          onDeeper={() => { tap(); setLevels((ls) => [...ls, { title: item.title, at: null, full: false }]); }} />
+      : <div className="wkq-led-scroll" ref={scroller}><div className="wkq-led-inner">
+          <p className="qp-sub" style={{ margin: "0 0 12px" }}>The pieces that came before {lv.title}, oldest first. Tap one to read it; you can come back here and read the next.</p>
+          <TimelineList title={lv.title} onOpen={(_, k) => open(k)} />
+        </div></div>}
+  </div>);
+}
+
 /** The whole article, in the To Do look, with What led to this at the end. Links open that article next. */
 function ArticleSheet({ c, blocks, onClose, onLink, onSave, saved, onShare }: {
   c: WikiCard; blocks: Block[] | null | undefined; onClose: () => void; onLink: (title: string) => void;
@@ -375,22 +556,24 @@ function ArticleSheet({ c, blocks, onClose, onLink, onSave, saved, onShare }: {
     const a = (e.target as HTMLElement).closest("a[data-wiki]");
     if (a) { e.preventDefault(); e.stopPropagation(); tap(); onClose(); onLink(a.getAttribute("data-wiki") || ""); }
   };
-  return <div className="qp"><QpSheet title={c.title} onClose={onClose} testId="wiki-article">
+  const [ledAt, setLedAt] = useState<number | null>(null);
+  // On the page itself, so it sits over the swipe screen's X and top buttons (they showed through before).
+  return toPage(<div className="qp" onClick={(e) => e.stopPropagation()}><QpSheet title={c.title} onClose={onClose} testId="wiki-article">
     {c.description && <p className="qp-sub" style={{ marginTop: -6 }}>{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
     <div onClick={onTap} className="wk-text" style={{ marginTop: 12 }}>
-      {c.image && <figure><img src={c.image} alt={c.title} referrerPolicy="no-referrer" style={{ maxHeight: "36dvh", width: "100%", objectFit: "cover", borderRadius: 10 }} /></figure>}
+      <span className="wkq-art-pic"><WikiPic src={c.image} title={c.title} eager /></span>
       {blocks === undefined ? <p className="qp-muted" style={{ display: "flex", alignItems: "center", gap: 8 }}><Loader2 size={16} className="animate-spin" />Loading the whole article…</p>
         : blocks && blocks.length > 0 ? <PageBlocks blocks={blocks} />
         : <p>{c.extract}</p>}
     </div>
-    <QpSection title="What led to this"><TimelineList title={c.title} onOpen={(t) => { onClose(); onLink(t); }} /></QpSection>
+    <QpSection title="What led to this"><TimelineList title={c.title} onOpen={(_, k) => setLedAt(k)} /></QpSection>
     <p className="qp-muted" style={{ fontSize: 12, marginTop: 18 }}>Text from Wikipedia (CC BY-SA 4.0).</p>
     <div className="wkq-row" style={{ marginTop: 12 }}>
       <QpButton kind="main" onClick={onClose}>Done</QpButton>
       <QpButton onClick={onSave}><Bookmark size={15} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save for later"}</QpButton>
       <QpButton onClick={onShare}><Share2 size={15} />Share</QpButton>
     </div>
-  </QpSheet></div>;
+  </QpSheet>{ledAt !== null && <LedTo root={c.title} start={ledAt} onClose={() => setLedAt(null)} />}</div>);
 }
 
 /**
@@ -458,10 +641,7 @@ function Card({ c, liked, saved, stats, active, near, n, of, onLike, onSave, onC
       <p className="wkq-foot">{n < of ? `Swipe up for the next article · ${n} of ${of}` : `${n} of ${of}`}</p>
     </div>
     {reading && <ArticleSheet c={c} blocks={blocks} onClose={() => setReading(false)} onLink={onLink} onSave={onSave} saved={saved} onShare={onShare} />}
-    {led && <div className="qp" onClick={(e) => e.stopPropagation()}><QpSheet title="What led to this" onClose={() => setLed(false)} testId="wiki-led-sheet">
-      <p className="qp-sub" style={{ marginTop: -6, marginBottom: 12 }}>The pieces that came before {c.title}, oldest first. Tap one to read it next.</p>
-      <TimelineList title={c.title} onOpen={(t) => { setLed(false); onLink(t); }} />
-    </QpSheet></div>}
+    {led && <LedTo root={c.title} onClose={() => setLed(false)} />}
   </div>;
 }
 
@@ -503,7 +683,7 @@ function SearchBox({ onSearch, onPick, autoFocus = false }: { onSearch: (q: stri
     {hints.length > 0 && <div className="qp-card" style={{ marginTop: 6, padding: 0 }} data-testid="wiki-suggestions">
       <div className="qp-list">
         <QpRow title={<b>Swipe through "{q.trim()}"</b>} start={<Search size={15} />} onClick={go} />
-        {hints.map((h) => <QpRow key={h} title={h} onClick={() => { setHints([]); onPick(h, q.trim()); }} />)}
+        {hints.map((h) => <QpRow key={h} title={h} start={<Thumb s={{ title: h }} className="" />} onClick={() => { setHints([]); onPick(h, q.trim()); }} />)}
       </div>
     </div>}
   </div>;
@@ -526,7 +706,7 @@ function useFront(matureOff: boolean): FrontPage | null | undefined {
 }
 const views = (n?: number) => (!n ? "" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M reads` : n >= 1e3 ? `${Math.round(n / 1e3)}K reads` : `${n} reads`);
 const bigPicture = (s: Pick<FrontStory, "image" | "imageW" | "imageH">) => !!s.image && (s.imageW ?? 0) >= 520 && (s.imageH ?? 0) <= (s.imageW ?? 0) * 1.1;
-function Thumb({ s, className }: { s: Pick<FrontStory, "image" | "title">; className: string }) {
+function Thumb({ s, className }: { s: { title: string; image?: string }; className: string }) {
   return <span className={`rcp-thumb ${className}`} style={{ position: "relative", display: "block" }}><WikiPic src={s.image} title={s.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", fontSize: 16 }} /></span>;
 }
 
@@ -763,7 +943,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
 
     {homeTab === "subjects" && <div className="rcp-books" data-testid="wiki-browse">
       {TOPICS.map((t) => <button key={t.id} type="button" className="rcp-book" onClick={() => openTopic(t.id)}>
-        <span className="rcp-book-pic"><span className="wkq-pic" style={{ width: "100%", height: "100%", background: tint(t.id) }}>{t.label.charAt(0)}</span></span>
+        <span className="rcp-book-pic"><WikiPic title={SUBJECT_PICS[t.id as keyof typeof SUBJECT_PICS] ?? t.label} letter={t.label} /></span>
         <span className="rcp-book-name">{t.label}</span>
         <span className="rcp-card-meta">{(SUBTOPICS[t.id as keyof typeof SUBTOPICS] ?? []).slice(0, 2).map(subLabel).join(", ")}</span>
       </button>)}
