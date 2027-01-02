@@ -166,3 +166,57 @@
 .hub-search-os [data-testid="hub-search-results"] [class*="bg-slate-100"], .hub-search-os [data-testid="hub-search-results"] .bg-white { background: rgba(255, 255, 255, 0.16) !important; }
 .hub-search-os [data-testid="hub-search-results"] .ring-1 { --tw-ring-color: transparent; }
 .hub-search-os [data-testid="hub-search-results"] li button:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* ─── Day (the owner, Jan 2, 2027: "random color changes as if it's a kindle trying to load the color to match … I
+   want a final extreme fix for any inconsistent discolors … in dark and light mode"). Launcher was dark in day mode
+   too, so Home was a dark wallpaper with a white store card, and every plugin and Arise Intelligence opened white:
+   each tap flipped the screen between dark and light, and the strip behind the clock flipped with it. Now Launcher
+   follows day and night like every other look (as Tile and Old Computer do since Jan 1): by day a light wallpaper
+   made from the same wallpaper colours, light glass cards and dark words; at night (html[data-night]) the dark
+   wallpaper above, unchanged. ───────────────────────────────────────────────────────────────────────────────── */
+html:not([data-night]) .launch-home, html:not([data-night]) .plm-launcher .plm-lb-panel { color: #1b1d3a; }
+html:not([data-night]) :is(.launch-wall, .plm-lb-wall) { background: color-mix(in srgb, var(--wall-base, #1b1f3b) 8%, #f4f5fb); }
+html:not([data-night]) .launch-glow-a { background: color-mix(in srgb, var(--wall-a, #3b2d8f) 30%, #ffffff); opacity: .6; }
+html:not([data-night]) .launch-glow-b { background: color-mix(in srgb, var(--wall-b, #0f6e8c) 26%, #ffffff); opacity: .55; }
+html:not([data-night]) .launch-today { background: rgba(255, 255, 255, .78); box-shadow: 0 1px 2px rgba(27, 29, 58, .05), 0 10px 28px rgba(27, 29, 58, .07); }
+html:not([data-night]) :is(.launch-weekday, .launch-todos-head, .launch-hint) { color: #575c7e; }
+html:not([data-night]) .launch-next { color: #3b3f62; }
+html:not([data-night]) .launch-todo { color: #1b1d3a; }
+html:not([data-night]) .launch-box { border-color: #8d93b8; }
+html:not([data-night]) .launch-store { box-shadow: 0 1px 2px rgba(27, 29, 58, .05), 0 10px 28px rgba(27, 29, 58, .08); }
+html:not([data-night]) .launch-store:focus-visible { outline-color: #6c4cf5; }
+html:not([data-night]) :is(.launch-app, .plm-lb-app, .plm-lb-folder) { color: #1b1d3a; }
+html:not([data-night]) :is(.launch-name, .plm-lb-name, .plm-lb-fname, .plm-lb-label, .plm-lb-title, .plm-lb-open-head h3) { color: #1b1d3a !important; text-shadow: none; }
+html:not([data-night]) .launch-icon, html:not([data-night]) .plm-lb-icon { box-shadow: 0 3px 8px rgba(27, 29, 58, .14); }
+html:not([data-night]) .launch-icon-library { background: rgba(27, 29, 58, .08) !important; }
+html:not([data-night]) .launch-icon-library svg { color: #1b1d3a; }
+html:not([data-night]) .launch-moving { background: rgba(255, 255, 255, .86); color: #1b1d3a; box-shadow: 0 8px 24px rgba(27, 29, 58, .14); }
+html:not([data-night]) .launch-moving button { background: #1b1d3a; color: #ffffff; }
+html:not([data-night]) :is(.launch-dock > button:focus-visible, .launch-app:focus-visible, .plm-lb-panel button:focus-visible) { outline-color: #6c4cf5; }
+/* The App Library, by day. */
+html:not([data-night]) .plm-lb-close { background: rgba(27, 29, 58, .08); color: #1b1d3a; }
+html:not([data-night]) .plm-launcher .plm-lb-hub, html:not([data-night]) .plm-launcher .plm-lb-panel :is(.plm-lb-hub span, .plm-lb-search), html:not([data-night]) .plm-lb-hint { color: #575c7e !important; }
+html:not([data-night]) .plm-lb-search { background: rgba(255, 255, 255, .82); box-shadow: 0 1px 2px rgba(27, 29, 58, .06); }
+html:not([data-night]) .plm-launcher .plm-lb-inbox { background: rgba(255, 255, 255, .82) !important; color: #1b1d3a !important; }
+html:not([data-night]) .plm-launcher .plm-lb-inbox * { color: #1b1d3a !important; }
+html:not([data-night]) .plm-lb-box { background: rgba(255, 255, 255, .72); box-shadow: 0 1px 2px rgba(27, 29, 58, .05); }
+html:not([data-night]) .plm-lb-more { background: rgba(27, 29, 58, .08); color: #1b1d3a; }
+html:not([data-night]) .plm-lb-get { border-color: rgba(27, 29, 58, .25); }
+html:not([data-night]) .plm-lb-get svg { color: #1b1d3a; }
+html:not([data-night]) .plm-lb-open-shade { background: rgba(244, 245, 251, .6); }
+html:not([data-night]) .plm-lb-open-card { background: rgba(255, 255, 255, .88); box-shadow: 0 20px 50px rgba(27, 29, 58, .16); }
+html:not([data-night]) .plm-lb-edit { background: rgba(27, 29, 58, .08); color: #1b1d3a; }
+html:not([data-night]) .plm-lb-edit[aria-pressed="true"] { background: #1b1d3a; color: #ffffff; }
+/* Search, by day: the light wallpaper with dark words. */
+html:not([data-night]) .hub-search-os { background: color-mix(in srgb, var(--wall-base, #1b1f3b) 8%, #f4f5fb) !important; }
+html:not([data-night]) .hub-search-os-dim { background: rgba(255, 255, 255, .35); }
+html:not([data-night]) .hub-search-os [data-testid="hub-search"] { color: #1b1d3a; }
+html:not([data-night]) .hub-search-os .hub-search-head > svg { color: #575c7e !important; }
+html:not([data-night]) .hub-search-os .hub-search-head input { background: rgba(255, 255, 255, .9); color: #1b1d3a !important; -webkit-text-fill-color: #1b1d3a !important; }
+html:not([data-night]) .hub-search-os .hub-search-head input::placeholder { color: #7a7fa0 !important; }
+html:not([data-night]) .hub-search-os :is(.hub-search-os-cancel, .hub-search-os-hint) { color: #1b1d3a !important; }
+html:not([data-night]) .hub-search-os [data-testid="hub-search-results"] * { color: #1b1d3a !important; }
+html:not([data-night]) .hub-search-os [data-testid="hub-search-results"] [class*="text-slate-"] { color: #575c7e !important; }
+html:not([data-night]) .hub-search-os [data-testid="hub-search-top"] button { background: rgba(255, 255, 255, .8) !important; }
+html:not([data-night]) .hub-search-os [data-testid="hub-search-results"] :is([class*="bg-slate-100"], .bg-white) { background: rgba(255, 255, 255, .85) !important; }
+html:not([data-night]) .hub-search-os [data-testid="hub-search-results"] li button:hover { background: rgba(27, 29, 58, .05); }

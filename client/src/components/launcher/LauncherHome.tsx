@@ -76,6 +76,6 @@ export default function LauncherHome({ apps, onOpen, onLibrary, next, tasks, lef
       <p className="launch-hint">{hold.moving ? "Tap × to remove a plugin." : onArrange ? "Hold a plugin to move it." : "Your whole life is in here."}</p>
       {below && <div className="launch-below">{below}</div>}
     </div>
-    {asking && <RemoveAsk item={asking} dark onCancel={() => setAsking(null)} onRemove={() => { const it = asking; setAsking(null); haptic("success"); it.onRemove?.(); }} />}
+    {asking && <RemoveAsk item={asking} dark={typeof document !== "undefined" && document.documentElement.hasAttribute("data-night")} onCancel={() => setAsking(null)} onRemove={() => { const it = asking; setAsking(null); haptic("success"); it.onRemove?.(); }} />}
   </div>;
 }

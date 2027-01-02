@@ -379,7 +379,15 @@ export function isCard(el: Element, r: { left: number; width: number }, vw: numb
 function isSurface(el: Element, y: number, stripH: number, win: Window): boolean {
   const r = rectOf(el), vw = win.innerWidth, vh = win.innerHeight;
   if (r.width < 2 || r.height < 2) return false;
-  if (pinned(el)) return r.top <= y && (r.width >= vw * 0.6 || r.height >= vh * 0.5);
+  if (pinned(el)) {
+    // A card that scrolls inside a page pinned to the screen (Launcher's Home is one fixed page, and its Plugin Store
+    // card and date card scroll in it) is still a card, not the page: the strip copied the white store card, then the
+    // date card, as they slid up under the clock (the owner, Jan 2, 2027: the white flash at the top in the screen
+    // recording). Only a card that is itself pinned (a dialog, a floating panel) counts as what's drawn there.
+    const own = getComputedStyle(el).position;
+    if (own !== "fixed" && own !== "sticky" && isCard(el, r, vw, win)) return false;
+    return r.top <= y && (r.width >= vw * 0.6 || r.height >= vh * 0.5);
+  }
   if (r.height >= vh * 0.9) return true;
   // Something that starts at the very top of the page (a band, a header that scrolls away), however wide: the strip
   // copies each part across, so a band narrower than the screen is matched where it is and the page beside it.
@@ -687,7 +695,7 @@ export function installClockStrip(): void {
   installed = true;
   if (CHECK) (window as unknown as { __clockStrip?: unknown }).__clockStrip = { measure: () => measureStrip(), error: () => lastError };
   const html = document.documentElement;
-  let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0, burstStart = 0, lastChange = 0;
+  let shown = "", style = "", busy = false, again = false, timer = 0, last = 0, changed = true, seeThrough = false, lastFull = 0, burstStart = 0, lastChange = 0, lastQuick = "";
   // While the page scrolls the strip does only its quick look, at most every quarter second, and never the full look
   // (which restyles the whole page twice): that work on the scroll's own time made scrolling freeze for a moment on
   // iPhone (the owner, Dec 28, 2026). It catches up as soon as the scrolling stops.
@@ -732,12 +740,24 @@ export function installClockStrip(): void {
         lastFull = last;
         changed = false;
         const quick = measureStrip();
+        lastQuick = quick?.background ?? "";
         m = full();
         seeThrough = !!m && !!quick && m.background !== quick.background;
       } else if (seeThrough) {
-        // A screen whose decorations change the color: it keeps the full look's color until the next full look.
-        window.setTimeout(schedule, lastFull + wait + 20 - last);
-        return;
+        // A screen whose decorations change the color: it keeps the full look's color until the next full look,
+        // unless the quick look sees another screen than the last one did (a page opening over Launcher's Home): then
+        // the full look is taken now, not up to a quarter second later (the owner, Jan 2, 2027: the strip kept Home's
+        // colour for half a second over Arise Intelligence).
+        const quick = scrolling() ? null : measureStrip();
+        if (!quick || quick.background === lastQuick) {
+          window.setTimeout(schedule, lastFull + wait + 20 - last);
+          return;
+        }
+        lastQuick = quick.background;
+        lastFull = last;
+        changed = false;
+        m = full();
+        seeThrough = !!m && m.background !== quick.background;
       } else {
         m = measureStrip();
         if (changed) window.setTimeout(schedule, lastFull + wait + 20 - last); // the full look follows shortly
@@ -790,9 +810,24 @@ export function installClockStrip(): void {
     run();
     if (pending) timer = pending;
   };
+  // Every frame for the first moments after the screen starts changing (the owner, Jan 2, 2027, a screen recording:
+  // opening Arise Intelligence, the strip kept Home's colour for half a second over the new page, then snapped).
+  // A page that slides or fades in changes nothing the observers see while it moves, and the looks above were booked
+  // 90ms or more apart, so the one that saw the new page could come late. Now the strip looks again on each frame
+  // until the change has settled (at most FOLLOW_MS after it began), so it turns with the page. A screen that keeps
+  // changing (a game) gets this only at the start of each burst, as before.
+  const FOLLOW_MS = 700;
+  let followRaf = 0;
+  const follow = () => {
+    followRaf = 0;
+    if (document.hidden) return;
+    if (!scrolling() && !busy) { const pending = timer; run(); if (pending) timer = pending; }
+    if (Date.now() - burstStart < FOLLOW_MS) followRaf = requestAnimationFrame(follow);
+  };
   const change = () => {
     const now = Date.now();
     if (now - lastChange > 1000) burstStart = now;
+    if (!followRaf && now - burstStart < FOLLOW_MS) followRaf = requestAnimationFrame(follow);
     // Only in the first moments after something starts changing, so a screen that changes all the time (a game) isn't
     // measured every frame.
     if (now - lastChange > 120) confirmFrom = now;

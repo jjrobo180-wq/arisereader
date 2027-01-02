@@ -9,13 +9,15 @@
 // Env: MODE=day|night, PART=life-sections|family-sections|work-tabs|life-plugins|work-plugins, SHARD, SHARDS, OUT.
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
-import { webkit, devices, type BrowserContext, type Page } from "playwright";
+import { webkit, chromium, devices, type BrowserContext, type Page } from "playwright";
 import { FAMILY_SECTIONS } from "../shared/familyHub";
 import { HUB_TABS } from "../shared/teacherHub";
 import { pluginsFor } from "../shared/pluginStore";
 import { familySafetySample } from "./familySafetySample";
 
 const MODE = process.env.MODE === "day" ? "day" : "night";
+// LOOK=launcher (or any menu look): every page in that phone look instead of the plain one, in both hubs.
+const LOOK = process.env.LOOK || "";
 const PART = process.env.PART || "life-sections";
 const SHARD = Number(process.env.SHARD || 0), SHARDS = Math.max(1, Number(process.env.SHARDS || 1));
 const OUT = process.env.OUT || "audit";
@@ -43,7 +45,7 @@ const crashes: string[] = [], consoleErrors: string[] = [], clientErrors: string
 
 async function serve(ctx: BrowserContext) {
   let saved = structuredClone(base);
-  saved.family = { ...saved.family, sections: Object.fromEntries(LIFE.map((s) => [s, true])), layout: { ...(saved.family.layout || {}), lookAt: "2030-01-01T00:00:00.000Z" } };
+  saved.family = { ...saved.family, sections: Object.fromEntries(LIFE.map((s) => [s, true])), layout: { ...(saved.family.layout || {}), ...(LOOK ? { menuLook: LOOK, theme: "classic", night: MODE === "night" } : {}), lookAt: "2030-01-01T00:00:00.000Z" } };
   // Every WorkHub tab switched on, so each one can be opened (the App Store ones are off until added).
   let work: unknown = PART === "work-tabs" ? { tabsV2: true, visibleTabs: Object.fromEntries(WORK.map((t) => [t, true])) } : {};
   let updatedAt = "2026-11-13T16:23:15.371Z", workAt = "2026-11-13T16:23:15.371Z";
@@ -169,13 +171,14 @@ const closeIntro = async (page: Page) => {
   }
 };
 
-const browser = await webkit.launch();
+// BROWSER=chromium runs it where WebKit can't be installed (the same pages, Chrome's engine).
+const browser = await (process.env.BROWSER === "chromium" ? chromium : webkit).launch();
 const { defaultBrowserType: _e, ...size } = devices["iPhone 14"] as Record<string, unknown>;
 const ctx = await browser.newContext({ ...size, serviceWorkers: "block", timezoneId: "America/Chicago" });
 await serve(ctx);
 const session = Buffer.from(JSON.stringify({ user, token: "test-token" })).toString("base64");
 await ctx.addCookies([{ name: "arise_session", value: session, domain: "arisetodo.com", path: "/" }]);
-await ctx.addInitScript(([s, night]) => {
+await ctx.addInitScript(([s, night, look]) => {
   try {
     localStorage.setItem("arise_session_backup", s as string);
     for (const k of ["arise-walkthrough-v1:1", "arise-duo-setup-v2:1", "arise-getting-started:1", "arise-all-access-popup:1"]) localStorage.setItem(k, "1");
@@ -184,9 +187,9 @@ await ctx.addInitScript(([s, night]) => {
     const v = night ? "1" : "0";
     localStorage.setItem("arise-night-auto", "0");
     localStorage.setItem("arise-night", v); localStorage.setItem("arise-todo-night", v); localStorage.setItem("arise-hub-night", v);
-    localStorage.setItem("arise-shared-look", JSON.stringify({ theme: "classic", night, at: "2030-01-01T00:00:00.000Z" }));
+    localStorage.setItem("arise-shared-look", JSON.stringify({ theme: "classic", night, ...(look ? { menuLook: look } : {}), at: "2030-01-01T00:00:00.000Z" }));
   } catch { /* fine */ }
-}, [session, MODE === "night"] as const);
+}, [session, MODE === "night", LOOK] as const);
 await ctx.addInitScript({ content: "window.__name = function (f) { return f; };" });
 let page = await ctx.newPage();
 const watch = (p: Page) => {
@@ -248,7 +251,7 @@ for (const it of items) {
     }
     const seen = await look(page, MODE === "night");
     const file = `${it.name.replace(/[^\w-]+/g, "_")}.jpg`;
-    await page.screenshot({ path: `${OUT}/shots/${MODE}-${file}`, type: "jpeg", quality: 55, scale: "css" }).catch(() => {});
+    await page.screenshot({ path: `${OUT}/shots/${MODE}${LOOK ? `-${LOOK}` : ""}-${file}`, type: "jpeg", quality: 55, scale: "css" }).catch(() => {});
     const r = { ...it, mode: MODE, opened, note, shot: `${MODE}-${file}`, ...seen, crashes: crashes.slice(c0), consoleErrors: consoleErrors.slice(e0), clientErrors: clientErrors.slice(k0) };
     results.push(r);
     const bad = r.crashes.length || r.clientErrors.length || seen.snag;

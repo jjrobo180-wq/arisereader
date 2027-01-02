@@ -1,0 +1,48 @@
+// The owner, Jan 2, 2027 (two screen recordings and a screenshot): "random color changes as if it's a kindle trying to
+// load the color to match … I want a final extreme fix for any inconsistent discolors … in dark and light mode", the
+// flicker at the top when Arise Intelligence opens, Recents from the Plugin Store going back to the store, and a black
+// box in the top right of Today in history. Each was reproduced in the iPhone build (script/fullAudit.ts' setup with
+// VITE_IPHONE_CHECK=1) before it was fixed; these keep the fixes in place.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (p: string) => readFileSync(p, "utf8");
+
+test("Launcher follows day and night: a light wallpaper by day, the dark one at night", () => {
+  const css = read("client/src/launcher.css");
+  // Day: the wallpaper, the date card and the words are light-on-dark no more.
+  assert.match(css, /html:not\(\[data-night\]\) :is\(\.launch-wall, \.plm-lb-wall\) \{ background: color-mix\(in srgb, var\(--wall-base, #1b1f3b\) 8%, #f4f5fb\); \}/);
+  assert.match(css, /html:not\(\[data-night\]\) \.launch-today \{ background: rgba\(255, 255, 255, \.78\)/);
+  assert.match(css, /html:not\(\[data-night\]\) :is\(\.launch-name, \.plm-lb-name, \.plm-lb-fname, \.plm-lb-label, \.plm-lb-title, \.plm-lb-open-head h3\) \{ color: #1b1d3a !important; text-shadow: none; \}/);
+  // The App Library and search follow too.
+  assert.match(css, /html:not\(\[data-night\]\) \.plm-lb-box \{/);
+  assert.match(css, /html:not\(\[data-night\]\) \.hub-search-os \{ background: color-mix/);
+  // Night keeps the dark wallpaper and the glass store card.
+  assert.match(css, /\.launch-wall, \.plm-lb-wall \{ position: absolute; inset: 0; overflow: hidden; background: var\(--wall-base, #1b1f3b\);/);
+  assert.match(css, /\[data-phone-night\] \.launch-store \{ background: rgba\(30, 33, 64, \.88\)/);
+  // The remove prompt is light by day, dark at night.
+  assert.match(read("client/src/components/launcher/LauncherHome.tsx"), /<RemoveAsk item=\{asking\} dark=\{typeof document !== "undefined" && document\.documentElement\.hasAttribute\("data-night"\)\}/);
+});
+
+test("a card scrolling inside a page pinned to the screen doesn't paint the strip behind the clock", () => {
+  const src = read("client/src/lib/clockStrip.ts");
+  assert.match(src, /if \(own !== "fixed" && own !== "sticky" && isCard\(el, r, vw, win\)\) return false;\n    return r\.top <= y && \(r\.width >= vw \* 0\.6 \|\| r\.height >= vh \* 0\.5\);/);
+});
+
+test("the strip behind the clock turns with a page that slides in, frame by frame", () => {
+  const src = read("client/src/lib/clockStrip.ts");
+  assert.match(src, /const FOLLOW_MS = 700;/);
+  assert.match(src, /if \(!followRaf && now - burstStart < FOLLOW_MS\) followRaf = requestAnimationFrame\(follow\);/);
+  // On a screen whose decorations change the colour, another screen seen by the quick look takes the full look now.
+  assert.match(src, /if \(!quick \|\| quick\.background === lastQuick\) \{\n\s+window\.setTimeout\(schedule, lastFull \+ wait \+ 20 - last\);\n\s+return;\n\s+\}\n\s+lastQuick = quick\.background;/);
+});
+
+test("Today in history's blurred photo reaches both edges (images are capped at 100% wide)", () => {
+  assert.match(read("client/src/components/family-hub/TodayInHistory.tsx"), /\.hsw-contain \.hsw-blur\{inset:-10%;width:120%;height:120%;max-width:none;max-height:none;/);
+});
+
+test("a plugin picked in Recents opens in front of the Plugin Store, in every hub", () => {
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /items=\{withRemove\(phoneItems\)\.map\(\(it\) => it\.id === "app-store" \? it : \{ \.\.\.it, onClick: \(\) => \{ setStore\(false\); setCustomizing\(false\); setSearching\(false\); setYouOpen\(false\); setLookMenu\(false\); it\.onClick\(\); \} \}\)\}/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /items=\{phoneLookItems\.map\(\(it\) => it\.id === "app-store" \|\| it\.id === "store" \? it : \{ \.\.\.it, onClick: \(\) => \{ setStore\(false\); setStoreOpenApp\(null\); it\.onClick\(\); \} \}\)\}/);
+});

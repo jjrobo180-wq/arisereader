@@ -2809,7 +2809,7 @@ function TeacherHubPage() {
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
-      {canUseHub && loaded && !loadError && !needsPlan && <PluginSwitcherHost hub="work" storeKey={space ? `work:${space.id}` : "work"} items={phoneLookItems} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />}
+      {canUseHub && loaded && !loadError && !needsPlan && <PluginSwitcherHost hub="work" storeKey={space ? `work:${space.id}` : "work"} items={phoneLookItems.map((it) => it.id === "app-store" || it.id === "store" ? it : { ...it, onClick: () => { setStore(false); setStoreOpenApp(null); it.onClick(); } })} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />}
       {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
         home={group.id === "home" && !store} tasks={tab === "tasks" && !store} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}

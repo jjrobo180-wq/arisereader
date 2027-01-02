@@ -311,7 +311,7 @@ const HSW_CSS = `
 .hsw-pic img{position:absolute;opacity:0;transition:opacity .4s ease}
 .hsw-pic.is-in img{opacity:1}
 .hsw-cover .hsw-img{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
-.hsw-contain .hsw-blur{inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(36px) saturate(1.2) brightness(.5);transform:translateZ(0)}
+.hsw-contain .hsw-blur{inset:-10%;width:120%;height:120%;max-width:none;max-height:none;object-fit:cover;filter:blur(36px) saturate(1.2) brightness(.5);transform:translateZ(0)}
 .hsw-contain .hsw-img{left:50%;transform:translateX(-50%);width:min(76%,360px);object-fit:contain;filter:drop-shadow(0 14px 30px rgba(0,0,0,.5))}
 .hsw-none{display:grid;place-items:center;background:radial-gradient(120% 80% at 20% 15%,color-mix(in srgb,var(--hsw-tone) 65%,#000),#0b0b10 75%)}
 .hsw-none span{margin-top:-60%;font-size:clamp(72px,24vw,120px);font-weight:800;letter-spacing:-.04em;color:rgba(255,255,255,.14);font-variant-numeric:tabular-nums}

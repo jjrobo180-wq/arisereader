@@ -2462,7 +2462,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople, familyInvite
     {/* Now Playing and the plugin switcher (shared/hubMultitask.ts), in LifeHub and FamilyHub. */}
     <NowPlayingBar shown={audioSection === shown && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store ? shown : ""} tabs={!!tabBar}
       onOpen={(s) => { closeApps(); setStore(false); setAddMenu(false); goSection(s as FamilySection); }} />
-    <PluginSwitcherHost hub="life" storeKey={familySpace ? "family" : space === "life" ? "life" : `life:${space}`} items={withRemove(phoneItems)} openId={shown !== "home" ? shown : null} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />
+    {/* A plugin picked in Recents opens in front: the Plugin Store (or search, Customize, You) used to stay on top of it,
+        so tapping a recent from the store seemed to go nowhere (the owner, Jan 2, 2027). */}
+    <PluginSwitcherHost hub="life" storeKey={familySpace ? "family" : space === "life" ? "life" : `life:${space}`} items={withRemove(phoneItems).map((it) => it.id === "app-store" ? it : { ...it, onClick: () => { setStore(false); setCustomizing(false); setSearching(false); setYouOpen(false); setLookMenu(false); it.onClick(); } })} openId={shown !== "home" ? shown : null} open={switcherOpen} onClose={() => setSwitcherOpen(false)} night={night} />
     {tabBar && !osOn && <PhoneTabBar onSwitcher={() => { setAddMenu(false); setSwitcherOpen(true); }} name={user.displayName || user.username || ""}
       home={shown === "home" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store} tasks={shown === "tasks" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store}
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
