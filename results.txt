@@ -1,0 +1,24 @@
+iphone: gallery open: false; menu: 
+iphone: rows: 
+iphone: FAILED locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('store-tab-premium')
+
+iphone: page errors: none
+desktop: gallery open: true; menu: Home / Games / Premium / Categories / Added 27
+desktop: rows: Picked by Arise | Games | Start a streak you'll keep | At home | Feel good | Get work done
+desktop: Premium shelves: Premium Plugins by Arise | History | Goals | WorkHub Essentials | Health trackers | Daily reads | Sleep & Standby | Learning apps
+desktop: Game shelves: Open worlds | Action and adventure | Road trip | Board classics | Quick games | Brain battles | Cards and dice | Word games | Math and trivia
+desktop: categories: Premium plugins, Arise Arcade, History, Family, Everyday tools, Health & wellness, Kitchen, Money & home, School & study, Work & planning, Checklists, Fun & inspiration, Teaching, Packs, Templates, Marketplace, Connections
+desktop: School & study: Flashcards | Essay Outliner | Study Guide | Vocabulary Builder
+desktop: search "final grade": 1 result [Final Grade Calculator]
+desktop: search "gift dates": 1 result [Gifts & Dates]
+desktop: search "docs": 2 results [Arise Docs | Account sync]
+desktop: search "podcast": 1 result [Arise Podcasts]
+desktop: search "health lite": No match []
+desktop: search "period": 3 results [Period Tracker | Periodic Table | New grading period]
+desktop: cleared: search empty true, back to the page true
+desktop: detail: Final Grade Calculator · Mini plugin, in School & study
+desktop: Escape: detail closed true, search cleared true, gallery still open true
+desktop: sideways scroll: none
+desktop: page errors: none
