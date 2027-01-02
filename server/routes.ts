@@ -95,7 +95,12 @@ import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
-import { applyKindle, registerKindleRoutes, type KindleAction } from "./kindle";
+import { applyKindle, kindleData, localTime as kindleLocalTime, registerKindleRoutes, type KindleAction } from "./kindle";
+import { alexaOAuth } from "./alexaOAuth";
+import { alexaZone, fetchAmazonCert, registerAlexaSkill, requestChecker } from "./alexaSkill";
+import { pottyLogFromKindle } from "../shared/pro/potty/kindle";
+import { cleanKindle } from "../shared/kindleSettings";
+import { mainBottle } from "../shared/waterBottles";
 import { hookCaller, kindleConnect } from "./kindleLink";
 import { fetchImageBytes, publicHost } from "./newsStoryPhotos";
 import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
@@ -1775,28 +1780,29 @@ export async function registerRoutes(
     },
   });
   kindleLink.registerApi(app, authMiddleware);
+  // Potty Training's own saved data, changed and saved like the phone's save, so the other parent hears about it
+  // (pottySync.ts) and the phone's reminder notification follows the timer. The Kindle's Potty box and Alexa use it.
+  const pottyChange = async (userId: number, fn: (before: unknown) => ReturnType<typeof pottyLogFromKindle>, editorId: number) => {
+    const path = `${userId}/apps/${POTTY_APP}.json`;
+    const raw = await userDocStore.read(path).catch(() => null);
+    let before: unknown = null;
+    try { before = raw ? JSON.parse(raw).data ?? null : null; } catch { before = null; }
+    const out = fn(before);
+    if ("error" in out) return { ok: false, message: out.error };
+    await userDocStore.write(path, JSON.stringify({ data: out.data, updatedAt: new Date().toISOString() }));
+    void Promise.resolve(pottyWatcher({ app: POTTY_APP, ownerId: userId, editorId, before, after: out.data })).catch((e) => console.error("[kindle] potty news:", e?.message));
+    const was = cleanPottyData(before).timer, t = out.data.timer;
+    if (out.data.notify && pottyTimers && JSON.stringify(was) !== JSON.stringify(t)) {
+      const kidName = t ? out.data.kids.find((k) => k.id === t.kid)?.name || "" : "";
+      void pottyTimers.sync(userId, t ? { kid: t.kid, kidName, endAt: t.endAt, minutes: t.minutes } : { clear: true }).catch(() => {});
+    }
+    return { ok: true, message: out.message, created: out.created };
+  };
   registerKindleRoutes(app, {
     connect: kindleLink,
     // The Potty box (shared/pro/potty/kindle.ts): Potty Training's own saved data, changed and saved like the phone's
     // save, so the other parent hears about it (pottySync.ts) and the phone's reminder notification follows the timer.
-    potty: {
-      change: async (userId, fn, editorId) => {
-        const path = `${userId}/apps/${POTTY_APP}.json`;
-        const raw = await userDocStore.read(path).catch(() => null);
-        let before: unknown = null;
-        try { before = raw ? JSON.parse(raw).data ?? null : null; } catch { before = null; }
-        const out = fn(before);
-        if ("error" in out) return { ok: false, message: out.error };
-        await userDocStore.write(path, JSON.stringify({ data: out.data, updatedAt: new Date().toISOString() }));
-        void Promise.resolve(pottyWatcher({ app: POTTY_APP, ownerId: userId, editorId, before, after: out.data })).catch((e) => console.error("[kindle] potty news:", e?.message));
-        const was = cleanPottyData(before).timer, t = out.data.timer;
-        if (out.data.notify && pottyTimers && JSON.stringify(was) !== JSON.stringify(t)) {
-          const kidName = t ? out.data.kids.find((k) => k.id === t.kid)?.name || "" : "";
-          void pottyTimers.sync(userId, t ? { kid: t.kid, kidName, endAt: t.endAt, minutes: t.minutes } : { clear: true }).catch(() => {});
-        }
-        return { ok: true, message: out.message, created: out.created };
-      },
-    },
+    potty: { change: pottyChange },
     signIn: (req, username, password) => new Promise((resolve, reject) => {
       let status = 200;
       const res: any = { status: (n: number) => { status = n; return res; }, set: () => res, json: (body: any) => { resolve({ status, body }); return res; } };
@@ -1818,6 +1824,62 @@ export async function registerRoutes(
         bytes: (id, photoId) => photoBytes(id, kindlePhotoDeps(), photoId),
       },
     },
+  });
+  // Alexa (the owner, Jan 2, 2027): account linking at /oauth/alexa/* (server/alexaOAuth.ts) and the skill at
+  // POST /api/alexa (server/alexaSkill.ts). It works in LifeHub or FamilyHub (chosen when linking), never WorkHub.
+  // Set ALEXA_SKILL_ID, ALEXA_CLIENT_ID, ALEXA_CLIENT_SECRET (and ALEXA_REDIRECT_URIS if Amazon shows other addresses).
+  const alexaLink = alexaOAuth({
+    store: { get: (k) => storage.getSetting(k).then((v: any) => v || ""), set: (k, v) => storage.upsertSetting(k, v) },
+    signIn: (req, username, password) => new Promise((resolve, reject) => {
+      let status = 200;
+      const res: any = { status: (n: number) => { status = n; return res; }, set: () => res, json: (body: any) => { resolve({ status, body }); return res; } };
+      handleLogin(Object.create(req, { body: { value: { username, password } } }), res).catch(reject);
+    }),
+    session: (token) => storage.getSessionOrThrow(token), endSession: (token) => storage.deleteSession(token), link: tvLink,
+    clientId: process.env.ALEXA_CLIENT_ID || "", clientSecret: process.env.ALEXA_CLIENT_SECRET || "",
+    extraRedirects: String(process.env.ALEXA_REDIRECT_URIS || "").split(",").map((x) => x.trim()).filter(Boolean),
+  });
+  alexaLink.register(app, authMiddleware);
+  const kindleAppPath = (userId: number) => `${userId}/apps/kindle.json`;
+  registerAlexaSkill(app, requestChecker({ fetchCert: fetchAmazonCert, skillId: process.env.ALEXA_SKILL_ID || "" }), {
+    resolve: (t) => alexaLink.resolve(t),
+    name: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "").split(" ")[0].slice(0, 40); },
+    readHub: async (id, hub) => (hub === "family" ? (await readFamilyWorkspace(id).catch(() => null))?.workspace : (await readTodoWorkspace(id).catch(() => null))?.workspace) || null,
+    changeHub: (id, hub, a, day) => (hub === "family" ? hubScreens.changeFamily(id, a, day) : hubScreens.changeLife(id, a, day)),
+    kindle: {
+      announce: (id, by, text) => kindleLink.voice.announce(id, by, text),
+      press: (id, name) => kindleLink.voice.press(id, name),
+      buttons: (id) => kindleLink.voice.buttons(id),
+      addTimer: async (id, label, minutes, now) => {
+        const raw = await userDocStore.read(kindleAppPath(id)).catch(() => null);
+        let before: unknown = null;
+        try { before = raw ? JSON.parse(raw).data ?? null : null; } catch { before = null; }
+        const k = cleanKindle(before);
+        const timer = { id: `a${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, label: label.slice(0, 40), ends: new Date(now + minutes * 60_000).toISOString() };
+        const next = { ...k, timers: [...k.timers.filter((t) => Date.parse(t.ends) > now), timer].slice(-6) };
+        if (!next.cards.some((c) => c.id === "timers" && c.on)) next.cards = next.cards.map((c) => (c.id === "timers" ? { ...c, on: true } : c));
+        await userDocStore.write(kindleAppPath(id), JSON.stringify({ data: next, updatedAt: new Date().toISOString() }));
+        return true;
+      },
+    },
+    potty: {
+      read: async (id) => { const raw = await userDocStore.read(`${id}/apps/${POTTY_APP}.json`).catch(() => null); try { return raw ? cleanPottyData(JSON.parse(raw).data ?? null) : null; } catch { return null; } },
+      log: (id, kid, kind, by, now) => pottyChange(id, (before) => pottyLogFromKindle(before, { kid, kind, now, by, id: `al${now.toString(36)}${Math.random().toString(36).slice(2, 6)}` }), id),
+    },
+    water: {
+      bottleMl: async (id) => { const f: any = await createSupabaseFitStore().get(id).catch(() => null); return Number(mainBottle(f?.bottles)?.ml) || 0; },
+      add: async (id, ml, day) => {
+        const store = createSupabaseFitStore();
+        const f: any = await store.get(id).catch(() => null);
+        if (!f || typeof f !== "object") return null;
+        const water = { ...(f.water || {}), [day]: Math.max(0, Math.round((Number(f.water?.[day]) || 0) + ml)) };
+        await store.set(id, { ...f, water });
+        return { totalMl: water[day], goalMl: Number(f.profile?.waterGoalMl) || 2500, oz: f.profile?.units !== "kg" };
+      },
+    },
+    zone: alexaZone,
+    localTime: kindleLocalTime,
+    kindleData: (hub, ws, day) => kindleData(hub, ws, day),
   });
   // Todo Super App's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.

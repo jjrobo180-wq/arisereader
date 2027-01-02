@@ -1,0 +1,56 @@
+{
+  "manifest": {
+    "publishingInformation": {
+      "locales": {
+        "en-US": {
+          "name": "Arise To Do",
+          "summary": "Your Arise To Do lists, calendar, water, potty training and Kindle fridge screen, by voice.",
+          "description": "Link your Arise To Do account to add to your shopping list and to-dos, hear what's on your list and what's next today, log water and potty training trips, start timers and announce messages on your Kindle fridge screen, and press your Home buttons.",
+          "examplePhrases": [
+            "Alexa, ask arise to do to add milk to the list",
+            "Alexa, ask arise to do what's next",
+            "Alexa, tell arise to do to announce dinner's ready"
+          ],
+          "keywords": [
+            "to do",
+            "shopping list",
+            "family",
+            "calendar",
+            "water",
+            "potty training",
+            "kindle"
+          ],
+          "smallIconUri": "https://arisetodo.com/icon-108.png",
+          "largeIconUri": "https://arisetodo.com/icon-512.png"
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": [
+        "US"
+      ],
+      "category": "ORGANIZERS_AND_ASSISTANTS",
+      "testingInstructions": "Link an Arise To Do account (a test account is in the certification notes). Then try: add milk to the list; what's on my list; what's next; log a bottle of water."
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": true,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false,
+      "locales": {
+        "en-US": {
+          "privacyPolicyUrl": "https://arisetodo.com/privacy/",
+          "termsOfUseUrl": "https://arisetodo.com/terms/"
+        }
+      }
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://arisetodo.com/api/alexa",
+          "sslCertificateType": "Trusted"
+        }
+      }
+    }
+  }
+}

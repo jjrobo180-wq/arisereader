@@ -463,6 +463,39 @@ export function kindleConnect(deps: ConnectDeps) {
     return ok;
   }
 
+  /* ---- by voice (server/alexaSkill.ts): announce on every Kindle this person is on, and press a Home button by name ---- */
+  const devicesOf = async (userId: number): Promise<{ hash: string }[]> => {
+    const out: { hash: string }[] = [];
+    for (const hash of await readMine(userId)) {
+      const d = await readDev(hash);
+      if (d && (d.owner === userId || d.people.some((p) => p.id === userId))) out.push({ hash });
+    }
+    return out;
+  };
+  const voice = {
+    /** How many Kindles got it (0: not on a Kindle yet; -1: too many lately). */
+    async announce(userId: number, by: string, text: string): Promise<number> {
+      const t = text.replace(/\s+/g, " ").trim().slice(0, 200);
+      if (!t) return 0;
+      if (!sendOk(`send:${userId}`)) return -1;
+      const id = randomBytes(6).toString("hex");
+      let n = 0;
+      for (const x of await devicesOf(userId)) { await changeDev(x.hash, (d) => announce(d, t, by.slice(0, 40), now(), id)); n++; }
+      return n;
+    },
+    /** The Home buttons' names, for telling someone what they can say. */
+    async buttons(userId: number): Promise<string[]> { return (await readConf(userId)).buttons.map((b) => b.name); },
+    async press(userId: number, name: string): Promise<"ok" | "failed" | "missing" | "slow"> {
+      const want = name.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\b(the|my|a)\b/g, "").replace(/\s+/g, " ").trim();
+      const buttons = (await readConf(userId)).buttons;
+      const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\b(the|my|a)\b/g, "").replace(/\s+/g, " ").trim();
+      const b = buttons.find((x) => norm(x.name) === want) || (want ? buttons.find((x) => norm(x.name).includes(want) || want.includes(norm(x.name))) : undefined);
+      if (!b) return "missing";
+      if (!pressOk(`press:voice:${userId}`)) return "slow";
+      return (await press(b)) ? "ok" : "failed";
+    },
+  };
+
   /* ---- the phone side ---- */
   function registerApi(app: Express, auth: any): void {
     const P = "/api/kindle-link";
@@ -676,7 +709,7 @@ export function kindleConnect(deps: ConnectDeps) {
     });
   }
 
-  return { prepare, decorate, preview, routes, registerApi, signInQr, signedOut };
+  return { prepare, decorate, preview, routes, registerApi, signInQr, signedOut, voice };
 }
 
 /* ---------------- calling a button's address (SSRF-safe) ---------------- */

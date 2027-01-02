@@ -1,0 +1,361 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "arise to do",
+      "intents": [
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AddToListIntent",
+          "slots": [
+            {
+              "name": "item",
+              "type": "AMAZON.SearchQuery"
+            },
+            {
+              "name": "listName",
+              "type": "ListName"
+            }
+          ],
+          "samples": [
+            "add {item}",
+            "add {item} to the list",
+            "add {item} to my list",
+            "add {item} to the shopping list",
+            "add {item} to my {listName}",
+            "add {item} to the {listName}",
+            "put {item} on the list",
+            "put {item} on my {listName}",
+            "we need {item}",
+            "we're out of {item}"
+          ]
+        },
+        {
+          "name": "ReadListIntent",
+          "slots": [
+            {
+              "name": "listName",
+              "type": "ListName"
+            }
+          ],
+          "samples": [
+            "what's on my list",
+            "what's on the list",
+            "what's on my {listName}",
+            "what's on the {listName}",
+            "read my {listName}",
+            "read the {listName}",
+            "what do we need",
+            "what do I have to do"
+          ]
+        },
+        {
+          "name": "WhatsNextIntent",
+          "samples": [
+            "what's next",
+            "what's next today",
+            "what's coming up",
+            "what's my day look like",
+            "what do I have today",
+            "what's on my calendar",
+            "what's on the calendar"
+          ]
+        },
+        {
+          "name": "AnnounceIntent",
+          "slots": [
+            {
+              "name": "message",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "announce {message}",
+            "to announce {message}",
+            "announce on the kindle {message}",
+            "tell everyone {message}",
+            "put up {message} on the kindle"
+          ]
+        },
+        {
+          "name": "LogWaterIntent",
+          "slots": [
+            {
+              "name": "amount",
+              "type": "WaterAmount"
+            },
+            {
+              "name": "number",
+              "type": "AMAZON.NUMBER"
+            },
+            {
+              "name": "unit",
+              "type": "WaterUnit"
+            }
+          ],
+          "samples": [
+            "I drank {amount}",
+            "I drank {amount} of water",
+            "I drank {number} {unit}",
+            "I drank {number} {unit} of water",
+            "log {amount} of water",
+            "log {number} {unit} of water",
+            "log {number} {unit}",
+            "add {number} {unit} of water",
+            "I finished {amount}",
+            "log water"
+          ]
+        },
+        {
+          "name": "PottyLogIntent",
+          "slots": [
+            {
+              "name": "child",
+              "type": "AMAZON.FirstName"
+            },
+            {
+              "name": "what",
+              "type": "PottyWhat"
+            }
+          ],
+          "samples": [
+            "{child} just {what}",
+            "{child} went {what}",
+            "log {what} for {child}",
+            "log a {what} for {child}",
+            "{child} {what} on the potty",
+            "log {what}"
+          ]
+        },
+        {
+          "name": "StartTimerIntent",
+          "slots": [
+            {
+              "name": "duration",
+              "type": "AMAZON.DURATION"
+            },
+            {
+              "name": "minutes",
+              "type": "AMAZON.NUMBER"
+            },
+            {
+              "name": "label",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "start a {duration} timer",
+            "start a timer for {duration}",
+            "set a {duration} timer on the kindle",
+            "start a {minutes} minute timer",
+            "start a {duration} timer for {label}"
+          ]
+        },
+        {
+          "name": "HomeButtonIntent",
+          "slots": [
+            {
+              "name": "button",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "run {button}",
+            "press {button}",
+            "turn on {button}",
+            "do {button}",
+            "start {button}"
+          ]
+        }
+      ],
+      "types": [
+        {
+          "name": "ListName",
+          "values": [
+            {
+              "name": {
+                "value": "shopping",
+                "synonyms": [
+                  "shopping list",
+                  "grocery",
+                  "grocery list",
+                  "groceries"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "to do",
+                "synonyms": [
+                  "to-do",
+                  "to do list",
+                  "to-do list",
+                  "todo",
+                  "tasks",
+                  "task list"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WaterAmount",
+          "values": [
+            {
+              "name": {
+                "value": "bottle",
+                "synonyms": [
+                  "a bottle",
+                  "my bottle",
+                  "full bottle",
+                  "a full bottle"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "half",
+                "synonyms": [
+                  "half a bottle",
+                  "half bottle",
+                  "half my bottle"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "cup",
+                "synonyms": [
+                  "a cup",
+                  "a glass",
+                  "glass"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "WaterUnit",
+          "values": [
+            {
+              "name": {
+                "value": "ounces",
+                "synonyms": [
+                  "ounce",
+                  "oz"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "cups",
+                "synonyms": [
+                  "cup",
+                  "glasses",
+                  "glass"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "bottles",
+                "synonyms": [
+                  "bottle"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "milliliters",
+                "synonyms": [
+                  "ml",
+                  "milliliter"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "liters",
+                "synonyms": [
+                  "liter",
+                  "litre",
+                  "litres"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PottyWhat",
+          "values": [
+            {
+              "name": {
+                "value": "pee",
+                "synonyms": [
+                  "peed",
+                  "pee pee",
+                  "wee",
+                  "weed",
+                  "number one",
+                  "went pee"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "poop",
+                "synonyms": [
+                  "pooped",
+                  "poo",
+                  "pooed",
+                  "number two",
+                  "went poop",
+                  "bm"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "tried",
+                "synonyms": [
+                  "try",
+                  "sat",
+                  "sat on the potty",
+                  "tried the potty"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "accident",
+                "synonyms": [
+                  "had an accident",
+                  "wet",
+                  "oops"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
