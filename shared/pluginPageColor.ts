@@ -25,3 +25,20 @@ export function looksLikePage(box: { width: number; height: number; top: number;
   return isSolid(box.bg) && box.width >= room.width - 2 && box.top <= room.top + 220 && box.height >= Math.min(240, room.screen * 0.3);
 }
 
+
+/** How light a color is, 0 (black) to 1 (white); -1 when it can't be read. */
+export function lightness(color: string | null | undefined): number {
+  const c = (color ?? "").trim().toLowerCase();
+  let rgb: number[] | null = null;
+  const m = c.match(/^rgba?\(([^)]+)\)$/);
+  if (m) rgb = m[1].split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number);
+  const h = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})/);
+  if (!rgb && h) { const x = h[1].length === 3 ? h[1].split("").map((d) => d + d).join("") : h[1]; rgb = [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16)); }
+  if (!rgb || rgb.some((v) => !Number.isFinite(v))) return -1;
+  return (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+}
+/** Whether a plugin page's color may be painted behind it: at night never a light one (the owner, Jan 2, 2027: a plugin
+ *  page left white at night turned the whole screen, clock strip and all, white; "I want a final extreme fix for any
+ *  inconsistent discolors … in dark and light mode"). A light box in a night hub is a piece the night colors missed,
+ *  not the plugin's page color. */
+export const mayPaint = (color: string | null | undefined, night: boolean) => isSolid(color) && (!night || lightness(color) < 0.5);

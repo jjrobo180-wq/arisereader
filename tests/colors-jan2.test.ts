@@ -46,3 +46,16 @@ test("a plugin picked in Recents opens in front of the Plugin Store, in every hu
   assert.match(read("client/src/pages/AriseTodo.tsx"), /items=\{withRemove\(phoneItems\)\.map\(\(it\) => it\.id === "app-store" \? it : \{ \.\.\.it, onClick: \(\) => \{ setStore\(false\); setCustomizing\(false\); setSearching\(false\); setYouOpen\(false\); setLookMenu\(false\); it\.onClick\(\); \} \}\)\}/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /items=\{phoneLookItems\.map\(\(it\) => it\.id === "app-store" \|\| it\.id === "store" \? it : \{ \.\.\.it, onClick: \(\) => \{ setStore\(false\); setStoreOpenApp\(null\); it\.onClick\(\); \} \}\)\}/);
 });
+
+test("a plugin page's light colour is never painted over a hub at night, and the hook doesn't read back its own paint", async () => {
+  const { mayPaint, lightness } = await import("../shared/pluginPageColor");
+  assert.equal(mayPaint("rgb(255, 255, 255)", true), false, "white at night: a piece the night colours missed");
+  assert.equal(mayPaint("rgb(25, 25, 25)", true), true);
+  assert.equal(mayPaint("rgb(255, 255, 255)", false), true, "white by day is fine");
+  assert.equal(mayPaint("rgba(255, 255, 255, 0.5)", false), false, "see-through is never painted");
+  assert.ok(lightness("#ffffff") > 0.99 && lightness("rgb(0, 0, 0)") === 0 && lightness("nope") === -1);
+  const src = read("client/src/lib/pluginPageColor.ts");
+  // Its own paint comes off before it looks for the page (Money Hub stayed white at night, Jan 2, 2027).
+  assert.match(src, /for \(const s of saved\) \{ s\.el\.style\.setProperty\("background-color", s\.color, s\.colorPri\); s\.el\.style\.setProperty\("background-image", s\.image, s\.imagePri\); \}\n\s+const page = box && window\.innerWidth < maxWidth \? findPage\(box\) : null;/);
+  assert.match(src, /if \(!page \|\| !mayPaint\(color, night\)\) return;/);
+});

@@ -10,7 +10,7 @@
 // <html>, and the hub's own top bar, in that same color. The hub line, its menu and the menu bar stay where they are.
 // Leaving the plugin (or going past phone size) puts every color back as it was.
 import { useEffect, type RefObject } from "react";
-import { isSolid, looksLikePage } from "@shared/pluginPageColor";
+import { looksLikePage, mayPaint } from "@shared/pluginPageColor";
 
 /** The hub's own heading bars that sit over the page at the top (LifeHub's Original-look header, WorkHub's). */
 export const HUB_TOP_BARS = 'header[data-duo-chrome], [data-hub-topbar]';
@@ -62,11 +62,17 @@ export function usePluginPageColor(content: RefObject<HTMLElement | null>, open:
     const look = () => {
       frame = 0;
       const box = content.current;
+      // Looked for with this hook's own paint taken off first (in the same moment, so nothing flickers): a box it had
+      // painted looked like the plugin's page itself, so the first colour it ever saw stayed for good, even after the
+      // plugin went dark with the hub's night (Money Hub stayed white at night, the owner, Jan 2, 2027).
+      const had = saved.map((s) => ({ el: s.el, color: s.el.style.getPropertyValue("background-color"), image: s.el.style.getPropertyValue("background-image") }));
+      for (const s of saved) { s.el.style.setProperty("background-color", s.color, s.colorPri); s.el.style.setProperty("background-image", s.image, s.imagePri); }
       const page = box && window.innerWidth < maxWidth ? findPage(box) : null;
       const color = page ? getComputedStyle(page).backgroundColor : "";
-      if (color === painted && (!page || saved.length)) return;
+      if (color === painted && page && saved.length) { for (const h of had) { h.el.style.setProperty("background-color", h.color, "important"); h.el.style.setProperty("background-image", h.image, "important"); } return; }
       undo();
-      if (!page || !isSolid(color)) return;
+      const night = !!document.documentElement.closest("[data-night]") || document.documentElement.getAttribute("data-hub-night") === "1" || !!box?.closest("[data-phone-night], .todo-night, .hub-night");
+      if (!page || !mayPaint(color, night)) return;
       painted = color;
       for (let el = page.parentElement; el; el = el.parentElement) paint(el, color);
       document.querySelectorAll<HTMLElement>(HUB_TOP_BARS).forEach((bar) => { const b = bar.getBoundingClientRect(); if (b.top <= 1 && b.width >= window.innerWidth * 0.9 && isSolid(getComputedStyle(bar).backgroundColor)) paint(bar, color); });
