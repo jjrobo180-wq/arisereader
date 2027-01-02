@@ -2,8 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import {
-  PETS, adoptPet, cleanPetState, deathDay, missedInRow, nextUnlock, petHealth, settlePet, shiftDay, swapPet, unlockedPets, waterStreak,
+  PETS, TOYS, adoptPet, cleanPetState, clampPoint, deathDay, loveLine, missedInRow, nextUnlock, petHealth, petRoom, petThePet, petsToday,
+  renamePet, settlePet, shiftDay, swapPet, swimStep, unlockedPets, unlockedToys, waterStreak, wanderTarget,
 } from "../shared/waterPet";
 
 const goal = 2000;
@@ -22,7 +24,7 @@ test("streaks count goal days in a row; today counts once met", () => {
 });
 
 test("the animal weakens each missed day and dies on the third in a row", () => {
-  const s = adoptPet(null, "goldfish", "2026-12-20");
+  const s = adoptPet(null, "fish", "2026-12-20");
   const water = days("2026-12-20", 10, 2500); // met through Dec 29
   assert.equal(missedInRow(water, goal, "2026-12-30", s.adopted), 0);
   assert.equal(petHealth(s, water, goal, "2026-12-31").status, "thirsty", "missed Dec 30");
@@ -38,41 +40,97 @@ test("the animal weakens each missed day and dies on the third in a row", () => 
 });
 
 test("days before it was adopted never count against it", () => {
-  const s = adoptPet(null, "reef", "2027-01-01");
+  const s = adoptPet(null, "tropical", "2027-01-01");
   assert.equal(missedInRow({}, goal, "2027-01-01", s.adopted), 0);
   assert.equal(settlePet(s, {}, goal, "2027-01-01").died, undefined);
 });
 
 test("streaks open cuter and weirder animals; a new one can be adopted after a death", () => {
-  assert.deepEqual(unlockedPets(0), ["goldfish", "reef"]);
-  assert.ok(unlockedPets(7).includes("axolotl"));
-  assert.ok(!unlockedPets(7).includes("narwhal"));
-  assert.equal(nextUnlock(7)?.id, "jelly");
+  assert.deepEqual(unlockedPets(0), ["fish", "tropical"]);
+  assert.ok(unlockedPets(7).includes("crab"));
+  assert.ok(!unlockedPets(7).includes("whale"));
+  assert.equal(nextUnlock(7)?.id, "dolphin");
   assert.equal(nextUnlock(999), null);
   assert.ok(PETS.some((p) => p.kind === "weird") && PETS.some((p) => p.kind === "cute") && PETS[0].kind === "real");
-  const dead = { ...adoptPet(null, "goldfish", "2026-12-01"), died: "2026-12-10", best: 8 };
-  const next = adoptPet(dead, "axolotl", "2027-01-01", "  Bubbles ");
-  assert.equal(next.petId, "axolotl");
+  for (let i = 1; i < PETS.length; i++) assert.ok(PETS[i].unlock >= PETS[i - 1].unlock, "in unlock order");
+  const dead = { ...adoptPet(null, "fish", "2026-12-01"), died: "2026-12-10", best: 8 };
+  const next = adoptPet(dead, "crab", "2027-01-01", "  Bubbles ");
+  assert.equal(next.petId, "crab");
   assert.equal(next.name, "Bubbles");
   assert.equal(next.died, undefined);
-  assert.deepEqual(next.rested, [{ petId: "goldfish", name: "Goldie", died: "2026-12-10" }]);
-  assert.equal(adoptPet(dead, "octopus", "2027-01-01").petId, "goldfish", "not opened yet");
-  assert.equal(swapPet({ ...next }, "octopus").petId, "axolotl");
+  assert.deepEqual(next.rested, [{ petId: "fish", name: "Finn", died: "2026-12-10" }]);
+  assert.equal(adoptPet(dead, "octopus", "2027-01-01").petId, "fish", "not opened yet");
+  assert.equal(swapPet({ ...next }, "octopus").petId, "crab");
+  assert.equal(swapPet({ ...next }, "blowfish").name, "Bubbles", "a name they gave stays");
+  assert.equal(swapPet(adoptPet(null, "fish", "2027-01-01"), "tropical").name, "Coral", "a default name follows the animal");
 });
 
-test("kept state is checked", () => {
+test("naming: blank puts the animal's own name back; names are trimmed to 20", () => {
+  const s = adoptPet(null, "fish", "2027-01-01");
+  assert.equal(renamePet(s, "  Sir   Swims-a-lot the Third  ").name, "Sir Swims-a-lot the");
+  assert.equal(renamePet(s, "   ").name, "Finn");
+});
+
+test("petting counts today's pets and says so", () => {
+  const s = adoptPet(null, "fish", "2027-01-01");
+  assert.equal(petsToday(s, "2027-01-01"), 0);
+  assert.match(loveLine(s, "2027-01-01"), /Tap Finn to pet/);
+  let t = petThePet(s, "2027-01-01");
+  t = petThePet(t, "2027-01-01");
+  assert.equal(petsToday(t, "2027-01-01"), 2);
+  assert.equal(loveLine(t, "2027-01-01"), "Finn loves that.");
+  assert.equal(petsToday(petThePet(t, "2027-01-02"), "2027-01-02"), 1, "a new day starts again");
+  assert.equal(petsToday(t, "2027-01-02"), 0);
+  assert.equal(petThePet({ ...s, died: "2027-01-01" }, "2027-01-02").love, undefined, "a resting pet isn't petted");
+});
+
+test("toys: ball and bubbles from the start, the rest by streak", () => {
+  assert.deepEqual(unlockedToys(0), ["ball", "bubbles"]);
+  assert.deepEqual(unlockedToys(7), ["ball", "bubbles", "ring", "duck"]);
+  for (const t of TOYS) assert.ok(existsSync(`client/src/assets/water-pets/${t.art}.png`), `${t.id} has its picture`);
+});
+
+test("it swims all over the water but never out of it or under the buttons", () => {
+  const water = { left: 6, top: 300, right: 384, bottom: 600 };
+  const room = petRoom(water, 100, 80);
+  assert.deepEqual(room, { left: 56, top: 340, right: 334, bottom: 560 });
+  let seed = 7; const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let at = { x: 200, y: 450 }, minX = 999, maxX = 0, minY = 999, maxY = 0;
+  for (let i = 0; i < 300; i++) {
+    const to = wanderTarget(room, "swim", at, rand);
+    assert.ok(to.x >= room.left && to.x <= room.right && to.y >= room.top && to.y <= room.bottom);
+    minX = Math.min(minX, to.x); maxX = Math.max(maxX, to.x); minY = Math.min(minY, to.y); maxY = Math.max(maxY, to.y);
+    at = to;
+  }
+  assert.ok(maxX - minX > (room.right - room.left) * 0.8 && maxY - minY > (room.bottom - room.top) * 0.8, "it uses the whole ocean");
+  assert.equal(wanderTarget(room, "walk", at, rand).y, room.bottom, "a crab walks on the bottom");
+  assert.deepEqual(petRoom({ left: 0, top: 0, right: 50, bottom: 40 }, 100, 80), { left: 25, right: 25, top: 20, bottom: 20 }, "too small: stays in the middle");
+  assert.deepEqual(clampPoint({ x: -5, y: 900 }, room), { x: 56, y: 560 });
+  const step = swimStep({ x: 0, y: 0 }, { x: 100, y: 0 }, 60, 0.5);
+  assert.ok(step.x > 0 && step.x <= 30 && step.dir === 1 && !step.arrived);
+  assert.deepEqual(swimStep({ x: 99, y: 0 }, { x: 100, y: 0 }, 60, 0.5), { x: 100, y: 0, arrived: true, dir: 1 });
+});
+
+test("kept state is checked, and the old hand-drawn animals become their new pictures", () => {
   assert.equal(cleanPetState({ petId: "dragon", adopted: "2027-01-01" }), null);
-  assert.deepEqual(cleanPetState({ petId: "koi", adopted: "2027-01-01", best: "9", died: "nope" }), { petId: "koi", name: "Sora", adopted: "2027-01-01", best: 9 });
+  assert.deepEqual(cleanPetState({ petId: "fish", adopted: "2027-01-01", best: "9", died: "nope" }), { petId: "fish", name: "Finn", adopted: "2027-01-01", best: 9 });
+  assert.deepEqual(cleanPetState({ petId: "goldfish", name: "Goldie", adopted: "2027-01-01", best: 2 }), { petId: "fish", name: "Finn", adopted: "2027-01-01", best: 2 });
+  assert.equal(cleanPetState({ petId: "koi", name: "Mr Fins", adopted: "2027-01-01" })?.name, "Mr Fins", "a name they gave stays");
+  assert.equal(cleanPetState({ petId: "axolotl", adopted: "2027-01-01", rested: [{ petId: "narwhal", name: "Nova", died: "2026-12-01" }] })?.rested?.[0].petId, "whale");
+  assert.deepEqual(cleanPetState({ petId: "crab", adopted: "2027-01-01", love: { day: "2027-01-01", n: 4 } })?.love, { day: "2027-01-01", n: 4 });
 });
 
-test("the Water screen is full-screen water with the pet, haptics, and room kept for the hub's menu bar", () => {
+test("the Water screen is the ocean with the pet, played with by touch, and room kept for the hub's menu bar", () => {
   const tide = readFileSync("client/src/pages/fit/TideWater.tsx", "utf8");
   const pet = readFileSync("client/src/pages/fit/WaterPet.tsx", "utf8");
-  assert.match(tide, /<WaterScene\b/);
+  assert.match(tide, /<Ocean\b/);
   assert.match(tide, /useBarRoom\(/);
-  assert.match(tide, /Outfit/);
-  assert.match(pet, /export function PetAnimal/);
-  for (const p of PETS) assert.match(pet, new RegExp(`${p.id}: `), `${p.id} is drawn`);
+  assert.match(pet, /export function Ocean/);
+  for (const p of PETS) assert.ok(existsSync(`client/src/assets/water-pets/${p.art}.png`), `${p.id} has its picture`);
+  assert.ok(existsSync("client/src/assets/water-pets/LICENSE"));
+  assert.match(readFileSync("client/src/assets/water-pets/LICENSE", "utf8"), /MIT License[\s\S]*Microsoft/);
   assert.match(pet, /prefers-reduced-motion/);
-  assert.doesNotMatch(pet, /[\u{1F300}-\u{1FAFF}]/u, "no emoji");
+  assert.match(pet, /onPointerDown=\{down\}/);
+  assert.match(pet, /setPointerCapture/);
+  assert.doesNotMatch(pet + tide, /[\u{1F300}-\u{1FAFF}]/u, "no emoji");
 });

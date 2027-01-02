@@ -72,7 +72,7 @@ test("the Water screen: my bottles, a main one, half or whole, and a picker with
   const tide = readFileSync("client/src/pages/fit/TideWater.tsx", "utf8");
   assert.match(src, /function BottlePicker/);
   assert.match(src, /placeholder="Stanley, Owala, 32 oz, tumbler…"/);
-  assert.match(tide, /logDrink\(halfMl,/);
+  assert.match(tide, /pour\(halfMl,/);
   assert.match(tide, /Make main/);
   assert.match(src, /Add my bottle/);
 });

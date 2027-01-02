@@ -324,8 +324,8 @@ export function TimerEditor({ timer, update, onClose, onPlay }: { timer: Interva
 export function WaterApp({ data, update, say, inline, onClose }: { data: FitData; update: Update; say: (m: string) => void; inline?: boolean; onClose: () => void }) {
   const kg = data.profile.units === "kg";
   const today = dayKey();
-  const ml = data.water[today] ?? 0, goal = data.profile.waterGoalMl;
-  const add = (x: number) => { haptic("light"); update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) + x)) } })); if (ml < goal && ml + x >= goal) { haptic("success"); say("Water goal reached. Nice."); } };
+  // Water's own screen buzzes (when its haptics are on) and says when the goal is reached.
+  const add = (x: number) => update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) + x)) } }));
   const remove = (x: number) => update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) - x)) } }));
   const setGoal = (g: number) => update((d) => ({ ...d, profile: { ...d.profile, waterGoalMl: Math.min(8000, Math.max(500, Math.round(g))) } }));
   // Bottles (Dec 13, 2026): the ones someone drinks from, picked from the list or made, and their main one.
