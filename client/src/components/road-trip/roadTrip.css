@@ -8,6 +8,8 @@
   display: flex; flex-direction: column; gap: 16px; box-sizing: border-box;
 }
 .rt-root * { box-sizing: border-box; }
+/* The light look (.rt-light) is for day only: at night the dark look above (the owner, Jan 2, 2027: "any inconsistent
+   discolors … in dark and light mode"; the whole-app audit found the games white at night). */
 /* The page scrolls, so nothing in it may shrink to fit (the cover would shrink to nothing). */
 .rt-root > * { flex-shrink: 0; }
 .rt-root button { font: inherit; cursor: pointer; }
@@ -109,28 +111,28 @@
 
 /* Roadside History, light (the owner, Dec 22, 2026: "I don't like the black background"): a bright, warm tour-guide
    look around a live map. Its own colors, so no hub theme changes it. */
-.rt-light { background: #f6f4ef; color: #1c1c1e; }
-.rt-light .rt-back { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.rt-light .rt-eyebrow { color: #6b6b72; }
-.rt-light .rt-tag { color: #45454b; }
-.rt-light .rt-sub { color: #6b6b72; }
-.rt-light .rt-card { background: #fff; border-color: #e7e3da; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-.rt-light .rt-seg button { border-color: #ddd8cc; color: #2c2c30; background: #fff; }
-.rt-light .rt-seg button[aria-checked="true"] { background: var(--rt-accent); border-color: var(--rt-accent); color: #fff; }
-.rt-light .rt-themes button { border-color: #ddd8cc; color: #1c1c1e; background: #fff; }
-.rt-light .rt-themes button span { color: #6b6b72; }
-.rt-light .rt-themes button[aria-pressed="true"] { border-color: var(--rt-accent); background: color-mix(in srgb, var(--rt-accent) 10%, #fff); }
-.rt-light .rt-safe { background: #fff4d6; color: #6b4a00; }
-.rt-light .rt-note { background: #eef2ff; color: #3730a3; }
-.rt-light .rt-ctl { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
-.rt-light .rt-ctl-main { background: var(--rt-accent); color: #fff; }
-.rt-light .rt-ctl-ok { background: var(--rt-accent); color: #fff; }
-.rt-light .rt-kind { color: var(--rt-accent); }
-.rt-light .rt-story { color: #2c2c30; }
-.rt-light .rt-sources li { color: #6b6b72; }
-.rt-light .rt-sources a { color: #1d4ed8; }
-.rt-light .rt-sources span, .rt-light .rt-told li span { color: #8a8a94; }
-.rt-light .rt-go { box-shadow: 0 6px 18px color-mix(in srgb, var(--rt-accent) 35%, transparent); }
+html:not([data-night]) .rt-light { background: #f6f4ef; color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-back { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+html:not([data-night]) .rt-light .rt-eyebrow { color: #6b6b72; }
+html:not([data-night]) .rt-light .rt-tag { color: #45454b; }
+html:not([data-night]) .rt-light .rt-sub { color: #6b6b72; }
+html:not([data-night]) .rt-light .rt-card { background: #fff; border-color: #e7e3da; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+html:not([data-night]) .rt-light .rt-seg button { border-color: #ddd8cc; color: #2c2c30; background: #fff; }
+html:not([data-night]) .rt-light .rt-seg button[aria-checked="true"] { background: var(--rt-accent); border-color: var(--rt-accent); color: #fff; }
+html:not([data-night]) .rt-light .rt-themes button { border-color: #ddd8cc; color: #1c1c1e; background: #fff; }
+html:not([data-night]) .rt-light .rt-themes button span { color: #6b6b72; }
+html:not([data-night]) .rt-light .rt-themes button[aria-pressed="true"] { border-color: var(--rt-accent); background: color-mix(in srgb, var(--rt-accent) 10%, #fff); }
+html:not([data-night]) .rt-light .rt-safe { background: #fff4d6; color: #6b4a00; }
+html:not([data-night]) .rt-light .rt-note { background: #eef2ff; color: #3730a3; }
+html:not([data-night]) .rt-light .rt-ctl { background: #fff; color: #1c1c1e; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+html:not([data-night]) .rt-light .rt-ctl-main { background: var(--rt-accent); color: #fff; }
+html:not([data-night]) .rt-light .rt-ctl-ok { background: var(--rt-accent); color: #fff; }
+html:not([data-night]) .rt-light .rt-kind { color: var(--rt-accent); }
+html:not([data-night]) .rt-light .rt-story { color: #2c2c30; }
+html:not([data-night]) .rt-light .rt-sources li { color: #6b6b72; }
+html:not([data-night]) .rt-light .rt-sources a { color: #1d4ed8; }
+html:not([data-night]) .rt-light .rt-sources span, html:not([data-night]) .rt-light .rt-told li span { color: #8a8a94; }
+html:not([data-night]) .rt-light .rt-go { box-shadow: 0 6px 18px color-mix(in srgb, var(--rt-accent) 35%, transparent); }
 .rs-map-wrap { position: relative; border-radius: 22px; overflow: hidden; background: #e8e4da; box-shadow: 0 2px 10px rgba(0,0,0,.12); height: min(52vh, 460px); min-height: 260px; }
 .rs-map { position: absolute; inset: 0; }
 .rs-map .leaflet-control-attribution { font-size: 10px; }
@@ -148,29 +150,29 @@
 .rs-story .rt-story-title { font-size: clamp(22px, 5.6vw, 30px); }
 
 /* The trivia games, light too (the owner, Dec 22, 2026: yes to the same look as Roadside History). */
-.rt-light .rt-how { color: #2c2c30; }
-.rt-light .rt-chip { background: color-mix(in srgb, var(--rt-accent) 12%, #fff); color: #1c1c1e; }
-.rt-light .rt-chip button { background: rgba(0,0,0,.08); color: #1c1c1e; }
-.rt-light .rt-add input, .rt-light .rt-type input { background: #fff; border-color: #ddd8cc; color: #1c1c1e; }
-.rt-light .rt-add input::placeholder, .rt-light .rt-type input::placeholder { color: #8a8a94; }
-.rt-light .rt-btn { background: #ece8df; color: #1c1c1e; }
-.rt-light .rt-all, .rt-light .rt-cats button { background: #fff; border-color: #ddd8cc; color: #2c2c30; }
-.rt-light .rt-all[aria-pressed="true"], .rt-light .rt-cats button[aria-pressed="true"] { background: var(--rt-accent); border-color: var(--rt-accent); color: #fff; }
-.rt-light .rt-catgroup h3 { color: #8a8a94; }
-.rt-light .rt-catgroup { border-top-color: #efebe3; }
-.rt-light .rt-rules { color: #2c2c30; }
-.rt-light .rt-rules b { color: var(--rt-accent); }
-.rt-light .rt-scores li { background: #fff; border-color: #e7e3da; color: #1c1c1e; }
-.rt-light .rt-scores li.rt-up { border-color: var(--rt-accent); background: color-mix(in srgb, var(--rt-accent) 12%, #fff); }
-.rt-light .rt-q { color: #1c1c1e; }
-.rt-light .rt-clues li { color: #8a8a94; }
-.rt-light .rt-clues li:last-child { color: #1c1c1e; }
-.rt-light .rt-clues li span { color: #a1a1aa; }
-.rt-light .rt-hint { color: #92400e; }
-.rt-light .rt-right { background: #dcfce7; color: #166534; }
-.rt-light .rt-wrong { background: #fee2e2; color: #991b1b; }
-.rt-light .rt-status { color: #45454b; }
-.rt-light .rt-ctl:disabled { opacity: .45; }
-.rt-light .rt-final li { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
-.rt-light .rt-final li.rt-win { background: color-mix(in srgb, var(--rt-accent) 14%, #fff); }
-.rt-light .rt-told summary { color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-how { color: #2c2c30; }
+html:not([data-night]) .rt-light .rt-chip { background: color-mix(in srgb, var(--rt-accent) 12%, #fff); color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-chip button { background: rgba(0,0,0,.08); color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-add input, html:not([data-night]) .rt-light .rt-type input { background: #fff; border-color: #ddd8cc; color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-add input::placeholder, html:not([data-night]) .rt-light .rt-type input::placeholder { color: #8a8a94; }
+html:not([data-night]) .rt-light .rt-btn { background: #ece8df; color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-all, html:not([data-night]) .rt-light .rt-cats button { background: #fff; border-color: #ddd8cc; color: #2c2c30; }
+html:not([data-night]) .rt-light .rt-all[aria-pressed="true"], html:not([data-night]) .rt-light .rt-cats button[aria-pressed="true"] { background: var(--rt-accent); border-color: var(--rt-accent); color: #fff; }
+html:not([data-night]) .rt-light .rt-catgroup h3 { color: #8a8a94; }
+html:not([data-night]) .rt-light .rt-catgroup { border-top-color: #efebe3; }
+html:not([data-night]) .rt-light .rt-rules { color: #2c2c30; }
+html:not([data-night]) .rt-light .rt-rules b { color: var(--rt-accent); }
+html:not([data-night]) .rt-light .rt-scores li { background: #fff; border-color: #e7e3da; color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-scores li.rt-up { border-color: var(--rt-accent); background: color-mix(in srgb, var(--rt-accent) 12%, #fff); }
+html:not([data-night]) .rt-light .rt-q { color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-clues li { color: #8a8a94; }
+html:not([data-night]) .rt-light .rt-clues li:last-child { color: #1c1c1e; }
+html:not([data-night]) .rt-light .rt-clues li span { color: #a1a1aa; }
+html:not([data-night]) .rt-light .rt-hint { color: #92400e; }
+html:not([data-night]) .rt-light .rt-right { background: #dcfce7; color: #166534; }
+html:not([data-night]) .rt-light .rt-wrong { background: #fee2e2; color: #991b1b; }
+html:not([data-night]) .rt-light .rt-status { color: #45454b; }
+html:not([data-night]) .rt-light .rt-ctl:disabled { opacity: .45; }
+html:not([data-night]) .rt-light .rt-final li { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+html:not([data-night]) .rt-light .rt-final li.rt-win { background: color-mix(in srgb, var(--rt-accent) 14%, #fff); }
+html:not([data-night]) .rt-light .rt-told summary { color: #1c1c1e; }

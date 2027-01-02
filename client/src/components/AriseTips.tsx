@@ -138,7 +138,9 @@ export function AriseTips({ hub, onClose, onShow }: { hub: "work" | "life"; onCl
         <h2 className="relative mt-2 max-w-[17rem] text-[22px] font-extrabold leading-tight">{daily.title}</h2>
         <p className="relative mt-1.5 max-w-[20rem] text-[14.5px] leading-relaxed opacity-95">{daily.body}</p>
         <span className="relative mt-4 flex flex-wrap gap-2.5">
-          {daily.opens && <button type="button" onClick={() => show(daily)} className="min-h-11 rounded-full bg-white px-[18px] text-[14.5px] font-bold" style={{ color: shade(daily.color, 0.45) }}>Try it</button>}
+          {/* A white pill on the tip's own colour, day and night: as a bg-white class, night mode turned it dark under
+              its dark brown words (the whole-app audit, Jan 2, 2027). */}
+          {daily.opens && <button type="button" onClick={() => show(daily)} className="min-h-11 rounded-full px-[18px] text-[14.5px] font-bold" style={{ background: "#ffffff", color: shade(daily.color, 0.45) }}>Try it</button>}
           <button type="button" onClick={() => open(tips, daily)} data-testid="tips-daily-open" className="min-h-11 rounded-full bg-white/20 px-4 text-[14.5px] font-semibold">See all, one by one</button>
         </span>
       </article>}

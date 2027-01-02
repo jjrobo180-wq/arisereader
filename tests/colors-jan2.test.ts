@@ -68,3 +68,13 @@ test("full-screen photo feeds keep the strip behind the clock see-through, even 
   assert.match(read("client/src/components/family-hub/TodayInHistory.tsx"), /<div className="hsw" data-clock-clear="" role="dialog"/);
   assert.match(read("client/src/components/swipe/SwipeFeed.tsx"), /data-clock-clear="" role="dialog"/);
 });
+
+test("Road trip games: the light look by day only, their dark look at night", () => {
+  const css = read("client/src/components/road-trip/roadTrip.css");
+  assert.doesNotMatch(css, /^\.rt-light/m, "every light rule is for day");
+  assert.match(css, /^html:not\(\[data-night\]\) \.rt-light \{ background: #f6f4ef; color: #1c1c1e; \}/m);
+});
+
+test("Tips' Try it stays a white pill at night (not a bg-white class that night mode darkens)", () => {
+  assert.match(read("client/src/components/AriseTips.tsx"), /className="min-h-11 rounded-full px-\[18px\] text-\[14\.5px\] font-bold" style=\{\{ background: "#ffffff", color: shade\(daily\.color, 0\.45\) \}\}>Try it</);
+});
