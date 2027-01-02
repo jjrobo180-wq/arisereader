@@ -39,6 +39,6 @@ export async function saveStoreLayout(token: string, layout: StoreLayout): Promi
 
 export function useStoreLayout(): StoreLayout {
   const [layout, setLayout] = useState<StoreLayout>(saved);
-  useEffect(() => { listeners.add(setLayout); void refreshStoreLayout(); return () => { listeners.delete(setLayout); }; }, []);
+  useEffect(() => { listeners.add(setLayout); void refreshStoreLayout(true); return () => { listeners.delete(setLayout); }; }, []);
   return layout;
 }

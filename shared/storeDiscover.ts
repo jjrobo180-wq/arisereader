@@ -42,12 +42,13 @@ export function findInStore<T extends { id: string }>(list: readonly T[], id: st
 
 /** The collections to show this month, each with its plugins found in the open hub's store (at least two each),
  *  seasonal ones first, at most `max`. */
-export function discoverCollections<T extends { id: string }>(list: readonly T[], month: number, max = 2, from: readonly DiscoverCollection[] = DISCOVER_COLLECTIONS): { c: DiscoverCollection; items: T[] }[] {
+export function discoverCollections<T extends { id: string }>(list: readonly T[], month: number, max = 2, from: readonly DiscoverCollection[] = DISCOVER_COLLECTIONS, keepOrder = false): { c: DiscoverCollection; items: T[] }[] {
   // `from`: the admin's rows from the server (shared/storeLayout.ts), else the built-in ones.
   const ready = from
     .filter((c) => !c.months || c.months.includes(month))
     .map((c) => ({ c, items: c.ids.map((id) => findInStore(list, id)).filter((p): p is T => !!p) }))
     .filter((x) => x.items.length >= 2);
+  if (keepOrder) return ready.slice(0, max);
   return [...ready.filter((x) => x.c.months), ...ready.filter((x) => !x.c.months)].slice(0, max);
 }
 
@@ -67,12 +68,13 @@ export function rowStatus<T extends { id: string }>(list: readonly T[], c: Pick<
   return { on: true, text: c.months?.length ? `Showing now (${c.months.map((m) => names[m]).join(", ")})` : "Showing now, all year" };
 }
 
-/** Home: the big poster and the rows, from the admin's saved layout (shared/storeLayout.ts) or the built-in one. A
- *  season's row goes after the first two, so Home always opens on the same things. "For class" shows in WorkHub. */
+/** Home: the big poster and the rows, from the admin's saved layout (shared/storeLayout.ts) or the built-in one.
+ *  When the admin saved their own rows, keep their exact order. For the built-in rows, a season's row goes after
+ *  the first two, so Home always opens on the same things. "For class" shows in WorkHub. */
 export function storeFront<T extends { id: string; hub?: string }>(list: readonly T[], month: number, layout: { top?: string; rows?: number; collections?: readonly DiscoverCollection[]; at?: number } = {}): { hero: T | undefined; rows: { id: string; title: string; items: T[] }[] } {
   const l = liveLayout(layout);
   const own = !!l.collections?.length;
-  const all = discoverCollections(list, month, 99, own ? l.collections! : DISCOVER_COLLECTIONS.filter((c) => c.id !== "teachers" || list.some((p) => p.id.startsWith("work-"))));
+  const all = discoverCollections(list, month, 99, own ? l.collections! : DISCOVER_COLLECTIONS.filter((c) => c.id !== "teachers" || list.some((p) => p.id.startsWith("work-"))), own);
   const steady = all.filter((x) => !x.c.months), season = all.filter((x) => x.c.months);
   const rows = (own ? all : [...steady.slice(0, 2), ...season, ...steady.slice(2)]).slice(0, l.rows ?? 12);
   return { hero: (l.top ? findInStore(list, l.top) : undefined) ?? findInStore(list, DISCOVER_TOP) ?? rows[0]?.items[0], rows: rows.map((x) => ({ id: x.c.id, title: x.c.title, items: x.items })) };

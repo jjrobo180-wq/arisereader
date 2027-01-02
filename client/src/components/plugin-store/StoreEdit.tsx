@@ -12,16 +12,20 @@ const pill = `inline-flex h-11 shrink-0 items-center justify-center gap-1.5 roun
 /** The bar along the bottom while editing. */
 export function EditBar({ busy, rows, setRows, changed, onCancel, onReset, onSave, onList }: { busy: boolean; rows: number; setRows: (n: number) => void; changed: boolean; onCancel: () => void; onReset: () => void; onSave: () => void; onList: () => void }) {
   return <div className="fixed inset-x-0 bottom-0 z-[86] border-t border-[var(--st-line)] bg-[var(--st-menu)] px-4 pb-[max(12px,env(safe-area-inset-bottom,0px))] pt-3 text-[var(--st-text)] shadow-[0_-12px_40px_var(--st-shadow)]" data-testid="store-edit-bar">
-    <div className="mx-auto flex max-w-[1100px] flex-wrap items-center gap-2">
-      <p className="mr-auto min-w-0 text-[14px] leading-snug text-[var(--st-sub)]"><b className="block text-[16px] text-[var(--st-text)]">Editing the store</b>Tap the buttons on anything to change it. Saved for everyone, no app update.</p>
-      <label className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--st-field)] px-4 text-[14px] font-semibold">Rows on Home
-        <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="bg-transparent font-bold outline-none" aria-label="How many rows Home shows">
-          {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 24 ? "All" : n}</option>)}
-        </select></label>
-      <button type="button" onClick={onList} className={`${pill} bg-[var(--st-field)]`} data-testid="store-edit-list">Pins and list view</button>
-      <button type="button" onClick={onReset} disabled={busy} className={`${pill} bg-[var(--st-field)]`} data-testid="store-edit-reset">Built-in layout</button>
-      <button type="button" onClick={onCancel} disabled={busy} className={`${pill} bg-[var(--st-field)]`} data-testid="store-edit-cancel">Cancel</button>
-      <button type="button" onClick={onSave} disabled={busy || !changed} className={`${pill} store-primary px-5 disabled:opacity-50`} data-testid="store-edit-save">{busy ? "Saving…" : "Save for everyone"}</button>
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex min-w-0 items-start justify-between gap-2 sm:mr-auto">
+        <p className="min-w-0 text-[13px] leading-snug text-[var(--st-sub)] sm:text-[14px]"><b className="block text-[15.5px] text-[var(--st-text)] sm:text-[16px]">Editing the store</b>Tap buttons on anything to edit. Live right away on save.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <label className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--st-field)] px-3 text-[13px] font-semibold sm:h-11 sm:gap-2 sm:px-4 sm:text-[14px]">Rows
+          <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="bg-transparent font-bold outline-none" aria-label="How many rows Home shows">
+            {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 24 ? "All" : n}</option>)}
+          </select></label>
+        <button type="button" onClick={onList} className={`${pill} !h-10 !px-3.5 !text-[13.5px] bg-[var(--st-field)] sm:!h-11 sm:!px-4 sm:!text-[15px]`} data-testid="store-edit-list">Pins &amp; list</button>
+        <button type="button" onClick={onReset} disabled={busy} className={`${pill} !h-10 !px-3.5 !text-[13.5px] bg-[var(--st-field)] sm:!h-11 sm:!px-4 sm:!text-[15px]`} data-testid="store-edit-reset">Built-in</button>
+        <button type="button" onClick={onCancel} disabled={busy} className={`${pill} !h-10 !px-3.5 !text-[13.5px] bg-[var(--st-field)] sm:!h-11 sm:!px-4 sm:!text-[15px]`} data-testid="store-edit-cancel">Cancel</button>
+        <button type="button" onClick={onSave} disabled={busy || !changed} className={`${pill} !h-10 !px-4 !text-[14px] store-primary disabled:opacity-50 sm:!h-11 sm:!px-5 sm:!text-[15px]`} data-testid="store-edit-save">{busy ? "Saving…" : "Save for everyone"}</button>
+      </div>
     </div>
   </div>;
 }

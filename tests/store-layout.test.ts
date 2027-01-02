@@ -19,11 +19,19 @@ test("a layout is cleaned: junk dropped, text trimmed, rows need a title and plu
   assert.deepEqual(pinnedFirst([{ id: "a" }, { id: "b" }, { id: "c" }], ["c", "a"]).map((x) => x.id), ["c", "a", "b"]);
 });
 
-test("Discover uses the admin's rows in order, as many as the admin picks", () => {
+test("Discover uses the admin's rows in order, as many as the admin picks", async () => {
+  const { storeFront } = await import("../shared/storeDiscover");
   const store = ["life-fit-water", "life-no-spend", "life-garden", "life-carpool", "life-camping"].map((id) => ({ id }));
-  const rows = [{ id: "r1", eyebrow: "A", title: "First", blurb: "", ids: ["garden", "carpool"] }, { id: "r2", eyebrow: "B", title: "Second", blurb: "", ids: ["fit-water", "no-spend"] }, { id: "r3", eyebrow: "C", title: "Third", blurb: "", ids: ["camping", "garden"] }];
-  assert.deepEqual(discoverCollections(store, 5, 3, rows).map((x) => x.c.title), ["First", "Second", "Third"]);
-  assert.deepEqual(discoverCollections(store, 5, 1, rows).map((x) => x.c.title), ["First"]);
+  const rows = [
+    { id: "picks", eyebrow: "A", title: "Picked", blurb: "", ids: ["garden", "carpool"] },
+    { id: "new-year", eyebrow: "B", title: "New Year", blurb: "", ids: ["fit-water", "no-spend"], months: [0, 1] },
+    { id: "r3", eyebrow: "C", title: "Third", blurb: "", ids: ["camping", "garden"] },
+  ];
+  assert.deepEqual(discoverCollections(store, 0, 3, rows, true).map((x) => x.c.title), ["Picked", "New Year", "Third"]);
+  assert.deepEqual(discoverCollections(store, 0, 1, rows, true).map((x) => x.c.title), ["Picked"]);
+  assert.deepEqual(storeFront(store, 0, { at: Date.UTC(2027, 0, 2), rows: 24, collections: rows }).rows.map((r) => r.title), ["Picked", "New Year", "Third"]);
+  assert.match(read("client/src/quiet-menu.css"), /\[data-phone-store\] \[data-testid="store-edit-bar"\][\s\S]*display:\s*none !important/);
+  assert.match(read("server/hubTemplates.ts"), /Cache-Control", "no-store"/);
 });
 
 test("the server keeps the layout: everyone reads it, only the admin saves it", async () => {

@@ -79,7 +79,7 @@ export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, de
   });
 
   app.get("/api/store/layout", async (_req, res) => {
-    res.set("Cache-Control", "public, max-age=120");
+    res.set("Cache-Control", "no-store");
     try { res.json({ layout: cleanStoreLayout(JSON.parse((await deps.getSetting(STORE_LAYOUT_KEY).catch(() => "")) || "{}")) }); }
     catch { res.json({ layout: {} }); }
   });
