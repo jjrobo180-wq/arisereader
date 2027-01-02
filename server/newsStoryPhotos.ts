@@ -10,7 +10,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { GetJson } from "../shared/warPhotos";
 import {
-  cleanNewsPhotoItem, findNewsPhoto, NEWS_PHOTO_BATCH, NEWS_PHOTO_RETRY_NONE_MS,
+  cleanNewsPhotoItem, findNewsMore, findNewsPhoto, NEWS_PHOTO_BATCH, type NewsMore, NEWS_PHOTO_RETRY_NONE_MS,
   type FetchAsk, type FetchText, type NewsPhoto, type NewsPhotoItem,
 } from "../shared/newsStoryPhotos";
 import { wikiJson } from "./wartimePhotos";
@@ -92,7 +92,9 @@ export const fetchPageText: FetchText = async (start: string, ask: FetchAsk = {}
 /* ---------------- looking each story up once ---------------- */
 
 /** The settings key a story's photo is kept under. */
-export const photoKey = (link: string) => `news_photo:v1:${createHash("sha256").update(link).digest("base64url").slice(0, 22)}`;
+// v2 (Jan 1, 2027): looked up again with Bing News as the second way to the article's photo (v1 found none on the
+// article itself).
+export const photoKey = (link: string) => `news_photo:v2:${createHash("sha256").update(link).digest("base64url").slice(0, 22)}`;
 
 export function newsPhotoService(settings: Settings, deps: { fetchText?: FetchText; getJson?: GetJson; now?: () => number; atOnce?: number } = {}) {
   const fetchText = deps.fetchText ?? fetchPageText, getJson = deps.getJson ?? wikiJson, now = deps.now ?? (() => Date.now());
@@ -146,5 +148,29 @@ export function registerNewsStoryPhotoRoutes(app: Express, auth: RequestHandler,
     clearTimeout(timer);
     res.set("Cache-Control", "no-store");
     res.json({ photos: { ...photos } });
+  });
+
+  // Read more (the owner, Jan 1, 2027: "add a read more button that allows more information about the news article"):
+  //   POST /api/arise-todo/news/more  { link, title, source }  ->  { more: NewsMore | null }
+  // The article's description and first few paragraphs (shared/newsStoryPhotos.ts articleMore), kept for half an hour.
+  const fetchText = deps.fetchText ?? fetchPageText;
+  const mores = new Map<string, { at: number; more: NewsMore | null }>();
+  const moreBusy = new Map<string, Promise<NewsMore | null>>();
+  app.post("/api/arise-todo/news/more", auth, async (req: any, res) => {
+    const item = cleanNewsPhotoItem(req.body);
+    if (!item) return res.status(400).json({ message: "That story can't be read." });
+    const key = item.link, now = Date.now(), hit = mores.get(key);
+    res.set("Cache-Control", "no-store");
+    if (hit && now - hit.at < 30 * 60_000) return res.json({ more: hit.more });
+    let job = moreBusy.get(key);
+    if (!job) {
+      job = findNewsMore(item, fetchText).catch(() => null).then((more) => {
+        mores.set(key, { at: Date.now(), more });
+        if (mores.size > 800) mores.delete(mores.keys().next().value!);
+        return more;
+      }).finally(() => moreBusy.delete(key));
+      moreBusy.set(key, job);
+    }
+    res.json({ more: await job });
   });
 }

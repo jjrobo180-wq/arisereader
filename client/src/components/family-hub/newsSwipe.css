@@ -191,6 +191,41 @@
 .nsf-sheet-btns .nsf-go { flex: 1; background: #111 !important; color: #fff !important; }
 .nsf-sheet-btns button[aria-pressed="true"] { background: #ffe9a8 !important; }
 
+/* Read more and Podcasts (NewsStorySheets.tsx). */
+.nsf-more-kicker { margin-top: 2px; }
+.nsf-sheet .nsf-more-title { font-size: 23px; line-height: 1.18; letter-spacing: -.02em; margin: 2px 44px 12px 0; }
+.nsf-more-pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; background: #eceef2; margin: 0 0 12px; }
+.nsf-more-text { margin: 0 0 10px !important; font-size: 16px; line-height: 1.5; color: #2a2c33; }
+.nsf-more-desc { font-weight: 600; color: #15161a; }
+.nsf-more-article { border-top: 1px solid #eceef2; padding-top: 2px; }
+.nsf-more-wait { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; }
+.nsf-more-wait i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #eef0f3, #e2e5ea, #eef0f3); background-size: 200% 100%; animation: nsf-shim 1.2s linear infinite; }
+.nsf-more-wait i:nth-child(2) { width: 86%; } .nsf-more-wait i:nth-child(3) { width: 62%; }
+.nsf-more-wait span { font-size: 13.5px; color: #80848f; }
+@keyframes nsf-shim { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .nsf-more-wait i { animation: none; } }
+.nsf-more-read { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; margin: 6px 0 4px; border-radius: 14px; background: #111; color: #fff !important; font-weight: 700; font-size: 16px; text-decoration: none; }
+.nsf-more-others { margin-top: 14px; border-top: 1px solid #eceef2; }
+.nsf-more-others a { display: block; padding: 9px 0; color: inherit; text-decoration: none; border-bottom: 1px solid #f2f3f5; }
+.nsf-more-others p { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: #15161a; }
+.nsf-more-others small { font-size: 13px; color: #80848f; }
+.nsf-more-others .nsf-side-L b { color: #3b6cf6; } .nsf-more-others .nsf-side-C b { color: #5b6070; } .nsf-more-others .nsf-side-R b { color: #d64545; }
+.nsf-pods { list-style: none; margin: 4px 0 0; padding: 0; }
+.nsf-pods button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f0f1f4 !important; text-align: left; color: #15161a !important; }
+.nsf-pods img, .nsf-pods-art { flex: none; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #eceef2; display: grid; place-items: center; color: #80848f; }
+.nsf-pods-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.nsf-pods-text b { font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nsf-pods-text small { font-size: 13px; color: #80848f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nsf-pods-play { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #f0f1f4; display: grid; place-items: center; }
+
+/* Read more and Podcasts on the story itself, and the link to the publisher (with an icon, no emoji). */
+.nsf-more-row { display: flex; gap: 8px; margin-top: 12px; }
+.nsf-more-row button { height: 42px; padding: 0 15px; border-radius: 999px; font-weight: 700; font-size: 14.5px; display: inline-flex; align-items: center; gap: 7px; background: rgba(255, 255, 255, .16) !important; color: #fff !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.nsf-paper .nsf-more-row { flex: none; margin-top: 10px; }
+.nsf-paper .nsf-more-row button { background: #f0f1f4 !important; color: #15161a !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.nsf-out { display: inline-flex; align-items: center; gap: 5px; }
+.nsf-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+
 /* The ••• sheet's rows (News.tsx). */
 .nsf-label { margin: 16px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #80848f; }
 .nsf-opt { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; border-top: 1px solid #eceef2 !important; font-size: 16px; text-align: left; color: #15161a !important; }

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  articleImageOf, askAgainIn, cleanNewsPhoto, cleanNewsPhotoItem, commonsNewsPhoto, decodeOldGoogleId, findNewsPhoto, googleArticleId,
+  articleImageOf, bareHeadline, bingNewsUrl, askAgainIn, cleanNewsPhoto, cleanNewsPhotoItem, commonsNewsPhoto, decodeOldGoogleId, findNewsPhoto, googleArticleId,
   googleBatchBody, googleSignature, keptIsFresh, newestKept, newsPhotosToAsk, newsPhotoTerms, newsRejected, notStoryImage,
   parseGoogleBatch, publisherUrl, GOOGLE_BATCH_URL, NEWS_PHOTO_RETRY_NONE_MS, type FetchAsk,
 } from "../shared/newsStoryPhotos";
@@ -218,7 +218,7 @@ test("the article's photo comes first; Commons only when it has none; an outage 
   const walled = fakeWeb({ ...googleOk, [PUBLISHER]: { status: 403, text: "" } });
   assert.equal(await findNewsPhoto(ITEM, { fetchText: walled.fetchText, getJson: fakeCommons({ search: () => [] }).getJson }), null);
   // Nothing reachable at all: an error (not kept as "none").
-  const offline = fakeWeb({ [`https://news.google.com/articles/${NEW_ID}`]: new Error("x"), [`https://news.google.com/rss/articles/${NEW_ID}`]: new Error("x") });
+  const offline = fakeWeb({ [`https://news.google.com/articles/${NEW_ID}`]: new Error("x"), [`https://news.google.com/rss/articles/${NEW_ID}`]: new Error("x"), [bingNewsUrl(bareHeadline(ITEM.title, ITEM.source))]: new Error("x") });
   await assert.rejects(findNewsPhoto(ITEM, { fetchText: offline.fetchText, getJson: fakeCommons({ fail: true }).getJson }));
 });
 
@@ -231,7 +231,7 @@ test("the server keeps each story's photo for everyone; a 'none' is looked up ag
   const n = web.asked.length;
   assert.deepEqual(await svc.photo(ITEM), p1);
   assert.equal(web.asked.length, n, "kept in memory");
-  assert.match(photoKey(ITEM.link), /^news_photo:v1:[A-Za-z0-9_-]{22}$/);
+  assert.match(photoKey(ITEM.link), /^news_photo:v2:[A-Za-z0-9_-]{22}$/);
   assert.notEqual(photoKey(ITEM.link), photoKey(gLink(OLD_ID)));
   assert.ok(store.has(photoKey(ITEM.link)));
   const again = newsPhotoService(settings, { fetchText: async () => { throw new Error("not asked"); }, getJson: async () => { throw new Error("not asked"); } });

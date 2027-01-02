@@ -392,7 +392,7 @@ function Digest({ topics, follows, place, muted, round, saved, opened, mark, say
       const list = Array.isArray(v) ? v.filter((h) => !muted.includes(h.source) && !seen.has(h.link)).slice(0, 3) : [];
       list.forEach((h) => seen.add(h.link));
       return <DigestGroup key={g.tab} title={g.title} color={g.color} count={Array.isArray(v) ? v.length : undefined}
-        more={<button type="button" onClick={() => open(g.tab)} className="mt-2 min-h-9 text-xs font-bold text-violet-700 hover:underline">See all {g.title.replace(/^# /, "")} →</button>}>
+        more={<button type="button" onClick={() => open(g.tab)} className="mt-2 min-h-9 text-xs font-bold text-violet-700 hover:underline">See all {g.title.replace(/^# /, "")}<ChevronRight size={14} className="ml-0.5 inline-block align-[-2px]" aria-hidden /></button>}>
         {v === undefined ? <li className="py-6"><span className="block h-4 w-2/3 animate-pulse rounded bg-slate-100" /></li>
           : v === "error" || !list.length ? <li className="py-4 text-sm text-slate-500">{v === "error" ? "Couldn't load these right now." : "Nothing new here."}</li>
           : list.map((h) => { const id = readId("news", h.link); return <DigestRow key={h.link} badge={<Badge name={h.source || g.title} />} title={<span className={opened.has(id) ? "text-slate-400" : ""}>{h.title}</span>}

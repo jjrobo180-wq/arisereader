@@ -3,6 +3,9 @@
 // (server/newsStoryPhotos.ts) and kept for everyone:
 //   1. The story's own photo: the Google News link is turned into the publisher's address, and that page's
 //      og:image / twitter:image is used (never a logo, a placeholder, a tracking pixel or Google's own icon; https only).
+//   1b. When Google's link can't be turned into the publisher's address (it fails on the server for most stories:
+//      Jan 1, 2027, no article photo in 22 lookups), the same headline is found in Bing News's public RSS feed,
+//      which gives the publisher's address and a picture of the story; the article's og:image is still used first.
 //   2. Otherwise a real, freely licensed photograph from Wikimedia Commons of who or what the headline names
 //      (shared/warPhotos.ts reads and checks Commons' files: free licenses only, never AI-made, no maps, logos or flags).
 //   3. Otherwise none (null): the card keeps its plain cover, and the story is looked up again a few hours later.
@@ -340,13 +343,26 @@ export async function commonsNewsPhoto(title: string, source: string, getJson: G
  *  Throws only when nothing could be asked at all (so a network outage isn't kept as "no photo"). */
 export async function findNewsPhoto(item: NewsPhotoItem, deps: { fetchText: FetchText; getJson: GetJson }): Promise<NewsPhoto | null> {
   let asked = 0, lastError: unknown = null;
+  const credit = item.source ? { credit: item.source.slice(0, 80) } : {};
+  /** A page's own photo, or "" when it has none or can't be read. */
+  const photoOn = async (url: string) => {
+    const page = await deps.fetchText(url, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, maxBytes: 300_000, headOnly: true });
+    const src = page.status < 400 ? articleImageOf(page.text, page.url || url) : "";
+    return src ? { src, page: cleanArticleUrl(page.url || url) || url } : null;
+  };
+  let google = "";
   try {
-    const url = await publisherUrl(item.link, deps.fetchText);
+    google = await publisherUrl(item.link, deps.fetchText);
     asked++;
-    if (url) {
-      const page = await deps.fetchText(url, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, maxBytes: 300_000, headOnly: true });
-      const src = page.status < 400 ? articleImageOf(page.text, page.url || url) : "";
-      if (src) return { src, kind: "article", ...(item.source ? { credit: item.source.slice(0, 80) } : {}), page: cleanArticleUrl(page.url || url) || url };
+    if (google) { const got = await photoOn(google); if (got) return { src: got.src, kind: "article", ...credit, page: got.page }; }
+  } catch (e) { lastError = e; }
+  // The same story in Bing News: its publisher's page first, then Bing's picture of it.
+  try {
+    const hit = await bingArticle(item, deps.fetchText);
+    asked++;
+    if (hit) {
+      if (hit.url && hit.url !== google) { try { const got = await photoOn(hit.url); if (got) return { src: got.src, kind: "article", ...credit, page: got.page }; } catch { /* Bing's picture next */ } }
+      if (hit.image) return { src: hit.image, kind: "article", ...credit, ...(hit.url ? { page: hit.url } : {}) };
     }
   } catch (e) { lastError = e; }
   try {
@@ -356,6 +372,118 @@ export async function findNewsPhoto(item: NewsPhotoItem, deps: { fetchText: Fetc
   } catch (e) { lastError = e; }
   if (!asked && lastError) throw lastError;
   return null;
+}
+
+/* ---------------- 1b. the same story in Bing News ---------------- */
+
+/** A headline without the outlet Google adds at its end ("… - Reuters"). */
+export function bareHeadline(title: string, source = ""): string {
+  const t = title.replace(/\s+/g, " ").trim();
+  const tail = source ? ` - ${source}`.toLowerCase() : "";
+  return tail && t.toLowerCase().endsWith(tail) ? t.slice(0, -tail.length).trim() : t;
+}
+export const bingNewsUrl = (title: string) => `https://www.bing.com/news/search?q=${encodeURIComponent(title)}&format=rss&setlang=en-us&cc=us`;
+export type BingHit = { title: string; url: string; source: string; image: string };
+
+const tagIn = (xml: string, tag: string) => {
+  const m = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "i").exec(xml);
+  return m ? unescapeHtml(m[1].replace(/^<!\[CDATA\[|\]\]>$/g, "")).trim() : "";
+};
+/** Bing News's RSS: each story's headline, the publisher's address (out of Bing's click link), the outlet and
+ *  Bing's picture of it (made larger), any of them "" when missing. */
+export function parseBingNews(xml: string): BingHit[] {
+  const out: BingHit[] = [];
+  for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const it = m[1];
+    let link = tagIn(it, "link");
+    try { const u = new URL(link); if (/(^|\.)bing\.com$/i.test(u.hostname) && u.searchParams.get("url")) link = u.searchParams.get("url")!; } catch { link = ""; }
+    let image = tagIn(it, "News:Image") || tagIn(it, "news:image");
+    try {
+      const u = new URL(image);
+      if (u.protocol === "http:") u.protocol = "https:";
+      if (/(^|\.)bing\.(com|net)$/i.test(u.hostname) && u.pathname === "/th") { u.searchParams.set("w", "1000"); u.searchParams.set("h", "560"); u.searchParams.set("c", "7"); }
+      image = u.protocol === "https:" && !notStoryImage(u.toString()) ? u.toString() : "";
+    } catch { image = ""; }
+    out.push({ title: tagIn(it, "title"), url: cleanArticleUrl(link), source: tagIn(it, "News:Source") || tagIn(it, "news:source"), image });
+  }
+  return out;
+}
+
+const wordsOf = (s: string) => new Set(fold(s).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+/** How much of one headline's words another has (0 to 1). */
+export function headlineMatch(a: string, b: string): number {
+  const x = wordsOf(a), y = wordsOf(b);
+  if (!x.size || !y.size) return 0;
+  let same = 0; for (const w of x) if (y.has(w)) same++;
+  return same / Math.min(x.size, y.size);
+}
+/** The Bing story that is this one: most of the headline's words, the same outlet first. null when none is close. */
+export function bestBingHit(hits: BingHit[], title: string, source = ""): BingHit | null {
+  let best: BingHit | null = null, top = 0;
+  const src = fold(source);
+  for (const h of hits) {
+    if (!h.url && !h.image) continue;
+    let score = headlineMatch(title, h.title);
+    if (src && fold(h.source).includes(src.slice(0, 8))) score += 0.15;
+    if (score > top) { top = score; best = h; }
+  }
+  return top >= 0.6 ? best : null;
+}
+/** This story in Bing News, or null. Throws only when Bing couldn't be reached. */
+export async function bingArticle(item: NewsPhotoItem, fetchText: FetchText): Promise<BingHit | null> {
+  const title = bareHeadline(item.title, item.source);
+  if (title.split(" ").length < 3) return null;
+  const r = await fetchText(bingNewsUrl(title), { headers: { "User-Agent": BROWSER_UA, Accept: "application/rss+xml,application/xml,text/xml", "Accept-Language": "en-US,en;q=0.9" }, maxBytes: 400_000 });
+  return r.status < 400 ? bestBingHit(parseBingNews(r.text), title, item.source) : null;
+}
+
+/* ---------------- Read more: a few lines of the article ---------------- */
+
+export type NewsMore = { url: string; description: string; paragraphs: string[]; image?: string };
+const BOILER = /(cookie|subscribe|sign up|newsletter|advertis|all rights reserved|©|click here|javascript|your browser|log ?in|download the app|follow us|share this|related:|read more|copyright|terms of (use|service)|privacy policy)/i;
+/** What a Read more shows from the article: its description and its first few paragraphs (at most 3, about 900
+ *  characters), so the story can be understood and the rest is read on the publisher's page. */
+export function articleMore(html: string, pageUrl: string): NewsMore {
+  const head = headOf(html);
+  let description = "";
+  for (const m of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const a = attrsOf(m[0]); const key = (a.property || a.name || "").toLowerCase();
+    if ((key === "og:description" || key === "description" || key === "twitter:description") && a.content) { description = unescapeHtml(a.content).replace(/\s+/g, " ").trim(); if (key === "og:description") break; }
+  }
+  let body = html.slice(head.length).replace(/<(script|style|noscript|svg|header|footer|nav|aside|figure|form|button)\b[\s\S]*?<\/\1>/gi, " ");
+  const articles = [...body.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)].map((m) => m[1]).sort((a, b) => b.length - a.length);
+  if (articles[0] && articles[0].length > 500) body = articles[0];
+  const paragraphs: string[] = []; let total = 0;
+  for (const m of body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const t = unescapeHtml(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    if (t.length < 60 || BOILER.test(t) || paragraphs.includes(t) || (description && t === description)) continue;
+    const room = 900 - total;
+    if (room < 80) break;
+    const cut = t.length <= room ? t : (t.slice(0, room).replace(/[^.!?]*$/, "").trim() || `${t.slice(0, room - 1).trim()}…`);
+    paragraphs.push(cut); total += cut.length;
+    if (paragraphs.length >= 3) break;
+  }
+  const image = articleImageOf(html, pageUrl);
+  return { url: cleanArticleUrl(pageUrl) || pageUrl, description: description.slice(0, 400), paragraphs, ...(image ? { image } : {}) };
+}
+
+/** The publisher's page for a story (Google's link turned into it, else Bing News's), read for Read more. */
+export async function findNewsMore(item: NewsPhotoItem, fetchText: FetchText): Promise<NewsMore | null> {
+  const read = (url: string) => fetchText(url, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" }, maxBytes: 900_000 }).catch(() => null);
+  let url = "";
+  try { url = await publisherUrl(item.link, fetchText); } catch { /* Bing next */ }
+  let page = url ? await read(url) : null;
+  let hit: BingHit | null = null;
+  // Google's way failed, or its page couldn't be read: the same story through Bing News.
+  if (!page || page.status >= 400) {
+    try { hit = await bingArticle(item, fetchText); } catch { /* nothing */ }
+    if (hit?.url && hit.url !== url) { url = hit.url; page = await read(url); }
+  }
+  if (!url) return null;
+  if (!page || page.status >= 400) return hit?.image ? { url, description: "", paragraphs: [], image: hit.image } : null;
+  const more = articleMore(page.text, page.url || url);
+  if (!more.image && hit?.image) more.image = hit.image;
+  return more;
 }
 
 /* ---------------- checking what comes in ---------------- */

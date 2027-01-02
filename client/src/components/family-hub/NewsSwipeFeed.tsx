@@ -10,7 +10,8 @@
 // the next few; until one comes (or when there's none) a dark backdrop in the story's color with a simple line drawing.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, Bookmark, BookmarkCheck, ExternalLink, EyeOff, MapPin, MoreHorizontal, Newspaper, RefreshCw, Scale, Share2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, ExternalLink, EyeOff, MapPin, MoreHorizontal, Newspaper, Podcast, RefreshCw, Scale, Share2, X } from "lucide-react";
+import { StoryMoreSheet, StoryPodcastsSheet } from "./NewsStorySheets";
 import { ago } from "@shared/dailyReads";
 import { SIDE_LABEL, addBiasRead, type BiasSide, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
 import type { NewsPhoto } from "@shared/newsStoryPhotos";
@@ -60,7 +61,7 @@ function StoryPicture({ cluster, photo, className = "" }: { cluster: NewsCluster
       {!anyLoaded && (
         <svg className="nsf-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={g.d} /></svg>
       )}
-      {showOwn && <img src={own} alt="" decoding="async" className={loaded[own] ? "is-in" : ""} onLoad={() => setLoaded((m) => ({ ...m, [own]: true }))} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
+      {showOwn && <img src={own} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded[own] ? "is-in" : ""} onLoad={() => setLoaded((m) => ({ ...m, [own]: true }))} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
       {showFound && <img src={found} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded[found] ? "is-in" : ""} onLoad={() => setLoaded((m) => ({ ...m, [found]: true }))} onError={() => setBad((m) => ({ ...m, [found]: true }))} />}
     </div>
   );
@@ -201,6 +202,9 @@ export default function NewsSwipeFeed({
   const [lensMap, setLensMap] = useState<Record<string, BiasSide>>({});
   const [placeInput, setPlaceInput] = useState(place);
   const [modalCluster, setModalCluster] = useState<NewsCluster | null>(null);
+  /** Read more and Podcasts (NewsStorySheets.tsx), for one story. */
+  const [moreCluster, setMoreCluster] = useState<NewsCluster | null>(null);
+  const [podsCluster, setPodsCluster] = useState<NewsCluster | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const [hint, setHint] = useState(() => { try { return !localStorage.getItem(HINT_KEY); } catch { return false; } });
   const [now, setNow] = useState(() => Date.now());
@@ -306,7 +310,7 @@ export default function NewsSwipeFeed({
   // The arrow keys on a computer: up and down a story (not while typing, or while a sheet is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (modalCluster || menuOpen || e.defaultPrevented) return;
+      if (modalCluster || moreCluster || podsCluster || menuOpen || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
       if (!fit.screen) {
@@ -318,7 +322,7 @@ export default function NewsSwipeFeed({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, modalCluster, menuOpen, fit.screen]);
+  }, [goTo, modalCluster, moreCluster, podsCluster, menuOpen, fit.screen]);
 
   // Pictures: the story on screen, the one before it and the next few (not the whole feed at once). Kept once found,
   // so a story scrolled past keeps its picture.
@@ -363,11 +367,11 @@ export default function NewsSwipeFeed({
   ];
 
   const badgeOf = (c: NewsCluster) =>
-    (activeTab === "breaking" && !extraTab) || c.breaking ? <span className="nsf-badge nsf-b-break">● BREAKING</span>
+    (activeTab === "breaking" && !extraTab) || c.breaking ? <span className="nsf-badge nsf-b-break"><i className="nsf-dot" aria-hidden />BREAKING</span>
       : c.blindspot ? <span className="nsf-badge nsf-b-blind">BLINDSPOT</span>
         : (activeTab === "local" && !extraTab && place) ? <span className="nsf-badge nsf-b-local">{localLabel}</span> : null;
   const kindOf = (c: NewsCluster) =>
-    (activeTab === "breaking" && !extraTab) || c.breaking ? "● Breaking" : c.blindspot ? "Blindspot" : activeTab === "local" && !extraTab && place ? localLabel : extraTab ? extraTab.label : "For you";
+    (activeTab === "breaking" && !extraTab) || c.breaking ? <><i className="nsf-dot" aria-hidden />Breaking</> : c.blindspot ? "Blindspot" : activeTab === "local" && !extraTab && place ? localLabel : extraTab ? extraTab.label : "For you";
 
   // The Paper switch: which side's headline shows (the lead's side first).
   const lensFor = (c: NewsCluster): BiasSide => {
@@ -380,6 +384,14 @@ export default function NewsSwipeFeed({
   const credit = (p: NewsPhoto | null | undefined) => (p?.credit ? <span className="nsf-credit">Photo: {p.credit}</span> : null);
   const biasLabels = (c: NewsCluster) => (
     <div className="nsf-lab"><span className="l">Left {c.l}%</span><span className="c">Center {c.c}%</span><span className="r">Right {c.r}%</span></div>
+  );
+
+  /** Read more and Podcasts, under the story (Reels and Paper). */
+  const storyButtons = (c: NewsCluster) => (
+    <div className="nsf-more-row">
+      <button type="button" onClick={() => setMoreCluster(c)} data-testid="news-read-more"><BookOpen size={17} aria-hidden />Read more</button>
+      <button type="button" onClick={() => setPodsCluster(c)} data-testid="news-podcasts"><Podcast size={17} aria-hidden />Podcasts</button>
+    </div>
   );
 
   const renderReels = (c: NewsCluster, i: number) => {
@@ -401,8 +413,9 @@ export default function NewsSwipeFeed({
           {sum && <p className="nsf-sum">{sum}</p>}
           {note && <p className="nsf-blind">{note}</p>}
           <div className="nsf-bias"><BiasBar l={c.l} c={c.c} r={c.r} />{biasLabels(c)}</div>
+          {storyButtons(c)}
           <div className="nsf-foot">
-            <a href={c.lead.link} target="_blank" rel="noopener noreferrer" onClick={() => recordOpen(c.lead)}>Read on {c.lead.source || "the site"} ↗</a>
+            <a href={c.lead.link} target="_blank" rel="noopener noreferrer" onClick={() => recordOpen(c.lead)} className="nsf-out">Read on {c.lead.source || "the site"}<ExternalLink size={13} aria-hidden /></a>
             <span className="nsf-count">{i + 1} / {clusters.length}</span>
           </div>
           {credit(photo)}
@@ -458,8 +471,9 @@ export default function NewsSwipeFeed({
             <button type="button" onClick={() => save(shown, c)} aria-pressed={saved}>{saved ? "Saved" : "Save"}</button>
             <button type="button" onClick={() => goTo(i + 1)} disabled={i >= clusters.length - 1} aria-label="Next story"><ArrowDown size={18} /></button>
           </div>
+          {storyButtons(c)}
           <div className="nsf-foot">
-            <a href={shown.link} target="_blank" rel="noopener noreferrer" onClick={() => recordOpen(shown)}>{photo?.credit ? `Photo: ${photo.credit}` : `Read on ${shown.source || "the site"} ↗`}</a>
+            <a href={shown.link} target="_blank" rel="noopener noreferrer" onClick={() => recordOpen(shown)} className="nsf-out">{photo?.credit ? `Photo: ${photo.credit}` : <>Read on {shown.source || "the site"}<ExternalLink size={13} aria-hidden /></>}</a>
             <span className="nsf-count">{i + 1} / {clusters.length}</span>
           </div>
         </div>
@@ -594,6 +608,20 @@ export default function NewsSwipeFeed({
           onShare={onShare}
         />
       )}
+      {moreCluster && (
+        <StoryMoreSheet
+          cluster={moreCluster}
+          photoSrc={photoOf(moreCluster)?.src}
+          token={token}
+          saved={isSaved(moreCluster.lead.link)}
+          onSave={() => save(moreCluster.lead, moreCluster)}
+          onShare={onShare}
+          onOpenArticle={recordOpen}
+          onPodcasts={() => { const c = moreCluster; setMoreCluster(null); setPodsCluster(c); }}
+          onClose={() => setMoreCluster(null)}
+        />
+      )}
+      {podsCluster && <StoryPodcastsSheet cluster={podsCluster} token={token} onClose={() => setPodsCluster(null)} />}
     </div>
   );
 }
