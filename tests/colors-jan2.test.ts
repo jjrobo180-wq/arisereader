@@ -78,3 +78,17 @@ test("Road trip games: the light look by day only, their dark look at night", ()
 test("Tips' Try it stays a white pill at night (not a bg-white class that night mode darkens)", () => {
   assert.match(read("client/src/components/AriseTips.tsx"), /className="min-h-11 rounded-full px-\[18px\] text-\[14\.5px\] font-bold" style=\{\{ background: "#ffffff", color: shade\(daily\.color, 0\.45\) \}\}>Try it</);
 });
+
+// The iPhone screen check on Launcher (Jan 2, 2027, after the fixes above): a plugin's page in the store ran its picture
+// up under the strip behind the clock, which covers it in the poster's colour, so the picture was cut off flat under
+// the clock (20 plugins, day and night); WorkHub's search had its blurred glow's haze under the strip at night.
+test("a plugin's page in the store starts its picture below the clock", () => {
+  const s = read("client/src/components/plugin-store/StorePosters.tsx");
+  assert.match(s, /<header className="relative flex h-\[calc\(430px\+var\(--sat,env\(safe-area-inset-top,0px\)\)\)\] flex-col/);
+  assert.match(s, /absolute -right-20 top-\[calc\(var\(--sat,env\(safe-area-inset-top,0px\)\)\+1\.25rem\)\] h-\[370px\] w-\[370px\]/);
+});
+
+test("the search page's blurred glows fade in below the clock, where the strip can't see a blur", () => {
+  assert.match(read("client/src/components/HubSearch.tsx"), /<span className="hub-search-os-glows"><span className="launch-glow launch-glow-a" \/><span className="launch-glow launch-glow-b" \/><\/span><span className="hub-search-os-dim" \/>/);
+  assert.match(read("client/src/launcher.css"), /\.hub-search-os-glows \{ position: absolute; inset: 0; -webkit-mask-image: linear-gradient\(to bottom, transparent calc\(var\(--sat, env\(safe-area-inset-top, 0px\)\) \+ 2px\)/);
+});

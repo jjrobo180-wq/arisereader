@@ -150,8 +150,11 @@ export function PosterPage({ name, color, icon: Icon, kicker, line, wide, onClos
   </div>;
   return <div role="dialog" aria-modal="true" aria-label={name} className="kb-sheet fixed inset-0 z-[85] flex flex-col bg-[var(--st-page)] text-[var(--st-text)]" data-testid={testId}>
     <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-      <header className="relative flex h-[430px] flex-col justify-end overflow-hidden px-5 pb-5" style={{ background: c.ground, containerType: "inline-size" }}>
-        <Icon aria-hidden strokeWidth={2.4} className="pointer-events-none absolute -right-20 top-5 h-[370px] w-[370px]" style={{ color: c.art }} />
+      {/* The poster starts below the clock: its picture ran up under the strip behind the clock, which covers it in the
+          poster's own colour, so the top of the picture was cut off flat there (the iPhone screen check, Jan 2, 2027:
+          two tones at the top of 20 plugins' pages). --sat is 0 on the web. */}
+      <header className="relative flex h-[calc(430px+var(--sat,env(safe-area-inset-top,0px)))] flex-col justify-end overflow-hidden px-5 pb-5" style={{ background: c.ground, containerType: "inline-size" }} data-testid="store-page-poster">
+        <Icon aria-hidden strokeWidth={2.4} className="pointer-events-none absolute -right-20 top-[calc(var(--sat,env(safe-area-inset-top,0px))+1.25rem)] h-[370px] w-[370px]" style={{ color: c.art }} />
         <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2" style={{ background: `linear-gradient(to top, ${c.ground} 15%, transparent)` }} />
         {title(96, "text-white")}
       </header>

@@ -151,6 +151,9 @@
 .hub-search-os { background: var(--wall-base, #1b1f3b) !important; }
 .hub-search-os-wall { z-index: 0; }
 .hub-search-os-wall .launch-glow { filter: blur(60px); }
+/* The blurred glows fade in below the clock: the strip behind the clock can't see a blur, so the teal glow's haze
+   showed under it on the right as a second tone at night (the iPhone screen check, Jan 2, 2027: WorkHub's search). */
+.hub-search-os-glows { position: absolute; inset: 0; -webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--sat, env(safe-area-inset-top, 0px)) + 2px), #000 calc(var(--sat, env(safe-area-inset-top, 0px)) + 150px)); mask-image: linear-gradient(to bottom, transparent calc(var(--sat, env(safe-area-inset-top, 0px)) + 2px), #000 calc(var(--sat, env(safe-area-inset-top, 0px)) + 150px)); }
 .hub-search-os-dim { position: absolute; inset: 0; background: rgba(8, 6, 22, 0.35); }
 .hub-search-os [data-testid="hub-search"] { z-index: 1; background: transparent !important; box-shadow: none !important; color: #fff; }
 .hub-search-os .hub-search-head { border: 0 !important; padding-left: 14px; padding-right: 10px; }

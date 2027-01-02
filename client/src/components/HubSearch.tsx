@@ -91,7 +91,7 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", 
   if (os) accent = "bg-white/25";
   const node = <div ref={shell} className={`fixed inset-0 flex items-start justify-center p-0 sm:p-4 sm:pt-[10vh]${os ? " hub-search-os z-[9600]" : " z-[690] bg-slate-950/40"}`}
     {...(os ? { "data-cg-skip": "", style: wallpaperVars(wallpaper) as CSSProperties } : {})} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    {os && <div className="launch-wall hub-search-os-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /><span className="hub-search-os-dim" /></div>}
+    {os && <div className="launch-wall hub-search-os-wall" aria-hidden><span className="hub-search-os-glows"><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /></span><span className="hub-search-os-dim" /></div>}
     <div role="dialog" aria-modal="true" aria-label={`Search ${hubName}`} data-testid="hub-search" className={`${os ? "relative h-full" : "h-[100dvh]"} flex w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl`}>
       {/* The search box sits a little below the clock, not touching it (the iPhone screen check, Jan 2, 2027: the
           box's top edge met the strip behind the clock, two tones across the top in Launcher). */}
