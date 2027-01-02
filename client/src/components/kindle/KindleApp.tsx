@@ -3,7 +3,7 @@
 // last prototypes: a big live preview of the Kindle on top (the real page the Kindle shows, made by the server from your
 // data: /api/kindle/preview), and a sheet with Layout, Notes, Settings and Set up. Saved to the account as the plugin's
 // data (shared/kindleSettings.ts), which the Kindle pages at arisetodo.com/kindle read (server/kindle.ts).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Pin, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useAppData } from "@/lib/cloudDocs";
@@ -14,15 +14,18 @@ import {
   type CardSize, type KindleCard, type KindleLayout, type KindleLook, type KindleSettings, type NoteHub,
 } from "@shared/kindleSettings";
 
+// Connect (components/kindle/KindleConnect.tsx, server/kindleLink.ts): sign-in, people, Announce, Photos, Camera, Home.
+const KindleConnect = lazy(() => import("./KindleConnect"));
 const ACCENT = { day: "#18181B", night: "#F4F4F5", onNight: "#000000" };
-type Tab = "layout" | "boxes" | "notes" | "cards" | "settings" | "setup";
+// Five tabs so they all fit on a phone: the Cards details sit under Boxes, and Set up sits under Settings.
+type Tab = "layout" | "boxes" | "notes" | "connect" | "settings";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-/** The boxes that need something typed in on the Cards tab, and what to say until it is. */
+/** The boxes that need something typed in below the boxes (Boxes tab), and what to say until it is. */
 const NEEDS: Partial<Record<KindleCard, (s: KindleSettings) => string>> = {
-  wifi: (s) => (s.wifi.name ? "" : "Add your Wi-Fi on the Cards tab"),
-  emergency: (s) => (s.emergency.address || s.emergency.doctor || s.emergency.vet || s.emergency.poison || s.emergency.lines.length ? "" : "Add numbers on the Cards tab"),
-  trash: (s) => (s.trash.trash.length || s.trash.recycle.length ? "" : "Pick pickup days on the Cards tab"),
-  timers: (s) => (s.timers.length ? "" : "Start one on the Cards tab"),
+  wifi: (s) => (s.wifi.name ? "" : "Add your Wi-Fi below"),
+  emergency: (s) => (s.emergency.address || s.emergency.doctor || s.emergency.vet || s.emergency.poison || s.emergency.lines.length ? "" : "Add numbers below"),
+  trash: (s) => (s.trash.trash.length || s.trash.recycle.length ? "" : "Pick pickup days below"),
+  timers: (s) => (s.timers.length ? "" : "Start one below"),
 };
 type Hub = "life" | "family" | "work";
 const HUB_NAME: Record<Hub, string> = { life: "LifeHub", family: "FamilyHub", work: "WorkHub" };
@@ -69,6 +72,7 @@ export default function KindleApp() {
   const hub = useMemo(hubHere, []);
   const [tab, setTab] = useState<Tab>("layout");
   const [screen, setScreen] = useState<"today" | "fridge">("fridge");
+  const [bump, setBump] = useState(0);
   const [html, setHtml] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -85,7 +89,7 @@ export default function KindleApp() {
   const teacher = hub === "work";
 
   // The preview follows every change, a moment after the last one.
-  const key = JSON.stringify([data, screen, hub]);
+  const key = JSON.stringify([data, screen, hub, bump]);
   useEffect(() => {
     if (!token) { setErr("Sign in to see your Kindle here."); return; }
     let alive = true;
@@ -123,7 +127,7 @@ export default function KindleApp() {
       <div style={{ maxWidth: 260, margin: "14px auto 0" }}><IosSeg value={screen} onChange={setScreen} label="Which page" options={[["fridge", "Fridge screen"], ["today", "Today"]]} /></div>
     </IosHero>
     <IosSheet testId="kindle-sheet">
-      <IosTabs value={tab} onChange={setTab} label="Kindle" tabs={[{ id: "layout", label: "Layout", testId: "kindle-tab-layout" }, { id: "boxes", label: "Boxes", testId: "kindle-tab-boxes" }, { id: "notes", label: `Notes${showing.size ? ` · ${showing.size}` : ""}`, testId: "kindle-tab-notes" }, ...(teacher ? [] : [{ id: "cards" as Tab, label: "Cards", testId: "kindle-tab-cards" }]), { id: "settings", label: "Settings", testId: "kindle-tab-settings" }, { id: "setup", label: "Set up", testId: "kindle-tab-setup" }]} />
+      <IosTabs value={tab} onChange={setTab} label="Kindle" tabs={[{ id: "layout", label: "Layout", testId: "kindle-tab-layout" }, { id: "boxes", label: "Boxes", testId: "kindle-tab-boxes" }, { id: "notes", label: `Notes${showing.size ? ` · ${showing.size}` : ""}`, testId: "kindle-tab-notes" }, { id: "connect", label: "Connect", testId: "kindle-tab-connect" }, { id: "settings", label: "Settings", testId: "kindle-tab-settings" }]} />
 
       {tab === "layout" && <div data-testid="kindle-layout">
         <IosHeader>Layout</IosHeader>
@@ -203,7 +207,7 @@ export default function KindleApp() {
         })}</IosGroup> : <p className="kd-foot" style={{ textAlign: "center", padding: "12px 24px" }}>Notes you leave show big on the Kindle's Fridge screen and Today page.</p>}
       </div>}
 
-      {tab === "cards" && !teacher && <div data-testid="kindle-cards">
+      {tab === "boxes" && !teacher && <div data-testid="kindle-cards">
         <IosHeader>Timers</IosHeader>
         <div style={{ padding: "0 16px" }}><IosCard>
           <input className="kd-input" value={timerLabel} onChange={(e) => setTimerLabel(e.target.value.slice(0, 60))} placeholder="Bus, cookies, screen time…" aria-label="Timer name" data-testid="kindle-timer-name" />
@@ -271,12 +275,14 @@ export default function KindleApp() {
         <p className="kd-foot">{data.night.on ? `Quiet from ${timeWords(data.night.from)} to ${timeWords(data.night.to)}. ` : ""}A time zone or text size chosen on the Kindle itself wins on that Kindle.</p>
       </div>}
 
-      {tab === "setup" && <div data-testid="kindle-setup">
+      {tab === "connect" && <Suspense fallback={<p className="kd-foot">Opening…</p>}><KindleConnect teacher={teacher} onChanged={() => setBump((n) => n + 1)} /></Suspense>}
+
+      {tab === "settings" && <div data-testid="kindle-setup">
         <IosHeader>Set up your Kindle</IosHeader>
         <IosGroup>{[
           ["1", "Open the browser", "On the Kindle, tap the three dots, then Web Browser (Experimental browser on older Kindles)."],
           ["2", "Go to arisetodo.com/kindle", "Type it in the address bar once. Bookmark it to come back."],
-          ["3", "Sign in with your phone", "Tap Sign in with your phone. A code shows; on your phone go to arisetodo.com/tv and type it. No typing a password on the Kindle."],
+          ["3", "Sign in with your phone", "Tap Sign in with your phone, then scan the QR code with your phone's camera. Or go to arisetodo.com/tv and type the code, or sign in with your email and password."],
           ["4", "Open the Fridge screen", "Keep the Kindle plugged in. It updates itself, and what you set here shows on it."],
         ].map(([n, t, d]) => <IosRow key={n} wrap lead={<span className="kd-step">{n}</span>} title={t} sub={d} />)}</IosGroup>
         <p className="kd-foot">Any Kindle e-reader with Wi-Fi works, old or new. {teacher ? "WorkHub's Kindle shows your to-dos and calendar only." : "Switch it between LifeHub and FamilyHub on the Kindle, under More."}</p>

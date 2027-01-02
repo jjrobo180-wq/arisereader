@@ -262,6 +262,8 @@ app.use("/api/eye-gaze/talker-state", express.json({ limit: "2mb" }));
 app.use("/api/eye-gaze/wren", express.json({ limit: "400kb" }));
 // Build Zone worlds can be a few hundred kilobytes once they're full of builds.
 app.use("/api/city/build", express.json({ limit: "600kb" }));
+// A photo shared to a Kindle (server/kindleLink.ts), resized on the phone to 1200 pixels: base64 JPEG, 1.6 MB at most.
+app.use("/api/kindle-link/photo", express.json({ limit: "2.5mb" }));
 
 app.use("/api/eye-gaze/my-world/upload", express.raw({
   type: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"],

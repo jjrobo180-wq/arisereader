@@ -154,7 +154,10 @@ if (/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) &&
     // arisetodo.com/tv, the address the Apple TV apps show for signing in. The app's pages live after the "#",
     // so the bare address opened the home page (or the hub) and never the page for typing the TV's code.
     // On arisetodo.com the app itself is at /app ("/" there is the home page).
-    const code = new URLSearchParams(window.location.search).get("code");
+    // ?code= is a sign-in code; ?k= is a Kindle's "Show me" code (server/kindleLink.ts), kept as code=k:…
+    const q = new URLSearchParams(window.location.search);
+    const kindle = q.get("k");
+    const code = kindle ? `k:${kindle}` : q.get("code");
     const appPath = /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app" : "/";
     window.history.replaceState(null, "", `${appPath}#/tv${code ? `?code=${encodeURIComponent(code)}` : ""}`);
   }
@@ -186,6 +189,8 @@ if (window.location.protocol === "capacitor:") {
   void import("@/lib/duoFocus").then((m) => m.listenForWidgetGo()).catch(() => {});
   // A tap on the Link widget opens that site in Safari, whichever hub or screen is open (lib/duoLinks.ts).
   void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForPremiumLinks(); m.listenForAiLinks(); } }).catch(() => {});
+  // Siri for the Kindle Fridge Screen: notes, the Kindle list and announcements (lib/kindleLinks.ts).
+  void import("@/lib/kindleLinks").then((k) => import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) k.listenForKindleLinks(); })).catch(() => {});
   // Links to arisetodo.com/mini-apps/<id> open that mini app in the Plugin Store (client/src/lib/miniApps.ts).
   void import("@/lib/miniApps").then((m) => m.listenForMiniAppLinks()).catch(() => {});
 }
