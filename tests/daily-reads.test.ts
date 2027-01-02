@@ -118,7 +118,7 @@ test("all four share one look: Live, Swipe, Digest and Saved", () => {
   const hist = read("TodayInHistory.tsx");
   for (const id of ["history-tab-live", "history-tab-swipe", "history-tab-digest", "history-tab-saved"]) assert.ok(hist.includes(id), id);
   assert.match(hist, /<DigestGroup /); assert.match(hist, /useReadView\(/);
-  for (const f of ["News.tsx", "Trending.tsx", "Dictionary.tsx"]) {
+  for (const f of ["Trending.tsx", "Dictionary.tsx"]) {
     const src = read(f);
     assert.match(src, /<ReadsHead /, f);
     assert.match(src, /<SwipeDeck /, f);
@@ -126,6 +126,10 @@ test("all four share one look: Live, Swipe, Digest and Saved", () => {
     assert.match(src, /useReadView\(/, f);
   }
   const news = read("News.tsx");
+  assert.match(news, /<ReadsHead /, "News.tsx");
+  assert.match(news, /<NewsSwipeFeed/, "News.tsx uses Reels + Paper swipe feed");
+  assert.match(news, /<DigestGroup /, "News.tsx");
+  assert.match(news, /useReadView\(/, "News.tsx");
   assert.match(news, /<AlertsButton /);
   assert.match(news, /follows/);
   assert.match(news, /muted/);

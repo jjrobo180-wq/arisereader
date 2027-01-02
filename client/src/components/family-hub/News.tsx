@@ -3,19 +3,21 @@
 // from each topic), plus Saved to read later. The owner picked prototypes 3, 4 and 5 and asked for all of them in one.
 // Alerts (headlines, a morning brief, followed words) are set in Notifications; the bell here opens them.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BellRing, EyeOff, Hash, MapPin, Newspaper, Plus, RefreshCw, Search, Settings2, X } from "lucide-react";
+import { BellRing, EyeOff, Hash, MapPin, Newspaper, Plus, RefreshCw, Scale, Search, Settings2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import { NEWS_TOPICS, type Headline } from "@shared/todoNews";
 import { ago, cleanFollows, grouped, readId, timeGroup } from "@shared/dailyReads";
+import { SIDE_COLOR, addBiasRead, clusterNews, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
 import { Empty, Panel, inputClass, plain, primary, soft, type SectionProps } from "./ui";
 import {
-  AlertsButton, Badge, Chips, DigestGroup, DigestRow, IconButton, Loading, NewBanner, ReadsHead, SavedList, SwipeDeck, Timeline, TimelineRow,
-  openNotificationSettings, shareRead, useNewSinceLastVisit, useOpened, useReadView, useSaved, type ReadItem, type SwipeCard,
+  AlertsButton, Badge, Chips, DigestGroup, DigestRow, IconButton, Loading, NewBanner, ReadsHead, SavedList, Timeline, TimelineRow,
+  openNotificationSettings, shareRead, useNewSinceLastVisit, useOpened, useReadView, useSaved, type ReadItem,
 } from "./reads/ReadsKit";
+import NewsSwipeFeed, { BiasBar, StorySidesSheet, type SwipeTabId } from "./NewsSwipeFeed";
 
 const TOPIC_COLOR: Record<string, string> = {
-  top: "#e11d48", local: "#db2777", NATION: "#2563eb", WORLD: "#0d9488", BUSINESS: "#ca8a04", TECHNOLOGY: "#7c3aed",
+  breaking: "#dc2626", top: "#e11d48", local: "#db2777", NATION: "#2563eb", WORLD: "#0d9488", BUSINESS: "#ca8a04", TECHNOLOGY: "#7c3aed",
   HEALTH: "#16a34a", SCIENCE: "#0891b2", SPORTS: "#ea580c", ENTERTAINMENT: "#c026d3", search: "#475569", follow: "#4f46e5",
 };
 const REFRESH_MS = 5 * 60_000;
@@ -66,27 +68,42 @@ export default function News({ family, setFamily, say }: SectionProps) {
   const saved = useSaved(family, setFamily, say);
   const { opened, mark } = useOpened("news");
   const topics = NEWS_TOPICS.filter((t) => prefs.topics.includes(t.id));
-  const [tab, setTab] = useState<string>(topics[0]?.id || "top"); // a topic id, "follow:<word>" or "search"
+  const [tab, setTab] = useState<string>(topics[0]?.id || "top"); // a topic id, "blindspots", "follow:<word>" or "search"
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [custom, setCustom] = useState(false);
   const [placeDraft, setPlaceDraft] = useState(prefs.place);
   const [followDraft, setFollowDraft] = useState("");
   const [round, setRound] = useState(0);
+  const [sidesCluster, setSidesCluster] = useState<NewsCluster | null>(null);
   const setPrefs = (patch: Partial<typeof prefs>) => setFamily((f) => ({ ...f, news: { ...f.news, ...patch } }));
 
   const follow = tab.startsWith("follow:") ? tab.slice(7) : "";
-  const topic = follow ? "search" : tab;
+  const topic = follow ? "search" : tab === "blindspots" ? "top" : tab;
   const q = follow || (tab === "local" ? prefs.place : tab === "search" ? search : "");
   const needsPlace = tab === "local" && !prefs.place;
   const feed = useHeadlines(topic, q, round, view !== "saved" && view !== "digest" && !needsPlace && (tab !== "search" || !!search));
   const visible = useMemo(() => feed.items.filter((h) => !muted.includes(h.source)), [feed.items, muted]);
   const ids = useMemo(() => visible.map((h) => readId("news", h.link)), [visible]);
   const isNew = useNewSinceLastVisit(`news:${tab}`, ids);
-  const color = TOPIC_COLOR[follow ? "follow" : tab] || "#475569";
-  const label = (t: string) => t.startsWith("follow:") ? t.slice(7) : t === "search" ? `“${search}”` : NEWS_TOPICS.find((x) => x.id === t)?.label || "News";
+  const color = TOPIC_COLOR[follow ? "follow" : tab === "blindspots" ? "top" : tab] || "#475569";
+  const label = (t: string) =>
+    t.startsWith("follow:") ? t.slice(7)
+      : t === "search" ? `“${search}”`
+        : t === "blindspots" ? "Blindspots"
+          : NEWS_TOPICS.find((x) => x.id === t)?.label || "News";
 
-  const asItem = (h: Headline, t = tab): ReadItem => ({ id: readId("news", h.link), kind: "news", title: h.title, detail: label(t), url: h.link, source: h.source });
+  const clusters = useMemo(() => clusterNews(visible, label(tab)), [visible, tab, search]);
+  const blindspotClusters = useMemo(() => clusters.filter((c) => c.blindspot !== null), [clusters]);
+  const swipeClusters = useMemo(() => {
+    if (tab !== "blindspots") return clusters;
+    if (blindspotClusters.length > 0) return blindspotClusters;
+    // Honest fallback when no strict blindspot appears in the current RSS batch: show largest coverage gaps first.
+    return [...clusters].sort((a, b) => Number(!a.singleSource) === Number(!b.singleSource) ? b.skew - a.skew || b.outlets - a.outlets : Number(!b.singleSource) - Number(!a.singleSource));
+  }, [tab, clusters, blindspotClusters]);
+  const liveClusters = useMemo(() => new Map(clusters.map((c) => [c.lead.link, c])), [clusters]);
+
+  const asItem = (h: Pick<Headline, "title" | "source" | "link">, t = tab): ReadItem => ({ id: readId("news", h.link), kind: "news", title: h.title, detail: label(t), url: h.link, source: h.source });
   const mute = (source: string) => { if (!source) return; setPrefs({ muted: [...muted, source].slice(0, 40) }); say(`You won't see ${source} here. Undo in Topics.`); };
   const addFollow = (w: string) => {
     const next = cleanFollows([...follows, w]);
@@ -95,15 +112,36 @@ export default function News({ family, setFamily, say }: SectionProps) {
   };
   const turnOnAlerts = () => setFamily((f) => ({ ...f, notify: { ...f.notify, news: { ...f.notify.news, on: true, follow: { ...f.notify.news.follow, on: f.news.follows?.length ? true : f.notify.news.follow.on } } } }));
 
+  const savePlace = (next: string) => {
+    const clean = next.trim().slice(0, 60);
+    setPrefs({ place: clean });
+    setPlaceDraft(clean);
+    say(clean ? `Local news for ${clean}` : "Town cleared");
+  };
+
+  // Always show Breaking first (even for accounts saved before Breaking was added to NEWS_TOPICS).
+  const topicChips = topics.some((t) => t.id === "breaking")
+    ? topics
+    : [NEWS_TOPICS[0], ...topics];
+
   const chips = [
-    ...topics.map((t) => ({ id: t.id as string, label: t.id === "local" && prefs.place ? <><MapPin size={13} />{prefs.place.split(",")[0]}</> : t.label })),
+    ...topicChips.map((t) => ({
+      id: t.id as string,
+      label: t.id === "breaking"
+        ? <><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />Breaking</>
+        : t.id === "local" && prefs.place ? <><MapPin size={13} />{prefs.place.split(",")[0]}</> : t.label,
+    })),
+    { id: "blindspots", label: <><Scale size={13} />Blindspots</> },
     ...follows.map((w) => ({ id: `follow:${w}`, label: <><Hash size={13} />{w}</> })),
     ...(search ? [{ id: "search", label: <><Search size={13} />{search}</> }] : []),
   ];
 
+  const activeSwipeTab: SwipeTabId =
+    tab === "breaking" || tab === "local" || tab === "blindspots" ? tab : "top";
+
   const head = <ReadsHead kind="news" eyebrow="News" live={view === "live"} tint="#e11d48" view={view} setView={setView} savedCount={saved.saved.filter((s) => s.kind === "news").length}
     title={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-    blurb="Headlines from outlets across the country, your town and the things you follow, updated through the day. Tap a story to read it on the publisher's site."
+    blurb="Breaking headlines, local stories, and Both Sides bias coverage across outlets. Swipe in Reels or Photo + Paper mode, or read Live."
     action={<>
       <AlertsButton on={alerts.on || alerts.brief.on || alerts.follow.on} />
       <button type="button" onClick={() => setCustom(!custom)} aria-expanded={custom} className={plain}><Settings2 size={15} />Topics</button>
@@ -115,7 +153,7 @@ export default function News({ family, setFamily, say }: SectionProps) {
     <div className="mt-2 flex flex-wrap gap-1.5">{NEWS_TOPICS.map((t) => { const on = prefs.topics.includes(t.id); return <button key={t.id} type="button" onClick={() => setPrefs({ topics: on ? prefs.topics.filter((x) => x !== t.id) : [...prefs.topics, t.id] })} aria-pressed={on} disabled={on && prefs.topics.length === 1}
       className={`min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-[#232139] text-white ring-[#232139]" : "bg-white text-slate-600 ring-slate-200"}`}>{t.label}</button>; })}</div>
     <div className="mt-5 grid gap-5 md:grid-cols-2">
-      <form onSubmit={(e) => { e.preventDefault(); setPrefs({ place: placeDraft.trim().slice(0, 60) }); say(placeDraft.trim() ? `Local news for ${placeDraft.trim()}` : "Town cleared"); }}>
+      <form onSubmit={(e) => { e.preventDefault(); savePlace(placeDraft); }}>
         <label className="text-xs font-bold text-slate-600" htmlFor="news-town">Your town, for Local</label>
         <div className="mt-2 flex gap-2"><input id="news-town" value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" className={inputClass} /><button type="submit" className={primary}>Save</button></div>
       </form>
@@ -144,26 +182,63 @@ export default function News({ family, setFamily, say }: SectionProps) {
     </form>
   </div>;
 
+  const openEntry = (e: ClusterEntry) => { mark(readId("news", e.link)); addBiasRead(e.meta.side); };
+
   const body = (() => {
     if (view === "saved") return <SavedList kind="news" family={family} setFamily={setFamily} say={say} />;
-    if (view === "digest") return <Digest topics={topics.map((t) => t.id)} follows={follows} place={prefs.place} muted={muted} round={round} saved={saved} opened={opened} mark={mark} say={say}
+    if (view === "digest") return <Digest topics={topicChips.map((t) => t.id)} follows={follows} place={prefs.place} muted={muted} round={round} saved={saved} opened={opened} mark={mark} say={say}
       open={(t) => { setTab(t); setView("live"); }} />;
-    if (needsPlace) return <Panel><Empty icon={<MapPin size={26} />} title="Where are you?" action={<form onSubmit={(e) => { e.preventDefault(); if (placeDraft.trim()) setPrefs({ place: placeDraft.trim().slice(0, 60) }); }} className="flex gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" aria-label="Your town" className={inputClass} /><button type="submit" className={primary}>Show</button></form>}>Type your town or city to see its news.</Empty></Panel>;
+    if (view === "swipe") {
+      return (
+        <NewsSwipeFeed
+          clusters={swipeClusters}
+          rawCount={visible.length}
+          blindspotCount={blindspotClusters.length}
+          activeTab={activeSwipeTab}
+          onSelectTab={(next) => setTab(next)}
+          place={prefs.place}
+          onSavePlace={savePlace}
+          busy={feed.busy}
+          error={feed.error}
+          onRefresh={() => setRound((r) => r + 1)}
+          color={color}
+          isSaved={(link) => saved.isSaved(readId("news", link))}
+          onToggleSave={(entry, t) => saved.toggle(asItem(entry, t === "Breaking" ? "breaking" : tab))}
+          onMute={mute}
+          onOpen={mark}
+          onShare={(title, url) => shareRead(title, url, say)}
+          readIdFor={(link) => readId("news", link)}
+        />
+      );
+    }
+    if (needsPlace) return <Panel><Empty icon={<MapPin size={26} />} title="Where are you?" action={<form onSubmit={(e) => { e.preventDefault(); if (placeDraft.trim()) savePlace(placeDraft); }} className="flex gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" aria-label="Your town" className={inputClass} /><button type="submit" className={primary}>Show</button></form>}>Type your town or city to see its news.</Empty></Panel>;
     if (feed.error) return <Panel><Empty icon={<Newspaper size={26} />} title="No news right now" action={<button type="button" onClick={() => setRound((r) => r + 1)} className={soft}>Try again</button>}>{feed.error}</Empty></Panel>;
     if (feed.busy && !visible.length) return <Loading text="Getting the news…" />;
     if (!visible.length) return <Panel><Empty icon={<Newspaper size={26} />} title="No stories found">Try another topic or search.</Empty></Panel>;
-    if (view === "swipe") {
-      const cards: SwipeCard[] = visible.map((h) => ({ id: readId("news", h.link), color, tag: label(tab), kicker: <>{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</>, title: h.title, href: h.link, item: asItem(h) }));
-      return <SwipeDeck cards={cards} isSaved={saved.isSaved} onSave={(item) => saved.toggle(item)} onOpen={(c) => mark(c.id)} emptyText="No stories here yet." say={say} />;
-    }
     const now = new Date();
+    const rows = tab === "blindspots" ? swipeClusters.map((c) => c.lead) : visible;
     return <div className="space-y-2">
       <NewBanner count={feed.fresh} onClick={feed.showNew} label={feed.fresh === 1 ? "new story" : "new stories"} />
       <div className="rounded-[1.5rem] bg-white px-4 pb-2 pt-4 shadow-[0_3px_16px_#17152b08] ring-1 ring-[#e7e8f0] sm:px-6">
-        <Timeline groups={grouped(visible, (h) => timeGroup(h.published, now)).map((g) => ({ group: g.group, items: g.items.map((h) => {
+        <Timeline groups={grouped(rows, (h) => timeGroup(h.published, now)).map((g) => ({ group: g.group, items: g.items.map((h) => {
           const id = readId("news", h.link);
+          const cluster = liveClusters.get(h.link);
           return <TimelineRow key={h.link} tag={label(tab)} tagColor={color} meta={<>{h.source}{h.published ? ` · ${ago(h.published)}` : ""}</>} title={h.title} href={h.link}
-            faded={opened.has(id)} isNew={isNew.has(id)} big={h === visible[0]} saved={saved.isSaved(id)} onSave={() => saved.toggle(asItem(h))} onShare={() => shareRead(h.title, h.link, say)} onOpen={() => mark(id)}
+            faded={opened.has(id)} isNew={isNew.has(id)} big={h === rows[0]} saved={saved.isSaved(id)} onSave={() => saved.toggle(asItem(h))} onShare={() => shareRead(h.title, h.link, say)} onOpen={() => mark(id)}
+            after={cluster && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <div className="w-24"><BiasBar l={cluster.l} c={cluster.c} r={cluster.r} /></div>
+                <button
+                  type="button"
+                  onClick={() => setSidesCluster(cluster)}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-full bg-slate-100 px-2.5 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  <Scale size={11} />
+                  {cluster.outlets > 1 ? `${cluster.outlets} outlets · ${cluster.l}L/${cluster.c}C/${cluster.r}R` : <span style={{ color: SIDE_COLOR[cluster.lead.meta.side] }}>{cluster.lead.known ? cluster.lead.meta.lean : "Unrated"}</span>}
+                </button>
+                {cluster.blindspot && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-zinc-950">{cluster.blindspot}</span>}
+              </div>
+            )}
             extra={h.source ? <IconButton label={`Hide ${h.source}`} onClick={() => mute(h.source)}><EyeOff size={15} /></IconButton> : undefined} />;
         }) }))} />
       </div>
@@ -175,8 +250,18 @@ export default function News({ family, setFamily, say }: SectionProps) {
     {head}
     {settings}
     {alertCard}
-    {view !== "saved" && view !== "digest" && bar}
+    {view !== "saved" && view !== "digest" && view !== "swipe" && bar}
     {body}
+    {sidesCluster && (
+      <StorySidesSheet
+        cluster={sidesCluster}
+        saved={saved.isSaved(readId("news", sidesCluster.lead.link))}
+        onSave={() => saved.toggle(asItem(sidesCluster.lead))}
+        onClose={() => setSidesCluster(null)}
+        onOpenArticle={openEntry}
+        onShare={(title, url) => shareRead(title, url, say)}
+      />
+    )}
   </div>;
 }
 

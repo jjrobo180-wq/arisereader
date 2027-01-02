@@ -1,0 +1,152 @@
+/* Arise News Swipe Feed — combines Prototype 01 (Full-Bleed Reels) and Prototype 02 (Split Photo + Paper).
+   Uses CSS custom properties so Day and Night modes match every hub automatically. */
+
+.nsf-root {
+  --nsf-bg: #ffffff;
+  --nsf-paper: #fafaf8;
+  --nsf-card: #ffffff;
+  --nsf-raised: #f3f3f0;
+  --nsf-line: #e5e5e0;
+  --nsf-ink: #17171a;
+  --nsf-text: #2e2e32;
+  --nsf-sub: #66666e;
+  --nsf-pill-bg: #f1f1ef;
+  --nsf-pill-ink: #4f4f56;
+  --nsf-pill-on-bg: #17171a;
+  --nsf-pill-on-ink: #ffffff;
+  --nsf-bias-l: #2563eb;
+  --nsf-bias-c: #6b7280;
+  --nsf-bias-r: #dc2626;
+  --nsf-break: #dc2626;
+  --nsf-amber-bg: #fbbf24;
+  --nsf-amber-ink: #17171a;
+}
+
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .nsf-root,
+html[data-hub-night="1"] .nsf-root {
+  --nsf-bg: #111114;
+  --nsf-paper: #16161a;
+  --nsf-card: #1c1c21;
+  --nsf-raised: #24242b;
+  --nsf-line: #2d2d36;
+  --nsf-ink: #f7f7fa;
+  --nsf-text: #e3e3e9;
+  --nsf-sub: #a0a0aa;
+  --nsf-pill-bg: #23232a;
+  --nsf-pill-ink: #b5b5bf;
+  --nsf-pill-on-bg: #f5f5f7;
+  --nsf-pill-on-ink: #111114;
+  --nsf-bias-l: #60a5fa;
+  --nsf-bias-c: #9ca3af;
+  --nsf-bias-r: #f87171;
+  --nsf-break: #f87171;
+}
+
+.nsf-sheet {
+  --nsf-bg: #ffffff;
+  --nsf-raised: #f4f4f2;
+  --nsf-line: #e6e6e2;
+  --nsf-ink: #17171a;
+  --nsf-text: #2e2e32;
+  --nsf-sub: #66666e;
+  --nsf-bias-l: #2563eb;
+  --nsf-bias-c: #6b7280;
+  --nsf-bias-r: #dc2626;
+}
+
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .nsf-sheet,
+html[data-hub-night="1"] .nsf-sheet {
+  --nsf-bg: #18181c;
+  --nsf-raised: #23232a;
+  --nsf-line: #2e2e37;
+  --nsf-ink: #f7f7fa;
+  --nsf-text: #e4e4ea;
+  --nsf-sub: #a1a1ac;
+  --nsf-bias-l: #60a5fa;
+  --nsf-bias-c: #9ca3af;
+  --nsf-bias-r: #f87171;
+}
+
+.nsf-scroller {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow-y: scroll;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.nsf-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.nsf-slide {
+  position: relative;
+  height: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  width: 100%;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
+}
+
+.nsf-no-scrollbar {
+  scrollbar-width: none;
+}
+.nsf-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.nsf-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nsf-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nsf-bias-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: rgba(128, 128, 128, 0.22);
+}
+
+.nsf-bias-bar-lg {
+  height: 8px;
+}
+
+.nsf-paper-top {
+  background: var(--nsf-bg);
+  color: var(--nsf-text);
+  border-color: var(--nsf-line);
+}
+
+.nsf-full-top {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.34) 68%, transparent 100%);
+  color: #fff;
+}
+
+.nsf-reels-canvas {
+  background: radial-gradient(circle at 20% 18%, var(--nsf-tint-soft, rgba(225, 29, 72, 0.36)) 0%, transparent 56%),
+    radial-gradient(circle at 86% 74%, rgba(37, 99, 235, 0.22) 0%, transparent 52%),
+    linear-gradient(165deg, #141418 0%, #0d0d11 58%, #070709 100%);
+}
+
+.nsf-paper-canvas {
+  background: radial-gradient(circle at 18% 22%, var(--nsf-tint-soft, rgba(225, 29, 72, 0.32)) 0%, transparent 60%),
+    linear-gradient(155deg, #1d1d24 0%, #101014 100%);
+}
