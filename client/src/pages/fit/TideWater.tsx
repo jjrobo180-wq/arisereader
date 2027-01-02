@@ -3,7 +3,7 @@
 // (10 color themes, 9 companion shapes, 10 drink hydration ratios, sound/haptics/reminders).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, Check, ChevronDown, Droplets, Fish, History, Minus, Palette, Plus, Sparkles, Trash2, Undo2, Volume2, VolumeX, Waves, X,
+  Bell, Check, ChevronDown, Droplets, Fish, History, Minus, Palette, Plus, SlidersHorizontal, Sparkles, Trash2, Undo2, Volume2, VolumeX, Waves, X,
 } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { bottleName, bottleSize, bottlesOf, bottlesToGo, mainBottle, type WaterBottle } from "@shared/waterBottles";
@@ -27,8 +27,13 @@ import { SHAPE_DEFS } from "./waterShapes";
 import { PetSheet, RestCard, SwimmingPet, WATER_CSS, WaterScene, useBarRoom, useWaterPet } from "./WaterPet";
 import { PETS, PET_BY_ID } from "@shared/waterPet";
 import { fmtNum } from "./fitUi";
+import { lockPageScroll } from "@/lib/scrollLock";
+// Outfit ships inside the app, so the approved look's letters show even offline (the owner, Jan 1, 2027: "the font").
+import outfitUrl from "@/assets/fonts/outfit-variable.ttf?url";
 
 const PREFS_KEY = "arise-water-tide-prefs-v1";
+/** The approved prototype's water (Soft and clear) for the default Ocean theme: surface to depth, and the two swells. */
+const OCEAN_PALETTE = { stops: ["#8fd4ea", "#4fb0d8", "#2a87bb", "#1a6a9c"] as const, swell: "#a8def0", swell2: "#8fd4ea" };
 const LOG_KEY = (day: string) => `arise-water-tide-log-v1:${day}`;
 
 function loadPrefs(): WaterPrefs {
@@ -117,9 +122,7 @@ function formatTime(ms: number) {
 function useIsDark(): boolean {
   const [dark, setDark] = useState(() => {
     try {
-      return document.documentElement.classList.contains("dark") ||
-        window.matchMedia?.("(prefers-color-scheme: dark)").matches ||
-        false;
+      return document.documentElement.classList.contains("dark") || !!document.querySelector(".todo-night, .hub-night, [data-quiet-night]");
     } catch {
       return false;
     }
@@ -131,7 +134,8 @@ function useIsDark(): boolean {
         document.querySelector(".fit-dark") !== null;
       const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
       const bgDark = /^#(0|1|2)/.test(bg);
-      setDark(rootDark || bgDark || (!!window.matchMedia?.("(prefers-color-scheme: dark)").matches && !/^#[ef]/i.test(bg)));
+      const hubNight = !!document.querySelector(".todo-night, .hub-night, [data-quiet-night]");
+      setDark(rootDark || bgDark || hubNight);
     };
     check();
     const obs = new MutationObserver(check);
@@ -190,6 +194,8 @@ export function TideWater({
 
   // The pet that lives on the water you drink (WaterPet.tsx, shared/waterPet.ts), and room for the hub's menu bar.
   const pet = useWaterPet(data.water, goal, today);
+  // A goldfish swims from the very first visit; the fish button changes it (the owner, Jan 1, 2027).
+  useEffect(() => { if (!pet.state) pet.adopt("goldfish"); }, [pet.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const boxRef = useRef<HTMLDivElement | null>(null);
   const room = useBarRoom(boxRef);
   const lastBest = useRef<number | null>(null);
@@ -674,6 +680,8 @@ export function TideWater({
   const maxWeek = Math.max(goal * 1.15, ...week.map((d) => d.v), 1);
 
   const isOcean = prefs.shapeId === "ocean";
+  // The full-screen water never lets the page behind it scroll.
+  useEffect(() => (isOcean ? lockPageScroll() : undefined), [isOcean]);
   const dryTray = !isOcean;
   const sky = dark ? theme.skyNight : theme.skyDay;
   const dryInk = dark ? "#f2f7ff" : "#0b192c";
@@ -689,252 +697,91 @@ export function TideWater({
     setSheet(kind);
   };
 
-  return (
-    <div
-      ref={boxRef}
-      data-testid="fit-water"
-      // The whole screen is the water (the owner, Jan 1, 2027), under the hub's own menu bar, which stays on top.
-      className={inline ? "relative -mx-4 -mt-2 flex flex-col overflow-hidden sm:mx-0 sm:rounded-[28px]" : "fixed inset-0 z-[44] flex flex-col overflow-hidden"}
-      style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 100%)`, color: dryInk, fontFamily: "Outfit, Inter, system-ui, sans-serif", ...(inline ? { minHeight: room.height || undefined } : {}) }}
-    >
-      <style>{WATER_CSS}</style>
-      {/* Companion shapes: the live liquid canvas. Full Tide: the water scene with the pet. */}
-      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 2, display: isOcean ? "none" : undefined }} />
-      {isOcean && <WaterScene level={0.18 + Math.min(1, ratio) * 0.66} theme={theme} ripple={pulse}>
-        {pet.state && pet.health && !pet.state.died ? <SwimmingPet id={pet.state.petId} health={pet.health} /> : null}
-      </WaterScene>}
+  // ── Full Tide: exactly the approved "Soft and clear" prototype (canvas 35f9eef1, Soft.dc.html) ──
+  // The whole screen is the water, with a light sky above it; the number and its pill in the sky; the bottle, the
+  // drink chips and Half / Full bottle in the water, above the hub's menu bar (which stays on top). A goldfish swims
+  // from the first visit; the fish button changes it.
+  const lightInk = "#123247", lightSub = "#48677a";
+  const vh = typeof window !== "undefined" ? window.innerHeight : 844;
+  // The water always covers the controls and leaves a band above them for the pet, and stays under the number until
+  // the goal is reached; then the glass is full.
+  const controlsRoom = (room.bar ? room.bar + 12 : 28) + 172;
+  const minLevel = Math.min(0.52, (controlsRoom + 120) / vh);
+  const waterLevel = goalHit ? 0.985 : minLevel + Math.min(1, ratio) * Math.max(0.02, 0.6 - minLevel);
+  const drowned = goalHit; // the number sits in the water once the glass is full: white letters
+  const topInk = drowned || dark ? "#ffffff" : lightInk;
+  const topSub = drowned || dark ? "rgba(255,255,255,0.9)" : lightSub;
+  const square = "grid h-11 w-11 place-items-center rounded-[14px] active:scale-95 disabled:opacity-40";
+  const squareStyle = { background: drowned || dark ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.7)", color: topInk };
+  const oceanScreen = () => (
+    <div ref={boxRef} data-testid="fit-water" className="fixed inset-0 z-[44] overflow-hidden"
+      style={{ background: dark ? `linear-gradient(180deg, ${theme.skyNight[0]} 0%, ${theme.skyNight[1]} 100%)` : "linear-gradient(180deg, #f2f8fb 0%, #e4f1f7 100%)", color: topInk, fontFamily: "'Water Outfit', Outfit, system-ui, sans-serif" }}>
+      <style>{`@font-face{font-family:'Water Outfit';src:url(${outfitUrl}) format('truetype');font-weight:100 900;font-display:swap}${WATER_CSS}`}</style>
+      <WaterScene level={waterLevel} theme={theme} ripple={pulse} palette={prefs.themeId === "ocean" ? OCEAN_PALETTE : undefined}>
+        {pet.state && pet.health && !pet.state.died ? <SwimmingPet id={pet.state.petId} health={pet.health} top={goalHit ? Math.round(vh * 0.42) : 22} /> : null}
+      </WaterScene>
 
-      {/* Top minimal chrome */}
-      <div
-        className="relative z-20 flex items-center justify-between gap-2 px-4 pb-2"
-        style={{ paddingTop: inline ? 14 : "calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px)" }}
-      >
-        <div className="flex items-center gap-2">
-          {!inline && (
-            <button
-              type="button"
-              onClick={() => { feel(prefs.haptics, "light"); onClose(); }}
-              aria-label="Close Water"
-              className="grid h-9 w-9 place-items-center rounded-full backdrop-blur-md active:scale-95"
-              style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.72)", border: `1px solid ${sheetLine}`, color: dryInk }}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => openSheet("history")}
-            data-testid="tide-open-history"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95"
-            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
-          >
-            <History className="h-3.5 w-3.5" />
-            <span>History</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => openSheet("pet")}
-            data-testid="tide-open-pet"
-            aria-label="Your water pet"
-            className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-[13px] font-semibold backdrop-blur-md active:scale-95"
-            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
-          >
-            <Fish className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => undoEntry()}
-            disabled={!log.length}
-            aria-label="Undo last pour"
-            className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95 disabled:opacity-40"
-            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            <span>Undo</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openSheet("customize")}
-            data-testid="tide-open-customize"
-            aria-label="Customize Water"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95"
-            style={{ background: theme.accent, color: "#fff", boxShadow: `0 6px 16px -6px ${theme.deep}` }}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            <span>Style</span>
-          </button>
-        </div>
+      <div className="relative z-10 flex items-center gap-2.5 px-5" style={{ paddingTop: "calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px)" }}>
+        <p className="m-0 flex-1 text-[20px] font-semibold" style={{ textShadow: drowned ? "0 1px 8px rgba(4,30,48,.45)" : undefined }}>Water</p>
+        <button type="button" onClick={() => openSheet("history")} aria-label="History" data-testid="tide-open-history" className={square} style={squareStyle}><History className="h-5 w-5" strokeWidth={2} /></button>
+        <button type="button" onClick={() => openSheet("pet")} aria-label="Your water pet" data-testid="tide-open-pet" className={square} style={squareStyle}><Fish className="h-5 w-5" strokeWidth={2} /></button>
+        <button type="button" onClick={() => undoEntry()} disabled={!log.length} aria-label="Undo last pour" className={square} style={squareStyle}><Undo2 className="h-5 w-5" strokeWidth={2} /></button>
+        <button type="button" onClick={() => openSheet("customize")} aria-label="Style" data-testid="tide-open-customize" className={square} style={squareStyle}><SlidersHorizontal className="h-5 w-5" strokeWidth={2} /></button>
       </div>
 
-      {/* Live toast feedback */}
+      <div className="pointer-events-none relative z-10 mt-6 flex flex-col items-center text-center">
+        <p className="m-0 text-[14px] font-medium" style={{ color: topSub, textShadow: drowned ? "0 1px 8px rgba(4,30,48,.45)" : undefined }}>Today · goal {show(goal)}</p>
+        <p key={pulse} className="m-0 mt-0.5 text-[100px] font-semibold leading-none tracking-[-0.04em] tabular-nums" style={{ textShadow: drowned ? "0 2px 24px rgba(4,30,48,.35)" : undefined }}>
+          {showShort(ml)}<span className="ml-1 text-[28px] font-medium tracking-normal" style={{ color: topSub }}>{unitLabel}</span>
+        </p>
+        <span className="mt-2 inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-1.5 text-[15px] font-medium"
+          style={{ background: drowned || dark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.75)", color: topInk }} data-testid="water-left-line">
+          {goalHit && <Check className="h-4 w-4" strokeWidth={2.6} />}
+          {goalHit ? `Goal reached · ${show(ml - goal)} over` : main ? `${show(goal - ml)} to go, about ${Math.max(1, Math.round((goal - ml) / main.ml))} more bottle${Math.round((goal - ml) / main.ml) > 1 ? "s" : ""}` : `${show(goal - ml)} to go`}
+        </span>
+        {pet.state && pet.health && !pet.state.died && (pet.health.status === "thirsty" || pet.health.status === "weak") && (
+          <p className="m-0 mt-2 text-[14px] font-medium" data-testid="water-pet-line" style={{ color: drowned ? "#ffffff" : pet.health.status === "weak" ? "#b4321f" : "#9a5b00" }}>{pet.health.line}</p>
+        )}
+        {pet.state?.died && <div className="pointer-events-auto mt-4 w-full px-4"><RestCard state={pet.state} onChoose={() => openSheet("pet")} /></div>}
+      </div>
+
       {toast && (
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed left-1/2 z-[110] -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-[12.5px] font-bold text-white shadow-xl"
-          style={{ top: "calc(var(--sat, env(safe-area-inset-top, 0px)) + 58px)", background: "rgba(15,20,32,0.88)", backdropFilter: "blur(14px)" }}
-        >
-          {toast}
-        </div>
+        <p aria-live="polite" className="pointer-events-none absolute left-1/2 z-[60] m-0 -translate-x-1/2 whitespace-nowrap rounded-[18px] px-4 py-2 text-[15px] font-medium text-white"
+          style={{ top: "calc(var(--sat, env(safe-area-inset-top, 0px)) + 300px)", background: lightInk }}>{toast}</p>
       )}
 
-      {/* The number, above the water, in Outfit; the pet's news under it */}
-      {isOcean ? (
-        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center pt-3 text-center" style={{ color: dryInk }}>
-          <p className="text-[14px] font-medium opacity-70">Today · goal {show(goal)}</p>
-          <p key={pulse} className="text-[100px] font-semibold leading-none tracking-[-0.04em] tabular-nums">
-            {showShort(ml)}<span className="ml-1 text-[28px] font-medium tracking-normal opacity-70">{unitLabel}</span>
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-medium" style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.78)" }}>
-            {goalHit && <Check className="h-4 w-4" strokeWidth={2.6} />}
-            {goalHit ? `Goal reached · ${show(ml - goal)} over` : `${show(goal - ml)} to go · ${pct}%`}
-          </span>
-          {pet.state && pet.health && !pet.state.died && (
-            <p className="mt-2 text-[14px] font-medium opacity-80" data-testid="water-pet-line" style={{ color: pet.health.status === "weak" ? "#b4321f" : pet.health.status === "thirsty" ? "#9a5b00" : undefined }}>{pet.health.line}</p>
-          )}
-          {!pet.state && (
-            <button type="button" onClick={() => openSheet("pet")} className="pointer-events-auto mt-3 inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-white active:scale-95" style={{ background: theme.deep }} data-testid="water-pet-start">
-              <Fish className="h-4 w-4" />Get a water pet
-            </button>
-          )}
-          {pet.state?.died && <div className="mt-4 w-full px-4"><RestCard state={pet.state} onChoose={() => openSheet("pet")} /></div>}
+      <div className="absolute inset-x-4 z-10 flex flex-col gap-2.5" style={{ bottom: (room.bar || 0) + (room.bar ? 12 : 28) }} data-testid="water-controls">
+        <div className="flex items-center justify-between px-1 text-white">
+          <button type="button" onClick={() => openSheet("bottles")} className="flex h-11 items-center gap-1.5 text-[15px] font-semibold">
+            {main ? bottleName(main) : "Pick your bottle"}<ChevronDown className="h-3.5 w-3.5" strokeWidth={2.2} />
+          </button>
+          <span className="text-[13px]" data-testid="fit-water-bottles">{main ? `${bottlesOf(ml, main.ml)} bottles today` : `${show(ml)} today`}</span>
         </div>
-      ) : (
-        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end pb-4 text-center">
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] opacity-60">
-            Today · {WATER_SHAPES.find((s) => s.id === prefs.shapeId)?.name}
-          </p>
-          <p className="text-[64px] font-black leading-[0.9] tracking-[-0.055em] tabular-nums">
-            {show(ml)}
-          </p>
-          <p className="mt-1 text-[13.5px] font-bold opacity-75">
-            of {show(goal)} · {pct}%{goalHit ? " · Goal reached" : ""}
-          </p>
-        </div>
-      )}
-
-      {/* Floating Frosted Pour Tray */}
-      <div
-        className="relative z-20 mx-3 mb-3 rounded-[28px] p-3.5 backdrop-blur-2xl"
-        style={{
-          marginBottom: room.bar ? room.bar + 12 : inline ? 18 : "calc(env(safe-area-inset-bottom, 0px) + 18px)",
-          background: dryTray
-            ? dark
-              ? "rgba(15,23,38,0.82)"
-              : "rgba(255,255,255,0.86)"
-            : "rgba(6,24,58,0.28)",
-          border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.28)",
-          color: dryTray ? dryInk : "#ffffff",
-          boxShadow: dryTray ? "0 18px 40px -20px rgba(15,23,42,0.28)" : "0 20px 44px -16px rgba(0,22,64,0.48)",
-        }}
-      >
-        {/* Active bottle selector */}
-        <button
-          type="button"
-          onClick={() => openSheet("bottles")}
-          className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-1 py-0.5 text-left active:opacity-75"
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            <Droplets className="h-4 w-4 shrink-0" style={{ color: dryTray ? theme.accent : "#fff" }} />
-            <b className="truncate text-[13.5px] font-bold">
-              {main ? bottleName(main) : "Pick your main bottle"}
-            </b>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-65" />
-          </span>
-          {main ? (
-            <span className="shrink-0 text-[11.5px] font-semibold tabular-nums opacity-75" data-testid="fit-water-bottles">
-              {bottlesOf(ml, main.ml)}× today{ml < goal ? ` · ${bottlesToGo(ml, goal, main.ml)} left` : ""}
-            </span>
-          ) : (
-            <span className="shrink-0 text-[11.5px] font-semibold opacity-75">Tap to add</span>
-          )}
-        </button>
-
-        {/* Waterllama-style Drink Type Pills */}
-        <div className="no-scrollbar -mx-1 mb-2.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
           {trayDrinks.map((d) => {
             const on = d.id === activeDrink;
-            return (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => {
-                  feel(prefs.haptics, "selection");
-                  setActiveDrink(d.id);
-                }}
-                aria-pressed={on}
-                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold transition-transform active:scale-95"
-                style={{
-                  background: on
-                    ? dryTray ? theme.accent : "rgba(255,255,255,0.96)"
-                    : dryTray ? (dark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)") : "rgba(255,255,255,0.16)",
-                  color: on
-                    ? dryTray ? "#fff" : theme.deep
-                    : "inherit",
-                }}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ background: on && !dryTray ? theme.accent : d.tint }} />
-                <span>{d.short}</span>
-                {prefs.useRatio && d.ratio !== 1 && <span className="opacity-75">{d.badge}</span>}
-              </button>
-            );
+            return <button key={d.id} type="button" aria-pressed={on} onClick={() => { feel(prefs.haptics, "selection"); setActiveDrink(d.id); }}
+              className="h-9 shrink-0 rounded-[18px] px-3.5 text-[14px] font-medium active:scale-95"
+              style={{ background: on ? "#ffffff" : "rgba(0,30,50,0.28)", color: on ? lightInk : "#ffffff" }}>{d.short}</button>;
           })}
         </div>
-
-        {/* Dual primary bottle buttons (+½ and +1) */}
-        <div className="mb-2 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => logDrink(halfMl, main ? bottleName(main) : drink.name, "medium")}
-            className="flex h-12 flex-col items-center justify-center rounded-2xl leading-tight transition-transform active:scale-95"
-            style={{
-              background: dryTray ? (dark ? "rgba(255,255,255,0.1)" : "rgba(15,23,42,0.06)") : "rgba(255,255,255,0.18)",
-              border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.3)",
-            }}
-            aria-label={main ? `Half of ${bottleName(main)}` : "Add half bottle"}
-          >
-            <span className="text-[14.5px] font-extrabold">+½ {main ? "bottle" : "pour"}</span>
-            <span className="text-[10.5px] font-semibold opacity-75">+{show(halfMl)}</span>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={() => logDrink(halfMl, main ? bottleName(main) : drink.name, "medium")} aria-label={main ? `Half of ${bottleName(main)}` : "Add half bottle"}
+            className="flex h-[62px] flex-col items-center justify-center rounded-[18px] text-[17px] font-semibold text-white active:scale-95"
+            style={{ background: "rgba(0,30,50,0.28)", border: "1px solid rgba(255,255,255,0.35)" }}>
+            Half bottle<span className="text-[13px] font-medium opacity-90">+{show(halfMl)}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => logDrink(fullMl, main ? bottleName(main) : drink.name, "heavy")}
-            className="flex h-12 flex-col items-center justify-center rounded-2xl leading-tight transition-transform active:scale-95"
-            style={{
-              background: dryTray ? `linear-gradient(135deg, ${theme.top}, ${theme.deep})` : "#ffffff",
-              color: dryTray ? "#ffffff" : theme.deep,
-              boxShadow: "0 8px 20px -8px rgba(0,0,0,0.32)",
-            }}
-            aria-label={main ? `A whole ${bottleName(main)}` : "Add full bottle"}
-          >
-            <span className="text-[14.5px] font-extrabold">+1 full {main ? "bottle" : "pour"}</span>
-            <span className="text-[10.5px] font-bold opacity-80">+{show(fullMl)}</span>
+          <button type="button" onClick={() => logDrink(fullMl, main ? bottleName(main) : drink.name, "heavy")} aria-label={main ? `A whole ${bottleName(main)}` : "Add full bottle"}
+            className="flex h-[62px] flex-col items-center justify-center rounded-[18px] bg-white text-[17px] font-semibold active:scale-95" style={{ color: lightInk }}>
+            Full bottle<span className="text-[13px] font-medium opacity-80">+{show(fullMl)}</span>
           </button>
-        </div>
-
-        {/* 4 compact quick-add chips */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {quickSizes.map(([n, x]) => (
-            <button
-              key={n}
-              type="button"
-              data-testid={`fit-water-${n.toLowerCase().replace(/ /g, "-")}`}
-              onClick={() => logDrink(x, n, "light")}
-              className="flex h-10 flex-col items-center justify-center rounded-xl leading-tight transition-transform active:scale-95"
-              style={{
-                background: dryTray ? (dark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.04)") : "rgba(255,255,255,0.12)",
-                border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.22)",
-              }}
-            >
-              <span className="text-[12px] font-extrabold">+{showShort(x)}</span>
-              <span className="text-[9.5px] font-semibold opacity-70">{n}</span>
-            </button>
-          ))}
         </div>
       </div>
+      {sheets}
+    </div>
+  );
 
+  const sheets = (<>
       {/* Backdrop for slide-up sheets */}
       {sheet !== "none" && (
         <div
@@ -1301,6 +1148,257 @@ export function TideWater({
           </button>
         </section>
       )}
+  </>);
+
+  if (isOcean) return oceanScreen();
+
+  return (
+    <div
+      ref={boxRef}
+      data-testid="fit-water"
+      // The whole screen is the water (the owner, Jan 1, 2027), under the hub's own menu bar, which stays on top.
+      className={inline ? "relative -mx-4 -mt-2 flex flex-col overflow-hidden sm:mx-0 sm:rounded-[28px]" : "fixed inset-0 z-[44] flex flex-col overflow-hidden"}
+      style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 100%)`, color: dryInk, fontFamily: "Outfit, Inter, system-ui, sans-serif", ...(inline ? { minHeight: room.height || undefined } : {}) }}
+    >
+      <style>{WATER_CSS}</style>
+      {/* Companion shapes: the live liquid canvas. Full Tide: the water scene with the pet. */}
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 2, display: isOcean ? "none" : undefined }} />
+      {isOcean && <WaterScene level={0.18 + Math.min(1, ratio) * 0.66} theme={theme} ripple={pulse}>
+        {pet.state && pet.health && !pet.state.died ? <SwimmingPet id={pet.state.petId} health={pet.health} /> : null}
+      </WaterScene>}
+
+      {/* Top minimal chrome */}
+      <div
+        className="relative z-20 flex items-center justify-between gap-2 px-4 pb-2"
+        style={{ paddingTop: inline ? 14 : "calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px)" }}
+      >
+        <div className="flex items-center gap-2">
+          {!inline && (
+            <button
+              type="button"
+              onClick={() => { feel(prefs.haptics, "light"); onClose(); }}
+              aria-label="Close Water"
+              className="grid h-9 w-9 place-items-center rounded-full backdrop-blur-md active:scale-95"
+              style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.72)", border: `1px solid ${sheetLine}`, color: dryInk }}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => openSheet("history")}
+            data-testid="tide-open-history"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95"
+            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
+          >
+            <History className="h-3.5 w-3.5" />
+            <span>History</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openSheet("pet")}
+            data-testid="tide-open-pet"
+            aria-label="Your water pet"
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-[13px] font-semibold backdrop-blur-md active:scale-95"
+            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
+          >
+            <Fish className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => undoEntry()}
+            disabled={!log.length}
+            aria-label="Undo last pour"
+            className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95 disabled:opacity-40"
+            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
+          >
+            <Undo2 className="h-3.5 w-3.5" />
+            <span>Undo</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openSheet("customize")}
+            data-testid="tide-open-customize"
+            aria-label="Customize Water"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold backdrop-blur-md active:scale-95"
+            style={{ background: theme.accent, color: "#fff", boxShadow: `0 6px 16px -6px ${theme.deep}` }}
+          >
+            <Palette className="h-3.5 w-3.5" />
+            <span>Style</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Live toast feedback */}
+      {toast && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 z-[110] -translate-x-1/2 whitespace-nowrap rounded-full px-4 py-1.5 text-[12.5px] font-bold text-white shadow-xl"
+          style={{ top: "calc(var(--sat, env(safe-area-inset-top, 0px)) + 58px)", background: "rgba(15,20,32,0.88)", backdropFilter: "blur(14px)" }}
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* The number, above the water, in Outfit; the pet's news under it */}
+      {isOcean ? (
+        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center pt-3 text-center" style={{ color: dryInk }}>
+          <p className="text-[14px] font-medium opacity-70">Today · goal {show(goal)}</p>
+          <p key={pulse} className="text-[100px] font-semibold leading-none tracking-[-0.04em] tabular-nums">
+            {showShort(ml)}<span className="ml-1 text-[28px] font-medium tracking-normal opacity-70">{unitLabel}</span>
+          </p>
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-medium" style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.78)" }}>
+            {goalHit && <Check className="h-4 w-4" strokeWidth={2.6} />}
+            {goalHit ? `Goal reached · ${show(ml - goal)} over` : `${show(goal - ml)} to go · ${pct}%`}
+          </span>
+          {pet.state && pet.health && !pet.state.died && (
+            <p className="mt-2 text-[14px] font-medium opacity-80" data-testid="water-pet-line" style={{ color: pet.health.status === "weak" ? "#b4321f" : pet.health.status === "thirsty" ? "#9a5b00" : undefined }}>{pet.health.line}</p>
+          )}
+          {!pet.state && (
+            <button type="button" onClick={() => openSheet("pet")} className="pointer-events-auto mt-3 inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-white active:scale-95" style={{ background: theme.deep }} data-testid="water-pet-start">
+              <Fish className="h-4 w-4" />Get a water pet
+            </button>
+          )}
+          {pet.state?.died && <div className="mt-4 w-full px-4"><RestCard state={pet.state} onChoose={() => openSheet("pet")} /></div>}
+        </div>
+      ) : (
+        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end pb-4 text-center">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] opacity-60">
+            Today · {WATER_SHAPES.find((s) => s.id === prefs.shapeId)?.name}
+          </p>
+          <p className="text-[64px] font-black leading-[0.9] tracking-[-0.055em] tabular-nums">
+            {show(ml)}
+          </p>
+          <p className="mt-1 text-[13.5px] font-bold opacity-75">
+            of {show(goal)} · {pct}%{goalHit ? " · Goal reached" : ""}
+          </p>
+        </div>
+      )}
+
+      {/* Floating Frosted Pour Tray */}
+      <div
+        className="relative z-20 mx-3 mb-3 rounded-[28px] p-3.5 backdrop-blur-2xl"
+        style={{
+          marginBottom: room.bar ? room.bar + 12 : inline ? 18 : "calc(env(safe-area-inset-bottom, 0px) + 18px)",
+          background: dryTray
+            ? dark
+              ? "rgba(15,23,38,0.82)"
+              : "rgba(255,255,255,0.86)"
+            : "rgba(6,24,58,0.28)",
+          border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.28)",
+          color: dryTray ? dryInk : "#ffffff",
+          boxShadow: dryTray ? "0 18px 40px -20px rgba(15,23,42,0.28)" : "0 20px 44px -16px rgba(0,22,64,0.48)",
+        }}
+      >
+        {/* Active bottle selector */}
+        <button
+          type="button"
+          onClick={() => openSheet("bottles")}
+          className="mb-2.5 flex w-full items-center justify-between gap-2 rounded-xl px-1 py-0.5 text-left active:opacity-75"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <Droplets className="h-4 w-4 shrink-0" style={{ color: dryTray ? theme.accent : "#fff" }} />
+            <b className="truncate text-[13.5px] font-bold">
+              {main ? bottleName(main) : "Pick your main bottle"}
+            </b>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-65" />
+          </span>
+          {main ? (
+            <span className="shrink-0 text-[11.5px] font-semibold tabular-nums opacity-75" data-testid="fit-water-bottles">
+              {bottlesOf(ml, main.ml)}× today{ml < goal ? ` · ${bottlesToGo(ml, goal, main.ml)} left` : ""}
+            </span>
+          ) : (
+            <span className="shrink-0 text-[11.5px] font-semibold opacity-75">Tap to add</span>
+          )}
+        </button>
+
+        {/* Waterllama-style Drink Type Pills */}
+        <div className="no-scrollbar -mx-1 mb-2.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+          {trayDrinks.map((d) => {
+            const on = d.id === activeDrink;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => {
+                  feel(prefs.haptics, "selection");
+                  setActiveDrink(d.id);
+                }}
+                aria-pressed={on}
+                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold transition-transform active:scale-95"
+                style={{
+                  background: on
+                    ? dryTray ? theme.accent : "rgba(255,255,255,0.96)"
+                    : dryTray ? (dark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.06)") : "rgba(255,255,255,0.16)",
+                  color: on
+                    ? dryTray ? "#fff" : theme.deep
+                    : "inherit",
+                }}
+              >
+                <span className="h-2 w-2 rounded-full" style={{ background: on && !dryTray ? theme.accent : d.tint }} />
+                <span>{d.short}</span>
+                {prefs.useRatio && d.ratio !== 1 && <span className="opacity-75">{d.badge}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Dual primary bottle buttons (+½ and +1) */}
+        <div className="mb-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => logDrink(halfMl, main ? bottleName(main) : drink.name, "medium")}
+            className="flex h-12 flex-col items-center justify-center rounded-2xl leading-tight transition-transform active:scale-95"
+            style={{
+              background: dryTray ? (dark ? "rgba(255,255,255,0.1)" : "rgba(15,23,42,0.06)") : "rgba(255,255,255,0.18)",
+              border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.3)",
+            }}
+            aria-label={main ? `Half of ${bottleName(main)}` : "Add half bottle"}
+          >
+            <span className="text-[14.5px] font-extrabold">+½ {main ? "bottle" : "pour"}</span>
+            <span className="text-[10.5px] font-semibold opacity-75">+{show(halfMl)}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => logDrink(fullMl, main ? bottleName(main) : drink.name, "heavy")}
+            className="flex h-12 flex-col items-center justify-center rounded-2xl leading-tight transition-transform active:scale-95"
+            style={{
+              background: dryTray ? `linear-gradient(135deg, ${theme.top}, ${theme.deep})` : "#ffffff",
+              color: dryTray ? "#ffffff" : theme.deep,
+              boxShadow: "0 8px 20px -8px rgba(0,0,0,0.32)",
+            }}
+            aria-label={main ? `A whole ${bottleName(main)}` : "Add full bottle"}
+          >
+            <span className="text-[14.5px] font-extrabold">+1 full {main ? "bottle" : "pour"}</span>
+            <span className="text-[10.5px] font-bold opacity-80">+{show(fullMl)}</span>
+          </button>
+        </div>
+
+        {/* 4 compact quick-add chips */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {quickSizes.map(([n, x]) => (
+            <button
+              key={n}
+              type="button"
+              data-testid={`fit-water-${n.toLowerCase().replace(/ /g, "-")}`}
+              onClick={() => logDrink(x, n, "light")}
+              className="flex h-10 flex-col items-center justify-center rounded-xl leading-tight transition-transform active:scale-95"
+              style={{
+                background: dryTray ? (dark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.04)") : "rgba(255,255,255,0.12)",
+                border: dryTray ? `1px solid ${sheetLine}` : "1px solid rgba(255,255,255,0.22)",
+              }}
+            >
+              <span className="text-[12px] font-extrabold">+{showShort(x)}</span>
+              <span className="text-[9.5px] font-semibold opacity-70">{n}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {sheets}
     </div>
   );
 }

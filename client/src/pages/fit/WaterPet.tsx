@@ -89,11 +89,16 @@ export const WATER_CSS = `
 type Theme = { top: string; mid: string; deep: string };
 /** The water: fills `level` (0–1) of the screen, with the surface, light lines and bubbles. `ripple` changes on
  *  each drink, for a ring on the surface. */
-export function WaterScene({ level, theme, ripple, children }: { level: number; theme: Theme; ripple: number; children?: ReactElement | null }) {
+export type WaterPalette = { stops: readonly [string, string, string, string]; swell: string; swell2: string };
+export function WaterScene({ level, theme, ripple, children, palette }: { level: number; theme: Theme; ripple: number; children?: ReactElement | null; palette?: WaterPalette }) {
   const id = useId().replace(/:/g, "");
-  const h = `${Math.round(Math.max(0.16, Math.min(0.94, level)) * 100)}%`;
+  const h = `${(Math.max(0.16, Math.min(0.985, level)) * 100).toFixed(1)}%`;
+  const fill = palette ? `linear-gradient(180deg, ${palette.stops[0]} 0%, ${palette.stops[1]} 30%, ${palette.stops[2]} 70%, ${palette.stops[3]} 100%)`
+    : `linear-gradient(180deg, color-mix(in srgb, ${theme.top} 70%, #ffffff) 0%, ${theme.top} 26%, ${theme.mid} 62%, ${theme.deep} 100%)`;
+  const swell = palette ? palette.swell : `color-mix(in srgb, ${theme.top} 62%, #ffffff)`;
+  const swell2 = palette ? palette.swell2 : `color-mix(in srgb, ${theme.top} 80%, #ffffff)`;
   return <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 wp-move" style={{ height: h, transition: "height 1.2s cubic-bezier(.22,1.2,.36,1)", zIndex: 2 }}>
-    <div className="absolute inset-0" style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${theme.top} 70%, #ffffff) 0%, ${theme.top} 26%, ${theme.mid} 62%, ${theme.deep} 100%)` }} />
+    <div className="absolute inset-0" style={{ background: fill }} />
     {/* thin moving light lines, strongest near the surface */}
     <svg className="absolute inset-0 h-full w-full" style={{ mixBlendMode: "overlay", opacity: 0.55, WebkitMaskImage: "linear-gradient(180deg,#000 0%,rgba(0,0,0,.5) 45%,transparent 88%)", maskImage: "linear-gradient(180deg,#000 0%,rgba(0,0,0,.5) 45%,transparent 88%)" }}>
       <filter id={`c${id}`} x="0" y="0" width="100%" height="100%">
@@ -110,13 +115,13 @@ export function WaterScene({ level, theme, ripple, children }: { level: number; 
     {/* the surface: two slow swells and the bright edge */}
     <div className="absolute inset-x-0 -top-[24px] h-10 overflow-hidden">
       <svg viewBox="0 0 780 40" preserveAspectRatio="none" className="absolute left-0 top-0 h-10 w-[200%]" style={{ animation: "wpSway 9s linear infinite" }}>
-        <path d="M0 24 C 65 12 130 12 195 22 S 325 34 390 24 S 520 12 585 22 S 715 34 780 24 V40 H0 Z" fill={`color-mix(in srgb, ${theme.top} 62%, #ffffff)`} />
+        <path d="M0 24 C 65 12 130 12 195 22 S 325 34 390 24 S 520 12 585 22 S 715 34 780 24 V40 H0 Z" fill={swell} />
         <path d="M0 24 C 65 12 130 12 195 22 S 325 34 390 24 S 520 12 585 22 S 715 34 780 24" fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
       </svg>
     </div>
     <div className="absolute inset-x-0 -top-[8px] h-8 overflow-hidden opacity-60">
       <svg viewBox="0 0 780 30" preserveAspectRatio="none" className="absolute left-0 top-0 h-8 w-[200%]" style={{ animation: "wpSway 14s linear infinite reverse" }}>
-        <path d="M0 14 C 97 4 195 24 292 14 S 487 4 585 14 S 700 22 780 14 V30 H0 Z" fill={`color-mix(in srgb, ${theme.top} 80%, #ffffff)`} />
+        <path d="M0 14 C 97 4 195 24 292 14 S 487 4 585 14 S 700 22 780 14 V30 H0 Z" fill={swell2} />
       </svg>
     </div>
     {ripple > 0 && <span key={ripple} className="absolute left-1/2 top-0 h-6 w-20 rounded-[50%] border-2 border-white/90" style={{ animation: "wpRing 1s ease-out forwards" }} />}
@@ -299,12 +304,13 @@ export function PetAnimal({ id, size = 150, faded = 0, still = false }: { id: Pe
 }
 
 /** The animal swimming around the water: slower, paler and lower the weaker it is. */
-export function SwimmingPet({ id, health }: { id: PetId; health: PetHealth }) {
+/** `top`: where it swims, from the surface (px); by default a share of the water's height. */
+export function SwimmingPet({ id, health, top }: { id: PetId; health: PetHealth; top?: number }) {
   const slow = health.status === "weak" ? 2.4 : health.status === "thirsty" ? 1.5 : 1;
   const faded = health.status === "weak" ? 0.7 : health.status === "thirsty" ? 0.35 : 0;
   const drifter = id === "jelly" || id === "seahorse" || id === "octopus";
   return <div className="pointer-events-none absolute inset-0 wp-move" data-testid="water-pet">
-    <div className="absolute left-0" style={{ top: health.status === "weak" ? "58%" : "24%", animation: `wpSwim ${(drifter ? 30 : 20) * slow}s ease-in-out infinite`, willChange: "transform" }}>
+    <div className="absolute left-0" style={{ top: top !== undefined ? top + (health.status === "weak" ? 26 : 0) : health.status === "weak" ? "58%" : "24%", animation: `wpSwim ${(drifter ? 30 : 20) * slow}s ease-in-out infinite`, willChange: "transform" }}>
       <div style={{ animation: `wpBob ${2.2 * slow}s ease-in-out infinite alternate`, transform: health.status === "weak" ? "rotate(12deg)" : undefined }}>
         <PetAnimal id={id} size={id === "manta" || id === "narwhal" ? 170 : 140} faded={faded} />
       </div>
