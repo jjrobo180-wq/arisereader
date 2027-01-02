@@ -20,7 +20,8 @@ test("settings are cleaned: every box once, known layouts, notes kept short, jun
   assert.deepEqual(cleanKindle(null), d);
   const c = cleanKindle({ layout: "bogus", cards: [{ id: "todo", on: true }, { id: "todo" }, { id: "nope" }, { id: "date", on: false }], size: 9, zone: "x<y", refresh: 7, night: { on: true, from: "23:00", to: "bad" }, notes: [{ text: "  " }, { text: "Milk!", by: "Mom", pinned: true, until: "2027-01-02", hub: "family", at: "2026-12-31T10:00:00Z" }] });
   assert.equal(c.layout, "widgets");
-  assert.deepEqual(c.cards.slice(0, 2), [{ id: "todo", on: true }, { id: "date", on: false }]);
+  assert.deepEqual(c.cards.slice(0, 2).map(({ id, on }) => ({ id, on })), [{ id: "todo", on: true }, { id: "date", on: false }]);
+  assert.deepEqual(c.cards.slice(0, 2).map(({ size, col }) => ({ size, col })), [{ size: "m", col: 0 }, { size: "s", col: 0 }], "sizes and columns take their defaults");
   assert.equal(c.cards.length, d.cards.length, "the rest follow in their usual order");
   assert.equal(c.size, -1); assert.equal(c.zone, ""); assert.equal(c.refresh, 10);
   assert.deepEqual(c.night, { on: true, from: "23:00", to: "06:00" });

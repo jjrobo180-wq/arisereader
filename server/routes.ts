@@ -15,7 +15,7 @@ import { PLANS, aiProAccessFor, storageTierGb, isStoragePlanKind, grantLive, STO
 import { FREE_STORAGE_BYTES } from "../shared/driveApp";
 import { registerDriveAppRoutes } from "./driveApp";
 import { describeWithOpenAI, registerMemoriesRoutes } from "./memories";
-import { registerFamilyPhotosRoutes } from "./familyPhotos";
+import { photoBytes, photoOfWeek, registerFamilyPhotosRoutes } from "./familyPhotos";
 import { registerLocalRoutes } from "./local";
 import { registerRoadTripRoutes } from "./roadTrip";
 import { registerLessonShareRoutes } from "./lessonShare";
@@ -1747,6 +1747,11 @@ export async function registerRoutes(
     createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
     readFamilyWorkspace: readFamilyWorkspace, ...hubScreens,
   });
+  // Family Photos' feed, as the Kindle's photo of the week reads it (the same as registerFamilyPhotosRoutes below).
+  const kindlePhotoDeps = () => ({
+    getAdminSupabase, getSetting: (k: string) => storage.getSetting(k), family: (userId: number) => familyPeople(userId),
+    nameOf: async (id: number) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
+  });
   // Kindle e-readers: small server-made pages at arisetodo.com/kindle (server/kindle.ts), with the website's own sign-in.
   registerKindleRoutes(app, {
     signIn: (req, username, password) => new Promise((resolve, reject) => {
@@ -1756,6 +1761,20 @@ export async function registerRoutes(
     }),
     session: (token) => storage.getSessionOrThrow(token), endSession: (token) => storage.deleteSession(token), link: tvLink,
     read: { life: readTodoWorkspace, family: readFamilyWorkspace, work: (id) => createSupabaseWorkspaceStore().get(id) }, ...hubScreens,
+    // The Fridge Screen's extra boxes (server/kindleCards.ts): water from Health & Fitness, Read Later's articles, and
+    // Family Photos' photo of the week (weather, history and headlines come from the server's own caches).
+    extras: {
+      fit: (id) => createSupabaseFitStore().get(id),
+      article: async (id, articleId) => {
+        if (!/^[a-z0-9]{8,40}$/.test(articleId)) return null;
+        const a = await supabaseMailStore(getAdminSupabase, "arise-readlater").getJson<{ text: string; html: string }>(`u${id}/${articleId}.json`);
+        return a && typeof a.text === "string" ? a : null;
+      },
+      photo: {
+        latest: (id, day) => photoOfWeek(id, kindlePhotoDeps(), day),
+        bytes: (id, photoId) => photoBytes(id, kindlePhotoDeps(), photoId),
+      },
+    },
   });
   // Todo Super App's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.

@@ -30,6 +30,14 @@ async function get(url: string, accept = "application/json") {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** What happened on a day of the year, from Wikipedia, cached 6 hours (Today in history, and the Kindle's box). */
+export function historyDay(month: number, day: number) {
+  return cached(`history2:${month}-${day}`, 6 * 3_600_000, async () => {
+    const json: any = await (await get(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${pad(month)}/${pad(day)}`)).json();
+    return { selected: parseOnThisDay(json?.selected, 30), events: parseOnThisDay(json?.events, 40), births: parseOnThisDay(json?.births, 30), deaths: parseOnThisDay(json?.deaths, 30), holidays: parseOnThisDay(json?.holidays, 15) };
+  });
+}
+
 export function registerLifehubPluginRoutes(app: Express, authMiddleware: RequestHandler) {
   /** What happened on a day of the year: ?month=10&day=10 (defaults to today). */
   app.get("/api/lifehub/history", authMiddleware, async (req: any, res) => {
@@ -39,10 +47,7 @@ export function registerLifehubPluginRoutes(app: Express, authMiddleware: Reques
       return res.status(400).json({ message: "Pick a real day." });
     }
     try {
-      const got = await cached(`history2:${month}-${day}`, 6 * 3_600_000, async () => {
-        const json: any = await (await get(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${pad(month)}/${pad(day)}`)).json();
-        return { selected: parseOnThisDay(json?.selected, 30), events: parseOnThisDay(json?.events, 40), births: parseOnThisDay(json?.births, 30), deaths: parseOnThisDay(json?.deaths, 30), holidays: parseOnThisDay(json?.holidays, 15) };
-      });
+      const got = await historyDay(month, day);
       res.set("Cache-Control", "private, max-age=1800");
       return res.json({ ...got.value, month, day, ...(got.stale ? { stale: true } : {}) });
     } catch (error: any) {

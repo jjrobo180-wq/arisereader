@@ -476,3 +476,34 @@ export function registerFamilyPhotosRoutes(app: Express, authMiddleware: Request
     }
   });
 }
+
+/** The Kindle Fridge Screen's photo of the week (server/kindleCards.ts): this week's photo with the most hearts in the
+ *  person's home feed (their FamilyHub family's, or their own), else the newest photo. Its small copy only. */
+export async function photoOfWeek(userId: number, deps: Pick<FamilyPhotosDeps, "family" | "nameOf" | "getSetting">, day: string): Promise<{ id: string; caption: string; by: string; path: string } | null> {
+  const s = await homeSpace(userId, deps);
+  const raw = await deps.getSetting(settingKey(s.key));
+  if (!raw) return null;
+  let feed: FpFeed;
+  try { feed = cleanFeed(JSON.parse(raw)); } catch { return null; }
+  const weekAgo = new Date(Date.parse(`${day}T12:00:00Z`) - 7 * 86_400_000).toISOString();
+  const photos = feed.posts.flatMap((p) => p.media.filter((m) => m.kind === "photo" && m.thumbPath).map((m) => ({ p, m })));
+  if (!photos.length) return null;
+  const week = photos.filter((x) => x.p.at >= weekAgo);
+  const pick = (week.length ? week.sort((a, b) => b.p.hearts.length - a.p.hearts.length || b.p.at.localeCompare(a.p.at)) : photos.sort((a, b) => b.p.at.localeCompare(a.p.at)))[0];
+  return { id: `${pick.p.id}.${pick.m.id}`, caption: pick.p.caption.slice(0, 120), by: pick.p.by.name.slice(0, 40), path: pick.m.thumbPath! };
+}
+/** The small copy's bytes, only for a photo that's in the person's home feed. */
+export async function photoBytes(userId: number, deps: Pick<FamilyPhotosDeps, "family" | "nameOf" | "getSetting" | "getAdminSupabase">, id: string): Promise<{ type: string; bytes: Buffer } | null> {
+  const [postId, mediaId] = String(id).split(".");
+  if (!postId || !mediaId) return null;
+  const s = await homeSpace(userId, deps);
+  const raw = await deps.getSetting(settingKey(s.key));
+  if (!raw) return null;
+  let feed: FpFeed;
+  try { feed = cleanFeed(JSON.parse(raw)); } catch { return null; }
+  const m = feed.posts.find((p) => p.id === postId)?.media.find((x) => x.id === mediaId);
+  if (!m?.thumbPath || !fpPathOk(m.thumbPath)) return null;
+  const { data, error } = await deps.getAdminSupabase().storage.from(FP_BUCKET).download(m.thumbPath);
+  if (error || !data) return null;
+  return { type: "image/jpeg", bytes: Buffer.from(await data.arrayBuffer()) };
+}
