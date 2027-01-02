@@ -1004,7 +1004,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini" | "game";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|kindle|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages|goals-(?:yearly|savings|habits|reading|fitness|okrs|milestones|bucket|deadlines|wheel))$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|kindle|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade|reader|plugin-maker|forms|pdf|scan|readlater|bookings|quit|crm|pages|pro-potty|goals-(?:yearly|savings|habits|reading|fitness|okrs|milestones|bucket|deadlines|wheel))$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -1057,7 +1057,7 @@ export function pluginShelf(p: Plugin): string {
     if (p.target.kind === "tips") return "Super apps";
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio|kindle)$/.test(p.id)) return "Sleep & Standby";
-    if (PREMIUM_FIT.test(p.id)) return "Health trackers";
+    if (PREMIUM_FIT.test(p.id) || /-pro-potty$/.test(p.id)) return "Health trackers";
     if (PREMIUM_READS.test(p.id)) return "Daily reads";
     // The History plugins: a shelf of their own, and their own section in the store (components/plugin-store).
     if (p.category === HISTORY_CATEGORY) return HISTORY_CATEGORY;
@@ -1075,8 +1075,9 @@ export function pluginShelf(p: Plugin): string {
 
 /** Health & fitness plugins are not offered any more (Cooked and Personal Training cover fitness and food): the whole
  *  "Health & wellness" shelf, Apple Health and the Health & fitness starter set. */
+/** Potty Training stays: a premium plugin for the family, with its own widget (the owner, Jan 2, 2027). */
 export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
-  ["Health & wellness", "Premium · Fitness", "Premium · Health"].includes(p.category)
+  (["Health & wellness", "Premium · Fitness", "Premium · Health"].includes(p.category) && !/-pro-potty$/.test(p.id))
   || /^(life|work)-(apple-health|template-health|ai-workout-plan|ai-meal-plan)$/.test(p.id);
 
 /** Plugins no longer offered: a bundle whose pages are now each their own Mini plugin. */

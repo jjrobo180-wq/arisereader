@@ -20,6 +20,7 @@ import { VERSES, WORDS, forDay, weatherCode, type Forecast } from "./lifePlugins
 import { cleanGoalKit, paceOf, progressOf, streaks, doneOn as habitDoneOn, objectivesIn, objectiveScore, quarterOf, shortDay, type GoalItem, type GoalKind } from "./goalKits";
 import { cleanCrm, homeKpis, largestOpen, priorities, usdShort } from "./ariseCrm";
 import { cleanQuit, quitStats } from "./quitCoach";
+import { cleanData as cleanPotty, dayOf as pottyDay, hm as pottyHm, isAccident, isSuccess, KINDS as POTTY_KINDS } from "./pro/potty/model";
 import { cleanReadLater, listItems } from "./readLater";
 import { STARTER_TIPS, tipOfDay } from "./ariseTips";
 import { warEngine } from "./wars";
@@ -85,7 +86,7 @@ export const FEEDS: Readonly<Record<string, string | ((x: Pick<PremiumInput, "fa
   "goals-yearly": appData("goals-yearly"), "goals-savings": appData("goals-savings"), "goals-habits": appData("goals-habits"), "goals-reading": appData("goals-reading"),
   "goals-fitness": appData("goals-fitness"), "goals-okrs": appData("goals-okrs"), "goals-milestones": appData("goals-milestones"), "goals-bucket": appData("goals-bucket"),
   "goals-deadlines": appData("goals-deadlines"), "goals-wheel": appData("goals-wheel"),
-  crm: appData("crm"), quit: appData("quit"), readlater: appData("readlater"), local: appData("local"), pages: appData("arise-pages"), "plugin-maker": appData("plugin-maker"),
+  crm: appData("crm"), quit: appData("quit"), "pro-potty": appData("pro-potty"), readlater: appData("readlater"), local: appData("local"), pages: appData("arise-pages"), "plugin-maker": appData("plugin-maker"),
   bible: appData("bible"), study: appData("study"), kindle: appData("kindle"),
   sign: "/api/sign/envelopes", notetaker: "/api/notes", memories: "/api/memories", forms: "/api/hub-forms", bookings: "/api/bookings/me", "family-photos": "/api/family-photos",
   sites: "/api/sites/mine", mail: "/api/mail", quizzes: "/api/quizzes", safety: "/api/family-safety", drop: "/api/lifehub/drop/mine/list", "para-team": "/api/para-teams",
@@ -237,6 +238,23 @@ export const CARDS: Readonly<Record<string, (x: PremiumInput) => PremiumCard | n
     const d = cleanCrm(raw); if (!d.deals.length) return null;
     const open = largestOpen(d, 9999), sum = open.reduce((a, b) => a + b.value, 0), won = homeKpis(d, x.today).find((k) => k.id === "won"), todo = priorities(d, x.today).list.filter((t) => !t.done);
     return { style: "number", value: usdShort(sum), unit: "open", title: todo[0]?.text || many(open.length, "open deal"), detail: won ? `${won.value} ${won.label.toLowerCase()}` : undefined, rows: todo.length ? todo.map((t) => ({ t: t.text, d: t.due ? when(t.due, x.today) : "", ...(t.due && t.due < x.today ? { c: "#dc2626" } : {}) })) : open.map((o) => ({ t: o.title, d: usdShort(o.value) })) };
+  },
+  "pro-potty": (x) => {
+    // Potty Training (premium, the owner, Jan 2, 2027): the child picked in the plugin, today's wins and accidents,
+    // the reminder timer's next try, and today's trips.
+    const raw = x.feeds["pro-potty"]?.data; if (!raw) return null;
+    const d = cleanPotty(raw), kid = d.kids.find((k) => k.id === d.cur) ?? d.kids[0]; if (!kid) return null;
+    const name = cut(kid.name, 20) || "Your child";
+    const trips = d.logs.filter((e) => e.kid === kid.id && (isSuccess(e.kind) || isAccident(e.kind) || e.kind === "try")).sort((a, b) => b.at - a.at);
+    const today = trips.filter((e) => pottyDay(e.at) === x.today);
+    const wins = today.filter((e) => isSuccess(e.kind)).length, oops = today.filter((e) => isAccident(e.kind)).length;
+    const next = d.timer && d.timer.kid === kid.id && d.timer.endAt > x.now ? clock(pottyHm(d.timer.endAt)) : "";
+    const last = trips[0];
+    const title = next ? `Next try ${next}` : last ? `Last: ${POTTY_KINDS[last.kind].short} ${when(pottyDay(last.at), x.today).toLowerCase()} ${clock(pottyHm(last.at))}` : `${name}'s first potty day`;
+    const stickers = d.stickers.filter((s) => s.kid === kid.id).length, goal = kid.goal > 0 ? kid.goal : 0;
+    return { style: "number", value: String(wins), unit: wins === 1 ? "potty win today" : "potty wins today", title, detail: `${name} · ${many(oops, "accident")} today`,
+      ...(goal ? { progress: part((stickers % goal) / goal) } : {}),
+      rows: today.slice(0, 6).map((e) => ({ t: POTTY_KINDS[e.kind].short, d: clock(pottyHm(e.at)), c: POTTY_KINDS[e.kind].color, done: isSuccess(e.kind) })) };
   },
   quit: (x) => {
     const raw = x.feeds.quit?.data, d = raw ? cleanQuit(raw) : null; if (!d?.setup) return null;
