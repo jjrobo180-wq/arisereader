@@ -10,6 +10,7 @@ import { MindIos } from "./MindIos";
 import { HiitIos } from "./HiitIos";
 import { MobilityIos } from "./MobilityIos";
 import { RunningIos } from "./RunningIos";
+import { TideWater } from "./TideWater";
 import {
   Apple, BarChart3, Bed, CalendarHeart, Pill, Check, ChefHat, CircleDot, ChevronDown, ChevronLeft, ChevronRight, Droplets, Dumbbell, Flower2, Footprints, HeartPulse, LayoutGrid, MapPin, Medal, Minus, Moon, Pencil,
   PersonStanding, Pin, PinOff, Plane, Play, Plus, Route, ScanFace, ScanLine, Search, Sparkles, Timer, Trash2, Undo2, UserCheck, Users, Utensils, Waves, Wind, X, Zap, type LucideIcon,
@@ -324,58 +325,28 @@ export function WaterApp({ data, update, say, inline, onClose }: { data: FitData
   const kg = data.profile.units === "kg";
   const today = dayKey();
   const ml = data.water[today] ?? 0, goal = data.profile.waterGoalMl;
-  const show = (x: number) => (kg ? `${fmtNum(Math.round(x))} ml` : `${fmtNum(Math.round(x / 29.5735))} oz`);
-  const sizes: [string, number][] = kg ? [["Glass", 250], ["Mug", 350], ["Bottle", 500], ["Big bottle", 1000]] : [["Glass", 237], ["Can", 355], ["Bottle", 500], ["Big bottle", 946]];
-  const [last, setLast] = useState<number[]>([]);
-  const add = (x: number) => { haptic("light"); setLast((l) => [...l, x].slice(-10)); update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) + x)) } })); if (ml < goal && ml + x >= goal) { haptic("success"); say("Water goal reached. Nice."); } };
-  const undo = () => { const x = last[last.length - 1]; if (!x) return; setLast((l) => l.slice(0, -1)); update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) - x)) } })); };
-  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const k2 = dayKey(d); return { k: k2, v: data.water[k2] ?? 0, l: d.toLocaleDateString(undefined, { weekday: "narrow" }) }; });
-  const pct = Math.min(1, ml / goal);
+  const add = (x: number) => { haptic("light"); update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) + x)) } })); if (ml < goal && ml + x >= goal) { haptic("success"); say("Water goal reached. Nice."); } };
+  const remove = (x: number) => update((d) => ({ ...d, water: { ...d.water, [today]: Math.max(0, Math.round((d.water[today] || 0) - x)) } }));
   const setGoal = (g: number) => update((d) => ({ ...d, profile: { ...d.profile, waterGoalMl: Math.min(8000, Math.max(500, Math.round(g))) } }));
   // Bottles (Dec 13, 2026): the ones someone drinks from, picked from the list or made, and their main one.
-  const mine = data.bottles?.list ?? [], main = mainBottle(data.bottles);
+  const mine = data.bottles?.list ?? [];
   const [picking, setPicking] = useState(false);
   const setBottles = (list: WaterBottle[], mainId?: string) => update((d) => ({ ...d, bottles: list.length ? { list, ...(mainId && list.some((x) => x.id === mainId) ? { main: mainId } : {}) } : undefined }));
   const addBottle = (x: WaterBottle) => { if (!mine.some((y) => y.id === x.id)) setBottles([...mine, x].slice(0, 12), data.bottles?.main ?? (mine.length ? undefined : x.id)); setPicking(false); say(`${bottleName(x)} added.`); };
-  return <Sheet title="Water Tracker" onClose={onClose} inline={inline} testId="fit-water">
-    <Card className="!p-5"><div className="flex items-center gap-5">
-      <div className="relative h-[150px] w-[96px] shrink-0 overflow-hidden rounded-b-[28px] rounded-t-[12px]" style={{ background: C.card2, boxShadow: `inset 0 0 0 2px ${C.line}` }} role="img" aria-label={`${Math.round(pct * 100)}% of today's water goal`}>
-        <div className="absolute inset-x-0 bottom-0 transition-all duration-700" style={{ height: `${pct * 100}%`, background: "linear-gradient(180deg,#60a5fa,#1d4ed8)" }}><div className="absolute inset-x-0 top-0 h-2 opacity-60" style={{ background: "radial-gradient(60% 100% at 50% 0%, #bfdbfe, transparent)" }} /></div>
-        <Droplets className="absolute left-1/2 top-3 h-6 w-6 -translate-x-1/2" style={{ color: pct > 0.85 ? "#fff" : "#60a5fa" }} /></div>
-      <div className="min-w-0 flex-1"><p className="text-[12px] tracking-[.14em]" style={{ ...display, color: C.dim }}>Today</p>
-        <p className="text-[40px] leading-none tabular-nums" style={display}>{show(ml)}</p>
-        <p className="mt-1 text-[14px]" style={{ color: C.steel }}>of {show(goal)} · {ml >= goal ? "goal reached" : `${show(goal - ml)} to go`}</p>
-        {main && <p className="mt-1 text-[13px] font-semibold" style={{ color: "#3b82f6" }} data-testid="fit-water-bottles">{bottlesOf(ml, main.ml)} × {bottleName(main)}{ml < goal ? ` · ${bottlesToGo(ml, goal, main.ml)} more` : ""}</p>}
-        <button type="button" onClick={undo} disabled={!last.length} className="mt-3 flex items-center gap-1 text-[13px] font-semibold disabled:opacity-40" style={{ color: C.dim }}><Undo2 className="h-4 w-4" />Undo</button></div>
-    </div></Card>
-    {mine.length > 0 && <div className="mt-3 grid grid-cols-2 gap-2" data-testid="fit-water-my-bottles">{mine.map((x) => <div key={x.id} className="rounded-[14px] p-2.5" style={{ background: C.card, boxShadow: `inset 0 0 0 ${x.id === main?.id ? 2 : 1}px ${x.id === main?.id ? "#3b82f6" : C.line}` }}>
-      <p className="truncate text-[13px] font-bold">{bottleName(x)}</p><p className="text-[11px]" style={{ color: C.dim }}>{bottleSize(x.ml, kg ? "ml" : "oz")}{x.id === main?.id ? " · main" : ""}</p>
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
-        <button type="button" onClick={() => add(x.ml / 2)} className="min-h-[40px] rounded-[10px] text-[13px] font-bold active:scale-95" style={{ background: C.card2 }} aria-label={`Half of ${bottleName(x)}`}>+½</button>
-        <button type="button" onClick={() => add(x.ml)} className="min-h-[40px] rounded-[10px] text-[13px] font-bold text-white active:scale-95" style={{ background: "#3b82f6" }} aria-label={`A whole ${bottleName(x)}`}>+1</button></div></div>)}</div>}
-    <div className="mt-3 grid grid-cols-4 gap-2">{sizes.map(([n, x]) => <button key={n} type="button" onClick={() => add(x)} className="flex flex-col items-center gap-1 rounded-[14px] py-3 active:scale-95" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid={`fit-water-${n.toLowerCase().replace(/ /g, "-")}`}>
-      <Plus className="h-5 w-5" style={{ color: "#3b82f6" }} /><span className="text-[13px] font-bold">{n}</span><span className="text-[11px]" style={{ color: C.dim }}>{show(x)}</span></button>)}</div>
-    <Title>My bottles</Title>
-    <Card className="!p-4">
-      {mine.length ? <ul className="space-y-1">{mine.map((x) => <li key={x.id} className="flex items-center gap-2">
-        <span className="min-w-0 flex-1"><b className="block truncate text-[14px]">{bottleName(x)}</b><span className="text-[12px]" style={{ color: C.dim }}>{bottleSize(x.ml, kg ? "ml" : "oz")}</span></span>
-        <button type="button" onClick={() => setBottles(mine, x.id)} aria-pressed={x.id === main?.id} className="min-h-[40px] rounded-[10px] px-3 text-[12px] font-bold" style={{ background: x.id === main?.id ? "#3b82f6" : C.card2, color: x.id === main?.id ? "#fff" : C.text }}>{x.id === main?.id ? "Main" : "Make main"}</button>
-        <button type="button" onClick={() => setBottles(mine.filter((y) => y.id !== x.id), data.bottles?.main === x.id ? undefined : data.bottles?.main)} className="grid h-10 w-10 place-items-center" aria-label={`Remove ${bottleName(x)}`}><Trash2 className="h-4 w-4" style={{ color: C.dim }} /></button></li>)}</ul>
-        : <p className="text-[13px]" style={{ color: C.steel }}>Pick the bottle you drink from (a Stanley, an Owala, a Hydro Flask, a case of Dasani…) and log it in one tap, a half or a whole. Your main bottle shows on the Water widget.</p>}
-      <Btn kind="soft" className="mt-3 w-full" onClick={() => setPicking(true)}><Plus className="h-4 w-4" />Add a bottle</Btn></Card>
+  return <>
+    <TideWater
+      data={data}
+      inline={inline}
+      say={say}
+      onClose={onClose}
+      addMl={(amount) => add(amount)}
+      removeMl={remove}
+      setGoalMl={setGoal}
+      setBottles={setBottles}
+      openPicker={() => setPicking(true)}
+    />
     {picking && <BottlePicker kg={kg} have={mine.map((x) => x.id)} onPick={addBottle} onClose={() => setPicking(false)} />}
-    <Title>This week</Title>
-    <Card className="!p-4"><div className="flex h-24 items-end gap-2">{week.map((d) => <div key={d.k} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-      <div className="fit-bar w-full rounded-t-[5px]" style={{ height: `${Math.max(4, Math.min(100, (d.v / goal) * 100))}%`, background: d.v >= goal ? "linear-gradient(180deg,#60a5fa,#1d4ed8)" : "#93c5fd", opacity: d.v ? 1 : 0.35, transformOrigin: "bottom" }} />
-      <span className="text-[10px]" style={{ color: d.k === today ? C.text : C.dim }}>{d.l}</span></div>)}</div>
-      <p className="mt-2 text-[12px]" style={{ color: C.dim }}>{week.filter((d) => d.v >= goal).length} of 7 days at goal</p></Card>
-    <Title>Daily goal</Title>
-    <Card className="!p-4"><div className="flex items-center justify-between">
-      <Btn kind="soft" className="!min-h-10 !px-4" onClick={() => setGoal(goal - (kg ? 250 : 237))}>−</Btn>
-      <p className="text-[26px] tabular-nums" style={display}>{show(goal)}</p>
-      <Btn kind="soft" className="!min-h-10 !px-4" onClick={() => setGoal(goal + (kg ? 250 : 237))}>+</Btn></div>
-      <p className="mt-2 text-[12px]" style={{ color: C.dim }}>A good start is about {kg ? "35 ml per kg" : "half an ounce per pound"} of body weight, more on training days and in the heat.</p></Card>
-  </Sheet>;
+  </>;
 }
 
 /** Bottles by brand, size or kind, or one of your own. */

@@ -2,7 +2,7 @@
 // Used by LifeHub's Earshot app (./Earshot.tsx) and by the separate Podscroll website (podscroll/),
 // so it imports nothing from the Arise app itself: the caller passes data, saving and the API.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Bookmark, Car, Check, ChevronDown, ChevronLeft, Clock3, Download, ExternalLink, Mic, Sparkles, Flag, Heart, Info, ListVideo, Loader2, Maximize2, Megaphone, MessageCircle, Minimize2, Minus, Moon, Pause, Play, Plus, RotateCcw, RotateCw, Search, Settings2, Share2, SkipForward, ThumbsDown, Trash2, X } from "lucide-react";
+import { Bookmark, Car, Check, ChevronDown, ChevronLeft, Clock3, Download, ExternalLink, Mic, Sparkles, Flag, Heart, Info, ListVideo, Loader2, Megaphone, MessageCircle, Minus, Moon, Pause, Play, Plus, RotateCcw, RotateCw, Search, Settings2, Share2, SkipForward, ThumbsDown, Trash2, X } from "lucide-react";
 import { episodeKey, offlineAudio, useOfflineAudio } from "./offlineAudio";
 import {
   EARSHOT_LIMITS, GENRES, GENRE, SPEEDS, safeTo, chooseEpisode, chooseFreshEpisode, clock, compact, durationWords, mergeAds, pickNext, shareText, startAt, tasteOf, type AdMode,
@@ -277,7 +277,7 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
   const lastFeed = useRef<Tab>("foryou");
   if (tab === "foryou" || tab === "following") lastFeed.current = tab;
   const [genreMode, setGenreMode] = useState<string | null>(null);
-  const [full, setFull] = useState(false);
+  const full = !(tab === "openmic" || tab === "social" || tab === "explore" || tab === "library");
   const [items, setItems] = useState<Item[]>([]);
   const itemsRef = useRef(items); itemsRef.current = items;
   const [active, setActive] = useState(0);
@@ -2071,7 +2071,6 @@ export function Player({ es, esRef, update, api, signal, say, student, explicit,
           <button type="button" aria-label="Fit my drive" title="Fit my drive" onClick={() => setSheet({ kind: "drive" })} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}><Car size={16} /></button>
           <button type="button" aria-label="Settings" onClick={() => setSheet({ kind: "settings" })} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}><Settings2 size={16} /></button>
         </>}
-        {!standalone && <button type="button" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => setFull((f) => !f)} className={`grid h-8 w-8 place-items-center rounded-full ${chip} backdrop-blur`}>{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
       </div>
     </header>}
 

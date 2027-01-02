@@ -69,9 +69,10 @@ test("the widgets show the main bottle, and their buttons log half or all of it"
 
 test("the Water screen: my bottles, a main one, half or whole, and a picker with search and your own", () => {
   const src = readFileSync("client/src/pages/fit/FitApps.tsx", "utf8");
+  const tide = readFileSync("client/src/pages/fit/TideWater.tsx", "utf8");
   assert.match(src, /function BottlePicker/);
   assert.match(src, /placeholder="Stanley, Owala, 32 oz, tumbler…"/);
-  assert.match(src, /onClick=\{\(\) => add\(x\.ml \/ 2\)\}/);
-  assert.match(src, /Make main/);
+  assert.match(tide, /logDrink\(halfMl,/);
+  assert.match(tide, /Make main/);
   assert.match(src, /Add my bottle/);
 });
