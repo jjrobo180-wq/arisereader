@@ -7,11 +7,22 @@
 //   POST /api/wiki/comments            {title, text}; student accounts can't post (canComment), as in Earshot
 //   DELETE /api/wiki/comments/:id      your own comment (or any, for an admin)
 //   POST /api/wiki/comments/:id/report hidden from everyone once 3 people report it
+//   GET  /api/wiki/timeline?title=     "What led to this": the earlier articles behind one, oldest first, with
+//                                      pictures (shared/wikiTimeline.ts), kept for everyone for a week
 // Everything is kept in the settings table: one key per person, one per article's comments, one for all counts.
 import { createHash } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { cleanProfile, mergeProfiles, type WikiProfile } from "../shared/wikiFeed";
 import { canComment, cleanComment, commentAuthor } from "../shared/earshot";
+import { cleanTimeline, findTimeline, type Timeline } from "../shared/wikiTimeline";
+
+/** Wikipedia asks API callers to say who they are. */
+const UA = "AriseTodo/1.0 (https://arisetodo.com; support@arisetodo.com)";
+const wikiJson = async (url: string) => {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+  try { const r = await fetch(url, { headers: { "User-Agent": UA, "Api-User-Agent": UA }, signal: ctl.signal }); if (!r.ok) throw new Error(`Wikipedia ${r.status}`); return await r.json(); }
+  finally { clearTimeout(t); }
+};
 
 type Settings = { getSetting(key: string): Promise<string | null | undefined>; upsertSetting(key: string, value: string): Promise<unknown> };
 type Counts = Record<string, [number, number, number]>; // title → [likes, comments, shares]
@@ -39,6 +50,34 @@ export function registerWikiRoutes(app: Express, auth: RequestHandler, settings:
     return c;
   });
   const uid = (req: any) => Number(req.user?.id) || 0;
+
+  // What led to this: looked up once per article and kept (memory, and the settings table for a week).
+  const timelines = new Map<string, { at: number; t: Timeline }>();
+  const busy = new Map<string, Promise<Timeline>>();
+  const WEEK = 7 * 86_400_000;
+  app.get("/api/wiki/timeline", auth, async (req: any, res) => {
+    const title = titleOf(req.query?.title);
+    if (!title) return res.status(400).json({ message: "Which article?" });
+    const key = `wiki_timeline:${createHash("sha1").update(title.toLowerCase()).digest("hex").slice(0, 24)}`;
+    const hit = timelines.get(key);
+    if (hit && now() - hit.at < WEEK) return res.json({ timeline: hit.t });
+    let job = busy.get(key);
+    if (!job) {
+      job = (async () => {
+        const kept = parse<{ at: number; t: unknown } | null>(await settings.getSetting(key).catch(() => null), null);
+        const keptT = kept && now() - kept.at < WEEK ? cleanTimeline(kept.t) : null;
+        if (keptT) { timelines.set(key, { at: kept!.at, t: keptT }); return keptT; }
+        const t = await findTimeline(title, wikiJson);
+        timelines.set(key, { at: now(), t });
+        if (timelines.size > 2000) timelines.delete(timelines.keys().next().value!);
+        await settings.upsertSetting(key, JSON.stringify({ at: now(), t })).catch(() => {});
+        return t;
+      })().finally(() => busy.delete(key));
+      busy.set(key, job);
+    }
+    try { res.set("Cache-Control", "private, max-age=3600"); res.json({ timeline: await job }); }
+    catch { res.status(502).json({ message: "Wikipedia couldn't be reached. Try again." }); }
+  });
 
   app.get("/api/wiki/profile", auth, async (req: any, res) => {
     res.set("Cache-Control", "no-store");

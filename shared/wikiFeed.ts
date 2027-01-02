@@ -304,7 +304,7 @@ export function pickTopic(p: WikiProfile, rand: () => number): string | null {
 
 // ── Wikipedia requests and answers ──────────────────────────────────────────
 
-const PROPS = "prop=extracts|pageimages|description|info|pageprops&exintro=1&explaintext=1&exchars=700&exlimit=max&piprop=thumbnail&pithumbsize=900&pilimit=max&inprop=url&ppprop=disambiguation";
+const PROPS = "prop=extracts|pageimages|description|info|pageprops&exintro=1&explaintext=1&exchars=700&exlimit=max&piprop=thumbnail&pithumbsize=900&pilimit=max&pilicense=any&inprop=url&ppprop=disambiguation";
 const api = (q: string) => `${WIKI_HOST}/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&${PROPS}&${q}`;
 /** The request for a batch of cards from one lane. */
 const search = (q: string, offset: number) => api(`generator=search&gsrnamespace=0&gsrlimit=20&gsroffset=${offset}&gsrsearch=${encodeURIComponent(q)}`);

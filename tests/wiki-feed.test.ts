@@ -155,8 +155,9 @@ test("the opening line is tidy, pictures are sharp, and the front page is today'
   assert.deepEqual(f.mostRead.map((m) => m.title), ["Thanksgiving"], "no Main Page, nothing mature");
   assert.deepEqual(f.onThisDay.map((e) => [e.year, e.title]), [[1947, "United Nations"]]);
   const ui = readFileSync(new URL("../client/src/components/family-hub/WikiFeed.tsx", import.meta.url), "utf8");
-  for (const id of ["wiki-featured", "wiki-most-read", "wiki-on-this-day", "wiki-browse"]) assert.ok(ui.includes(`data-testid="${id}"`), id);
-  assert.match(ui, /const bigPic = !!c\.image && \(c\.imageW \?\? 0\) >= 520 && !tall;/, "small pictures sit in a frame instead of being blown up");
+  for (const id of ["wiki-featured", "wiki-most-read", "wiki-on-this-day", "wiki-browse"]) assert.ok(ui.includes(`data-testid="${id}"`) || ui.includes(`testId="${id}"`), id);
+  // Jan 1, 2027: the card is a recipe page now, the real photo on top (tall ones keep the face in view).
+  assert.match(ui, /const tall = !!c\.image && \(c\.imageH \?\? 0\) > \(c\.imageW \?\? 1\) \* 1\.05;/);
 });
 
 test("subject tiles open their feed on tap, and the front page uses the app's font and colors (Nov 29, 2026)", () => {
@@ -164,9 +165,10 @@ test("subject tiles open their feed on tap, and the front page uses the app's fo
   // The list used to open below every tile, off the bottom of a phone screen: a tap seemed to do nothing.
   assert.ok(ui.includes("onClick={() => openTopic(t.id)}"));
   assert.ok(!ui.includes("setBrowse("));
-  // No newspaper serif or fixed cream and black: plain app colors, which night mode and the looks restyle.
-  for (const gone of ["Georgia", "#fbf8f2", "bg-[#1c1917]", "text-[#1c1917]", "#e7e0d2"]) assert.ok(!ui.includes(gone), gone);
-  assert.ok(ui.includes("bg-[#6e5ae0]"));
+  // No newspaper serif or fixed cream and black: the Quiet kit's colors (like Recipes, Jan 1, 2027), which night mode
+  // and the looks restyle.
+  for (const gone of ["Georgia", "#fbf8f2", "bg-[#1c1917]", "text-[#1c1917]", "#e7e0d2", "bg-gradient-to-br"]) assert.ok(!ui.includes(gone), gone);
+  assert.ok(ui.includes("<QpPage testId=\"wiki-feed\""));
 });
 
 test("the front page fits the phone, and Saved and Liked show pictures with readable words (Dec 1, 2026)", async () => {
@@ -184,14 +186,11 @@ test("the front page fits the phone, and Saved and Liked show pictures with read
   assert.equal(got["Logo test"]?.image, undefined, "no logos");
   assert.equal(got.Missing, undefined);
   const src = readFileSync("client/src/components/family-hub/WikiFeed.tsx", "utf8");
-  assert.match(src, /grid grid-cols-\[minmax\(0,1fr\)\] gap-7 lg:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(0,1fr\)\]/, "a long line in Most read can't push the page past the screen");
   assert.match(src, /useShelfInfo\(/);
-  assert.match(src, /data-on-photo><p className="line-clamp-3 text-\[15px\] font-extrabold leading-tight text-white"/, "white words on the tile whatever the hub's look");
+  assert.match(src, /<span className="rcp-card-pic"><WikiPic src=\{x\.image\} title=\{x\.title\} \/><\/span>/, "Saved shows each article's picture, like a recipe card");
 });
 
 test("the contrast guard leaves words on a picture or a dark tile alone (it turned the Saved tiles' white words black)", () => {
   const g = readFileSync("client/src/lib/contrastGuard.ts", "utf8");
   assert.match(g, /closest\("svg,script,style,\[data-cg-skip\],\[data-on-photo\]"\)/);
-  const src = readFileSync("client/src/components/family-hub/WikiFeed.tsx", "utf8");
-  assert.match(src, /<span aria-hidden data-on-photo className="absolute left-3 top-2/, "the big letter too");
 });

@@ -23,8 +23,8 @@ test("pages fill up: a long paragraph is split across pages instead of leaving o
   assert.equal(pages.flat().map((b) => b.html.replace(/<[^>]*>/g, "")).join(" ").replace(/\s+/g, " "), `A short opening. Another short one that is here. ${long}`);
 });
 
-test("a framed picture's box grows with the iPhone's top space, so it never covers the label", () => {
+test("the swipe card keeps its photo at the top and its words below, so the photo never covers them (Jan 1, 2027)", () => {
   const ui = readFileSync("client/src/components/family-hub/WikiFeed.tsx", "utf8");
-  assert.match(ui, /style=\{\{ minHeight: heroH \+ 76 \}\}/);
-  assert.doesNotMatch(ui, /style=\{\{ height: heroH \+ 76 \}\}/);
+  assert.match(ui, /\.wkq-hero\{position:relative;flex:none;height:42%/);
+  assert.match(ui, /<div className="wkq-body">/);
 });

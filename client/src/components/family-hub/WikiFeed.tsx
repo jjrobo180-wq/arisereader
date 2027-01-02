@@ -3,8 +3,11 @@
 // whole article with every link working (links open inside, as deep as you like, with Back). Like (or double-tap),
 // comment, save, share, or "Not for me". Taste, likes and saves are kept on this device and on the account
 // (server/wikiFeed.ts), so every device shares them. Mature topics are filtered by default, and always for students.
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from "react";
-import { Bookmark, ChevronUp, EyeOff, Flag, Heart, Loader2, MessageCircle, Play, Search, Send, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from "react";
+import { Bookmark, ChevronRight, ChevronUp, Clock, EyeOff, Flag, Heart, History, Loader2, MessageCircle, Play, Search, Send, Share2, Trash2, X } from "lucide-react";
+import { QpButton, QpChips, QpEmpty, QpHead, QpPage, QpRow, QpSection, QpSheet, QpSwitch, QpTabs, QpTag } from "../quiet-plugin/QuietKit";
+import { cleanTimeline, findTimeline, yearText, type Timeline } from "@shared/wikiTimeline";
+import "./recipes.css";
 import { SwipeFeed, type SwipeFeedHandle } from "@/components/swipe/SwipeFeed";
 import { tap } from "@/lib/celebrate";
 import { API_BASE } from "@/lib/queryClient";
@@ -24,7 +27,6 @@ const readLocal = (uid?: number): WikiProfile | null => { try { const v = localS
 const writeLocal = (uid: number | undefined, p: WikiProfile) => { try { localStorage.setItem(KEY(uid), JSON.stringify(p)); } catch { /* this visit only */ } };
 const getJson = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const random = Math.random;
-const GRADIENTS = ["from-[#1e1b4b] to-[#7c3aed]", "from-[#0f172a] to-[#0e7490]", "from-[#3b0764] to-[#db2777]", "from-[#052e16] to-[#16a34a]", "from-[#431407] to-[#ea580c]", "from-[#172554] to-[#2563eb]", "from-[#1c1917] to-[#a16207]"];
 const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 const laneLabel: Record<Lane, string> = { seed: "More like what you love", topic: "Picked for you", search: "From your search", trend: "Trending today", explore: "Discover" };
 
@@ -230,56 +232,125 @@ function Comments({ title, auth, onClose, onPosted }: { title: string; auth?: Re
     await fetch(`${API_BASE}/api/wiki/comments/${encodeURIComponent(c.id)}/report`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ title }) }).catch(() => null);
     setList((l) => (l ?? []).filter((x) => x.id !== c.id)); setNote("Reported. Thanks for keeping it kind.");
   };
-  return <div className="fixed inset-0 kb-sheet z-[530] flex items-end justify-center bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Comments on ${title}`}>
-    <div onClick={(e) => e.stopPropagation()} className="flex max-h-[75dvh] w-full max-w-xl flex-col rounded-t-[28px] bg-[#16142a] text-white shadow-2xl">
-      <div className="flex items-center justify-between px-5 pb-2 pt-4">
-        <p className="text-[15px] font-extrabold">{list ? `${list.length} comment${list.length === 1 ? "" : "s"}` : "Comments"}</p>
-        <button type="button" onClick={onClose} aria-label="Close comments" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10"><X size={18} /></button>
-      </div>
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-2">
-        {list === null ? <p className="py-6 text-center text-sm text-white/50">Loading…</p>
-          : !list.length ? <p className="py-8 text-center text-sm text-white/55">No comments yet. {canPost ? "Start the conversation." : ""}</p>
-          : list.map((c) => <div key={c.id} className="flex gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-sm font-black">{c.author.slice(0, 1)}</div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-white/55">{c.author} · {new Date(c.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</p>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-6">{c.text}</p>
-            </div>
-            {c.mine ? <button type="button" onClick={() => remove(c)} aria-label="Delete your comment" className="h-9 w-9 shrink-0 text-white/40 hover:text-white"><Trash2 size={16} className="mx-auto" /></button>
-              : <button type="button" onClick={() => report(c)} aria-label="Report this comment" className="h-9 w-9 shrink-0 text-white/30 hover:text-white"><Flag size={15} className="mx-auto" /></button>}
-          </div>)}
-      </div>
-      {note && <p className="px-5 pb-1 text-xs font-semibold text-amber-300">{note}</p>}
-      {canPost ? <div className="flex items-center gap-2 border-t border-white/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void post(); }} maxLength={500} placeholder="Add a comment…" aria-label="Your comment"
-          className="min-h-11 min-w-0 flex-1 rounded-full bg-white/10 px-4 text-[15px] text-white outline-none placeholder:text-white/40 focus:bg-white/15" />
-        <button type="button" onClick={post} disabled={!text.trim() || busy} aria-label="Post comment" className="flex h-11 w-11 items-center justify-center rounded-full bg-[#8b5cf6] disabled:opacity-40">{busy ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}</button>
-      </div> : <p className="border-t border-white/10 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-center text-xs text-white/50">Student accounts can read comments.</p>}
-    </div>
-  </div>;
-}
-
-function RailButton({ label, count, on, onClick, children, testId }: { label: string; count?: string; on?: boolean; onClick: () => void; children: ReactNode; testId?: string }) {
-  return <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} aria-label={label} aria-pressed={on} data-testid={testId} className="flex flex-col items-center gap-1 text-white">
-    <span className={`flex h-12 w-12 items-center justify-center rounded-full backdrop-blur-md transition active:scale-90 ${on ? "bg-white/25" : "bg-black/25"}`}>{children}</span>
-    {count !== undefined && <span className="text-[12px] font-bold drop-shadow">{count}</span>}
-  </button>;
+  return <div className="qp"><QpSheet title={list ? `${list.length} comment${list.length === 1 ? "" : "s"}` : "Comments"} onClose={onClose} testId="wiki-comments">
+    {list === null ? <p className="qp-muted" style={{ textAlign: "center", padding: "24px 0" }}>Loading…</p>
+      : !list.length ? <QpEmpty>No comments yet. {canPost ? "Start the conversation." : ""}</QpEmpty>
+      : <div className="qp-list">{list.map((c) => <div key={c.id} className="qp-row" style={{ alignItems: "flex-start" }}>
+        <span className="qp-avatar" style={{ width: 32, height: 32, background: "#787774", fontSize: 13 }}>{c.author.slice(0, 1)}</span>
+        <span className="qp-row-main"><span className="qp-row-sub" style={{ marginTop: 0 }}>{c.author} · {new Date(c.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span><span className="qp-row-title" style={{ whiteSpace: "pre-wrap", marginTop: 2 }}>{c.text}</span></span>
+        {c.mine ? <button type="button" onClick={() => remove(c)} aria-label="Delete your comment" className="qp-icon-btn"><Trash2 size={16} /></button>
+          : <button type="button" onClick={() => report(c)} aria-label="Report this comment" className="qp-icon-btn"><Flag size={15} /></button>}
+      </div>)}</div>}
+    {note && <p className="qp-note is-warn" style={{ marginTop: 10 }}>{note}</p>}
+    {canPost ? <div className="rcp-row-btns" style={{ marginTop: 14, flexWrap: "nowrap" }}>
+      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void post(); }} maxLength={500} placeholder="Add a comment" aria-label="Your comment" className="qp-field" style={{ flex: 1 }} />
+      <QpButton kind="main" onClick={() => void post()} disabled={!text.trim() || busy} label="Post comment">{busy ? <Loader2 className="animate-spin" size={16} /> : <Send size={16} />}</QpButton>
+    </div> : <p className="qp-muted" style={{ fontSize: 12.5, marginTop: 12, textAlign: "center" }}>Student accounts can read comments.</p>}
+  </QpSheet></div>;
 }
 
 const TEXT_CSS = `
-.wk-text{font-size:17px;line-height:1.62;color:rgba(255,255,255,.84)}
+.wk-text{font-size:16px;line-height:1.6;color:var(--q-text)}
 .wk-text p{margin:0 0 .85em}
-.wk-text a[data-wiki]{color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:rgba(196,181,253,.6);text-underline-offset:4px;text-decoration-thickness:1.5px;cursor:pointer}
-.wk-text a[data-wiki]:hover{text-decoration-color:#c4b5fd}
-.wk-wide{font-size:19px;line-height:1.65}
-.wk-text a[data-wiki]:active{color:#fff}
-.wk-text h3{font-size:24px;font-weight:900;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:.1em 0 .55em}
-.wk-text li{position:relative;padding-left:1.05em;margin:0 0 .6em}
-.wk-text li:before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:#c4b5fd}
+.wk-text a[data-wiki]{color:var(--q-strong);font-weight:600;text-decoration:underline;text-decoration-color:var(--q-faint);text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer}
+.wk-text a[data-wiki]:hover{text-decoration-color:var(--q-strong)}
+.wk-text h3{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--q-strong);margin:.4em 0 .5em}
+.wk-text li{position:relative;padding-left:1.05em;margin:0 0 .55em;list-style:none}
+.wk-text ul{margin:0;padding:0}
+.wk-text li:before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--q-faint)}
 .wk-text figure{margin:.2em 0 .9em}
-.wk-text figure img{width:100%;max-height:34dvh;object-fit:cover;border-radius:18px}
-.wk-text figcaption{font-size:13px;line-height:1.4;color:rgba(255,255,255,.6);margin-top:.45em}
+.wk-text figure img{width:100%;max-height:34dvh;object-fit:cover;border-radius:10px}
+.wk-text figcaption{font-size:12.5px;line-height:1.4;color:var(--q-muted);margin-top:.45em}
+.qp.wkq-card{position:relative;height:100%;width:100%;overflow:hidden;background:var(--q-bg);padding:0;border-radius:0;display:flex;flex-direction:column;user-select:none}
+.wkq-hero{position:relative;flex:none;height:42%;background:var(--q-raised);overflow:hidden}
+.wkq-hero > img,.wkq-hero > .wkq-pic{position:absolute;inset:0;width:100%;height:100%}
+.wkq-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:16px 18px max(14px,env(safe-area-inset-bottom));overflow:hidden}
+.wkq-from{font-size:13px;color:var(--q-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkq-title{margin:0;font-size:26px;line-height:1.18;font-weight:700;letter-spacing:-.02em;color:var(--q-strong);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wkq-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--q-muted)}
+.wkq-meta > span:first-child{display:inline-flex;align-items:center;gap:4px}
+.wkq-sum{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.5}
+.wkq-sum p{margin:0}
+.wkq-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.wkq-acts{display:flex;gap:6px;align-items:center}
+.wkq-act{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px!important;border-radius:8px;background:var(--q-raised)!important;color:var(--q-text)!important;font-size:13px;font-weight:500}
+.wkq-act[aria-pressed="true"]{color:var(--q-strong)!important}
+.wkq-led{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px!important;border-radius:10px;box-shadow:0 0 0 1px var(--q-line);background:var(--q-card)!important;text-align:left;color:var(--q-text)!important}
+.wkq-led > span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.wkq-led b{font-size:14px;color:var(--q-strong)}
+.wkq-led small{font-size:12.5px;color:var(--q-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wkq-foot{margin-top:auto;text-align:center;font-size:12.5px;color:var(--q-faint)}
+.wkq-pic{display:grid;place-items:center;font-size:28px;font-weight:700;color:#37352f}
+.wkq-tl{list-style:none;margin:0;padding:0;position:relative}
+.wkq-tl li{position:relative;padding-left:64px}
+.wkq-tl li::before{content:"";position:absolute;left:52px;top:0;bottom:0;width:1px;background:var(--q-line)}
+.wkq-tl li:first-child::before{top:26px}.wkq-tl li:last-child::before{bottom:calc(100% - 26px)}
+.wkq-tl-year{position:absolute;left:0;top:16px;width:44px;text-align:right;font-size:13px;font-weight:700;color:var(--q-strong);font-variant-numeric:tabular-nums}
+.wkq-tl-dot{position:absolute;left:48px;top:21px;width:9px;height:9px;border-radius:50%;background:var(--q-strong);box-shadow:0 0 0 3px var(--q-bg)}
+.wkq-tl button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 4px!important;text-align:left;border-radius:8px}
+.wkq-tl button:hover{background:var(--q-hover)!important}
+.wkq-tl-pic{width:52px;height:52px;flex:none;border-radius:8px;overflow:hidden;position:relative;background:var(--q-raised)}
+.wkq-tl-pic > *{position:absolute;inset:0;width:100%;height:100%}
+.wkq-tl-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wkq-tl-text b{font-size:14.5px;font-weight:600;color:var(--q-strong);line-height:1.3}
+.wkq-tl-text small{font-size:12.5px;color:var(--q-muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qp .wkq-topbtn{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:0 14px;border-radius:20px;background:rgba(255,255,255,.94);color:#191919;font-size:13.5px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 `;
+const TINTS = ["#fbecdd", "#e7f3f8", "#edf3ec", "#fbf3db", "#f6f3f9", "#fdebec", "#eeeae4"];
+const tint = (s: string) => TINTS[hash(s) % TINTS.length];
+
+/** A Wikipedia picture, the real one (no referrer: Wikimedia's servers refuse some apps' referrers), else the
+ *  Recipes plugin's soft tile with the first letter. */
+function WikiPic({ src, title, className = "", style, eager }: { src?: string; title: string; className?: string; style?: CSSProperties; eager?: boolean }) {
+  const [bad, setBad] = useState<string | null>(null);
+  if (src && bad !== src) return <img src={src} alt="" referrerPolicy="no-referrer" loading={eager ? "eager" : "lazy"} decoding="async" draggable={false} onError={() => setBad(src)} className={`rcp-photo ${className}`} style={{ objectFit: "cover", ...style }} />;
+  return <span aria-hidden className={`wkq-pic ${className}`} style={{ background: tint(title), ...style }}>{title.charAt(0).toUpperCase()}</span>;
+}
+const minutesOf = (c: Pick<WikiCard, "extract">, blocks?: Block[] | null) => {
+  const chars = blocks?.length ? blocks.reduce((n, b) => n + (b.kind === "img" ? 0 : b.text || 0), 0) : (c.extract?.length ?? 0) * 6;
+  return Math.max(1, Math.round(chars / 5.5 / 230));
+};
+
+/** What led to this: from the server (kept for everyone), else asked of Wikipedia here. */
+const timelineCache = new Map<string, Timeline | null>();
+function useTimeline(title: string, on: boolean): Timeline | null | undefined {
+  const [t, setT] = useState<Timeline | null | undefined>(() => timelineCache.get(title));
+  useEffect(() => {
+    if (!on || timelineCache.has(title)) { setT(timelineCache.get(title)); return; }
+    let live = true;
+    void (async () => {
+      let got: Timeline | null = null;
+      try {
+        const token = timelineToken.current;
+        const r = await fetch(`${API_BASE}/api/wiki/timeline?title=${encodeURIComponent(title)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (r.ok) got = cleanTimeline((await r.json())?.timeline);
+      } catch { /* asked here instead */ }
+      if (!got) got = await findTimeline(title, (u) => fetch(u).then((r) => (r.ok ? r.json() : null))).catch(() => null);
+      timelineCache.set(title, got);
+      if (live) setT(got);
+    })();
+    return () => { live = false; };
+  }, [title, on]);
+  return t;
+}
+const timelineToken: { current: string | null } = { current: null };
+
+/** The timeline itself: year, picture, article and why it matters; tap one to read it next. */
+function TimelineList({ title, onOpen }: { title: string; onOpen: (t: string) => void }) {
+  const t = useTimeline(title, true);
+  if (t === undefined) return <div className="qp-list" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="qp-row"><span className="wkq-tl-pic" /><span className="qp-row-main"><span className="qp-bar" style={{ width: `${70 - i * 12}%` }}><span style={{ width: 0 }} /></span></span></div>)}<p className="qp-muted" style={{ fontSize: 12.5, marginTop: 8 }}>Finding what led to {title}…</p></div>;
+  if (!t || !t.items.length) return <p className="qp-note">Wikipedia doesn't list the earlier pieces for this one.</p>;
+  return <ol className="wkq-tl" data-testid="wiki-timeline">
+    {t.items.map((i) => <li key={i.title}>
+      <span className="wkq-tl-year">{yearText(i.year)}</span><span className="wkq-tl-dot" aria-hidden />
+      <button type="button" onClick={() => onOpen(i.title)}>
+        <span className="wkq-tl-pic"><WikiPic src={i.image} title={i.title} /></span>
+        <span className="wkq-tl-text"><b>{i.title}</b><small>{i.why}</small></span>
+      </button>
+    </li>)}
+    {t.year !== null && <li><span className="wkq-tl-year">{yearText(t.year)}</span><span className="wkq-tl-dot" aria-hidden /><div style={{ padding: "16px 4px", fontSize: 14.5, fontWeight: 600, color: "var(--q-strong)" }}>{t.title}</div></li>}
+  </ol>;
+}
 
 /** The screen's size, kept current, for laying out pages. */
 function useScreen() {
@@ -290,12 +361,12 @@ function useScreen() {
 
 function PageBlocks({ blocks }: { blocks: Block[] }) {
   return <>{blocks.map((b, i) => b.kind === "h" ? <h3 key={i} dangerouslySetInnerHTML={{ __html: b.html }} />
-    : b.kind === "img" ? <figure key={i}><img src={b.src} alt={b.caption || ""} loading="lazy" draggable={false} />{b.caption && <figcaption>{b.caption}</figcaption>}</figure>
+    : b.kind === "img" ? <figure key={i}><img src={b.src} alt={b.caption || ""} loading="lazy" referrerPolicy="no-referrer" draggable={false} />{b.caption && <figcaption>{b.caption}</figcaption>}</figure>
     : b.kind === "li" ? <ul key={i}><li dangerouslySetInnerHTML={{ __html: b.html }} /></ul>
     : <p key={i} dangerouslySetInnerHTML={{ __html: b.html }} />)}</>;
 }
 
-/** Full-article vertical reader sheet (opens on "Read article" so vertical swipe stays smooth like Trailers). */
+/** The whole article, in the To Do look, with What led to this at the end. Links open that article next. */
 function ArticleSheet({ c, blocks, onClose, onLink, onSave, saved, onShare }: {
   c: WikiCard; blocks: Block[] | null | undefined; onClose: () => void; onLink: (title: string) => void;
   onSave: () => void; saved: boolean; onShare: () => void;
@@ -304,49 +375,40 @@ function ArticleSheet({ c, blocks, onClose, onLink, onSave, saved, onShare }: {
     const a = (e.target as HTMLElement).closest("a[data-wiki]");
     if (a) { e.preventDefault(); e.stopPropagation(); tap(); onClose(); onLink(a.getAttribute("data-wiki") || ""); }
   };
-  return <div className="fixed inset-0 kb-sheet z-[535] flex items-end justify-center bg-black/60 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={c.title}>
-    <div onClick={(e) => e.stopPropagation()} className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#141226] text-white shadow-2xl">
-      <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 pb-3 pt-4">
-        <div className="min-w-0">
-          <h3 className="text-[21px] font-black leading-tight text-white [overflow-wrap:anywhere]">{c.title}</h3>
-          {c.description && <p className="mt-0.5 text-[13px] font-semibold text-white/60">{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
-        </div>
-        <button type="button" onClick={onClose} aria-label="Close article" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10"><X size={18} /></button>
-      </div>
-      <div onClick={onTap} className="wk-text flex-1 overflow-y-auto px-5 py-4" style={{ WebkitOverflowScrolling: "touch" }}>
-        {c.image && <figure className="mb-4"><img src={c.image} alt={c.title} className="max-h-[36dvh] w-full rounded-2xl object-contain bg-black/30" /></figure>}
-        {blocks === undefined ? <p className="flex items-center gap-2 py-8 text-sm text-white/60"><Loader2 size={16} className="animate-spin" />Loading full article…</p>
-          : blocks && blocks.length > 0 ? <PageBlocks blocks={blocks} />
-          : <p>{c.extract}</p>}
-        <p className="mt-6 border-t border-white/10 pt-3 text-[12px] text-white/50">Text from Wikipedia (CC BY-SA 4.0).</p>
-      </div>
-      <div className="flex gap-2 border-t border-white/10 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-        <button type="button" onClick={onSave} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-[14px] font-bold">
-          <Bookmark size={16} className={saved ? "fill-[#fbbf24] text-[#fbbf24]" : ""} />{saved ? "Saved" : "Save"}
-        </button>
-        <button type="button" onClick={onShare} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-[14px] font-bold">
-          <Share2 size={16} />Share
-        </button>
-        <button type="button" onClick={onClose} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#6e5ae0] text-[14px] font-extrabold text-white">Done</button>
-      </div>
+  return <div className="qp"><QpSheet title={c.title} onClose={onClose} testId="wiki-article">
+    {c.description && <p className="qp-sub" style={{ marginTop: -6 }}>{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
+    <div onClick={onTap} className="wk-text" style={{ marginTop: 12 }}>
+      {c.image && <figure><img src={c.image} alt={c.title} referrerPolicy="no-referrer" style={{ maxHeight: "36dvh", width: "100%", objectFit: "cover", borderRadius: 10 }} /></figure>}
+      {blocks === undefined ? <p className="qp-muted" style={{ display: "flex", alignItems: "center", gap: 8 }}><Loader2 size={16} className="animate-spin" />Loading the whole article…</p>
+        : blocks && blocks.length > 0 ? <PageBlocks blocks={blocks} />
+        : <p>{c.extract}</p>}
     </div>
-  </div>;
+    <QpSection title="What led to this"><TimelineList title={c.title} onOpen={(t) => { onClose(); onLink(t); }} /></QpSection>
+    <p className="qp-muted" style={{ fontSize: 12, marginTop: 18 }}>Text from Wikipedia (CC BY-SA 4.0).</p>
+    <div className="wkq-row" style={{ marginTop: 12 }}>
+      <QpButton kind="main" onClick={onClose}>Done</QpButton>
+      <QpButton onClick={onSave}><Bookmark size={15} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save for later"}</QpButton>
+      <QpButton onClick={onShare}><Share2 size={15} />Share</QpButton>
+    </div>
+  </QpSheet></div>;
 }
 
 /**
- * One full-screen Wikipedia card in the exact Movie & Show Trailers vertical scroll layout (no nested horizontal
- * scroller fighting vertical swipes on iPhone). Tap "Read article" for the full scrolling article sheet; every
- * link opens that article as the next card in the feed.
+ * One swipe card, like a recipe page (the owner, Jan 1, 2027: "1 like one"): the article's real photo on top, then
+ * where it came from, the title, reading time and tags, the opening, Read article and Save for later, like,
+ * comments, share and Not for me, and What led to this. Links in the opening open that article as the next card.
  */
-function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment, onShare, onNope, onLink, onPage }: {
-  c: WikiCard; liked: boolean; saved: boolean; stats?: Stats; active: boolean; near: boolean;
+function Card({ c, liked, saved, stats, active, near, n, of, onLike, onSave, onComment, onShare, onNope, onLink, onPage }: {
+  c: WikiCard; liked: boolean; saved: boolean; stats?: Stats; active: boolean; near: boolean; n: number; of: number;
   onLike: () => void; onSave: () => void; onComment: () => void; onShare: () => void; onNope: () => void; onLink: (title: string) => void; onPage: (page: number, of: number) => void;
 }) {
   const [burst, setBurst] = useState(0);
   const [blocks, setBlocks] = useState<Block[] | null | undefined>(undefined);
   const [reading, setReading] = useState(false);
+  const [led, setLed] = useState(false);
   const lastTap = useRef(0);
-  const { w, h } = useScreen();
+  useScreen();
+  const timeline = useTimeline(c.title, active);
 
   useEffect(() => {
     if (!(active || near) || blocks !== undefined) return;
@@ -355,13 +417,8 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
     return () => { live = false; };
   }, [active, near, c.title, c.image, blocks]);
 
-  // Preserve portrait vs landscape framing: wide/large images go edge-to-edge, smaller/tall portraits sit cleanly framed.
-  const wide = w >= 900;
   const tall = !!c.image && (c.imageH ?? 0) > (c.imageW ?? 1) * 1.05;
-  const bigPic = !!c.image && (c.imageW ?? 0) >= 520 && !tall;
-  const heroH = !c.image || wide ? 0 : bigPic ? Math.round(h * 0.42) : Math.round(Math.min(260, h * 0.34));
   const count = useMemo(() => (blocks?.length ? paginate(blocks, 600, 600).length : 1), [blocks]);
-
   const tapped = (e: ReactMouseEvent) => {
     const a = (e.target as HTMLElement).closest("a[data-wiki]");
     if (a) { e.preventDefault(); e.stopPropagation(); tap(); onLink(a.getAttribute("data-wiki") || ""); return; }
@@ -369,65 +426,42 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
     if (t - lastTap.current < 300) { if (!liked) onLike(); setBurst((b) => b + 1); lastTap.current = 0; }
     else lastTap.current = t;
   };
-  const openReader = (e?: ReactMouseEvent) => {
-    e?.stopPropagation();
-    setReading(true);
-    onPage(1, Math.max(2, count));
-  };
-
-  const from = c.linkedFrom ? `From ${c.linkedFrom}` : c.from === c.title ? "Your pick" : `${laneLabel[c.lane]}${(c.lane === "seed" || c.lane === "search") && c.from ? ` · ${subLabel(c.from)}` : c.lane === "topic" && c.from ? ` · ${TOPICS.find((t) => t.id === c.from)?.label ?? ""}` : ""}`;
-  const bg = GRADIENTS[hash(c.title) % GRADIENTS.length];
+  const openReader = () => { setReading(true); onPage(1, Math.max(2, count)); };
+  const from = c.linkedFrom ? `From ${c.linkedFrom}` : c.from === c.title ? "Your pick" : c.lane === "seed" && c.from ? `Because you read ${subLabel(c.from)}` : c.lane === "search" && c.from ? `From your search: ${c.from}` : c.lane === "topic" && c.from ? `Picked for you · ${TOPICS.find((t) => t.id === c.from)?.label ?? ""}` : laneLabel[c.lane];
   const opening = blocks?.[0]?.kind === "p" ? blocks[0].html : "";
+  const tag = c.description ? c.description.charAt(0).toUpperCase() + c.description.slice(1) : "";
+  const stop = (f: () => void) => (e: ReactMouseEvent) => { e.stopPropagation(); f(); };
 
-  return <div className="relative h-full w-full select-none overflow-hidden bg-[#0b0b12]" onClick={tapped} data-testid="wiki-card">
-    {/* Full-bleed background visual matching Trailers */}
-    {c.image && bigPic ? (
-      <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" loading={active ? "eager" : "lazy"} draggable={false} />
-    ) : c.image ? (
-      <>
-        <img src={c.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-30 blur-[70px] saturate-150" loading="lazy" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center pt-[max(4.75rem,calc(var(--sat,env(safe-area-inset-top))+4rem))]" style={{ minHeight: heroH + 76 }}>
-          <img src={c.image} alt={c.title} className="max-h-[42dvh] w-auto max-w-[78%] rounded-2xl object-contain shadow-[0_24px_60px_-16px_rgba(0,0,0,.85)] ring-1 ring-white/15" style={{ height: wide ? Math.min(420, h * 0.56) : Math.min(300, h * 0.36) }} loading={active ? "eager" : "lazy"} draggable={false} />
-        </div>
-      </>
-    ) : (
-      <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-80 ${bg}`} />
-    )}
-
-    {/* Exact Trailers dark scrim so text pops sharply */}
-    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.6)_0%,rgba(0,0,0,.05)_24%,rgba(0,0,0,.18)_44%,rgba(0,0,0,.88)_74%,rgba(0,0,0,.97)_100%)]" />
-
-    {burst > 0 && <Heart key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-28 w-28 -translate-x-1/2 -translate-y-1/2 animate-[wvpop_.8s_ease-out_forwards] fill-[#ff3b6b] text-[#ff3b6b] drop-shadow-2xl" />}
-
-    {/* Right action rail matching Trailers placement */}
-    <div className="absolute bottom-[max(6.5rem,calc(env(safe-area-inset-bottom)+5.5rem))] right-2.5 z-20 flex flex-col items-center gap-3.5">
-      <RailButton label={liked ? "Unlike" : "Like"} on={liked} count={short(stats?.likes ?? 0)} onClick={onLike} testId="wiki-like"><Heart size={24} className={liked ? "fill-[#ff3b6b] text-[#ff3b6b]" : ""} /></RailButton>
-      <RailButton label="Comments" count={short(stats?.comments ?? 0)} onClick={onComment}><MessageCircle size={24} /></RailButton>
-      <RailButton label={saved ? "Remove from saved" : "Save"} on={saved} onClick={onSave} testId="wiki-save"><Bookmark size={23} className={saved ? "fill-[#fbbf24] text-[#fbbf24]" : ""} /></RailButton>
-      <RailButton label="Share" count={short(stats?.shares ?? 0)} onClick={onShare}><Share2 size={22} /></RailButton>
-      <RailButton label="Not for me" onClick={onNope}><EyeOff size={21} /></RailButton>
-    </div>
-
-    {/* Bottom editorial overlay matching Trailers */}
-    <div className="absolute bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))] left-4 right-[5.25rem] z-20 flex max-w-2xl flex-col gap-2 text-white sm:left-8">
-      <span className="inline-flex max-w-full self-start items-center gap-1.5 rounded-full border border-violet-300/40 bg-violet-500/25 px-2.5 py-1 text-[11px] font-bold text-violet-100 backdrop-blur">
-        <Sparkles size={12} className="shrink-0" /><span className="truncate">{from}</span>
-      </span>
-      <h2 className={`font-black leading-[1.05] tracking-[-0.02em] text-white [overflow-wrap:anywhere] [text-wrap:balance] ${wide ? "text-[42px]" : "text-[30px]"}`}>{c.title}</h2>
-      {c.description && <p className="text-[13px] font-semibold text-white/75">{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
-      <div className="wk-text line-clamp-4 text-[15px] leading-snug text-white/90">
-        {opening ? <p dangerouslySetInnerHTML={{ __html: opening }} /> : <p>{c.extract.replace(/\n/g, " ")}</p>}
+  return <div className="qp wkq-card" onClick={tapped} data-testid="wiki-card">
+    <div className="wkq-hero"><WikiPic src={c.image} title={c.title} eager={active} style={tall ? { objectPosition: "center 20%" } : undefined} /></div>
+    {burst > 0 && <Heart key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-[30%] z-20 h-24 w-24 -translate-x-1/2 -translate-y-1/2 animate-[wvpop_.8s_ease-out_forwards] fill-[#e03e3e] text-[#e03e3e] drop-shadow-xl" />}
+    <div className="wkq-body">
+      <p className="wkq-from">{from}</p>
+      <h2 className="wkq-title">{c.title}</h2>
+      <p className="wkq-meta"><span><Clock size={13} aria-hidden />{minutesOf(c, blocks)} min</span>{tag && <QpTag>{tag.length > 34 ? `${tag.slice(0, 33)}…` : tag}</QpTag>}{count > 1 && <QpTag>{count} sections</QpTag>}</p>
+      <div className="wkq-sum wk-text">{opening ? <p dangerouslySetInnerHTML={{ __html: opening }} /> : <p>{c.extract.replace(/\n/g, " ")}</p>}</div>
+      <div className="wkq-row" style={{ marginTop: 2 }}>
+        <span onClick={stop(openReader)}><QpButton kind="main" testId="wiki-read-more">Read article</QpButton></span>
+        <span onClick={stop(onSave)}><QpButton testId="wiki-save"><Bookmark size={15} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save for later"}</QpButton></span>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={openReader} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#6e5ae0] px-4 text-[14px] font-extrabold text-white shadow-lg hover:bg-[#5948c8]" data-testid="wiki-read-more">
-          Read article<ChevronUp size={15} className="rotate-90" />
-        </button>
-        {blocks === undefined && active && <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-[12px] font-bold text-white/80 backdrop-blur"><Loader2 size={13} className="animate-spin" />Loading</span>}
-        {count > 1 && blocks !== undefined && <span className="inline-flex items-center rounded-xl bg-white/15 px-3 py-2 text-[12px] font-bold text-white/85 backdrop-blur">{count} sections</span>}
+      <div className="wkq-acts">
+        <button type="button" className="wkq-act" aria-pressed={liked} aria-label={liked ? "Unlike" : "Like"} onClick={stop(onLike)} data-testid="wiki-like"><Heart size={16} fill={liked ? "#e03e3e" : "none"} color={liked ? "#e03e3e" : "currentColor"} />{short(stats?.likes ?? 0)}</button>
+        <button type="button" className="wkq-act" aria-label="Comments" onClick={stop(onComment)}><MessageCircle size={16} />{short(stats?.comments ?? 0)}</button>
+        <button type="button" className="wkq-act" aria-label="Share" onClick={stop(onShare)}><Share2 size={15} /></button>
+        <button type="button" className="wkq-act" aria-label="Not for me" onClick={stop(onNope)}><EyeOff size={15} /></button>
       </div>
+      <button type="button" className="wkq-led" onClick={stop(() => setLed(true))} data-testid="wiki-led">
+        <History size={18} aria-hidden />
+        <span><b>What led to this</b><small>{timeline === undefined ? "The pieces that came before" : timeline?.items.length ? timeline.items.slice(0, 3).map((i) => i.title).join(" · ") : "The pieces that came before"}</small></span>
+        <ChevronRight size={16} aria-hidden />
+      </button>
+      <p className="wkq-foot">{n < of ? `Swipe up for the next article · ${n} of ${of}` : `${n} of ${of}`}</p>
     </div>
-
     {reading && <ArticleSheet c={c} blocks={blocks} onClose={() => setReading(false)} onLink={onLink} onSave={onSave} saved={saved} onShare={onShare} />}
+    {led && <div className="qp" onClick={(e) => e.stopPropagation()}><QpSheet title="What led to this" onClose={() => setLed(false)} testId="wiki-led-sheet">
+      <p className="qp-sub" style={{ marginTop: -6, marginBottom: 12 }}>The pieces that came before {c.title}, oldest first. Tap one to read it next.</p>
+      <TimelineList title={c.title} onOpen={(t) => { setLed(false); onLink(t); }} />
+    </QpSheet></div>}
   </div>;
 }
 
@@ -435,22 +469,22 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
  *  that article's feed. */
 /** How the feed works, shown until they've used it a while: the moves, plainly. */
 function HowItWorks() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const rows: [string, string][] = [
     ["Swipe up", "Next article. Swipe down to go back."],
-    ["Swipe left", "Keep reading the same article, page by page. Swipe right to go back a page."],
-    ["Double-tap", "Like it. The bookmark saves it for later."],
+    ["Double-tap", "Like it. Save for later keeps it."],
     ["Tap a link", "Opens that article next, right after this one."],
+    ["What led to this", "The earlier pieces behind the article, oldest first."],
     ["Not for me", "Shows you less like it."],
-    ["Just read", "The longer you stay on something, the more like it you'll get. Search anything with the magnifying glass."],
+    ["Just read", "The longer you stay on something, the more like it you'll get."],
   ];
-  return <div className="mt-4 rounded-2xl border border-slate-200 bg-white" data-testid="wiki-how">
-    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between px-4 text-left text-[14px] font-extrabold text-slate-900">How it works<ChevronUp size={16} className={open ? "" : "rotate-180"} /></button>
-    {open && <dl className="grid gap-x-4 gap-y-2 px-4 pb-4 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex gap-2 text-[13px] leading-snug"><dt className="w-[86px] shrink-0 font-extrabold text-slate-900">{k}</dt><dd className="text-slate-600">{v}</dd></div>)}</dl>}
+  return <div className="qp-card" style={{ marginTop: 14, padding: 0 }} data-testid="wiki-how">
+    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="qp-row" style={{ padding: "8px 12px", fontWeight: 600, color: "var(--q-strong)" }}><span className="qp-row-main">How it works</span><ChevronUp size={16} style={{ transform: open ? "none" : "rotate(180deg)" }} /></button>
+    {open && <dl style={{ margin: 0, padding: "4px 12px 12px", display: "grid", gap: 6 }}>{rows.map(([k, v]) => <div key={k} style={{ display: "flex", gap: 8, fontSize: 13 }}><dt style={{ width: 96, flex: "none", fontWeight: 600, color: "var(--q-strong)" }}>{k}</dt><dd style={{ margin: 0, color: "var(--q-muted)" }}>{v}</dd></div>)}</dl>}
   </div>;
 }
 
-function SearchBox({ onSearch, onPick, dark = false, autoFocus = false }: { onSearch: (q: string) => void; onPick: (title: string, typed: string) => void; dark?: boolean; autoFocus?: boolean }) {
+function SearchBox({ onSearch, onPick, autoFocus = false }: { onSearch: (q: string) => void; onPick: (title: string, typed: string) => void; dark?: boolean; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const [hints, setHints] = useState<string[]>([]);
   useEffect(() => {
@@ -461,18 +495,16 @@ function SearchBox({ onSearch, onPick, dark = false, autoFocus = false }: { onSe
     return () => { live = false; window.clearTimeout(t); };
   }, [q]);
   const go = () => { const term = q.trim(); if (term) { setHints([]); onSearch(term); } };
-  return <div className="relative">
-    <form onSubmit={(e) => { e.preventDefault(); go(); }} className="flex items-center gap-2">
-      <div className="relative min-w-0 flex-1">
-        <Search className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 ${dark ? "text-white/50" : "text-slate-400"}`} size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} enterKeyHint="search" placeholder="Search anything: WW2, sharks, LeBron…" aria-label="Search Wikipedia" data-testid="wiki-search"
-          className={`min-h-12 w-full rounded-2xl pl-10 pr-3 text-[16px] font-medium outline-none ${dark ? "bg-white/10 text-white placeholder:text-white/40 focus:bg-white/15" : "border border-slate-200 bg-white text-slate-800 focus:border-violet-400 focus:ring-2 focus:ring-violet-100"}`} />
-      </div>
-      <button type="submit" className={`min-h-12 rounded-2xl px-4 text-sm font-bold ${dark ? "bg-white text-[#111]" : "bg-[#6e5ae0] text-white"}`}>Swipe</button>
+  return <div style={{ position: "relative" }}>
+    <form onSubmit={(e) => { e.preventDefault(); go(); }}>
+      <label className="rcp-search" style={{ marginTop: 0 }}><Search size={16} aria-hidden="true" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} autoFocus={autoFocus} enterKeyHint="search" placeholder="Search any article" aria-label="Search Wikipedia" data-testid="wiki-search" /></label>
     </form>
-    {hints.length > 0 && <div className={`mt-2 overflow-hidden rounded-2xl ${dark ? "bg-white/10" : "border border-slate-100 bg-white shadow-sm"}`} data-testid="wiki-suggestions">
-      <button type="button" onClick={go} className={`flex w-full items-center gap-2 px-4 py-3 text-left text-[15px] font-bold ${dark ? "text-white hover:bg-white/10" : "text-violet-700 hover:bg-violet-50"}`}><Search size={16} />Swipe through "{q.trim()}"</button>
-      {hints.map((h) => <button key={h} type="button" onClick={() => { setHints([]); onPick(h, q.trim()); }} className={`block w-full truncate border-t px-4 py-3 text-left text-[15px] ${dark ? "border-white/5 text-white/85 hover:bg-white/10" : "border-slate-100 text-slate-700 hover:bg-slate-50"}`}>{h}</button>)}
+    {hints.length > 0 && <div className="qp-card" style={{ marginTop: 6, padding: 0 }} data-testid="wiki-suggestions">
+      <div className="qp-list">
+        <QpRow title={<b>Swipe through "{q.trim()}"</b>} start={<Search size={15} />} onClick={go} />
+        {hints.map((h) => <QpRow key={h} title={h} onClick={() => { setHints([]); onPick(h, q.trim()); }} />)}
+      </div>
     </div>}
   </div>;
 }
@@ -495,8 +527,7 @@ function useFront(matureOff: boolean): FrontPage | null | undefined {
 const views = (n?: number) => (!n ? "" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M reads` : n >= 1e3 ? `${Math.round(n / 1e3)}K reads` : `${n} reads`);
 const bigPicture = (s: Pick<FrontStory, "image" | "imageW" | "imageH">) => !!s.image && (s.imageW ?? 0) >= 520 && (s.imageH ?? 0) <= (s.imageW ?? 0) * 1.1;
 function Thumb({ s, className }: { s: Pick<FrontStory, "image" | "title">; className: string }) {
-  return s.image ? <img src={s.image} alt="" loading="lazy" className={`object-cover ${className}`} />
-    : <span aria-hidden className={`flex items-center justify-center bg-gradient-to-br text-[22px] font-black text-white/90 ${GRADIENTS[hash(s.title) % GRADIENTS.length]} ${className}`}>{s.title.charAt(0)}</span>;
+  return <span className={`rcp-thumb ${className}`} style={{ position: "relative", display: "block" }}><WikiPic src={s.image} title={s.title} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", fontSize: 16 }} /></span>;
 }
 
 /** Pictures and descriptions for the Saved and Liked shelves: a liked article only keeps its title, and a saved
@@ -533,6 +564,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const [subPicks, setSubPicks] = useState<string[]>([]);
   const [step, setStep] = useState<1 | 2>(1);
   const [tab, setTab] = useState<"saved" | "liked">("saved");
+  const [homeTab, setHomeTab] = useState<"you" | "subjects" | "saved" | "history">("you");
   const feedRef = useRef<SwipeFeedHandle>(null);
   const shownAt = useRef<{ i: number; t: number }>({ i: -1, t: 0 });
   const acted = useRef(new Set<string>());
@@ -632,17 +664,17 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const nope = (c: WikiCard) => { acted.current.add(c.title); signal(c, "nope"); say("Got it, less like that."); feedRef.current?.next(); };
 
   const fromCard = (title: string): WikiCard => cards.find((c) => c.title === title) ?? { title, description: "", extract: "", url: pageUrl(title), lane: "explore" };
-  const pages: ReactNode[] = cards.map((c, i) => <Card key={c.title} c={c} active={i === index} near={Math.abs(i - index) === 1} liked={!!profile?.liked.includes(c.title)} saved={!!profile?.saved.some((s) => s.title === c.title)} stats={stats[c.title]}
+  const pages: ReactNode[] = cards.map((c, i) => <Card key={c.title} c={c} n={i + 1} of={cards.length} active={i === index} near={Math.abs(i - index) === 1} liked={!!profile?.liked.includes(c.title)} saved={!!profile?.saved.some((s) => s.title === c.title)} stats={stats[c.title]}
     onLike={() => like(c)} onSave={() => save(c)} onComment={() => setCommenting(c.title)} onShare={() => void share(c)} onNope={() => nope(c)} onLink={(t) => void openLink(c, t)} onPage={(pg) => onPage(c, pg)} />);
   if (open && !cards.length) {
     pages.push(feedError ? (
-      <div key="error" className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-white">
-        <p className="text-base font-extrabold">Couldn't load Wikipedia right now</p>
-        <p className="text-sm text-white/65">Check your connection and try again.</p>
-        <button type="button" onClick={() => void more(8)} className="min-h-11 rounded-xl bg-[#6e5ae0] px-5 text-sm font-bold text-white">Try again</button>
+      <div key="error" className="qp wkq-card" style={{ alignItems: "center", justifyContent: "center", gap: 10, padding: 24, textAlign: "center" }}>
+        <p style={{ fontWeight: 600, color: "var(--q-strong)", fontSize: 16 }}>Couldn't load Wikipedia right now</p>
+        <p className="qp-muted">Check your connection and try again.</p>
+        <QpButton kind="main" onClick={() => void more(8)}>Try again</QpButton>
       </div>
     ) : (
-      <div key="loading" className="flex h-full items-center justify-center gap-2 text-white/70"><Loader2 className="animate-spin" size={20} />{mode.kind === "search" ? `Finding "${mode.q}"…` : "Finding articles for you…"}</div>
+      <div key="loading" className="qp wkq-card" style={{ alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, color: "var(--q-muted)" }}><Loader2 className="animate-spin" size={20} />{mode.kind === "search" ? `Finding "${mode.q}"…` : "Finding articles for you…"}</div>
     ));
   }
 
@@ -652,141 +684,122 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
     .map((x) => ({ ...x, image: x.image || shelf[x.title]?.image, description: x.description || shelf[x.title]?.description || "" }));
   const recent = [...(profile?.searches ?? [])].sort((a, b) => b.at - a.at).slice(0, 8);
   const modeLabel = mode.kind === "you" ? "For you" : mode.kind === "search" ? mode.q : mode.kind === "focus" ? subLabel(mode.title) : TOPICS.find((t) => t.id === mode.id)?.label ?? "Topic";
-  const chip = (on: boolean) => `min-h-10 rounded-full px-3.5 text-[14px] font-bold transition ${on ? "bg-white text-[#111]" : "bg-white/10 text-white hover:bg-white/15"}`;
-  const paperChip = (on: boolean) => `min-h-10 rounded-full border px-3.5 text-[14px] font-bold transition ${on ? "border-[#6e5ae0] bg-[#6e5ae0] text-white" : "border-slate-200 bg-white text-slate-800 hover:border-[#6e5ae0]"}`;
 
   const top = <div className="flex max-w-[calc(100vw-5rem)] items-center gap-2">
-    <button type="button" onClick={() => openFeed({ kind: "you" })} aria-pressed={mode.kind === "you"} className={`min-h-10 shrink-0 rounded-full px-3.5 text-[13px] font-extrabold backdrop-blur ${mode.kind === "you" ? "bg-white text-[#111]" : "bg-black/30 text-white"}`}>For you</button>
-    {mode.kind !== "you" && <span className="inline-flex min-h-10 min-w-0 items-center gap-1 rounded-full bg-white py-0 pl-3.5 pr-1 text-[13px] font-extrabold text-[#111]">
+    <button type="button" onClick={() => openFeed({ kind: "you" })} aria-pressed={mode.kind === "you"} className={`min-h-10 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold shadow ${mode.kind === "you" ? "bg-white text-[#191919]" : "bg-white/80 text-[#37352f]"}`}>For you</button>
+    {mode.kind !== "you" && <span className="inline-flex min-h-10 min-w-0 items-center gap-1 rounded-full bg-white py-0 pl-3.5 pr-1 text-[13.5px] font-semibold text-[#191919] shadow">
       <span className="truncate">{modeLabel}</span>
       <button type="button" onClick={() => openFeed({ kind: "you" })} aria-label="Back to For you" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-black/5"><X size={15} /></button>
     </span>}
-    <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur" data-testid="wiki-feed-search"><Search size={18} /></button>
+    <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#37352f] shadow" data-testid="wiki-feed-search"><Search size={18} /></button>
   </div>;
 
-  return <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip py-6" data-testid="wiki-feed">
+  timelineToken.current = token ?? null;
+  const readLately = [...(profile?.seen ?? [])].reverse().slice(0, 30);
+  const lately = useShelfInfo(readLately);
+  const gridCards = front ? [...front.mostRead.slice(0, 8)] : [];
+  const topicChip = (id: string, label: string) => <button key={id} type="button" className="qp-chip" onClick={() => openTopic(id)}>{label}</button>;
+
+  return <QpPage testId="wiki-feed" className="rcp wkq-home">
     <style>{TEXT_CSS}</style>
     <style>{"@keyframes wvpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}"}</style>
-    {/* The front page (redesigned Nov 29, 2026): a masthead with search and the way in, then today's paper:
-        the featured article, what everyone's reading, on this day, and every subject as a tile. */}
-    <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-white text-slate-900">
-      <div className="px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
-        <div className="flex items-end justify-between gap-3 border-b border-slate-200 pb-3">
-          <p className="text-[38px] font-extrabold leading-none tracking-[-0.02em] sm:text-[48px]">Wikipedia Feed</p>
-          <p className="shrink-0 pb-1 text-right text-[11px] font-bold uppercase leading-tight tracking-[.14em] text-slate-500">{new Date().toLocaleDateString(undefined, { weekday: "long" })}<br />{new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
-        </div>
-        <p className="mt-3 max-w-2xl text-[15px] leading-snug text-slate-600">Every article on Wikipedia, one swipe at a time. It learns what you like as you read.</p>
-        {!onboarding && <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button type="button" onClick={() => openFeed({ kind: "you" })} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#6e5ae0] px-6 text-[15px] font-extrabold text-white hover:bg-[#5948c8]" data-testid="wiki-open"><Play className="h-4 w-4" fill="currentColor" />{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe For you"}</button>
-          <div className="min-w-0 flex-1"><SearchBox onSearch={searchFor} onPick={pickTitle} /></div>
-        </div>}
-        {!onboarding && <p className="mt-3 text-xs font-semibold text-slate-500">{(profile?.seen.length ?? 0).toLocaleString()} read · {profile?.liked.length ?? 0} liked · {profile?.saved.length ?? 0} saved</p>}
-        {!onboarding && recent.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-          {recent.map((r) => <button key={r.q} type="button" onClick={() => searchFor(r.q)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-[13px] font-bold text-slate-600 hover:border-[#6e5ae0]"><Search size={13} />{r.q}</button>)}
-        </div>}
-        {onboarding && (step === 1 ? <div className="relative mt-5">
-          <p className="text-sm font-bold text-slate-800">What are you into? Pick a few.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={paperChip(on)}>{t.label}</button>; })}
-          </div>
-          <button type="button" disabled={!picks.length} onClick={() => setStep(2)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#6e5ae0] px-6 text-[15px] font-extrabold text-white disabled:opacity-40" data-testid="wiki-next">
-            {picks.length ? "Next" : "Pick at least one"}<ChevronUp size={16} className="rotate-90" />
-          </button>
-          <button type="button" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }} className="ml-3 mt-5 text-sm font-bold text-slate-500 underline-offset-4 hover:underline">Surprise me</button>
-        </div> : <div className="relative mt-5">
-          <p className="text-sm font-bold text-slate-800">Now get specific. What in these?</p>
-          {picks.map((id) => <div key={id} className="mt-4">
-            <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-slate-500">{TOPICS.find((t) => t.id === id)?.label}</p>
-            <div className="mt-2 flex flex-wrap gap-2">{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))} className={paperChip(on)}>{subLabel(title)}</button>; })}</div>
-          </div>)}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#6e5ae0] px-6 text-[15px] font-extrabold text-white" data-testid="wiki-start">
-              <Play className="h-4 w-4" fill="currentColor" />Start swiping
-            </button>
-            <button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-slate-500 underline-offset-4 hover:underline">Back</button>
-          </div>
-        </div>)}
-        {(profile?.n ?? 0) < 25 && <HowItWorks />}
-      </div>
+    {/* The Recipes plugin's look (the owner, Jan 1, 2027: "look at the recipe plugin and match that theme/style"). */}
+    <QpHead title="Wikipedia Feed" sub="Every article, one swipe at a time"
+      actions={!onboarding ? <QpButton kind="main" onClick={() => openFeed({ kind: "you" })} testId="wiki-open">{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe"}</QpButton> : undefined} />
+    <QpTabs value={homeTab} onChange={setHomeTab} label="Wikipedia" tabs={[
+      { id: "you", label: "For you", testId: "wiki-tab-you" }, { id: "subjects", label: "Subjects", testId: "wiki-tab-subjects" },
+      { id: "saved", label: "Saved", count: profile?.saved.length || undefined, testId: "wiki-tab-saved" }, { id: "history", label: "History", testId: "wiki-tab-history" }]} />
 
-      {/* Today's paper. */}
-      {front === undefined ? <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t border-slate-200 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" aria-busy="true">
-        <div className="h-[340px] animate-pulse rounded-2xl bg-slate-100" /><div className="h-[340px] animate-pulse rounded-2xl bg-slate-100" />
-      </div> : front && <div className="border-t border-slate-200 p-5 sm:p-8" data-testid="wiki-front">
-        {/* minmax(0, …): a long one-line description in Most read can't stretch the column past the screen. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          {front.featured && <button type="button" onClick={() => openFeed({ kind: "focus", title: front.featured!.title })} className="group text-left" data-testid="wiki-featured">
-            <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#6e5ae0]">Today's featured article</p>
-            {front.featured.image && (bigPicture(front.featured)
-              ? <img src={front.featured.image} alt="" className="aspect-[16/9] w-full rounded-2xl object-cover transition group-hover:opacity-95" />
-              : <div className="flex justify-center rounded-2xl bg-slate-100 py-6"><img src={front.featured.image} alt="" className="max-h-[260px] rounded-xl object-contain shadow-lg" /></div>)}
-            <h3 className="mt-4 break-words text-[30px] font-black leading-[1.05] tracking-[-0.01em] group-hover:underline sm:text-[36px]">{front.featured.title}</h3>
-            {front.featured.description && <p className="mt-1 text-[14px] font-semibold text-slate-500">{front.featured.description.charAt(0).toUpperCase() + front.featured.description.slice(1)}</p>}
-            <p className="mt-3 line-clamp-4 text-[16px] leading-relaxed text-slate-700">{front.featured.extract}</p>
-            <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#6e5ae0] px-5 text-[#6e5ae0] text-[14px] font-extrabold">Read it<ChevronUp size={15} className="rotate-90" /></span>
-          </button>}
-          {front.mostRead.length > 0 && <div data-testid="wiki-most-read">
-            <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#6e5ae0]">Most read today</p>
-            <ol className="divide-y divide-slate-200 border-y border-slate-200">{front.mostRead.slice(0, 6).map((m, i) => <li key={m.title}>
-              <button type="button" onClick={() => openFeed({ kind: "focus", title: m.title })} className="group flex w-full items-center gap-3 py-3 text-left">
-                <span className="w-6 shrink-0 text-[26px] font-black leading-none text-slate-300">{i + 1}</span>
-                <span className="min-w-0 flex-1"><span className="block text-[16px] font-extrabold leading-tight group-hover:underline">{m.title}</span><span className="mt-0.5 block truncate text-[12.5px] text-slate-500">{m.description || views(m.views)}</span></span>
-                <Thumb s={m} className="h-14 w-14 shrink-0 rounded-xl" />
-              </button>
-            </li>)}</ol>
-          </div>}
+    {homeTab === "you" && <>
+      {onboarding ? (step === 1 ? <div>
+        <p style={{ fontWeight: 600, color: "var(--q-strong)", margin: "0 0 10px" }}>What are you into? Pick a few.</p>
+        <div className="qp-chips" style={{ flexWrap: "wrap" }}>{TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" className="qp-chip" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))}>{t.label}</button>; })}</div>
+        <div className="rcp-row-btns" style={{ marginTop: 16 }}>
+          <QpButton kind="main" disabled={!picks.length} onClick={() => setStep(2)} testId="wiki-next">{picks.length ? "Next" : "Pick at least one"}</QpButton>
+          <QpButton kind="plain" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }}>Surprise me</QpButton>
         </div>
-        {front.onThisDay.length > 0 && <div className="mt-9" data-testid="wiki-on-this-day">
-          <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#6e5ae0]">On this day</p>
-          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
-            {front.onThisDay.slice(0, 6).map((e) => <button key={`${e.year}${e.title}`} type="button" onClick={() => openFeed({ kind: "focus", title: e.title })} className="group w-[260px] shrink-0 snap-start overflow-hidden rounded-2xl border border-slate-200 bg-white text-left sm:w-auto">
-              {e.image ? <img src={e.image} alt="" loading="lazy" className="h-28 w-full object-cover" /> : <div className={`h-2 w-full bg-gradient-to-r ${GRADIENTS[hash(e.title) % GRADIENTS.length]}`} />}
-              <div className="p-3.5"><p className="text-[22px] font-black leading-none">{e.year}</p><p className="mt-1.5 line-clamp-3 text-[14px] leading-snug text-slate-700">{e.text}</p></div>
+      </div> : <div>
+        <p style={{ fontWeight: 600, color: "var(--q-strong)", margin: "0 0 4px" }}>Now get specific. What in these?</p>
+        {picks.map((id) => <QpSection key={id} title={TOPICS.find((t) => t.id === id)?.label}>
+          <div className="qp-chips" style={{ flexWrap: "wrap" }}>{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" className="qp-chip" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))}>{subLabel(title)}</button>; })}</div>
+        </QpSection>)}
+        <div className="rcp-row-btns" style={{ marginTop: 16 }}>
+          <QpButton kind="main" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} testId="wiki-start"><Play size={14} fill="currentColor" />Start swiping</QpButton>
+          <QpButton kind="plain" onClick={() => setStep(1)}>Back</QpButton>
+        </div>
+      </div>) : <>
+        <SearchBox onSearch={searchFor} onPick={pickTitle} />
+        <div className="rcp-chips"><div className="qp-chips is-scroll" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none" }}>
+          <button type="button" className="qp-chip" aria-pressed="true" onClick={() => openFeed({ kind: "you" })}>All</button>
+          {recent.slice(0, 3).map((r) => <button key={`s:${r.q}`} type="button" className="qp-chip" onClick={() => searchFor(r.q)}>{r.q}</button>)}
+          {TOPICS.slice(0, 8).map((t) => topicChip(t.id, t.label))}
+        </div></div>
+      </>}
+
+      {front === undefined ? <div className="rcp-grid" aria-busy="true">{[0, 1, 2, 3].map((i) => <span key={i} className="rcp-card"><span className="rcp-card-pic" /></span>)}</div>
+        : front && <>
+          {gridCards.length > 0 && <div className="rcp-grid" data-testid="wiki-most-read">
+            {gridCards.map((m) => <button key={m.title} type="button" className="rcp-card" onClick={() => openFeed({ kind: "focus", title: m.title })}>
+              <span className="rcp-card-pic"><WikiPic src={m.image} title={m.title} /></span>
+              <span className="rcp-card-title">{m.title}</span>
+              <span className="rcp-card-meta">{[m.description ? m.description.charAt(0).toUpperCase() + m.description.slice(1) : "", views(m.views)].filter(Boolean).join(" · ") || "Most read today"}</span>
             </button>)}
-          </div>
-        </div>}
-      </div>}
-    </div>
+          </div>}
+          {front.featured && <button type="button" className="rcp-linkcard" onClick={() => openFeed({ kind: "focus", title: front.featured!.title })} data-testid="wiki-featured">
+            <Thumb s={front.featured} className="" />
+            <span><b>Today's featured article</b><span>{front.featured.title}</span></span>
+            <ChevronRight size={16} color="var(--q-faint)" aria-hidden />
+          </button>}
+          {front.onThisDay.length > 0 && <QpSection title="On this day" testId="wiki-on-this-day"><div className="qp-card is-tight"><div className="qp-list">
+            {front.onThisDay.slice(0, 5).map((e) => <QpRow key={`${e.year}${e.title}`} title={e.text} sub={String(e.year)} start={<Thumb s={e} className="" />} onClick={() => openFeed({ kind: "focus", title: e.title })} />)}
+          </div></div></QpSection>}
+        </>}
 
-    {/* Every subject, as tiles. */}
-    <div className="mt-8" data-testid="wiki-browse">
-      <p className="text-[11px] font-black uppercase tracking-[.16em] text-slate-500">Browse by subject</p>
-      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-        {TOPICS.map((t) => <button key={t.id} type="button" onClick={() => openTopic(t.id)}
-          className={`relative min-h-[84px] overflow-hidden rounded-2xl bg-gradient-to-br p-3.5 text-left text-white transition hover:brightness-110 ${GRADIENTS[hash(t.id) % GRADIENTS.length]}`}>
-          <span className="block text-[17px] font-black leading-tight" style={{ color: "#fff" }}>{t.label}</span>
-          <span className="mt-1 block truncate text-[12px] font-semibold text-white/70">{(SUBTOPICS[t.id as keyof typeof SUBTOPICS] ?? []).slice(0, 3).map(subLabel).join(" · ")}</span>
-        </button>)}
-      </div>
-    </div>
+      {readLately.length > 0 && <QpSection title="Read lately"><div className="qp-card is-tight"><div className="qp-list">
+        {readLately.slice(0, 5).map((t) => <QpRow key={t} title={t} sub={lately[t]?.description ? lately[t]!.description!.charAt(0).toUpperCase() + lately[t]!.description!.slice(1) : "Read"} start={<Thumb s={{ title: t, image: lately[t]?.image }} className="" />} onClick={() => openFeed({ kind: "focus", title: t })} />)}
+      </div></div></QpSection>}
+      {(profile?.n ?? 0) < 25 && !onboarding && <HowItWorks />}
+    </>}
 
-    <div className="mt-7">
-      <div className="flex flex-wrap items-center gap-2">
-        {(["saved", "liked"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={`min-h-10 rounded-full px-4 text-sm font-bold ${tab === t ? "bg-[#6e5ae0] text-white" : "bg-slate-100 text-slate-600"}`}>{t === "saved" ? `Saved (${profile?.saved.length ?? 0})` : `Liked (${profile?.liked.length ?? 0})`}</button>)}
-        {!student && profile && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-slate-500"><input type="checkbox" checked={!profile.matureOff} onChange={(e) => setProfile((p) => ({ ...(p ?? newProfile()), matureOff: e.target.checked ? undefined : true, updatedAt: Date.now() }))} />Filter mature topics</label>}
-      </div>
-      {!list.length ? <p className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{tab === "saved" ? "Tap the bookmark on any card to keep it here." : "Tap the heart (or double-tap a card) to like it."}</p>
-        : <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {list.slice(0, 120).map((s) => <button key={s.title} type="button" onClick={() => openFeed({ kind: "focus", title: s.title })} className="group relative aspect-[3/4] overflow-hidden rounded-2xl text-left">
-            {s.image ? <img src={s.image} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" loading="lazy" /> : <div className={`absolute inset-0 bg-gradient-to-br ${GRADIENTS[hash(s.title) % GRADIENTS.length]}`} />}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-            {!s.image && <span aria-hidden data-on-photo className="absolute left-3 top-2 text-[64px] font-black leading-none text-white/25" style={{ color: "rgba(255,255,255,.28)" }}>{s.title.charAt(0)}</span>}
-            <div className="absolute inset-x-0 bottom-0 p-3" data-on-photo><p className="line-clamp-3 text-[15px] font-extrabold leading-tight text-white" style={{ color: "#fff" }}>{s.title}</p>{s.description && <p className="mt-0.5 line-clamp-2 text-xs text-white/80" style={{ color: "rgba(255,255,255,.82)" }}>{s.description}</p>}</div>
+    {homeTab === "subjects" && <div className="rcp-books" data-testid="wiki-browse">
+      {TOPICS.map((t) => <button key={t.id} type="button" className="rcp-book" onClick={() => openTopic(t.id)}>
+        <span className="rcp-book-pic"><span className="wkq-pic" style={{ width: "100%", height: "100%", background: tint(t.id) }}>{t.label.charAt(0)}</span></span>
+        <span className="rcp-book-name">{t.label}</span>
+        <span className="rcp-card-meta">{(SUBTOPICS[t.id as keyof typeof SUBTOPICS] ?? []).slice(0, 2).map(subLabel).join(", ")}</span>
+      </button>)}
+    </div>}
+
+    {homeTab === "saved" && <>
+      <div className="rcp-chips" style={{ marginTop: 0 }}><QpChips value={tab} onChange={setTab} options={[["saved", `Saved ${profile?.saved.length ?? 0}`], ["liked", `Liked ${profile?.liked.length ?? 0}`]]} label="Show" /></div>
+      {!list.length ? <div style={{ marginTop: 14 }}><QpEmpty title={tab === "saved" ? "Nothing saved yet" : "Nothing liked yet"}>{tab === "saved" ? "Tap Save for later on any article to keep it here." : "Tap the heart (or double-tap an article) to like it."}</QpEmpty></div>
+        : <div className="rcp-grid">
+          {list.slice(0, 120).map((x) => <button key={x.title} type="button" className="rcp-card" onClick={() => openFeed({ kind: "focus", title: x.title })}>
+            <span className="rcp-card-pic"><WikiPic src={x.image} title={x.title} /></span>
+            <span className="rcp-card-title">{x.title}</span>
+            {x.description && <span className="rcp-card-meta">{x.description.charAt(0).toUpperCase() + x.description.slice(1)}</span>}
           </button>)}
         </div>}
-    </div>
+    </>}
+
+    {homeTab === "history" && <>
+      {recent.length > 0 && <QpSection title="Searched"><div className="qp-chips" style={{ flexWrap: "wrap" }}>{recent.map((r) => <button key={r.q} type="button" className="qp-chip" onClick={() => searchFor(r.q)}>{r.q}</button>)}</div></QpSection>}
+      <QpSection title={`Read · ${(profile?.seen.length ?? 0).toLocaleString()}`}>{readLately.length ? <div className="qp-card is-tight"><div className="qp-list">
+        {readLately.map((t) => <QpRow key={t} title={t} sub={lately[t]?.description || ""} start={<Thumb s={{ title: t, image: lately[t]?.image }} className="" />} onClick={() => openFeed({ kind: "focus", title: t })} />)}
+      </div></div> : <QpEmpty>What you read shows up here.</QpEmpty>}</QpSection>
+      {!student && profile && <QpSection><div className="qp-card"><div className="qp-row" style={{ boxShadow: "none" }}><span className="qp-row-main"><span className="qp-row-title">Filter mature topics</span></span><QpSwitch on={!profile.matureOff} label="Filter mature topics" onChange={(on) => setProfile((p) => ({ ...(p ?? newProfile()), matureOff: on ? undefined : true, updatedAt: Date.now() }))} /></div></div></QpSection>}
+    </>}
 
     {open && <SwipeFeed key={modeKey(mode)} ref={feedRef} pages={pages} label="Arise Wiki" onClose={close} onIndex={onIndex} onNearEnd={() => void more(8)} top={top} />}
-    {open && searching && <div className="fixed inset-0 z-[540] bg-[#0d0b1a]/95 px-4 pt-[max(1rem,var(--sat,env(safe-area-inset-top)))] text-white backdrop-blur" role="dialog" aria-modal="true" aria-label="Search">
-      <div className="mx-auto max-w-xl">
-        <div className="mb-3 flex items-center justify-between"><p className="text-[15px] font-extrabold">Search and swipe</p><button type="button" onClick={() => setSearching(false)} aria-label="Close search" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10"><X size={18} /></button></div>
-        <SearchBox dark autoFocus onSearch={searchFor} onPick={pickTitle} />
-        {recent.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{recent.map((r) => <button key={r.q} type="button" onClick={() => searchFor(r.q)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-bold"><Search size={13} />{r.q}</button>)}</div>}
+    {open && searching && <div className="qp" style={{ position: "fixed", inset: 0, zIndex: 540, background: "var(--q-bg)", padding: "max(1rem,var(--sat,env(safe-area-inset-top))) 16px 0" }} role="dialog" aria-modal="true" aria-label="Search">
+      <div style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}><p style={{ margin: 0, fontSize: 17, fontWeight: 600, color: "var(--q-strong)" }}>Search and swipe</p><button type="button" onClick={() => setSearching(false)} aria-label="Close search" className="qp-icon-btn"><X size={18} /></button></div>
+        <SearchBox autoFocus onSearch={searchFor} onPick={pickTitle} />
+        {recent.length > 0 && <div className="qp-chips" style={{ flexWrap: "wrap", marginTop: 12 }}>{recent.map((r) => <button key={r.q} type="button" onClick={() => searchFor(r.q)} className="qp-chip">{r.q}</button>)}</div>}
       </div>
     </div>}
     {commenting && <Comments title={commenting} auth={auth} onClose={() => setCommenting(null)} onPosted={(n) => {
       if (n > 0) { acted.current.add(commenting); signal(fromCard(commenting), "comment"); }
       setStats((s) => { const x = s[commenting] ?? { likes: 0, comments: 0, shares: 0 }; return { ...s, [commenting]: { ...x, comments: Math.max(0, x.comments + n) } }; });
     }} />}
-  </div>;
+  </QpPage>;
 }

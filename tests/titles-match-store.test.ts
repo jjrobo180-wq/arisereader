@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const has = (f: string, s: string) => assert.ok(readFileSync(f, "utf8").includes(s), `${f}: ${s}`);
 test("page titles use the store names", () => {
-  has("client/src/components/family-hub/WikiFeed.tsx", ">Wikipedia Feed</p>");
+  has("client/src/components/family-hub/WikiFeed.tsx", "<QpHead title=\"Wikipedia Feed\"");
   has("client/src/components/family-hub/ScreenFeed.tsx", ">Movie & Show Trailers<");
   has("client/src/pages/buddy/TtsBuddy.tsx", ">Read-Aloud Worksheets<");
   has("client/src/components/family-hub/FamilySafety.tsx", ">Family Location Sharing</h2>");
