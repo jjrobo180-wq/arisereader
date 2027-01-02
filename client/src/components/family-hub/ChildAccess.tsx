@@ -134,7 +134,7 @@ export function KidTour() {
   const Icon = page.icon;
   const close = () => { try { sessionStorage.removeItem(TOUR_KEY); } catch { /* fine */ } setOpen(false); };
   const put = (s: string) => s.replace(/\{name\}/g, name);
-  return <div className="fixed inset-0 z-[700] flex items-end justify-center bg-black/45 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="A short tour" data-testid="kid-tour">
+  return <div className="fixed inset-0 kb-sheet z-[700] flex items-end justify-center bg-black/45 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="A short tour" data-testid="kid-tour">
     <div className="w-full max-w-sm rounded-[24px] bg-white p-6 text-slate-900 shadow-2xl" style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
       <span className="grid h-12 w-12 place-items-center rounded-2xl text-white" style={{ background: page.tint }}><Icon size={24} /></span>
       <h2 className="mt-4 text-xl font-black tracking-tight">{put(page.title)}</h2>

@@ -91,12 +91,13 @@ export default function NativeBack() {
     return () => { window.removeEventListener("touchstart", down); window.removeEventListener("touchend", up); };
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The strip measures the clock's own room (--sat-clock, reader-app.css), not --sat, which grows by the strip itself.
   if (!visible) return null;
   return <div data-testid="native-back-strip" className="pointer-events-none fixed inset-x-0 top-0 z-[600]"
-    style={{ height: "calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 0px)) + 50px)", background: strip || "transparent" }}>
+    style={{ height: "calc(var(--sat-clock, 0px) + 50px)", background: strip || "transparent" }}>
     <button type="button" onClick={back} aria-label="Back" data-testid="native-back"
       className="pointer-events-auto absolute left-2 inline-flex h-10 items-center gap-0.5 rounded-full bg-white/95 pl-2 pr-3.5 text-[15px] font-semibold text-[#5b4fe0] shadow-[0_4px_14px_rgba(20,15,60,.18)] ring-1 ring-black/[.06] backdrop-blur active:scale-95"
-      style={{ top: "calc(max(env(safe-area-inset-top, 0px), var(--sat-device, 0px)) + 5px)" }}>
+      style={{ top: "calc(var(--sat-clock, 0px) + 5px)" }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
       Back
     </button>

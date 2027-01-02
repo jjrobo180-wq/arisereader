@@ -5,6 +5,9 @@
    In an older build that still holds the page below the status bar, env(safe-area-inset-top) is 0
    and none of this moves anything. */
 html.reader-app {
+  /* The clock's own room, never the 0 the phone can report (the Back's strip, components/NativeBack.tsx, measures
+     this: --sat grows by the strip itself while it shows). */
+  --sat-clock: max(env(safe-area-inset-top, 0px), var(--sat-device, 0px));
   --sat: max(env(safe-area-inset-top, 0px), var(--sat-device, 0px));
   -webkit-text-size-adjust: 100%;
   background: hsl(var(--background));

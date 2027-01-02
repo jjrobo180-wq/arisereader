@@ -41,7 +41,7 @@ export function TodoSheet({ userId }: { userId: number | string }) {
   if (!open || !url) return null;
   const close = () => { try { localStorage.setItem(TODO_SHEET_SEEN(userId), "1"); } catch { /* shows again next visit */ } setOpen(false); };
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center" data-testid="reader-todo-sheet">
+    <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center" data-testid="reader-todo-sheet">
       <button type="button" aria-label="Close" onClick={close} className="absolute inset-0 cursor-default" style={{ background: "rgba(21,19,31,0.45)" }} />
       <section role="dialog" aria-modal="true" aria-labelledby="reader-todo-sheet-title"
         className="relative flex w-full max-w-md flex-col items-center rounded-t-[28px] bg-white px-6 pt-3 text-center"

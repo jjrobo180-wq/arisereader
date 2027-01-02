@@ -59,7 +59,7 @@
 /* Layout D (Dec 31, 2026): recording takes the whole screen, over the hub's banner and menu. */
 .nt-live { position: fixed; inset: 0; z-index: 95; overflow: hidden; }
 .nt-live > .ios { background: var(--bg); height: 100%; }
-.nt-live-top { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(env(safe-area-inset-top) + 28px) 20px 18px; }
+.nt-live-top { flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 28px) 20px 18px; }
 .nt-live-state { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--red); }
 .nt-live-state .nt-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
 .nt-live-state .nt-dot.is-paused { background: var(--ter); animation: none; }

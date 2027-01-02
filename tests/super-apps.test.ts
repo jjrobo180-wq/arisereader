@@ -150,11 +150,14 @@ test("one login: the To Do sign-in is the Podster account with the same email", 
   const made: string[] = [];
   const sessions = { forEmail: async (email: string, device: string) => { made.push(`${email}|${device}`); return { id: 7, email, device: "profile-device-0001" }; } };
   const grown = await ariseListener({ id: 42, email: "Pat@Example.com", role: "todo", displayName: "Pat Lee" }, "this-device-00000001", sessions);
-  assert.deepEqual(grown, { user: { id: "profile-device-0001", role: "public", displayName: "Pat" }, creator: { email: "Pat@Example.com", id: 7 } });
+  // Since Jan 1, 2027 (Audiobooks: "AI counted as the 5 free tries") the answer also carries ariseId, the To Do
+  // account itself, so its AI tries are counted with or without an email (server/routes.ts).
+  assert.deepEqual(grown, { user: { id: "profile-device-0001", role: "public", displayName: "Pat" }, creator: { email: "Pat@Example.com", id: 7 }, ariseId: 42 });
   assert.deepEqual(made, ["Pat@Example.com|this-device-00000001"]);
   const noEmail = await ariseListener({ id: 42, email: null, role: "todo" }, "this-device-00000001", sessions);
   assert.deepEqual(noEmail.user, { id: "arise-user-0000000042", role: "public", displayName: "" });
   assert.equal(noEmail.creator, undefined);
+  assert.equal(noEmail.ariseId, 42, "the To Do account, even with no email");
   assert.match(noEmail.user.id, /^[A-Za-z0-9_-]{16,40}$/, "a valid Podster device id");
   const kid = await ariseListener({ id: 3, email: "kid@example.com", role: "student" }, "this-device-00000001", sessions);
   assert.equal(kid.user.role, "student"); assert.equal(kid.creator, undefined, "students don't get a Podster account");

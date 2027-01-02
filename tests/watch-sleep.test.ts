@@ -73,13 +73,18 @@ test("the server: the watch's payload carries Sleep, and a tap saves it", async 
 
 test("inside Todo Super App, Sleep Score and Premium use Arise's names and look", () => {
   const plus = readFileSync("client/src/pages/fit/FitPlus.tsx", "utf8");
-  assert.match(plus, /const PREMIUM = duo \? "Todo Super App Unlimited" : "Cooked Fitness by Arise Premium";/);
+  // Outside Todo Super App the name was "Cooked Fitness by Arise Premium" until Jan 1, 2027 ("no more Cooked names":
+  // Cooked is Arise in every screen); inside it, it is still Todo Super App Unlimited.
+  assert.match(plus, /const PREMIUM = duo \? "Todo Super App Unlimited" : "Arise Health & Fitness Premium";/);
+  assert.doesNotMatch(plus, /Cooked Fitness by Arise/);
   assert.match(plus, /You have \{PLUS\}/);
   assert.match(plus, /const plainCtx = useContext\(FitPlainCtx\), duo = useContext\(InDuoCtx\);/, "both hooks always run");
   const lab = readFileSync("client/src/pages/fit/FitSleepLab.tsx", "utf8");
   assert.match(lab, /if \(duo\) return <Layer><div className="qp fixed inset-0/);
   assert.doesNotMatch(lab.slice(lab.indexOf("export function PillowTracker("), lab.indexOf("// ─── The Sleep Lab card")), /leave Cooked open|and Cooked open|Settings > Cooked/);
-  assert.match(readFileSync("client/src/pages/fit/FitGroupPage.tsx", "utf8"), /const ownTabs = duo && open === "sleep";/);
+  // Since Dec 31, 2026 other plugins with a layout of their own (Breathing & Meditation, Running & Trails, HIIT &
+  // Intervals) also hide the chip row, so Sleep is the first of several: `duo && (open === "sleep" || …)`.
+  assert.match(readFileSync("client/src/pages/fit/FitGroupPage.tsx", "utf8"), /const ownTabs = duo && \(open === "sleep"( \|\| [^\n]*)?\);/);
   const watch = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
   assert.match(watch, /struct DuoSleepPage: View/);
   assert.match(watch, /\/api\/watch\/duo\/sleep/);

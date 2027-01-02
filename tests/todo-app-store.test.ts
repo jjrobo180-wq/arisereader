@@ -36,10 +36,13 @@ test("the card in every hub, never inside the app itself", () => {
   assert.ok(read("client/src/pages/TeacherHub.tsx").includes('{tab === "overview" && !quiet && <GetTodoApp className="mb-4" />}'), "WorkHub");
   // In the quiet layouts the card is the first thing on Home, above "Work / Home" (the owner, Dec 3, 2026).
   const work = read("client/src/pages/TeacherHub.tsx");
-  // Right above the page head, whatever looks the head skips (Marquee's Home added one, Dec 29, 2026).
-  assert.match(work, /\{quiet && tab === "overview" && <GetTodoApp className="mb-4" \/>\}\n {10}\{\(quiet \|\| phoneLook\) && !spotHome && !spotTasks[^\n]*<div className=\{`quiet-page-head/, "WorkHub, quiet: at the top");
+  // Right above the page head, whatever looks the head skips (Marquee's Home added one, Dec 29, 2026). Since Dec 31,
+  // 2026 the head shows in every quiet look on a computer ("on desktop the settings button isn't here along with the
+  // logout button"): `(quiet || (phoneLook && …))`, with a comment saying so between the card and the head.
+  const note = String.raw`(?: *\{\/\*[\s\S]*?\*\/\}\n)?`;
+  assert.match(work, new RegExp(String.raw`\{quiet && tab === "overview" && <GetTodoApp className="mb-4" \/>\}\n` + note + String.raw` {10}\{\(quiet \|\| \(?phoneLook\)? && !spotHome && !spotTasks[^\n]*<div className=\{\`quiet-page-head`), "WorkHub, quiet: at the top");
   const life = read("client/src/pages/AriseTodo.tsx");
-  assert.match(life, /\{quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" \/>\}\n {8}\{\(quiet \|\| phoneLook\) && !spotHome && !spotTasks[^\n]*<div className=\{`quiet-page-head/, "LifeHub and FamilyHub, quiet: at the top too (Dec 13, 2026)");
+  assert.match(life, new RegExp(String.raw`\{quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" \/>\}\n` + note + String.raw` {8}\{\(quiet \|\| \(?phoneLook\)? && !spotHome && !spotTasks[^\n]*<div className=\{\`quiet-page-head`), "LifeHub and FamilyHub, quiet: at the top too (Dec 13, 2026)");
   assert.ok(life.includes('{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}'), "and not a second time lower down");
 });
 

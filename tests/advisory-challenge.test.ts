@@ -204,7 +204,9 @@ test("the Reader opens the hub in a new tab, signs out to arisereader.com, and h
   assert.match(page, /className="hidden max-w-\[260px\][^"]*lg:flex"/, "computers get the sidebar on the left");
   // The hubs' own default is the same: sidebar left on a computer, left rail with a Hide button on a phone.
   // Both hubs moved to the floating tab bar on a phone, at the owner's request.
-  assert.match(read("shared/hubLayout.ts"), /DEFAULT_LAYOUT: HubLayout = \{ menuSide: "tabs", deskSide: "left", folders: \[\], menuClose: "button"/);
+  // Jan 1, 2027: the default also starts on the Original look (menuLook "classic"), since the owner picked Original
+  // when Quiet was taken away (commit c982ff9b4).
+  assert.match(read("shared/hubLayout.ts"), /DEFAULT_LAYOUT: HubLayout = \{ menuLook: "classic", menuSide: "tabs", deskSide: "left", folders: \[\], menuClose: "button"/);
   // LifeHub (Todo Super App) moved to the floating tab bar on a phone, at the owner's request.
   assert.match(read("shared/lifeLayout.ts"), /\{ menuSide: "tabs", menuClose: "button", homeHidden: \["widgets"\] \}/);
 });

@@ -10,6 +10,7 @@ import { Bell, Check, Headphones, Pause, Play, Square, Volume2, VolumeX, Wind, X
 import { COURSES, GUIDED, courseProgress, guidedById, guidedMins, minutesByDay, pickNow, streaks } from "@shared/meditatePlus";
 import type { Session } from "@shared/fitSessions";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
+import { sayAI, stopAiVoice } from "@/lib/aiVoice";
 import { QpButton, QpCard, QpChips, QpHead, QpPage, QpRow, QpSection, QpStat, QpSwitch, QpTabs, QpTag, QpWeek } from "../quiet-plugin/QuietKit";
 import type { SectionProps } from "./ui";
 
@@ -38,8 +39,9 @@ function bell() {
     window.setTimeout(() => void ctx.close(), 4500);
   } catch { /* no sound on this device */ }
 }
-const speak = (text: string) => { try { const u = new SpeechSynthesisUtterance(text); u.rate = 0.88; u.pitch = 0.95; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { /* no voice here */ } };
-const hush = () => { try { window.speechSynthesis.cancel(); } catch { /* nothing to stop */ } };
+// Every spoken cue is in a real AI voice (lib/aiVoice), never the phone's built-in robot voice; with no AI voice, the cue is just shown.
+const speak = (text: string) => { void sayAI(text, { voice: "autumn", rate: 0.92 }); };
+const hush = () => stopAiVoice();
 
 // The daily reminder lives on this phone (a repeating notification), so it's kept on the device.
 const REMIND_KEY = "arise-meditate-remind", REMIND_ID = 970_001;
@@ -79,7 +81,7 @@ function GuidedPlayer({ session, onClose, onDone }: { session: Session; onClose:
   const big = p?.kind === "breathe-in" || (p?.kind === "hold" && session.phases[i - 1]?.kind === "breathe-in");
   const remaining = Math.max(0, total - elapsed);
   return <div className="qp" role="dialog" aria-modal="true" aria-label={session.name} data-testid="meditate-player"
-    style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex", flexDirection: "column", background: "linear-gradient(170deg, #1d2440, #2c2350 60%, #3b2a55)", color: "#fff", padding: "max(16px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom))" }}>
+    style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex", flexDirection: "column", background: "linear-gradient(170deg, #1d2440, #2c2350 60%, #3b2a55)", color: "#fff", padding: "max(16px, var(--sat,env(safe-area-inset-top,0px))) 20px max(24px, env(safe-area-inset-bottom))" }}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <button type="button" onClick={() => { hush(); onClose(); }} aria-label="Close" style={{ width: 40, height: 40, borderRadius: 999, display: "grid", placeItems: "center", background: "rgba(255,255,255,.12)", color: "#fff", border: 0 }}><X size={20} /></button>
       <span style={{ flex: 1, textAlign: "center", fontWeight: 600 }}>{session.name}</span>

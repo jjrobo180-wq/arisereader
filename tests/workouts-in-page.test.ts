@@ -49,8 +49,11 @@ test("every part opens from the week: Train's parts scroll into view; tools open
 });
 
 test("the Home heading hides while an app is open, in every hub", () => {
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\{shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
+  // Since Dec 31, 2026 the page head shows in Spotlight and Marquee on a computer too (the owner: "on desktop the
+  // settings button isn't here along with the logout button"); those looks keep their own Home heading, so this one
+  // also waits for !spotHome && !spotTasks && !mqHome, the same in every hub.
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\{!spotHome && !spotTasks && !mqHome && shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{!spotHome && !spotTasks && !mqHome && tab === "overview" && !kitOpen && !store && <h2 className="quiet-title flex items-center gap-3"><span className="min-w-0 flex-1">Home<\/span><span data-home-title-slot \/><\/h2>\}/);
 });
 
 test("no plan yet: the week asks to pick one, three to open and See all plans, and Not now quiets it for a week", () => {

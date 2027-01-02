@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { webpAlpha } from "./webpAlpha";
 
 test("Home is covered until we know whether setup is needed", () => {
   const s = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
@@ -10,8 +10,12 @@ test("Home is covered until we know whether setup is needed", () => {
 });
 
 test("every Choose your look picture has a see-through background", () => {
-  for (const f of readdirSync("client/public/setup2").filter((x) => x.startsWith("look-"))) {
-    const out = execFileSync("python3", ["-c", `from PIL import Image;im=Image.open("client/public/setup2/${f}");print(im.mode, im.getpixel((3,3))[-1] if im.mode=="RGBA" else -1)`]).toString().trim();
-    assert.equal(out, "RGBA 0", f);
+  // Read in Node (tests/webpAlpha.ts) rather than with Python's Pillow, which the CI runner doesn't have.
+  const looks = readdirSync("client/public/setup2").filter((x) => x.startsWith("look-"));
+  assert.ok(looks.length >= 10, `${looks.length} look pictures`);
+  for (const f of looks) {
+    const { width, alpha } = webpAlpha(`client/public/setup2/${f}`);
+    assert.ok(alpha, `${f} has no see-through layer`);
+    assert.equal(alpha[3 * width + 3], 0, `${f}: the corner is see-through, not a black box`);
   }
 });

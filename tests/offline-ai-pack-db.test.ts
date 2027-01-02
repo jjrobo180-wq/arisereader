@@ -77,13 +77,17 @@ test("the app asks for the whole pack, keeps it in database storage, and moves i
   (globalThis as any).indexedDB = fake.api;
   const ls = new Map<string, string>([["arise-offline-ai-pack", JSON.stringify({ pack: { version: "old", qa: "a => b", news: [] }, at: 1 })]]);
   (globalThis as any).localStorage = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) };
-  let asked = "";
-  (globalThis as any).fetch = async (url: string) => { asked = url; return { ok: true, json: async () => ({ pack: { version: "big1", qa: "c => d", news: [] } }) }; };
+  // Jan 1, 2027 (commit 2c64c5041, the owner): checking for new knowledge also brings the food list up to date, so
+  // a second request (/api/offline-ai/foods) follows the pack's. Every request is kept and the pack's is checked.
+  const urls: string[] = [];
+  (globalThis as any).fetch = async (url: string) => { urls.push(url); return { ok: true, json: async () => ({ pack: { version: "big1", qa: "c => d", news: [] } }) }; };
   let m: typeof import("../client/src/lib/offlineAi");
   try { m = await import("../client/src/lib/offlineAi"); } catch { return; } // needs the app's packages (there in CI)
   (await import("../client/src/lib/packStore")).resetPackStore();
   assert.equal(await m.checkPackNow(), "new");
+  const asked = urls.find((u) => u.includes("/api/offline-ai/pack")) ?? "";
   assert.match(asked, /store=db/);
+  assert.ok(urls.some((u) => u.includes("/api/offline-ai/foods")), "the food list is checked too");
   assert.match(asked, /have=old/, "it read the old pack first, so the server knows what it has");
   assert.equal((fake.data.get("current") as any)?.pack?.version, "big1");
   assert.equal(ls.has("arise-offline-ai-pack"), false, "the shared space is freed");

@@ -1,9 +1,11 @@
 // The call you're in, wherever you are in the app (lib/activeCall.ts). Full screen while you're on it; step away (the
 // call screen's "Back to the app" button, or going anywhere else in the app) and the call keeps going behind a green
 // "Call in progress" bar at the top of every page, with Return (straight back to the call) and Hang up.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronUp, Phone, PhoneOff, Video } from "lucide-react";
-import TeamCall from "@/components/TeamCall";
+// Loaded only when a call starts, so the call screen (and the chat's helpers it uses) stays out of the code every
+// app loads first (tests/startup-size.test.ts).
+const TeamCall = lazy(() => import("@/components/TeamCall"));
 import { endCall, shrinkCall, showCall, useActiveCall } from "@/lib/activeCall";
 import { useAuth } from "@/context/AuthContext";
 
@@ -42,8 +44,8 @@ export default function CallHost() {
   const secs = Math.max(0, Math.floor((now - call.startedAt) / 1000));
   return <>
     <div ref={away} style={call.small ? AWAY : undefined} aria-hidden={call.small || undefined} data-testid="call-host">
-      <TeamCall key={call.conv} token={call.token} conv={call.conv} title={call.title} me={call.me} video={call.video} isDm={call.isDm}
-        onClose={(why) => endCall(why)} onMinimize={shrinkCall} />
+      <Suspense fallback={null}><TeamCall key={call.conv} token={call.token} conv={call.conv} title={call.title} me={call.me} video={call.video} isDm={call.isDm}
+        onClose={(why) => endCall(why)} onMinimize={shrinkCall} /></Suspense>
     </div>
     {call.small && <div role="status" aria-label={`Call in progress with ${call.title}`} data-testid="call-pill"
       className="fixed left-1/2 top-[max(.5rem,var(--sat,env(safe-area-inset-top)))] z-[695] flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-full bg-[#16a34a] p-1 text-white shadow-[0_10px_30px_rgba(22,163,74,.35)]">

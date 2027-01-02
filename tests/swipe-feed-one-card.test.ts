@@ -9,8 +9,11 @@ const feed = readFileSync("client/src/components/swipe/SwipeFeed.tsx", "utf8");
 
 test("each full-screen card is exactly as tall as the feed it scrolls in", () => {
   assert.doesNotMatch(feed, /h-\[100dvh\]/);
-  assert.match(feed, /<section key=\{i\} className="relative h-full w-full snap-start snap-always overflow-hidden">/);
-  assert.match(feed, /el\.scrollTo\(\{ top: Math\.max\(0, i\) \* el\.clientHeight/, "a swipe moves by the feed's height");
+  // Jan 1, 2027 ("trailer snap", ee42147cc): the card's classes moved into slideClass, pinned to the feed's height
+  // (h-full min-h-full max-h-full, shrink-0 in a flex column), and goTo keeps the card number inside the feed.
+  assert.match(feed, /const slideClass = "relative h-full min-h-full max-h-full w-full shrink-0 snap-start snap-always overflow-hidden";/);
+  assert.equal(feed.match(/<section key=\{i\} className=\{slideClass\}/g)?.length, 2, "both the inline and the full-screen feed");
+  assert.match(feed, /el\.scrollTo\(\{ top: clamped \* el\.clientHeight/, "a swipe moves by the feed's height");
 });
 
 test("the full-screen feed sits on the page itself, so no plugin box around it can resize it", () => {

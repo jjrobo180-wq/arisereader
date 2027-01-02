@@ -281,7 +281,14 @@ test("the sign-up route checks the email before it makes anything, and never tur
   assert.ok(!route.includes("accountApproved: true"));
   assert.ok(!route.includes("approveTeacherAccount"));
   assert.ok(at("teacherEmailCodes.issue(user.id)") > at("storage.createUser("));
-  // logging in still refuses an account that is off
+  // logging in still refuses a teacher account that is off
   const login = routes.slice(routes.indexOf('app.post("/api/login"'), routes.indexOf('app.post("/api/logout"'));
-  assert.ok(login.includes("(user.role === 'teacher' || user.role === 'parent') && !user.accountApproved"));
+  assert.ok(login.includes("if (user.role === 'teacher' && !user.accountApproved) {\n        return res.status(403)"));
+  // A parent waiting for approval signs in and uses their hub (the owner, Dec 31, 2026: "even if parent isn't
+  // approved allow them to use arisetodo while its pending"), so login no longer refuses parents. What needs
+  // approval still checks it: adding a child and opening a child's account.
+  const addChild = routes.slice(routes.indexOf('app.post("/api/parent/create-independent-student"'));
+  assert.ok(addChild.slice(0, 400).includes('req.user?.role === "parent" && req.user?.accountApproved === false'));
+  const openChild = routes.slice(routes.indexOf('app.post("/api/parent/switch-to-child"'));
+  assert.ok(openChild.slice(0, 400).includes("req.user?.accountApproved === false"));
 });
