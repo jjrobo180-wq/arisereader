@@ -103,8 +103,9 @@ export const SUPER_APPS: readonly SuperApp[] = [
     features: ["Podcasts picked for you, and a swipe feed", "Live news, stand-up and Wiki podcasts", "Live audio rooms and listening together", "New-episode alerts for the shows you follow"],
     pages: [
       { id: "home", label: "Home", icon: "Home", detail: "Podcasts picked for you" },
-      { id: "modes", label: "Pod modes", icon: "ListMusic", detail: "Fit my drive, live news, Sleep, Commute, Focus and more" },
+      // Swipe feed right after Home (the owner, Jan 1, 2027: "Move swipe feed to the second place besides home").
       { id: "feed", label: "Swipe feed", icon: "GalleryVertical", detail: "One episode at a time, swipe for the next" },
+      { id: "modes", label: "Pod modes", icon: "ListMusic", detail: "Fit my drive, live news, Sleep, Commute, Focus and more" },
       { id: "now", label: "News", icon: "Zap", detail: "Up to the minute news" },
       { id: "newsstations", label: "News stations", icon: "Radio", detail: "Live news radio" },
       { id: "standup", label: "Stand-up", icon: "Mic2", detail: "Comedy sets" },
@@ -119,7 +120,7 @@ export const SUPER_APPS: readonly SuperApp[] = [
       { id: "import", label: "Bring your shows", icon: "ArrowDownToLine", detail: "Move your shows from another app" },
     ],
     // Audiobooks, Music, Radio, Study and Social are their own plugins now (MEDIA_PLUGINS below, Dec 12, 2026).
-    fixed: ["home", "modes"], defaults: ["home", "modes", "feed", "now", "live", "library"], pickable: true,
+    fixed: ["home", "feed", "modes"], defaults: ["home", "feed", "modes", "now", "live", "library"], pickable: true,
   },
 ];
 

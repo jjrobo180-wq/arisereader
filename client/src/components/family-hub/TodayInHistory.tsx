@@ -106,7 +106,7 @@ export default function TodayInHistory({ family, setFamily, today, say }: Sectio
         </div>)}<p className="hist-credit">From Wikipedia's “On this day”.</p></div>)}
     </>;
   } else page = <>{tabs}<SwipeStories list={swipeOrder(list)} date={dayLabel} idOf={idOf} guess={guess} thisYear={thisYear} isSaved={saved.isSaved} onSave={(e) => saved.toggle(asItem(e))} onShare={share} onOpen={(e) => mark(idOf(e))}
-    onDay={() => setMenu(true)} kinds={kindChips} busy={feed.busy && !feed.data} trouble={trouble} /></>;
+    onDay={() => setMenu(true)} kinds={kindChips} busy={feed.busy && !feed.data} trouble={trouble} onExit={() => setView("live")} /></>;
 
   return <IosPage accent={ACCENT} testId="history-ios">
     {page}
@@ -116,12 +116,14 @@ export default function TodayInHistory({ family, setFamily, today, say }: Sectio
 }
 
 /** Layout C: uses the exact Movie & Show Trailers vertical SwipeFeed so snapping is silky-smooth with zero drift. */
-function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSave, onShare, onOpen, onDay, kinds, busy, trouble }: {
+// Swipe opens full screen only (the owner, Jan 1, 2027: "Swipe should open up in full screen only - I don't want an
+// option for a small screen"). The day and the kinds ride along on top; ✕ goes back to Live.
+function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSave, onShare, onOpen, onDay, kinds, busy, trouble, onExit }: {
   list: HistoryEvent[]; date: string; idOf: (e: HistoryEvent) => string; guess: boolean; thisYear: number; isSaved: (id: string) => boolean;
-  onSave: (e: HistoryEvent) => void; onShare: (e: HistoryEvent) => void; onOpen: (e: HistoryEvent) => void; onDay: () => void; kinds: React.ReactNode; busy: boolean; trouble: React.ReactNode;
+  onSave: (e: HistoryEvent) => void; onShare: (e: HistoryEvent) => void; onOpen: (e: HistoryEvent) => void; onDay: () => void; kinds: React.ReactNode; busy: boolean; trouble: React.ReactNode; onExit: () => void;
 }) {
   const [at, setAt] = useState(0);
-  const [full, setFull] = useState(false);
+  const full = true;
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const feedRef = useRef<SwipeFeedHandle>(null);
 
@@ -188,30 +190,23 @@ function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSave, onSh
     );
   });
 
-  return <div data-testid="history-swipe">
+  // Loading, trouble or an empty day: the page as usual (tabs, day and kinds), so another day or kind can be picked.
+  if (trouble || busy || !list.length) return <div data-testid="history-swipe">
     <div className="hist-swipe-head">
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <button type="button" className="hist-day" onClick={onDay} data-testid="history-day">{date}<ChevronRight size={16} /></button>
-        {list.length > 0 && <span className="hist-count">{Math.min(at + 1, list.length)} of {list.length}</span>}
-      </div>
-      {list.length > 0 && (
-        <button type="button" onClick={() => setFull(true)} aria-label="Full screen swipe" className="ios-pill" style={{ gap: 4, minHeight: 32, padding: "0 10px" }}>
-          <Maximize2 size={13} />Full screen
-        </button>
-      )}
+      <button type="button" className="hist-day" onClick={onDay} data-testid="history-day">{date}<ChevronRight size={16} /></button>
     </div>
     {kinds}
-    {trouble ?? (busy ? <Loading text="Looking back in time…" /> : !list.length ? <IosEmpty title="Nothing for this day">Try another kind or another day.</IosEmpty>
-      : full ? (
-        <SwipeFeed ref={feedRef} pages={pages} onIndex={setAt} onClose={() => setFull(false)} label={`Today in History · ${date}`}
-          top={<span className="rounded-full bg-black/45 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">{date} · {Math.min(at + 1, list.length)} of {list.length}</span>} />
-      ) : (
-        <div className="hist-deck-frame">
-          <SwipeFeed ref={feedRef} inline pages={pages} onIndex={setAt} label={`Today in History · ${date}`}
-            corner={<button type="button" onClick={() => setFull(true)} aria-label="Expand full screen" className="grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur"><Maximize2 size={15} /></button>}
-            top={<span className="rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">{date} · {Math.min(at + 1, list.length)} / {list.length}</span>} />
+    {trouble ?? (busy ? <Loading text="Looking back in time…" /> : <IosEmpty title="Nothing for this day">Try another kind or another day.</IosEmpty>)}
+  </div>;
+  return <div data-testid="history-swipe">
+    <SwipeFeed ref={feedRef} pages={pages} onIndex={setAt} onClose={onExit} label={`Today in History · ${date}`}
+      top={<div className="hist-full-top">
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" onClick={onDay} data-testid="history-day" className="inline-flex min-h-11 items-center gap-0.5 rounded-full bg-black/45 px-3.5 text-sm font-bold text-white backdrop-blur">{date}<ChevronRight size={15} /></button>
+          <span className="rounded-full bg-black/45 px-3 py-1.5 text-xs font-bold text-white backdrop-blur tabular-nums">{Math.min(at + 1, list.length)} of {list.length}</span>
         </div>
-      ))}
+        <div className="hist-full-kinds">{kinds}</div>
+      </div>} />
   </div>;
 }
 
@@ -219,6 +214,10 @@ const HIST_CSS = `
 .ios .hist-swipe-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 16px 10px}
 .ios .hist-day{display:inline-flex;align-items:center;gap:2px;font-size:17px;font-weight:600;color:var(--label)}
 .ios .hist-count{font-size:13px;color:var(--sec);font-variant-numeric:tabular-nums}
+.ios .hist-full-top{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ios .hist-full-kinds{margin:0 -4px;min-width:0;overflow:hidden}
+.ios .hist-full-kinds :is(button,[role=radio]){background:rgba(0,0,0,.45)!important;color:#fff!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.ios .hist-full-kinds :is(button,[role=radio])[aria-checked=true],.ios .hist-full-kinds :is(button,[role=radio])[aria-pressed=true]{background:#fbbf24!important;color:#18181b!important}
 .ios .hist-deck-frame{height:clamp(440px,calc(100dvh - 300px),660px);margin:8px 16px 0;border-radius:22px;overflow:hidden;background:#0b0b12;box-shadow:0 14px 36px rgba(0,0,0,.18)}
 .ios .hist-story-none{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 55%,#1c1c1e),#1c1c1e)}
 .ios .hist-story-none span{font-size:64px;font-weight:800;color:rgba(255,255,255,.22);letter-spacing:-1px}
@@ -237,7 +236,7 @@ const HIST_CSS = `
 .ios .hist-save{width:36px;height:36px;display:grid;place-items:center;color:var(--a);flex:none}
 .ios .hist-credit{padding:12px 16px;font-size:12px;color:var(--ter)}
 .ios .hist-year-badge{display:inline-grid;place-items:center;min-width:48px;height:30px;padding:0 6px;border-radius:9px;background:var(--a);color:var(--ona);font-size:13px;font-weight:700}
-.hist-menu{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.hist-menu{position:fixed;inset:0;z-index:470;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
 .ios .hist-menu-card{width:100%;max-width:520px;background:var(--sheet);color:var(--label);border-radius:22px 22px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px}
 .ios .hist-menu-row{display:flex;align-items:center;gap:10px}
 .ios .hist-date{flex:1;height:44px;border-radius:12px;background:var(--fill);border:0;padding:0 12px;font-size:17px;color:var(--label);text-align:center}
