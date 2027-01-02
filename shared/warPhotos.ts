@@ -28,7 +28,7 @@ export const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 export const WIKI_PICTURE = /^https:\/\/(thumb|upload)\.wikimedia\.org\//;
 const FREE_LICENSE = /^(cc|public domain|pd|cc0|gfdl|attribution|no restrictions|copyrighted free use)/i;
 const plain = (html: unknown) => String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /* ---------------- what to look for ---------------- */
 
@@ -37,7 +37,7 @@ const NOT_A_NAME = new Set(("The A An In On At As After Before With Without By F
 const JOIN = new Set(["of", "the", "de", "von", "van", "da", "del", "la", "le", "du", "al", "bin", "y"]);
 /** Names too broad to find one day's photo by (a country, a side): searched for only after the specific ones. */
 const BROAD = new Set(["germany", "german", "germans", "britain", "british", "england", "english", "france", "french", "poland", "polish", "japan", "japanese", "italy", "italian", "italians", "russia", "russian", "russians", "soviet", "soviets", "soviet union", "america", "american", "americans", "united states", "u.s.", "us", "china", "chinese", "korea", "korean", "koreans", "north korea", "south korea", "north korean", "south korean", "north koreans", "south koreans", "vietnam", "vietnamese", "north vietnam", "south vietnam", "north vietnamese", "south vietnamese", "union", "confederate", "confederates", "confederacy", "northern", "southern", "north", "south", "east", "west", "europe", "european", "asia", "pacific", "axis", "austria", "austria-hungary", "austrian", "austro-hungarian", "serbia", "serbian", "ottoman", "ottomans", "turkey", "turkish", "congress", "army", "navy", "marines", "u.s. marines", "u.s. army", "u.s. navy", "un", "united nations", "nato", "red army", "royal navy", "raf", "parliament", "senate", "house", "white house", "washington"]);
-const isBroad = (n: string) => BROAD.has(fold(n));
+export const isBroad = (n: string) => BROAD.has(fold(n));
 const DULL = new Set("that this with from into over their about again after before while where which when what will would could there they them then than have been being were also just only very more most some such says said each every make made take takes taken gets goes comes come first last next other another begins begin ends end starts start".split(" "));
 
 /** The people and places a text names (runs of capitalized words: "Winston Churchill", "Battle of the Bulge"), in order. */
@@ -131,11 +131,12 @@ export function candidateOf(page: any): Candidate | null {
   };
 }
 
-/** Never shown, whatever else: not a photograph, not free, too small, or made by AI. */
-export function rejected(c: Candidate): string | null {
+/** Never shown, whatever else: not a photograph, not free, too small, or made by AI. `files` is which kinds of file
+ *  count as photographs (the History plugins take JPEG and TIFF scans; the News plugin also PNG and WebP). */
+export function rejected(c: Candidate, files: RegExp = /^image\/(jpeg|tiff)$/): string | null {
   const words = `${c.file} ${c.about}`;
   if (AI_MADE.test(words)) return "AI-made";
-  if (!/^image\/(jpeg|tiff)$/.test(c.mime)) return "not a photo file";
+  if (!files.test(c.mime)) return "not a photo file";
   if (c.width && c.width < 480) return "too small";
   if (NOT_A_PHOTO.test(c.file.replace(/[_-]/g, " ")) || NOT_A_PHOTO.test(c.about.split(" · ").slice(0, 2).join(" "))) return "not a photo";
   return null;

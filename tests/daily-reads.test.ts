@@ -129,7 +129,10 @@ test("all four share one look: Live, Swipe, Digest and Saved", () => {
   assert.match(news, /<ReadsHead /, "News.tsx");
   assert.match(news, /<NewsSwipeFeed/, "News.tsx uses Reels + Paper swipe feed");
   assert.match(news, /<DigestGroup /, "News.tsx");
-  assert.match(news, /useReadView\(/, "News.tsx");
+  // News always opens on its full-screen swipe page now (the owner, Jan 1, 2027: "I want a full swipe page, not the
+  // other stuff"), so it no longer reopens the view used last (useReadView); Live, Digest and Saved are in its ••• sheet.
+  assert.match(news, /const \[view, setView\] = useState<ReadView>\("swipe"\);/, "News.tsx opens on Swipe");
+  assert.match(news, /goView\("live"\)[\s\S]*goView\("digest"\)[\s\S]*goView\("saved"\)/, "News.tsx: Live, Digest and Saved from •••");
   assert.match(news, /<AlertsButton /);
   assert.match(news, /follows/);
   assert.match(news, /muted/);

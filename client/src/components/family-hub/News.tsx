@@ -1,18 +1,23 @@
-// News (a premium plugin, Dec 15, 2026): live headlines by topic, your town's news, words you follow and search, in
-// three ways to read: Live (a timeline that grows as stories come in), Swipe (one story at a time) and Digest (a few
-// from each topic), plus Saved to read later. The owner picked prototypes 3, 4 and 5 and asked for all of them in one.
-// Alerts (headlines, a morning brief, followed words) are set in Notifications; the bell here opens them.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BellRing, EyeOff, Hash, MapPin, Newspaper, Plus, RefreshCw, Scale, Search, Settings2, X } from "lucide-react";
+// News (a premium plugin, Dec 15, 2026): live headlines by topic, your town's news, words you follow and search.
+// Opening it shows one full-screen swipe page (the owner, Jan 1, 2027: "I want a full swipe page, not the other stuff
+// ... make sure to add the menu bar"; NewsSwipeFeed.tsx): the stories edge to edge under the hub's own menu bar, with
+// no page head over them. The other ways to read (Live, a timeline that grows as stories come in; Digest, a few from
+// each topic; Saved, to read later), Topics, town and follows, alerts, refresh and search are in the ••• sheet on the
+// swipe page. Alerts (headlines, a morning brief, followed words) are set in Notifications; the sheet opens them.
+// The same component in every hub: LifeHub and FamilyHub (lifeApps.tsx) and WorkHub (teacher-hub/WorkReadsApp.tsx).
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Bell, BellRing, Bookmark, Check, ChevronRight, EyeOff, Hash, Layers, MapPin, Newspaper, Plus, RefreshCw, Scale, Search, Settings2, X, Zap } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
+import { lockPageScroll } from "@/lib/scrollLock";
 import { NEWS_TOPICS, type Headline } from "@shared/todoNews";
-import { ago, cleanFollows, grouped, readId, timeGroup } from "@shared/dailyReads";
-import { SIDE_COLOR, addBiasRead, clusterNews, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
+import { ago, cleanFollows, grouped, readId, timeGroup, type ReadView } from "@shared/dailyReads";
+import { SIDE_COLOR, addBiasRead, biasSplit, clusterNews, readBiasCounts, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
 import { Empty, Panel, inputClass, plain, primary, soft, type SectionProps } from "./ui";
 import {
   AlertsButton, Badge, Chips, DigestGroup, DigestRow, IconButton, Loading, NewBanner, ReadsHead, SavedList, Timeline, TimelineRow,
-  openNotificationSettings, shareRead, useNewSinceLastVisit, useOpened, useReadView, useSaved, type ReadItem,
+  openNotificationSettings, shareRead, useNewSinceLastVisit, useOpened, useSaved, type ReadItem,
 } from "./reads/ReadsKit";
 import NewsSwipeFeed, { BiasBar, StorySidesSheet, type SwipeTabId } from "./NewsSwipeFeed";
 
@@ -59,24 +64,32 @@ function useHeadlines(topic: string, q: string, round: number, enabled = true) {
   return { ...feed, fresh, showNew };
 }
 
+const SWIPE_TABS: readonly SwipeTabId[] = ["breaking", "top", "blindspots", "local"];
+const noop = () => {};
+
 export default function News({ family, setFamily, say }: SectionProps) {
+  const { token } = useAuth();
   const prefs = family.news;
   const follows = prefs.follows ?? [];
   const muted = prefs.muted ?? [];
   const alerts = family.notify.news;
-  const [view, setView] = useReadView("news", family, setFamily);
+  // News always opens on the swipe page; Live, Digest and Saved are a tap away in •••, for this visit.
+  const [view, setView] = useState<ReadView>("swipe");
   const saved = useSaved(family, setFamily, say);
+  const quietSaved = useSaved(family, setFamily, noop); // the swipe page says it itself, with its own toast
   const { opened, mark } = useOpened("news");
   const topics = NEWS_TOPICS.filter((t) => prefs.topics.includes(t.id));
-  const [tab, setTab] = useState<string>(topics[0]?.id || "top"); // a topic id, "blindspots", "follow:<word>" or "search"
+  const [tab, setTab] = useState<string>("top"); // a topic id, "blindspots", "follow:<word>" or "search"
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [custom, setCustom] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [placeDraft, setPlaceDraft] = useState(prefs.place);
   const [followDraft, setFollowDraft] = useState("");
   const [round, setRound] = useState(0);
   const [sidesCluster, setSidesCluster] = useState<NewsCluster | null>(null);
   const setPrefs = (patch: Partial<typeof prefs>) => setFamily((f) => ({ ...f, news: { ...f.news, ...patch } }));
+  useEffect(() => { setPlaceDraft(prefs.place); }, [prefs.place]);
 
   const follow = tab.startsWith("follow:") ? tab.slice(7) : "";
   const topic = follow ? "search" : tab === "blindspots" ? "top" : tab;
@@ -105,11 +118,15 @@ export default function News({ family, setFamily, say }: SectionProps) {
 
   const asItem = (h: Pick<Headline, "title" | "source" | "link">, t = tab): ReadItem => ({ id: readId("news", h.link), kind: "news", title: h.title, detail: label(t), url: h.link, source: h.source });
   const mute = (source: string) => { if (!source) return; setPrefs({ muted: [...muted, source].slice(0, 40) }); say(`You won't see ${source} here. Undo in Topics.`); };
+  // The swipe page hides an outlet with its own Undo.
+  const muteQuiet = (source: string) => { if (!source) return; setFamily((f) => ({ ...f, news: { ...f.news, muted: [...(f.news.muted ?? []).filter((m) => m !== source), source].slice(-40) } })); };
+  const unmute = (source: string) => setFamily((f) => ({ ...f, news: { ...f.news, muted: (f.news.muted ?? []).filter((m) => m !== source) } }));
   const addFollow = (w: string) => {
     const next = cleanFollows([...follows, w]);
     if (next.length === follows.length) { say(follows.length >= 12 ? "You can follow up to 12." : "Already following that."); return; }
     setPrefs({ follows: next }); setFollowDraft(""); setTab(`follow:${next[next.length - 1]}`); say(`Following ${next[next.length - 1]}`);
   };
+  const alertsOn = alerts.on || alerts.brief.on || alerts.follow.on;
   const turnOnAlerts = () => setFamily((f) => ({ ...f, notify: { ...f.notify, news: { ...f.notify.news, on: true, follow: { ...f.notify.news.follow, on: f.news.follows?.length ? true : f.notify.news.follow.on } } } }));
 
   const savePlace = (next: string) => {
@@ -117,6 +134,12 @@ export default function News({ family, setFamily, say }: SectionProps) {
     setPrefs({ place: clean });
     setPlaceDraft(clean);
     say(clean ? `Local news for ${clean}` : "Town cleared");
+  };
+  const runSearch = (raw: string) => {
+    const s = raw.trim();
+    if (!s) return false;
+    setSearch(s); setTab("search");
+    return true;
   };
 
   // Always show Breaking first (even for accounts saved before Breaking was added to NEWS_TOPICS).
@@ -136,38 +159,114 @@ export default function News({ family, setFamily, say }: SectionProps) {
     ...(search ? [{ id: "search", label: <><Search size={13} />{search}</> }] : []),
   ];
 
-  const activeSwipeTab: SwipeTabId =
-    tab === "breaking" || tab === "local" || tab === "blindspots" ? tab : "top";
+  // The swipe page's four tabs; anything else picked (a followed word, a search, another topic from Live) shows as a
+  // fifth tab after Local, with a way back to For you.
+  const swipeTab: SwipeTabId = (SWIPE_TABS as readonly string[]).includes(tab) ? tab as SwipeTabId : "top";
+  const extraTab = (SWIPE_TABS as readonly string[]).includes(tab) ? null
+    : { label: follow ? `#${follow}` : tab === "search" ? `“${search}”` : label(tab) };
 
-  const head = <ReadsHead kind="news" eyebrow="News" live={view === "live"} tint="#e11d48" view={view} setView={setView} savedCount={saved.saved.filter((s) => s.kind === "news").length}
+  const openEntry = (e: ClusterEntry) => { mark(readId("news", e.link)); addBiasRead(e.meta.side); };
+  const savedCount = saved.saved.filter((s) => s.kind === "news").length;
+  const goView = (v: ReadView) => { setMenu(false); setView(v); if (v === "live" && tab === "blindspots") setTab("top"); };
+
+  // Topics, town and follows: the same settings in the ••• sheet and on Live's page.
+  const settingsBody = (inSheet: boolean) => {
+    const chip = (on: boolean) => inSheet ? "" : `min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-[#232139] text-white ring-[#232139]" : "bg-white text-slate-600 ring-slate-200"}`;
+    return <>
+      <p className={inSheet ? "nsf-form-label" : "text-xs font-bold text-slate-600"}>Topics</p>
+      <div className={inSheet ? "nsf-chips" : "mt-2 flex flex-wrap gap-1.5"}>{NEWS_TOPICS.map((t) => { const on = prefs.topics.includes(t.id); return <button key={t.id} type="button" onClick={() => setPrefs({ topics: on ? prefs.topics.filter((x) => x !== t.id) : [...prefs.topics, t.id] })} aria-pressed={on} disabled={on && prefs.topics.length === 1}
+        className={chip(on)}>{inSheet && on && <Check size={14} />}{t.label}</button>; })}</div>
+      <div className={inSheet ? "" : "mt-5 grid gap-5 md:grid-cols-2"}>
+        <form onSubmit={(e) => { e.preventDefault(); savePlace(placeDraft); }} className={inSheet ? "nsf-form" : ""}>
+          <label className={inSheet ? "" : "text-xs font-bold text-slate-600"} htmlFor={inSheet ? "news-town-sheet" : "news-town"}>Your town, for Local</label>
+          <div className={inSheet ? "" : "mt-2 flex gap-2"}><input id={inSheet ? "news-town-sheet" : "news-town"} value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" className={inSheet ? "" : inputClass} /><button type="submit" className={inSheet ? "" : primary}>Save</button></div>
+        </form>
+        <form onSubmit={(e) => { e.preventDefault(); if (followDraft.trim()) addFollow(followDraft); }} className={inSheet ? "nsf-form" : ""}>
+          <label className={inSheet ? "" : "text-xs font-bold text-slate-600"} htmlFor={inSheet ? "news-follow-sheet" : "news-follow"}>Follow a word: a team, a company, a person, a place</label>
+          <div className={inSheet ? "" : "mt-2 flex gap-2"}><input id={inSheet ? "news-follow-sheet" : "news-follow"} value={followDraft} onChange={(e) => setFollowDraft(e.target.value)} placeholder="Broncos" maxLength={40} className={inSheet ? "" : inputClass} /><button type="submit" className={inSheet ? "" : primary} disabled={!followDraft.trim()}><Plus size={15} />Follow</button></div>
+          {follows.length > 0 && <div className={inSheet ? "nsf-chips" : "mt-2 flex flex-wrap gap-1.5"}>{follows.map((w) => <span key={w} className={inSheet ? "" : "inline-flex min-h-9 items-center gap-1 rounded-xl bg-indigo-50 pl-3 text-xs font-bold text-indigo-700"}>#{w}
+            <button type="button" onClick={() => { setPrefs({ follows: follows.filter((x) => x !== w) }); if (tab === `follow:${w}`) setTab("top"); }} aria-label={`Stop following ${w}`} className={inSheet ? "" : "inline-flex h-9 w-9 items-center justify-center rounded-xl hover:text-indigo-900"}><X size={13} /></button></span>)}</div>}
+        </form>
+      </div>
+      {muted.length > 0 && <div className={inSheet ? "nsf-form" : "mt-5"}><p className={inSheet ? "nsf-form-label" : "text-xs font-bold text-slate-600"}>Hidden outlets (tap to show again)</p><div className={inSheet ? "nsf-chips" : "mt-2 flex flex-wrap gap-1.5"}>{muted.map((m) => <button key={m} type="button" onClick={() => setPrefs({ muted: muted.filter((x) => x !== m) })} className={inSheet ? "" : "inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-600 hover:bg-slate-200"}><EyeOff size={13} />{m}<X size={12} /></button>)}</div></div>}
+    </>;
+  };
+
+  // ••• on the swipe page: the other ways to read, search, topics, town and follows, alerts and refresh.
+  const balance = biasSplit(readBiasCounts());
+  const menuSheet = menu && <MenuSheet onClose={() => setMenu(false)}>
+    <h2 id="news-menu-title">News</h2>
+    <p className="nsf-sub">Other ways to read, your topics and town, and alerts.</p>
+    <form className="nsf-search" role="search" onSubmit={(e) => { e.preventDefault(); if (runSearch(draft)) setMenu(false); }}>
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Search the news" aria-label="Search the news" enterKeyHint="search" />
+      <button type="submit" aria-label="Search"><Search size={16} /></button>
+    </form>
+    <p className="nsf-label">Other ways to read</p>
+    <button type="button" className="nsf-opt" onClick={() => goView("live")} data-testid="news-menu-live"><span><Zap size={18} />Live</span><small>A timeline as stories come in <ChevronRight size={14} className="nsf-inline-icon" /></small></button>
+    <button type="button" className="nsf-opt" onClick={() => goView("digest")} data-testid="news-menu-digest"><span><Check size={18} />Digest</span><small>A few from each topic <ChevronRight size={14} className="nsf-inline-icon" /></small></button>
+    <button type="button" className="nsf-opt" onClick={() => goView("saved")} data-testid="news-menu-saved"><span><Bookmark size={18} />Saved</span><small>{savedCount ? `${savedCount} to read` : "Read later"} <ChevronRight size={14} className="nsf-inline-icon" /></small></button>
+    {follows.length > 0 && <>
+      <p className="nsf-label">Words you follow</p>
+      <div className="nsf-chips">{follows.map((w) => <button key={w} type="button" aria-pressed={tab === `follow:${w}`} onClick={() => { setTab(`follow:${w}`); setMenu(false); }}><Hash size={13} />{w}</button>)}</div>
+    </>}
+    <p className="nsf-label">Make it yours</p>
+    <button type="button" className="nsf-opt" onClick={() => setCustom(!custom)} aria-expanded={custom} data-testid="news-menu-topics"><span><Settings2 size={18} />Topics, town and follows</span><small>{prefs.place ? prefs.place.split(",")[0] : "No town yet"} <ChevronRight size={14} className="nsf-inline-icon" style={{ transform: custom ? "rotate(90deg)" : undefined }} /></small></button>
+    {custom && <div className="nsf-settings">{settingsBody(true)}</div>}
+    <p className="nsf-label">Alerts</p>
+    <button type="button" className="nsf-opt" onClick={() => { if (alertsOn) openNotificationSettings(); else { turnOnAlerts(); say("News alerts are on. Change them any time in Notifications."); } }} data-testid="news-menu-alerts">
+      <span><BellRing size={18} />News alerts</span><span className={`nsf-pill ${alertsOn ? "is-on" : ""}`}>{alertsOn ? "On" : "Turn on"}</span></button>
+    <button type="button" className="nsf-opt" onClick={() => { setMenu(false); openNotificationSettings(); }}><span><Bell size={18} />Notification settings</span><small>Brief, follows, days <ChevronRight size={14} className="nsf-inline-icon" /></small></button>
+    <button type="button" className="nsf-opt" onClick={() => { setRound((r) => r + 1); setMenu(false); }} data-testid="news-menu-refresh"><span><RefreshCw size={18} />Refresh</span><small>{feed.updatedAt ? `Updated ${ago(feed.updatedAt)}` : "Get the latest"}</small></button>
+    {balance.total > 0 && <p className="nsf-balance">What you've read on this device: Left {balance.l}% · Center {balance.c}% · Right {balance.r}%</p>}
+    <p className="nsf-balance">Headlines via Google News. Stories belong to their publishers.</p>
+  </MenuSheet>;
+
+  if (view === "swipe") {
+    return <>
+      <NewsSwipeFeed
+        clusters={needsPlace ? [] : swipeClusters}
+        blindspotCount={blindspotClusters.length}
+        activeTab={swipeTab}
+        onSelectTab={(next) => setTab(next)}
+        extraTab={extraTab}
+        onClearExtra={() => setTab("top")}
+        place={prefs.place}
+        onSavePlace={savePlace}
+        busy={feed.busy}
+        error={needsPlace ? "" : feed.error}
+        updatedAt={feed.updatedAt}
+        fresh={feed.fresh}
+        onShowNew={feed.showNew}
+        onRefresh={() => setRound((r) => r + 1)}
+        onMenu={() => setMenu(true)}
+        menuOpen={menu}
+        token={token}
+        isSaved={(link) => saved.isSaved(readId("news", link))}
+        onToggleSave={(entry, t) => quietSaved.toggle(asItem(entry, t === "Breaking" ? "breaking" : tab))}
+        onMute={muteQuiet}
+        onUnmute={unmute}
+        onOpen={mark}
+        onShare={(title, url) => shareRead(title, url, say)}
+        readIdFor={(link) => readId("news", link)}
+      />
+      {menuSheet}
+    </>;
+  }
+
+  // Live, Digest and Saved: the page as before, with Swipe in its switch to go back to the full-screen stories.
+  const head = <ReadsHead kind="news" eyebrow="News" live={view === "live"} tint="#e11d48" view={view} setView={(v) => setView(v)} savedCount={savedCount}
     title={new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-    blurb="Breaking headlines, local stories, and Both Sides bias coverage across outlets. Swipe in Reels or Photo + Paper mode, or read Live."
+    blurb="Breaking headlines, local stories, and how the left, center and right cover them. Swipe goes back to the full-screen stories."
     action={<>
-      <AlertsButton on={alerts.on || alerts.brief.on || alerts.follow.on} />
+      <AlertsButton on={alertsOn} />
       <button type="button" onClick={() => setCustom(!custom)} aria-expanded={custom} className={plain}><Settings2 size={15} />Topics</button>
       <button type="button" onClick={() => setRound((r) => r + 1)} className={plain} aria-label="Refresh"><RefreshCw size={15} className={feed.busy ? "animate-spin" : ""} /></button>
+      <button type="button" onClick={() => setView("swipe")} className={primary} data-testid="news-back-to-swipe"><Layers size={15} />Swipe</button>
     </>} />;
 
-  const settings = custom && <Panel eyebrow="Make it yours" title="Topics, town and follows">
-    <p className="text-xs font-bold text-slate-600">Topics</p>
-    <div className="mt-2 flex flex-wrap gap-1.5">{NEWS_TOPICS.map((t) => { const on = prefs.topics.includes(t.id); return <button key={t.id} type="button" onClick={() => setPrefs({ topics: on ? prefs.topics.filter((x) => x !== t.id) : [...prefs.topics, t.id] })} aria-pressed={on} disabled={on && prefs.topics.length === 1}
-      className={`min-h-9 rounded-xl px-3 text-xs font-bold ring-1 ${on ? "bg-[#232139] text-white ring-[#232139]" : "bg-white text-slate-600 ring-slate-200"}`}>{t.label}</button>; })}</div>
-    <div className="mt-5 grid gap-5 md:grid-cols-2">
-      <form onSubmit={(e) => { e.preventDefault(); savePlace(placeDraft); }}>
-        <label className="text-xs font-bold text-slate-600" htmlFor="news-town">Your town, for Local</label>
-        <div className="mt-2 flex gap-2"><input id="news-town" value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" className={inputClass} /><button type="submit" className={primary}>Save</button></div>
-      </form>
-      <form onSubmit={(e) => { e.preventDefault(); if (followDraft.trim()) addFollow(followDraft); }}>
-        <label className="text-xs font-bold text-slate-600" htmlFor="news-follow">Follow a word: a team, a company, a person, a place</label>
-        <div className="mt-2 flex gap-2"><input id="news-follow" value={followDraft} onChange={(e) => setFollowDraft(e.target.value)} placeholder="Broncos" maxLength={40} className={inputClass} /><button type="submit" className={primary} disabled={!followDraft.trim()}><Plus size={15} />Follow</button></div>
-        {follows.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{follows.map((w) => <span key={w} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-indigo-50 pl-3 text-xs font-bold text-indigo-700">#{w}
-          <button type="button" onClick={() => { setPrefs({ follows: follows.filter((x) => x !== w) }); if (tab === `follow:${w}`) setTab(topics[0]?.id || "top"); }} aria-label={`Stop following ${w}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl hover:text-indigo-900"><X size={13} /></button></span>)}</div>}
-      </form>
-    </div>
-    {muted.length > 0 && <div className="mt-5"><p className="text-xs font-bold text-slate-600">Hidden outlets</p><div className="mt-2 flex flex-wrap gap-1.5">{muted.map((m) => <button key={m} type="button" onClick={() => setPrefs({ muted: muted.filter((x) => x !== m) })} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-bold text-slate-600 hover:bg-slate-200"><EyeOff size={13} />{m}<X size={12} /></button>)}</div></div>}
-  </Panel>;
+  const settings = custom && <Panel eyebrow="Make it yours" title="Topics, town and follows">{settingsBody(false)}</Panel>;
 
-  const alertCard = view === "live" && !alerts.on && !alerts.brief.on && !alerts.follow.on && <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 p-4 ring-1 ring-rose-100" data-testid="news-alert-card">
+  const alertCard = view === "live" && !alertsOn && <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-50 to-amber-50 p-4 ring-1 ring-rose-100" data-testid="news-alert-card">
     <BellRing size={20} className="shrink-0 text-rose-600" />
     <p className="min-w-0 flex-1 text-sm text-slate-700"><b className="text-slate-900">Get the news on your phone.</b> Headlines through the day, a morning brief and alerts for what you follow.</p>
     <button type="button" onClick={() => { turnOnAlerts(); say("News alerts are on. Change them any time in Notifications."); }} className={primary}>Turn on</button>
@@ -176,47 +275,22 @@ export default function News({ family, setFamily, say }: SectionProps) {
 
   const bar = <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
     <div className="min-w-0 sm:flex-1"><Chips label="Topics" value={tab} onChange={setTab} items={chips} /></div>
-    <form onSubmit={(e) => { e.preventDefault(); const s = draft.trim(); if (s) { setSearch(s); setTab("search"); if (view === "digest" || view === "saved") setView("live"); } }} className="flex gap-2">
+    <form onSubmit={(e) => { e.preventDefault(); if (runSearch(draft) && (view === "digest" || view === "saved")) setView("live"); }} className="flex gap-2">
       <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Search the news" aria-label="Search the news" className={inputClass + " !min-h-10 flex-1 sm:w-48 sm:flex-none"} />
       <button type="submit" className={soft} aria-label="Search"><Search size={15} /></button>
     </form>
   </div>;
 
-  const openEntry = (e: ClusterEntry) => { mark(readId("news", e.link)); addBiasRead(e.meta.side); };
-
   const body = (() => {
     if (view === "saved") return <SavedList kind="news" family={family} setFamily={setFamily} say={say} />;
     if (view === "digest") return <Digest topics={topicChips.map((t) => t.id)} follows={follows} place={prefs.place} muted={muted} round={round} saved={saved} opened={opened} mark={mark} say={say}
       open={(t) => { setTab(t); setView("live"); }} />;
-    if (view === "swipe") {
-      return (
-        <NewsSwipeFeed
-          clusters={swipeClusters}
-          rawCount={visible.length}
-          blindspotCount={blindspotClusters.length}
-          activeTab={activeSwipeTab}
-          onSelectTab={(next) => setTab(next)}
-          place={prefs.place}
-          onSavePlace={savePlace}
-          busy={feed.busy}
-          error={feed.error}
-          onRefresh={() => setRound((r) => r + 1)}
-          color={color}
-          isSaved={(link) => saved.isSaved(readId("news", link))}
-          onToggleSave={(entry, t) => saved.toggle(asItem(entry, t === "Breaking" ? "breaking" : tab))}
-          onMute={mute}
-          onOpen={mark}
-          onShare={(title, url) => shareRead(title, url, say)}
-          readIdFor={(link) => readId("news", link)}
-        />
-      );
-    }
     if (needsPlace) return <Panel><Empty icon={<MapPin size={26} />} title="Where are you?" action={<form onSubmit={(e) => { e.preventDefault(); if (placeDraft.trim()) savePlace(placeDraft); }} className="flex gap-2"><input value={placeDraft} onChange={(e) => setPlaceDraft(e.target.value)} placeholder="Denver, CO" aria-label="Your town" className={inputClass} /><button type="submit" className={primary}>Show</button></form>}>Type your town or city to see its news.</Empty></Panel>;
     if (feed.error) return <Panel><Empty icon={<Newspaper size={26} />} title="No news right now" action={<button type="button" onClick={() => setRound((r) => r + 1)} className={soft}>Try again</button>}>{feed.error}</Empty></Panel>;
     if (feed.busy && !visible.length) return <Loading text="Getting the news…" />;
     if (!visible.length) return <Panel><Empty icon={<Newspaper size={26} />} title="No stories found">Try another topic or search.</Empty></Panel>;
     const now = new Date();
-    const rows = tab === "blindspots" ? swipeClusters.map((c) => c.lead) : visible;
+    const rows: Pick<Headline, "title" | "source" | "link" | "published">[] = tab === "blindspots" ? swipeClusters.map((c) => c.lead) : visible;
     return <div className="space-y-2">
       <NewBanner count={feed.fresh} onClick={feed.showNew} label={feed.fresh === 1 ? "new story" : "new stories"} />
       <div className="rounded-[1.5rem] bg-white px-4 pb-2 pt-4 shadow-[0_3px_16px_#17152b08] ring-1 ring-[#e7e8f0] sm:px-6">
@@ -250,7 +324,7 @@ export default function News({ family, setFamily, say }: SectionProps) {
     {head}
     {settings}
     {alertCard}
-    {view !== "saved" && view !== "digest" && view !== "swipe" && bar}
+    {view === "live" && bar}
     {body}
     {sidesCluster && (
       <StorySidesSheet
@@ -263,6 +337,29 @@ export default function News({ family, setFamily, say }: SectionProps) {
       />
     )}
   </div>;
+}
+
+/** The ••• sheet: white, from the bottom (centered on a computer), over the stories and the menu bar. */
+function MenuSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); closeRef.current(); } };
+    window.addEventListener("keydown", onKey, true);
+    const release = lockPageScroll();
+    panel.current?.focus({ preventScroll: true });
+    return () => { window.removeEventListener("keydown", onKey, true); release(); };
+  }, []);
+  const close = useCallback(() => closeRef.current(), []);
+  const sheet = <div className="nsf-sheet-wrap kb-sheet" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) close(); }} data-testid="news-menu">
+    <section ref={panel} tabIndex={-1} className="nsf-sheet" role="dialog" aria-modal="true" aria-labelledby="news-menu-title">
+      <div className="nsf-grab" aria-hidden />
+      <button type="button" onClick={close} aria-label="Close" className="nsf-close"><X size={16} /></button>
+      {children}
+    </section>
+  </div>;
+  return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 }
 
 /** Digest: three from each of your topics and each word you follow. */
