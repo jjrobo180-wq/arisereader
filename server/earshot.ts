@@ -31,7 +31,8 @@ const precleaners = new WeakMap<object, Precleaner>();
 import { registerSocialRoutes } from "./podcastSocial";
 import { registerCreatorRoutes } from "./podcastCreators";
 import { topShowsService } from "./podcastTop";
-import { nowNewsService, NOW_HOURS_DEFAULT } from "./podcastNow";
+import { nowNewsService, NOW_HOURS_DEFAULT, NOW_HOURS_MAX } from "./podcastNow";
+import { rankStoryEpisodes, storyPodcastQueries } from "../shared/newsPodcasts";
 import { newsStation } from "./newsStation";
 import { standupService } from "./podcastStandup";
 import { showInfoService } from "./podcastInfo";
@@ -415,6 +416,41 @@ export function registerEarshotRoutes(app: Express, authMiddleware: RequestHandl
       res.set("Cache-Control", "private, max-age=900");
       res.json({ shows: clean(out.shows, explicit).filter((s) => kidOk(s.genre)), episodes: clean(out.episodes, explicit) });
     } catch (e) { appleDown(res, e); }
+  });
+
+  /** The podcast episodes about one news story, for News's Podcasts button (the owner, Jan 2, 2027: "It takes forever
+   *  to get the podcast about this story"). First the news episodes the server already keeps from the last day
+   *  (instant), then one Apple episode search for the story's best words; Apple is paced for everyone, so three
+   *  separate searches with shows took up to half a minute. Answers within about 6 seconds with what it has.
+   *  GET /api/earshot/story-pods?title=&source=  ->  { episodes } best match first */
+  const storyPods = new Map<string, { at: number; episodes: PodEpisode[] }>();
+  app.get(`${P}/story-pods`, authMiddleware, async (req: any, res) => {
+    const title = typeof req.query?.title === "string" ? req.query.title.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+    const source = typeof req.query?.source === "string" ? req.query.source.trim().slice(0, 80) : "";
+    if (title.length < 4) return res.json({ episodes: [] });
+    if (limited(reads, req, res, "searches")) return;
+    const explicit = explicitFor(req);
+    const key = `${title.toLowerCase()}|${source.toLowerCase()}`;
+    const hit = storyPods.get(key);
+    res.set("Cache-Control", "private, max-age=600");
+    if (hit && Date.now() - hit.at < 20 * 60_000) return res.json({ episodes: clean(hit.episodes, explicit) });
+    const kept = nowNews!.list(NOW_HOURS_MAX, true).episodes;
+    let found = rankStoryEpisodes(kept, title, source);
+    if (found.length < 4) {
+      const q = storyPodcastQueries(title, source)[0];
+      if (q) {
+        const apple = dir.searches.get(`eps:${q.toLowerCase()}`, async () => {
+          const b = await dir.apple(appleSearchUrl(q, "podcastEpisode", 25, true));
+          return { shows: [] as PodShow[], episodes: (Array.isArray(b?.results) ? b.results : []).map((r: unknown) => parseEpisode(r)).filter(Boolean) as PodEpisode[] };
+        }).then((o) => o.episodes, () => [] as PodEpisode[]);
+        const more = await Promise.race([apple, new Promise<PodEpisode[]>((go) => setTimeout(() => go([]), 6000))]);
+        found = rankStoryEpisodes([...found, ...more], title, source);
+      }
+    }
+    found = found.filter((e) => /^https:\/\//i.test(e.audio || "")).slice(0, 12);
+    storyPods.set(key, { at: Date.now(), episodes: found });
+    if (storyPods.size > 500) storyPods.delete(storyPods.keys().next().value!);
+    res.json({ episodes: clean(found, explicit) });
   });
 
   /** Search inside one show: up to its 200 newest episodes as Apple lists them (most apps show 25).

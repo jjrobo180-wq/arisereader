@@ -107,7 +107,9 @@ test("News has Read more and Podcasts on every story, no emoji, and pictures tha
   assert.match(feed, /data-testid="news-read-more"/);
   assert.match(feed, /data-testid="news-podcasts"/);
   assert.equal((feed.match(/\{storyButtons\(c\)\}/g) ?? []).length, 2, "Reels and Paper");
-  assert.equal((feed.match(/referrerPolicy="no-referrer"/g) ?? []).length, 2);
+  // Both photos (the story's own and the one found) go through TrimmedImg, whose <img> ignores hotlink checks.
+  assert.equal((feed.match(/<TrimmedImg /g) ?? []).length, 2);
+  assert.match(feed, /function TrimmedImg[\s\S]*?referrerPolicy="no-referrer"/);
   const server = readFileSync("server/newsStoryPhotos.ts", "utf8");
   assert.match(server, /app\.post\("\/api\/arise-todo\/news\/more", auth,/);
   assert.match(server, /news_photo:v2:/);

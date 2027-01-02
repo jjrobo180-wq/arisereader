@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { Bookmark, BookmarkCheck, ExternalLink, Headphones, Podcast, Share2, X } from "lucide-react";
 import { ago } from "@shared/dailyReads";
 import { SIDE_LABEL, type BiasSide, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
-import { podcastEpisodeLink, rankStoryEpisodes, storyPodcastQueries } from "@shared/newsPodcasts";
+import { podcastEpisodeLink, rankStoryEpisodes } from "@shared/newsPodcasts";
 import type { PodEpisode } from "@shared/earshot";
 import type { NewsMore } from "@shared/newsStoryPhotos";
 import { API_BASE } from "@/lib/queryClient";
@@ -86,22 +86,52 @@ export function StoryMoreSheet({ cluster, photoSrc, token, saved, onSave, onShar
 
 const mins = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} hr ${Math.round((s % 3600) / 60)} min` : `${Math.max(1, Math.round(s / 60))} min`);
 
+/* The episodes about a story, asked once and kept for 20 minutes, so the sheet opens with them ready: the feed asks
+   for the story on screen after a moment (prefetchStoryPods), before the Podcasts button is tapped. The server looks
+   in the news episodes it already keeps first (GET /api/earshot/story-pods). */
+const podsKept = new Map<string, { at: number; eps: PodEpisode[] }>();
+const podsAsking = new Map<string, Promise<PodEpisode[] | null>>();
+const podsKey = (title: string, source: string) => `${title}|${source}`;
+function storyPodsNow(title: string, source = ""): PodEpisode[] | null {
+  const k = podsKept.get(podsKey(title, source));
+  return k && Date.now() - k.at < 20 * 60_000 ? k.eps : null;
+}
+/** The episodes, or null when Arise Podcasts couldn't be reached. */
+export function loadStoryPods(title: string, source = "", token: string | null | undefined): Promise<PodEpisode[] | null> {
+  const ready = storyPodsNow(title, source);
+  if (ready) return Promise.resolve(ready);
+  const key = podsKey(title, source);
+  let job = podsAsking.get(key);
+  if (!job) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12_000);
+    job = fetch(`${API_BASE}/api/earshot/story-pods?title=${encodeURIComponent(title)}&source=${encodeURIComponent(source)}`, { headers: authed(token), signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => {
+        const eps = rankStoryEpisodes((Array.isArray(b?.episodes) ? b.episodes as PodEpisode[] : []).filter((e) => /^https:\/\//i.test(e.audio || "")), title, source);
+        podsKept.set(key, { at: Date.now(), eps });
+        if (podsKept.size > 200) podsKept.delete(podsKept.keys().next().value!);
+        return eps;
+      })
+      .catch(() => null)
+      .finally(() => { clearTimeout(timer); podsAsking.delete(key); });
+    podsAsking.set(key, job);
+  }
+  return job;
+}
+export const prefetchStoryPods = (title: string, source: string, token: string | null | undefined) => { void loadStoryPods(title, source, token); };
+
 /** The podcast episodes about one story. */
 export function StoryPodcastsSheet({ cluster, token, onClose }: { cluster: NewsCluster; token: string | null | undefined; onClose: () => void }) {
   useSheet(onClose);
   const lead = cluster.lead;
-  const [eps, setEps] = useState<PodEpisode[] | null>(null);
+  const [eps, setEps] = useState<PodEpisode[] | null>(() => storyPodsNow(lead.title, lead.source));
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const queries = storyPodcastQueries(lead.title, lead.source);
-    Promise.allSettled(queries.map((q) => fetch(`${API_BASE}/api/earshot/search?q=${encodeURIComponent(q)}`, { headers: authed(token) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))))
-      .then((all) => {
-        if (!live) return;
-        const got = all.flatMap((a) => (a.status === "fulfilled" && Array.isArray(a.value?.episodes) ? a.value.episodes as PodEpisode[] : []));
-        if (!got.length && all.every((a) => a.status === "rejected")) setFailed(true);
-        setEps(rankStoryEpisodes(got.filter((e) => /^https:\/\//i.test(e.audio || "")), lead.title, lead.source));
-      });
+    const ready = storyPodsNow(lead.title, lead.source);
+    if (ready) { setEps(ready); return; }
+    setEps(null); setFailed(false);
+    loadStoryPods(lead.title, lead.source, token).then((got) => { if (live) { setEps(got ?? []); setFailed(got === null); } });
     return () => { live = false; };
   }, [lead.title, lead.source, token]);
   const open = (e: PodEpisode) => { onClose(); window.location.hash = podcastEpisodeLink(window.location.hash, e.showId, e.id); };

@@ -11,11 +11,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, ExternalLink, EyeOff, MapPin, MoreHorizontal, Newspaper, Podcast, RefreshCw, Scale, Share2, X } from "lucide-react";
-import { StoryMoreSheet, StoryPodcastsSheet } from "./NewsStorySheets";
+import { StoryMoreSheet, StoryPodcastsSheet, prefetchStoryPods } from "./NewsStorySheets";
 import { ago } from "@shared/dailyReads";
 import { SIDE_LABEL, addBiasRead, type BiasSide, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
 import type { NewsPhoto } from "@shared/newsStoryPhotos";
 import { useNewsPhotos } from "@/lib/newsPhotos";
+import { setNewsTrimToken, useTrimmedPhoto } from "@/lib/newsPhotoTrim";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { glyphFor } from "./newsGlyphs";
 import "./newsSwipe.css";
@@ -61,10 +62,17 @@ function StoryPicture({ cluster, photo, className = "" }: { cluster: NewsCluster
       {!anyLoaded && (
         <svg className="nsf-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={g.d} /></svg>
       )}
-      {showOwn && <img src={own} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded[own] ? "is-in" : ""} onLoad={() => setLoaded((m) => ({ ...m, [own]: true }))} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
-      {showFound && <img src={found} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded[found] ? "is-in" : ""} onLoad={() => setLoaded((m) => ({ ...m, [found]: true }))} onError={() => setBad((m) => ({ ...m, [found]: true }))} />}
+      {showOwn && <TrimmedImg src={own} loaded={!!loaded[own]} onLoad={() => setLoaded((m) => ({ ...m, [own]: true }))} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
+      {showFound && <TrimmedImg src={found} loaded={!!loaded[found]} onLoad={() => setLoaded((m) => ({ ...m, [found]: true }))} onError={() => setBad((m) => ({ ...m, [found]: true }))} />}
     </div>
   );
+}
+
+/** A story's photo without the plain bands some pictures come with (lib/newsPhotoTrim.ts), so it fills the screen
+ *  edge to edge. It fades in once it's settled. */
+function TrimmedImg({ src, loaded, onLoad, onError }: { src: string; loaded: boolean; onLoad: () => void; onError: () => void }) {
+  const shown = useTrimmedPhoto(src);
+  return <img src={shown.src} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded && shown.ready ? "is-in" : ""} onLoad={onLoad} onError={onError} />;
 }
 
 /** Compare all 3 sides: how the left, the center and the right headline the story (Reels, Paper and Live). */
@@ -331,6 +339,15 @@ export default function NewsSwipeFeed({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const photoItems = useMemo(() => wanted, [wantedKey]);
   const looked = useNewsPhotos(token, photoItems);
+  useEffect(() => { setNewsTrimToken(token); }, [token]);
+  // The podcasts about the story on screen, asked for once it has stayed there a moment, so the Podcasts button opens
+  // with them ready (the owner, Jan 2, 2027: "It takes forever to get the podcast about this story").
+  const onScreen = clusters[index]?.lead;
+  useEffect(() => {
+    if (!onScreen?.title) return;
+    const t = window.setTimeout(() => prefetchStoryPods(onScreen.title, onScreen.source || "", token), 1200);
+    return () => window.clearTimeout(t);
+  }, [onScreen?.title, onScreen?.source, token]);
   const [photos, setPhotos] = useState<Record<string, NewsPhoto | null>>({});
   useEffect(() => {
     const add: Record<string, NewsPhoto | null> = {};

@@ -89,6 +89,41 @@ export const fetchPageText: FetchText = async (start: string, ask: FetchAsk = {}
   } finally { clearTimeout(timer); }
 };
 
+const IMAGE_MAX = 6_000_000;
+/** A picture for the app: https only, public hosts only (each redirect checked), an image type, at most 6 MB. */
+export async function fetchImageBytes(start: string): Promise<{ type: string; bytes: Buffer } | null> {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT);
+  try {
+    let url = start;
+    for (let hop = 0; hop < 5; hop++) {
+      let u: URL;
+      try { u = new URL(url); } catch { return null; }
+      if (u.protocol !== "https:" || !(await publicHost(u.hostname))) return null;
+      const r = await fetch(url, { redirect: "manual", signal: ctl.signal, headers: { Accept: "image/*" } });
+      if (r.status >= 300 && r.status < 400 && r.headers.get("location")) {
+        url = new URL(r.headers.get("location")!, url).toString();
+        try { await r.body?.cancel(); } catch { /* fine */ }
+        continue;
+      }
+      const type = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) { try { await r.body?.cancel(); } catch { /* fine */ } return null; }
+      const reader = r.body?.getReader();
+      if (!reader) return null;
+      const parts: Uint8Array[] = [];
+      let bytes = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > IMAGE_MAX) { try { await reader.cancel(); } catch { /* fine */ } return null; }
+        parts.push(value);
+      }
+      return { type, bytes: Buffer.concat(parts) };
+    }
+    return null;
+  } finally { clearTimeout(timer); }
+}
+
 /* ---------------- looking each story up once ---------------- */
 
 /** The settings key a story's photo is kept under. */
@@ -148,6 +183,19 @@ export function registerNewsStoryPhotoRoutes(app: Express, auth: RequestHandler,
     clearTimeout(timer);
     res.set("Cache-Control", "no-store");
     res.json({ photos: { ...photos } });
+  });
+
+  // A story's photo, read for the app so it can find plain bands baked into the picture and show only the real
+  // photo edge to edge (shared/newsPhotoTrim.ts; the owner, Jan 2, 2027: "the pic should be full screen"). Used only
+  // when the publisher's own server doesn't let the app read the picture. https, public hosts, images, at most 6 MB.
+  //   POST /api/arise-todo/news/image  { src }  ->  the image's bytes
+  app.post("/api/arise-todo/news/image", auth, async (req: any, res) => {
+    const src = typeof req.body?.src === "string" ? req.body.src.slice(0, 2000) : "";
+    const got = await fetchImageBytes(src).catch(() => null);
+    if (!got) return res.status(404).json({ message: "That picture can't be read." });
+    res.set("Content-Type", got.type);
+    res.set("Cache-Control", "private, max-age=86400");
+    res.send(got.bytes);
   });
 
   // Read more (the owner, Jan 1, 2027: "add a read more button that allows more information about the news article"):
