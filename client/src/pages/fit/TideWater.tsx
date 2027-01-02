@@ -250,21 +250,25 @@ export function TideWater({
   const dropToy = (t: ToyId) => { buzz("light"); setToy(t); setTray(null); setSheet("none"); };
   const startSwim = () => { buzz("medium"); setTray(null); setSheet("none"); setSwim(true); };
 
-  // Where the water reaches: just under the number with nothing drunk, rising to the top at the goal.
   const H = room.height || vh;
   const numberTop = safeTop + 72;
   const pill = pet.state && pet.health && !pet.state.died && (pet.health.status === "thirsty" || pet.health.status === "weak");
-  const lowSurface = numberTop + numH + 24;
-  const emptyLevel = Math.max(0.4, 1 - lowSurface / H);
-  // It rises gently at first, so the number stays in the sky for most of the day, then fills the screen at the goal.
-  const level = swim ? 1 : goalHit ? 0.985 : emptyLevel + Math.pow(Math.min(1, ml / goal), 2) * (0.985 - emptyLevel);
-  const surfaceY = H * (1 - level);
-  const wetLine = Math.max(0, surfaceY - numberTop); // the number turns white below this line
-  const headerWet = surfaceY < safeTop + 52;
   const barGap = room.bar ? room.bar + BAR_GAP : 0; // BAR_GAP points between the buttons (and sheets) and the hub's menu bar
   const ctrlBottom = room.bar ? `${barGap}px` : "calc(env(safe-area-inset-bottom, 0px) + 20px)";
   const sheetBottom = room.bar ? `${barGap}px` : "calc(env(safe-area-inset-bottom, 0px) + 12px)";
-  const avoidBottom = swim ? (room.bar || 0) + 8 : (room.bar ? barGap : 20) + ctrlH + 10;
+  const belowCtrls = room.bar ? barGap : 20; // the buttons sit this far up from the bottom
+  // Where the water reaches (the owner, Jan 2, 2027: "Water supposed to start at zero, why does zero water show the
+  // water at half"). It used to start just under the number, about 60% of the screen, with nothing drunk. Now it's
+  // the day's progress: with nothing drunk a shallow pool just above the menu bar, for the pet to swim in; it rises
+  // evenly as you drink (half the goal, about half the screen) and fills the screen at the goal.
+  const emptyLevel = Math.min(0.3, Math.max(0.12, (belowCtrls + 96) / H));
+  const level = swim ? 1 : goalHit ? 0.985 : emptyLevel + Math.min(1, ml / goal) * (0.985 - emptyLevel);
+  const surfaceY = H * (1 - level);
+  const wetLine = Math.max(0, surfaceY - numberTop); // the number turns white below this line
+  const headerWet = surfaceY < safeTop + 52;
+  // The pet keeps above the buttons while there's room for it there; in a shallow pool it swims low, behind them.
+  const roomAboveCtrls = H - (belowCtrls + ctrlH + 10) - surfaceY;
+  const avoidBottom = swim ? (room.bar || 0) + 8 : roomAboveCtrls > 150 ? belowCtrls + ctrlH + 10 : belowCtrls + 6;
 
   const ink = dark ? "#f2f7fb" : "#123247", sub = dark ? "rgba(242,247,251,.7)" : "#4f6d80";
   const sheetBg = dark ? "#13202b" : "#ffffff", sheetInk = dark ? "#f2f7fb" : "#123247", sheetSub = dark ? "rgba(242,247,251,.65)" : "#5a7587";
