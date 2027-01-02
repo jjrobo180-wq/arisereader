@@ -49,7 +49,7 @@ export function MonthPicks({ months, onChange }: { months?: readonly number[]; o
 
 /** A sheet over the store. */
 function Sheet({ title, onClose, children, testId }: { title: string; onClose: () => void; children: ReactNode; testId: string }) {
-  return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose} data-testid={testId}>
+  return <div className="kb-sheet fixed inset-0 z-[95] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose} data-testid={testId}>
     <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="flex max-h-[88%] w-full flex-col overflow-hidden rounded-t-3xl bg-[var(--st-menu)] text-[var(--st-text)] sm:max-w-[520px] sm:rounded-3xl">
       <div className="flex items-center gap-3 px-5 pb-2 pt-5"><h2 className="store-poster-type min-w-0 flex-1 text-[30px]">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className={`grid h-11 w-11 place-items-center rounded-full bg-[var(--st-field)] ${storeRing}`}><X className="h-5 w-5" strokeWidth={2.6} /></button></div>
