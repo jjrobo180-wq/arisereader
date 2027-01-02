@@ -138,7 +138,7 @@ export const SwipeFeed = forwardRef<SwipeFeedHandle, Props>(function SwipeFeed({
   // box), and each card exactly as tall as the feed, which is what a swipe moves by. Cards sized by the screen
   // (100dvh) came out a little shorter than the feed in the iPhone app, so the next card showed under this one and
   // the feed drifted as you swiped (the owner, Jan 1, 2027: "shows multiple things on one page").
-  const full = <div className="fixed inset-0 z-[450] bg-[#0d0b1a] text-white" role="dialog" aria-modal="true" aria-label={label} data-testid="swipe-feed">
+  const full = <div className="fixed inset-0 z-[450] bg-[#0d0b1a] text-white" data-clock-clear="" role="dialog" aria-modal="true" aria-label={label} data-testid="swipe-feed">
     <div ref={box} onScroll={() => scheduleSettle(140)} className={scrollerClass} style={scrollerStyle}>
       {pages.map((p, i) => <section key={i} className={slideClass} style={slideStyle}>{p}</section>)}
     </div>

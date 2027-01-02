@@ -593,6 +593,7 @@ export default function NewsSwipeFeed({
       className={`nsf-root ${fit.screen ? "nsf-screen" : "nsf-docked"}`}
       style={frameStyle}
       data-testid="news-swipe-feed"
+      data-clock-clear={fit.screen ? "" : undefined}
       data-style={style}
     >
       {topControls}

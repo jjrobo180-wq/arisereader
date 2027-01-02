@@ -167,7 +167,7 @@ export function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSav
   const onScroll = () => { const el = feedRef.current; if (el && el.clientHeight) setAt(Math.max(0, Math.min(list.length - 1, Math.round(el.scrollTop / el.clientHeight)))); };
   const tone = KINDS.find((k) => k.id === kind)?.color ?? "#7c3aed";
 
-  const screen = <div className="hsw" role="dialog" aria-modal="true" aria-label={`Today in History · ${date}`} data-testid="history-swipe"
+  const screen = <div className="hsw" data-clock-clear="" role="dialog" aria-modal="true" aria-label={`Today in History · ${date}`} data-testid="history-swipe"
     style={{ ["--hsw-bar" as string]: `${bar}px`, ["--hsw-tone" as string]: tone }}>
     <style>{HSW_CSS}</style>
     <div ref={feedRef} className="hsw-feed" onScroll={onScroll}>

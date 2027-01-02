@@ -670,6 +670,25 @@ const CHECK = (import.meta as unknown as { env?: Record<string, string> }).env?.
 /** While Spotlight's or Lilac's menu is behind the page (the page shrinking or sliding aside and back), the strip is the
  *  menu's own color the whole time, instead of whatever a moving, half-faded frame showed: the clock's strip flashed
  *  white and black while the menu opened and closed (the owner, Dec 29, 2026: "See the flashing white and black?"). */
+/** A full-screen photo feed (News, Today in history, the swipe feeds) marked data-clock-clear: the strip is always
+ *  see-through over it, so its pictures run up under the clock with its own dark shade for the clock's white text.
+ *  Measured mid-swipe, the strip missed the photo for a few frames and painted the hub's navy over it, then went back
+ *  (the owner, Jan 2, 2027, a screen recording of News: "when scrolling the very top changes colors"). */
+export function clearFeed(doc: Document = document): ReturnType<typeof measureStrip> {
+  const win = doc.defaultView || window;
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement>("[data-clock-clear]"))) {
+    const r = el.getBoundingClientRect();
+    if (r.top > 1 || r.left > 1 || r.width < win.innerWidth - 2 || r.height < win.innerHeight * 0.9) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) < 0.5) continue;
+    // Something in front of the feed at the top (a sheet, a pop-up, a page over it) takes the strip back.
+    const top = doc.elementFromPoint(win.innerWidth / 2, 2);
+    if (top && !el.contains(top)) continue;
+    return { background: "transparent", clock: { clear: [0, 0, 0, 1] }, top: { clear: [0, 0, 0, 1] } };
+  }
+  return null;
+}
+
 export function heldMenu(doc: Document = document): ReturnType<typeof measureStrip> {
   const html = doc.documentElement;
   if (!html.classList.contains("plm-spot-lift") && !html.classList.contains("plm-lilac-lift")) return null;
@@ -730,7 +749,7 @@ export function installClockStrip(): void {
       // The quick look sees only what takes taps. Soon after a change (a plugin opening, a sheet), and every so often,
       // the full look sees the decorations too; a screen where they make a difference gets it while it scrolls as well.
       let m: ReturnType<typeof measureStrip>;
-      const held = heldMenu();
+      const held = clearFeed() || heldMenu();
       // Quickly in the first moments of a change (a plugin opening), then every so often while it keeps changing (a game).
       const wait = changed && last - burstStart < 1500 ? 250 : 900;
       if (held) {

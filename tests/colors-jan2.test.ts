@@ -59,3 +59,12 @@ test("a plugin page's light colour is never painted over a hub at night, and the
   assert.match(src, /for \(const s of saved\) \{ s\.el\.style\.setProperty\("background-color", s\.color, s\.colorPri\); s\.el\.style\.setProperty\("background-image", s\.image, s\.imagePri\); \}\n\s+const page = box && window\.innerWidth < maxWidth \? findPage\(box\) : null;/);
   assert.match(src, /if \(!page \|\| !mayPaint\(color, night\)\) return;/);
 });
+
+test("full-screen photo feeds keep the strip behind the clock see-through, even mid-swipe", () => {
+  const src = read("client/src/lib/clockStrip.ts");
+  assert.match(src, /export function clearFeed\(doc: Document = document\)/);
+  assert.match(src, /const held = clearFeed\(\) \|\| heldMenu\(\);/);
+  assert.match(read("client/src/components/family-hub/NewsSwipeFeed.tsx"), /data-clock-clear=\{fit\.screen \? "" : undefined\}/);
+  assert.match(read("client/src/components/family-hub/TodayInHistory.tsx"), /<div className="hsw" data-clock-clear="" role="dialog"/);
+  assert.match(read("client/src/components/swipe/SwipeFeed.tsx"), /data-clock-clear="" role="dialog"/);
+});
