@@ -158,7 +158,7 @@ async function open(settings: any) {
 const allOn = (more: any = {}) => ({
   cards: KINDLE_CARDS.map((c) => ({ id: c.id, on: true })),
   wifi: { name: "Home", password: "hunter22", security: "WPA" }, emergency: { doctor: "Dr. Lee 555-0100", address: "12 Elm St" },
-  trash: { trash: [0], recycle: [], recycleEvery: 1 }, timers: [{ id: "tm1", label: "Bus", ends: new Date(NOW + 14 * 60_000).toISOString() }], ...more,
+  trash: { trash: [0], recycle: [], recycleEvery: 1 }, timers: [{ id: "tm1", label: "Bus", ends: new Date(Date.now() + 14 * 60_000 + 30_000).toISOString() }], ...more,
 });
 
 test("the fridge screen shows every new box, in every layout, and stays small", async () => {
@@ -168,7 +168,9 @@ test("the fridge screen shows every new box, in every layout, and stays small", 
     assert.equal(r.status, 200);
     for (const words of ["Bills due", "1 of 2 paid", "Stars", "Pizza or tacos?", "Disney", "12 days to go", "Save for a boat", "Meals", "Wi-Fi at Grandma", "41&deg;", "Read 20 minutes", "Brush teeth",
       "Water", "On this day in 1959", "Quote of the day", "Big storm heads east", "How bees talk", "Cooking tonight", "Word of the day", "Guest Wi-Fi", "hunter22", "<svg viewBox", "In an emergency", "Dr. Lee",
-      "Chore chart", "Message board", "Soccer moved to 4", "Bus", "14 min", "Beach day", "/kindle/photo?id=p1.m1", "Trash goes out tomorrow", "5 pts"]) assert.ok(r.text.includes(words), `shows ${words}`);
+      "Chore chart", "Message board", "Soccer moved to 4", "Bus", "Beach day", "/kindle/photo?id=p1.m1", "Trash goes out tomorrow", "5 pts"]) assert.ok(r.text.includes(words), `shows ${words}`);
+    // The timer's minutes left depend on the test's clock; a running timer shows "N min" (or "N h N min") under its name.
+    if (r.text.includes("Bus")) assert.match(r.text, /Bus<\/div><div class="big"[^>]*>\d+ (h \d+ )?min</, "shows the minutes left");
     assert.ok(!r.text.includes("SECRET LOCKED"), "a locked hub note never shows");
     assert.match(r.text, /data-every="60"/, "a running timer refreshes the screen every minute");
     assert.ok(Buffer.byteLength(r.text) < 60_000, `everything on is ${Buffer.byteLength(r.text)} bytes`);
