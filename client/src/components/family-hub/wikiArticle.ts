@@ -119,12 +119,19 @@ export function articleBlocks(html: string, pieceMax = 520, skipImage?: string):
 const cache = new Map<string, Promise<Block[] | null>>();
 /** An article's blocks, fetched once per visit. */
 export function loadArticle(title: string, skipImage?: string): Promise<Block[] | null> {
-  let p = cache.get(title);
+  const key = `${title}\u0000${skipImage || ""}`;
+  let p = cache.get(key);
   if (!p) {
-    p = fetch(articleUrl(title)).then((r) => (r.ok ? r.json() : null)).then((j) => (typeof j?.parse?.text === "string" ? articleBlocks(j.parse.text, 520, skipImage) : null)).catch(() => null);
-    p.then((b) => { if (!b) cache.delete(title); });
+    p = fetch(articleUrl(title))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const html = typeof j?.parse?.text === "string" ? j.parse.text : typeof j?.parse?.text?.["*"] === "string" ? j.parse.text["*"] : "";
+        return html ? articleBlocks(html, 520, skipImage) : null;
+      })
+      .catch(() => null);
+    p.then((b) => { if (!b) cache.delete(key); });
     if (cache.size > 80) cache.delete(cache.keys().next().value as string);
-    cache.set(title, p);
+    cache.set(key, p);
   }
   return p;
 }

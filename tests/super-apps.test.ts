@@ -32,8 +32,8 @@ test("four apps, each a LifeHub section with known, ordered pages", () => {
 
 test("the pages showing: fixed ones always, the pick or the defaults, in the app's own order", () => {
   const pod = superAppOf("podster")!;
-  assert.deepEqual(superPagesFor(pod, undefined), ["home", "feed", "now", "live", "library"]);
-  assert.deepEqual(superPagesFor(pod, ["library", "now", "nope", "now"]), ["home", "now", "library"], "home can't be taken off; order is the app's");
+  assert.deepEqual(superPagesFor(pod, undefined), ["home", "modes", "feed", "now", "live", "library"]);
+  assert.deepEqual(superPagesFor(pod, ["library", "now", "nope", "now"]), ["home", "modes", "now", "library"], "home and modes can't be taken off; order is the app's");
   assert.deepEqual(superPagesFor(pod, []), superPagesFor(pod, undefined), "nothing picked is the defaults");
   const notes = superAppOf("arisenotes")!;
   assert.deepEqual(superPagesFor(notes, ["settings"]), ["pages", "settings"]);

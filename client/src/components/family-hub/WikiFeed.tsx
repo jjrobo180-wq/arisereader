@@ -77,6 +77,7 @@ export const modeKey = (m: FeedMode) => (m.kind === "you" ? "you" : m.kind === "
 function useFeed(profileRef: MutableRefObject<WikiProfile | null>, student: boolean, onSearched: (q: string, top: string | null) => void) {
   const [cards, setCards] = useState<WikiCard[]>([]);
   const [mode, setModeState] = useState<FeedMode>({ kind: "you" });
+  const [error, setError] = useState(false);
   const modeRef = useRef<FeedMode>(mode);
   const pool = useRef<WikiCard[]>([]);
   const inFeed = useRef(new Set<string>());
@@ -160,6 +161,7 @@ function useFeed(profileRef: MutableRefObject<WikiProfile | null>, student: bool
     const g = gen.current;
     if (busy.current === g + 1) return;
     busy.current = g + 1;
+    setError(false);
     try {
       const m = modeRef.current;
       let out = m.kind === "you" ? await forYou(want) : await focused(m);
@@ -169,31 +171,36 @@ function useFeed(profileRef: MutableRefObject<WikiProfile | null>, student: bool
       if (g !== gen.current) return;
       for (const c of out) inFeed.current.add(c.title);
       if (out.length) setCards((cs) => [...cs, ...out]);
+      else if (!inFeed.current.size) setError(true);
+    } catch {
+      if (g === gen.current && !inFeed.current.size) setError(true);
     } finally { if (busy.current === g + 1) busy.current = 0; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [student]);
   const setMode = useCallback((m: FeedMode) => {
     gen.current++; busy.current = 0;
-    modeRef.current = m; setModeState(m);
+    modeRef.current = m; setModeState(m); setError(false);
     setCards([]); pool.current = []; inFeed.current = new Set(); page.current = 0; anchor.current = null;
     // After this render, so a profile set in the same tap (picks, a search) is what the first batch uses.
     window.setTimeout(() => void more(8), 0);
   }, [more]);
-  /** A tapped link: that article as the card right after the one it was on (moved there if it's already in the feed). */
-  const insertLinked = useCallback(async (afterTitle: string, title: string): Promise<boolean> => {
+  /** A tapped link: inserts that article right after `afterTitle` and returns its exact index. */
+  const insertLinked = useCallback(async (afterTitle: string, title: string): Promise<number | null> => {
     const p = profileRef.current ?? newProfile();
     const [card] = toCards(await getJson(titlesUrl([title])), "seed", afterTitle, { seen: [], nope: p.nope, matureOff: student ? false : p.matureOff }, 0);
-    if (!card) return false;
+    if (!card) return null;
     card.linkedFrom = afterTitle;
     inFeed.current.add(card.title);
+    let insertAt = 0;
     setCards((cs) => {
       const rest = cs.filter((x) => x.title !== card.title);
       const i = rest.findIndex((x) => x.title === afterTitle);
-      return [...rest.slice(0, i + 1), card, ...rest.slice(i + 1)];
+      insertAt = i >= 0 ? i + 1 : 0;
+      return [...rest.slice(0, insertAt), card, ...rest.slice(insertAt)];
     });
-    return true;
+    return insertAt;
   }, [profileRef, student]);
-  return { cards, more, mode, setMode, insertLinked };
+  return { cards, more, mode, setMode, insertLinked, error };
 }
 
 /** Comments on an article, in a sheet from the bottom. */
@@ -288,9 +295,48 @@ function PageBlocks({ blocks }: { blocks: Block[] }) {
     : <p key={i} dangerouslySetInnerHTML={{ __html: b.html }} />)}</>;
 }
 
+/** Full-article vertical reader sheet (opens on "Read article" so vertical swipe stays smooth like Trailers). */
+function ArticleSheet({ c, blocks, onClose, onLink, onSave, saved, onShare }: {
+  c: WikiCard; blocks: Block[] | null | undefined; onClose: () => void; onLink: (title: string) => void;
+  onSave: () => void; saved: boolean; onShare: () => void;
+}) {
+  const onTap = (e: ReactMouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a[data-wiki]");
+    if (a) { e.preventDefault(); e.stopPropagation(); tap(); onClose(); onLink(a.getAttribute("data-wiki") || ""); }
+  };
+  return <div className="fixed inset-0 kb-sheet z-[535] flex items-end justify-center bg-black/60 backdrop-blur-sm" onClick={onClose} role="dialog" aria-modal="true" aria-label={c.title}>
+    <div onClick={(e) => e.stopPropagation()} className="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-[#141226] text-white shadow-2xl">
+      <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 pb-3 pt-4">
+        <div className="min-w-0">
+          <h3 className="text-[21px] font-black leading-tight text-white [overflow-wrap:anywhere]">{c.title}</h3>
+          {c.description && <p className="mt-0.5 text-[13px] font-semibold text-white/60">{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close article" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10"><X size={18} /></button>
+      </div>
+      <div onClick={onTap} className="wk-text flex-1 overflow-y-auto px-5 py-4" style={{ WebkitOverflowScrolling: "touch" }}>
+        {c.image && <figure className="mb-4"><img src={c.image} alt={c.title} className="max-h-[36dvh] w-full rounded-2xl object-contain bg-black/30" /></figure>}
+        {blocks === undefined ? <p className="flex items-center gap-2 py-8 text-sm text-white/60"><Loader2 size={16} className="animate-spin" />Loading full article…</p>
+          : blocks && blocks.length > 0 ? <PageBlocks blocks={blocks} />
+          : <p>{c.extract}</p>}
+        <p className="mt-6 border-t border-white/10 pt-3 text-[12px] text-white/50">Text from Wikipedia (CC BY-SA 4.0).</p>
+      </div>
+      <div className="flex gap-2 border-t border-white/10 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        <button type="button" onClick={onSave} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-[14px] font-bold">
+          <Bookmark size={16} className={saved ? "fill-[#fbbf24] text-[#fbbf24]" : ""} />{saved ? "Saved" : "Save"}
+        </button>
+        <button type="button" onClick={onShare} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-white/10 text-[14px] font-bold">
+          <Share2 size={16} />Share
+        </button>
+        <button type="button" onClick={onClose} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#6e5ae0] text-[14px] font-extrabold text-white">Done</button>
+      </div>
+    </div>
+  </div>;
+}
+
 /**
- * One article as cards: the first has its picture, title and opening; swipe right for the next page of it, and the
- * next, to the end. Every link opens that article as the next card (onLink). Swipe up and down for other articles.
+ * One full-screen Wikipedia card in the exact Movie & Show Trailers vertical scroll layout (no nested horizontal
+ * scroller fighting vertical swipes on iPhone). Tap "Read article" for the full scrolling article sheet; every
+ * link opens that article as the next card in the feed.
  */
 function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment, onShare, onNope, onLink, onPage }: {
   c: WikiCard; liked: boolean; saved: boolean; stats?: Stats; active: boolean; near: boolean;
@@ -298,52 +344,24 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
 }) {
   const [burst, setBurst] = useState(0);
   const [blocks, setBlocks] = useState<Block[] | null | undefined>(undefined);
-  const [page, setPage] = useState(0);
-  const scroller = useRef<HTMLDivElement>(null);
+  const [reading, setReading] = useState(false);
   const lastTap = useRef(0);
   const { w, h } = useScreen();
+
   useEffect(() => {
     if (!(active || near) || blocks !== undefined) return;
     let live = true;
     void loadArticle(c.title, c.image).then((b) => { if (live) setBlocks(b); });
     return () => { live = false; };
   }, [active, near, c.title, c.image, blocks]);
-  // How the picture shows (Nov 29, 2026: a small picture blown up across a big screen looked blurry and broken):
-  // big and wide pictures go edge to edge on a phone, small or tall ones sit in a frame; on a computer the picture
-  // takes the left side and the article the right.
+
+  // Preserve portrait vs landscape framing: wide/large images go edge-to-edge, smaller/tall portraits sit cleanly framed.
   const wide = w >= 900;
   const tall = !!c.image && (c.imageH ?? 0) > (c.imageW ?? 1) * 1.05;
   const bigPic = !!c.image && (c.imageW ?? 0) >= 520 && !tall;
-  const framed = !!c.image && !bigPic;
-  // Text column: the screen less the side rail, at most a comfortable reading width.
-  const textW = wide ? Math.min(Math.round(w * 0.46), 620) : Math.min(w - 104, 600);
-  const heroH = !c.image || wide ? 0 : bigPic ? Math.round(h * 0.3) : 170;
-  const titleH = c.title.length > 28 ? 150 : 120;
-  // Bigger type on a computer (19px, not 17px) fits fewer words a page.
-  const k = wide ? 0.88 : 1;
-  const firstBudget = budgetFor(textW * k, (wide ? h - titleH - 300 : h - heroH - titleH - (c.image ? (framed ? 190 : 110) : 200)) * k);
-  const budget = budgetFor(textW * k, (h - 215) * k);
-  const pages = useMemo(() => {
-    if (!blocks?.length) return null;
-    return paginate(blocks, firstBudget, budget);
-  }, [blocks, firstBudget, budget]);
-  const count = pages?.length ?? 1;
-  const go = (to: number) => { const el = scroller.current; if (el) el.scrollTo({ left: Math.max(0, Math.min(count - 1, to)) * el.clientWidth, behavior: "smooth" }); };
-  useEffect(() => {
-    if (!active) return;
-    const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.("input,textarea")) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); go(page + 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); go(page - 1); }
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
-  const onScroll = () => {
-    const el = scroller.current;
-    if (!el) return;
-    const p = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
-    if (p !== page) { setPage(p); onPage(p, count); }
-  };
+  const heroH = !c.image || wide ? 0 : bigPic ? Math.round(h * 0.42) : Math.round(Math.min(260, h * 0.34));
+  const count = useMemo(() => (blocks?.length ? paginate(blocks, 600, 600).length : 1), [blocks]);
+
   const tapped = (e: ReactMouseEvent) => {
     const a = (e.target as HTMLElement).closest("a[data-wiki]");
     if (a) { e.preventDefault(); e.stopPropagation(); tap(); onLink(a.getAttribute("data-wiki") || ""); return; }
@@ -351,76 +369,65 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
     if (t - lastTap.current < 300) { if (!liked) onLike(); setBurst((b) => b + 1); lastTap.current = 0; }
     else lastTap.current = t;
   };
+  const openReader = (e?: ReactMouseEvent) => {
+    e?.stopPropagation();
+    setReading(true);
+    onPage(1, Math.max(2, count));
+  };
+
   const from = c.linkedFrom ? `From ${c.linkedFrom}` : c.from === c.title ? "Your pick" : `${laneLabel[c.lane]}${(c.lane === "seed" || c.lane === "search") && c.from ? ` · ${subLabel(c.from)}` : c.lane === "topic" && c.from ? ` · ${TOPICS.find((t) => t.id === c.from)?.label ?? ""}` : ""}`;
-  const pad = "pl-5 pr-[84px] sm:pl-8";
   const bg = GRADIENTS[hash(c.title) % GRADIENTS.length];
+  const opening = blocks?.[0]?.kind === "p" ? blocks[0].html : "";
 
-  const head = <>
-    <p className="mb-3 inline-flex max-w-full items-center gap-1.5 truncate text-[11px] font-bold uppercase tracking-[.14em] text-[#c9bdf5]"><Sparkles size={12} className="shrink-0" /><span className="truncate">{from}</span></p>
-    <h2 className={`font-black leading-[1.02] tracking-[-0.02em] text-white [overflow-wrap:anywhere] ${wide ? "text-[46px]" : "text-[32px]"}`}>{c.title}</h2>
-    {c.description && <p className={`mt-2 font-semibold text-white/55 ${wide ? "text-[16px]" : "text-[14px]"}`}>{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
-    <div className={`mt-4 h-px w-12 bg-white/25`} />
-    <div className={`wk-text mt-4 ${wide ? "wk-wide" : ""}`}>
-      {pages ? <PageBlocks blocks={pages[0]} /> : <p className="line-clamp-[9]">{c.extract.replace(/\n/g, " ")}</p>}
-    </div>
-  </>;
-
-  return <div className="relative h-full w-full select-none overflow-hidden bg-[#100e1c]" data-testid="wiki-card">
-    {/* A soft wash of the picture (or the card's colors) behind every page. */}
-    {c.image ? <img src={c.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-[.16] blur-[90px] saturate-150" loading="lazy" />
-      : <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 ${bg}`} />}
-    <div ref={scroller} onScroll={onScroll} onClick={tapped} className="absolute inset-0 flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="wiki-pages">
-      {/* Page 1: picture, title, the opening. */}
-      <section className="relative h-full w-full shrink-0 snap-start snap-always" aria-label={`${c.title}, page 1 of ${count}`}>
-        {wide ? <div className="mx-auto flex h-full max-w-[1180px] items-center gap-12 pl-10 pr-[104px]">
-          {c.image && <div className="flex h-full w-[40%] shrink-0 items-center justify-center py-24">
-            <img src={c.image} alt={c.title} className={`rounded-[22px] shadow-[0_30px_60px_-20px_rgba(0,0,0,.7)] ${bigPic ? "max-h-full w-full object-cover" : "max-h-[60vh] max-w-full object-contain"}`} style={bigPic ? { aspectRatio: `${c.imageW ?? 4} / ${c.imageH ?? 3}` } : { width: Math.min(360, (c.imageW ?? 300) * 1.4) }} loading={active ? "eager" : "lazy"} draggable={false} />
-          </div>}
-          <div className={`min-w-0 ${c.image ? "flex-1" : "mx-auto max-w-[680px]"}`}>{head}</div>
-        </div> : <>
-          {bigPic ? <div className="relative w-full overflow-hidden" style={{ height: heroH + 56 }}>
-            <img src={c.image} alt={c.title} className="h-full w-full object-cover" loading={active ? "eager" : "lazy"} draggable={false} />
-            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-[#100e1c]" />
-          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(var(--sat,env(safe-area-inset-top))+4rem))]" style={{ minHeight: heroH + 76 }}>
-            <img src={c.image} alt={c.title} className="h-[150px] max-w-[70%] rounded-2xl object-cover shadow-[0_20px_40px_-14px_rgba(0,0,0,.8)] ring-1 ring-white/10" loading={active ? "eager" : "lazy"} draggable={false} />
-          </div> : <div style={{ height: 96 }} />}
-          <div className={`relative mx-auto max-w-[700px] ${pad} ${bigPic ? "-mt-14" : framed ? "mt-4" : ""}`}>{head}</div>
-        </>}
-      </section>
-      {/* The rest of the article, a page per card. */}
-      {pages?.slice(1).map((blocks, i) => <section key={i} className="relative h-full w-full shrink-0 snap-start snap-always" aria-label={`${c.title}, page ${i + 2} of ${count}`}>
-        <div className={`mx-auto h-full ${pad} pt-[max(5.5rem,calc(var(--sat,env(safe-area-inset-top))+4.5rem))]`} style={{ maxWidth: wide ? textW + 120 : 700 }}>
-          <p className="mb-3 truncate text-[12px] font-extrabold uppercase tracking-[.12em] text-white/45">{c.title}</p>
-          <div className={`wk-text ${wide ? "wk-wide" : ""}`}><PageBlocks blocks={blocks} /></div>
-          {i + 2 === count && <div className="mt-6 border-t border-white/10 pt-4">
-            <p className="text-[15px] font-extrabold text-white">That's the whole article.</p>
-            <p className="mt-1 text-[13px] text-white/55">Swipe up for the next one. Text from Wikipedia (CC BY-SA 4.0).</p>
-          </div>}
+  return <div className="relative h-full w-full select-none overflow-hidden bg-[#0b0b12]" onClick={tapped} data-testid="wiki-card">
+    {/* Full-bleed background visual matching Trailers */}
+    {c.image && bigPic ? (
+      <img src={c.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-90" loading={active ? "eager" : "lazy"} draggable={false} />
+    ) : c.image ? (
+      <>
+        <img src={c.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-30 blur-[70px] saturate-150" loading="lazy" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center pt-[max(4.75rem,calc(var(--sat,env(safe-area-inset-top))+4rem))]" style={{ minHeight: heroH + 76 }}>
+          <img src={c.image} alt={c.title} className="max-h-[42dvh] w-auto max-w-[78%] rounded-2xl object-contain shadow-[0_24px_60px_-16px_rgba(0,0,0,.85)] ring-1 ring-white/15" style={{ height: wide ? Math.min(420, h * 0.56) : Math.min(300, h * 0.36) }} loading={active ? "eager" : "lazy"} draggable={false} />
         </div>
-      </section>)}
-    </div>
+      </>
+    ) : (
+      <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-80 ${bg}`} />
+    )}
+
+    {/* Exact Trailers dark scrim so text pops sharply */}
+    <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.6)_0%,rgba(0,0,0,.05)_24%,rgba(0,0,0,.18)_44%,rgba(0,0,0,.88)_74%,rgba(0,0,0,.97)_100%)]" />
 
     {burst > 0 && <Heart key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-28 w-28 -translate-x-1/2 -translate-y-1/2 animate-[wvpop_.8s_ease-out_forwards] fill-[#ff3b6b] text-[#ff3b6b] drop-shadow-2xl" />}
 
-    {/* Where you are in the article, and the nudge to keep going. */}
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-center gap-3 pb-[max(1rem,calc(env(safe-area-inset-bottom)+.6rem))] pr-16">
-      {count > 1 && page === 0 && blocks !== undefined && <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[12px] font-extrabold text-white backdrop-blur">Swipe to keep reading<ChevronUp size={14} className="rotate-90" /></span>}
-      {count > 1 && page > 0 && <span className="rounded-full bg-black/40 px-3 py-1.5 text-[12px] font-extrabold tabular-nums text-white/85 backdrop-blur">{page + 1} / {count}</span>}
-      {blocks === undefined && active && <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-white/50"><Loader2 size={13} className="animate-spin" />Loading the article</span>}
-    </div>
-    <div className="absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#100e1c] to-transparent pointer-events-none" />
-
-    {/* On a computer: arrows to turn pages. */}
-    {count > 1 && page > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); go(page - 1); }} aria-label="Previous page" className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:flex"><ChevronUp size={20} className="-rotate-90" /></button>}
-    {count > 1 && page < count - 1 && <button type="button" onClick={(e) => { e.stopPropagation(); go(page + 1); }} aria-label="Next page" className="absolute right-[76px] top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:flex"><ChevronUp size={20} className="rotate-90" /></button>}
-
-    <div className="absolute bottom-0 right-2 z-10 flex flex-col items-center gap-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+3.4rem))]">
-      <RailButton label={liked ? "Unlike" : "Like"} on={liked} count={short((stats?.likes ?? 0))} onClick={onLike} testId="wiki-like"><Heart size={24} className={liked ? "fill-[#ff3b6b] text-[#ff3b6b]" : ""} /></RailButton>
+    {/* Right action rail matching Trailers placement */}
+    <div className="absolute bottom-[max(6.5rem,calc(env(safe-area-inset-bottom)+5.5rem))] right-2.5 z-20 flex flex-col items-center gap-3.5">
+      <RailButton label={liked ? "Unlike" : "Like"} on={liked} count={short(stats?.likes ?? 0)} onClick={onLike} testId="wiki-like"><Heart size={24} className={liked ? "fill-[#ff3b6b] text-[#ff3b6b]" : ""} /></RailButton>
       <RailButton label="Comments" count={short(stats?.comments ?? 0)} onClick={onComment}><MessageCircle size={24} /></RailButton>
       <RailButton label={saved ? "Remove from saved" : "Save"} on={saved} onClick={onSave} testId="wiki-save"><Bookmark size={23} className={saved ? "fill-[#fbbf24] text-[#fbbf24]" : ""} /></RailButton>
       <RailButton label="Share" count={short(stats?.shares ?? 0)} onClick={onShare}><Share2 size={22} /></RailButton>
       <RailButton label="Not for me" onClick={onNope}><EyeOff size={21} /></RailButton>
     </div>
+
+    {/* Bottom editorial overlay matching Trailers */}
+    <div className="absolute bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))] left-4 right-[5.25rem] z-20 flex max-w-2xl flex-col gap-2 text-white sm:left-8">
+      <span className="inline-flex max-w-full self-start items-center gap-1.5 rounded-full border border-violet-300/40 bg-violet-500/25 px-2.5 py-1 text-[11px] font-bold text-violet-100 backdrop-blur">
+        <Sparkles size={12} className="shrink-0" /><span className="truncate">{from}</span>
+      </span>
+      <h2 className={`font-black leading-[1.05] tracking-[-0.02em] text-white [overflow-wrap:anywhere] [text-wrap:balance] ${wide ? "text-[42px]" : "text-[30px]"}`}>{c.title}</h2>
+      {c.description && <p className="text-[13px] font-semibold text-white/75">{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
+      <div className="wk-text line-clamp-4 text-[15px] leading-snug text-white/90">
+        {opening ? <p dangerouslySetInnerHTML={{ __html: opening }} /> : <p>{c.extract.replace(/\n/g, " ")}</p>}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <button type="button" onClick={openReader} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#6e5ae0] px-4 text-[14px] font-extrabold text-white shadow-lg hover:bg-[#5948c8]" data-testid="wiki-read-more">
+          Read article<ChevronUp size={15} className="rotate-90" />
+        </button>
+        {blocks === undefined && active && <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2 text-[12px] font-bold text-white/80 backdrop-blur"><Loader2 size={13} className="animate-spin" />Loading</span>}
+        {count > 1 && blocks !== undefined && <span className="inline-flex items-center rounded-xl bg-white/15 px-3 py-2 text-[12px] font-bold text-white/85 backdrop-blur">{count} sections</span>}
+      </div>
+    </div>
+
+    {reading && <ArticleSheet c={c} blocks={blocks} onClose={() => setReading(false)} onLink={onLink} onSave={onSave} saved={saved} onShare={onShare} />}
   </div>;
 }
 
@@ -515,7 +522,7 @@ function useShelfInfo(titles: string[]) {
 export default function WikiFeed({ say, token, student = false, userId }: Props) {
   const { profile, setProfile, ref, auth } = useProfile(token, userId, student);
   const onSearched = useCallback((q: string, top: string | null) => setProfile((p) => learnSearch(p ?? newProfile(), q, top)), [setProfile]);
-  const { cards, more, mode, setMode, insertLinked } = useFeed(ref, student, onSearched);
+  const { cards, more, mode, setMode, insertLinked, error: feedError } = useFeed(ref, student, onSearched);
   const front = useFront(!student && !!profile?.matureOff);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
@@ -618,8 +625,8 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const openLink = async (c: WikiCard, title: string) => {
     if (!title || title === c.title) return;
     signal(c, "link");
-    const i = cards.findIndex((x) => x.title === c.title);
-    if (await insertLinked(c.title, title)) window.setTimeout(() => feedRef.current?.goTo(i + 1), 60);
+    const insertAt = await insertLinked(c.title, title);
+    if (insertAt !== null) window.setTimeout(() => feedRef.current?.goTo(insertAt), 60);
     else say(student ? "That article isn't available here." : "Couldn't open that one. Check your connection.");
   };
   const nope = (c: WikiCard) => { acted.current.add(c.title); signal(c, "nope"); say("Got it, less like that."); feedRef.current?.next(); };
@@ -627,7 +634,17 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const fromCard = (title: string): WikiCard => cards.find((c) => c.title === title) ?? { title, description: "", extract: "", url: pageUrl(title), lane: "explore" };
   const pages: ReactNode[] = cards.map((c, i) => <Card key={c.title} c={c} active={i === index} near={Math.abs(i - index) === 1} liked={!!profile?.liked.includes(c.title)} saved={!!profile?.saved.some((s) => s.title === c.title)} stats={stats[c.title]}
     onLike={() => like(c)} onSave={() => save(c)} onComment={() => setCommenting(c.title)} onShare={() => void share(c)} onNope={() => nope(c)} onLink={(t) => void openLink(c, t)} onPage={(pg) => onPage(c, pg)} />);
-  if (open && !cards.length) pages.push(<div key="loading" className="flex h-full items-center justify-center gap-2 text-white/70"><Loader2 className="animate-spin" size={20} />{mode.kind === "search" ? `Finding "${mode.q}"…` : "Finding articles for you…"}</div>);
+  if (open && !cards.length) {
+    pages.push(feedError ? (
+      <div key="error" className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-white">
+        <p className="text-base font-extrabold">Couldn't load Wikipedia right now</p>
+        <p className="text-sm text-white/65">Check your connection and try again.</p>
+        <button type="button" onClick={() => void more(8)} className="min-h-11 rounded-xl bg-[#6e5ae0] px-5 text-sm font-bold text-white">Try again</button>
+      </div>
+    ) : (
+      <div key="loading" className="flex h-full items-center justify-center gap-2 text-white/70"><Loader2 className="animate-spin" size={20} />{mode.kind === "search" ? `Finding "${mode.q}"…` : "Finding articles for you…"}</div>
+    ));
+  }
 
   const onboarding = !profile || (profile.n === 0 && !Object.keys(profile.topics).length && !profile.seeds.length);
   const shelf = useShelfInfo(tab === "saved" ? (profile?.saved ?? []).map((x) => x.title) : (profile?.liked ?? []));

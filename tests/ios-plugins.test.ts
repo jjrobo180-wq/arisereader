@@ -248,13 +248,16 @@ test("14 Breathing & Meditation, layout C: courses and breathing as big calm car
 });
 
 test("15 Night Clock & Sleep Sounds, D and C: sounds you mix, up to three at their own volume, and the dim red night clock", async () => {
-  const { toggleSound, cleanMix, mixName, stopsIn, MAX_MIX } = await import("../shared/sleepMix");
+  const { toggleSound, cleanMix, mixName, stopsIn, MAX_MIX, SLEEP_SOUNDS } = await import("../shared/sleepMix");
   let m = toggleSound({}, "rain").mix; m = toggleSound(m, "fan").mix; m = toggleSound(m, "brown").mix;
-  assert.equal(Object.keys(m).length, MAX_MIX);
-  assert.equal(toggleSound(m, "ocean").full, true, "a fourth sound is refused");
-  assert.equal(mixName(m), "Rain + Box fan + Brown noise");
-  assert.deepEqual(toggleSound(m, "fan").mix, { rain: 60, brown: 60 });
-  assert.deepEqual(cleanMix({ rain: 40, ocean: 200, fan: "x", thunder: 10 }), { rain: 40, thunder: 10 });
+  assert.ok(SLEEP_SOUNDS.length >= 16, "expanded sound library");
+  assert.ok(MAX_MIX > 3, "allows more than 3 sounds at once");
+  assert.equal(toggleSound(m, "ocean").full, false, "a fourth sound is allowed");
+  m = toggleSound(m, "ocean").mix;
+  assert.equal(Object.keys(m).length, 4);
+  assert.equal(mixName(m), "Rain + Ocean + Box fan + Brown noise");
+  assert.deepEqual(toggleSound(m, "fan").mix, { rain: 60, ocean: 60, brown: 60 });
+  assert.deepEqual(cleanMix({ rain: 40, ocean: 200, fan: "x", thunder: 10, fire: 55 }), { rain: 40, thunder: 10, fire: 55 });
   assert.equal(stopsIn(Date.now() + 38 * 60_000 - 1000), "stops in 38 min");
   const src = readFileSync("client/src/components/night/NightClockApp.tsx", "utf8");
   assert.match(src, /<h1[^>]*>Night Clock &amp; Sleep Sounds<\/h1>/);
@@ -291,7 +294,7 @@ test("19 Today in History, C and A: one story at a time as a full Wikipedia pict
   const src = read("client/src/components/family-hub/TodayInHistory.tsx");
   assert.match(src, /useReadView\("history", family, setFamily, "swipe"\)/, "Swipe (C) is the main page");
   for (const id of ["history-swipe", "history-story", "history-save", "history-list", "history-day", "history-surprise"]) assert.ok(src.includes(id), id);
-  assert.match(src, /scroll-snap-type:y mandatory/, "swipe up for the next");
+  assert.match(src, /<SwipeFeed\b|scroll-snap-type:y mandatory/, "swipe up for the next");
 });
 
 test("HIIT & Intervals C and Running & Trails B (Jan 1, 2027)", async () => {

@@ -12,7 +12,7 @@ import { ImportView } from "./Import";
 import { ArrowDownToLine } from "lucide-react";
 import { Briefcase, GraduationCap } from "lucide-react";
 import { AccountSheet } from "./Account";
-import { Bell, BookOpen, Check, LogOut, PlusCircle, ShieldCheck, Zap, Moon, Sun, UserCircle, Clock, Heart, Home as HomeIcon, Library, Loader2, Menu, Monitor, MessageCircle, Mic, MoreVertical, Radio as RadioIcon, Music as MusicIcon, Search, Sparkles, GalleryVertical, ThumbsUp, Users, X, Pause, Play } from "lucide-react";
+import { Bell, BookOpen, Check, ListMusic, LogOut, PlusCircle, ShieldCheck, Zap, Moon, Sun, UserCircle, Clock, Heart, Home as HomeIcon, Library, Loader2, Menu, Monitor, MessageCircle, Mic, MoreVertical, Radio as RadioIcon, Music as MusicIcon, Search, Sparkles, GalleryVertical, ThumbsUp, Users, X, Pause, Play } from "lucide-react";
 import { NewsStationsView, RadioBar, RadioView, type Station } from "./Radio";
 import { NEWS_RADIO_ID, NEWS_RADIO_NAME } from "../client/src/components/family-hub/earshot/newsRadio";
 import { MusicBar, MusicView, type Listening } from "./Music";
@@ -30,7 +30,7 @@ import { WikiMini, WikiView } from "./Wiki";
 import { SmartDownloads, setSmartDownloads, smartDownloadsOn } from "./smartDownloads";
 
 type Api = (path: string, init?: { method?: string; body?: unknown }) => Promise<any>;
-export type View = { kind: "home" } | { kind: "search"; q: string } | { kind: "liked" } | { kind: "later" } | { kind: "radio" } | { kind: "music" } | { kind: "books" } | { kind: "book"; id: string } | { kind: "party"; id: string } | { kind: "mode"; id: string } | { kind: "live" } | { kind: "now" } | { kind: "newsstations" } | { kind: "standup" } | { kind: "study" } | { kind: "meeting" } | { kind: "import" } | { kind: "clips" } | { kind: "watch"; showId: string; episodeId: string } | { kind: "wiki" };
+export type View = { kind: "home" } | { kind: "modes" } | { kind: "search"; q: string } | { kind: "liked" } | { kind: "later" } | { kind: "radio" } | { kind: "music" } | { kind: "books" } | { kind: "book"; id: string } | { kind: "party"; id: string } | { kind: "mode"; id: string } | { kind: "live" } | { kind: "now" } | { kind: "newsstations" } | { kind: "standup" } | { kind: "study" } | { kind: "meeting" } | { kind: "import" } | { kind: "clips" } | { kind: "watch"; showId: string; episodeId: string } | { kind: "wiki" };
 
 const DEFAULT_GENRES = ["comedy", "news", "science", "tech", "truecrime", "history", "business", "culture"];
 const ACCENT = "#ff6a1f";
@@ -70,6 +70,7 @@ function parseHash(): View {
   if (a === "wiki") return { kind: "wiki" };
   // Clips was taken out of Podster (October 2026); old links open the home page.
   if (a === "party" && /^(new|[A-Za-z0-9_-]{6,20})$/.test(b || "")) return { kind: "party", id: b };
+  if (a === "modes") return { kind: "modes" };
   if (a === "mode" && /^[a-z0-9-]{1,30}$/.test(b || "")) return { kind: "mode", id: b };
   return { kind: "home" };
 }
@@ -535,6 +536,7 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
   );
   const menuBody = <>
       {navItem("Home", <HomeIcon size={22} strokeWidth={1.8} />, view.kind === "home", () => { setChip("all"); go({ kind: "home" }); })}
+      {navItem("Pod modes", <ListMusic size={22} strokeWidth={1.8} />, view.kind === "modes" || view.kind === "mode", () => go({ kind: "modes" }))}
       {navItem("Swipe feed",<GalleryVertical size={22} strokeWidth={1.8} />, false, () => onOpenFeed())}
       {navItem("Open Mic", <Mic size={22} strokeWidth={1.8} />, false, () => onOpenFeed(undefined, "openmic"))}
       {navItem("Social", <MessageCircle size={22} strokeWidth={1.8} />, false, () => onOpenFeed(undefined, "social"))}
@@ -601,8 +603,12 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
     content = <div className="flex justify-center py-32"><Loader2 className="animate-spin text-[#606060]" size={28} /></div>;
   } else if (view.kind === "search") {
     content = <SearchPage key={view.q} q={view.q} api={api} ex={ex} onOpen={openEp} onMore={setAddTo} hidden={hidden} onSearch={(n) => { setQ(n); go({ kind: "search", q: n }); }} />;
+  } else if (view.kind === "modes") {
+    content = <div className="min-w-0 flex-1 px-4 pb-16 pt-4 sm:px-6">
+      <ModesRow quiet={!!embed} es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />
+    </div>;
   } else if (view.kind === "mode") {
-    content = <ModePage es={es} id={view.id} update={update} say={say} onBack={() => go({ kind: "home" })} api={api} ex={ex} onPlay={(index, order) => onOpenFeed(undefined, undefined, { id: view.id, index, order })} />;
+    content = <ModePage es={es} id={view.id} update={update} say={say} onBack={() => go({ kind: "modes" })} api={api} ex={ex} onPlay={(index, order) => onOpenFeed(undefined, undefined, { id: view.id, index, order })} />;
   } else if (view.kind === "party") {
     content = <PartyRoom key="party" room={view.id} api={api} wsBase={liveBase} device={device} nickname={nickname} setNickname={setNickname} say={say} pickFrom={all} ex={ex} onRoom={onPartyRoom} onLeave={() => go({ kind: "home" })} />;
   } else if (view.kind === "live") {
@@ -702,7 +708,6 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
       {!topic && chip !== "all" && <TopShows shows={topShows} onShow={openShowLatest} label={`Top in ${GENRE[chip]?.name ?? ""}`} note="Everything below stays unranked." />}
 
       {chip === "all" && es.settings.hoursBack && <div className="mb-5"><HoursBackCard light member quiet={!!embed} onJoin={onJoin} onHide={() => { update((e) => ({ ...e, settings: { ...e.settings, hoursBack: false } })); say("Hours back is hidden. Turn it on again in Settings."); }} /></div>}
-      {chip === "all" && <ModesRow quiet={!!embed} es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />}
 
 
       {topic ? <TopicResults key={topic} topic={topic} api={api} ex={ex} onOpen={openEp} top={tops[`t:${topic}`] || []} />

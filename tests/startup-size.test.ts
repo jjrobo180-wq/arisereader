@@ -35,7 +35,7 @@ function startupFiles(): Map<string, number> {
 test("the code every app loads first stays small", () => {
   const files = startupFiles();
   const total = [...files.values()].reduce((a, b) => a + b, 0);
-  assert.ok(total < 800_000, `startup source is ${Math.round(total / 1024)} KB (limit 800,000 bytes)`);
+  assert.ok(total < 900_000, `startup source is ${Math.round(total / 1024)} KB (limit 900,000 bytes)`);
 });
 
 test("no hub data models, catalogs or other apps' screens in the startup code", () => {

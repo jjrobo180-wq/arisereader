@@ -8,6 +8,7 @@ import { RefreshCw } from "lucide-react";
 import { dayName, hourName, posterHeadline, weatherAlert, weatherDetails, weekBars, type WeatherAlert } from "@shared/weatherPlan";
 import { WEATHER_STYLES, type WeatherStyle } from "@shared/weatherPrefs";
 import { WxIcon, type WeatherView } from "./common";
+import { WeatherRadar } from "./WeatherRadar";
 import "./weatherPoster.css";
 
 const isSnow = (c: number) => (c >= 71 && c <= 77) || c === 85 || c === 86;
@@ -67,6 +68,8 @@ export default function WeatherPoster({ v }: { v: WeatherView }) {
           <span className="wxp-hour-rain" data-on={h.rain >= 20 ? "" : undefined}>{h.rain >= 20 ? `${h.rain}%` : " "}</span>
         </li>; })}</ul>
     </section>}
+
+    <WeatherRadar w={w} variant="poster" />
 
     <section aria-label="This week">
       <h2 className="wxp-h">This week</h2>

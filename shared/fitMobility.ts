@@ -18,6 +18,23 @@ export function areasOf(s: Session): Area[] {
 }
 const POSE: Record<string, "reach" | "fold" | "lunge" | "sit"> = { "mob-desk": "sit", "mob-hips": "lunge", "mob-shoulders": "reach", "mob-back": "fold", "mob-full": "reach", "mob-prerun": "lunge", "mob-postlift": "fold" };
 export const poseOf = (s: Session) => POSE[s.id] ?? (areasOf(s)[0] === "hips" || areasOf(s)[0] === "legs" ? "lunge" : areasOf(s)[0] === "back" ? "fold" : "reach");
+const PHOTO: Record<string, { src: string; pos: string }> = {
+  "mob-desk": { src: "/mobility/mob-desk.jpg", pos: "50% 25%" },
+  "mob-hips": { src: "/mobility/mob-hips.jpg", pos: "50% 35%" },
+  "mob-shoulders": { src: "/mobility/mob-shoulders.jpg", pos: "50% 20%" },
+  "mob-back": { src: "/mobility/mob-back.jpg", pos: "50% 35%" },
+  "mob-full": { src: "/mobility/mob-full.jpg", pos: "50% 45%" },
+  "mob-prerun": { src: "/mobility/mob-prerun.jpg", pos: "50% 35%" },
+  "mob-postlift": { src: "/mobility/mob-postlift.jpg", pos: "50% 30%" },
+};
+const AREA_PHOTO: Record<Area, { src: string; pos: string }> = {
+  neck: PHOTO["mob-desk"],
+  shoulders: PHOTO["mob-shoulders"],
+  back: PHOTO["mob-back"],
+  hips: PHOTO["mob-hips"],
+  legs: PHOTO["mob-prerun"],
+};
+export const photoOf = (s: Session) => PHOTO[s.id] ?? AREA_PHOTO[areasOf(s)[0]] ?? PHOTO["mob-full"];
 export const metaOf = (s: Session) => `${s.level} · ${areasOf(s).slice(0, 2).map((a) => AREA_NAME[a]).join(", ") || "whole body"}`;
 
 /** The routine that suits right now, and why: after training, a workday, or the rest of the day. */

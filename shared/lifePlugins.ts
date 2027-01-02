@@ -536,6 +536,9 @@ export function weatherCode(code: number): { text: string; icon: string } {
 export type Forecast = {
   place: string;
   unit: "F" | "C";
+  /** Coordinates of the town (used by the live storm & rain radar map). */
+  lat?: number;
+  lon?: number;
   /** time: the place's own clock, "2026-12-30T14:00"; windDir in degrees; isDay false at night. */
   current: { temp: number; feels: number; code: number; wind: number; humidity: number; windDir?: number; isDay?: boolean; time?: string };
   /** sunrise/sunset "07:18"; uv the day's top UV index; windMax mph or km/h; amount: rain (in or mm) and snow (in or cm). */

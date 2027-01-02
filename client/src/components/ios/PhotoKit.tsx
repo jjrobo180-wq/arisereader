@@ -59,10 +59,11 @@ const POSES: Record<string, { body: string; hx: number; hy: number }> = {
   lunge: { body: "M78 74 L80 40 M78 74 L54 104 M78 74 L110 88 L112 106 M80 40 L64 60", hx: 81, hy: 26 },
   sit: { body: "M50 104 L108 104 M66 104 L70 64 M70 64 L48 86 M70 64 L94 84", hx: 70, hy: 46 },
 };
-/** Someone stretching. The pose comes from the routine (`pose`), the colours from its name. */
-export function StretchArt({ name, pose = "reach", big }: { name: string; pose?: keyof typeof POSES; big?: boolean }) {
+/** Someone stretching. Uses a real photograph when `src` is given (falling back to the soft tinted pose). */
+export function StretchArt({ name, pose = "reach", big, src, pos }: { name: string; pose?: keyof typeof POSES; big?: boolean; src?: string; pos?: string }) {
   const [bg, ink] = tintOf(name);
   const p = POSES[pose] ?? POSES.reach;
+  if (src) return <img src={src} alt="" loading={big ? "eager" : "lazy"} decoding="async" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: pos || "50% 35%", display: "block", background: bg }} />;
   if (!big) return <svg viewBox="0 0 158 119" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="158" height="119" fill={bg} /><g fill="none" stroke={ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"><path d={p.body} /></g><circle cx={p.hx} cy={p.hy} r="9" fill={ink} /></svg>;
   return <svg viewBox="0 0 354 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect width="354" height="230" fill="#e3eeeb" />

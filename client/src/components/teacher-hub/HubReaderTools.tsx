@@ -156,9 +156,9 @@ export function Pill({ tone, children }: { tone: "green" | "amber" | "red" | "sl
 /** A row in a WorkHub list: who or what on the left, buttons on the right. */
 function Row({ title, sub, right, children }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; children?: ReactNode }) {
   return <li className="rounded-2xl border border-slate-200 p-3 sm:p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 flex-1"><div className="break-words font-semibold text-slate-900">{title}</div>{sub && <div className="mt-0.5 break-words text-sm text-slate-500">{sub}</div>}</div>
-      {right && <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>}
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="min-w-0 sm:min-w-[14rem] sm:flex-1"><div className="break-words font-semibold text-slate-900">{title}</div>{sub && <div className="mt-0.5 break-words text-sm text-slate-500">{sub}</div>}</div>
+      {right && <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{right}</div>}
     </div>
     {children}
   </li>;

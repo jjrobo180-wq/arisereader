@@ -26,15 +26,15 @@ type PodMode = { id: string; index: number; shuffle?: boolean; order?: "in" | "s
 
 /** Pages that are a view of Podster's home page. */
 const HOME_VIEWS: Record<string, View> = {
-  home: { kind: "home" }, books: { kind: "books" }, music: { kind: "music" }, radio: { kind: "radio" }, now: { kind: "now" }, newsstations: { kind: "newsstations" },
+  home: { kind: "home" }, modes: { kind: "modes" }, books: { kind: "books" }, music: { kind: "music" }, radio: { kind: "radio" }, now: { kind: "now" }, newsstations: { kind: "newsstations" },
   standup: { kind: "standup" }, study: { kind: "study" }, meeting: { kind: "meeting" }, wiki: { kind: "wiki" }, live: { kind: "live" }, party: { kind: "party", id: "new" },
   liked: { kind: "liked" }, later: { kind: "later" }, import: { kind: "import" },
 };
 /** Pages that are the player (the swipe feed, or one of its own pages). */
 const PLAYER_PAGES: Record<string, PlayerTab | undefined> = { feed: undefined, social: "social", openmic: "openmic", library: "library" };
 const isPlayerPage = (id: string) => Object.prototype.hasOwnProperty.call(PLAYER_PAGES, id);
-/** Which page a home-page view belongs to (an audiobook is under Audiobooks, a search under Home). */
-export const podsterPageOf = (v: View): string => (v.kind === "book" ? "books" : HOME_VIEWS[v.kind] ? v.kind : "home");
+/** Which page a home-page view belongs to (an audiobook is under Audiobooks, a mode under Pod modes, a search under Home). */
+export const podsterPageOf = (v: View): string => (v.kind === "book" ? "books" : v.kind === "mode" ? "modes" : HOME_VIEWS[v.kind] ? v.kind : "home");
 const STARTER_GENRES = ["comedy", "news", "science", "tech", "truecrime", "history", "business", "culture"];
 
 export type PodsterStart = { page?: string | null; s?: string | null; e?: string | null };

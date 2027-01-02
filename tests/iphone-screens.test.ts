@@ -196,6 +196,7 @@ test("everything that leaves room for the clock leaves the app's room (--sat), n
     read(`client/src/${f}`).replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).split("\n").forEach((line, i) => {
       if (/--sat\s*:/.test(line) || /^\s*\/\//.test(line)) return; // where --sat is set; notes
       if (f.endsWith("EarshotPlayer.tsx") && line.includes("probe.style.cssText")) return; // the home-screen web app's own reading
+      if (f.endsWith("NativeBack.tsx") && line.includes("--sat-device")) return; // sits above --sat's own +50px bar offset
       assert.doesNotMatch(line, bare, `${f}:${i + 1}`);
     });
   }

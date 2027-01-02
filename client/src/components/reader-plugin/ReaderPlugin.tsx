@@ -409,15 +409,37 @@ function Roster({ students, waitingIds, setTab }: { students: ClassStudent[]; wa
     </div>
     {!students.length ? <div className="flex flex-col items-center py-8 text-center"><span className="rounded-2xl bg-violet-50 p-3 text-violet-600"><Users className="h-6 w-6" /></span><p className={`mt-3 font-extrabold ${ink}`}>No students yet</p><button type="button" onClick={() => setTab("readerStudents")} className={`${btn} mt-3 bg-[#6e5ae0] text-white`}><UserPlus className="h-4 w-4" />Add students</button></div>
       : !list.length ? <p className="py-6 text-center text-sm text-slate-500">No one matches.</p>
-      : view === "table" ? <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[30rem] text-sm">
-        <thead><tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-400"><th className="py-2 pr-2 font-bold">Student</th><th className="px-2 font-bold">Points</th><th className="px-2 font-bold">Quizzes passed</th><th className="pl-2 font-bold">Status</th></tr></thead>
-        <tbody>{list.slice(0, 40).map((s, i) => { const st = studentStatus(s, waitingIds); return <tr key={s.id} className="border-t border-slate-100">
-          <td className="py-2 pr-2"><span className="flex items-center gap-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black text-white" style={{ background: COLORS[i % COLORS.length] }}>{initial(s.name)}</span><span className="truncate text-slate-800">{s.name}</span></span></td>
-          <td className="px-2"><span className="flex items-center gap-2"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100"><i className="block h-full rounded-full bg-[#6e5ae0]" style={{ width: `${Math.round((s.points / max) * 100)}%` }} /></span><span className="tabular-nums text-slate-700">{Math.round(s.points)}</span></span></td>
-          <td className="px-2 tabular-nums text-slate-700">{s.passed} of {s.quizzes}</td>
-          <td className="pl-2"><span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${STATUS_TONE[st]}`}>{STATUS_LABEL[st]}</span></td>
-        </tr>; })}</tbody>
-      </table></div>
+      : view === "table" ? <>
+        <ul className="mt-2 divide-y divide-slate-100 sm:hidden">
+          {list.slice(0, 40).map((s, i) => {
+            const st = studentStatus(s, waitingIds);
+            return (
+              <li key={s.id} className="flex items-start gap-2.5 py-2.5">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[11px] font-black text-white" style={{ background: COLORS[i % COLORS.length] }}>{initial(s.name)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-bold text-slate-800">{s.name}</span>
+                    <span className={`shrink-0 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${STATUS_TONE[st]}`}>{STATUS_LABEL[st]}</span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                    <span className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100"><i className="block h-full rounded-full bg-[#6e5ae0]" style={{ width: `${Math.round((s.points / max) * 100)}%` }} /></span>
+                    <span className="truncate tabular-nums"><b className="font-semibold text-slate-700">{Math.round(s.points).toLocaleString()}</b> pts · {s.passed} of {s.quizzes} passed</span>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-2 hidden overflow-x-auto sm:block"><table className="w-full min-w-[30rem] text-sm">
+          <thead><tr className="text-left text-[11px] font-bold uppercase tracking-wide text-slate-400"><th className="py-2 pr-2 font-bold">Student</th><th className="px-2 font-bold">Points</th><th className="whitespace-nowrap px-2 font-bold">Quizzes passed</th><th className="pl-2 font-bold">Status</th></tr></thead>
+          <tbody>{list.slice(0, 40).map((s, i) => { const st = studentStatus(s, waitingIds); return <tr key={s.id} className="border-t border-slate-100">
+            <td className="py-2 pr-2"><span className="flex items-center gap-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-black text-white" style={{ background: COLORS[i % COLORS.length] }}>{initial(s.name)}</span><span className="truncate text-slate-800">{s.name}</span></span></td>
+            <td className="px-2"><span className="flex items-center gap-2"><span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100"><i className="block h-full rounded-full bg-[#6e5ae0]" style={{ width: `${Math.round((s.points / max) * 100)}%` }} /></span><span className="tabular-nums text-slate-700">{Math.round(s.points)}</span></span></td>
+            <td className="whitespace-nowrap px-2 tabular-nums text-slate-700">{s.passed} of {s.quizzes}</td>
+            <td className="pl-2"><span className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold ${STATUS_TONE[st]}`}>{STATUS_LABEL[st]}</span></td>
+          </tr>; })}</tbody>
+        </table></div>
+      </>
       : <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">{list.slice(0, 40).map((s, i) => { const st = studentStatus(s, waitingIds); return <div key={s.id} className="rounded-2xl border border-slate-100 p-3">
         <span className="grid h-8 w-8 place-items-center rounded-full text-xs font-black text-white" style={{ background: COLORS[i % COLORS.length] }}>{initial(s.name)}</span>
         <b className={`mt-2 block truncate text-sm font-extrabold ${ink}`}>{s.name}</b>

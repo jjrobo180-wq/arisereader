@@ -79,7 +79,7 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ios .ph-chip { flex: none; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--fill); color: var(--text); white-space: nowrap; }
 .ios .ph-chip[aria-pressed="true"] { background: var(--a); color: var(--ona); }
 .ios .ph-hero { position: relative; display: block; width: calc(100% - 36px); margin: 16px 18px 0; border-radius: 12px; overflow: hidden; text-align: left; background: var(--raised); }
-.ph-hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-hero > svg, .ph-hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .ph-hero-text { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 2px; padding: 56px 16px 14px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.45) 40%, rgba(0,0,0,.78)); color: #fff; }
 .ph-hero-text small { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #fff; }
 .ph-hero-text b { font-size: 21px; line-height: 1.2; font-weight: 700; color: #fff; }
@@ -98,7 +98,7 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ph-row::-webkit-scrollbar { display: none; }
 .ios .ph-card { flex: 0 0 158px; display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; scroll-snap-align: start; scroll-margin-left: 18px; scroll-margin-inline: 18px; }
 .ph-card-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--raised); }
-.ph-card-pic > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ph-card-pic > svg, .ph-card-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .ph-card-pic .ph-badge { position: absolute; right: 8px; top: 8px; padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.92); font-size: 11.5px; font-weight: 600; color: #37352f; }
 .ph-card b { margin-top: 6px; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--label); overflow-wrap: anywhere; }
 .ph-card > span:last-child { font-size: 12.5px; color: var(--sec); }
@@ -111,7 +111,7 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ph-line-main > small { display: block; font-size: 12.5px; color: var(--sec); }
 .ph-line-end { flex: none; font-size: 15px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
 .ph-line-end.is-quiet { font-weight: 400; font-size: 14.5px; color: var(--sec); }
-.ph-thumb { width: 44px; height: 44px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #37352f; overflow: hidden; }
+.ph-thumb { position: relative; width: 44px; height: 44px; border-radius: 8px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 700; color: #37352f; overflow: hidden; }
 .ios .ph-add { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 6px; padding: 0 10px; border-radius: 8px; border: 1px dashed var(--sep); font-size: 13.5px; color: var(--sec); }
 .ph-note { margin: 14px 18px 0; font-size: 12.5px; color: var(--sec); }
 .ph-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 18px 0; }
@@ -126,4 +126,4 @@ html[data-ph-look][data-fit-duo="dark"] {
 .ph-plus { width: 34px; height: 34px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--sep); display: grid; place-items: center; color: var(--text); flex: none; }
 .ph-sub { margin: 6px 18px 0; font-size: 14px; color: var(--sec); }
 @media (prefers-reduced-motion: reduce) { .ph-row { scroll-behavior: auto; } }
-.ph-thumb > svg { width: 100%; height: 100%; display: block; }
+.ph-thumb > svg, .ph-thumb > img { width: 100%; height: 100%; object-fit: cover; display: block; }

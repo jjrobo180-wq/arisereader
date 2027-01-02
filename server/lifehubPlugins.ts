@@ -144,9 +144,9 @@ export async function forecastFor(place: string, unit: "F" | "C", coords: { lat:
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m,wind_direction_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max,wind_speed_10m_max,precipitation_sum,snowfall_sum&timezone=auto&forecast_days=7${unit === "F" ? "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" : ""}`;
     const forecast = parseForecast(await (await get(url)).json(), name, unit);
     if (!forecast) throw new Error("weather answer was not readable");
-    return forecast;
+    return { ...forecast, lat, lon };
   });
-  return got.value;
+  return { ...got.value, lat: got.value.lat ?? lat, lon: got.value.lon ?? lon };
 }
 
 /** Where a typed town is: its coordinates and full name (Open-Meteo's geocoder), cached 30 days. Null when not found. */

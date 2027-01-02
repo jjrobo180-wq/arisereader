@@ -5,10 +5,14 @@
 // and shares the alarm.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlarmClock, AudioLines, Check, CloudSun, Droplet, Fan, Leaf, Moon, Mountain, Pause, Play, Volume2, Waves, Zap } from "lucide-react";
+import {
+  AlarmClock, AudioLines, Bug, Check, CircleDot, CloudSun, Droplet, Droplets,
+  Fan, Flame, Leaf, Moon, Mountain, Pause, Plane, Play, Radio, Snowflake,
+  TrainFront, Volume2, Waves, Wind, Zap,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ALARM_DEFAULT, SNOOZE_MIN, cleanAlarm, nextAlarm, ringingNow, untilText, type NightAlarm } from "@shared/nightAlarm";
-import { SLEEP_SOUNDS, SLEEP_TIMERS, cleanMix, mixName, stopsIn, toggleSound, type SleepMix, type SleepSound } from "@shared/sleepMix";
+import { MAX_MIX, SLEEP_SOUNDS, SLEEP_TIMERS, cleanMix, mixName, stopsIn, toggleSound, type SleepMix, type SleepSound } from "@shared/sleepMix";
 import { chime, scheduleAlarm } from "@/lib/nightAlarmPhone";
 import { playMix, stopMix } from "@/lib/sleepMixer";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -20,7 +24,11 @@ import { PLAYLISTS, PLAYLIST_ORDER, VIDEO_SCENES, VIDEO_SCENE_ORDER, isPlaylist,
 const AmbientStandby = lazy(() => import("@/pages/AmbientStandby"));
 
 const NC_ACCENT = { day: "#4F46E5", night: "#7D7AFF" };
-const ICON: Record<SleepSound, typeof Droplet> = { rain: Droplet, ocean: Waves, fan: Fan, forest: Leaf, brown: Volume2, thunder: Zap };
+const ICON: Record<SleepSound, typeof Droplet> = {
+  rain: Droplet, ocean: Waves, fan: Fan, forest: Leaf, brown: Volume2, thunder: Zap,
+  pink: AudioLines, white: Radio, fire: Flame, river: Droplets, wind: Wind, crickets: Bug,
+  train: TrainFront, cabin: Plane, ac: Snowflake, bowl: CircleDot,
+};
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 type Tab = "clock" | "sounds" | "standby" | "alarm";
 type Saved = { mix: SleepMix; timer: number; alarm: NightAlarm; theme: string };
@@ -153,13 +161,13 @@ export default function NightClockApp() {
     ]} />
     <div style={{ padding: "14px 16px 0" }}>
       <h1 style={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15 }}>Night Clock &amp; Sleep Sounds</h1>
-      <p style={{ fontSize: 15, color: "var(--sec)" }}>{tab === "sounds" ? `Mix up to 3 sounds${timer ? ` · stops in ${timer} min` : ""}` : tab === "standby" ? `Current scene · ${pickedStandby.name}` : tab === "alarm" ? (alarm.on && next ? `Alarm ${untilText(next, now)}` : "No alarm set") : playing ? `${mixName(mix)} · ${stopsIn(endsAt, now.getTime()) || "playing"}` : "Tonight"}</p>
+      <p style={{ fontSize: 15, color: "var(--sec)" }}>{tab === "sounds" ? `${count ? `${count} mixed` : `Mix any of ${SLEEP_SOUNDS.length} sounds`}${timer ? ` · stops in ${timer} min` : ""}` : tab === "standby" ? `Current scene · ${pickedStandby.name}` : tab === "alarm" ? (alarm.on && next ? `Alarm ${untilText(next, now)}` : "No alarm set") : playing ? `${mixName(mix)} · ${stopsIn(endsAt, now.getTime()) || "playing"}` : "Tonight"}</p>
     </div>
     {note && <p style={{ margin: "10px 16px 0", fontSize: 15, color: "var(--red)" }} role="status">{note}</p>}
 
     {tab === "sounds" && <div className="nc-grid" data-testid="nightclock-sounds">{SLEEP_SOUNDS.map((s) => { const on = mix[s.id] !== undefined; const I = ICON[s.id];
       return <div key={s.id} className={`nc-tile ${on ? "is-on" : ""}`} data-testid={`nightclock-sound-${s.id}`}>
-        <button type="button" onClick={() => { const r = toggleSound(mix, s.id); if (r.full) setNote("Three sounds at most. Tap one to take it out."); else { setMix(r.mix); if (!playing && !on) play2(r.mix); } }} aria-pressed={on} style={{ display: "block", width: "100%", textAlign: "left", color: "inherit" }}>
+        <button type="button" onClick={() => { const r = toggleSound(mix, s.id); if (r.full) setNote(`Up to ${MAX_MIX} sounds at once. Tap one to take it out.`); else { setMix(r.mix); if (!playing && !on) play2(r.mix); } }} aria-pressed={on} style={{ display: "block", width: "100%", textAlign: "left", color: "inherit" }}>
           <I size={26} strokeWidth={1.8} /><span className="nc-tile-name">{s.label}</span>{!on && <span className="nc-tile-sub">Tap to mix in</span>}</button>
         {on && <input type="range" min={5} max={100} value={mix[s.id]} onChange={(e) => setMix({ ...mix, [s.id]: Number(e.target.value) })} aria-label={`${s.label} volume`} className="nc-vol" />}
       </div>; })}</div>}

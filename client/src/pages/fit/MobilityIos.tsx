@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, Play } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { sessionMins, sessionsIn, type Session } from "@shared/fitSessions";
-import { AREA_NAME, areasOf, metaOf, poseOf, rightNow, shelves, type Area } from "@shared/fitMobility";
+import { AREA_NAME, areasOf, metaOf, photoOf, poseOf, rightNow, shelves, type Area } from "@shared/fitMobility";
 import { IosLarge, IosPage } from "@/components/ios/IosKit";
 import { PhCard, PhChips, PhHead, PhHero, PhLine, PhRow, PhSearch, StretchArt, usePhotoLook } from "@/components/ios/PhotoKit";
 import { SessionPlayer } from "./FitSession";
@@ -35,7 +35,7 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
   const words = q.trim().toLowerCase();
   const found = list.filter((s) => (area === "all" || areasOf(s).includes(area))
     && (!words || `${s.name} ${s.blurb} ${areasOf(s).join(" ")} ${s.phases.map((p) => p.name).join(" ")}`.toLowerCase().includes(words)));
-  const card = (s: Session) => <PhCard key={s.id} art={<StretchArt name={s.name} pose={poseOf(s)} />} badge={`${sessionMins(s)} min`} title={s.name} meta={metaOf(s)} onClick={() => setOpen(s)} testId={`mob-card-${s.id}`} />;
+  const card = (s: Session) => { const ph = photoOf(s); return <PhCard key={s.id} art={<StretchArt name={s.name} pose={poseOf(s)} src={ph.src} pos={ph.pos} />} badge={`${sessionMins(s)} min`} title={s.name} meta={metaOf(s)} onClick={() => setOpen(s)} testId={`mob-card-${s.id}`} />; };
   const start = (s: Session) => { haptic("medium"); setOpen(null); setPlaying(s); };
   const shelfList = all ? shelves(list).find((x) => x.title === all)?.items ?? [] : [];
 
@@ -43,8 +43,8 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
     {all ? <>
       <button type="button" onClick={() => setAll(null)} style={{ display: "flex", alignItems: "center", gap: 2, padding: "8px 14px 0", fontSize: 15, color: "var(--sec)" }} data-testid="mob-back"><ChevronLeft size={18} />Mobility & Stretching</button>
       <IosLarge title={all} sub={`${shelfList.length} routine${shelfList.length === 1 ? "" : "s"}`} />
-      <div className="ph-list" style={{ marginTop: 8 }}>{shelfList.map((s) => <PhLine key={s.id} tall onClick={() => setOpen(s)}
-        lead={<span className="ph-thumb"><StretchArt name={s.name} pose={poseOf(s)} /></span>} title={s.name} sub={metaOf(s)} end={`${sessionMins(s)} min`} quiet />)}</div>
+      <div className="ph-list" style={{ marginTop: 8 }}>{shelfList.map((s) => { const ph = photoOf(s); return <PhLine key={s.id} tall onClick={() => setOpen(s)}
+        lead={<span className="ph-thumb"><StretchArt name={s.name} pose={poseOf(s)} src={ph.src} pos={ph.pos} /></span>} title={s.name} sub={metaOf(s)} end={`${sessionMins(s)} min`} quiet />; })}</div>
     </> : <>
       <IosLarge title="Mobility & Stretching" sub={`${week} this week · ${minutes} min in 30 days · ${streak ? `${streak}-day streak` : "no streak yet"}`} />
       <PhSearch value={q} onChange={setQ} placeholder={`Search ${list.length} routines or a body part`} label="Search routines" testId="mob-search" />
@@ -54,11 +54,11 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
         <PhHead title={found.length ? `${found.length} routine${found.length === 1 ? "" : "s"}` : "Nothing found"} action={words || area !== "all" ? "Clear" : undefined} onAction={() => { setQ(""); setArea("all"); }} />
         {found.length ? <PhRow testId="mob-found">{found.map(card)}</PhRow> : <p className="ph-note">Try another word or body part.</p>}
       </> : <>
-        {now.s && <>
-          <PhHero art={<StretchArt name={now.s.name} pose={poseOf(now.s)} big />} height={230} kicker={now.why} title={now.s.name}
+        {now.s && (() => { const ph = photoOf(now.s); return <>
+          <PhHero art={<StretchArt name={now.s.name} pose={poseOf(now.s)} src={ph.src} pos={ph.pos} big />} height={230} kicker={now.why} title={now.s.name}
             line={`${sessionMins(now.s)} min · ${now.s.level.toLowerCase()} · ${areasOf(now.s).map((a) => AREA_NAME[a]).join(", ")}`} onClick={() => setOpen(now.s!)} testId="mob-now" label={`${now.why}: ${now.s.name}, ${sessionMins(now.s)} minutes`} />
           <div className="ph-btns"><button type="button" className="ph-btn is-main" onClick={() => start(now.s!)} data-testid="mob-start"><Play size={14} fill="currentColor" />Start {now.s.name}</button></div>
-        </>}
+        </>; })()}
         {shelves(list).map((sh) => <div key={sh.title} data-testid="mob-shelf">
           <PhHead title={sh.title} action="See all" onAction={() => setAll(sh.title)} />
           <PhRow>{sh.items.map(card)}</PhRow>
@@ -72,7 +72,7 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
 
     {open && <Sheet title={open.name} onClose={() => setOpen(null)} testId="mob-routine">
       <IosPage accent={MOB_ACCENT} className="ph" style={{ margin: 0, padding: 0, background: "transparent" }}>
-        <div className="ph-card-pic" style={{ aspectRatio: "16 / 10" }}><StretchArt name={open.name} pose={poseOf(open)} /></div>
+        <div className="ph-card-pic" style={{ aspectRatio: "16 / 10" }}><StretchArt name={open.name} pose={poseOf(open)} src={photoOf(open).src} pos={photoOf(open).pos} /></div>
         <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--sec)" }}>{sessionMins(open)} min · {open.level} · {open.equipment}</p>
         <p style={{ margin: "4px 0 0", fontSize: 15, lineHeight: 1.45, color: "var(--text)" }}>{open.blurb}</p>
         <button type="button" className="ph-btn is-main" style={{ width: "100%", marginTop: 14 }} onClick={() => start(open)} data-testid="mob-routine-start"><Play size={14} fill="currentColor" />Start {open.name}</button>

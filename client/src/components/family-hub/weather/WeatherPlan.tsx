@@ -9,6 +9,7 @@ import type { WeatherPrefs } from "@shared/familyHub";
 import { QpCard, QpRow, QpSection } from "../../quiet-plugin/QuietKit";
 import { WeatherShell, WxIcon, type WeatherView } from "./common";
 import WeatherPoster from "./WeatherPoster";
+import { WeatherRadar } from "./WeatherRadar";
 
 const GEAR: Record<BringKind, typeof Umbrella> = { umbrella: Umbrella, snow: Snowflake, coat: Shirt, jacket: Shirt, none: Sparkles };
 
@@ -38,6 +39,7 @@ function SimpleWeather({ v }: { v: WeatherView }) {
           return <li key={h.time} className="qw-hour"><span className="qw-hour-name">{i === 0 ? "Now" : hourName(h.time)}</span>
             <WxIcon code={h.code} night={hour < 6 || hour >= 18} /><span className="qw-hour-temp">{h.temp}°</span><span className="qw-hour-rain">{h.rain >= 20 ? `${h.rain}%` : ""}</span></li>; })}</ul>
       </QpSection>}
+      <WeatherRadar w={w} variant="simple" />
       <QpSection title="Today">
         <div className="qw-details">{weatherDetails(w).map((x) => <QpCard key={x.id} raised><span className="qp-stat-label">{x.label}</span><span className="qw-detail-value">{x.value}</span>{x.note && <span className="qw-detail-note">{x.note}</span>}</QpCard>)}</div>
       </QpSection>

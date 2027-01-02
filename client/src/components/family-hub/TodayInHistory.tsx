@@ -3,10 +3,11 @@
 // Swipe is layout C, one story at a time as a full-screen Wikipedia picture, swipe up for the next; Live is layout A,
 // everything by era with its picture. Digest and Saved as before. Any day of the year, or a surprise one.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bookmark, BookmarkCheck, CalendarDays, ChevronLeft, ChevronRight, History, RefreshCw, Share, Shuffle } from "lucide-react";
+import { Bookmark, BookmarkCheck, CalendarDays, ChevronLeft, ChevronRight, ExternalLink, History, Maximize2, Minimize2, RefreshCw, Share, Shuffle } from "lucide-react";
 import type { HistoryEvent } from "@shared/lifePlugins";
 import { ERAS, eraOf, grouped, readId, yearsAgo, type Era } from "@shared/dailyReads";
 import { bigPicture, swipeOrder } from "@shared/historyLook";
+import { SwipeFeed, type SwipeFeedHandle } from "@/components/swipe/SwipeFeed";
 import { useLifeFeed } from "./useLifeFeed";
 import { IosChips, IosCircle, IosEmpty, IosHeader, IosLarge, IosPage, IosSwitch, IosTabs } from "@/components/ios/IosKit";
 import { type SectionProps } from "./ui";
@@ -114,60 +115,114 @@ export default function TodayInHistory({ family, setFamily, today, say }: Sectio
   </IosPage>;
 }
 
-/** Layout C: one story at a time, the picture filling the card; swipe up (the cards snap) for the next. */
+/** Layout C: uses the exact Movie & Show Trailers vertical SwipeFeed so snapping is silky-smooth with zero drift. */
 function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSave, onShare, onOpen, onDay, kinds, busy, trouble }: {
   list: HistoryEvent[]; date: string; idOf: (e: HistoryEvent) => string; guess: boolean; thisYear: number; isSaved: (id: string) => boolean;
   onSave: (e: HistoryEvent) => void; onShare: (e: HistoryEvent) => void; onOpen: (e: HistoryEvent) => void; onDay: () => void; kinds: React.ReactNode; busy: boolean; trouble: React.ReactNode;
 }) {
   const [at, setAt] = useState(0);
+  const [full, setFull] = useState(false);
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  const deck = useRef<HTMLDivElement>(null);
-  useEffect(() => { setAt(0); deck.current?.scrollTo({ top: 0 }); }, [list]);
-  const onScroll = () => { const el = deck.current; if (!el) return; setAt(Math.round(el.scrollTop / Math.max(1, el.clientHeight))); };
+  const feedRef = useRef<SwipeFeedHandle>(null);
+
+  useEffect(() => { setAt(0); feedRef.current?.goTo(0, true); }, [list]);
+
+  const pages = list.map((e, i) => {
+    const id = idOf(e);
+    const hide = guess && e.year > 0 && !shown[id];
+    const saved = isSaved(id);
+    return (
+      <article key={id} className="relative h-full w-full overflow-hidden bg-[#0b0b12] text-white" data-testid={i === 0 ? "history-story" : undefined}>
+        {/* Ambient blurred photo backdrop + crisp framed subject so logos/seals never crop awkwardly */}
+        {e.image ? (
+          <>
+            <img src={bigPicture(e.image, 800)} onError={fallBack(e.image)} alt="" aria-hidden="true" loading={i < 2 ? "eager" : "lazy"} className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-35 blur-[48px] saturate-150" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex h-[54%] items-center justify-center px-5 pt-14">
+              <img src={bigPicture(e.image, 800)} onError={fallBack(e.image)} alt="" loading={i < 2 ? "eager" : "lazy"} className="max-h-full w-auto max-w-full rounded-2xl object-contain shadow-[0_20px_50px_-14px_rgba(0,0,0,.85)] ring-1 ring-white/15" />
+            </div>
+          </>
+        ) : (
+          <div className="hist-story-none absolute inset-0" aria-hidden="true"><span>{e.year > 0 ? e.year : date}</span></div>
+        )}
+
+        {/* Exact Trailers scrim */}
+        <div className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,.04) 24%, rgba(0,0,0,.18) 46%, rgba(0,0,0,.88) 74%, rgba(0,0,0,.97) 100%)" }} />
+
+        {/* Right action rail matching Trailers */}
+        <div className={`absolute right-3 z-20 flex flex-col items-center gap-3 ${full ? "bottom-[max(6.2rem,calc(env(safe-area-inset-bottom)+5.2rem))]" : "bottom-16"}`}>
+          <button type="button" onClick={() => onSave(e)} aria-label={saved ? "Saved" : "Save"} aria-pressed={saved} data-testid={i === 0 ? "history-save" : undefined} className="flex flex-col items-center gap-1 text-[11px] font-bold text-white">
+            <span className={`grid h-11 w-11 place-items-center rounded-full backdrop-blur-md ${saved ? "bg-amber-400 text-zinc-950" : "bg-black/40 text-white ring-1 ring-white/20"}`}>
+              {saved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
+            </span>
+            <span>{saved ? "Saved" : "Save"}</span>
+          </button>
+          <button type="button" onClick={() => onShare(e)} aria-label="Share" className="flex flex-col items-center gap-1 text-[11px] font-bold text-white">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-black/40 text-white ring-1 ring-white/20 backdrop-blur-md">
+              <Share size={19} />
+            </span>
+            <span>Share</span>
+          </button>
+        </div>
+
+        {/* Bottom editorial overlay matching Trailers */}
+        <div className={`absolute left-4 right-[4.75rem] z-20 flex flex-col gap-2 text-white ${full ? "bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))]" : "bottom-5"}`}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full border border-amber-300/40 bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-200 backdrop-blur">
+              {hide ? "Guess the year" : e.year > 0 ? `${e.year} · ${yearsAgo(e.year, thisYear)}` : date}
+            </span>
+            <span className="text-[11px] font-semibold text-white/75 tabular-nums">{i + 1} of {list.length}</span>
+          </div>
+          <p className="hist-story-title">{e.text}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            {hide ? (
+              <button type="button" onClick={() => setShown((s) => ({ ...s, [id]: true }))} className="inline-flex min-h-10 items-center rounded-xl bg-amber-400 px-4 text-[13px] font-extrabold text-zinc-950">Show the year</button>
+            ) : e.url ? (
+              <a href={e.url} target="_blank" rel="noreferrer" onClick={() => onOpen(e)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-400 px-4 text-[13px] font-extrabold text-zinc-950 no-underline">
+                Read on Wikipedia<ExternalLink size={13} />
+              </a>
+            ) : null}
+            <span className="text-[11px] font-medium text-white/65">{i < list.length - 1 ? "Swipe up for next" : "End of day"}</span>
+          </div>
+        </div>
+      </article>
+    );
+  });
+
   return <div data-testid="history-swipe">
     <div className="hist-swipe-head">
-      <button type="button" className="hist-day" onClick={onDay} data-testid="history-day">{date}<ChevronRight size={16} /></button>
-      <span className="hist-count">{list.length ? `${Math.min(at + 1, list.length)} of ${list.length}` : ""}</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <button type="button" className="hist-day" onClick={onDay} data-testid="history-day">{date}<ChevronRight size={16} /></button>
+        {list.length > 0 && <span className="hist-count">{Math.min(at + 1, list.length)} of {list.length}</span>}
+      </div>
+      {list.length > 0 && (
+        <button type="button" onClick={() => setFull(true)} aria-label="Full screen swipe" className="ios-pill" style={{ gap: 4, minHeight: 32, padding: "0 10px" }}>
+          <Maximize2 size={13} />Full screen
+        </button>
+      )}
     </div>
     {kinds}
     {trouble ?? (busy ? <Loading text="Looking back in time…" /> : !list.length ? <IosEmpty title="Nothing for this day">Try another kind or another day.</IosEmpty>
-      : <div className="hist-deck" ref={deck} onScroll={onScroll}>{list.map((e, i) => { const id = idOf(e), hide = guess && e.year > 0 && !shown[id];
-        return <article key={id} className="hist-story" data-testid={i === 0 ? "history-story" : undefined}>
-          <div className="hist-story-pic hist-story-none" aria-hidden="true"><span>{e.year > 0 ? e.year : date}</span></div>
-          {e.image && <img src={bigPicture(e.image, 800)} onError={fallBack(e.image)} alt="" loading={i < 2 ? "eager" : "lazy"} className="hist-story-pic" />}
-          <div className="hist-story-shade" aria-hidden="true" />
-          <div className="hist-story-btns">
-            <button type="button" aria-label={isSaved(id) ? "Saved" : "Save"} aria-pressed={isSaved(id)} onClick={() => onSave(e)} data-testid={i === 0 ? "history-save" : undefined}>{isSaved(id) ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}</button>
-            <button type="button" aria-label="Share" onClick={() => onShare(e)}><Share size={20} /></button>
-          </div>
-          <a className="hist-story-words" href={e.url || undefined} target="_blank" rel="noreferrer" onClick={() => onOpen(e)}>
-            <span className="hist-story-kicker">{hide ? "Guess the year" : e.year > 0 ? `${e.year} · ${yearsAgo(e.year, thisYear)}` : date}</span>
-            <span className="hist-story-title">{e.text}</span>
-            <span className="hist-story-sub">{i < list.length - 1 ? "Swipe up for the next one" : "That's every story for this day"}</span>
-          </a>
-          {hide && <button type="button" className="ios-pill hist-reveal" onClick={() => setShown((s) => ({ ...s, [id]: true }))}>Show the year</button>}
-        </article>; })}</div>)}
+      : full ? (
+        <SwipeFeed ref={feedRef} pages={pages} onIndex={setAt} onClose={() => setFull(false)} label={`Today in History · ${date}`}
+          top={<span className="rounded-full bg-black/45 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">{date} · {Math.min(at + 1, list.length)} of {list.length}</span>} />
+      ) : (
+        <div className="hist-deck-frame">
+          <SwipeFeed ref={feedRef} inline pages={pages} onIndex={setAt} label={`Today in History · ${date}`}
+            corner={<button type="button" onClick={() => setFull(true)} aria-label="Expand full screen" className="grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white backdrop-blur"><Maximize2 size={15} /></button>}
+            top={<span className="rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur">{date} · {Math.min(at + 1, list.length)} / {list.length}</span>} />
+        </div>
+      ))}
   </div>;
 }
 
 const HIST_CSS = `
-.ios .hist-swipe-head{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 10px}
+.ios .hist-swipe-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 16px 10px}
 .ios .hist-day{display:inline-flex;align-items:center;gap:2px;font-size:17px;font-weight:600;color:var(--label)}
-.ios .hist-count{font-size:15px;color:var(--sec);font-variant-numeric:tabular-nums}
-.ios .hist-deck{height:calc(100dvh - 236px);min-height:420px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;padding:0 16px;overscroll-behavior:contain}
-.ios .hist-deck::-webkit-scrollbar{display:none}
-.ios .hist-story{position:relative;height:calc(100dvh - 236px);min-height:420px;scroll-snap-align:start;scroll-snap-stop:always;border-radius:22px;overflow:hidden;margin-bottom:12px;background:var(--fill)}
-.ios .hist-story-pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ios .hist-count{font-size:13px;color:var(--sec);font-variant-numeric:tabular-nums}
+.ios .hist-deck-frame{height:clamp(440px,calc(100dvh - 300px),660px);margin:8px 16px 0;border-radius:22px;overflow:hidden;background:#0b0b12;box-shadow:0 14px 36px rgba(0,0,0,.18)}
 .ios .hist-story-none{display:grid;place-items:center;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 55%,#1c1c1e),#1c1c1e)}
 .ios .hist-story-none span{font-size:64px;font-weight:800;color:rgba(255,255,255,.22);letter-spacing:-1px}
-.ios .hist-story-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.35) 60%,rgba(0,0,0,.82))}
-.ios .hist-story-btns{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:10px}
-.ios .hist-story-btns button{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:rgba(0,0,0,.35);color:#fff;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.ios .hist-story-words{position:absolute;left:0;right:0;bottom:0;padding:20px;display:flex;flex-direction:column;gap:6px;color:#fff;text-decoration:none}
-.ios .hist-story-kicker{font-size:15px;font-weight:600;opacity:.9}
-.ios .hist-story-title{font-size:26px;line-height:1.18;font-weight:700;letter-spacing:-.3px;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
-.ios .hist-story-sub{font-size:15px;opacity:.85}
-.ios .hist-reveal{position:absolute;top:14px;left:14px}
+.ios .hist-story-title{font-size:21px;line-height:1.22;font-weight:800;letter-spacing:-.2px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;margin:0}
 .ios .hist-row{display:flex;align-items:flex-start;gap:4px;padding:12px 8px 12px 16px;border-top:.5px solid var(--sep)}
 .ios .hist-row:first-child{border-top:0}
 .ios .hist-row.is-read .hist-row-title{color:var(--sec)}
