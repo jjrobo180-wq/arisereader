@@ -9,17 +9,22 @@ import AccountPrivacy from "@/components/AccountPrivacy";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
-import { usePlan } from "@/lib/plan";
+import { readerLocked, usePlan } from "@/lib/plan";
 import { PLANS, READER_FREE_FOR_ALL, usd } from "@shared/plans";
 
 // Safari opens the website's plan page: sign in with this same account there, then pay.
 const SITE = "https://www.arisereader.com/#/subscribe";
 
 export default function ReaderSubscribe() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  const freeRole = READER_FREE_FOR_ALL && !!user && user.role !== "teacher";
+  // The plan the Reader's gates went by (usually already loaded: they sent this person here).
+  const { plan } = usePlan(freeRole ? token : null);
   // Arise Reader is free for every student and parent (the owner, Dec 29, 2026: "no need for payment of any kind for
   // parents/students"): they never see a plan or a price here, not even for a moment while the plan loads.
-  if (READER_FREE_FOR_ALL && user && user.role !== "teacher") return <Redirect to={user.role === "student" ? "/library" : "/reader"} replace />;
+  // Unless the server says this account is locked: then the Reader's gates (App.tsx) send it straight back here, and the
+  // two pages sent each other back and forth until Safari stopped it ("Something went wrong", Dec 30, 2026 to Jan 1, 2027).
+  if (freeRole && !readerLocked(plan)) return <Redirect to={user!.role === "student" ? "/library" : "/reader"} replace />;
   return <SubscribeScreen />;
 }
 

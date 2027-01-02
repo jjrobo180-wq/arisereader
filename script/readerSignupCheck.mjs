@@ -26,9 +26,17 @@ const fromEmail = (email) => {
   const base = (email.split("@")[0].toLowerCase().replace(/[^a-z0-9_-]/g, "") || "parent").slice(0, 20).padEnd(3, "0");
   let u = base; while (users.has(u)) u = `${base}${Math.floor(100 + Math.random() * 9900)}`; return u;
 };
+// Arise Reader is free for students and parents while READER_FREE_FOR_ALL is on (shared/readerFree.ts; the owner,
+// Dec 29, 2026): like the real server (shared/plans.ts readerAccessFor), they read free, and a new parent goes from
+// sign-up straight to the Reader. When it's off, the paid flow below (plan page, Safari, payment) is checked instead.
+const READER_FREE = /READER_FREE_FOR_ALL\s*=\s*true/.test(await readFile("shared/readerFree.ts", "utf8"));
+// Set to play a server that locks the account anyway (the app must show the plan page, not bounce between pages).
+let serverLocks = false;
+const readerAccess = (u) => paid.has(u.id) ? { access: true, via: "family-plan" }
+  : !serverLocks && READER_FREE && (u.role === "parent" || u.role === "student") ? { access: true, via: "free" } : { access: false, via: null };
 const planFor = (u) => ({ enforced: true, premium: false, via: null, seats: null, endsAt: null, payment: true,
   prices: { teacherMonthlyCents: 2000, studentsPerBlock: 99, maxBlocks: 50, schoolYearlyCents: 60000, schoolStudentCap: 5000, familyMonthlyCents: 700 },
-  reader: { access: paid.has(u.id), via: paid.has(u.id) ? "family-plan" : null } });
+  reader: readerAccess(u) });
 
 async function serve(route, root) {
   const req = route.request(), url = new URL(req.url());
@@ -74,13 +82,16 @@ async function serve(route, root) {
       return json({ user: users.get(tokens.get(token)).user, token });
     }
     if (p === "/api/arise-todo/workspace") return req.method() === "GET" ? json({ workspace: duoWorkspace, updatedAt: "2026-11-08T16:23:15.371Z" }) : json({ ok: true, updatedAt: new Date().toISOString() });
+    // To Do's setup already done on this account (another phone): this check follows the walkthrough and the Unlimited
+    // screen after it. Setup has no Skip since Dec 24, 2026 (App Review 5.1.1(iv)); its own tests are in tests/.
+    if (p === "/api/arise-todo/seen" && req.method() === "GET") return json({ setup: true, walkthrough: false, tips: [], tipsOff: false });
     if (p === "/api/todo-plan") return json({ unlimited: false, apps: { work: 0, life: 0, limit: 3 }, ai: { limit: 10, used: 0, left: 10 } });
     if (p === "/api/all-access") return json({ live: false, admin: false, source: null, priceCents: 1000, payment: true, endsAt: null, cancelAtPeriodEnd: false, canManage: false, canBuy: true });
     if (p === "/api/billing/addon-checkout") {
       if (!who || who.role !== "parent" || body.product !== "bundle") return json({ message: "no" }, 403);
       return json({ url: "https://checkout.stripe.com/c/pay/test_family" });
     }
-    if (/^\/api\/(parent|books|student|leaderboard|teacher)/.test(p) && who && !paid.has(who.id)) return json({ message: "This account needs an Arise Reader plan.", code: "reader_plan_required" }, 402);
+    if (/^\/api\/(parent|books|student|leaderboard|teacher)/.test(p) && who && !readerAccess(who).access) return json({ message: "This account needs an Arise Reader plan.", code: "reader_plan_required" }, 402);
     if (req.method() !== "GET") return json({ ok: true });
     return json(p.includes("notifications") || p.includes("students") ? [] : {});
   }
@@ -137,19 +148,44 @@ try {
   clearInterval(watch); clearInterval(watchBlank);
   check(await page.evaluate(() => (window).__samePage === 1).catch(() => false), "signing up doesn't reload the page");
   await writeFile("screens/blank-frames.txt", blanks.join("\n\n"));
-  const leftForm = seen.findIndex((t) => /Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/.test(t));
+  // The first frame past the form (the Reader page, or the plan page while Reader is paid).
+  const leftForm = seen.findIndex((t, i) => i > 0 && t.trim() && !/Parent Sign Up|Creating your account/.test(t));
   check(!seen.some((t) => /account is ready/i.test(t)), "no 'your account is ready' box in between");
   check(leftForm < 0 || !seen.slice(leftForm).some((t) => /Parent Sign Up/.test(t)), "the sign-up form never flashes back");
   check(!seen.some((t) => t.trim() === ""), "no blank or spinner-only screen in between", `${seen.length} frames`);
   await writeFile("screens/frames.txt", seen.map((t, i) => `${i}: ${JSON.stringify(t.slice(0, 70))}`).join("\n"));
   await shot("3-after-signup");
   const after = await text();
-  check(page.url().includes("#/subscribe"), "after sign-up the parent lands on the plan page", page.url());
-  check(/Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/i.test(after), "plan page shows");
+  const broken = /Something went wrong|Reloading…/;
+  if (READER_FREE) {
+    // Arise Reader is free: the parent goes straight to their Reader page, with no plan page or price on the way.
+    check(page.url().includes("#/reader"), "after sign-up the parent lands on their Reader page", page.url());
+    check(!seen.some((t) => /Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan|\$7/.test(t)), "no plan page or price on the way");
+    check(!broken.test(after) && !seen.some((t) => broken.test(t)), "the Reader page opens (no 'Something went wrong')");
+  } else {
+    check(page.url().includes("#/subscribe"), "after sign-up the parent lands on the plan page", page.url());
+    check(/Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/i.test(after), "plan page shows");
+  }
   check(!/A reminder to read|Watch yourself grow|Find your next book/i.test(after), "no student tour for a parent");
   check(!/Add to Home Screen|Home Screen/i.test(after), "no 'add to Home Screen' shortcut pop-up");
   check([...users.values()].some((r) => r.user.username === "testparent"), "username made from the email (testparent)");
 
+  if (READER_FREE) {
+    // 2. The plan page is never shown to a parent: an old link to it opens the Reader.
+    await page.evaluate(() => { window.location.hash = "#/subscribe"; });
+    await page.waitForTimeout(2500);
+    check(page.url().includes("#/reader") && !/Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/.test(await text()), "the plan page sends a parent on to the Reader", page.url());
+    // 3. If the server locks the account anyway (a plan it knows of, or a server with the paid plans back on), the
+    // plan page shows. The Reader's gate and the plan page used to send each other back and forth until Safari stopped
+    // it with "history.replaceState() more than 100 times" and "Something went wrong" (Dec 30, 2026 to Jan 1, 2027).
+    serverLocks = true;
+    await page.goto("https://app.local/index.html#/reader", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(5000);
+    await shot("4-server-locks");
+    const locked = await text();
+    check(page.url().includes("#/subscribe") && /Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/.test(locked) && !broken.test(locked), "a locked account sees the plan page, not pages bouncing back and forth", page.url());
+    serverLocks = false;
+  } else {
   // 2. The Reader is locked until paid: going to the Reader sends them back to the plan page.
   await page.evaluate(() => { window.location.hash = "#/reader"; });
   await page.waitForTimeout(2500);
@@ -184,6 +220,7 @@ try {
   await page.goto("https://www.arisereader.com/?signin=" + "a".repeat(64) + "#/subscribe", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(3000);
   check(/Sign in with the account you already made/i.test(await text()) || used >= 0, "a bad or used code just shows sign-in");
+  }
 } catch (e) {
   check(false, "Reader flow ran to the end", String(e?.message || e).split("\n")[0]);
   await shot("x-reader-error");
@@ -198,8 +235,11 @@ try {
   const p2 = await c2.newPage();
   await p2.goto("https://app.local/index.html#/signin", { waitUntil: "domcontentloaded" });
   await p2.waitForTimeout(4000);
-  const create = p2.getByRole("button", { name: /Create a free account/i }).first();
-  await create.click();
+  // To Do's first screens (pages/TodoStart.tsx, prototype 2, Dec 24, 2026): Welcome → Continue → Create your account
+  // → Continue with Email → name, email, password.
+  await p2.getByTestId("native-continue").click();
+  await p2.waitForTimeout(1000);
+  await p2.getByTestId("native-email").click();
   await p2.waitForTimeout(1500);
   await p2.screenshot({ path: "screens/6-todo-signup.png" });
   check(!(await p2.getByTestId("native-username").isVisible().catch(() => false)), "To Do sign-up asks no username");
@@ -239,15 +279,23 @@ try {
   users.set("duo", { password: "duopass123", user: { id: 9500, username: "duo", displayName: "Duo Person", role: "todo", email: "duo@example.com" } });
   const b4 = await webkit.launch();
   const c4 = await b4.newContext({ ...devices["iPhone 14"], serviceWorkers: "block", locale: "en-US" });
+  // Todo Super App Unlimited is offered from the second day this account opens the app (AllAccessPopup's `later`, the
+  // owner, Dec 28, 2026): play a person who first opened it on an earlier day.
+  await c4.addInitScript(() => { try { localStorage.setItem("arise-first-open:9500", "2026-12-01"); } catch { /* no storage */ } });
   await c4.route("**/*", (route) => serve(route, "dist-todo"));
   const p4 = await c4.newPage();
+  // In To Do it is the full-screen Unlimited screen (components/UnlimitedScreen.tsx, Dec 24, 2026); the other apps keep the card.
+  const popup4 = p4.locator('[data-testid="all-access-popup"], [data-testid="unlimited-screen"]');
   await p4.goto("https://app.local/index.html#/signin", { waitUntil: "domcontentloaded" });
   await p4.waitForTimeout(4000);
   const welcome = await p4.evaluate(() => document.body.innerText);
   check(!/All Access|\$10/.test(welcome), "To Do's first screen shows no All Access price or link");
-  await p4.getByRole("button", { name: /Create a free account/i }).first().click();
+  await p4.getByTestId("native-continue").click();
+  await p4.waitForTimeout(1000);
+  const account = await p4.evaluate(() => document.body.innerText);
+  await p4.getByTestId("native-email").click();
   await p4.waitForTimeout(1200);
-  check(!/All Access|\$10/.test(await p4.evaluate(() => document.body.innerText)), "To Do's sign-up shows no All Access price or link");
+  check(!/All Access|Unlimited|\$10/.test(account + await p4.evaluate(() => document.body.innerText)), "To Do's sign-up shows no All Access price or link");
   await p4.getByRole("button", { name: /Sign in/i }).last().click().catch(() => {});
   await p4.waitForTimeout(800);
   await p4.getByTestId("native-username").fill("duo");
@@ -255,23 +303,23 @@ try {
   await p4.getByRole("button", { name: /^Sign in$/ }).click();
   await p4.waitForTimeout(6000);
   await p4.screenshot({ path: "screens/9-todo-walkthrough.png" });
-  const early = await p4.getByTestId("all-access-popup").isVisible().catch(() => false);
+  const early = await popup4.isVisible().catch(() => false);
   check(!early, "no All Access pop-up during the walkthrough");
   // Finish the walkthrough the way a person would (Skip ends it).
   for (let i = 0; i < 10; i++) {
-    if (await p4.getByTestId("all-access-popup").isVisible().catch(() => false)) break;
+    if (await popup4.isVisible().catch(() => false)) break;
     const b = p4.getByRole("button", { name: /^(Skip|Not now|Done|Start using|Get started|Finish)$/ }).first();
     if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await p4.waitForTimeout(900); } else await p4.waitForTimeout(900);
   }
-  const shown = await p4.getByTestId("all-access-popup").waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
+  const shown = await popup4.waitFor({ timeout: 15000 }).then(() => true).catch(() => false);
   await p4.screenshot({ path: "screens/10-all-access-popup.png" });
   check(shown, "after the walkthrough the All Access pop-up shows");
-  await p4.getByTestId("all-access-popup-later").click().catch((e) => note4.push(`Not now click: ${String(e?.message || e).split("\n")[0]}`));
+  await p4.locator('[data-testid="all-access-popup-later"], [data-testid="unlimited-close"]').first().click().catch((e) => note4.push(`Not now click: ${String(e?.message || e).split("\n")[0]}`));
   await p4.waitForTimeout(800);
-  note4.push(`after Not now: popup visible=${await p4.getByTestId("all-access-popup").isVisible().catch(() => false)}, seen key=${await p4.evaluate(() => localStorage.getItem("arise-all-access-intro-v1:9500"))}`);
+  note4.push(`after Not now: popup visible=${await popup4.isVisible().catch(() => false)}, seen key=${await p4.evaluate(() => localStorage.getItem("arise-all-access-intro-v1:9500"))}`);
   await p4.reload({ waitUntil: "domcontentloaded" });
   await p4.waitForTimeout(8000);
-  check(!(await p4.getByTestId("all-access-popup").isVisible().catch(() => false)), "it shows only once", note4.join(" | "));
+  check(!(await popup4.isVisible().catch(() => false)), "it shows only once", note4.join(" | "));
   await b4.close();
 } catch (e) {
   check(false, "To Do All Access pop-up check ran", String(e?.message || e).split("\n")[0]);

@@ -190,6 +190,7 @@ import CallHost from "@/components/CallHost";
 // The admin's word fixes, loaded just after start so the code every app loads first stays small.
 const TextFixes = lazy(() => import("@/components/TextFixes"));
 import { todoNativeAllows } from "@shared/todoNativeRoutes";
+import { READER_FREE_FOR_ALL } from "@shared/readerFree";
 import { isEyeGazerApp, isFitApp, isNativeApp, isNotesApp, isReaderApp, isTalkApp, isTrainerApp, isUndercoverApp, nativeFlavor } from "@/lib/nativeApp";
 const TeacherScenes = lazyPage(() => import("./pages/TeacherScenes"));
 const StudentSceneLive = lazyPage(() => import("./pages/StudentSceneLive"));
@@ -631,7 +632,9 @@ function AppRoutes() {
   const { plan: readerPlan } = usePlan(readerLockOn ? token : null);
   const readerPlanLocked = readerLockOn && readerLocked(readerPlan);
   // The plan page is the first page a new family sees: have it ready so it opens with no loading spinner.
-  useEffect(() => { if (onReaderDomain) ReaderSubscribe.preload(); }, [onReaderDomain]);
+  // While Arise Reader is free (shared/readerFree.ts) a new parent goes from sign-up straight to the Reader's own page:
+  // have that ready too, so no loading spinner shows in between.
+  useEffect(() => { if (onReaderDomain) { ReaderSubscribe.preload(); if (READER_FREE_FOR_ALL) AriseReader.preload(); } }, [onReaderDomain]);
   // Views, sorts, the Tasks design, Ari's chats and the like follow the account (lib/accountPrefs.ts, Dec 5, 2026).
   useEffect(() => { startAccountPrefs(user ? token : null, user?.id); }, [token, user?.id]);
   const hubAdult = isHubAccount(user);
