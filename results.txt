@@ -1,0 +1,60 @@
+iphone: gallery shows 0/4 of the apps (0,0,0,0)
+iphone: Arise Health & Fitness: heading MISSING; pages: NONE
+iphone: Arise Health & Fitness: page errors: Can't find variable: isSolid
+iphone: Personal Trainer Hub: heading MISSING; pages: NONE
+iphone: Personal Trainer Hub: no pill for inbox
+iphone: Personal Trainer Hub: no pill for schedule
+iphone: Personal Trainer Hub: no pill for library
+iphone: Personal Trainer Hub: no pill for business
+iphone: Arise Notes: heading MISSING; pages: NONE
+iphone: Arise Notes: no pill for record
+iphone: Arise Notes: no pill for upload
+iphone: Arise Notes: no pill for ask
+iphone: Arise Notes: no pill for apps
+iphone: Arise Notes: no pill for settings
+iphone: Arise Podcasts: heading shown; pages: Home · Swipe feed · Pod modes · News · Live · Library
+iphone: Arise Podcasts: can't open modes: locator.click: Timeout 30000ms exceeded.
+iphone: Arise Podcasts: can't open now: locator.click: Timeout 30000ms exceeded.
+iphone: Arise Podcasts: can't open live: locator.click: Timeout 30000ms exceeded.
+iphone: Arise Podcasts: can't open library: locator.click: Timeout 30000ms exceeded.
+iphone: menu has Arise Health & Fitness: false
+iphone: menu has Personal Trainer Hub: true
+iphone: menu has Arise Notes: false
+iphone: menu has Arise Podcasts: true
+iphone: all page errors: Can't find variable: isSolid
+iphone-night: Arise Health & Fitness: heading MISSING; pages: NONE
+iphone-night: Arise Health & Fitness: page errors: isSolid is not defined
+iphone-night: Personal Trainer Hub: heading MISSING; pages: NONE
+iphone-night: Personal Trainer Hub: no pill for inbox
+iphone-night: Arise Notes: heading MISSING; pages: NONE
+iphone-night: Arise Notes: no pill for record
+iphone-night: Arise Podcasts: heading shown; pages: Home · Swipe feed · Pod modes · News · Live · Library
+iphone-night: all page errors: isSolid is not defined
+desktop: gallery shows 0/4 of the apps (0,0,0,0)
+desktop: Arise Health & Fitness: heading MISSING; pages: NONE
+desktop: Personal Trainer Hub: heading MISSING; pages: NONE
+desktop: Personal Trainer Hub: no pill for inbox
+desktop: Personal Trainer Hub: no pill for schedule
+desktop: Personal Trainer Hub: no pill for library
+desktop: Personal Trainer Hub: no pill for business
+desktop: Arise Notes: heading MISSING; pages: NONE
+desktop: Arise Notes: no pill for record
+desktop: Arise Notes: no pill for upload
+desktop: Arise Notes: no pill for ask
+desktop: Arise Notes: no pill for apps
+desktop: Arise Notes: no pill for settings
+desktop: Arise Podcasts: heading shown; pages: Home · Swipe feed · Pod modes · News · Live · Library
+desktop: Arise Podcasts: can't open modes: locator.click: Timeout 30000ms exceeded.
+desktop: Arise Podcasts: can't open now: locator.click: Timeout 30000ms exceeded.
+desktop: Arise Podcasts: can't open live: locator.click: Timeout 30000ms exceeded.
+desktop: Arise Podcasts: can't open library: locator.click: Timeout 30000ms exceeded.
+desktop: menu has Arise Health & Fitness: false
+desktop: menu has Personal Trainer Hub: true
+desktop: menu has Arise Notes: false
+desktop: menu has Arise Podcasts: true
+desktop-night: Arise Health & Fitness: heading MISSING; pages: NONE
+desktop-night: Personal Trainer Hub: heading MISSING; pages: NONE
+desktop-night: Personal Trainer Hub: no pill for inbox
+desktop-night: Arise Notes: heading MISSING; pages: NONE
+desktop-night: Arise Notes: no pill for record
+desktop-night: Arise Podcasts: heading shown; pages: Home · Swipe feed · Pod modes · News · Live · Library
