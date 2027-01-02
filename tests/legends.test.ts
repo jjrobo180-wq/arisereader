@@ -78,4 +78,5 @@ test("the store calls it Famous Quotes & Life Lessons in every hub, and the app 
 test("offered in LifeHub, FamilyHub and WorkHub (Dec 31, 2026)", () => {
   for (const hub of ["life", "work"] as const) assert.ok(pluginsFor(hub, { teacher: true }).some((p) => p.id === `${hub}-drake`), hub);
   assert.ok(familyShareable(PLUGINS.find((p) => p.id === "life-drake")!), "FamilyHub");
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /<LegendsApp inline onClose=\{onClose\} \/>/);
 });

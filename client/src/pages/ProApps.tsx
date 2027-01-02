@@ -193,7 +193,7 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   // Arise CRM opens full screen over the hub, with its own way back (Dec 24, 2026).
   if (id.startsWith("goals-") && isGoalKind(id.slice(6))) { const kind = id.slice(6) as GoalKind; return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {GOAL_KIND_INFO[kind].name}…</p>}><GoalKitApp kind={kind} onClose={onClose} /></Suspense>; }
   if (id === "prevention") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Prevention…</p>}><PreventionApp onClose={onClose} /></Suspense>;
-  if (id === "drake") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Famous Quotes…</p>}><LegendsApp onClose={onClose} /></Suspense>;
+  if (id === "drake") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Famous Quotes…</p>}><LegendsApp inline onClose={onClose} /></Suspense>;
   if (id === "crm") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise CRM…</p>}><div data-testid="pro-app-crm"><CrmApp onClose={onClose} /></div></Suspense>;
   const p20 = PREMIUM_20[id];
   if (p20) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {p20.name}…</p>}><div data-testid={`pro-app-${id}`}><p20.App /></div></Suspense>;

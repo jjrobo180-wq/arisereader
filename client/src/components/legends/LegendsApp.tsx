@@ -23,7 +23,7 @@ const Chevron = () => <svg aria-hidden="true" width="16" height="16" viewBox="0 
 const Back = () => <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>;
 
 export default function LegendsApp({ onClose, inline }: { onClose?: () => void; inline?: boolean } = {}) {
-  const body = <LegendsScreen onClose={onClose} />;
+  const body = <LegendsScreen onClose={onClose} inline={inline} />;
   useEffect(() => {
     if (inline) return;
     return lockPageScroll({ fixed: true }); // the shared lock: closing in any order never leaves the page locked
@@ -32,7 +32,7 @@ export default function LegendsApp({ onClose, inline }: { onClose?: () => void; 
   return createPortal(body, document.body);
 }
 
-function LegendsScreen({ onClose }: { onClose?: () => void }) {
+function LegendsScreen({ onClose, inline }: { onClose?: () => void; inline?: boolean }) {
   const { data, setData } = useAppData<LegendsData>("drake", cleanLegends);
   const [view, setView] = useState<View>({ kind: "home" });
   const [trail, setTrail] = useState<View[]>([]);
@@ -43,10 +43,11 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
   const todays = quoteOfDay(day, data.notify);
   // The phone's week of morning quotes follows the settings (and is topped up each time the plugin opens).
   useEffect(() => { void scheduleLegends(data.notify); }, [data.notify.on, data.notify.hour, data.notify.topic, data.notify.field, data.notify.person]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (v: View) => { haptic("light"); setTrail((t) => (v.kind === "home" ? [] : [...t, view])); setView(v); setQ(""); document.querySelector(".dq-root")?.scrollTo({ top: 0 }); };
+  const scrollTop = () => { if (inline) window.scrollTo({ top: 0 }); else document.querySelector(".dq-root")?.scrollTo({ top: 0 }); };
+  const go = (v: View) => { haptic("light"); setTrail((t) => (v.kind === "home" ? [] : [...t, view])); setView(v); setQ(""); scrollTop(); };
   const save = (id: string) => { haptic("light"); const was = data.saved.includes(id); setData((d) => toggleSaved(d, id)); toast(was ? "Removed from Saved" : "Saved"); };
   const found = useMemo(() => searchLegends(data, q), [data, q]);
-  const back = () => { haptic("light"); const prev = trail[trail.length - 1] ?? { kind: "home" as const }; setTrail((t) => t.slice(0, -1)); setView(prev); document.querySelector(".dq-root")?.scrollTo({ top: 0 }); };
+  const back = () => { haptic("light"); const prev = trail[trail.length - 1] ?? { kind: "home" as const }; setTrail((t) => t.slice(0, -1)); setView(prev); scrollTop(); };
   const personRow = (id: string) => { const p = personOf(id)!; return <li key={id}><button type="button" className="dq-row-two" onClick={() => go({ kind: "person", id })} data-testid={`dq-person-${id}`}>
     <span className="dq-row-words"><span className="dq-row-name">{p.name}</span><span className="dq-row-who">{p.who}</span></span><span className="dq-row-count">{quotesBy(id).length}</span><Chevron /></button></li>; };
 
@@ -62,13 +63,21 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
   </article>;
 
   const head = (title: string, sub?: string) => <header className="dq-head">
-    <div className="dq-topbar">
-      <button type="button" className="dq-round" aria-label={view.kind === "home" ? "Close Famous Quotes" : "Back"} onClick={() => (view.kind === "home" ? onClose?.() : back())} data-testid={view.kind === "home" ? "dq-close" : "dq-back"}><Back /></button>
-      <p className="dq-kicker">{view.kind === "home" ? "Famous Quotes" : "Lessons"}</p>
-      <span className="dq-topbar-spacer" aria-hidden="true" />
+    <div className="dq-head-main">
+      {view.kind === "home"
+        ? <p className="dq-trail">{inline ? "Plugins" : <button type="button" className="dq-trail-btn" onClick={() => onClose?.()} data-testid="dq-close"><Back />Famous Quotes</button>}</p>
+        : <p className="dq-trail"><button type="button" className="dq-trail-btn" onClick={back} data-testid="dq-back"><Back />Back</button></p>}
+      <h1>{title}</h1>
+      {sub && <p className="dq-sub">{sub}</p>}
     </div>
-    <div className="dq-head-words"><h1>{title}</h1>{sub && <p className="dq-sub">{sub}</p>}</div>
+    {view.kind === "home" && <button type="button" className="dq-add-btn" onClick={() => setSheet("add")} data-testid="dq-head-add">+ Add quote</button>}
   </header>;
+
+  const tabs = <nav className="dq-tabs" role="tablist" aria-label="Quotes pages">
+    <button type="button" role="tab" className="dq-tab" aria-selected={view.kind === "home"} onClick={() => go({ kind: "home" })}>Discover</button>
+    <button type="button" role="tab" className="dq-tab" aria-selected={view.kind === "saved"} onClick={() => go({ kind: "saved" })}>Saved{data.saved.length > 0 && <span className="dq-tab-count">{data.saved.length}</span>}</button>
+    <button type="button" role="tab" className="dq-tab" aria-selected={view.kind === "own"} onClick={() => go({ kind: "own" })}>Your quotes{data.own.length > 0 && <span className="dq-tab-count">{data.own.length}</span>}</button>
+  </nav>;
 
   let page: ReactNode;
   if (view.kind === "topic") {
@@ -89,17 +98,18 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
       </li>)}</ol></>;
   } else if (view.kind === "saved") {
     const list = allQuotes(data).filter((x) => data.saved.includes(x.id)).sort((a, b) => data.saved.indexOf(a.id) - data.saved.indexOf(b.id));
-    page = <>{head("Saved", list.length ? `${list.length} quote${list.length === 1 ? "" : "s"}` : undefined)}
+    page = <>{head("Saved", list.length ? `${list.length} quote${list.length === 1 ? "" : "s"}` : undefined)}{tabs}
       <div className="dq-list">{list.length ? list.map((x) => card(x)) : <p className="dq-empty">Tap Save on any quote and it shows up here.</p>}</div></>;
   } else if (view.kind === "own") {
     const list = allQuotes(data).filter((x) => x.own);
-    page = <>{head("Your quotes", "Lines you want to keep, in your own words or from anywhere.")}
+    page = <>{head("Your quotes", "Lines you want to keep, in your own words or from anywhere.")}{tabs}
       <button type="button" className="dq-primary" onClick={() => setSheet("add")} data-testid="dq-add">Add a quote</button>
       <div className="dq-list">{list.length ? list.map((x) => card(x)) : <p className="dq-empty">Nothing added yet.</p>}</div></>;
   } else {
     const row = (key: string, name: string, count: number, open: () => void) => <li key={key}><button type="button" onClick={open} data-testid={`dq-row-${key}`}><span className="dq-row-name">{name}</span><span className="dq-row-count">{count}</span><Chevron /></button></li>;
     page = <>
-      {head("Lessons")}
+      {head("Famous Quotes", "Real quotes and the lessons behind them")}
+      {tabs}
       <label className="dq-search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people, quotes, topics" aria-label="Search quotes" enterKeyHint="search" data-testid="dq-search" /></label>
       {q.trim() ? <div className="dq-list" data-testid="dq-results">
@@ -110,7 +120,7 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
         <div className="dq-hero">
           <button type="button" className="dq-notice" onClick={() => setSheet("notify")} data-testid="dq-today">
             <span className="dq-notice-top">
-              <span className="dq-notice-who"><span className="dq-notice-icon" aria-hidden>“</span><span>{nameOf(todays)}</span></span>
+              <span className="dq-notice-who">{nameOf(todays)}</span>
               <span className="dq-notice-time">{data.notify.on ? hourLabel(data.notify.hour) : "Today"}</span>
             </span>
             <span className="dq-notice-body">“{todays.text}”</span>
@@ -132,7 +142,7 @@ function LegendsScreen({ onClose }: { onClose?: () => void }) {
     </>;
   }
 
-  return <div className="dq-root" data-testid="pro-app-drake">
+  return <div className={inline ? "dq-root is-inline" : "dq-root"} data-testid="pro-app-drake">
     <div className="dq-page">{page}</div>
     {sheet === "notify" && <NotifySheet data={data} setData={setData} onClose={() => setSheet(null)} toast={toast} />}
     {sheet === "add" && <AddSheet onClose={() => setSheet(null)} onAdd={(x) => { setData((d) => addOwn(d, { id: `dq-${newId()}`, ...x }, new Date().toISOString())); toast("Quote added"); setSheet(null); }} />}
