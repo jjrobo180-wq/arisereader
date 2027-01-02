@@ -93,7 +93,9 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950", 
     {...(os ? { "data-cg-skip": "", style: wallpaperVars(wallpaper) as CSSProperties } : {})} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     {os && <div className="launch-wall hub-search-os-wall" aria-hidden><span className="launch-glow launch-glow-a" /><span className="launch-glow launch-glow-b" /><span className="hub-search-os-dim" /></div>}
     <div role="dialog" aria-modal="true" aria-label={`Search ${hubName}`} data-testid="hub-search" className={`${os ? "relative h-full" : "h-[100dvh]"} flex w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl`}>
-      <div className="hub-search-head flex items-center gap-2 border-b border-slate-100 px-3 pb-2 pt-[max(0.5rem,var(--sat,env(safe-area-inset-top,0px)))] sm:p-3">
+      {/* The search box sits a little below the clock, not touching it (the iPhone screen check, Jan 2, 2027: the
+          box's top edge met the strip behind the clock, two tones across the top in Launcher). */}
+      <div className="hub-search-head flex items-center gap-2 border-b border-slate-100 px-3 pb-2 pt-[calc(var(--sat,env(safe-area-inset-top,0px))+0.5rem)] sm:p-3">
         <Search className="ml-1 h-5 w-5 shrink-0 text-slate-400" />
         <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={key} placeholder={os ? "Search" : `Search apps, notes, to-dos and more`} aria-label={`Search all of ${hubName}`} role="combobox" aria-expanded aria-controls="hub-search-list"
           className="min-h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400" />

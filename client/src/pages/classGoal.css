@@ -123,6 +123,9 @@
 .cg-btn-main:not(:disabled):active { transform: translateY(2px); box-shadow: 0 1px 0 #c4412f; }
 .cg-btn-quiet { background: #fff; border-color: #d5d9f3; color: #1b1747; }
 .cg-btn-danger { background: #fff; border-color: #f2b9b0; color: #b83a28; }
+/* The main button keeps its dark words on coral on the chalkboard's message screens too (the whole-app audit, Jan 2,
+   2027: "Try again" was chalk-white on coral, 2.6:1). */
+.cg-root .cg-message .cg-btn-main { color: #1b1747; }
 .cg-root .cg-message .cg-btn-quiet { background: transparent; border-color: rgba(255,255,255,.3); color: var(--chalk); }
 
 /* forms */
