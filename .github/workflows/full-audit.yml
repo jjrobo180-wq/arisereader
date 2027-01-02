@@ -10,6 +10,10 @@ on:
         description: 'Modes (JSON list): ["day","night"]'
         required: false
         default: '["day","night"]'
+      look:
+        description: 'A phone look to open every page in (launcher, lilac, simple, …); empty for the plain one'
+        required: false
+        default: ''
       debug:
         description: 'Debug one part instead (e.g. "work-plugins 0 40"): part, shard, shards; day mode, with logs'
         required: false
@@ -105,6 +109,7 @@ jobs:
         timeout-minutes: 45
         env:
           MODE: ${{ matrix.mode }}
+          LOOK: ${{ github.event.inputs.look }}
           PART: ${{ matrix.job.part }}
           SHARD: ${{ matrix.job.shard }}
           SHARDS: ${{ matrix.job.shards }}
