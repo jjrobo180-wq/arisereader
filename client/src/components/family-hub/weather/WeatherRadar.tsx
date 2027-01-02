@@ -1,5 +1,6 @@
-// Live storm & rain radar map for Weather (uses free public RainViewer precipitation radar tiles + CartoDB basemap,
-// zero API keys required). Formats and themes distinctly for Simple (Quiet look) and Poster (deep sky poster card).
+// Live storm & rain radar map for Weather (uses free public RainViewer precipitation radar tiles + OpenStreetMap's own
+// map tiles, zero API keys required: CARTO's basemaps started drawing "API KEY REQUIRED" over every tile, the owner,
+// Jan 2, 2027; the OpenStreetMap tiles are the ones Family Safety's map uses, toned grey by day and dark at night here). Formats and themes distinctly for Simple (Quiet look) and Poster (deep sky poster card).
 import { useEffect, useMemo, useState } from "react";
 import { Minus, Pause, Play, Plus, Radar, RefreshCw } from "lucide-react";
 import type { Forecast } from "@shared/lifePlugins";
@@ -101,7 +102,9 @@ export function WeatherRadar({ w, variant }: { w: Forecast; variant: "simple" | 
     return tiles;
   }, [lat, lon, zoom]);
 
-  const basemap = isPoster ? "dark_all" : "light_all";
+  const basemap = isPoster ? "dark" : "light";
+  // OpenStreetMap's colourful map, toned down so the radar's colours stand out: light grey, or dark for the poster.
+  const baseTone = isPoster ? "grayscale(1) invert(1) brightness(.78) contrast(.88)" : "grayscale(1) brightness(1.06) contrast(.86)";
   const townLabel = w.place.split(",")[0] || "Your town";
 
   const mapContent = (
@@ -119,7 +122,8 @@ export function WeatherRadar({ w, variant }: { w: Forecast; variant: "simple" | 
         {grid.map((t) => (
           <img
             key={`base-${basemap}-${t.key}`}
-            src={`https://basemaps.cartocdn.com/${basemap}/${zoom}/${t.tx}/${t.ty}.png`}
+            src={`https://tile.openstreetmap.org/${zoom}/${t.tx}/${t.ty}.png`}
+            referrerPolicy="no-referrer"
             alt=""
             width={TILE}
             height={TILE}
@@ -132,6 +136,7 @@ export function WeatherRadar({ w, variant }: { w: Forecast; variant: "simple" | 
               height: TILE,
               maxWidth: "none",
               opacity: isPoster ? 0.92 : 0.96,
+              filter: baseTone,
             }}
           />
         ))}
@@ -310,7 +315,7 @@ export function WeatherRadar({ w, variant }: { w: Forecast; variant: "simple" | 
         </div>
         {mapContent}
         {controls}
-        <p className="mt-2 text-[10.5px]" style={{ color: "rgba(200,220,247,.62)" }}>Radar by RainViewer · Map © OpenStreetMap / CARTO</p>
+        <p className="mt-2 text-[10.5px]" style={{ color: "rgba(200,220,247,.62)" }}>Radar by RainViewer · Map © OpenStreetMap contributors</p>
       </section>
     );
   }
@@ -321,7 +326,7 @@ export function WeatherRadar({ w, variant }: { w: Forecast; variant: "simple" | 
         <div className="p-2.5">
           {mapContent}
           {controls}
-          <p className="mt-1.5 text-[10.5px]" style={{ color: "var(--q-muted, #787774)" }}>Radar by RainViewer · Map © OpenStreetMap / CARTO</p>
+          <p className="mt-1.5 text-[10.5px]" style={{ color: "var(--q-muted, #787774)" }}>Radar by RainViewer · Map © OpenStreetMap contributors</p>
         </div>
       </QpCard>
     </QpSection>
