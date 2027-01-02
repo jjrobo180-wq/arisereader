@@ -294,19 +294,24 @@ export function TideWater({
   </div>;
 
   /** What just happened, with Undo: above the buttons, or at the top of the screen over an open sheet. */
-  const toastPill = toast && <div aria-live="polite" className="wp-in mx-auto flex h-10 w-fit max-w-full items-center gap-3 rounded-full pl-4 pr-1.5 text-[15px] font-medium text-white" style={{ background: "rgba(8,38,60,.88)", boxShadow: "0 10px 24px -10px rgba(0,20,40,.5)" }}>
+  const toastPill = toast && <div aria-live="polite" className="wp-in mx-auto flex h-10 w-fit max-w-full items-center gap-3 rounded-full pl-4 pr-1.5 text-[15px] font-medium" style={{ background: "rgba(6,30,50,.9)", color: "#ffffff", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", boxShadow: "0 10px 24px -10px rgba(0,20,40,.5)" }}>
     <span className="truncate whitespace-nowrap">{toast.text}</span>
     {toast.undo ? <button type="button" onClick={() => { const u = toast.undo; setToast(null); u?.(); }} data-testid="water-toast-undo"
-      className="h-7 shrink-0 rounded-full bg-white px-3 text-[14px] font-semibold active:scale-95" style={{ color: accent }}>Undo</button> : <span className="w-2" />}
+      className="h-7 shrink-0 rounded-full px-3 text-[14px] font-semibold active:scale-95" style={{ background: "#ffffff", color: accent }}>Undo</button> : <span className="w-2" />}
   </div>;
 
   const square = "grid h-11 w-11 place-items-center rounded-[14px] active:scale-95";
-  const squareStyle = { background: headerWet ? "rgba(0,40,70,.24)" : dark ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.8)", color: headerWet ? "#ffffff" : ink };
-  const onWater = { background: "rgba(0,32,54,.24)", color: "#ffffff" };
+  // Over the water everything sits on frosted dark glass with white words, so it reads over bright shallows, light
+  // shafts and deep water alike (Jan 2, 2027: the words were dark on blue, because the app's contrast guard couldn't
+  // see the WebGL water and "fixed" white words to black; the Water screen is left out of it with data-cg-skip).
+  const glass = { background: "rgba(4,26,44,.5)", backdropFilter: "blur(14px) saturate(1.4)", WebkitBackdropFilter: "blur(14px) saturate(1.4)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.2), 0 8px 22px -12px rgba(0,16,32,.55)", color: "#ffffff" };
+  const squareStyle = headerWet ? glass : { background: dark ? "rgba(255,255,255,.1)" : "rgba(255,255,255,.8)", color: ink };
+  const onWater = glass;
+  const solid = { background: "#ffffff", color: "#123247" };
   const hide = (hidden: boolean) => ({ opacity: hidden ? 0 : 1, pointerEvents: hidden ? "none" as const : undefined, transition: reduced ? undefined : "opacity .3s ease" });
 
   return (
-    <div ref={boxRef} data-testid="fit-water" className="fixed inset-0 z-[44] overflow-hidden"
+    <div ref={boxRef} data-testid="fit-water" data-cg-skip className="fixed inset-0 z-[44] overflow-hidden"
       style={{ background: dark ? "linear-gradient(180deg, #0d1a26 0%, #132a3a 100%)" : "linear-gradient(180deg, #f3f9fc 0%, #e3f0f6 100%)", color: ink, fontFamily: WATER_FONT, touchAction: "none", overscrollBehavior: "none" }}>
       <style>{WATER_CSS}</style>
       <Ocean level={level} pet={petDef} health={pet.health} name={pet.state?.name ?? ""} toy={toy} swim={swim}
@@ -338,20 +343,20 @@ export function TideWater({
           <img src={ART[TOY_BY_ID[toy ?? "ball"].art]} alt="" className="h-7 w-7" draggable={false} />
         </button>
         <button type="button" onClick={() => { buzz("light"); setSwim(false); setTray(null); }} data-testid="water-swim-done"
-          className="h-11 rounded-full bg-white px-5 text-[16px] font-semibold active:scale-95" style={{ color: accent }}>Done</button>
+          className="h-11 rounded-full px-5 text-[16px] font-semibold active:scale-95" style={{ background: "#ffffff", color: accent }}>Done</button>
       </div>}
       {swim && tray === "toys" && <div className="absolute inset-x-4 z-20 wp-in" style={{ top: safeTop + 66 }}>{toyRow()}</div>}
 
       {/* bottom: the bottle, a toy, Swim, and Half / Full bottle, above the hub's menu bar */}
       <div ref={ctrlRef} className="absolute inset-x-4 z-10 flex flex-col gap-2.5" style={{ bottom: ctrlBottom, ...hide(swim) }} data-testid="water-controls">
         {toast && sheet === "none" ? toastPill : petDef && !tray && pet.state && petsToday(pet.state, today) === 0 ? (
-          <p className="m-0 text-center text-[14px] font-medium text-white" style={{ textShadow: "0 1px 6px rgba(0,40,70,.45)" }} data-testid="water-pet-hint">Tap {pet.state.name} to pet · drag to move · tap the water</p>
+          <p className="m-0 mx-auto w-fit max-w-full rounded-full px-3.5 py-1.5 text-center text-[13.5px] font-medium" style={{ ...glass, color: "rgba(255,255,255,.96)" }} data-testid="water-pet-hint">Tap {pet.state.name} to pet · drag to move · tap the water</p>
         ) : null}
         {tray === "bottles" && <div className="wp-in wp-noscroll -mx-4 flex gap-2 overflow-x-auto px-4" style={{ touchAction: "pan-x" }} data-testid="water-bottle-row">
           {mine.map((x) => {
             const on = x.id === main?.id;
             return <button key={x.id} type="button" aria-pressed={on} onClick={() => { buzz("selection"); setBottles(mine, x.id); setTray(null); showToast(`Now: ${bottleName(x)}`); }}
-              className="flex h-12 shrink-0 flex-col items-start justify-center rounded-2xl px-3.5 text-left active:scale-95" style={on ? { background: "#ffffff", color: ink } : onWater}>
+              className="flex h-12 shrink-0 flex-col items-start justify-center rounded-2xl px-3.5 text-left active:scale-95" style={on ? solid : onWater}>
               <span className="flex items-center gap-1 text-[14px] font-semibold leading-tight">{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}{bottleName(x)}</span>
               <span className="text-[12px] leading-tight opacity-80">{bottleSize(x.ml, unit)}</span>
             </button>;
@@ -364,12 +369,12 @@ export function TideWater({
         {tray === "toys" && !swim && toyRow()}
         <div className="flex h-11 items-center gap-2">
           <button type="button" onClick={() => (mine.length ? toggleTray("bottles") : openPicker())} aria-expanded={tray === "bottles"} data-testid="water-bottle-switch"
-            className="flex h-11 min-w-0 flex-1 items-center gap-1.5 text-left text-[16px] font-semibold text-white active:opacity-70">
+            className="flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[14px] px-3.5 text-left text-[15.5px] font-semibold active:opacity-80" style={onWater}>
             <span className="truncate">{main ? bottleName(main) : "Pick your bottle"}</span>
             <ChevronDown className="h-4 w-4 shrink-0" strokeWidth={2.4} style={{ transform: tray === "bottles" ? "rotate(180deg)" : undefined, transition: "transform .2s" }} />
           </button>
           {petDef && <button type="button" onClick={() => toggleTray("toys")} aria-label="Toys" aria-expanded={tray === "toys"} data-testid="water-toys"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] active:scale-95" style={tray === "toys" ? { background: "#ffffff" } : onWater}>
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] active:scale-95" style={tray === "toys" ? solid : onWater}>
             <img src={ART[TOY_BY_ID[toy ?? "ball"].art]} alt="" className="h-7 w-7" draggable={false} />
           </button>}
           {petDef && <button type="button" onClick={startSwim} data-testid="water-swim" className="flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] px-3.5 text-[15px] font-semibold active:scale-95" style={onWater}>
@@ -378,17 +383,17 @@ export function TideWater({
         </div>
         <div className="grid grid-cols-[62px_1fr_1fr] gap-2.5">
           <button type="button" onClick={undoLast} disabled={!log.length} aria-label={log.length ? `Undo the last ${show(log[0].ml)}` : "Nothing to undo"} data-testid="water-undo"
-            className="flex h-[62px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[12px] font-semibold text-white active:scale-[.97] disabled:opacity-45 disabled:active:scale-100"
-            style={{ background: "rgba(0,32,54,.26)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.35)" }}>
+            className="flex h-[62px] flex-col items-center justify-center gap-0.5 rounded-[20px] text-[12px] font-semibold active:scale-[.97] disabled:opacity-55 disabled:active:scale-100"
+            style={onWater}>
             <RotateCcw className="h-5 w-5" strokeWidth={2.2} />Undo
           </button>
           <button type="button" onClick={() => pour(halfMl, main ? bottleName(main) : "Water", "medium")} aria-label={main ? `Half of ${bottleName(main)}` : "Add half a bottle"}
-            className="flex h-[62px] flex-col items-center justify-center rounded-[20px] text-[17px] font-semibold text-white active:scale-[.97]"
-            style={{ background: "rgba(0,32,54,.26)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.35)" }}>
+            className="flex h-[62px] flex-col items-center justify-center rounded-[20px] text-[17px] font-semibold active:scale-[.97]"
+            style={onWater}>
             Half bottle<span className="text-[13px] font-medium opacity-90">+{show(halfMl)}</span>
           </button>
           <button type="button" onClick={() => pour(fullMl, main ? bottleName(main) : "Water", "heavy")} aria-label={main ? `A whole ${bottleName(main)}` : "Add a full bottle"}
-            className="flex h-[62px] flex-col items-center justify-center rounded-[20px] bg-white text-[17px] font-semibold active:scale-[.97]" style={{ color: ink === "#f2f7fb" ? "#123247" : ink, boxShadow: "0 8px 20px -10px rgba(0,30,60,.45)" }}>
+            className="flex h-[62px] flex-col items-center justify-center rounded-[20px] text-[17px] font-semibold active:scale-[.97]" style={{ ...solid, boxShadow: "0 8px 20px -10px rgba(0,30,60,.45)" }}>
             Full bottle<span className="text-[13px] font-medium opacity-75">+{show(fullMl)}</span>
           </button>
         </div>
@@ -521,7 +526,7 @@ export function TideWater({
       {TOYS.map((t) => {
         const on = toysOpen.has(t.id), here = toy === t.id;
         return <button key={t.id} type="button" disabled={!on} aria-pressed={here} onClick={() => dropToy(t.id)}
-          className="flex h-12 shrink-0 items-center gap-2 rounded-2xl pl-2 pr-3.5 text-[14px] font-semibold active:scale-95 disabled:active:scale-100" style={here ? { background: "#ffffff", color: ink } : onWater}>
+          className="flex h-12 shrink-0 items-center gap-2 rounded-2xl pl-2 pr-3.5 text-[14px] font-semibold active:scale-95 disabled:active:scale-100" style={here ? solid : onWater}>
           <img src={ART[t.art]} alt="" className="h-8 w-8" draggable={false} style={{ filter: on ? undefined : "grayscale(1) opacity(.5)" }} />
           {on ? t.name : `${t.name} · ${t.unlock} days`}
         </button>;
@@ -558,7 +563,7 @@ function Toggle({ label, sub, on, onChange, line, subColor, first = true, testId
     <span className="min-w-0 flex-1"><b className="block text-[16px] font-semibold">{label}</b><span className="text-[13px]" style={{ color: subColor }}>{sub}</span></span>
     <button type="button" role="switch" aria-checked={on} aria-label={label} data-testid={testId} onClick={() => onChange(!on)}
       className="relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors" style={{ background: on ? "#34c759" : "rgba(120,120,128,.32)" }}>
-      <span className="absolute top-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-all" style={{ left: on ? 22 : 2 }} />
+      <span className="absolute top-[2px] h-[27px] w-[27px] rounded-full shadow transition-all" style={{ left: on ? 22 : 2, background: "#ffffff" }} />
     </button>
   </div>;
 }

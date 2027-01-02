@@ -16,22 +16,25 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Lock, Pencil, Waves } from "lucide-react";
 import {
   PETS, PET_BY_ID, TOYS, TOY_BY_ID, adoptPet, cleanPetState, loveLine, nextUnlock, petRoom, petThePet, petHealth, petsToday, renamePet,
-  settlePet, swapPet, swimStep, unlockedPets, unlockedToys, wanderTarget, clampPoint,
+  settlePet, swapPet, unlockedPets, unlockedToys, wanderTarget, clampPoint,
   type Box, type PetDef, type PetHealth, type PetId, type PetState, type ToyId,
 } from "@shared/waterPet";
 import { assumedBarRoom } from "@shared/waterTide";
-import fishPng from "@/assets/water-pets/fish.png";
-import tropicalPng from "@/assets/water-pets/tropical.png";
-import snapperPng from "@/assets/water-pets/snapper.png";
+// The fish and the toys are pictures of the same 3D fish and toys the water draws (WaterScene.renderStill), so the
+// buttons and the pet sheet match what swims; the dolphin, manta and whale are stills of their models.
+import fishPng from "./waterArt/fish.png";
+import tropicalPng from "./waterArt/tropical.png";
+import snapperPng from "./waterArt/snapper.png";
 import dolphinPng from "@/assets/water-pets/dolphin.png";
 import mantaPng from "@/assets/water-pets/manta.png";
-import sharkPng from "@/assets/water-pets/shark.png";
+import sharkPng from "./waterArt/shark.png";
 import whalePng from "@/assets/water-pets/whale.png";
-import ballPng from "@/assets/water-pets/toy-ball.png";
-import bubblesPng from "@/assets/water-pets/toy-bubbles.png";
-import ringPng from "@/assets/water-pets/toy-ring.png";
-import duckPng from "@/assets/water-pets/toy-duck.png";
-import type { SceneFrame, WaterScene } from "./WaterScene";
+import ballPng from "./waterArt/toy-ball.png";
+import bubblesPng from "./waterArt/toy-bubbles.png";
+import ringPng from "./waterArt/toy-ring.png";
+import duckPng from "./waterArt/toy-duck.png";
+import type { SceneFrame, ScenePet, SceneToy, WaterScene } from "./WaterScene";
+import { facing, followSwimmer, newSwimmer, shimmy, startle, stepSwimmer, type SwimGoal } from "./fishSwim";
 
 const PET_KEY = "arise-water-pet-v1";
 
@@ -196,12 +199,24 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
   const w = useRef({
     W: 390, H: 844, level: level, surfaceY: 0, t: 0,
     c: new Float32Array(COLS), v: new Float32Array(COLS), d: new Float32Array(COLS), acc: 0,
-    p: { x: -1, y: -1, tx: 0, ty: 0, vx: 0, vy: 0, face: -1 as -1 | 1, tilt: 0, rest: 0, glide: 0, curious: 0, cool: 0 },
-    toy: { id: null as ToyId | null, x: 0, y: 0, vx: 0, vy: 0, inWater: false, spin: 0 },
+    p: { x: -1, y: -1, tx: 0, ty: 0, vx: 0, vy: 0, face: -1 as -1 | 1, tilt: 0, rest: 0, glide: 0, curious: 0, cool: 0, scared: 0, lookX: 0, lookY: 0 },
+    // the swimming model (fishSwim.ts): heading, tail beat, glides, turns
+    sw: newSwimmer(0, 0),
+    goal: { x: 0, y: 0, urgency: 0, hover: false } as SwimGoal,
+    toy: { id: null as ToyId | null, x: 0, y: 0, vx: 0, vy: 0, inWater: false, spin: 0, rot: 0, tilt: 0 },
     drag: null as Drag | null,
     petSpeed: 0,
     surf: new Float32Array(SCENE_N), back: new Float32Array(SCENE_N),
+    // one frame description, filled in place every frame (nothing new is made while the water moves)
+    frame: null as SceneFrame | null,
+    petFrame: { model: "", x: 0, y: 0, length: 100, yaw: 0, pitch: 0, roll: 0, phase: 0, amp: 0, freq: 1, bend: 0, fin: 0, scull: 1, speed: 0, dragging: false, weak: 0 } as ScenePet,
+    toyFrame: { id: "", x: 0, y: 0, rot: 0, tilt: 0 } as SceneToy,
   });
+  /** The surface's height at x (points), from this frame's surface. */
+  const surfAt = (x: number) => {
+    const s = w.current, f = Math.max(0, Math.min(1, x / Math.max(1, s.W))) * (SCENE_N - 1), i = Math.floor(f), t = f - i;
+    return s.surf[i] * (1 - t) + s.surf[Math.min(SCENE_N - 1, i + 1)] * t;
+  };
 
   /** A wave in the surface at x (points), strength about 0–3. */
   const splash = useCallback((x: number, strength: number) => {
@@ -228,8 +243,9 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
     s.toy.id = toy;
     if (!toy) return;
     const def = TOY_BY_ID[toy];
-    s.toy.x = s.W * (0.3 + Math.random() * 0.4);
-    s.toy.vx = 0; s.toy.spin = 0;
+    // dropped in to one side, clear of the line under the number
+    s.toy.x = s.W * (Math.random() < 0.5 ? 0.12 + Math.random() * 0.12 : 0.76 + Math.random() * 0.12);
+    s.toy.vx = 0; s.toy.spin = 0; s.toy.rot = 0;
     if (def.moves === "rise") { s.toy.y = s.H - live.current.avoidBottom - 30; s.toy.vy = -40; s.toy.inWater = true; }
     else { s.toy.y = Math.max(20, s.surfaceY - 70); s.toy.vy = 60; s.toy.inWater = false; }
   }, [toy]);
@@ -265,11 +281,16 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
 
   // A new animal starts in the middle of its water.
   useEffect(() => { w.current.p.x = -1; }, [pet?.id]);
+  // Reduce Motion: the animal stops where it is.
+  useEffect(() => { if (reduced) { const sw = w.current.sw; sw.speed = 0; sw.amp = 0.01; } }, [reduced]);
 
   useEffect(() => {
-    let raf = 0, last = performance.now();
+    let raf = 0, last = performance.now(), lastDraw = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      // at most 60 frames a second (a 120 Hz iPhone would otherwise draw twice as often, for the same look)
+      if (now - lastDraw < 15.5) return;
+      lastDraw = now;
       const el = box.current; if (!el) return;
       const L = live.current, s = w.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
@@ -291,7 +312,14 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
         for (let i = 0; i < COLS; i++) s.d[i] = ((i > 0 ? s.c[i - 1] : s.c[i]) + (i < COLS - 1 ? s.c[i + 1] : s.c[i]) - 2 * s.c[i]) * 0.18;
         for (let i = 0; i < COLS; i++) { s.v[i] += s.d[i]; s.c[i] = Math.max(-22, Math.min(22, s.c[i] + s.v[i])); }
       }
-      if (front.current && back.current && edge.current && surf.current) {
+      // the surface at SCENE_N points (the 3D water draws it, and the toy floats on it)
+      for (let k = 0; k < SCENE_N; k++) {
+        const i = (k / (SCENE_N - 1)) * (COLS - 1), i0 = Math.floor(i), fr = i - i0;
+        const c = s.c[i0] * (1 - fr) + s.c[Math.min(COLS - 1, i0 + 1)] * fr;
+        s.surf[k] = surfaceY + amp * (3.2 * Math.sin(i * 0.3 + s.t * 1.25) + 2 * Math.sin(i * 0.12 - s.t * 0.7) + 0.7 * Math.sin(i * 0.85 + s.t * 2.1)) + c;
+        s.back[k] = surfaceY - 7 + amp * (3.6 * Math.sin(i * 0.22 - s.t * 0.9 + 1.7) + 1.6 * Math.sin(i * 0.5 + s.t * 0.6)) + c * 0.6;
+      }
+      if (front.current && back.current && edge.current && surf.current && !scene.current) {
         surf.current.style.transform = `translate3d(0,${(surfaceY - 40).toFixed(1)}px,0)`;
         let f = "", b = "";
         for (let i = 0; i < COLS; i++) {
@@ -305,65 +333,74 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       }
 
       // where the animal may go: all the water, below the surface and above the buttons
-      const pet = L.pet, p = s.p;
+      const pet = L.pet, p = s.p, sw = s.sw, goal = s.goal;
       const waterBox: Box = { left: 6, top: Math.max(surfaceY + 16, L.avoidTop), right: s.W - 6, bottom: s.H - L.avoidBottom - 6 };
+      const length = L.petSize * 1.55;
       if (pet && petEl.current && petTurn.current) {
         const size = L.petSize, ph = size * 0.8;
         const roomBox = L.weak ? { ...waterBox, top: waterBox.top + (waterBox.bottom - waterBox.top) * 0.45 } : waterBox;
-        const room = petRoom(roomBox, size * 0.9, ph * 0.9);
+        // the whole fish stays on screen (the 3D fish is longer than the flat picture)
+        const room = petRoom(roomBox, scene.current ? length * 0.92 : size * 0.9, ph * 0.9);
         const drag = s.drag?.kind === "pet" ? s.drag : null;
-        if (p.x < 0) { p.x = (room.left + room.right) / 2; p.y = (room.top + room.bottom) / 2; p.tx = p.x; p.ty = p.y; p.rest = 0.6; }
-        const speed = pet.speed / L.slow;
-        let vx = 0, vy = 0;
+        if (p.x < 0) {
+          p.x = (room.left + room.right) / 2; p.y = (room.top + room.bottom) / 2; p.tx = p.x; p.ty = p.y; p.rest = 0.6;
+          const face = sw.yaw >= 0 ? 1 : -1;
+          Object.assign(sw, newSwimmer(p.x, p.y, face));
+        }
+        const cruise = pet.speed / L.slow;
         if (drag) {
-          // held: it follows the finger (handled in pointer move); only its tilt eases back
+          // held: it follows the finger (pointer move sets p.x, p.y) and beats its tail to get free
+          followSwimmer(sw, p.x, p.y, length, dt, true);
         } else if (p.glide > 0) {
-          // let go with a flick: glides on, slowing, then swims off
+          // let go with a flick: it glides on, slowing, then swims off
           p.glide -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.pow(0.08, dt); p.vy *= Math.pow(0.08, dt);
           const c = clampPoint(p, room); if (c.x !== p.x) p.vx *= -0.5; if (c.y !== p.y) p.vy *= -0.5; p.x = c.x; p.y = c.y;
-          vx = p.vx; vy = p.vy;
+          followSwimmer(sw, p.x, p.y, length, dt, false);
           if (p.glide <= 0) p.rest = 0.2;
         } else if (L.reduced && p.curious <= 0) {
-          const c = clampPoint(p, room); p.x = c.x; p.y = c.y;
+          const c = clampPoint(p, room); p.x = c.x; p.y = c.y; sw.x = p.x; sw.y = p.y;
         } else {
-          // chase a toy, come to look at a ripple, or wander
+          // dart away from a fright, chase a toy, come to look at a ripple, or wander
           const t = s.toy;
           p.cool -= dt;
-          if (t.id && t.inWater && p.cool <= 0 && !(s.drag?.kind === "toy")) {
-            const to = clampPoint({ x: t.x, y: pet.moves === "walk" ? room.bottom : t.y }, room);
-            p.tx = to.x; p.ty = to.y; p.rest = 0;
+          let urgency = 0, hover = false;
+          if (p.scared > 0) {
+            p.scared -= dt; urgency = 1;
+            if (p.scared <= 0) { p.tx = p.lookX; p.ty = p.lookY; p.curious = 2.2; p.rest = 0; }
+          } else if (t.id && t.inWater && p.cool <= 0 && !(s.drag?.kind === "toy")) {
+            // a floating toy is nosed from just below it
+            const to = clampPoint({ x: t.x, y: t.y + (TOY_BY_ID[t.id].moves === "float" ? 30 : 0) }, room);
+            p.tx = to.x; p.ty = to.y; p.rest = 0; urgency = 0.45;
             const reach = size * 0.42 + 26;
-            if (Math.hypot(t.x - p.x, t.y - p.y) < reach) {
+            if (Math.hypot(t.x - p.x, t.y - p.y) < reach || (Math.abs(t.x - p.x) < reach && Math.hypot(to.x - p.x, to.y - p.y) < size * 0.3 + 12)) {
               if (TOY_BY_ID[t.id].moves === "rise") { t.x = s.W * (0.15 + Math.random() * 0.7); t.y = s.H - L.avoidBottom - 30; L.buzz("selection"); }
-              else { const dir = t.x >= p.x ? 1 : -1; t.vx += dir * (150 + Math.random() * 90); t.vy -= 70 + Math.random() * 50; t.spin += dir * 360; L.buzz("light"); }
+              else { const dir = t.x >= p.x ? 1 : -1; t.vx += dir * (150 + Math.random() * 90); t.vy -= 50 + Math.random() * 40; t.spin += dir * (5 + Math.random() * 4); L.buzz("light"); }
               p.cool = 0.9;
               const away = wanderTarget(room, pet.moves, p); p.tx = away.x; p.ty = away.y;
             }
           } else if (p.rest > 0) {
-            p.rest -= dt;
+            p.rest -= dt; hover = true;
             if (p.rest <= 0) { const to = wanderTarget(room, pet.moves, p); p.tx = to.x; p.ty = to.y; }
           }
-          const fast = p.curious > 0 || (t.id && p.cool <= 0) ? 1.5 : 1;
-          p.curious -= dt;
-          if (p.rest <= 0) {
-            const to = clampPoint({ x: p.tx, y: p.ty }, room);
-            const step = swimStep(p, to, speed * fast * (pet.moves === "drift" ? 0.6 + 0.4 * Math.max(0, Math.sin(s.t * 2.4)) : 1), dt);
-            vx = (step.x - p.x) / dt; vy = (step.y - p.y) / dt;
-            p.x = step.x; p.y = step.y;
-            if (step.arrived && !(t.id && p.cool <= 0)) { p.rest = 0.4 + Math.random() * 1.4; p.curious = 0; }
+          if (p.curious > 0) { p.curious -= dt; urgency = Math.max(urgency, 0.35); hover = true; }
+          const to = clampPoint({ x: p.tx, y: p.ty }, room);
+          goal.x = to.x; goal.y = to.y; goal.urgency = urgency; goal.hover = hover || p.curious > 0;
+          sw.x = p.x; sw.y = p.y;
+          stepSwimmer(sw, goal, cruise, length, dt, room);
+          p.x = sw.x; p.y = sw.y;
+          // there: hover a while, then on to somewhere new
+          if (p.rest <= 0 && p.scared <= 0 && !(t.id && t.inWater && p.cool <= 0) && Math.hypot(to.x - p.x, to.y - p.y) < length * 0.3 && sw.speed < cruise * 0.5) {
+            p.rest = 0.8 + Math.random() * 2.2; p.curious = 0;
           }
         }
-        if (drag) { vx = p.vx; vy = p.vy; }
-        s.petSpeed = Math.hypot(vx, vy);
-        // which way it faces, and its tilt up or down
-        if (pet.faces === "left" && Math.abs(vx) > 10) p.face = vx > 0 ? 1 : -1;
-        const targetTilt = pet.faces === "left"
-          ? Math.max(-24, Math.min(24, (Math.atan2(vy, Math.abs(vx) + 24) * 180) / Math.PI)) * (p.face === 1 ? 1 : -1)
-          : Math.max(-10, Math.min(10, vx * 0.08));
-        p.tilt += (targetTilt + (L.weak ? 12 : 0) - p.tilt) * Math.min(1, dt * 5);
-        const bob = L.reduced || drag ? 0 : Math.sin(s.t * 1.9) * 3.5;
-        petEl.current.style.transform = `translate3d(${(p.x - size / 2).toFixed(1)}px,${(p.y - ph / 2 + bob).toFixed(1)}px,0)`;
-        petTurn.current.style.transform = `rotate(${p.tilt.toFixed(1)}deg) scaleX(${pet.faces === "left" && p.face === 1 ? -1 : 1})${drag ? " scale(1.08)" : ""}`;
+        s.petSpeed = Math.hypot(sw.vx, sw.vy);
+        // which way it faces, and its tilt, for the flat water (no WebGL)
+        p.face = facing(sw);
+        p.tilt = (-sw.pitch * 180 / Math.PI) * p.face + (L.weak ? 12 : 0);
+        if (!scene.current) {
+          petEl.current.style.transform = `translate3d(${(p.x - size / 2).toFixed(1)}px,${(p.y - ph / 2).toFixed(1)}px,0)`;
+          petTurn.current.style.transform = `rotate(${p.tilt.toFixed(1)}deg) scaleX(${pet.faces === "left" && p.face === 1 ? -1 : 1})${drag ? " scale(1.08)" : ""}`;
+        }
       }
 
       // the toy
@@ -371,51 +408,70 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       if (t.id && toyEl.current) {
         const def = TOY_BY_ID[t.id], half = 28;
         const bottom = s.H - L.avoidBottom - half;
+        const here = surfAt(t.x);
+        t.tilt = Math.atan((surfAt(t.x + 12) - surfAt(t.x - 12)) / 24);
         if (s.drag?.kind !== "toy") {
           if (def.moves === "rise") {
             t.vy = -46; t.x += Math.sin(s.t * 2 + t.y * 0.02) * 0.6; t.y += t.vy * dt;
-            if (t.y < surfaceY + half) { splash(t.x, 0.5); t.x = s.W * (0.15 + Math.random() * 0.7); t.y = bottom; }
+            if (t.y < here + half) { splash(t.x, 0.5); t.x = s.W * (0.15 + Math.random() * 0.7); t.y = bottom; }
           } else {
-            const wasIn = t.inWater; t.inWater = t.y > surfaceY;
-            if (!wasIn && t.inWater) { splash(t.x, 1.6); ripple(t.x, surfaceY + 6, true); t.vy *= 0.35; }
+            const wasIn = t.inWater; t.inWater = t.y > here - (def.moves === "float" ? 20 : 0);
+            if (!wasIn && t.inWater) { splash(t.x, 1.6); ripple(t.x, here + 6, true); t.vy *= 0.3; }
             if (!t.inWater) t.vy += 900 * dt;
-            else if (def.moves === "float") { t.vy += ((surfaceY + 4 + s.c[Math.round((t.x / s.W) * (COLS - 1))] * 0.6) - t.y) * 14 * dt; t.vy *= Math.pow(0.12, dt); }
-            else { t.vy += 40 * dt; t.vy *= Math.pow(0.35, dt); }
-            t.vx *= Math.pow(def.moves === "float" ? 0.45 : 0.3, dt);
+            else if (def.moves === "float") {
+              // buoyancy: a beach ball is mostly air, so it rides high, bobbing on the waves
+              const rideY = here - (t.id === "ball" ? 11 : 9);
+              t.vy += (rideY - t.y) * 38 * dt; t.vy *= Math.pow(0.02, dt);
+            } else { t.vy += 40 * dt; t.vy *= Math.pow(0.35, dt); }
+            t.vx *= Math.pow(def.moves === "float" ? 0.5 : 0.3, dt);
             t.x += t.vx * dt; t.y += t.vy * dt;
             if (t.y > bottom) { t.y = bottom; t.vy = -Math.abs(t.vy) * 0.3; }
+            // it drifts down the slope of a passing wave
+            if (def.moves === "float" && t.inWater && !L.reduced) t.vx += Math.sin(t.tilt) * 60 * dt;
+            // while the surface is up by the line under the number, a floating toy drifts to the side, where it's seen
+            if (def.moves === "float" && t.inWater && here < L.avoidTop + 8) {
+              const edge = Math.max(half + 4, s.W * 0.17 - half - 2);
+              if (t.x > edge && t.x < s.W - edge) t.vx += (t.x < s.W / 2 ? -1 : 1) * 140 * dt;
+            }
           }
           if (t.x < half) { t.x = half; t.vx = Math.abs(t.vx) * 0.7; }
           if (t.x > s.W - half) { t.x = s.W - half; t.vx = -Math.abs(t.vx) * 0.7; }
-          t.spin *= Math.pow(0.3, dt);
+          // it rolls as it moves (radians: distance over radius), and a nudge sets it spinning
+          const roll = def.moves === "float" ? t.vx / 24 : t.vx / 30;
+          t.spin += (roll - t.spin) * Math.min(1, dt * (t.inWater ? 1.6 : 0.2));
+          t.rot += t.spin * dt;
         }
-        toyEl.current.style.transform = `translate3d(${(t.x - half).toFixed(1)}px,${(t.y - half).toFixed(1)}px,0) rotate(${(def.moves === "float" ? t.vx * 0.15 + Math.sin(s.t * 1.6) * 6 : t.spin * 0.2).toFixed(1)}deg)`;
+        if (!scene.current) toyEl.current.style.transform = `translate3d(${(t.x - half).toFixed(1)}px,${(t.y - half).toFixed(1)}px,0) rotate(${((def.moves === "float" ? t.tilt : t.rot) * 57.3).toFixed(1)}deg)`;
       }
 
       // the 3D water draws the same surface, animal and toy
       const sc = scene.current;
       if (sc) {
-        const N = SCENE_N, surfArr = s.surf, backArr = s.back;
-        for (let k = 0; k < N; k++) {
-          const i = (k / (N - 1)) * (COLS - 1), i0 = Math.floor(i), fr = i - i0;
-          const c = s.c[i0] * (1 - fr) + s.c[Math.min(COLS - 1, i0 + 1)] * fr;
-          surfArr[k] = surfaceY + amp * (3.2 * Math.sin(i * 0.3 + s.t * 1.25) + 2 * Math.sin(i * 0.12 - s.t * 0.7) + 0.7 * Math.sin(i * 0.85 + s.t * 2.1)) + c;
-          backArr[k] = surfaceY - 7 + amp * (3.6 * Math.sin(i * 0.22 - s.t * 0.9 + 1.7) + 1.6 * Math.sin(i * 0.5 + s.t * 0.6)) + c * 0.6;
-        }
-        const toyDef = t.id ? TOY_BY_ID[t.id] : null;
-        const f: SceneFrame = {
-          W: s.W, H: s.H, surf: surfArr, back: backArr, night: L.night, reduced: L.reduced,
-          pet: L.pet && p.x >= 0 ? {
-            model: L.pet.model, x: p.x, y: p.y + (L.reduced || s.drag?.kind === "pet" ? 0 : Math.sin(s.t * 1.9) * 3.5), face: p.face, tilt: p.tilt, speed: Math.hypot(p.vx || 0, p.vy || 0) || s.petSpeed,
-            top: 0, length: L.petSize * 1.55, dragging: s.drag?.kind === "pet", resting: p.rest > 0 && p.glide <= 0, weak: L.weak ? 1 : L.thirsty ? 0.4 : 0,
-          } : null,
-          toy: t.id && toyDef ? { id: t.id, x: t.x, y: t.y, angle: toyDef.moves === "float" ? t.vx * 0.15 + Math.sin(s.t * 1.6) * 6 : t.spin * 0.2 } : null,
-        };
+        const f = s.frame ?? (s.frame = { W: 0, H: 0, surf: s.surf, back: s.back, night: false, reduced: false, pet: null, toy: null });
+        f.W = s.W; f.H = s.H; f.night = L.night; f.reduced = L.reduced;
+        if (L.pet && p.x >= 0) {
+          const pf = s.petFrame;
+          pf.model = L.pet.model; pf.x = p.x; pf.y = p.y; pf.length = length;
+          pf.yaw = sw.yaw; pf.pitch = sw.pitch - (L.weak ? 0.2 : 0); pf.roll = sw.roll; pf.phase = sw.phase; pf.amp = sw.amp; pf.freq = sw.freq;
+          pf.bend = sw.bend; pf.fin = sw.fin; pf.scull = sw.scull; pf.speed = s.petSpeed;
+          pf.dragging = s.drag?.kind === "pet"; pf.weak = L.weak ? 1 : L.thirsty ? 0.4 : 0;
+          f.pet = pf;
+        } else f.pet = null;
+        if (t.id) {
+          const tf = s.toyFrame;
+          tf.id = t.id; tf.x = t.x; tf.y = t.y; tf.rot = t.rot; tf.tilt = t.tilt;
+          f.toy = tf;
+        } else f.toy = null;
         try { sc.frame(f, dt); } catch { scene.current = null; setGl(false); }
       }
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    const startLoop = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+    const stopLoop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+    // nothing is drawn while the app is in the background or the screen is off
+    const vis = () => (document.hidden ? stopLoop() : startLoop());
+    document.addEventListener("visibilitychange", vis);
+    startLoop();
+    return () => { document.removeEventListener("visibilitychange", vis); stopLoop(); };
   }, [ripple, splash]);
 
   /* ─── touch ─── */
@@ -436,8 +492,20 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       splash(q.x, q.y < s.surfaceY + 70 ? 2.4 : 1.1);
       ripple(q.x, Math.max(q.y, s.surfaceY + 4), q.y < s.surfaceY + 70);
       L.buzz("selection");
-      // it comes to look
-      if (L.pet && !s.toy.id) { p.tx = q.x; p.ty = q.y; p.rest = 0; p.curious = 2.2; p.glide = 0; }
+      if (L.pet && p.x >= 0) {
+        const away = Math.hypot(q.x - p.x, q.y - p.y);
+        if (away < L.petSize * 1.25 && !L.reduced) {
+          // a tap right next to it: it darts away, then calms and comes back to look
+          const dx = p.x - q.x, dy = p.y - q.y, n = Math.max(1, Math.hypot(dx, dy)), reach = 150 + Math.random() * 60;
+          p.tx = p.x + (dx / n) * reach; p.ty = p.y + (dy / n) * reach * 0.6;
+          if (p.tx < 40 || p.tx > s.W - 40) p.tx = p.x - (dx / n) * reach;
+          p.scared = 0.9; p.lookX = q.x; p.lookY = q.y; p.rest = 0; p.glide = 0; p.curious = 0;
+          startle(s.sw);
+        } else if (!s.toy.id) {
+          // it comes to look
+          p.tx = q.x; p.ty = q.y; p.rest = 0; p.curious = 2.2; p.glide = 0;
+        }
+      }
     } else return;
     try { box.current?.setPointerCapture(e.pointerId); } catch { /* fine */ }
   };
@@ -473,6 +541,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
         L.buzz("success");
         L.onPet();
         scene.current?.wiggle();
+        shimmy(s.sw);
         petImg.current?.animate?.([
           { transform: "rotate(0) scale(1)" }, { transform: "rotate(-9deg) scale(1.1,.94)" }, { transform: "rotate(8deg) scale(.96,1.08)" },
           { transform: "rotate(-5deg) scale(1.05,.97)" }, { transform: "rotate(0) scale(1)" },
@@ -483,7 +552,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
         L.buzz("light");
       }
     } else if (d.kind === "toy") {
-      s.toy.vx = fx * 0.8; s.toy.vy = fy * 0.8; s.toy.inWater = s.toy.y > s.surfaceY;
+      s.toy.vx = fx * 0.8; s.toy.vy = fy * 0.8; s.toy.inWater = s.toy.y > s.surfaceY; s.toy.spin += fx / 60;
       if (s.toy.y < s.surfaceY - 90 && fy < -300) L.buzz("light");
     }
   };
@@ -498,7 +567,7 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
     {/* the 3D water (WaterScene.ts); while it's on, the flat water below is hidden */}
     <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ display: gl ? "block" : "none" }} data-testid="water-gl" />
     {/* the water body (moved to the level each frame) */}
-    <div ref={body} aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "100%", willChange: "transform", visibility: gl ? "hidden" : undefined }}>
+    <div ref={body} aria-hidden className="pointer-events-none absolute inset-x-0 top-0" style={{ height: "100%", willChange: "transform", display: gl ? "none" : undefined }}>
       <div className="absolute inset-x-0 top-0" style={{ height: "calc(100% + 40px)", background: `linear-gradient(180deg, ${colors.stops[0]} 0px, ${colors.stops[1]} 140px, ${colors.stops[2]} 55%, ${colors.stops[3]} 100%)` }} />
       {/* thin moving light lines, strongest near the surface, fading in below it */}
       <div className="absolute inset-x-0 top-0 h-[75%]" style={{ WebkitMaskImage: "linear-gradient(180deg,transparent 0,#000 70px,rgba(0,0,0,.5) 45%,transparent 95%)", maskImage: "linear-gradient(180deg,transparent 0,#000 70px,rgba(0,0,0,.5) 45%,transparent 95%)" }}>
@@ -517,13 +586,13 @@ export function Ocean({ level, pet, health, name, toy, swim, avoidBottom, avoidT
       </div>
     </div>
     {/* bubbles rising from the bottom, only under the surface */}
-    <div ref={fizz} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ visibility: gl ? "hidden" : undefined }}>
+    <div ref={fizz} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ display: gl ? "none" : undefined }}>
       {[[10, 9, 7], [82, 12, 6], [44, 8, 4], [66, 15, 8], [26, 11, 5], [92, 10, 4]].map(([x, s, r], i) => (
         <span key={i} className="absolute rounded-full border border-white/60" style={{ left: `${x}%`, bottom: 30, width: r, height: r, background: "radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 18%, rgba(255,255,255,0) 45%)", animation: `wpRise ${s}s linear ${i * 1.6}s infinite` }} />
       ))}
     </div>
     {/* the surface: two swells and the bright edge, moving each frame */}
-    <svg ref={surf} aria-hidden viewBox={`0 0 ${COLS - 1} 80`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-20 w-full" style={{ willChange: "transform", visibility: gl ? "hidden" : undefined }}>
+    <svg ref={surf} aria-hidden viewBox={`0 0 ${COLS - 1} 80`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 h-20 w-full" style={{ willChange: "transform", display: gl ? "none" : undefined }}>
       <path ref={back} fill={colors.back} opacity={0.75} />
       <path ref={front} fill={colors.stops[0]} />
       <path ref={edge} fill="none" stroke="rgba(255,255,255,.95)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
