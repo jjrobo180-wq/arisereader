@@ -838,7 +838,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // Rendered on the page itself, outside the hub, so the hub's theme can't repaint it.
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--st-page)] text-[var(--st-text)] outline-none" data-phone-store={phoneStore ? "" : undefined}
     style={{ colorScheme: storeMode === "day" ? "light" : "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store data-store-mode={storeMode}>
-    <header className="relative z-10 shrink-0 bg-[var(--st-page)] pt-[var(--sat,env(safe-area-inset-top,0px))]"><div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div></header>
+    {/* 8px between the clock and the store's top row: in the iPhone's browser engine (WebKit) the LifeHub button's top
+        met the strip behind the clock, a second tone across it (the iPhone screen check, Jan 2, 2027). */}
+    <header className="relative z-10 shrink-0 bg-[var(--st-page)] pt-[calc(var(--sat,env(safe-area-inset-top,0px))+8px)]"><div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div></header>
     <main ref={listRef} className="min-h-0 flex-1 bg-[var(--st-page)] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={{ zoom: wide ? DESK_ZOOM : PHONE_ZOOM }}>
       <div className={wide ? `mx-auto max-w-[1700px] px-12 pt-4 ${editing ? "pb-48" : "pb-20"}` : `px-5 pt-5 ${editing ? "pb-[calc(env(safe-area-inset-bottom,0px)+16rem)]" : "pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]"}`}>{body()}</div>
     </main>

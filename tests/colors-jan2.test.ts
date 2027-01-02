@@ -92,3 +92,7 @@ test("the search page's blurred glows fade in below the clock, where the strip c
   assert.match(read("client/src/components/HubSearch.tsx"), /<span className="hub-search-os-glows"><span className="launch-glow launch-glow-a" \/><span className="launch-glow launch-glow-b" \/><\/span><span className="hub-search-os-dim" \/>/);
   assert.match(read("client/src/launcher.css"), /\.hub-search-os-glows \{ position: absolute; inset: 0; -webkit-mask-image: linear-gradient\(to bottom, transparent calc\(var\(--sat, env\(safe-area-inset-top, 0px\)\) \+ 2px\)/);
 });
+
+test("the Plugin Store's top row keeps 8px from the clock (in WebKit the LifeHub button met the strip)", () => {
+  assert.match(read("client/src/components/plugin-store/PluginStore.tsx"), /<header className="relative z-10 shrink-0 bg-\[var\(--st-page\)\] pt-\[calc\(var\(--sat,env\(safe-area-inset-top,0px\)\)\+8px\)\]"><div style=\{wide \? undefined : \{ zoom: PHONE_ZOOM \}\}>\{header\}<\/div><\/header>/);
+});
