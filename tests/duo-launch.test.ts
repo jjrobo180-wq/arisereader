@@ -12,8 +12,7 @@ const swift = read("native/widget-extension/DuoLaunch.swift");
 test("eight designs, each its own widget, in iOS 27's full-screen size, in the To Do app's widgets", () => {
   const bundle = swift.slice(swift.indexOf("struct DuoLaunchWidgets: WidgetBundle"));
   const names = [...bundle.matchAll(/^\s+(Launch\w+Widget)\(\)$/gm)].map((m) => m[1]);
-  assert.deepEqual(names, ["LaunchGridWidget", "LaunchTodayWidget", "LaunchCommandWidget", "LaunchBentoWidget",
-    "LaunchAgendaWidget", "LaunchGreetingWidget", "LaunchHubsWidget", "LaunchFocusWidget"]);
+  assert.deepEqual(names, ["LaunchHubsWidget"]);
   assert.match(swift, /if #available\(iOS 27\.0, \*\) \{ return self\.supportedFamilies\(\[\.systemExtraLargePortrait\]\) \}/);
   const rb = read(".github/scripts/add_widget.rb");
   assert.ok(rb.includes('"native/widget-extension/DuoLaunch.swift"'));

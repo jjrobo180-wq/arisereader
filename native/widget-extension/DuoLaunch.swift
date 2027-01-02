@@ -970,14 +970,7 @@ struct LaunchFocusWidget: Widget { var body: some WidgetConfiguration { launchHu
 /// The ten full-screen designs (a widget bundle takes ten at a time).
 struct DuoLaunchWidgets: WidgetBundle {
     var body: some Widget {
-        LaunchGridWidget()
-        LaunchTodayWidget()
-        LaunchCommandWidget()
-        LaunchBentoWidget()
-        LaunchAgendaWidget()
-        LaunchGreetingWidget()
         LaunchHubsWidget()
-        LaunchFocusWidget()
     }
 }
 

@@ -74,7 +74,14 @@ if own.empty?
       fam = p["sizes"].chars.flat_map { |c| sizes.fetch(c) }.join(", ")
       "    PremiumDef(key: #{p["key"].to_json}, name: #{p["name"].to_json}, symbol: #{p["symbol"].to_json}, tint: 0x#{p["tint"].delete("#").upcase}, blurb: #{p["blurb"].to_json}, empty: #{p["empty"].to_json}, action: #{p["action"].to_json}, hidden: #{p["private"] ? "true" : "false"}, families: [#{fam}]),"
     end.join("\n")
-    mine = premium.each_index.reject { |i| premium[i]["own"] }
+    # User-selected iPhone widget deletions (Jan 2, 2027): #53-59, 62-65, 68, 73-75, 77, 81-84, 88, 90, 92-93, 101, 103, 106, 114, 118-119.
+    ios_trim = %w[
+      goals-reading goals-fitness goals-okrs goals-milestones goals-bucket goals-deadlines goals-wheel
+      memories forms pdf scan crm reader pages plugin-maker buddy
+      office-sheet office-doc office-slides office-design
+      music studypod drive drop arise-tips wiki quizzes study para-team kit-video-editor
+    ]
+    mine = premium.each_index.reject { |i| premium[i]["own"] || ios_trim.include?(premium[i]["key"]) }
     abort "more than 100 premium widgets: nest the sets once more" if mine.length > 100
     sets = mine.each_slice(10).to_a
     made = mine.map { |i| "struct PremiumW#{i}: Widget { var body: some WidgetConfiguration { premiumConfig(#{i}) } }" }

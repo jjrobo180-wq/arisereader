@@ -1383,11 +1383,7 @@ struct DuoK9: Widget { var body: some WidgetConfiguration { duoLockConfig(.asks,
 struct DuoSmallWidgets: WidgetBundle {
     var body: some Widget {
         DuoS1()
-        DuoS2()
-        DuoS3()
-        DuoS4()
         DuoS5()
-        DuoS7()
         DuoS8()
         DuoS9()
     }
@@ -1397,7 +1393,6 @@ struct DuoSmallWidgets: WidgetBundle {
 struct DuoMediumWidgets: WidgetBundle {
     var body: some Widget {
         DuoM1()
-        DuoM2()
         DuoM3()
         DuoM5()
         DuoM7()
@@ -1410,11 +1405,7 @@ struct DuoMediumWidgets: WidgetBundle {
 struct DuoLargeWidgets: WidgetBundle {
     var body: some Widget {
         DuoL1()
-        DuoL2()
-        DuoL3()
-        DuoL4()
         DuoL5()
-        DuoL9()
     }
 }
 
@@ -1731,8 +1722,5 @@ struct DuoMoreWidgets: WidgetBundle {
     var body: some Widget {
         DuoLinkWidget()
         AskAiWidget()
-        if #available(iOS 18.0, *) {
-            AskAiControl()
-        }
     }
 }
