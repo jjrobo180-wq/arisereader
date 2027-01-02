@@ -193,13 +193,17 @@ export type HistoryEvent = { year: number; text: string; title: string; url: str
 export function parseOnThisDay(list: unknown, max = 40): HistoryEvent[] {
   if (!Array.isArray(list)) return [];
   return list.slice(0, max).map((e: any) => {
-    const page = Array.isArray(e?.pages) ? e.pages[0] : null;
+    const pages: any[] = Array.isArray(e?.pages) ? e.pages : [];
+    const page = pages[0] ?? null;
+    // The picture: the first linked article's, or else the next one that has a picture (Jan 2, 2027: a story whose
+    // first link has no picture still gets one, rather than an empty screen in Swipe).
+    const pic = pages.find((p) => p?.thumbnail?.source || p?.originalimage?.source) ?? null;
     return {
       year: Number(e?.year) || 0,
       text: String(e?.text || "").slice(0, 600),
       title: String(page?.titles?.normalized || "").slice(0, 120),
       url: safeUrl(page?.content_urls?.desktop?.page),
-      image: safeUrl(page?.thumbnail?.source),
+      image: safeUrl(pic?.thumbnail?.source || pic?.originalimage?.source),
     };
   }).filter((e) => e.text).sort((a, b) => b.year - a.year);
 }

@@ -13,6 +13,6 @@ test("Podcasts: Swipe feed is the second tab, after Home, and can't be lost", ()
 test("Today in history: Swipe is full screen only, and the day picker shows over it", () => {
   const s = readFileSync("client/src/components/family-hub/TodayInHistory.tsx", "utf8");
   assert.doesNotMatch(s, /Full screen swipe|Expand full screen|<SwipeFeed[^>]*\binline\b/);
-  assert.match(s, /onClose=\{onExit\}/);
+  assert.match(s, /onClick=\{onExit\}/);
   assert.match(s, /\.hist-menu\{position:fixed;inset:0;z-index:470;/);
 });

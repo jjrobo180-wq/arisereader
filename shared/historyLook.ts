@@ -13,3 +13,13 @@ export function swipeOrder(list: readonly HistoryEvent[]): HistoryEvent[] {
   const withPic = list.filter((e) => e.image), without = list.filter((e) => !e.image);
   return [...withPic, ...without];
 }
+
+/** How the full-screen Swipe shows a picture (the owner, Jan 2, 2027: "I can't see the words on this"): a photo fills
+ *  the screen ("cover"); a logo, seal, flag, map or drawing (Wikimedia's PNG and SVG pictures, and GIFs) is shown whole
+ *  over a blurred copy of itself ("contain"), so it's never cut off or stretched. */
+export function pictureMode(url: string): "cover" | "contain" {
+  const name = decodeURIComponent((url.split("?")[0].split("/").pop() || "")).toLowerCase();
+  if (/\.(svg|png|gif)$/.test(name) || /\.svg\.(png|jpg)$/.test(name) || /\.png\.(jpg|webp)$/.test(name)) return "contain";
+  if (/(^|[-_ ])(logo|seal|flag|coat[-_ ]of[-_ ]arms|emblem|insignia|map|locator|diagram|icon|signature)([-_ .]|$)/.test(name)) return "contain";
+  return "cover";
+}
