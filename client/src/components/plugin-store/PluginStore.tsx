@@ -17,10 +17,13 @@ import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersT
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MadeByPeople from "./MadeByPeople";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
-import { liveLayout, storeFront } from "@shared/storeDiscover";
+import { findInStore, liveLayout, rowStatus, storeFront, type DiscoverCollection } from "@shared/storeDiscover";
+import { editedPlugins, editedSections, layoutCollections, nudge, shelfName, type StoreLayout } from "@shared/storeLayout";
+import { EditBar, EditTitle, MonthPicks, PickPlugin, PosterSheet, ToolBtn, Tools } from "./StoreEdit";
+import { ArrowDown as ArrowDownEd, ArrowLeft as ArrowLeftEd, ArrowRight as ArrowRightEd, ArrowUp as ArrowUpEd, CalendarRange as CalendarEd, Eye as EyeEd, EyeOff as EyeOffEd, Pencil as PencilEd, RefreshCw as SwapEd, Trash2 as TrashEd } from "lucide-react";
 import { HISTORY_CATEGORY } from "@shared/warList";
 import { CornerButton, Empty, FilterRow, Hero, Lines, PageBanner, Part, Poster, PosterGrid, PosterPage, PosterRow, ROW_POSTER, STORE_MODE_KEY, StoreTabs, grayBtn, readStoreMode, storeModeFor, storeModeValue, type StoreMode, posterColors, posterIcon, posterType, storeRing, whiteBtn } from "./StorePosters";
-import { useStoreLayout } from "@/lib/storeLayout";
+import { saveStoreLayout, useStoreLayout } from "@/lib/storeLayout";
 import StoreLayoutEditor from "./StoreLayoutEditor";
 import { MINI_OPEN_EVENT, takePendingMini, useMiniApps } from "@/lib/miniApps";
 import { webPluginAsPlugin, webPluginId } from "@shared/pluginStore";
@@ -276,8 +279,16 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const on = (e: Event) => { if (show(String((e as CustomEvent).detail))) takePendingMini(); };
     window.addEventListener(MINI_OPEN_EVENT, on); return () => window.removeEventListener(MINI_OPEN_EVENT, on);
   }, [all, hub]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** What's on offer: everything but the retired plugins. */
-  const live = useMemo(() => all.filter((p) => !p.retired && !isConnection(p)), [all]);
+  // ── Edit the store (the admin, Jan 1, 2027): the store draws itself from the draft while it's being edited ──
+  const shop = useStoreLayout();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<StoreLayout>({});
+  const [draftStart, setDraftStart] = useState("");
+  const view = useMemo<StoreLayout>(() => (editing ? draft : liveLayout(shop) as StoreLayout), [editing, draft, shop]);
+  /** The shelves a plugin can be moved to: only those of its own kind. */
+  const shelfChoices = (p: Plugin): readonly string[] => (p.tier === "premium" ? PREMIUM_SHELVES : p.tier === "game" ? GAME_SHELVES : MINI_SHELVES[hub]);
+  /** What's on offer: everything but the retired plugins, as the admin set them up (shared/storeLayout.ts). */
+  const live = useMemo(() => editedPlugins(all.filter((p) => !p.retired && !isConnection(p)), view, { shelvesOf: shelfChoices, keepHidden: editing }), [all, view, editing, hub]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Arise Arcade's games, each its own plugin (Dec 16, 2026): the store's Arcade section. */
   const gamePlugins = useMemo(() => live.filter((p) => p.tier === "game"), [live]);
   const gameCount = gamePlugins.length;
@@ -498,7 +509,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   // ── Every section of the store ──
   type Section = { page: string; name: string; count: string; color: string; icon: LucideIcon };
-  const sections: Section[] = [
+  const sectionsBuilt: Section[] = [
     ...(premiumCount > 0 ? [{ page: "premium", name: TIER_NAME.premium, count: String(premiumList.length), color: "#c98a12", icon: StarTile2 }] : []),
     ...(gameCount > 0 ? [{ page: "games", name: ARCADE_NAME, count: String(gameCount), color: "#6d5df0", icon: Gamepad2Tile }] : []),
     ...(historyPlugins.length > 0 ? [{ page: "history", name: HISTORY_CATEGORY, count: String(historyPlugins.length), color: "#c8463b", icon: SwordsTile }] : []),
@@ -508,7 +519,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     ...(creators ? [{ page: "market", name: "Marketplace", count: "", color: "#c2562d", icon: StoreTile }] : []),
     ...(connections.length > 0 ? [{ page: "connections", name: "Connections", count: String(connections.length), color: "#0891b2", icon: Link2 }] : []),
   ];
-  const sectionOf = (id: string) => sections.find((s) => s.page === id);
+  const sectionsEd = editedSections(sectionsBuilt, view, true);
+  const sections = editing ? sectionsEd : sectionsEd.filter((s) => !s.hidden);
+  const sectionOf = (id: string) => sectionsEd.find((s) => s.page === id);
 
   // ── Buttons ──
   /** The round button on a poster: adds the plugin; once added it's a check that opens its page. Setup and the Arise
@@ -538,11 +551,73 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     ? <button type="button" className={grayBtn} onClick={() => setOpenId(p.id)} aria-label={`${p.name} is added. Open details`} data-testid={`plugin-added-${p.id}`}><Check className="h-5 w-5" strokeWidth={3} aria-hidden />Added</button>
     : <button type="button" className={whiteBtn} onClick={() => toggle(p, true)} aria-label={`Add ${p.name}`} data-testid={`plugin-add-${p.id}`}><Plus className="h-5 w-5" aria-hidden />Add</button>;
 
+  // ── Editing ──
+  const [picking, setPicking] = useState<null | { title: string; pick: (id: string) => void }>(null);
+  const [posterOpen, setPosterOpen] = useState<string | null>(null);
+  const [monthsOpen, setMonthsOpen] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const change = (f: (l: StoreLayout) => StoreLayout) => setDraft((l) => f(l));
+  const startEdit = () => {
+    const l = liveLayout(shop) as StoreLayout;
+    const d: StoreLayout = { ...l, rows: l.rows ?? 24, collections: layoutCollections(l).map((c) => ({ ...c, ids: [...c.ids] })), at: Date.now() };
+    setDraft(d); setDraftStart(JSON.stringify(d)); setEditing(true); setOpenId(null); setQuery("");
+  };
+  const saveEdits = async () => {
+    if (!token) return;
+    setSaving(true);
+    try {
+      const { at: _at, ...rest } = draft;
+      await saveStoreLayout(token, { ...rest, collections: (rest.collections ?? []).filter((c) => c.title.trim() && c.ids.length) });
+      setEditing(false); setNote("Saved. Everyone sees the new store the next time it opens.");
+    } catch (e: any) { setNote(e?.message || "That didn't save. Try again."); } finally { setSaving(false); }
+  };
+  const cols: DiscoverCollection[] = draft.collections ?? [];
+  const setCols = (f: (cs: DiscoverCollection[]) => DiscoverCollection[]) => change((l) => ({ ...l, collections: f(l.collections ?? []) }));
+  const setCol = (i: number, patch: Partial<DiscoverCollection>) => setCols((cs) => cs.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+  const moveIn = <T,>(xs: T[], i: number, d: -1 | 1) => { const a = [...xs]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; };
+  const rename = (key: string, name: string) => change((l) => { const names = { ...(l.names ?? {}) }; if (name.trim()) names[key] = name; else delete names[key]; return { ...l, names }; });
+  const nameOfKey = (key: string) => view.names?.[key] ?? "";
+  const toggleIn = (list: readonly string[] | undefined, id: string) => (list ?? []).includes(id) ? (list ?? []).filter((x) => x !== id) : [...(list ?? []), id];
+  /** A plugin one place left or right on its shelf. */
+  const nudgePoster = (p: Plugin, by: -1 | 1) => { const shelf = p.shelf || ""; const ids = live.filter((x) => x.shelf === shelf && x.tier === p.tier).map((x) => x.id); change((l) => ({ ...l, order: { ...(l.order ?? {}), [shelf]: nudge(ids, p.id, by) } })); };
+  const sectionNudge = (page: string, by: -1 | 1) => change((l) => ({ ...l, sections: nudge(sectionsEd.map((x) => x.page), page, by) }));
+  const pickList = live.filter((p) => isAddable(p)).map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, color: p.color }));
+  const isHidden = (p: Plugin) => !!(p as Plugin & { storeHidden?: boolean }).storeHidden;
+  /** The buttons on a poster while editing: move it, change it, hide it. */
+  const posterTools = (p: Plugin, onShelf = true) => <Tools>
+    {onShelf && <><ToolBtn label={`Move ${p.name} left`} onClick={() => nudgePoster(p, -1)}><ArrowLeftEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+    <ToolBtn label={`Move ${p.name} right`} onClick={() => nudgePoster(p, 1)}><ArrowRightEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn></>}
+    <ToolBtn label={`Change ${p.name}`} onClick={() => setPosterOpen(p.id)}><PencilEd className="h-4 w-4" strokeWidth={2.6} /></ToolBtn>
+    <ToolBtn label={isHidden(p) ? `Show ${p.name} in the store` : `Hide ${p.name} from the store`} on={isHidden(p)} onClick={() => change((l) => ({ ...l, hidden: toggleIn(l.hidden, p.id) }))}>{isHidden(p) ? <EyeOffEd className="h-4 w-4" strokeWidth={2.6} /> : <EyeEd className="h-4 w-4" strokeWidth={2.6} />}</ToolBtn>
+  </Tools>;
+  const editSheets = editing && <>
+    {picking && <PickPlugin all={pickList} title={picking.title} onClose={() => setPicking(null)} onPick={(p) => { picking.pick(p.id); setPicking(null); }} />}
+    {posterOpen && (() => {
+      const p = live.find((x) => x.id === posterOpen); const base = all.find((x) => x.id === posterOpen);
+      if (!p || !base) return null;
+      return <PosterSheet key={p.id} name={p.name} tagline={p.tagline} color={p.color} shelf={p.shelf} shelves={shelfChoices(p)} shelfLabel={(x) => shelfName(x, view)} hidden={isHidden(p)}
+        changed={!!(view.plugins?.[p.id] || view.shelfOf?.[p.id] || view.hidden?.includes(p.id))} onClose={() => setPosterOpen(null)}
+        onSave={(v) => { change((l) => {
+          const plugins = { ...(l.plugins ?? {}) }, shelfOf = { ...(l.shelfOf ?? {}) };
+          delete plugins[p.id]; delete shelfOf[p.id];
+          let hidden = (l.hidden ?? []).filter((x) => x !== p.id);
+          if (v) {
+            const e = { ...(v.name.trim() && v.name.trim() !== base.name ? { name: v.name.trim() } : {}), ...(v.tagline.trim() && v.tagline.trim() !== base.tagline ? { tagline: v.tagline.trim() } : {}), ...(v.color.toLowerCase() !== base.color.toLowerCase() ? { color: v.color.toLowerCase() } : {}) };
+            if (Object.keys(e).length) plugins[p.id] = e;
+            if (v.shelf && v.shelf !== base.shelf) shelfOf[p.id] = v.shelf;
+            if (v.hidden) hidden = [...hidden, p.id];
+          }
+          return { ...l, plugins, shelfOf, hidden };
+        }); setPosterOpen(null); }} />;
+    })()}
+  </>;
+
   // ── Posters ──
   /** A plugin in a row to swipe. */
   const rowPoster = (p: Plugin) => <li key={p.id} className="shrink-0 snap-start"><Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setOpenId(p.id)} corner={corner(p)} max={wide ? 44 : 33} className={ROW_POSTER} testId={`plugin-${p.id}`} /></li>;
   /** A plugin in a grid: its poster, then one line about it. */
-  const gridPoster = (p: Plugin) => <li key={p.id} className="min-w-0"><Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setOpenId(p.id)} corner={corner(p)} note={p.tier === "premium" && page !== "premium" ? "Premium" : undefined} max={wide ? 46 : 38} className="aspect-[2/3]" testId={`plugin-${p.id}`} />
+  const gridPoster = (p: Plugin) => <li key={p.id} className={`relative min-w-0 ${editing && isHidden(p) ? "opacity-45" : ""}`}><Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setOpenId(p.id)} corner={editing ? undefined : corner(p)} note={editing && isHidden(p) ? "Hidden" : p.tier === "premium" && page !== "premium" ? "Premium" : undefined} max={wide ? 46 : 38} className="aspect-[2/3]" testId={`plugin-${p.id}`} />
+    {editing && posterTools(p, !az && !q)}
     <p className="mt-2 line-clamp-2 text-[15px] leading-snug text-[var(--st-sub)] lg:text-[17px]">{p.tagline}</p></li>;
 
   // ── The pages ──
@@ -550,44 +625,100 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [az, setAz] = useState(false);
   useEffect(() => { setShow("all"); }, [page]);
   const q = query.trim();
-  const shop = useStoreLayout();
-  const front = useMemo(() => storeFront(live.filter((p) => isAddable(p)), new Date().getMonth(), shop), [live, shop]);
+  const front = useMemo(() => storeFront(live.filter((p) => isAddable(p)), new Date().getMonth(), view), [live, view]);
   const [editLayout, setEditLayout] = useState(false);
   const seeAllOf: Record<string, string> = { games: "games", home: "shelf:Money & home", good: "shelf:Health & wellness", work: "premium", office: "premium" };
 
+  const month = new Date().getMonth();
+  /** A row on Home while editing: its name to type over, its months, and its posters with buttons to move them. */
+  const editRow = (c: DiscoverCollection, i: number) => {
+    const items = c.ids.map((id) => ({ id, p: findInStore<Plugin>(live, id) }));
+    const st = rowStatus(live, c, month);
+    return <section key={`${c.id}-${i}`} className={`rounded-3xl border-2 border-dashed border-[var(--st-line)] p-3 lg:p-5 ${st.on ? "" : "opacity-75"}`} data-testid="store-edit-row">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <EditTitle value={c.title} onChange={(v) => setCol(i, { title: v })} label="Row name" className="h-12 flex-1 text-[28px] lg:text-[36px]" />
+        <ToolBtn label="Move this row up" disabled={i === 0} onClick={() => setCols((cs) => moveIn(cs, i, -1))}><ArrowUpEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+        <ToolBtn label="Move this row down" disabled={i === cols.length - 1} onClick={() => setCols((cs) => moveIn(cs, i, 1))}><ArrowDownEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+        <ToolBtn label="Months it shows" on={monthsOpen === i} onClick={() => setMonthsOpen(monthsOpen === i ? null : i)}><CalendarEd className="h-4 w-4" strokeWidth={2.6} /></ToolBtn>
+        <ToolBtn label="Remove this row" onClick={() => setCols((cs) => cs.filter((_, j) => j !== i))}><TrashEd className="h-4 w-4" strokeWidth={2.6} /></ToolBtn>
+      </div>
+      <p className={`mb-2 text-[13.5px] font-semibold ${st.on ? "text-[#1f9d55]" : "text-[var(--st-sub)]"}`}>{st.text}</p>
+      {monthsOpen === i && <div className="mb-3"><MonthPicks months={c.months} onChange={(m) => setCol(i, { months: m })} /></div>}
+      <ul className={`flex snap-x gap-2.5 overflow-x-auto [scrollbar-width:none] lg:gap-3.5`}>
+        {items.map(({ id, p }, k) => <li key={id} className={`relative shrink-0 ${ROW_POSTER}`}>
+          {p ? <Poster name={p.name} color={p.color} icon={iconOf(p)} onOpen={() => setPosterOpen(p.id)} max={wide ? 44 : 33} className="h-full w-full" />
+            : <div className="grid h-full w-full place-items-center bg-[var(--st-field)] p-3 text-center text-[13px] text-[var(--st-sub)]">{id}<br />not in this hub</div>}
+          <Tools>
+            <ToolBtn label="Move left" disabled={k === 0} onClick={() => setCol(i, { ids: moveIn([...c.ids], k, -1) })}><ArrowLeftEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+            <ToolBtn label="Move right" disabled={k === c.ids.length - 1} onClick={() => setCol(i, { ids: moveIn([...c.ids], k, 1) })}><ArrowRightEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+            <ToolBtn label="Take it out of this row" onClick={() => setCol(i, { ids: c.ids.filter((x) => x !== id) })}><X className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+          </Tools>
+        </li>)}
+        <li className={`shrink-0 ${ROW_POSTER}`}><button type="button" onClick={() => setPicking({ title: "Add to this row", pick: (id) => setCol(i, { ids: [...c.ids.filter((x) => x !== id), id].slice(0, 30) }) })}
+          className={`flex h-full w-full flex-col items-center justify-center gap-2 border-2 border-dashed border-[var(--st-line)] text-[16px] font-bold text-[var(--st-text)] ${storeRing}`} data-testid="store-edit-row-add"><Plus className="h-8 w-8" strokeWidth={2.6} aria-hidden />Add a plugin</button></li>
+      </ul>
+    </section>;
+  };
+
   const home = () => <div className="space-y-8 lg:space-y-14" data-testid="store-home">
-    {front.hero && <Hero name={front.hero.name} color={front.hero.color} icon={iconOf(front.hero)} line={front.hero.tagline} action={heroAction(front.hero)} onOpen={() => setOpenId(front.hero!.id)} wide={wide} />}
-    {front.rows.map((r) => { const to = sectionOf(seeAllOf[r.id] ?? ""); return <PosterRow key={r.id} id={r.id} title={r.title} wide={wide} seeAll={to ? () => openPage(to.page) : undefined}>{r.items.map(rowPoster)}</PosterRow>; })}
+    {front.hero && <div className="relative">
+      <Hero name={front.hero.name} color={front.hero.color} icon={iconOf(front.hero)} line={front.hero.tagline} action={editing ? <span /> : heroAction(front.hero)} onOpen={() => (editing ? setPosterOpen(front.hero!.id) : setOpenId(front.hero!.id))} wide={wide} />
+      {editing && <Tools className="right-0 top-3 lg:right-3">
+        <button type="button" onClick={() => setPicking({ title: "The big poster", pick: (id) => change((l) => ({ ...l, top: id })) })} className={`inline-flex h-11 items-center gap-2 rounded-full bg-black/75 px-4 text-[15px] font-bold text-white shadow-md ${storeRing}`} data-testid="store-edit-hero"><SwapEd className="h-4 w-4" strokeWidth={2.6} aria-hidden />Change the big poster</button>
+        <ToolBtn label={`Change ${front.hero.name}`} onClick={() => setPosterOpen(front.hero!.id)}><PencilEd className="h-4 w-4" strokeWidth={2.6} /></ToolBtn>
+      </Tools>}
+    </div>}
+    {editing ? <>
+      {cols.map(editRow)}
+      <button type="button" onClick={() => setCols((cs) => [...cs, { id: `row-${Date.now().toString(36)}`, eyebrow: "Collection", title: "New row", blurb: "", ids: [] }])} className={grayBtn} data-testid="store-edit-add-row"><Plus className="h-5 w-5" aria-hidden />Add a row</button>
+    </> : front.rows.map((r) => { const to = sectionOf(seeAllOf[r.id] ?? ""); return <PosterRow key={r.id} id={r.id} title={r.title} wide={wide} seeAll={to ? () => openPage(to.page) : undefined}>{r.items.map(rowPoster)}</PosterRow>; })}
     {creators && <MadeByPeople token={token} wide={wide} pinned={shop.pinned} onAll={() => openPage("market")} onOpen={(id) => { setMarketOpen(id); openPage("market"); }} />}
     <section aria-labelledby="sp-all" data-testid="store-all-categories">
       <h2 id="sp-all" className="store-poster-type mb-1 text-[30px] text-[var(--st-text)] lg:text-[38px]">All categories</h2>
-      <ul className="lg:grid lg:grid-cols-3 lg:gap-x-14">{sections.map((s) => <li key={s.page}><button type="button" onClick={() => openPage(s.page)} className={`store-poster-type flex min-h-[54px] w-full items-center justify-between gap-3 text-left text-[38px] text-[var(--st-text)] lg:min-h-[68px] lg:text-[46px] ${storeRing}`}>
-        <span className="min-w-0">{s.name}</span><span className="shrink-0 text-[26px] text-[var(--st-muted)] lg:text-[32px]">{s.count}</span></button></li>)}</ul>
+      {editing ? <ul className="space-y-2" data-testid="store-edit-categories">{sections.map((s, i) => <li key={s.page} className={`flex items-center gap-2 ${s.hidden ? "opacity-45" : ""}`}>
+        <EditTitle value={nameOfKey(s.page) || s.name} onChange={(v) => rename(s.page, v)} label={`Name of ${s.name}`} className="h-14 flex-1 text-[30px]" />
+        <ToolBtn label={`Move ${s.name} up`} disabled={i === 0} onClick={() => sectionNudge(s.page, -1)}><ArrowUpEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+        <ToolBtn label={`Move ${s.name} down`} disabled={i === sections.length - 1} onClick={() => sectionNudge(s.page, 1)}><ArrowDownEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+        <ToolBtn label={s.hidden ? `Show ${s.name}` : `Hide ${s.name}`} on={s.hidden} onClick={() => change((l) => ({ ...l, hiddenSections: toggleIn(l.hiddenSections, s.page) }))}>{s.hidden ? <EyeOffEd className="h-4 w-4" strokeWidth={2.6} /> : <EyeEd className="h-4 w-4" strokeWidth={2.6} />}</ToolBtn>
+        <ToolBtn label={`Open ${s.name}`} onClick={() => openPage(s.page)}><ChevronRight className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+      </li>)}</ul>
+      : <ul className="lg:grid lg:grid-cols-3 lg:gap-x-14">{sections.map((s) => <li key={s.page}><button type="button" onClick={() => openPage(s.page)} className={`store-poster-type flex min-h-[54px] w-full items-center justify-between gap-3 text-left text-[38px] text-[var(--st-text)] lg:min-h-[68px] lg:text-[46px] ${storeRing}`}>
+        <span className="min-w-0">{s.name}</span><span className="shrink-0 text-[26px] text-[var(--st-muted)] lg:text-[32px]">{s.count}</span></button></li>)}</ul>}
     </section>
     {creators && CREATOR_STORE_OPEN && <button type="button" onClick={() => openPage("market")} className={`flex w-full items-center justify-between gap-4 bg-[var(--st-surface)] px-5 py-5 text-left lg:px-8 ${storeRing}`} data-testid="store-sell">
       <span className="min-w-0"><span className="store-poster-type block text-[30px] text-[var(--st-text)] lg:text-[40px]">Sell your templates</span><span className="mt-1 block text-[15.5px] text-[var(--st-sub)] lg:text-[19px]">{FOUNDERS_SPECIAL ? "Founders special: no Arise fee, limited time" : `Free, or ${priceLabel(PRICE_MIN_PAID_CENTS)} to ${priceLabel(PRICE_MAX_CENTS)}, paid through Stripe`}</span></span>
       <ChevronRight className="h-7 w-7 shrink-0" strokeWidth={2.6} aria-hidden /></button>}
-    {user?.isAdmin && token && <button type="button" onClick={() => setEditLayout(true)} className={grayBtn} data-testid="store-edit-layout">Edit the store</button>}
+    {user?.isAdmin && token && !editing && <button type="button" onClick={startEdit} className={grayBtn} data-testid="store-edit-layout"><PencilEd className="h-5 w-5" aria-hidden />Edit the store</button>}
   </div>;
 
   const categories = () => <div data-testid="store-categories">
     <h1 className="store-poster-type mb-4 text-[52px] text-[var(--st-text)] lg:mb-7 lg:text-[92px]" data-testid="store-page-title">Categories</h1>
-    <PosterGrid>{sections.map((s) => <li key={s.page}><Poster name={s.name} color={s.color} icon={s.icon} note={s.page === "market" ? "Buy and sell" : `${s.count} ${s.page === "games" ? "games" : s.page === "packs" ? "packs" : s.page === "templates" ? "templates" : s.page === "connections" ? "to connect" : s.count === "1" ? "plugin" : "plugins"}`} onOpen={() => openPage(s.page)} max={wide ? 48 : 38} className="aspect-[4/5]" testId="store-category" /></li>)}</PosterGrid>
+    <PosterGrid>{sections.map((s) => <li key={s.page} className={`relative ${s.hidden ? "opacity-45" : ""}`}>{editing && <Tools>
+      <ToolBtn label={`Move ${s.name} left`} onClick={() => sectionNudge(s.page, -1)}><ArrowLeftEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+      <ToolBtn label={`Move ${s.name} right`} onClick={() => sectionNudge(s.page, 1)}><ArrowRightEd className="h-4 w-4" strokeWidth={2.8} /></ToolBtn>
+      <ToolBtn label={s.hidden ? `Show ${s.name}` : `Hide ${s.name}`} on={s.hidden} onClick={() => change((l) => ({ ...l, hiddenSections: toggleIn(l.hiddenSections, s.page) }))}>{s.hidden ? <EyeOffEd className="h-4 w-4" strokeWidth={2.6} /> : <EyeEd className="h-4 w-4" strokeWidth={2.6} />}</ToolBtn>
+    </Tools>}<Poster name={s.name} color={s.color} icon={s.icon} note={s.page === "market" ? "Buy and sell" : `${s.count} ${s.page === "games" ? "games" : s.page === "packs" ? "packs" : s.page === "templates" ? "templates" : s.page === "connections" ? "to connect" : s.count === "1" ? "plugin" : "plugins"}`} onOpen={() => openPage(s.page)} max={wide ? 48 : 38} className="aspect-[4/5]" testId="store-category" /></li>)}</PosterGrid>
   </div>;
 
   /** A page of plugins: a banner, the filters, then every poster, under its shelf's name where there are several. */
-  const listing = (s: Section, groups: { title?: string; items: Plugin[] }[], empty = { title: "Nothing here yet", line: "Check back soon." }) => {
+  const listing = (s: Section, groups: { title?: string; shelf?: string; items: Plugin[] }[], empty = { title: "Nothing here yet", line: "Check back soon." }) => {
     const all = groups.flatMap((g) => g.items);
     const keep = (p: Plugin) => show === "all" || (show === "added") === isInstalled(p);
     const byName = (l: Plugin[]) => (az ? [...l].sort((a, b) => a.name.localeCompare(b.name)) : l);
-    const groupsNow = (az ? [{ items: byName(all) }] : groups).map((g: { title?: string; items: Plugin[] }) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length);
+    const groupsNow = (az ? [{ items: byName(all) }] : groups).map((g: { title?: string; shelf?: string; items: Plugin[] }) => ({ ...g, items: g.items.filter(keep) })).filter((g) => g.items.length);
     const mine = page === "added";
     return <div className="space-y-6 lg:space-y-9" data-testid="store-listing">
       <PageBanner name={s.name} color={s.color} icon={s.icon} wide={wide} line={`${all.length} ${page === "games" ? "games" : page === "connections" ? "to connect" : all.length === 1 ? "plugin" : "plugins"}${mine ? ` in your ${HUB_NAME[hub]}` : ""}`} />
+      {editing && !mine && <div className="flex flex-wrap items-center gap-2" data-testid="store-edit-category">
+        <EditTitle value={nameOfKey(s.page) || s.name} onChange={(v) => rename(s.page, v)} label="This category's name" className="h-14 flex-1 text-[30px]" />
+        <ToolBtn label={sectionsEd.find((x) => x.page === s.page)?.hidden ? "Show this category" : "Hide this category"} on={!!sectionsEd.find((x) => x.page === s.page)?.hidden} onClick={() => change((l) => ({ ...l, hiddenSections: toggleIn(l.hiddenSections, s.page) }))}>{sectionsEd.find((x) => x.page === s.page)?.hidden ? <EyeOffEd className="h-4 w-4" strokeWidth={2.6} /> : <EyeEd className="h-4 w-4" strokeWidth={2.6} />}</ToolBtn>
+      </div>}
       {page === "premium" && <p className="max-w-3xl text-[17px] leading-snug text-[var(--st-body)] lg:text-[22px]" data-testid="premium-widgets-line"><b className="text-[var(--st-text)]">Every premium plugin comes with premium widgets</b>, for your iPhone's Home Screen and for Home in your {HUB_NAME[hub]}.</p>}
       {page !== "connections" && all.length > 1 && <FilterRow items={[...(mine ? [{ label: "My order", on: !az, go: () => setAz(false) }] : [
         { label: "All", on: show === "all", go: () => setShow("all") }, { label: "Not added", on: show === "new", go: () => setShow("new") }, { label: "Added", on: show === "added", go: () => setShow("added") }]), { label: "A to Z", on: az, go: () => setAz(mine ? true : !az) }]} />}
-      {groupsNow.length ? groupsNow.map((g, i) => <section key={g.title ?? i}>{g.title && <h2 className="store-poster-type mb-3 text-[32px] text-[var(--st-text)] lg:mb-5 lg:text-[44px]" data-testid="store-group">{g.title}</h2>}<PosterGrid testId="store-grid">{g.items.map(gridPoster)}</PosterGrid></section>)
+      {groupsNow.length ? groupsNow.map((g, i) => <section key={g.shelf ?? g.title ?? i}>{g.title && (editing && g.shelf
+        ? <EditTitle value={nameOfKey(g.shelf) || g.title} onChange={(v) => rename(g.shelf!, v)} label={`Name of ${g.title}`} className="mb-3 h-14 w-full text-[32px] lg:mb-5 lg:text-[44px]" />
+        : <h2 className="store-poster-type mb-3 text-[32px] text-[var(--st-text)] lg:mb-5 lg:text-[44px]" data-testid="store-group">{g.title}</h2>)}<PosterGrid testId="store-grid">{g.items.map(gridPoster)}</PosterGrid></section>)
         : <Empty title={all.length ? (show === "new" ? "You have them all" : "None added yet") : empty.title} line={all.length ? "Tap All to see everything here." : empty.line} />}
     </div>;
   };
@@ -632,8 +763,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     if (page === "added") return listing({ page, name: "Added", count: "", color: "#16a34a", icon: Check }, [{ items: all.filter((p) => isAddable(p) && isInstalled(p) && !isConnection(p)) }], { title: "Nothing added yet", line: "Tap the plus on any poster to add it." });
     const s = sectionOf(page);
     if (!s) return home();
-    if (page === "premium") return listing(s, shelvesOf("premium").map((x) => ({ title: x, items: premiumList.filter((p) => (ON_PREMIUM_SHELF.includes(p.id) ? "Health trackers" : p.shelf) === x) })));
-    if (page === "games") return listing(s, shelvesOf("game").map((x) => ({ title: x, items: onShelf("game", x) })));
+    if (page === "premium") return listing(s, shelvesOf("premium").map((x) => ({ title: shelfName(x, view), shelf: x, items: premiumList.filter((p) => (ON_PREMIUM_SHELF.includes(p.id) && !view.shelfOf?.[p.id] ? "Health trackers" : p.shelf) === x) })));
+    if (page === "games") return listing(s, shelvesOf("game").map((x) => ({ title: shelfName(x, view), shelf: x, items: onShelf("game", x) })));
     if (page === "history") return listing(s, [{ items: historyPlugins }]);
     if (page === "connections") return listing(s, [{ items: connections }]);
     if (page === "packs") return packsPage(s);
@@ -701,7 +832,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </div>;
 
   /** More posters from the same shelf, at the foot of a plugin's page. */
-  const more = open ? live.filter((p) => p.id !== open.id && p.shelf === open.shelf && p.tier === open.tier).slice(0, 12) : [];
+  const more = open ? live.filter((p) => p.id !== open.id && p.shelf === open.shelf && p.tier === open.tier && !isHidden(p)).slice(0, 12) : [];
   const running_ = running && ((kit && kitDef(running)) || (notesApp && runningNotesApp));
 
   // Rendered on the page itself, outside the hub, so the hub's theme can't repaint it.
@@ -709,10 +840,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     style={{ colorScheme: storeMode === "day" ? "light" : "dark", ...(hubMenuRight ? { left: hubMenuRight } : {}) }} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store data-store-mode={storeMode}>
     <header className="relative z-10 shrink-0 bg-[var(--st-page)] pt-[var(--sat,env(safe-area-inset-top,0px))]"><div style={wide ? undefined : { zoom: PHONE_ZOOM }}>{header}</div></header>
     <main ref={listRef} className="min-h-0 flex-1 bg-[var(--st-page)] overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={{ zoom: wide ? DESK_ZOOM : PHONE_ZOOM }}>
-      <div className={wide ? "mx-auto max-w-[1700px] px-12 pb-20 pt-4" : "px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-5"}>{body()}</div>
+      <div className={wide ? `mx-auto max-w-[1700px] px-12 pt-4 ${editing ? "pb-48" : "pb-20"}` : `px-5 pt-5 ${editing ? "pb-[calc(env(safe-area-inset-bottom,0px)+16rem)]" : "pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]"}`}>{body()}</div>
     </main>
 
-    {editLayout && token && <StoreLayoutEditor token={token} layout={liveLayout(shop)} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} say={setNote} />}
+    {editLayout && token && <StoreLayoutEditor token={token} layout={view} all={live.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline }))} onClose={() => setEditLayout(false)} onSaved={() => setEditing(false)} say={setNote} />}
+    {editSheets}
+    {editing && !open && <EditBar busy={saving} rows={draft.rows ?? 24} setRows={(n) => change((l) => ({ ...l, rows: n }))} changed={JSON.stringify(draft) !== draftStart}
+      onCancel={() => { setEditing(false); setNote("Nothing was changed."); }} onReset={() => { const d: StoreLayout = { rows: 24, collections: layoutCollections({}).map((c) => ({ ...c, ids: [...c.ids] })), at: Date.now() }; setDraft(d); setNote("Back to the built-in layout. Save for everyone to keep it."); }}
+      onSave={() => void saveEdits()} onList={() => setEditLayout(true)} />}
 
     {/* A plugin being used keeps the hub's own colors, day or night: it isn't part of the store's look. */}
     {running_ && <div className="fixed inset-0 z-[87] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)]" style={vars} role="dialog" aria-modal="true" aria-label={kitDef(running)?.name || runningNotesApp?.name} data-testid="kit-running">
@@ -728,7 +863,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     {note && <div role="status" className="pointer-events-none fixed inset-x-0 top-[calc(var(--sat,env(safe-area-inset-top,0px))+.75rem)] z-[90] flex justify-center px-4"><p className="max-w-md store-primary px-5 py-3.5 text-[15.5px] font-semibold shadow-xl">{note}</p></div>}
 
     {open && <PosterPage key={open.id} name={open.name} color={open.color} icon={iconOf(open)} wide={wide} line={open.tagline} onClose={() => setOpenId(null)} actions={actions(open)} testId="plugin-detail" actionsTestId="plugin-detail-actions"
-      kicker={<span data-testid="plugin-detail-kind">{open.tier ? TIER_NAME[open.tier].replace(/s$/, "") : "Connection"}{open.shelf ? `, in ${open.shelf}` : ""}{open.recommendedFor ? `. Made for ${HUB_NAME[open.recommendedFor]}, works here too` : ""}</span>}>
+      kicker={<span data-testid="plugin-detail-kind">{open.tier ? TIER_NAME[open.tier].replace(/s$/, "") : "Connection"}{open.shelf ? `, in ${shelfName(open.shelf, view)}` : ""}{open.recommendedFor ? `. Made for ${HUB_NAME[open.recommendedFor]}, works here too` : ""}</span>}>
       {sharedBy && open.id === initialOpen && <p role="note" className="bg-[var(--st-menu)] px-5 py-4 text-[16px] leading-snug lg:text-[20px]" data-testid="plugin-detail-shared">
         <b>{sharedBy}</b> shared {open.name} with you. {isInstalled(open)
           ? <>It's already in your {HUB_NAME[hub]}. Open Linked profiles to see what {sharedBy} shared.</>
@@ -743,7 +878,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       {open.retired && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]" data-testid="plugin-retired-note">No longer offered: each of its tools is now its own Mini plugin. You can keep it, or remove it and add just the tools you use.</p>}
       {isAddable(open) && isInstalled(open) && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]">Removing it only hides it from your menu. Everything in it is kept, and adding it back brings it all back.</p>}
       {open.target.kind === "app" && <p className="text-[15px] leading-snug text-[var(--st-sub)] lg:text-[19px]">A paid Arise add-on with its own page. {apps && !apps[open.target.app] ? "Your plans page shows the free trial and prices." : "It's included for you."}</p>}
-      {more.length > 1 && <PosterRow id="more" title={`More in ${open.shelf}`} wide={wide}>{more.map(rowPoster)}</PosterRow>}
+      {more.length > 1 && <PosterRow id="more" title={`More in ${shelfName(open.shelf || "", view)}`} wide={wide}>{more.map(rowPoster)}</PosterRow>}
     </PosterPage>}
 
     {openTemplate && !open && (() => {

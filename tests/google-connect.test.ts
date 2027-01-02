@@ -252,7 +252,7 @@ test("Google Docs was the same as Google, so it's gone; connections have their o
   assert.ok(isConnection(work.find((p) => p.id === "work-google")!));
   assert.ok(!isConnection(work.find((p) => p.id === "work-teamchat")!), "Arise Messenger is a Premium plugin");
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /const live = useMemo\(\(\) => all\.filter\(\(p\) => !p\.retired && !isConnection\(p\)\), \[all\]\);/);
+  assert.match(store, /const live = useMemo\(\(\) => editedPlugins\(all\.filter\(\(p\) => !p\.retired && !isConnection\(p\)\)/);
   assert.match(store, /\{ page: "connections", name: "Connections"/);
   assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "connections", label: "Connections"/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)( && !p\.retired)?\)/); // retired apps are left out too

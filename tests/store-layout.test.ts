@@ -14,7 +14,7 @@ test("a layout is cleaned: junk dropped, text trimmed, rows need a title and plu
     collections: [{ title: "  New  year  ", eyebrow: "Start fresh", blurb: "x", ids: ["fit-water", "no-spend", "fit-water"], months: [0, 12, -1, 0] }, { title: "", ids: ["x"] }, { title: "Empty", ids: [] }] });
   assert.deepEqual(l, { top: "life-fit-water", rows: 3, pinned: ["a1", "b2"], collections: [{ id: "row-1", eyebrow: "Start fresh", title: "New year", blurb: "x", ids: ["fit-water", "no-spend"], months: [0] }] });
   assert.deepEqual(cleanStoreLayout("nope"), {});
-  assert.equal(cleanStoreLayout({ rows: 13 }).rows, undefined);
+  assert.equal(cleanStoreLayout({ rows: 25 }).rows, undefined, "up to 24 rows since Jan 1, 2027");
   assert.equal(layoutCollections({}), DISCOVER_COLLECTIONS);
   assert.deepEqual(pinnedFirst([{ id: "a" }, { id: "b" }, { id: "c" }], ["c", "a"]).map((x) => x.id), ["c", "a", "b"]);
 });
@@ -43,8 +43,10 @@ test("the server keeps the layout: everyone reads it, only the admin saves it", 
 test("the store reads the layout, the admin edits it there, and the admin's own Plugin Maker plugins go live at once", () => {
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(s, /const shop = useStoreLayout\(\);/);
-  assert.match(s, /storeFront\(live\.filter\(\(p\) => isAddable\(p\)\), new Date\(\)\.getMonth\(\), shop\)/);
-  assert.match(s, /\{user\?\.isAdmin && token && <button [^\n]*data-testid="store-edit-layout"/);
+  // The store draws from `view`: the saved layout, or the admin's draft while editing it in the store (Jan 1, 2027).
+  assert.match(s, /editing \? draft : liveLayout\(shop\)/);
+  assert.match(s, /storeFront\(live\.filter\(\(p\) => isAddable\(p\)\), new Date\(\)\.getMonth\(\), view\)/);
+  assert.match(s, /\{user\?\.isAdmin && token && !editing && <button [^\n]*data-testid="store-edit-layout"/);
   assert.match(s, /pinned=\{shop\.pinned\}/);
   const ed = read("client/src/components/plugin-store/StoreLayoutEditor.tsx");
   assert.match(ed, /Save for everyone/); assert.match(ed, /Use the built-in layout/);
@@ -63,5 +65,7 @@ test("Edit the store opens on the layout the store really uses, and says why eac
   assert.match(rowStatus(list, { ids: ["fit-water"] }, 0).text, /needs at least 2/);
   assert.equal(cleanStoreLayout({ rows: 12 }).rows, 12, "All rows can be saved");
   const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /<StoreLayoutEditor token=\{token\} layout=\{liveLayout\(shop\)\}/);
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.match(store, /const l = liveLayout\(shop\) as StoreLayout;/, "editing starts from the layout the store really uses");
+  assert.match(store, /<StoreLayoutEditor token=\{token\} layout=\{view\}/);
 });

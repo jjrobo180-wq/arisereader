@@ -32,11 +32,11 @@ function PluginFinder({ all, onPick, placeholder }: { all: Item[]; onPick: (p: I
   </div>;
 }
 
-export default function StoreLayoutEditor({ token, all, layout, onClose, say }: { token: string; all: Item[]; layout: StoreLayout; onClose: () => void; say: (s: string) => void }) {
+export default function StoreLayoutEditor({ token, all, layout, onClose, onSaved, say }: { token: string; all: Item[]; layout: StoreLayout; onClose: () => void; onSaved?: () => void; say: (s: string) => void }) {
   const made = useMadeByPeople(token);
   const [top, setTop] = useState(layout.top ?? "");
   // The store shows every row that's ready when none is set (shared/storeDiscover.ts storeFront).
-  const [rows, setRows] = useState(layout.rows ?? 12);
+  const [rows, setRows] = useState(layout.rows ?? 24);
   const month = new Date().getMonth();
   const [cols, setCols] = useState<DiscoverCollection[]>(() => layoutCollections(layout).map((c) => ({ ...c, ids: [...c.ids] })));
   const [pinned, setPinned] = useState<string[]>(layout.pinned ?? []);
@@ -45,9 +45,11 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
   const setCol = (i: number, patch: Partial<DiscoverCollection>) => setCols((cs) => cs.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   const save = async (next: StoreLayout, message: string) => {
     setBusy(true);
-    try { await saveStoreLayout(token, next); say(message); onClose(); } catch (e: any) { say(e?.message || "That didn't save. Try again."); } finally { setBusy(false); }
+    try { await saveStoreLayout(token, next); say(message); onSaved?.(); onClose(); } catch (e: any) { say(e?.message || "That didn't save. Try again."); } finally { setBusy(false); }
   };
   const ready = cols.filter((c) => c.title.trim() && c.ids.length);
+  // What this list doesn't show (names, categories, moves, posters: edited in the store itself) is kept as it is.
+  const { top: _t, rows: _r, collections: _c, pinned: _p, at: _a, ...keepRest } = layout;
 
   return <div className="kb-sheet fixed inset-0 z-[90] flex items-end justify-center bg-black/30 sm:items-center" onClick={onClose} data-testid="store-layout-editor">
     <div role="dialog" aria-modal="true" aria-labelledby="sle-title" onClick={(e) => e.stopPropagation()} className="flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-2xl bg-[var(--s-bg,var(--s-surface))] sm:max-w-[640px] sm:rounded-2xl">
@@ -74,7 +76,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
             <h3 id="sle-rows" className="text-[15px] font-bold text-[var(--s-text)]">Rows on Home</h3>
             <label className="flex items-center gap-2 text-[13px] text-[var(--s-sub)]">Show
               <select value={rows} onChange={(e) => setRows(Number(e.target.value))} className="rounded-lg border border-[var(--s-line)] bg-[var(--s-surface)] px-2 py-1 text-[var(--s-text)]" aria-label="How many rows Discover shows">
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n === 12 ? "All" : n}</option>)}
+                {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 24 ? "All" : n}</option>)}
               </select> at a time</label>
           </div>
           <p className="mb-3 text-[13px] text-[var(--s-sub)]">In order. A row shows when at least two of its plugins are in that hub, and in the months you pick (none: all year).</p>
@@ -90,7 +92,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
               <button type="button" onClick={() => setCol(i, { ids: move(c.ids, k, -1) })} aria-label={`Move ${nameOf(id) ?? id} left`} className="grid h-6 w-6 place-items-center rounded-full hover:bg-[var(--s-line)]"><ArrowUp className="h-3 w-3 -rotate-90" /></button>
               <button type="button" onClick={() => setCol(i, { ids: c.ids.filter((x) => x !== id) })} aria-label={`Take ${nameOf(id) ?? id} out`} className="grid h-6 w-6 place-items-center rounded-full hover:bg-[var(--s-line)]"><X className="h-3 w-3" /></button>
             </li>)}</ul>
-            <PluginFinder all={all.filter((p) => !c.ids.includes(p.id))} onPick={(p) => setCol(i, { ids: [...c.ids, p.id].slice(0, 16) })} placeholder="Add a plugin to this row" />
+            <PluginFinder all={all.filter((p) => !c.ids.includes(p.id))} onPick={(p) => setCol(i, { ids: [...c.ids, p.id].slice(0, 30) })} placeholder="Add a plugin to this row" />
             <div className="flex justify-end gap-1">
               <button type="button" onClick={() => setCols((cs) => move(cs, i, -1))} disabled={i === 0} className={`${small} bg-[var(--s-raised)] text-[var(--s-text)] disabled:opacity-40`}><ArrowUp className="h-3.5 w-3.5" />Up</button>
               <button type="button" onClick={() => setCols((cs) => move(cs, i, 1))} disabled={i === cols.length - 1} className={`${small} bg-[var(--s-raised)] text-[var(--s-text)] disabled:opacity-40`}><ArrowDown className="h-3.5 w-3.5" />Down</button>
@@ -114,7 +116,7 @@ export default function StoreLayoutEditor({ token, all, layout, onClose, say }: 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--s-line)] px-5 py-3">
         <button type="button" disabled={busy} onClick={() => void save({}, "The store is back to its built-in layout for everyone.")} className={`${small} h-10 bg-[var(--s-raised)] px-4 text-[var(--s-text)]`}>Use the built-in layout</button>
         <button type="button" disabled={busy || !ready.length} data-testid="sle-save"
-          onClick={() => void save({ ...(top ? { top } : {}), rows, collections: ready.map((c) => ({ ...c, title: c.title.trim() })), ...(pinned.length ? { pinned } : {}) }, "Saved. Everyone sees the new store the next time it opens.")}
+          onClick={() => void save({ ...keepRest, ...(top ? { top } : {}), rows, collections: ready.map((c) => ({ ...c, title: c.title.trim() })), ...(pinned.length ? { pinned } : {}) }, "Saved. Everyone sees the new store the next time it opens.")}
           className={`${small} h-10 bg-[var(--s-accent)] px-5 text-[var(--s-on-accent)] disabled:opacity-50`}>{busy ? "Saving…" : "Save for everyone"}</button>
       </div>
     </div>
