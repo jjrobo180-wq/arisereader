@@ -74,15 +74,7 @@ if own.empty?
       fam = p["sizes"].chars.flat_map { |c| sizes.fetch(c) }.join(", ")
       "    PremiumDef(key: #{p["key"].to_json}, name: #{p["name"].to_json}, symbol: #{p["symbol"].to_json}, tint: 0x#{p["tint"].delete("#").upcase}, blurb: #{p["blurb"].to_json}, empty: #{p["empty"].to_json}, action: #{p["action"].to_json}, hidden: #{p["private"] ? "true" : "false"}, families: [#{fam}]),"
     end.join("\n")
-    # Trimmed from the iPhone widget gallery (Jan 2, 2027) to cut clutter while keeping all in-app widgets and
-    # core plugins intact (remove any key here to restore it to the iPhone picker on the next TestFlight build).
-    ios_trim = %w[
-      pdf scan buddy atmosphere sleep-studio cookedpt spinners kit-video-editor
-      goals-savings goals-reading goals-fitness goals-okrs goals-milestones goals-bucket goals-deadlines goals-wheel
-      ww1 civilwar koreanwar vietnamwar
-      arise-tips para-team
-    ]
-    mine = premium.each_index.reject { |i| premium[i]["own"] || ios_trim.include?(premium[i]["key"]) }
+    mine = premium.each_index.reject { |i| premium[i]["own"] }
     abort "more than 100 premium widgets: nest the sets once more" if mine.length > 100
     sets = mine.each_slice(10).to_a
     made = mine.map { |i| "struct PremiumW#{i}: Widget { var body: some WidgetConfiguration { premiumConfig(#{i}) } }" }
