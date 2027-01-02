@@ -12,3 +12,13 @@ test("Done and Escape leave Night Clock for the hub it came from, and its title 
   const css = readFileSync("client/src/pages/AmbientStandby.css", "utf8");
   assert.match(css, /\.ambient-done \{ position: fixed;/);
 });
+
+test("opening Standby from Night Clock launches the tapped theme right away and Done returns to the Standby tab", () => {
+  const s = readFileSync("client/src/pages/AmbientStandby.tsx", "utf8");
+  assert.match(s, /export default function AmbientStandby\(\{ onDone, initialTheme \}/);
+  assert.match(s, /if \(onDone\) \{ onDone\(\); return; \}/);
+  const nc = readFileSync("client/src/components/night/NightClockApp.tsx", "utf8");
+  assert.match(nc, /onClick=\{\(\) => setTheme\(id, true\)\}/);
+  assert.match(nc, /<AmbientStandby initialTheme=\{standbyOpen\} onDone=\{closeStandby\} \/>/);
+  assert.match(nc, /data-testid="nightclock-standby-overlay"/);
+});

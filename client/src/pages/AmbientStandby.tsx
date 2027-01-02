@@ -292,7 +292,7 @@ function useSoundscape() {
   return { playing, error, start, stop, setLevels, rumble };
 }
 
-export default function AmbientStandby() {
+export default function AmbientStandby({ onDone, initialTheme }: { onDone?: () => void; initialTheme?: string } = {}) {
   const { user, token } = useAuth();
   const key = "arise-atmosphere-prefs:" + (user?.id ?? "guest");
   const params = hashParams();
@@ -300,7 +300,8 @@ export default function AmbientStandby() {
   const origin: Source = params.get("hub") === "work" ? "work" : params.get("hub") === "life" ? "life" : user?.role === "teacher" ? "work" : "life";
   const [prefs, setPrefs] = useState<Prefs>(() => {
     const saved = safeRead(key), mode = params.get("mode");
-    return { ...saved, mode: mode === "sleep" || mode === "standby" ? mode : saved.mode, source: params.get("hub") ? origin : saved.source };
+    const theme = knownTheme(initialTheme) ? initialTheme : saved.theme;
+    return { ...saved, theme, mode: onDone ? "standby" : mode === "sleep" || mode === "standby" ? mode : saved.mode, source: params.get("hub") ? origin : saved.source };
   });
   const [now, setNow] = useState(() => new Date());
   const [weather, setWeather] = useState<Forecast | null>(null);
@@ -528,6 +529,7 @@ export default function AmbientStandby() {
   const leave = async () => {
     const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> };
     if (doc.fullscreenElement || doc.webkitFullscreenElement) await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.())?.catch?.(() => {});
+    if (onDone) { onDone(); return; }
     window.location.hash = exitHref.slice(1);
   };
   leaveRef.current = () => void leave();
