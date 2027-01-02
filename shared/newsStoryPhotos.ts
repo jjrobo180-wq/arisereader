@@ -376,6 +376,16 @@ export async function findNewsPhoto(item: NewsPhotoItem, deps: { fetchText: Fetc
 
 /* ---------------- 1b. the same story in Bing News ---------------- */
 
+/** A Bing News picture at its own size (photos found before Jan 2, 2027 were asked for at 1000 × 560, blown up). */
+export function bingAtOwnSize(src: string): string {
+  try {
+    const u = new URL(src);
+    if (!/(^|\.)bing\.(com|net)$/i.test(u.hostname) || u.pathname !== "/th") return src;
+    for (const k of ["w", "h", "c", "rs", "qlt", "dpr", "p"]) u.searchParams.delete(k);
+    return u.toString();
+  } catch { return src; }
+}
+
 /** A headline without the outlet Google adds at its end ("… - Reuters"). */
 export function bareHeadline(title: string, source = ""): string {
   const t = title.replace(/\s+/g, " ").trim();
@@ -401,7 +411,9 @@ export function parseBingNews(xml: string): BingHit[] {
     try {
       const u = new URL(image);
       if (u.protocol === "http:") u.protocol = "https:";
-      if (/(^|\.)bing\.(com|net)$/i.test(u.hostname) && u.pathname === "/th") { u.searchParams.set("w", "1000"); u.searchParams.set("h", "560"); u.searchParams.set("c", "7"); }
+      // Bing's picture at its own size: asked for 1000 × 560 it was a small thumbnail blown up soft (the owner, Jan 2,
+      // 2027: "others show horrible quality"); at its own size the app can tell it's small and frame it sharp.
+      if (/(^|\.)bing\.(com|net)$/i.test(u.hostname) && u.pathname === "/th") for (const k of ["w", "h", "c", "rs", "qlt", "dpr", "p"]) u.searchParams.delete(k);
       image = u.protocol === "https:" && !notStoryImage(u.toString()) ? u.toString() : "";
     } catch { image = ""; }
     out.push({ title: tagIn(it, "title"), url: cleanArticleUrl(link), source: tagIn(it, "News:Source") || tagIn(it, "news:source"), image });

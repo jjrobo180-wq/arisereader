@@ -14,7 +14,7 @@ import { ArrowDown, ArrowUp, BookOpen, Bookmark, BookmarkCheck, ExternalLink, Ey
 import { StoryMoreSheet, StoryPodcastsSheet, prefetchStoryPods } from "./NewsStorySheets";
 import { ago } from "@shared/dailyReads";
 import { SIDE_LABEL, addBiasRead, type BiasSide, type ClusterEntry, type NewsCluster } from "@shared/newsBias";
-import type { NewsPhoto } from "@shared/newsStoryPhotos";
+import { bingAtOwnSize, type NewsPhoto } from "@shared/newsStoryPhotos";
 import { useNewsPhotos } from "@/lib/newsPhotos";
 import { setNewsTrimToken, useTrimmedPhoto } from "@/lib/newsPhotoTrim";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -35,6 +35,25 @@ const saveStyle = (s: SwipeStyle) => { try { localStorage.setItem(STYLE_KEY, s);
 const BAR = '[data-phone-bar], nav[data-duo-chrome][data-testid$="tab-bar"]';
 /** How many stories after the one on screen get their picture asked for. */
 const PHOTOS_AHEAD = 3;
+/** How many of a story's outlets are asked for a picture. */
+const PHOTO_OUTLETS = 3;
+/** The story's lead and up to two more outlets telling it (one entry each), the lead first. */
+export function photoEntries(c: NewsCluster): ClusterEntry[] {
+  const out: ClusterEntry[] = [];
+  for (const e of [c.lead, ...(c.all ?? [])]) {
+    if (!e?.link || out.some((o) => o.link === e.link || (!!o.source && o.source === e.source))) continue;
+    out.push(e);
+    if (out.length >= PHOTO_OUTLETS) break;
+  }
+  return out;
+}
+/** A search engine's small copy of a photo (Bing News's), not the publisher's own. */
+export const isThumbnail = (src: string) => /^https:\/\/([a-z0-9-]+\.)*bing\.(com|net)\/th\b/i.test(src) || /^https:\/\/tse\d*\.mm\.bing\.net\//i.test(src);
+/** 3 a publisher's own photo, 2 a thumbnail of it, 1 a free photo of the subject, 0 none. */
+export const photoRank = (p: NewsPhoto | null | undefined) => (!p ? 0 : p.kind === "article" ? (isThumbnail(p.src) ? 2 : 3) : 1);
+/** Narrower than this (in the picture's own pixels) a photo would look soft spread over the whole screen: it's shown
+ *  framed at a size it's sharp at, over a blurred copy of itself. */
+const SHARP_WIDTH = 720;
 
 export function BiasBar({ l, c, r, large = false, className = "" }: { l: number; c: number; r: number; large?: boolean; className?: string }) {
   return (
@@ -51,28 +70,40 @@ export function BiasBar({ l, c, r, large = false, className = "" }: { l: number;
 function StoryPicture({ cluster, photo, className = "" }: { cluster: NewsCluster; photo: NewsPhoto | null | undefined; className?: string }) {
   const g = glyphFor(cluster.lead.title, cluster.topic);
   const own = cluster.lead.image || "";
-  const found = photo?.src || "";
+  const found = photo?.src ? bingAtOwnSize(photo.src) : "";
   const [bad, setBad] = useState<Record<string, true>>({});
   const [loaded, setLoaded] = useState<Record<string, true>>({});
+  const [small, setSmall] = useState<Record<string, boolean>>({});
   const showOwn = !!own && !bad[own] && own !== found;
   const showFound = !!found && !bad[found];
   const anyLoaded = (showFound && loaded[found]) || (showOwn && loaded[own]);
+  const took = (src: string) => (img: HTMLImageElement) => {
+    const w = img.naturalWidth || 0;
+    setSmall((m) => (m[src] === (w > 0 && w < SHARP_WIDTH) ? m : { ...m, [src]: w > 0 && w < SHARP_WIDTH }));
+    setLoaded((m) => ({ ...m, [src]: true }));
+  };
   return (
     <div className={`nsf-pic ${className}`} style={{ background: `radial-gradient(120% 80% at 30% 20%, ${g.tint[0]}, ${g.tint[1]})` }}>
       {!anyLoaded && (
         <svg className="nsf-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={g.d} /></svg>
       )}
-      {showOwn && <TrimmedImg src={own} loaded={!!loaded[own]} onLoad={() => setLoaded((m) => ({ ...m, [own]: true }))} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
-      {showFound && <TrimmedImg src={found} loaded={!!loaded[found]} onLoad={() => setLoaded((m) => ({ ...m, [found]: true }))} onError={() => setBad((m) => ({ ...m, [found]: true }))} />}
+      {showOwn && <TrimmedImg src={own} loaded={!!loaded[own]} framed={!!small[own]} onLoad={took(own)} onError={() => setBad((m) => ({ ...m, [own]: true }))} />}
+      {showFound && <TrimmedImg src={found} loaded={!!loaded[found]} framed={!!small[found]} onLoad={took(found)} onError={() => setBad((m) => ({ ...m, [found]: true }))} />}
     </div>
   );
 }
 
 /** A story's photo without the plain bands some pictures come with (lib/newsPhotoTrim.ts), so it fills the screen
- *  edge to edge. It fades in once it's settled. */
-function TrimmedImg({ src, loaded, onLoad, onError }: { src: string; loaded: boolean; onLoad: () => void; onError: () => void }) {
+ *  edge to edge. It fades in once it's settled. A small one is framed at a size it's sharp at, over a blurred copy of
+ *  itself, rather than stretched soft across the screen. */
+function TrimmedImg({ src, loaded, framed, onLoad, onError }: { src: string; loaded: boolean; framed: boolean; onLoad: (img: HTMLImageElement) => void; onError: () => void }) {
   const shown = useTrimmedPhoto(src);
-  return <img src={shown.src} alt="" decoding="async" referrerPolicy="no-referrer" className={loaded && shown.ready ? "is-in" : ""} onLoad={onLoad} onError={onError} />;
+  const on = loaded && shown.ready ? "is-in" : "";
+  if (!framed) return <img src={shown.src} alt="" decoding="async" referrerPolicy="no-referrer" className={on} onLoad={(e) => onLoad(e.currentTarget)} onError={onError} />;
+  return <>
+    <img src={shown.src} alt="" decoding="async" referrerPolicy="no-referrer" className={`nsf-pic-blur ${on}`} aria-hidden="true" />
+    <img src={shown.src} alt="" decoding="async" referrerPolicy="no-referrer" className={`nsf-pic-framed ${on}`} onLoad={(e) => onLoad(e.currentTarget)} onError={onError} />
+  </>;
 }
 
 /** Compare all 3 sides: how the left, the center and the right headline the story (Reels, Paper and Live). */
@@ -334,7 +365,10 @@ export default function NewsSwipeFeed({
 
   // Pictures: the story on screen, the one before it and the next few (not the whole feed at once). Kept once found,
   // so a story scrolled past keeps its picture.
-  const wanted = useMemo(() => clusters.slice(Math.max(0, index - 1), index + 1 + PHOTOS_AHEAD).map((c) => ({ link: c.lead.link, title: c.lead.title, source: c.lead.source })), [clusters, index]);
+  // Each story's picture is asked for from up to three of the outlets telling it, so a publisher's own full-size
+  // photo is used when the lead's site only gave a small thumbnail, or none (the owner, Jan 2, 2027: "Some news shows
+  // no pictures others show horrible quality").
+  const wanted = useMemo(() => clusters.slice(Math.max(0, index - 1), index + 1 + PHOTOS_AHEAD).flatMap((c) => photoEntries(c).map((e) => ({ link: e.link, title: e.title, source: e.source }))), [clusters, index]);
   const wantedKey = wanted.map((w) => w.link).join("\n");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const photoItems = useMemo(() => wanted, [wantedKey]);
@@ -355,7 +389,18 @@ export default function NewsSwipeFeed({
     if (Object.keys(add).length) setPhotos((p) => ({ ...p, ...add }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [looked]);
-  const photoOf = (c: NewsCluster): NewsPhoto | null | undefined => (c.lead.link in photos ? photos[c.lead.link] : looked?.[c.lead.link]);
+  /** The best picture any of the story's outlets has: a publisher's own full-size photo first, then a thumbnail, then a
+   *  free photo; undefined while the best one may still be coming, null when none has any. */
+  const photoOf = (c: NewsCluster): NewsPhoto | null | undefined => {
+    let best: NewsPhoto | null = null, waiting = false;
+    for (const e of photoEntries(c)) {
+      const p = e.link in photos ? photos[e.link] : looked?.[e.link];
+      if (p === undefined) { waiting = true; continue; }
+      if (p && photoRank(p) > photoRank(best)) best = p;
+    }
+    if (best && photoRank(best) === 3) return best;
+    return waiting ? best ?? undefined : best;
+  };
 
   const recordOpen = (entry: ClusterEntry) => { onOpen(readIdFor(entry.link)); addBiasRead(entry.meta.side); };
   const hide = (source: string) => {

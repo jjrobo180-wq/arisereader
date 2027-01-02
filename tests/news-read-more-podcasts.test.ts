@@ -32,13 +32,15 @@ function web(pages: Record<string, { status?: number; text: string } | Error>) {
 }
 const noCommons = { getJson: async () => ({ query: { pages: {} } }) } as any;
 
-test("Bing News's feed gives the publisher's address and a larger picture of the story", () => {
+test("Bing News's feed gives the publisher's address and the story's picture at its own size", () => {
   const hits = parseBingNews(BING);
   assert.equal(hits.length, 2);
   assert.equal(hits[1].url, ARTICLE);
   assert.equal(hits[1].source, "Reuters");
   assert.match(hits[1].image, /^https:\/\/www\.bing\.com\/th\?id=OVFT\.abc123/);
-  assert.match(hits[1].image, /w=1000/);
+  // At its own size, not blown up to 1000 × 560 (soft; the owner, Jan 2, 2027: "others show horrible quality"): the
+  // app frames a small one sharp instead (NewsSwipeFeed.tsx SHARP_WIDTH).
+  assert.doesNotMatch(hits[1].image, /[?&](w|h|c)=/);
   assert.equal(bestBingHit(hits, TITLE, "Reuters")?.url, ARTICLE);
   assert.equal(bestBingHit(hits, "Mars rover finds ancient lake bed", "NASA"), null, "a different story is never used");
   assert.equal(bareHeadline(ITEM.title, ITEM.source), TITLE);
