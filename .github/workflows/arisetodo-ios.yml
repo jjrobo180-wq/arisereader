@@ -8,14 +8,13 @@ on:
       - 'client/index.html'
       - '.github/workflows/arisetodo-ios.yml'
       - '.github/scripts/adopt_uiscene.py'
-  push:
-    branches: [master]
-    paths:
-      - 'arisetodo/ios-app/**'
-      - 'client/src/**'
-      - 'client/index.html'
-      - '.github/workflows/arisetodo-ios.yml'
-      - '.github/scripts/adopt_uiscene.py'
+# Not on every push to master any more (Jan 1, 2027): the signed TestFlight build (arisetodo-signed-release.yml) builds
+# the same app with the same Xcode 27 on every push, and the two were fighting over the few Xcode 27 Macs, so both
+# kept failing with "The job was not acquired by Runner" and sent the owner a failed-run email each time. This one
+# still checks pull requests and can be run by hand.
+concurrency:
+  group: arisetodo-ios-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ios:
     # Xcode 27 (iOS 27 SDK), like the TestFlight builds, so this catches what only fails there
