@@ -18,5 +18,6 @@ test("the clock's strip holds the menu's color while the page moves aside and ba
   const src = read("client/src/lib/clockStrip.ts");
   assert.match(src, /export function heldMenu/);
   assert.match(src, /plm-spot-lift[\s\S]*plm-lilac-lift/);
-  assert.match(src, /const held = heldMenu\(\);[\s\S]*if \(held\) \{\s*m = held;/);
+  // A full-screen photo feed (clearFeed, Jan 2, 2027) or a held menu: either one holds the strip.
+  assert.match(src, /const held = clearFeed\(\) \|\| heldMenu\(\);[\s\S]*if \(held\) \{\s*m = held;/);
 });
