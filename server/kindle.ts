@@ -19,6 +19,7 @@ import { guessAisle } from "../shared/lifePlugins";
 import { tvSummary, tvWorkSummary } from "./tvLink";
 import { KINDLE_ZONES, cardOf, cardsFor, cleanKindle, isNight, notesFor, timersNow, type KindleCard, type KindleSettings } from "../shared/kindleSettings";
 import { readAppDataFor } from "./appDataReader";
+import { KINDLE_POTTY_KINDS, offsetFrom, pottyIsSoon, pottyLogFromKindle, pottyOnKindle, pottySitFromKindle, pottyUndoFromKindle, type KindlePottyKind, type PottyChange } from "../shared/pro/potty/kindle";
 import { EXTRA_CARDS, KINDLE_CARDS_CSS, chartPage, cookListPage, cookPage, extraCard, hubExtras, loadExtras, mealsPage, noHubExtras, readListPage, readPage, type CardCtx, type ExtraSources, type Extras, type HubExtras } from "./kindleCards";
 import { forecastFor, historyDay } from "./lifehubPlugins";
 import { fetchHeadlines } from "./todoNews";
@@ -90,6 +91,9 @@ export type KindleDeps = {
    *  by default from the server's own caches, Read Later's list from its app data; water, articles and photos only
    *  when given. */
   extras?: ExtraSources;
+  /** Potty Training's saved data (app data "pro-potty"), changed from the Kindle's Potty box: read, changed by `fn`,
+   *  saved with the same after-save news the phone's saves get. null when it was changing on another device. */
+  potty?: { change(userId: number, fn: (raw: unknown) => PottyChange, editorId: number): Promise<Saved> };
   /** Connect (server/kindleLink.ts): QR sign-in, people and "Show me", announcements, photos, camera, Home buttons. */
   connect?: ReturnType<typeof kindleConnect>;
 };
@@ -296,6 +300,9 @@ const lookOf = (k: KindleSettings) => [k.look.corners === "square" ? "sq" : "", 
 const hidden = (fields: Record<string, string>) => Object.entries(fields).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join("");
 const tick = (c: Ctx, action: string, id: string, done: boolean, name: string) =>
   `<form method="post" action="/kindle/do" data-x="">${hidden({ k: c.key, a: action, id, back: c.path, hub: c.hub })}<button class="box${done ? " on" : ""}" aria-label="${esc((done ? "Put back: " : "Check off: ") + name)}">${CHECK}</button></form>`;
+/** A big button posting `action` and `id` to /kindle/do (the Potty box). */
+const act = (c: Ctx, action: string, id: string, label: string, black = false) =>
+  `<form method="post" action="/kindle/do" data-x="">${hidden({ k: c.key, a: action, id, back: c.path, hub: c.hub })}<button class="btn${black ? " b" : ""}">${esc(label)}</button></form>`;
 /** A to-do. `short` (Today) leaves out its list: when it's due is enough. */
 const taskRow = (c: Ctx, t: any, short = false) => {
   const title = esc(`${t.priority === "high" ? "! " : ""}${t.title}`), late = t.due && t.due < c.day;
@@ -375,7 +382,7 @@ function quietPage(c: Ctx, d?: Data): string {
     + (c.k.look.nightShows === "tomorrow" ? card(head("Tomorrow") + (soon.map(eventRow).join("") || "") + (soonTasks ? `<p class="sm">${soonTasks} to-do${soonTasks === 1 ? "" : "s"}</p>` : "") + (soon.length || soonTasks ? "" : `<div class="sm mut">Nothing planned</div>`)) : "")
     + `<p class="foot"><a href="/kindle">Open</a></p>`;
 }
-const cardCtx = (c: Ctx): CardCtx => ({ key: c.key, day: c.day, time: c.time, hub: c.hub, path: c.path, k: c.k, now: c.now ?? Date.now(), tick: (a, id, done, name) => tick(c, a, id, done, name) });
+const cardCtx = (c: Ctx): CardCtx => ({ key: c.key, day: c.day, time: c.time, hub: c.hub, path: c.path, k: c.k, now: c.now ?? Date.now(), tick: (a, id, done, name) => tick(c, a, id, done, name), act: (a, id, label, black) => act(c, a, id, label, black) });
 /** Today and the fridge screen, in the layout and with the boxes picked in Kindle Fridge Screen on the phone. */
 function todayPage(c: Ctx, d: Data, fridge: boolean): string {
   if (fridge && c.time && isNight(c.k, c.time)) return quietPage(c, d);
@@ -417,7 +424,7 @@ function todayPage(c: Ctx, d: Data, fridge: boolean): string {
     readlater: () => extraCard("readlater", cc, d.more, x), recipe: () => extraCard("recipe", cc, d.more, x), word: () => extraCard("word", cc, d.more, x),
     wifi: () => extraCard("wifi", cc, d.more, x), emergency: () => extraCard("emergency", cc, d.more, x), chart: () => extraCard("chart", cc, d.more, x),
     board: () => extraCard("board", cc, d.more, x), timers: () => extraCard("timers", cc, d.more, x), photo: () => extraCard("photo", cc, d.more, x),
-    trash: () => extraCard("trash", cc, d.more, x),
+    trash: () => extraCard("trash", cc, d.more, x), potty: () => extraCard("potty", cc, d.more, x),
   };
   const picked = cardsFor(c.k, c.hub);
   const sized = (id: KindleCard, h: string) => (h && cardOf(c.k, id).size === "l" ? `<div class="L">${h}</div>` : h);
@@ -538,6 +545,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
     history: async (m, d) => { const g = await historyDay(m, d); return [...g.value.selected, ...g.value.events]; },
     headlines: async () => ((await fetchHeadlines("top"))?.items ?? []).map((h) => ({ title: h.title, source: h.source })),
     readLater: (userId) => readAppDataFor(userId, "readlater"),
+    potty: (userId) => readAppDataFor(userId, "pro-potty"),
     ...deps.extras,
   };
   // Text size: this Kindle's own choice, else the one set on the phone, else Normal.
@@ -645,7 +653,13 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
   };
   const todayBoxes = (c: Ctx) => cardsFor(c.k, c.hub).filter((id) => EXTRA_CARDS.has(id)).concat(c.k.layout === "photo" && c.hub !== "work" ? ["photo" as KindleCard] : []);
   /** Every minute while a timer runs on the screen, so it counts down; else as often as picked on the phone. */
-  const everyFor = (c: Ctx) => (cardsFor(c.k, c.hub).includes("timers") && timersNow(c.k, now()).some((t) => !t.done || t.minutes === 0) ? Math.min(60, c.k.refresh * 60) : c.k.refresh * 60);
+  // The Potty box too, while a sit is being timed or the next try is within the hour.
+  const everyFor = (c: Ctx) => {
+    const shown = cardsFor(c.k, c.hub);
+    const timing = shown.includes("timers") && timersNow(c.k, now()).some((t) => !t.done || t.minutes === 0);
+    const potty = shown.includes("potty") && c.x?.potty ? pottyIsSoon(pottyOnKindle(c.x.potty, now(), c.day, offsetFrom(c.time, now())), now()) : false;
+    return timing || potty ? Math.min(60, c.k.refresh * 60) : c.k.refresh * 60;
+  };
   const page = (path: string, title: string, make: (c: Ctx, d: Data) => string | Promise<string>, more: Partial<View> = {}, from = (hub: Hub): Hub => hub, boxes: (c: Ctx) => readonly KindleCard[] = () => []) => r.get(path, async (req: any, res) => {
     let c: Ctx = { ...req.ctx, hub: from(req.ctx.hub), now: now() };
     try {
@@ -732,6 +746,21 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
         : b.a === "groceryAdd" && title ? { action: "groceryAdd", title: title.slice(0, 60) }
         : tv?.action === "add" && b.list ? { action: "addTo", title: tv.title, due, listId: String(b.list).slice(0, 100) } : tv;
       if (a) save = () => (hub === "family" ? deps.changeFamily(uid, a, c.day) : deps.changeLife(uid, a, c.day));
+    }
+    // Potty Training (shared/pro/potty/kindle.ts): "kid:pee" (poop, try, acc-pee) logs, "kid:sit" and "kid:stop" time
+    // a sit, and Undo takes a log back. Never on WorkHub. It's the person's own Potty Training, whichever hub.
+    if (b.a === "potty" && c.hub !== "work" && deps.potty) {
+      const [kid, what] = id.split(":");
+      const nowMs = now(), off = offsetFrom(c.time, nowMs);
+      const by = String(c.user?.displayName || c.user?.username || "").split(" ")[0].slice(0, 40);
+      const fn = b.undo ? (raw: unknown) => pottyUndoFromKindle(raw, String(b.made || "").slice(0, 60))
+        : what === "sit" || what === "stop" ? (raw: unknown) => pottySitFromKindle(raw, { kid, now: nowMs, stop: what === "stop" })
+        : (KINDLE_POTTY_KINDS as readonly string[]).includes(what) ? (raw: unknown) => pottyLogFromKindle(raw, { kid, kind: what as KindlePottyKind, now: nowMs, by, id: `k${nowMs.toString(36)}${Math.random().toString(36).slice(2, 7)}` }, off)
+        : null;
+      if (kid && fn) {
+        save = () => deps.potty!.change(uid, fn, uid);
+        if (!b.undo && what !== "sit" && what !== "stop") undo = { a: "potty", id };
+      }
     }
     if (!b.undo && (tv?.action === "toggle" || tv?.action === "grocery")) undo = { a: tv.action, id };
     if (save) {

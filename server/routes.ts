@@ -175,7 +175,8 @@ import { registerPluginMakerAI } from "./pluginMakerAI";
 import { approvePendingQuiz, registerReadyQuizRoutes, type ReadyQuizDeps } from "./readyQuizzes";
 import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQuizzes";
 import { bookKey, sameBook } from "../shared/bookIdentity";
-import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
+import { POTTY_TIMERS_KEY, registerPottyTimerRoutes, type PottyTimers } from "./pottyTimers";
+import { cleanData as cleanPottyData } from "../shared/pro/potty/model";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { hubsFor as sitesHubs, registerAriseSitesRoutes } from "./ariseSites";
@@ -1757,6 +1758,8 @@ export async function registerRoutes(
   // Kindle e-readers: small server-made pages at arisetodo.com/kindle (server/kindle.ts), with the website's own sign-in.
   // Kindle Connect (server/kindleLink.ts): QR sign-in, people and "Show me", announcements, photos, a camera still and
   // Home buttons, with its phone side at /api/kindle-link/*. Addresses are encrypted with JWT_SECRET.
+  // Potty Training's reminder timers (registered further down), for the Kindle's Potty box.
+  let pottyTimers: PottyTimers | null = null;
   const kindleLink = kindleConnect({
     store: { get: (k) => storage.getSetting(k), set: (k, v) => storage.upsertSetting(k, v) },
     secret: process.env.JWT_SECRET || "",
@@ -1774,6 +1777,26 @@ export async function registerRoutes(
   kindleLink.registerApi(app, authMiddleware);
   registerKindleRoutes(app, {
     connect: kindleLink,
+    // The Potty box (shared/pro/potty/kindle.ts): Potty Training's own saved data, changed and saved like the phone's
+    // save, so the other parent hears about it (pottySync.ts) and the phone's reminder notification follows the timer.
+    potty: {
+      change: async (userId, fn, editorId) => {
+        const path = `${userId}/apps/${POTTY_APP}.json`;
+        const raw = await userDocStore.read(path).catch(() => null);
+        let before: unknown = null;
+        try { before = raw ? JSON.parse(raw).data ?? null : null; } catch { before = null; }
+        const out = fn(before);
+        if ("error" in out) return { ok: false, message: out.error };
+        await userDocStore.write(path, JSON.stringify({ data: out.data, updatedAt: new Date().toISOString() }));
+        void Promise.resolve(pottyWatcher({ app: POTTY_APP, ownerId: userId, editorId, before, after: out.data })).catch((e) => console.error("[kindle] potty news:", e?.message));
+        const was = cleanPottyData(before).timer, t = out.data.timer;
+        if (out.data.notify && pottyTimers && JSON.stringify(was) !== JSON.stringify(t)) {
+          const kidName = t ? out.data.kids.find((k) => k.id === t.kid)?.name || "" : "";
+          void pottyTimers.sync(userId, t ? { kid: t.kid, kidName, endAt: t.endAt, minutes: t.minutes } : { clear: true }).catch(() => {});
+        }
+        return { ok: true, message: out.message, created: out.created };
+      },
+    },
     signIn: (req, username, password) => new Promise((resolve, reject) => {
       let status = 200;
       const res: any = { status: (n: number) => { status = n; return res; }, set: () => res, json: (body: any) => { resolve({ status, body }); return res; } };
@@ -2557,7 +2580,7 @@ export async function registerRoutes(
   });
   registerPushRoutes(app, authMiddleware, { hubGate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }), todoAllowed: todoOwnerAllowed });
   // Potty Training: the reminder timer as a phone notification, sent even when the app is closed.
-  registerPottyTimerRoutes(app, authMiddleware, {
+  pottyTimers = registerPottyTimerRoutes(app, authMiddleware, {
     load: async () => (await storage.getSetting(POTTY_TIMERS_KEY)) || null,
     save: (value) => storage.upsertSetting(POTTY_TIMERS_KEY, value),
     notify: (userId, message) => notifyUser(userId, message),

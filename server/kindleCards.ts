@@ -13,6 +13,7 @@ import { weatherCode, type Forecast, type HistoryEvent } from "../shared/lifePlu
 import { quoteOfDay, byLine } from "../shared/legends";
 import { cardOf, nextPickup, timersNow, trashWords, wifiCode, type KindleCard, type KindleSettings } from "../shared/kindleSettings";
 import { tvSummary } from "./tvLink";
+import { KINDLE_POTTY_KINDS, KINDLE_POTTY_WORDS, offsetFrom, pottyOnKindle } from "../shared/pro/potty/kindle";
 
 export const esc = (v: unknown): string => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const DOT = " \u00b7 ";
@@ -57,7 +58,13 @@ export const KINDLE_CARDS_CSS = `.pb{height:.55em;background:#d2d2d2;border-radi
 .D .card{padding:.6em .75em;margin-bottom:.5em}.D{font-size:.86em}
 .sq .card,.sq .kn,.sq .note,.sq .nav,.sq .pick a,.sq .btn,.sq .wk>div{border-radius:0}
 .hi{font-weight:bold}.hi .mut,.hi .d,.hi .r{color:#000}.hi .card{border:.12em solid #000}.hi .box{border-width:.18em}
-.blank{padding:40% 0 0;text-align:center;font-size:.8em;color:#555}`;
+.blank{padding:40% 0 0;text-align:center;font-size:.8em;color:#555}
+.pt{width:100%;border-collapse:separate;border-spacing:.3em .3em;margin:.2em -.3em 0;table-layout:fixed}
+.pt td{padding:0;vertical-align:top}
+.pt form{margin:0}
+.pt .btn{margin:0;width:100%;padding:.7em 0;font-size:.95em}
+.pk+.pk{border-top:.08em solid #bbb;margin-top:.7em;padding-top:.7em}
+.b .pt .btn{background:#fff;color:#000;border-color:#fff}`;
 
 /* ---------------- from the hub ---------------- */
 
@@ -104,6 +111,8 @@ export type Extras = {
   water?: { amount: number; goal: number; unit: string; streak: number } | null;
   reads?: { id: string; title: string; site: string; minutes: number }[];
   photo?: { id: string; caption: string; by: string; src: string } | null;
+  /** Potty Training's saved data (app data "pro-potty"), drawn by the Potty box. */
+  potty?: unknown;
 };
 export type ExtraSources = {
   weather?: (place: string, unit: "F" | "C") => Promise<Forecast | null>;
@@ -117,6 +126,8 @@ export type ExtraSources = {
   article?: (userId: number, id: string) => Promise<{ text: string; html?: string } | null>;
   /** Family Photos: the photo of the week, and its small copy's bytes. */
   photo?: { latest: (userId: number, day: string) => Promise<{ id: string; caption: string; by: string } | null>; bytes: (userId: number, id: string) => Promise<{ type: string; bytes: Buffer } | null> };
+  /** Potty Training's saved data. */
+  potty?: (userId: number) => Promise<unknown>;
 };
 
 /** Water from Health & Fitness: today's amount and goal in the person's units, and days in a row at the goal. */
@@ -146,6 +157,7 @@ export async function loadExtras(picked: readonly KindleCard[], src: ExtraSource
     }) : null,
     want.has("headlines") && src.headlines ? soon(src.headlines()).then((l) => { x.headlines = (l ?? []).slice(0, 5); }) : null,
     want.has("water") && src.fit ? soon(src.fit(userId)).then((f) => { x.water = waterOf(f, day); }) : null,
+    want.has("potty") && src.potty ? soon(src.potty(userId)).then((p) => { x.potty = p ?? null; }) : null,
     want.has("readlater") && src.readLater ? soon(src.readLater(userId)).then((r: any) => {
       x.reads = (Array.isArray(r?.items) ? r.items : []).filter((i: any) => i && !i.archived && typeof i.id === "string" && typeof i.title === "string")
         .sort((a: any, b: any) => Number(!!a.readAt) - Number(!!b.readAt) || String(b.addedAt).localeCompare(String(a.addedAt))).slice(0, 30)
@@ -188,6 +200,8 @@ export function qrSvg(text: string): string {
 export type CardCtx = {
   key: string; day: string; time: string; hub: "life" | "family" | "work"; path: string; k: KindleSettings; now: number;
   tick: (action: string, id: string, done: boolean, name: string) => string;
+  /** A big button that posts `action` with `id` to /kindle/do (the Potty box's Pee, Poop, Tried and Accident). */
+  act?: (action: string, id: string, label: string, black?: boolean) => string;
 };
 
 /** One of the new boxes, or "" when it has nothing to show. */
@@ -275,6 +289,27 @@ export function extraCard(id: KindleCard, c: CardCtx, h: HubExtras, x: Extras): 
       return card((done.length ? `<div class="tm2">Done</div><div class="nm">${esc(done.map((x) => x.label).join(", "))}</div>` : `<span class="sm">Timers</span>`)
         + running.map((x) => `<div class="nm" style="margin-top:.45em">${esc(x.label)}</div><div class="big" style="margin:0">${left(x.minutes)}</div>`).join(""), done.length ? "b" : "");
     }
+    case "potty": {
+      // Potty Training (shared/pro/potty/kindle.ts): each child's next try, today, the prize, log buttons, a sit timer.
+      const kids = x.potty ? pottyOnKindle(x.potty, c.now, c.day, offsetFrom(c.time, c.now)) : [];
+      if (!kids.length) return x.potty === undefined ? "" : card(head("Potty training") + "<p>Add your child in Potty Training on your phone.</p>");
+      const act = c.act ?? (() => "");
+      const alert = kids.some((k) => k.sit?.done || k.next?.now);
+      const one = (k: (typeof kids)[number]) => {
+        const sit = k.sit;
+        const top = sit?.done ? `<div class="tm2">Done</div><div class="nm">${esc(k.name)}: wash hands</div>`
+          : sit ? `<span class="sm">${esc(k.name)} is sitting</span><div class="tm2">${sit.left} min</div><div class="sm">left of ${sit.minutes}</div>`
+          : k.next ? `<span class="sm">${esc(k.name)}</span><div class="big">${esc(k.next.words)}</div>${k.next.why ? `<div class="sm">${esc(k.next.why)}</div>` : ""}`
+          : `<span class="sm">${esc(k.name)}</span><div class="big">No try planned</div>`;
+        const today = [`${k.wins} win${k.wins === 1 ? "" : "s"}`, `${k.accidents} accident${k.accidents === 1 ? "" : "s"}`, `${k.tries} tr${k.tries === 1 ? "y" : "ies"}`].join(DOT);
+        const prize = k.prize.goal ? `<div class="sm">${k.prize.have >= k.prize.goal ? `<b>${esc(k.prize.prize)} earned!</b>` : `${k.prize.have} of ${k.prize.goal} to ${esc(k.prize.prize)}`}</div>${alert ? "" : bar(k.prize.goal ? k.prize.have / k.prize.goal : 0)}` : "";
+        const buttons = `<table class="pt"><tr>${KINDLE_POTTY_KINDS.map((kind) => `<td>${act("potty", `${k.id}:${kind}`, KINDLE_POTTY_WORDS[kind])}</td>`).join("")}</tr></table>`;
+        const timer = sit && !sit.done ? `<table class="pt"><tr><td>${act("potty", `${k.id}:stop`, "Stop sit timer")}</td></tr></table>`
+          : `<table class="pt"><tr><td>${act("potty", `${k.id}:sit`, `Start sit timer, ${k.sitFor} min`)}</td></tr></table>`;
+        return `<div class="pk">${top}<div class="sm" style="margin-top:.35em">Today: ${today}${k.last ? `${DOT}last ${esc(k.last)}` : ""}</div>${prize}${buttons}${timer}</div>`;
+      };
+      return card((kids.length > 1 ? `<span class="sm">Potty training</span>` : "") + kids.map(one).join(""), alert ? "b" : "");
+    }
     case "photo":
       return x.photo?.src ? card(`<img class="ph" src="${esc(x.photo.src)}" alt="${esc(x.photo.caption || "Photo of the week")}"><span class="sm">${esc([x.photo.caption, x.photo.by].filter(Boolean).join(DOT) || "Photo of the week")}</span>`) : "";
     case "trash": {
@@ -288,7 +323,7 @@ export function extraCard(id: KindleCard, c: CardCtx, h: HubExtras, x: Extras): 
 }
 
 /** Whether a box is one of these. */
-export const EXTRA_CARDS: ReadonlySet<KindleCard> = new Set<KindleCard>(["bills", "stars", "polls", "trip", "goals", "meals", "hubnotes", "weather", "habits", "water", "history", "quote", "headlines", "readlater", "recipe", "word", "wifi", "emergency", "chart", "board", "timers", "photo", "trash"]);
+export const EXTRA_CARDS: ReadonlySet<KindleCard> = new Set<KindleCard>(["bills", "stars", "polls", "trip", "goals", "meals", "hubnotes", "weather", "habits", "water", "history", "quote", "headlines", "readlater", "recipe", "word", "wifi", "emergency", "chart", "board", "timers", "photo", "trash", "potty"]);
 
 /** The size a box is shown at. */
 export const sizeOf = (k: KindleSettings, id: KindleCard) => cardOf(k, id).size;

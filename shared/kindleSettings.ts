@@ -20,7 +20,7 @@ export const KINDLE_LAYOUTS: { id: KindleLayout; name: string; about: string }[]
 export type KindleCard = "date" | "next" | "todo" | "grocery" | "dinner" | "chores" | "countdowns" | "birthdays"
   | "bills" | "stars" | "polls" | "trip" | "goals" | "meals" | "hubnotes" | "weather" | "habits"
   | "water" | "history" | "quote" | "headlines" | "readlater" | "recipe" | "word"
-  | "wifi" | "emergency" | "chart" | "board" | "timers" | "photo" | "trash";
+  | "wifi" | "emergency" | "chart" | "board" | "timers" | "photo" | "trash" | "potty";
 export type KindleGroup = "day" | "family" | "home" | "daily" | "kitchen";
 export const KINDLE_GROUPS: { id: KindleGroup; name: string }[] = [
   { id: "day", name: "Your day" }, { id: "family", name: "Family" }, { id: "home", name: "Around the house" },
@@ -58,6 +58,8 @@ export const KINDLE_CARDS: { id: KindleCard; name: string; about: string; group:
   { id: "timers", name: "Timers", about: "Timers started from your phone, counting down", group: "day" },
   { id: "photo", name: "Photo of the week", about: "From Family Photos", group: "family" },
   { id: "trash", name: "Trash and recycling", about: "\u201cRecycling goes out tomorrow\u201d", group: "home" },
+  // Potty Training on the fridge (the owner, Jan 2, 2027): next try, today's wins, log buttons and a sit timer.
+  { id: "potty", name: "Potty training", about: "Next try, today's wins, log Pee, Poop, Tried or Accident, and a sit timer", group: "family" },
 ];
 /** Box sizes: small boxes sit two across in Widgets and Split; large ones have bigger type. */
 export type CardSize = "s" | "m" | "l";

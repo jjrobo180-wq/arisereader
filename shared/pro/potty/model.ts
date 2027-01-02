@@ -152,6 +152,8 @@ export type PottyData = {
   timer: { kid: string; endAt: number; minutes: number; why?: string } | null;
   /** Today's schedule running as reminders, for one child. */
   schedRun: { kid: string; day: string } | null;
+  /** A sit being timed from the Kindle Fridge Screen (shared/pro/potty/kindle.ts): who, when it ends, how long. */
+  sit: { kid: string; endAt: number; minutes: number } | null;
   /** Kept for old saved data; the plugin no longer speaks (the owner, Jan 1, 2027). */
   voice: boolean; units: "oz" | "ml";
   /** What's logged starts and moves the timer by itself (autoTimer.ts). On unless turned off. */
@@ -161,7 +163,7 @@ export type PottyData = {
 };
 export const DEFAULT_DATA: PottyData = {
   v: 2, kids: [], cur: "", logs: [], stickers: [], prizes: [], ready: {}, done: {}, experiments: [], chats: {}, schedules: {},
-  myVideos: [], favVideos: [], sitVideo: "", visual: {}, story: {}, sensory: {}, read: [], timer: null, schedRun: null, voice: false, units: "oz", notify: false, autoTimer: true,
+  myVideos: [], favVideos: [], sitVideo: "", visual: {}, story: {}, sensory: {}, read: [], timer: null, schedRun: null, sit: null, voice: false, units: "oz", notify: false, autoTimer: true,
 };
 
 const STAGES: StageId[] = ["ready", "sits", "launch", "habit", "self", "poop", "outings", "naps", "nights", "independent"];
@@ -232,6 +234,7 @@ export function cleanData(raw: unknown): PottyData {
     read: arr<string>(r.read).filter((x) => typeof x === "string"),
     timer: r.timer && typeof r.timer.endAt === "number" ? { kid: str(r.timer.kid), endAt: r.timer.endAt, minutes: num(r.timer.minutes, 60), ...(typeof r.timer.why === "string" && r.timer.why ? { why: str(r.timer.why, "", 40) } : {}) } : null,
     schedRun: r.schedRun && typeof r.schedRun.kid === "string" && typeof r.schedRun.day === "string" ? { kid: r.schedRun.kid, day: r.schedRun.day } : null,
+    sit: r.sit && typeof r.sit.kid === "string" && typeof r.sit.endAt === "number" && Number.isFinite(r.sit.endAt) ? { kid: str(r.sit.kid, "", 60), endAt: r.sit.endAt, minutes: Math.max(1, Math.min(15, Math.round(num(r.sit.minutes, 3)))) } : null,
     voice: false,
     autoTimer: r.autoTimer !== false,
     units: r.units === "ml" ? "ml" : "oz",
