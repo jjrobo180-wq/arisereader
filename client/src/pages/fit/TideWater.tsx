@@ -3,7 +3,7 @@
 // (10 color themes, 9 companion shapes, 10 drink hydration ratios, sound/haptics/reminders).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, Check, ChevronDown, Droplets, History, Minus, Palette, Plus, Sparkles, Trash2, Undo2, Volume2, VolumeX, Waves, X,
+  Bell, Check, ChevronDown, Droplets, Fish, History, Minus, Palette, Plus, Sparkles, Trash2, Undo2, Volume2, VolumeX, Waves, X,
 } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { bottleName, bottleSize, bottlesOf, bottlesToGo, mainBottle, type WaterBottle } from "@shared/waterBottles";
@@ -24,6 +24,8 @@ import {
 } from "@shared/waterTide";
 import { haptic as nativeHaptic } from "@/lib/haptics";
 import { SHAPE_DEFS } from "./waterShapes";
+import { PetSheet, RestCard, SwimmingPet, WATER_CSS, WaterScene, useBarRoom, useWaterPet } from "./WaterPet";
+import { PETS, PET_BY_ID } from "@shared/waterPet";
 import { fmtNum } from "./fitUi";
 
 const PREFS_KEY = "arise-water-tide-prefs-v1";
@@ -148,7 +150,7 @@ type DropletParticle = { x: number; y: number; vx: number; vy: number; r: number
 type BubbleParticle = { x: number; y: number; r: number; speed: number; wobble: number; alpha: number };
 type SparkParticle = { x: number; y: number; r: number; phase: number; speed: number };
 
-type SheetKind = "none" | "customize" | "history" | "bottles";
+type SheetKind = "none" | "customize" | "history" | "bottles" | "pet";
 
 export function TideWater({
   data,
@@ -186,6 +188,11 @@ export function TideWater({
   const [pulse, setPulse] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
 
+  // The pet that lives on the water you drink (WaterPet.tsx, shared/waterPet.ts), and room for the hub's menu bar.
+  const pet = useWaterPet(data.water, goal, today);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const room = useBarRoom(boxRef);
+  const lastBest = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
   const showToast = useCallback((m: string) => {
     setToast(m);
@@ -200,6 +207,17 @@ export function TideWater({
       return next;
     });
   }, []);
+
+  // A new animal opened by the streak: a buzz and a note (shared/waterPet.ts nextUnlock).
+  useEffect(() => {
+    const best = pet.state?.best ?? null;
+    if (best === null) return;
+    const was = lastBest.current;
+    lastBest.current = best;
+    if (was === null || best <= was) return;
+    const opened = PETS.filter((x) => x.unlock > was && x.unlock <= best);
+    if (opened.length) { feel(prefs.haptics, "success"); showToast(`New pet unlocked: ${opened[opened.length - 1].species}`); }
+  }, [pet.state?.best, prefs.haptics, showToast]);
 
   const theme = useMemo(() => waterThemeOf(prefs.themeId), [prefs.themeId]);
   const drink = useMemo(() => drinkOf(activeDrink), [activeDrink]);
@@ -283,7 +301,8 @@ export function TideWater({
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const draw = () => {
       const canvas = canvasRef.current;
-      if (canvas) {
+      // Full Tide draws its water in WaterScene now; the canvas is only for the companion shapes.
+      if (canvas && canvas.offsetParent !== null) {
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const W = canvas.clientWidth || 390;
         const H = canvas.clientHeight || 820;
@@ -655,7 +674,7 @@ export function TideWater({
   const maxWeek = Math.max(goal * 1.15, ...week.map((d) => d.v), 1);
 
   const isOcean = prefs.shapeId === "ocean";
-  const dryTray = !isOcean || ratio < 0.25;
+  const dryTray = !isOcean;
   const sky = dark ? theme.skyNight : theme.skyDay;
   const dryInk = dark ? "#f2f7ff" : "#0b192c";
   const trayDrinks = prefs.drinks.map((id) => drinkOf(id));
@@ -672,12 +691,18 @@ export function TideWater({
 
   return (
     <div
+      ref={boxRef}
       data-testid="fit-water"
-      className={inline ? "relative -mx-4 -mt-2 flex min-h-[calc(100dvh-130px)] flex-col overflow-hidden rounded-[28px] sm:mx-0 sm:min-h-[760px]" : "fixed inset-0 z-[90] flex flex-col overflow-hidden"}
-      style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 100%)`, color: dryInk }}
+      // The whole screen is the water (the owner, Jan 1, 2027), under the hub's own menu bar, which stays on top.
+      className={inline ? "relative -mx-4 -mt-2 flex flex-col overflow-hidden sm:mx-0 sm:rounded-[28px]" : "fixed inset-0 z-[44] flex flex-col overflow-hidden"}
+      style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 100%)`, color: dryInk, fontFamily: "Outfit, Inter, system-ui, sans-serif", ...(inline ? { minHeight: room.height || undefined } : {}) }}
     >
-      {/* Live 60fps liquid physics canvas */}
-      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 2 }} />
+      <style>{WATER_CSS}</style>
+      {/* Companion shapes: the live liquid canvas. Full Tide: the water scene with the pet. */}
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: 2, display: isOcean ? "none" : undefined }} />
+      {isOcean && <WaterScene level={0.18 + Math.min(1, ratio) * 0.66} theme={theme} ripple={pulse}>
+        {pet.state && pet.health && !pet.state.died ? <SwimmingPet id={pet.state.petId} health={pet.health} /> : null}
+      </WaterScene>}
 
       {/* Top minimal chrome */}
       <div
@@ -709,6 +734,16 @@ export function TideWater({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openSheet("pet")}
+            data-testid="tide-open-pet"
+            aria-label="Your water pet"
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-1 rounded-full px-3 text-[13px] font-semibold backdrop-blur-md active:scale-95"
+            style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.74)", border: `1px solid ${sheetLine}`, color: dryInk }}
+          >
+            <Fish className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => undoEntry()}
@@ -745,49 +780,26 @@ export function TideWater({
         </div>
       )}
 
-      {/* Center hero typography — dual-layer inverted in Full Tide, crisp below silhouette in Companion mode */}
+      {/* The number, above the water, in Outfit; the pet's news under it */}
       {isOcean ? (
-        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-center pb-28 text-center">
-          <div key={pulse} className="transition-transform duration-200" style={{ transform: "scale(1)" }}>
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] opacity-65">
-              Today · Goal {show(goal)}
-            </p>
-            <p className="text-[108px] font-black leading-[0.86] tracking-[-0.06em] tabular-nums sm:text-[124px]">
-              {showShort(ml)}
-            </p>
-            <p className="mt-2 text-[19px] font-bold tracking-[-0.02em] opacity-80">
-              {unitLabel} · {pct}%
-            </p>
-            <span
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-[12.5px] font-bold"
-              style={{ borderColor: "currentColor", opacity: 0.86 }}
-            >
-              {goalHit && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-              {goalHit ? `Goal reached · +${show(ml - goal)}` : `${show(goal - ml)} to go`}
-            </span>
-          </div>
-
-          {/* Submerged crisp white twin layer clipped strictly to the live wave surface */}
-          <div
-            ref={wetRef}
-            aria-hidden
-            className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-28 text-center text-white"
-            style={{ textShadow: "0 2px 18px rgba(0,25,80,0.28)" }}
-          >
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] opacity-85">
-              Today · Goal {show(goal)}
-            </p>
-            <p className="text-[108px] font-black leading-[0.86] tracking-[-0.06em] tabular-nums sm:text-[124px]">
-              {showShort(ml)}
-            </p>
-            <p className="mt-2 text-[19px] font-bold tracking-[-0.02em] opacity-95">
-              {unitLabel} · {pct}%
-            </p>
-            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/80 px-3.5 py-1 text-[12.5px] font-bold">
-              {goalHit && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-              {goalHit ? `Goal reached · +${show(ml - goal)}` : `${show(goal - ml)} to go`}
-            </span>
-          </div>
+        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center pt-3 text-center" style={{ color: dryInk }}>
+          <p className="text-[14px] font-medium opacity-70">Today · goal {show(goal)}</p>
+          <p key={pulse} className="text-[100px] font-semibold leading-none tracking-[-0.04em] tabular-nums">
+            {showShort(ml)}<span className="ml-1 text-[28px] font-medium tracking-normal opacity-70">{unitLabel}</span>
+          </p>
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] font-medium" style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.78)" }}>
+            {goalHit && <Check className="h-4 w-4" strokeWidth={2.6} />}
+            {goalHit ? `Goal reached · ${show(ml - goal)} over` : `${show(goal - ml)} to go · ${pct}%`}
+          </span>
+          {pet.state && pet.health && !pet.state.died && (
+            <p className="mt-2 text-[14px] font-medium opacity-80" data-testid="water-pet-line" style={{ color: pet.health.status === "weak" ? "#b4321f" : pet.health.status === "thirsty" ? "#9a5b00" : undefined }}>{pet.health.line}</p>
+          )}
+          {!pet.state && (
+            <button type="button" onClick={() => openSheet("pet")} className="pointer-events-auto mt-3 inline-flex h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold text-white active:scale-95" style={{ background: theme.deep }} data-testid="water-pet-start">
+              <Fish className="h-4 w-4" />Get a water pet
+            </button>
+          )}
+          {pet.state?.died && <div className="mt-4 w-full px-4"><RestCard state={pet.state} onChoose={() => openSheet("pet")} /></div>}
         </div>
       ) : (
         <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-end pb-4 text-center">
@@ -807,7 +819,7 @@ export function TideWater({
       <div
         className="relative z-20 mx-3 mb-3 rounded-[28px] p-3.5 backdrop-blur-2xl"
         style={{
-          marginBottom: inline ? 18 : "calc(env(safe-area-inset-bottom, 0px) + 18px)",
+          marginBottom: room.bar ? room.bar + 12 : inline ? 18 : "calc(env(safe-area-inset-bottom, 0px) + 18px)",
           background: dryTray
             ? dark
               ? "rgba(15,23,38,0.82)"
@@ -929,6 +941,15 @@ export function TideWater({
           className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-sm"
           onClick={() => { feel(prefs.haptics, "light"); setSheet("none"); }}
         />
+      )}
+
+      {/* ── The water pet: pick, swap, name, or adopt a new one ── */}
+      {sheet === "pet" && (
+        <PetSheet state={pet.state} best={pet.state?.best ?? 0} ink={sheetInk} bg={sheetBg} line={sheetLine}
+          onClose={() => setSheet("none")}
+          onAdopt={(id) => { feel(prefs.haptics, "success"); pet.adopt(id); setSheet("none"); showToast(`Welcome, ${PET_BY_ID[id].name}!`); }}
+          onSwap={(id) => { feel(prefs.haptics, "selection"); pet.swap(id); }}
+          onRename={(n) => pet.rename(n)} />
       )}
 
       {/* ── Sheet 1: Waterllama-style Customize ── */}
