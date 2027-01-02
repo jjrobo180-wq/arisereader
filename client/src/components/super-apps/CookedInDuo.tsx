@@ -24,8 +24,9 @@ export default function CookedInDuo({ say, night, start, coach }: { say: (m: str
   return <InDuoCtx.Provider value><div className="super-cooked" data-testid="super-app-cooked"><FitInDuo say={say} embed={embed} /></div></InDuoCtx.Provider>;
 }
 
-const OWN_TITLE = new Set(["life-fit-food", "life-fit-yoga", "life-fit-period", "life-fit-breathe", "life-fit-hiit", "life-fit-running"]);
-
+// The trackers that draw their own page, title and all, in the iOS kit (pages/fit/*Ios.tsx): no hub heading over them.
+// Mobility & Stretching was missing, so it said its name twice (the owner, Jan 2, 2027).
+export const OWN_TITLE = new Set(["life-fit-food", "life-fit-yoga", "life-fit-period", "life-fit-breathe", "life-fit-hiit", "life-fit-running", "life-fit-mobility"]);
 /** One Health & Fitness tracker as its own app in To Do's menu (Water, Sleep, Food Diary…, shared/fitGroups.ts
  *  FIT_PLUGINS): its own name at the top and only its own screens. The data is Health & Fitness's. */
 export function FitTrackerInDuo({ id, say, night }: { id: string; say: (m: string) => void; night: boolean }) {

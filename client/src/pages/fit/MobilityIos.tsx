@@ -2,16 +2,16 @@
 // Recipes look (components/ios/PhotoKit.tsx). Search and body-part chips, the routine that suits right now big with
 // its Start button, then shelves of routine cards (Under 10 minutes, For runners, Low back relief). A card opens the
 // routine in the same look (every stretch and how long), and Start plays it in the session player.
-import { useMemo, useState } from "react";
-import { ChevronLeft, Play } from "lucide-react";
+import { useContext, useMemo, useState } from "react";
+import { ChevronLeft, Play, SlidersHorizontal } from "lucide-react";
 import { dayKey, type FitData } from "@shared/fit";
 import { sessionMins, sessionsIn, type Session } from "@shared/fitSessions";
 import { AREA_NAME, areasOf, metaOf, photoOf, poseOf, rightNow, shelves, type Area } from "@shared/fitMobility";
-import { IosLarge, IosPage } from "@/components/ios/IosKit";
+import { IosCircle, IosLarge, IosPage } from "@/components/ios/IosKit";
 import { PhCard, PhChips, PhHead, PhHero, PhLine, PhRow, PhSearch, StretchArt, usePhotoLook } from "@/components/ios/PhotoKit";
 import { SessionPlayer } from "./FitSession";
 import { logSession } from "./FitTrain";
-import { haptic, Sheet } from "./fitUi";
+import { FitSettingsCtx, haptic, Sheet } from "./fitUi";
 import type { Update } from "./fitStore";
 
 export const MOB_ACCENT = { day: "#191919", night: "#ffffff", onNight: "#191919" };
@@ -23,6 +23,8 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
   const [open, setOpen] = useState<Session | null>(null);
   const [all, setAll] = useState<string | null>(null);
   const [playing, setPlaying] = useState<Session | null>(null);
+  // The one title on the page (the owner, Jan 2, 2027: "it shows the title twice"), with the settings button beside it.
+  const openSettings = useContext(FitSettingsCtx);
 
   const mine = data.workouts.filter((w) => w.programId === "session-mobility");
   const week = mine.filter((w) => Date.parse(w.date) >= Date.now() - 7 * 864e5).length;
@@ -46,7 +48,8 @@ export function MobilityIos({ data, update, say }: { data: FitData; update: Upda
       <div className="ph-list" style={{ marginTop: 8 }}>{shelfList.map((s) => { const ph = photoOf(s); return <PhLine key={s.id} tall onClick={() => setOpen(s)}
         lead={<span className="ph-thumb"><StretchArt name={s.name} pose={poseOf(s)} src={ph.src} pos={ph.pos} /></span>} title={s.name} sub={metaOf(s)} end={`${sessionMins(s)} min`} quiet />; })}</div>
     </> : <>
-      <IosLarge title="Mobility & Stretching" sub={`${week} this week · ${minutes} min in 30 days · ${streak ? `${streak}-day streak` : "no streak yet"}`} />
+      <IosLarge title="Mobility & Stretching" sub={`${week} this week · ${minutes} min in 30 days · ${streak ? `${streak}-day streak` : "no streak yet"}`}
+        actions={openSettings ? <IosCircle label="Mobility & Stretching settings" onClick={openSettings} testId="mob-settings"><SlidersHorizontal size={18} /></IosCircle> : undefined} />
       <PhSearch value={q} onChange={setQ} placeholder={`Search ${list.length} routines or a body part`} label="Search routines" testId="mob-search" />
       <PhChips value={area} onChange={setArea} label="Body part" options={[["all", "All"], ["neck", "Neck"], ["back", "Back"], ["hips", "Hips"], ["shoulders", "Shoulders"], ["legs", "Legs"]]} />
 

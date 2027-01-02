@@ -117,6 +117,9 @@ export const FitPlainCtx = createContext(false);
 /** The tracker's own name when it opens as its own app (Water, Steps…): its heading is already at the top, so a
  *  screen of the same name doesn't say it a second time (the owner's audit, Dec 13, 2026). */
 export const FitTitleCtx = createContext("");
+/** Opens Health & Fitness's settings from a tracker that draws its own title (Mobility & Stretching, Jan 2, 2027): the
+ *  hub's heading with its settings button is gone there, so the tracker's own heading carries the button. */
+export const FitSettingsCtx = createContext<(() => void) | null>(null);
 /** The app's name where people read it: "Arise Health & Fitness" inside Todo Super App (Nov 24, 2026), "Cooked" in the
  *  Arise app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
