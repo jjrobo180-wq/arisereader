@@ -10,7 +10,7 @@ import { useAppData } from "@/lib/cloudDocs";
 import { API_BASE } from "@/lib/queryClient";
 import { IosButton, IosCard, IosChips, IosGroup, IosHeader, IosHero, IosPage, IosRow, IosSeg, IosSheet, IosSwitch, IosTabs } from "@/components/ios/IosKit";
 import {
-  KINDLE_CARDS, KINDLE_GROUPS, KINDLE_LAYOUTS, KINDLE_REFRESH, KINDLE_SIZES, KINDLE_ZONES, POISON_CONTROL, WORK_CARDS, addNote, addTimer, cleanKindle, moveShown, notesFor, setCard, showCard, timersNow,
+  KINDLE_CARDS, KINDLE_GROUPS, TAP_ZONE_PLACES, KINDLE_LAYOUTS, KINDLE_REFRESH, KINDLE_SIZES, KINDLE_ZONES, POISON_CONTROL, WORK_CARDS, addNote, addTimer, cleanKindle, moveShown, notesFor, setCard, showCard, timersNow,
   type CardSize, type KindleCard, type KindleLayout, type KindleLook, type KindleSettings, type NoteHub,
 } from "@shared/kindleSettings";
 
@@ -286,6 +286,22 @@ export default function KindleApp() {
           ["4", "Open the Fridge screen", "Keep the Kindle plugged in. It updates itself, and what you set here shows on it."],
         ].map(([n, t, d]) => <IosRow key={n} wrap lead={<span className="kd-step">{n}</span>} title={t} sub={d} />)}</IosGroup>
         <p className="kd-foot">Any Kindle e-reader with Wi-Fi works, old or new. {teacher ? "WorkHub's Kindle shows your to-dos and calendar only." : "Switch it between LifeHub and FamilyHub on the Kindle, under More."}</p>
+        {/* Keeping the Kindle awake (the owner, Jan 2, 2027: "find other ways other than jail breaking"). A Kindle sleeps
+            after a while with no touch, whatever the page does; these are the ways that work without changing the Kindle. */}
+        <IosHeader>Keep your Kindle awake</IosHeader>
+        <IosGroup>
+          <IosRow wrap title="Ask the Kindle to stay awake" sub="Newer Kindles may keep the screen on while the fridge screen is open. Older ones ignore it, and it does no harm." end={<IosSwitch on={data.awake.wakeLock} onChange={(v) => set((s) => ({ ...s, awake: { ...s.awake, wakeLock: v } }))} label="Ask the Kindle to stay awake" testId="kindle-wakelock" />} />
+          <IosRow wrap title="Tap zone" sub="A blank square on the fridge screen for a clip-on auto-tapper to press. It isn't a button, so nothing happens when it's tapped." end={<IosSwitch on={data.awake.tapZone} onChange={(v) => set((s) => ({ ...s, awake: { ...s.awake, tapZone: v } }))} label="Tap zone" testId="kindle-tapzone" />} />
+          {data.awake.tapZone && <div style={{ padding: "4px 16px 12px" }}><IosSeg value={data.awake.tapAt} options={TAP_ZONE_PLACES} onChange={(v) => set((s) => ({ ...s, awake: { ...s.awake, tapAt: v } }))} label="Where the tap zone goes" /></div>}
+        </IosGroup>
+        <div style={{ height: 12 }} />
+        <IosGroup>{[
+          ["1", "Check your Kindle's software", "On the Kindle: Settings, Device options, Device info. Look at the Firmware Version."],
+          ["2", "Set the Sleep timer to 1 hour", "On 5.16.8 or newer: Settings, Device options, Sleep timer, 1 hour. It stays awake an hour after each tap."],
+          ["3", "Add an auto-tapper", "A clip-on \"screen auto clicker\" (sold for phone games). Set it to tap every 30 to 50 minutes, turn on the Tap zone above, and aim it at the square."],
+          ["4", "Older Kindles: type ~ds", "Below 5.14.2: in the Kindle's search bar, type ~ds and press Enter. Nothing shows, but it stops sleeping until it restarts. Keep it plugged in."],
+        ].map(([n, t, d]) => <IosRow key={`awake-${n}`} wrap lead={<span className="kd-step">{n}</span>} title={t} sub={d} />)}</IosGroup>
+        <p className="kd-foot">Want a screen that's always on with none of this? An Amazon Fire tablet runs the full app: turn on Developer options, then Stay awake while charging. An old iPad works too, with Auto-Lock set to Never.</p>
       </div>}
       <div style={{ height: 28 }} />
     </IosSheet>

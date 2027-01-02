@@ -159,6 +159,7 @@ h1{font-size:1.75em;line-height:1.1;margin:.1em 0 .4em}
 h2{font-size:1em;margin:0}
 .sm{font-size:.82em}.mut{color:#555}
 .foot{font-size:.8em;text-align:center;margin:.2em 0 .8em}
+.tz{overflow:hidden;margin:0 0 .6em}.tz .sq{width:4.2em;height:4.2em;border:.12em dashed #000;border-radius:.6em;background:#fff;font-size:.75em;line-height:1.15;text-align:center;padding-top:1.35em;color:#000}.tz.l .sq{float:left}.tz.r .sq{float:right}
 .card{background:#fff;border-radius:1.3em;padding:.95em 1.1em;margin:0 0 .7em}
 .b,.g{color:#fff;background:#000}.g{background:#555}.b a,.g a{color:#fff}
 .pair{margin:0 -.7em .7em}
@@ -270,6 +271,9 @@ function ping(){var p=document.getElementById("ping");if(!p||busy||typing()){ret
 ask("GET","/kindle/ping",null,function(s,t){var q=document.getElementById("ping");if(s===200&&q&&t!==q.getAttribute("data-v")&&!busy&&!typing()){
 ask("GET",location.href,null,function(s2,t2){if(s2===200&&!busy&&!typing()){show(t2);}});}});}
 if(document.getElementById("ping")){setInterval(ping,40000);}
+var lock=null;function awake(){if(app.getAttribute("data-awake")===null||lock||!navigator.wakeLock||!navigator.wakeLock.request){return;}
+try{navigator.wakeLock.request("screen").then(function(l){lock=l;if(l&&l.addEventListener){l.addEventListener("release",function(){lock=null;},false);}},function(){lock=null;});}catch(e){lock=null;}}
+awake();document.addEventListener("visibilitychange",function(){if(!document.hidden){awake();}},false);setInterval(awake,60000);
 if(app.getAttribute("data-code")!==null){setInterval(function(){ask("GET","/kindle/code/check",null,function(s,t){
 if(s===200&&t==="done"){location.href="/kindle";}else if(s===200&&t==="expired"){location.href="/kindle/code";}});},4000);}
 })();
@@ -277,10 +281,10 @@ if(s===200&&t==="done"){location.href="/kindle";}else if(s===200&&t==="expired")
 const JS_V = createHash("sha256").update(KINDLE_JS).digest("hex").slice(0, 10);
 
 /* ---------------- pages ---------------- */
-type View = { kindle: boolean; size: string; title: string; body: string; every?: number; code?: boolean; fridge?: boolean; look?: string };
+type View = { kindle: boolean; size: string; title: string; body: string; every?: number; code?: boolean; fridge?: boolean; look?: string; /** Ask the browser to keep the screen on (KINDLE_JS). */ awake?: boolean };
 function html(v: View): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(v.title)} - Todo Super App</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><style>${KINDLE_CSS}</style></head>`
-    + `<body class="${v.kindle ? "k" : ""}"><div class="s${v.size}${v.look ? ` ${v.look}` : ""}"><div id="app"${v.fridge ? ' class="fr"' : v.body.indexOf('class="nav"') >= 0 ? ' class="n"' : ""}${v.every ? ` data-every="${v.every}"` : ""}${v.code ? ' data-code=""' : ""}><!--in-->${v.body}<!--out--></div></div><script src="/kindle/app.js?v=${JS_V}"></script></body></html>`;
+    + `<body class="${v.kindle ? "k" : ""}"><div class="s${v.size}${v.look ? ` ${v.look}` : ""}"><div id="app"${v.fridge ? ' class="fr"' : v.body.indexOf('class="nav"') >= 0 ? ' class="n"' : ""}${v.every ? ` data-every="${v.every}"` : ""}${v.code ? ' data-code=""' : ""}${v.awake ? ' data-awake=""' : ""}><!--in-->${v.body}<!--out--></div></div><script src="/kindle/app.js?v=${JS_V}"></script></body></html>`;
 }
 
 const PER_PAGE = 8;
@@ -384,7 +388,16 @@ function quietPage(c: Ctx, d?: Data): string {
 }
 const cardCtx = (c: Ctx): CardCtx => ({ key: c.key, day: c.day, time: c.time, hub: c.hub, path: c.path, k: c.k, now: c.now ?? Date.now(), tick: (a, id, done, name) => tick(c, a, id, done, name), act: (a, id, label, black) => act(c, a, id, label, black) });
 /** Today and the fridge screen, in the layout and with the boxes picked in Kindle Fridge Screen on the phone. */
+/** The fridge screen, with the auto-tapper's Tap zone when it's on: a plain square in its own row (nothing sits under
+ *  it, and it isn't a link or a button), so a clip-on tapper keeps the Kindle awake without pressing anything. */
 function todayPage(c: Ctx, d: Data, fridge: boolean): string {
+  const page = todayInner(c, d, fridge);
+  if (!fridge || !c.k.awake.tapZone) return page;
+  const at = c.k.awake.tapAt;
+  const zone = `<div class="tz ${at === "bottom-left" ? "l" : "r"}" aria-hidden="true"><div class="sq">Tap<br>zone</div></div>`;
+  return at === "top-right" ? zone + page : page + zone;
+}
+function todayInner(c: Ctx, d: Data, fridge: boolean): string {
   if (fridge && c.time && isNight(c.k, c.time)) return quietPage(c, d);
   const due = d.tasks.filter((t) => t.due && t.due <= c.day), layout = c.k.layout, most = layout === "list" ? 10 : layout === "dashboard" ? 4 : 6, g = d.grocery ?? [];
   const meals = d.apps?.meals?.find((m) => m.date === c.day)?.meals ?? [], dinner = meals.find((m) => m.slot === "dinner") ?? meals[meals.length - 1];
@@ -671,7 +684,7 @@ export function registerKindleRoutes(app: Express, deps: KindleDeps): void {
       const d = kindleData(c.hub, row.workspace, c.day);
       c = await fill(c, d, boxes(c));
       const made = await make(c, d);
-      return send(req, res, { title, every: everyFor(c), look: lookOf(c.k), ...more, body: deps.connect ? await deps.connect.decorate(req, c, made, path) : made });
+      return send(req, res, { title, every: everyFor(c), look: lookOf(c.k), awake: c.k.awake.wakeLock, ...more, body: deps.connect ? await deps.connect.decorate(req, c, made, path) : made });
     } catch (e: any) {
       console.error("[kindle] read:", e?.message);
       return send(req, res, { title, every: 60, body: `${top(c, "")}<div class="card"><h1>One moment</h1><p>Your list can't be reached right now. Nothing was changed.</p><a class="btn b" href="/kindle">Try again</a></div>` }, 503);

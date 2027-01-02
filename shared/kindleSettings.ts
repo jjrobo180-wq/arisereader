@@ -111,7 +111,13 @@ export type KindleSettings = {
   refresh: (typeof KINDLE_REFRESH)[number];
   night: { on: boolean; from: string; to: string };
   notes: KindleNote[];
+  /** Keeping the Kindle awake (the owner, Jan 2, 2027): wakeLock asks the newer Kindle browser to keep the screen on;
+   *  tapZone is a blank square an auto-tapper can press every so often without touching a real button. */
+  awake: KindleAwake;
 };
+export type TapZoneAt = "bottom-left" | "bottom-right" | "top-right";
+export type KindleAwake = { wakeLock: boolean; tapZone: boolean; tapAt: TapZoneAt };
+export const TAP_ZONE_PLACES: [TapZoneAt, string][] = [["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"], ["top-right", "Top right"]];
 
 export const MAX_NOTES = 20;
 const DEFAULT_ON: readonly KindleCard[] = ["date", "next", "todo", "grocery", "dinner", "chores"];
@@ -120,6 +126,7 @@ export const defaultCard = (id: KindleCard) => ({ id, on: DEFAULT_ON.includes(id
 export const defaultKindle = (): KindleSettings => ({
   layout: "widgets", cards: KINDLE_CARDS.map((c) => defaultCard(c.id)), size: -1, zone: "", refresh: 10,
   night: { on: false, from: "22:00", to: "06:00" }, notes: [],
+  awake: { wakeLock: true, tapZone: false, tapAt: "bottom-right" },
   look: { header: "date", corners: "round", contrast: "normal", nightShows: "clock", splitBy: "columns" },
   wifi: { name: "", password: "", security: "WPA", hidden: false },
   emergency: { address: "", doctor: "", vet: "", poison: POISON_CONTROL, lines: [] },
@@ -183,6 +190,10 @@ export function cleanKindle(raw: unknown): KindleSettings {
     },
     trash: { trash: days(tr.trash), recycle: days(tr.recycle), recycleEvery: tr.recycleEvery === 2 ? 2 : 1, recycleFrom: dayOr(tr.recycleFrom) },
     timers,
+    awake: {
+      wakeLock: r.awake?.wakeLock !== false, tapZone: r.awake?.tapZone === true,
+      tapAt: pick(r.awake?.tapAt, ["bottom-left", "bottom-right", "top-right"] as const, d.awake.tapAt),
+    },
   };
 }
 
