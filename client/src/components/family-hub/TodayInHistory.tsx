@@ -133,7 +133,9 @@ export function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSav
   const [at, setAt] = useState(0);
   const [shown, setShown] = useState<Record<string, boolean>>({});
   const feedRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const bar = useHubBarRoom();
+  const topRoom = useBottomOf(topRef);
   const waiting = !!trouble || busy || !list.length;
 
   useEffect(() => { setAt(0); feedRef.current?.scrollTo({ top: 0 }); }, [list]);
@@ -171,35 +173,12 @@ export function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSav
     <div ref={feedRef} className="hsw-feed" onScroll={onScroll}>
       {list.map((e, i) => {
         const id = idOf(e);
-        const hide = guess && e.year > 0 && !shown[id];
-        const saved = isSaved(id);
-        const near = Math.abs(i - at) <= 2;
-        return <article key={id} className="hsw-card" data-testid={i === 0 ? "history-story" : undefined}>
-          <StoryPicture event={e} label={hide ? "?" : e.year > 0 ? String(e.year) : date} load={near} eager={i < 2} />
-          <div className="hsw-shade" aria-hidden="true" />
-          <div className="hsw-rail">
-            <button type="button" onClick={() => onSave(e)} aria-label={saved ? "Saved" : "Save"} aria-pressed={saved} data-testid={i === 0 ? "history-save" : undefined} className="hsw-act">
-              <span className="hsw-c">{saved ? <BookmarkCheck size={22} /> : <Bookmark size={22} />}</span>{saved ? "Saved" : "Save"}
-            </button>
-            <button type="button" onClick={() => onShare(e)} aria-label="Share" className="hsw-act"><span className="hsw-c"><Share size={21} /></span>Share</button>
-          </div>
-          <div className="hsw-body">
-            <div className="hsw-when">
-              {hide ? <b>Guess the year</b> : e.year > 0 ? <><b>{e.year}</b><span>{yearsAgo(e.year, thisYear)}</span></> : <b className="hsw-when-day">Every {date}</b>}
-            </div>
-            <p className="hsw-text">{e.text}</p>
-            {e.title && !hide && <p className="hsw-about"><BookOpen size={14} aria-hidden="true" />{e.title}</p>}
-            <div className="hsw-btns">
-              {hide ? <button type="button" className="hsw-go" onClick={() => setShown((s) => ({ ...s, [id]: true }))}>Show the year</button>
-                : e.url ? <a href={e.url} target="_blank" rel="noreferrer" onClick={() => onOpen(e)} className="hsw-go">Read on Wikipedia<ExternalLink size={15} aria-hidden="true" /></a> : null}
-              {i === 0 && list.length > 1 && <span className="hsw-hint"><ChevronUp size={15} aria-hidden="true" />Swipe up</span>}
-              {i === list.length - 1 && list.length > 1 && <span className="hsw-hint">That's the day</span>}
-            </div>
-          </div>
-        </article>;
+        return <HistoryCard key={id} event={e} i={i} count={list.length} date={date} thisYear={thisYear} near={Math.abs(i - at) <= 2} topRoom={topRoom}
+          hide={guess && e.year > 0 && !shown[id]} onReveal={() => setShown((s) => ({ ...s, [id]: true }))}
+          saved={isSaved(id)} onSave={() => onSave(e)} onShare={() => onShare(e)} onOpen={() => onOpen(e)} />;
       })}
     </div>
-    <div className="hsw-top">
+    <div className="hsw-top" ref={topRef}>
       <div className="hsw-row">
         <button type="button" onClick={onExit} aria-label="Close" className="hsw-ib" data-testid="history-swipe-close"><X size={21} /></button>
         <button type="button" onClick={onDay} data-testid="history-day" className="hsw-day">{date}<ChevronDown size={16} aria-hidden="true" /></button>
@@ -213,29 +192,90 @@ export function SwipeStories({ list, date, idOf, guess, thisYear, isSaved, onSav
   return typeof document !== "undefined" ? createPortal(screen, document.body) : screen;
 }
 
-/** The story's picture, edge to edge. A photo fills the screen; a logo, seal, drawing or small picture sits whole in
- *  the middle over a blurred, darkened copy of itself; no picture (or one that won't load) is the year, large, over
- *  the kind's color. */
-function StoryPicture({ event, label, load, eager }: { event: HistoryEvent; label: string; load: boolean; eager: boolean }) {
-  const [mode, setMode] = useState<"cover" | "contain" | "none">(() => (event.image ? pictureMode(event.image) : "none"));
+/** One story. The words sit at the bottom above the hub's menu bar; a logo or seal is fitted into the room between
+ *  the top bar and the words (measured), so the picture and the words never touch. */
+function HistoryCard({ event: e, i, count, date, thisYear, near, topRoom, hide, onReveal, saved, onSave, onShare, onOpen }: {
+  event: HistoryEvent; i: number; count: number; date: string; thisYear: number; near: boolean; topRoom: number; hide: boolean; onReveal: () => void;
+  saved: boolean; onSave: () => void; onShare: () => void; onOpen: () => void;
+}) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const [bodyTop, setBodyTop] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const body = bodyRef.current, text = textRef.current;
+    if (!body) return;
+    const measure = () => {
+      setBodyTop(body.offsetTop);
+      if (text && !open) setLong(text.scrollHeight > text.clientHeight + 2);
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(body);
+    window.addEventListener("resize", measure);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [e.text, open]);
+  return <article className="hsw-card" data-testid={i === 0 ? "history-story" : undefined}>
+    <StoryPicture event={e} label={hide ? "?" : e.year > 0 ? String(e.year) : date} load={near} eager={i < 2} room={{ top: topRoom + 12, bottom: bodyTop - 16 }} />
+    <div className="hsw-shade" aria-hidden="true" />
+    <div className="hsw-rail">
+      <button type="button" onClick={onSave} aria-label={saved ? "Saved" : "Save"} aria-pressed={saved} data-testid={i === 0 ? "history-save" : undefined} className="hsw-act">
+        <span className="hsw-c">{saved ? <BookmarkCheck size={19} /> : <Bookmark size={19} />}</span>{saved ? "Saved" : "Save"}
+      </button>
+      <button type="button" onClick={onShare} aria-label="Share" className="hsw-act"><span className="hsw-c"><Share size={18} /></span>Share</button>
+    </div>
+    <div className={`hsw-body${open ? " is-open" : ""}`} ref={bodyRef}>
+      <div className="hsw-when">
+        {hide ? <b className="hsw-when-day">Guess the year</b> : e.year > 0 ? <><b>{e.year}</b><span>{yearsAgo(e.year, thisYear)}</span></> : <b className="hsw-when-day">Every {date}</b>}
+      </div>
+      <p className="hsw-text" ref={textRef}>{e.text}</p>
+      {(long || open) && <button type="button" className="hsw-more" onClick={() => setOpen((o) => !o)}>{open ? "Less" : "More"}</button>}
+      {e.title && !hide && <p className="hsw-about"><BookOpen size={13} aria-hidden="true" />{e.title}</p>}
+      <div className="hsw-btns">
+        {hide ? <button type="button" className="hsw-go" onClick={onReveal}>Show the year</button>
+          : e.url ? <a href={e.url} target="_blank" rel="noreferrer" onClick={onOpen} className="hsw-go">Read on Wikipedia<ExternalLink size={12} aria-hidden="true" /></a> : null}
+        {i === 0 && count > 1 && <span className="hsw-hint"><ChevronUp size={14} aria-hidden="true" />Swipe up</span>}
+        {i === count - 1 && count > 1 && <span className="hsw-hint">That's the day</span>}
+      </div>
+    </div>
+  </article>;
+}
+
+/** The story's picture. A photo fills the screen edge to edge (when unsure, it's a photo); a logo, seal, flag or map
+ *  sits whole in the room above the words, over a blurred, darkened copy of itself; no picture (or one that won't
+ *  load) is the year, large, over the kind's color. Wikimedia won't make a picture bigger than its original, so the
+ *  big sizes are tried one after another, then the picture's own. */
+function StoryPicture({ event, label, load, eager, room }: { event: HistoryEvent; label: string; load: boolean; eager: boolean; room: { top: number; bottom: number } }) {
+  const mode = event.image ? pictureMode(event.image) : "none";
+  const tries = useMemo(() => (event.image ? [...new Set([bigPicture(event.image, 1080), bigPicture(event.image, 720), event.image])] : []), [event.image]);
+  const [step, setStep] = useState(0);
   const [ready, setReady] = useState(false);
-  const src = event.image ? bigPicture(event.image, 1080) : "";
-  if (mode === "none" || !src) return <div className="hsw-pic hsw-none" aria-hidden="true"><span>{label}</span></div>;
-  const onLoad = (ev: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = ev.currentTarget;
-    if (mode === "cover" && (img.naturalWidth < 420 || img.naturalHeight < 300)) setMode("contain");
-    setReady(true);
-  };
-  const onError = (ev: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = ev.currentTarget;
-    if (event.image && img.src !== event.image) img.src = event.image; // the picture at its own size
-    else setMode("none");
-  };
-  if (!load && !ready) return <div className="hsw-pic hsw-none" aria-hidden="true"><span>{label}</span></div>;
+  const src = tries[step] ?? "";
+  if (mode === "none" || !src || (!load && !ready)) return <div className="hsw-pic hsw-none" aria-hidden="true"><span>{label}</span></div>;
+  const onError = () => setStep((n) => n + 1);
+  const h = Math.max(0, room.bottom - room.top);
+  const box = mode === "contain" ? { top: room.top, height: `min(${h}px, 45%)` } : undefined;
   return <div className={`hsw-pic hsw-${mode}${ready ? " is-in" : ""}`} aria-hidden="true">
     {mode === "contain" && <img className="hsw-blur" src={src} alt="" decoding="async" />}
-    <img className="hsw-img" src={src} alt="" decoding="async" loading={eager ? "eager" : "lazy"} onLoad={onLoad} onError={onError} />
+    <img className="hsw-img" src={src} alt="" decoding="async" loading={eager ? "eager" : "lazy"} style={box} onLoad={() => setReady(true)} onError={onError} />
   </div>;
+}
+
+/** How far down the screen an element reaches (the top bar's bottom). */
+function useBottomOf(ref: React.RefObject<HTMLElement | null>): number {
+  const [y, setY] = useState(130);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setY(Math.round(el.getBoundingClientRect().bottom));
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
+  });
+  return y;
 }
 
 /** The hub's menu bar at the bottom (any look's), the same test News uses: how far up from the bottom it reaches. */
@@ -259,7 +299,7 @@ function useHubBarRoom(): number {
 
 // The full-screen Swipe's own look. On the page's body, so it doesn't inherit the plugin's styles.
 const HSW_CSS = `
-.hsw{position:fixed;inset:0;z-index:43;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;isolation:isolate;--hsw-top:var(--sat,env(safe-area-inset-top,0px))}
+.hsw{position:fixed;inset:0;z-index:43;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;isolation:isolate;--hsw-top:var(--sat,env(safe-area-inset-top,0px));--hsw-low:calc(max(var(--hsw-bar),env(safe-area-inset-bottom,0px)) + 14px)}
 .hsw *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :where(.hsw) :where(button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :where(.hsw) :where(p){margin:0}
@@ -270,36 +310,39 @@ const HSW_CSS = `
 .hsw-pic{position:absolute;inset:0;overflow:hidden;background:#111}
 .hsw-pic img{position:absolute;opacity:0;transition:opacity .4s ease}
 .hsw-pic.is-in img{opacity:1}
-.hsw-cover .hsw-img{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-.hsw-contain .hsw-blur{inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(38px) saturate(1.3) brightness(.55);transform:translateZ(0)}
-.hsw-contain .hsw-img{left:50%;top:calc(var(--hsw-top) + 118px);transform:translateX(-50%);width:min(78%,420px);height:min(40%,420px);object-fit:contain;filter:drop-shadow(0 18px 40px rgba(0,0,0,.55))}
-.hsw-none{display:grid;place-items:center;background:radial-gradient(120% 80% at 20% 15%,color-mix(in srgb,var(--hsw-tone) 70%,#000),#0b0b10 75%)}
-.hsw-none span{margin-top:-58%;font-size:clamp(84px,30vw,150px);font-weight:800;letter-spacing:-.04em;color:rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
-.hsw-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.72) 0,rgba(0,0,0,.35) calc(var(--hsw-top) + 130px),rgba(0,0,0,0) calc(var(--hsw-top) + 230px),rgba(0,0,0,0) 40%,rgba(0,0,0,.6) 60%,rgba(0,0,0,.9) 78%,rgba(0,0,0,.95) 100%)}
-.hsw-top{position:absolute;inset:0 0 auto;z-index:5;padding:calc(var(--hsw-top) + 8px) 0 0;pointer-events:none}
+.hsw-cover .hsw-img{inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+.hsw-contain .hsw-blur{inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(36px) saturate(1.2) brightness(.5);transform:translateZ(0)}
+.hsw-contain .hsw-img{left:50%;transform:translateX(-50%);width:min(76%,360px);object-fit:contain;filter:drop-shadow(0 14px 30px rgba(0,0,0,.5))}
+.hsw-none{display:grid;place-items:center;background:radial-gradient(120% 80% at 20% 15%,color-mix(in srgb,var(--hsw-tone) 65%,#000),#0b0b10 75%)}
+.hsw-none span{margin-top:-60%;font-size:clamp(72px,24vw,120px);font-weight:800;letter-spacing:-.04em;color:rgba(255,255,255,.14);font-variant-numeric:tabular-nums}
+.hsw-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.66) 0,rgba(0,0,0,.3) calc(var(--hsw-top) + 110px),rgba(0,0,0,0) calc(var(--hsw-top) + 190px),rgba(0,0,0,0) 44%,rgba(0,0,0,.55) 62%,rgba(0,0,0,.86) 80%,rgba(0,0,0,.92) 100%)}
+.hsw-top{position:absolute;inset:0 0 auto;z-index:5;padding:calc(var(--hsw-top) + 6px) 0 0;pointer-events:none}
 .hsw-top>*{pointer-events:auto}
-.hsw-row{display:flex;align-items:center;gap:10px;padding:0 16px}
-.hsw-ib{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.hsw-day{flex:none;height:44px;padding:0 14px 0 16px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font-size:17px;font-weight:700;letter-spacing:-.01em;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.hsw-count{margin-left:auto;font-size:14px;font-weight:600;color:rgba(255,255,255,.8);font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.5)}
-.hsw-kinds{display:flex;gap:8px;margin-top:12px;padding:0 16px 4px;overflow-x:auto;scrollbar-width:none}
+.hsw-row{display:flex;align-items:center;gap:8px;padding:0 14px}
+.hsw-ib{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hsw-day{flex:none;height:36px;padding:0 11px 0 13px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;font-size:15px;font-weight:600;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hsw-count{margin-left:auto;font-size:14px;font-weight:500;color:rgba(255,255,255,.78);font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.hsw-kinds{display:flex;gap:6px;margin-top:10px;padding:0 14px 4px;overflow-x:auto;scrollbar-width:none}
 .hsw-kinds::-webkit-scrollbar{display:none}
-.hsw-kind{flex:none;height:36px;padding:0 14px;border-radius:999px;font-size:15px;font-weight:600;white-space:nowrap;background:rgba(20,20,24,.5);border:1px solid rgba(255,255,255,.18)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.hsw-kind[aria-pressed=true]{background:#fff;color:#111;border-color:#fff!important}
-.hsw-body{position:absolute;left:0;right:78px;bottom:calc(max(var(--hsw-bar),env(safe-area-inset-bottom,0px)) + 18px);z-index:2;padding:0 18px}
-.hsw-when{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.hsw-when b{font-size:46px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.hsw-when .hsw-when-day{font-size:28px}
-.hsw-when span{font-size:16px;font-weight:600;color:rgba(255,255,255,.72)}
-.hsw-text{margin-top:10px!important;font-size:20px;line-height:1.32;font-weight:600;letter-spacing:-.01em;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 12px rgba(0,0,0,.35)}
-.hsw-about{margin-top:10px!important;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:rgba(255,255,255,.7);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hsw-kind{flex:none;height:32px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:500;white-space:nowrap;background:rgba(20,20,24,.5);border:1px solid rgba(255,255,255,.16)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.hsw-kind[aria-pressed=true]{background:#fff;color:#111;border-color:#fff!important;font-weight:600}
+.hsw-body{position:absolute;left:0;right:68px;bottom:var(--hsw-low);z-index:2;padding:0 0 0 16px;max-height:calc(100% - var(--hsw-low) - var(--hsw-top) - 150px);display:flex;flex-direction:column}
+.hsw-body.is-open{overflow-y:auto;overscroll-behavior:contain}
+.hsw-when{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.hsw-when b{font-size:44px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.hsw-when .hsw-when-day{font-size:26px;letter-spacing:-.02em}
+.hsw-when span{font-size:15px;font-weight:500;color:rgba(255,255,255,.72)}
+.hsw-text{margin-top:8px!important;font-size:17px;line-height:1.38;font-weight:500;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.hsw-body.is-open .hsw-text{display:block;-webkit-line-clamp:unset;overflow:visible}
+.hsw-more{align-self:flex-start;margin-top:2px;font-size:15px!important;font-weight:600!important;color:rgba(255,255,255,.9)!important;text-decoration:underline;text-underline-offset:3px}
+.hsw-about{margin-top:8px!important;display:flex;align-items:center;gap:5px;font-size:14px;font-weight:500;color:rgba(255,255,255,.68);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hsw-about svg{flex:none}
-.hsw-btns{display:flex;align-items:center;gap:14px;margin-top:16px}
-.hsw-go{display:inline-flex;align-items:center;gap:7px;height:46px;padding:0 20px;border-radius:999px;background:#fff;color:#111!important;font-size:16px;font-weight:700;text-decoration:none;white-space:nowrap}
-.hsw-hint{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:14px;font-weight:600;color:rgba(255,255,255,.62)}
-.hsw-rail{position:absolute;right:12px;bottom:calc(max(var(--hsw-bar),env(safe-area-inset-bottom,0px)) + 22px);z-index:3;display:flex;flex-direction:column;gap:16px;align-items:center}
-.hsw-act{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12.5px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.5)}
-.hsw-c{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(30,30,34,.5);border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.hsw-btns{display:flex;align-items:center;gap:12px;margin-top:12px}
+.hsw-go{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 13px;border-radius:999px;background:#fff;color:#111!important;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.hsw-hint{display:inline-flex;align-items:center;gap:3px;font-size:13px;font-weight:500;color:rgba(255,255,255,.6);white-space:nowrap}
+.hsw-rail{position:absolute;right:12px;bottom:calc(var(--hsw-low) + 4px);z-index:3;display:flex;flex-direction:column;gap:14px;align-items:center}
+.hsw-act{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.hsw-c{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(30,30,34,.5);border:1px solid rgba(255,255,255,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .hsw-act[aria-pressed=true] .hsw-c{background:#fff;color:#111}
 @media (prefers-reduced-motion:reduce){.hsw-pic img{transition:none}}
 `;

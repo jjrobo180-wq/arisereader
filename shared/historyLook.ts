@@ -14,12 +14,18 @@ export function swipeOrder(list: readonly HistoryEvent[]): HistoryEvent[] {
   return [...withPic, ...without];
 }
 
-/** How the full-screen Swipe shows a picture (the owner, Jan 2, 2027: "I can't see the words on this"): a photo fills
- *  the screen ("cover"); a logo, seal, flag, map or drawing (Wikimedia's PNG and SVG pictures, and GIFs) is shown whole
- *  over a blurred copy of itself ("contain"), so it's never cut off or stretched. */
+/** How the full-screen Swipe shows a picture. A photo fills the screen ("cover"). Only a picture that is clearly a
+ *  logo, seal, flag, coat of arms, emblem, map, diagram or icon is shown whole over a blurred copy of itself
+ *  ("contain"): Wikimedia's pictures drawn as SVG (".svg.png"), and file names that say so. When unsure, it's a
+ *  photo (Jan 2, 2027: a photo of Almaty's square was shown as a small box; the owner: "ZOOM OUT"). */
 export function pictureMode(url: string): "cover" | "contain" {
-  const name = decodeURIComponent((url.split("?")[0].split("/").pop() || "")).toLowerCase();
-  if (/\.(svg|png|gif)$/.test(name) || /\.svg\.(png|jpg)$/.test(name) || /\.png\.(jpg|webp)$/.test(name)) return "contain";
-  if (/(^|[-_ ])(logo|seal|flag|coat[-_ ]of[-_ ]arms|emblem|insignia|map|locator|diagram|icon|signature)([-_ .]|$)/.test(name)) return "contain";
+  let name = (url.split("?")[0].split("/").pop() || "");
+  try { name = decodeURIComponent(name); } catch { /* as it is */ }
+  name = name.toLowerCase().replace(/^\d+px-/, "");
+  if (/\.svg(\.(png|jpg|webp))?$/.test(name)) return "contain";
+  const words = name.replace(/\.[a-z0-9]+$/, "").split(/[^a-z]+/).filter(Boolean);
+  const LOGO = new Set(["logo", "logotype", "seal", "flag", "emblem", "insignia", "crest", "map", "locator", "location", "diagram", "icon", "symbol", "signature", "wordmark", "badge", "roundel"]);
+  if (words.some((w) => LOGO.has(w))) return "contain";
+  if (name.includes("coat_of_arms") || name.includes("coat of arms") || name.includes("coat-of-arms")) return "contain";
   return "cover";
 }
