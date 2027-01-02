@@ -8,13 +8,15 @@ import { parseOnThisDay } from "../shared/lifePlugins";
 
 const src = readFileSync("client/src/components/family-hub/TodayInHistory.tsx", "utf8");
 
-test("a logo or seal is shown whole over a blurred copy; a photo fills the screen", () => {
+test("a photo fills the screen; only a clear logo, seal, flag or map is shown whole (when unsure, a photo)", () => {
   const W = "https://upload.wikimedia.org/wikipedia/commons/thumb/";
-  assert.equal(pictureMode(`${W}e/e5/NASA_logo.svg/320px-NASA_logo.svg.png`), "contain");
-  assert.equal(pictureMode(`${W}a/a1/Seal_of_Texas.png/320px-Seal_of_Texas.png`), "contain");
-  assert.equal(pictureMode(`${W}1/1a/Flag_of_Cuba.svg/320px-Flag_of_Cuba.svg.png`), "contain");
-  assert.equal(pictureMode(`${W}a/a1/Moon.jpg/320px-Moon.jpg`), "cover");
-  assert.equal(pictureMode(`${W}b/b2/Ultima_Thule_CA06_color_20190516.jpg/320px-Ultima_Thule_CA06_color_20190516.jpg`), "cover");
+  const photo = ["Almaty_Republic_Square_2022.jpg", "Moon.jpg", "Ultima_Thule_CA06_color_20190516.jpg", "Reina_nightclub_Istanbul.png", "Alexandria_church.JPG",
+    "Hiroshima_aftermath.gif", "Mapplethorpe_portrait.jpg", "Flagstaff_Arizona_downtown.jpg", "Sealand_fort.jpg", "Iconic_Bridge.jpg"];
+  for (const f of photo) assert.equal(pictureMode(`${W}a/a1/${f}/320px-${f}`), "cover", f);
+  const logo = ["NASA_logo.svg.png", "Flag_of_Kazakhstan.svg.png", "Seal_of_Texas.png", "Coat_of_arms_of_Poland.png", "Kazakhstan_location_map.png",
+    "Atari_Official_2012_Logo.png", "Emblem_of_the_USSR.png"];
+  for (const f of logo) assert.equal(pictureMode(`${W}a/a1/${f}/320px-${f}`), "contain", f);
+  assert.equal(pictureMode(""), "cover");
 });
 
 test("a story whose first article has no picture takes the next article's", () => {
@@ -34,7 +36,15 @@ test("the Swipe screen: full bleed, readable pills, one count, above the hub's m
   assert.match(src, /\.hsw-cover \.hsw-img\{inset:0;width:100%;height:100%;object-fit:cover/);
   assert.match(src, /\.hsw-contain \.hsw-blur\{/);
   assert.match(src, /\.hsw-kind\[aria-pressed=true\]\{background:#fff;color:#111/, "the kinds are pills, the chosen one white");
-  assert.match(src, /bottom:calc\(max\(var\(--hsw-bar\),env\(safe-area-inset-bottom,0px\)\) \+ 18px\)/, "words above the bar");
-  assert.equal((src.match(/\{list\.length\}/g) ?? []).length, 1, "the count shows once");
+  assert.match(src, /--hsw-low:calc\(max\(var\(--hsw-bar\),env\(safe-area-inset-bottom,0px\)\) \+ 14px\)/, "words at least 14px above the bar");
+  assert.match(src, /\.hsw-body\{[^}]*bottom:var\(--hsw-low\)/);
+  assert.match(src, /\.hsw-when b\{font-size:44px/, "normal iOS sizes, not zoomed in");
+  assert.match(src, /\.hsw-text\{[^}]*font-size:17px/);
+  assert.match(src, /\.hsw-c\{width:44px;height:44px/);
+  assert.match(src, /\.hsw-kind\{[^}]*height:32px;[^}]*font-size:14px/);
+  assert.match(src, /room=\{\{ top: topRoom \+ 12, bottom: bodyTop - 16 \}\}/, "a logo fits above the words, never under them");
+  assert.doesNotMatch(src, /naturalWidth < 420/, "a small photo is still a photo");
+  assert.equal((src.match(/ \/ \{list\.length\}/g) ?? []).length, 1, "the count shows once");
+  assert.doesNotMatch(src, /of \{list\.length\}/);
   assert.doesNotMatch(src, /rounded-2xl object-contain/, "no floating picture box");
 });
